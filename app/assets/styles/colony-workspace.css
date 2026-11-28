@@ -412,6 +412,14 @@ body.authenticated.ui-refined .colony-redesign .abandon-actions > * {
     overflow-x: auto;
 }
 
+/* Le récapitulatif n’a pas de colonne d’actions : les quatre colonnes
+   restent lisibles sans imposer les 130 px réservés aux boutons génériques. */
+.colony-redesign .colony-comparison-panel .fleet-composition-table :is(th, td) {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 .colony-redesign .colony-comparison-activity > span {
     display: block;
 }
