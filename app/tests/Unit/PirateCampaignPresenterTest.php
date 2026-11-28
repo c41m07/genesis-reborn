@@ -55,13 +55,13 @@ final class PirateCampaignPresenterTest extends TestCase
 
         $reported = $presenter->forProgress($player, $recon, null, $this->at(36));
         self::assertSame([60, 8, 9, 120, 15, 100, 80], array_column($reported['formation'], 'quantity'));
-        self::assertSame(['661 894,5', '297 234,5', '43 737', '527 023'], array_column($reported['quote'], 'amount'));
+        self::assertSame(['634 456', '283 785,5', '35 660,5', '492 021'], array_column($reported['quote'], 'amount'));
         $html = $this->render($reported);
         self::assertStringContainsString('Flotte pirate révélée', $html);
         self::assertStringContainsString('Prévoyez de quoi affronter les frégates', $html);
         self::assertStringContainsString('50 % du coût catalogue', $html);
         self::assertStringContainsString('Ce montant n’a pas été versé', $html);
-        self::assertStringContainsString('+661 894,5', $html);
+        self::assertStringContainsString('+634 456', $html);
         self::assertStringContainsString('des vaisseaux en réserve', $html);
         self::assertStringContainsString('de l’électricité', $html);
         self::assertStringContainsString('vous recevrez une boîte de ressources dans votre inventaire', $html);

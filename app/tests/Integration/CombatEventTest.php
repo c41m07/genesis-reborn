@@ -709,7 +709,7 @@ final class CombatEventTest extends KernelTestCase
         self::assertTrue($combat->canAttack($attacker->currentPlayerUniverse, $target));
     }
 
-    public function testInactiveTargetsKeepTheScoreLimitAndAllianceRules(): void
+    public function testInactiveTargetAllowsFleetAboveScoreLimitUntilNextVisit(): void
     {
         $clock = $this->clock();
         $this->enableForgottenEmpires($clock);
@@ -719,25 +719,45 @@ final class CombatEventTest extends KernelTestCase
         $origin = $this->join($attacker);
         $membership = $defender->currentPlayerUniverse;
         $membership->joinedAt = $clock->now()->modify('-40 days');
-        $membership->lastActivityAt = $clock->now()->modify('-20 days');
-        $membership->recoveryProtectedUntil = $clock->now()->modify('+1 day');
+        $membership->lastActivityAt = $clock->now();
         $this->em->flush();
         $combat = self::getContainer()->get(CombatEventService::class);
         self::assertTrue($combat->canAttack($attacker->currentPlayerUniverse, $target));
         self::assertFalse($combat->canAttack($membership, $target));
         self::assertFalse($combat->canConquer($attacker->currentPlayerUniverse, $target));
-        $fleet = new Fleet();
-        $fleet->playerUniverse = $attacker->currentPlayerUniverse;
+        $sender = $attacker->currentPlayerUniverse;
+        $fleet = $this->em->getRepository(Fleet::class)->findOneBy(['playerUniverse' => $sender, 'homePlanet' => $origin, 'status' => 'idle']) ?? new Fleet();
+        $fleet->playerUniverse = $sender;
         $fleet->homePlanet = $origin;
         $this->em->persist($fleet);
-        $ship = new FleetShip();
+        $ship = $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $fleet->id, 'slug' => 'fighter']) ?? new FleetShip();
         $ship->fleet = $fleet;
-        $ship->slug = 'capital';
-        $ship->quantity = 1;
+        $ship->slug = 'fighter';
+        $ship->quantity = 1000;
         $this->em->persist($ship);
+        if (!$this->em->getRepository(\App\Entity\PlayerDiscovery::class)->findOneBy(['playerUniverse' => $sender, 'solarSystem' => $target->solarSystem])) {
+            $discovery = new \App\Entity\PlayerDiscovery();
+            $discovery->playerUniverse = $sender;
+            $discovery->solarSystem = $target->solarSystem;
+            $this->em->persist($discovery);
+        }
         $this->em->flush();
-        self::assertFalse($combat->canAttack($attacker->currentPlayerUniverse, $target));
-        $ship->quantity = 0;
+        self::assertFalse($combat->canAttack($sender, $target));
+
+        $membership->lastActivityAt = $clock->now()->modify('-14 days');
+        $this->em->flush();
+        $fleets = self::getContainer()->get(\App\Service\Fleet\FleetService::class);
+        $fleets->send($sender, $origin, 'attack', $target->id, ['fighter' => 1], 1, [], str_repeat('a', 32));
+        $attack = $this->em->getRepository(Fleet::class)->findOneBy([
+            'playerUniverse' => $sender, 'destination' => $target, 'mission' => 'attack', 'status' => 'traveling',
+        ]);
+        self::assertNotNull($attack);
+        self::assertFalse($combat->canConquer($sender, $target));
+        self::getContainer()->get(\App\Service\Player\EmpireActivityService::class)->recordVisit($membership);
+        self::assertFalse($combat->canAttack($sender, $target));
+
+        $membership->manualInactiveAt = $clock->now();
+        self::assertTrue($combat->canAttack($sender, $target));
         $contract = new \App\Entity\AllianceContract();
         $contract->playerA = $membership;
         $contract->playerB = $attacker->currentPlayerUniverse;

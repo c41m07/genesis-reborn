@@ -680,8 +680,7 @@ attaques et aux informations du classement et de l'interface. La protection de
 récupération après combat n'est plus accordée à un empire inactif lorsque le
 cycle est activé. Les échéances existantes et le délai entre activations ne
 sont pas modifiés par la suspension. Un retour rétablit les règles normales,
-sans renouvellement rétroactif. La limite d'écart de score, les alliances et le
-stock protégé restent conservés.
+sans renouvellement rétroactif. Depuis la révision du 28 novembre, le statut « Inactif » lève également la limite de 5:1. Les alliances et le stock protégé continuent de s’appliquer.
 
 Le nouveau réglage `FORGOTTEN_EMPIRES_ENABLED` vaut `0` par défaut ; les fichiers
 privés ne sont pas modifiés. Aucune migration ni activation réelle dans ce lot.
