@@ -22,12 +22,12 @@ final readonly class GuildAtelierDeliveryView
     public function describe(PlayerUniverse $actor, GuildHall $hall): array
     {
         $destinations = $this->em->createQueryBuilder()
-            ->select('colony.id AS id, colony.name AS name, player.username AS recipient, recipient.id AS owner_id')
+            ->select('colony.id AS id, colony.name AS name, player.username AS recipient, recipientMember.id AS owner_id')
             ->from(Planet::class, 'colony')
-            ->innerJoin('colony.owner', 'recipient')
-            ->innerJoin('recipient.player', 'player')
-            ->innerJoin(GuildMember::class, 'guildLink', 'WITH', 'guildLink.playerUniverse = recipient')
-            ->where('guildLink.guild = :guild AND recipient.universe = :universe AND recipient.id <> :actor AND colony.npcPlanet = false')
+            ->innerJoin('colony.owner', 'recipientMember')
+            ->innerJoin('recipientMember.player', 'player')
+            ->innerJoin(GuildMember::class, 'guildLink', 'WITH', 'guildLink.playerUniverse = recipientMember')
+            ->where('guildLink.guild = :guild AND recipientMember.universe = :universe AND recipientMember.id <> :actor AND colony.npcPlanet = false')
             ->setParameter('guild', $hall->guild)
             ->setParameter('universe', $actor->universe)
             ->setParameter('actor', $actor->id)
