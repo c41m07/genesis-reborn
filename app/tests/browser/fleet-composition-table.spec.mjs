@@ -262,7 +262,11 @@ test('Flotte de l’empire : effectifs cumulés par famille et par rang en lectu
         await expect(table.locator('th[scope=row]')).toHaveText(['Chasseur de patrouille', 'Intercepteur atmosphérique', 'Chasseur furtif', 'Sonde de reconnaissance']);
         await expect(table.getByRole('row', { name: /Chasseur de patrouille/ }).getByRole('cell')).toHaveText(['21', '6', '4']);
         await expect(table.locator('input, button')).toHaveCount(0);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        const clipped = await table.locator('th, td').evaluateAll(cells =>
+            cells.filter(cell => cell.scrollWidth > cell.clientWidth + 1).map(cell => cell.textContent.trim())
+        );
+        expect(clipped, `Cellules trop étroites à ${width} px`).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), `Largeur de la page à ${width} px`).toBeLessThanOrEqual(width);
     }
     await page.reload();
     await expect(page.getByText('36 unités au total')).toBeVisible();
