@@ -50,10 +50,9 @@ final class PirateCampaignCatalogueTest extends TestCase
     public function testAllTwentyDefinitionsRoundTripWithExactTieredFleetsAndNoRewardCap(): void
     {
         // Ordre des colonnes : légers, bombardier, escortes, lourds et capital.
-        $familiesByTier = [
-            'basic' => ['fighter', 'interceptor', 'stealth_fighter', 'bomber'],
-            'intermediate' => ['corvette', 'frigate', 'destroyer', 'heavy_fighter', 'cruiser', 'battleship'],
-            'superior' => ['capital'],
+        $shipOrder = [
+            'fighter', 'interceptor', 'stealth_fighter', 'bomber', 'corvette', 'frigate',
+            'destroyer', 'heavy_fighter', 'cruiser', 'battleship', 'capital',
         ];
         $expected = [
             'balise_17' => [12, 10, 8],
@@ -93,13 +92,8 @@ final class PirateCampaignCatalogueTest extends TestCase
             $prepared = $this->campaign->prepareForServer($key, $u);
             $scout = $prepared->encounterForServer();
             $formation = [];
-            foreach ($familiesByTier as $tier => $ships) {
-                foreach ($ships as $slug) {
-                    if ($quantities === []) {
-                        break 2;
-                    }
-                    $formation[$slug] = [$tier => array_shift($quantities)];
-                }
+            foreach ($quantities as $index => $quantity) {
+                $formation[$shipOrder[$index]] = ['basic' => $quantity];
             }
             self::assertEquals($formation, $scout->composition(), $key);
             foreach ([2 => 'intermediate', 3 => 'superior'] as $tier => $rank) {
@@ -129,11 +123,11 @@ final class PirateCampaignCatalogueTest extends TestCase
             array_values(array_unique($families)),
         );
         $finale = $this->campaign->prepareForServer('la_nuit_se_brise', $u)->encounterForServer();
-        self::assertSame(20, $finale->composition()['capital']['superior']);
+        self::assertSame(20, $finale->composition()['capital']['basic']);
         self::assertSame(
             [
-                'metal' => ['whole' => 2314044, 'extra_half' => false], 'nano' => ['whole' => 946497, 'extra_half' => false],
-                'antimatter' => ['whole' => 338735, 'extra_half' => true], 'hydrogen' => ['whole' => 1897106, 'extra_half' => false],
+                'metal' => ['whole' => 1967088, 'extra_half' => true], 'nano' => ['whole' => 749962, 'extra_half' => false],
+                'antimatter' => ['whole' => 204579, 'extra_half' => true], 'hydrogen' => ['whole' => 1371556, 'extra_half' => false],
             ],
             PirateConvoyQuote::halfOfFrozenCatalogue($finale)->exactParts(),
         );

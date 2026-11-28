@@ -23,10 +23,10 @@ final class PirateCampaignCatalogue
         5 => 'La nuit sur le réseau',
     ];
 
-    private const LIGHT_FLEET = ['fighter' => ['basic' => 120], 'interceptor' => ['basic' => 100], 'stealth_fighter' => ['basic' => 80]];
-    private const BOMBER_FLEET = self::LIGHT_FLEET + ['bomber' => ['basic' => 60]];
-    private const ESCORT_FLEET = self::BOMBER_FLEET + ['corvette' => ['intermediate' => 15], 'frigate' => ['intermediate' => 30], 'destroyer' => ['intermediate' => 18]];
-    private const HEAVY_FLEET = self::ESCORT_FLEET + ['heavy_fighter' => ['intermediate' => 60], 'cruiser' => ['intermediate' => 12], 'battleship' => ['intermediate' => 9]];
+    private const LIGHT_FLEET = ['fighter' => 120, 'interceptor' => 100, 'stealth_fighter' => 80];
+    private const BOMBER_FLEET = self::LIGHT_FLEET + ['bomber' => 60];
+    private const ESCORT_FLEET = self::BOMBER_FLEET + ['corvette' => 15, 'frigate' => 30, 'destroyer' => 18];
+    private const HEAVY_FLEET = self::ESCORT_FLEET + ['heavy_fighter' => 60, 'cruiser' => 12, 'battleship' => 9];
 
     private const DEFINITIONS = [
         'balise_17' => [
@@ -34,14 +34,14 @@ final class PirateCampaignCatalogue
             'title' => 'Le silence de Balise 17',
             'signal' => 'Ici Balise 17. Les pirates bloquent notre avant-poste et les navettes de ravitaillement ne passent plus. Nos communications sont coupées, mais la balise de secours émet encore.',
             'victory' => 'Ici Balise 17. Le blocus est levé et les navettes peuvent de nouveau passer.',
-            'ships' => ['fighter' => ['basic' => 12], 'interceptor' => ['basic' => 10], 'stealth_fighter' => ['basic' => 8]],
+            'ships' => ['fighter' => 12, 'interceptor' => 10, 'stealth_fighter' => 8],
         ],
         'escorte_interceptee' => [
             'chapter' => 1,
             'title' => 'L’escorte interceptée',
             'signal' => 'Une escorte devait rouvrir la route de ravitaillement vers Balise 17. Elle ne répond plus. Les navettes attendent qu’un passage sûr soit rétabli.',
             'victory' => 'La route de ravitaillement est rouverte. Nous pouvons reprendre contact avec les navettes.',
-            'ships' => ['fighter' => ['basic' => 24], 'interceptor' => ['basic' => 20], 'stealth_fighter' => ['basic' => 16]],
+            'ships' => ['fighter' => 24, 'interceptor' => 20, 'stealth_fighter' => 16],
         ],
         'derniere_liaison' => [
             'chapter' => 1,
@@ -57,7 +57,7 @@ final class PirateCampaignCatalogue
             'signal' => 'Quelqu’un émet avec nos identifiants. Les navettes suivent les faux signaux et n’arrivent plus au dépôt.',
             'victory' => 'Le dépôt peut de nouveau guider les navettes. Nous révoquons les codes de secours volés.',
             'intel_tip' => 'Essayez une escorte capable de toucher les appareils légers du blocus.',
-            'ships' => self::LIGHT_FLEET + ['bomber' => ['basic' => 20]],
+            'ships' => self::LIGHT_FLEET + ['bomber' => 20],
         ],
         'porteurs_de_brume' => [
             'chapter' => 2,
@@ -65,7 +65,7 @@ final class PirateCampaignCatalogue
             'signal' => 'Des navettes disparaissent des relevés dès qu’elles approchent du relais. Les pilotes ont besoin d’un passage sûr.',
             'victory' => 'Les navettes reparaissent sur nos écrans. Nous reprenons le guidage depuis le relais.',
             'intel_tip' => 'L’écran adverse ne se résume pas à ses intercepteurs. Des patrouilleurs appuyés par des chasseurs lourds offrent une réponse plus variée.',
-            'ships' => self::LIGHT_FLEET + ['bomber' => ['basic' => 30]],
+            'ships' => self::LIGHT_FLEET + ['bomber' => 30],
         ],
         'refuge_sous_escorte' => [
             'chapter' => 2,
@@ -73,7 +73,7 @@ final class PirateCampaignCatalogue
             'signal' => 'Nous abritons les équipages évacués des navettes. La route jusqu’au refuge est coupée.',
             'victory' => 'La route est dégagée. Nous pouvons évacuer les blessés et ravitailler le refuge.',
             'intel_tip' => 'Comparez plusieurs escortes dans le simulateur avant de dégager la route du refuge.',
-            'ships' => self::LIGHT_FLEET + ['bomber' => ['basic' => 40]],
+            'ships' => self::LIGHT_FLEET + ['bomber' => 40],
         ],
         'noeud_fausses_routes' => [
             'chapter' => 2,
@@ -81,7 +81,7 @@ final class PirateCampaignCatalogue
             'signal' => 'Les cartes se contredisent : toutes les corrections conduisent les navettes vers le même secteur.',
             'victory' => 'Les coordonnées authentiques circulent de nouveau. Nous avons retrouvé une route sûre.',
             'intel_tip' => 'Comparez les cibles prioritaires de vos vaisseaux face à la formation du rapport.',
-            'ships' => self::LIGHT_FLEET + ['bomber' => ['basic' => 50]],
+            'ships' => self::LIGHT_FLEET + ['bomber' => 50],
         ],
         'corridor_des_ombres' => [
             'chapter' => 2,
@@ -97,7 +97,7 @@ final class PirateCampaignCatalogue
             'signal' => 'Un relais secondaire s’est tu. Son dernier paquet d’urgence indique où son équipe est bloquée.',
             'victory' => 'Le relais secondaire répond. Les équipes au sol ont repris contact.',
             'intel_tip' => 'Repérez les vaisseaux d’escorte dans le relevé et prévoyez de quoi les engager.',
-            'ships' => self::BOMBER_FLEET + ['corvette' => ['intermediate' => 5], 'frigate' => ['intermediate' => 10], 'destroyer' => ['intermediate' => 6]],
+            'ships' => self::BOMBER_FLEET + ['corvette' => 5, 'frigate' => 10, 'destroyer' => 6],
         ],
         'couper_le_commandement' => [
             'chapter' => 3,
@@ -105,7 +105,7 @@ final class PirateCampaignCatalogue
             'signal' => 'Les attaques semblent coordonnées depuis le même secteur. L’antenne civile tient encore et peut transmettre votre relevé.',
             'victory' => 'L’antenne transmet sans interruption. Les pirates ne tiennent plus ce nœud de commandement.',
             'intel_tip' => 'Prévoyez de quoi affronter les frégates tout en contenant les autres vaisseaux.',
-            'ships' => self::BOMBER_FLEET + ['corvette' => ['intermediate' => 8], 'frigate' => ['intermediate' => 15], 'destroyer' => ['intermediate' => 9]],
+            'ships' => self::BOMBER_FLEET + ['corvette' => 8, 'frigate' => 15, 'destroyer' => 9],
         ],
         'secours_en_tenaille' => [
             'chapter' => 3,
@@ -113,7 +113,7 @@ final class PirateCampaignCatalogue
             'signal' => 'Les pilotes de secours sont immobilisés entre les relais. Leurs appareils civils ne peuvent pas dégager seuls la route.',
             'victory' => 'L’itinéraire de secours est libre. Les pilotes peuvent rejoindre l’avant-poste.',
             'intel_tip' => 'Les bombardiers et les chasseurs lourds peuvent menacer les destroyers. La frégate peut toutefois punir les appareils légers envoyés seuls.',
-            'ships' => self::BOMBER_FLEET + ['corvette' => ['intermediate' => 10], 'frigate' => ['intermediate' => 20], 'destroyer' => ['intermediate' => 12]],
+            'ships' => self::BOMBER_FLEET + ['corvette' => 10, 'frigate' => 20, 'destroyer' => 12],
         ],
         'cuirasse_de_la_passe' => [
             'chapter' => 3,
@@ -122,7 +122,7 @@ final class PirateCampaignCatalogue
             'signal' => 'La passe entre les deux relais est fermée. Les navettes n’ont plus d’itinéraire de secours.',
             'victory' => 'La passe est rouverte. Les équipes civiles peuvent reprendre leurs trajets.',
             'intel_tip' => 'Prévoyez des contres pour les frégates de la passe et leur couverture.',
-            'ships' => self::BOMBER_FLEET + ['corvette' => ['intermediate' => 13], 'frigate' => ['intermediate' => 25], 'destroyer' => ['intermediate' => 15]],
+            'ships' => self::BOMBER_FLEET + ['corvette' => 13, 'frigate' => 25, 'destroyer' => 15],
         ],
         'deux_croiseurs_du_verrou' => [
             'chapter' => 3,
@@ -139,7 +139,7 @@ final class PirateCampaignCatalogue
             'signal' => 'Les derniers relevés remontent jusqu’à un arsenal pirate. Les équipes civiles attendent que le secteur cesse d’alimenter le blocus.',
             'victory' => 'La flotte de garde est dispersée. Le relais peut signaler une route à l’écart de l’arsenal.',
             'intel_tip' => 'Des cuirassés et leur escorte ne se contrent pas simplement par un miroir. Répartissez les rôles entre vos coques de ligne et votre soutien.',
-            'ships' => self::ESCORT_FLEET + ['heavy_fighter' => ['intermediate' => 20], 'cruiser' => ['intermediate' => 4], 'battleship' => ['intermediate' => 3]],
+            'ships' => self::ESCORT_FLEET + ['heavy_fighter' => 20, 'cruiser' => 4, 'battleship' => 3],
         ],
         'signal_noye' => [
             'chapter' => 4,
@@ -147,7 +147,7 @@ final class PirateCampaignCatalogue
             'signal' => 'Un poste civil émet encore, mais son message se perd dans le brouillage. Aucune navette ne reçoit son signal de retour.',
             'victory' => 'Nous captons à nouveau le poste. Les navettes peuvent recevoir ses indications.',
             'intel_tip' => 'Le rapport mêle des menaces légères et lourdes. Une seule ligne de croiseurs ne répond pas de la même façon à chaque écran.',
-            'ships' => self::ESCORT_FLEET + ['heavy_fighter' => ['intermediate' => 40], 'cruiser' => ['intermediate' => 8], 'battleship' => ['intermediate' => 6]],
+            'ships' => self::ESCORT_FLEET + ['heavy_fighter' => 40, 'cruiser' => 8, 'battleship' => 6],
         ],
         'bastion_des_faussaires' => [
             'chapter' => 4,
@@ -164,7 +164,7 @@ final class PirateCampaignCatalogue
             'signal' => 'Les avant-postes captent un appel de détresse dans un secteur jusqu’ici silencieux. Le relais ne voit plus aucune route de sortie.',
             'victory' => 'La route de sortie tient de nouveau. Le relais confirme qu’il peut guider les appareils civils.',
             'intel_tip' => 'Les vaisseaux capitaux menacent les croiseurs et cuirassés. Vérifiez aussi les cibles que leur escorte peut atteindre.',
-            'ships' => self::HEAVY_FLEET + ['capital' => ['superior' => 2]],
+            'ships' => self::HEAVY_FLEET + ['capital' => 2],
         ],
         'cuirasse_et_son_ecran' => [
             'chapter' => 5,
@@ -173,7 +173,7 @@ final class PirateCampaignCatalogue
             'signal' => 'Un relais isolé ne voit plus ce qui approche au-delà du brouillage. Les navettes civiles attendent son signal.',
             'victory' => 'Le brouillage tombe. Le relais reprend contact avec les navettes en attente.',
             'intel_tip' => 'Les frégates de l’écran punissent les bombardiers seuls. Prévoyez de les contrer en même temps que les coques capitales.',
-            'ships' => self::HEAVY_FLEET + ['capital' => ['superior' => 6]],
+            'ships' => self::HEAVY_FLEET + ['capital' => 6],
         ],
         'deux_ombres_sur_orbite' => [
             'chapter' => 5,
@@ -182,7 +182,7 @@ final class PirateCampaignCatalogue
             'signal' => 'Le réseau fonctionne jusqu’à l’avant-dernier relais. Après ce point, tous les appels civils restent sans réponse.',
             'victory' => 'L’avant-dernier relais reçoit de nouveau les appels. Il ne reste qu’une coupure sur le réseau.',
             'intel_tip' => 'Le rapport mêle des capitaux et des destroyers d’escorte. Ne préparez pas uniquement une réponse au navire principal.',
-            'ships' => self::HEAVY_FLEET + ['capital' => ['superior' => 10]],
+            'ships' => self::HEAVY_FLEET + ['capital' => 10],
         ],
         self::FINAL_MISSION => [
             'chapter' => 5,
@@ -190,7 +190,7 @@ final class PirateCampaignCatalogue
             'signal' => 'Tous les relais sauf un répondent. Les pilotes civils attendent un dernier signal pour rouvrir les communications d’un bout à l’autre du réseau.',
             'victory' => 'Le dernier relais répond. Les avant-postes se parlent de nouveau et les routes civiles rouvrent.',
             'intel_tip' => 'La formation finale combine des capitaux, des coques de ligne et un écran. Comparez les contres contre chacun de ces rôles : le budget seul ne suffit pas.',
-            'ships' => self::HEAVY_FLEET + ['capital' => ['superior' => 20]],
+            'ships' => self::HEAVY_FLEET + ['capital' => 20],
         ],
     ];
 
@@ -351,11 +351,13 @@ final class PirateCampaignCatalogue
         }
         $baseKey = $tier === 1 ? $key : substr($key, 3);
         $entry = self::DEFINITIONS[$baseKey] ?? throw new \DomainException('Rencontre pirate inconnue.');
-        if ($tier > 1) {
-            $rank = $tier === 2 ? 'intermediate' : 'superior';
-            foreach ($entry['ships'] as $slug => $ranks) {
-                $entry['ships'][$slug] = [$rank => array_sum($ranks)];
-            }
+        $rank = match ($tier) {
+            1 => 'basic',
+            2 => 'intermediate',
+            3 => 'superior',
+        };
+        foreach ($entry['ships'] as $slug => $quantity) {
+            $entry['ships'][$slug] = [$rank => $quantity];
         }
 
         return $entry;

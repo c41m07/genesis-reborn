@@ -107,7 +107,14 @@ final class PirateCampaignWorkspaceTest extends TestCase
         $main = $workspace->forViewer($viewer, $rows, $this->at(10));
         self::assertSame(21, $main['editorial_mission']);
         self::assertSame($second['current'], $main['current']);
-        for ($index = 20; $index < 60; ++$index) {
+        for ($index = 20; $index < 39; ++$index) {
+            $rows[] = $this->row($viewer, $site, $catalogue, $index);
+        }
+        self::assertSame(200000020, $workspace->forViewer($viewer, $rows, $this->at(10))['current']);
+        self::assertNull($workspace->forViewer($viewer, $rows, $this->at(10), 300000001));
+        $rows[] = $this->row($viewer, $site, $catalogue, 39);
+        self::assertSame(300000001, $workspace->forViewer($viewer, $rows, $this->at(10))['current']);
+        for ($index = 40; $index < 60; ++$index) {
             $rows[] = $this->row($viewer, $site, $catalogue, $index);
         }
         $ending = $workspace->forViewer($viewer, $rows, $this->at(10));
