@@ -28,12 +28,17 @@ final class GuildCommandPlan
         #[ORM\Column] public readonly int $targetColonyId,
         #[ORM\Column] public readonly int $targetOwnerId,
         #[ORM\Column] public readonly int $createdById,
-        #[ORM\Column] public readonly \DateTimeImmutable $createdAt,
+        #[ORM\Column] private \DateTimeImmutable $createdAt,
     ) {
         if (min($universeId, $hallId, $guildId, $enemyGuildId, $targetColonyId, $targetOwnerId, $createdById) < 1
             || $guildId === $enemyGuildId) {
             throw new \InvalidArgumentException('Identité du plan du Centre invalide.');
         }
+    }
+
+    public function createdAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
     }
 
     public function acceptsConsent(): bool

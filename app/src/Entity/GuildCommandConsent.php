@@ -18,6 +18,12 @@ final class GuildCommandConsent
     #[ORM\Column(nullable: true)]
     public ?\DateTimeImmutable $withdrawnAt = null;
 
+    #[ORM\Column(nullable: true)]
+    private ?float $reservedHallFuel = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $hallFuelSettledAt = null;
+
     public function __construct(
         #[ORM\ManyToOne]
         #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -26,7 +32,7 @@ final class GuildCommandConsent
         #[ORM\Column] public readonly int $ownerId,
         #[ORM\Column] public readonly int $homeColonyId,
         #[ORM\Column(length: 36)] public readonly string $berthToken,
-        #[ORM\Column] public readonly \DateTimeImmutable $consentedAt,
+        #[ORM\Column] private \DateTimeImmutable $consentedAt,
     ) {
         if (!$plan->acceptsConsent() || min($fleetId, $ownerId, $homeColonyId) < 1
             || $berthToken === '' || strlen($berthToken) > 36) {
@@ -46,9 +52,43 @@ final class GuildCommandConsent
             && hash_equals($this->berthToken, $fleet->dispatchToken);
     }
 
+    public function consentedAt(): \DateTimeImmutable
+    {
+        return $this->consentedAt;
+    }
+
+    public function reserveHallFuel(float $fuel): void
+    {
+        if ($this->withdrawnAt !== null || !$this->plan->acceptsConsent()
+            || $this->reservedHallFuel !== null || !is_finite($fuel) || $fuel < 0.0) {
+            throw new \DomainException('R\u00e9servation de carburant du Centre invalide.');
+        }
+
+        $this->reservedHallFuel = $fuel;
+    }
+
+    /** Montant encore immobilis\u00e9 dans la capacit\u00e9 de l'entrep\u00f4t. */
+    public function openHallFuelReservation(): float
+    {
+        return $this->hallFuelSettledAt === null ? ($this->reservedHallFuel ?? 0.0) : 0.0;
+    }
+
+    /** Le r\u00e8glement et le cr\u00e9dit du reliquat doivent partager la m\u00eame transaction. */
+    public function settleHallFuel(float $spent, \DateTimeImmutable $now): float
+    {
+        if ($this->reservedHallFuel === null || $this->hallFuelSettledAt !== null
+            || !is_finite($spent) || $spent < 0.0 || $spent > $this->reservedHallFuel) {
+            throw new \DomainException('R\u00e8glement de carburant du Centre invalide.');
+        }
+
+        $this->hallFuelSettledAt = $now;
+
+        return $this->reservedHallFuel - $spent;
+    }
+
     public function withdraw(int $ownerId, \DateTimeImmutable $now): bool
     {
-        if ($this->ownerId !== $ownerId || !$this->plan->acceptsConsent() || $this->withdrawnAt !== null) {
+        if ($this->ownerId !== $ownerId || !$this->plan->acceptsConsent() || $this->withdrawnAt !== null || $this->reservedHallFuel !== null) {
             return false;
         }
 

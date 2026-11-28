@@ -44,4 +44,47 @@ final class GuildCommandConsentTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         new GuildCommandConsent($plan, 11, 12, 13, 'another', $now);
     }
+
+    public function testFuelCannotBeReservedOrSettledTwice(): void
+    {
+        $now = new \DateTimeImmutable('@1900000000');
+        $plan = new GuildCommandPlan(1, 2, 3, 4, 5, 6, 7, $now);
+        $consent = new GuildCommandConsent($plan, 8, 9, 10, 'active', $now);
+        $consent->reserveHallFuel(12.75);
+        self::assertSame(12.75, $consent->openHallFuelReservation());
+        self::assertFalse($consent->withdraw(9, $now));
+        try {
+            $consent->reserveHallFuel(2.0);
+            self::fail('Le re\u00e7u ne doit pas \u00eatre remplac\u00e9.');
+        } catch (\DomainException) {
+            self::assertSame(12.75, $consent->openHallFuelReservation());
+        }
+        $plan->launchedAt = $now;
+        self::assertSame(4.5, $consent->settleHallFuel(8.25, $now));
+        self::assertSame(0.0, $consent->openHallFuelReservation());
+        $this->expectException(\DomainException::class);
+        $consent->settleHallFuel(8.25, $now);
+    }
+
+    public function testFuelCannotBeSettledWithoutReservationOrWithInvalidAmounts(): void
+    {
+        $now = new \DateTimeImmutable('@1900000000');
+        $plan = new GuildCommandPlan(1, 2, 3, 4, 5, 6, 7, $now);
+        $consent = new GuildCommandConsent($plan, 8, 9, 10, 'active', $now);
+        try {
+            $consent->settleHallFuel(0.0, $now);
+            self::fail('Aucun carburant n\'a \u00e9t\u00e9 r\u00e9serv\u00e9.');
+        } catch (\DomainException) {
+            self::assertSame(0.0, $consent->openHallFuelReservation());
+        }
+        $consent->reserveHallFuel(1.5);
+        foreach ([NAN, INF, -0.5, 1.75] as $invalid) {
+            try {
+                $consent->settleHallFuel($invalid, $now);
+                self::fail('Le montant de r\u00e8glement est invalide.');
+            } catch (\DomainException) {
+                self::assertSame(1.5, $consent->openHallFuelReservation());
+            }
+        }
+    }
 }

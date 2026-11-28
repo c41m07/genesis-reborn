@@ -41,6 +41,8 @@ final class Version20261128153000 extends AbstractMigration
             berth_token VARCHAR(36) NOT NULL,
             consented_at DATETIME NOT NULL,
             withdrawn_at DATETIME DEFAULT NULL,
+            reserved_hall_fuel DOUBLE PRECISION DEFAULT NULL,
+            hall_fuel_settled_at DATETIME DEFAULT NULL,
             INDEX guild_command_consent_fleet (fleet_id, withdrawn_at),
             UNIQUE INDEX guild_command_consent_plan_fleet (plan_id, fleet_id),
             PRIMARY KEY (id),
