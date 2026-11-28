@@ -206,8 +206,7 @@ et les avertissements sont activés après accord le 8 novembre 2026 ; la cronta
 `caim` exécute leur traitement quotidien à 00 h, heure de Paris.
 La suspension des protections débutant/après pertes dès J14 est préparée derrière
 `FORGOTTEN_EMPIRES_ENABLED` : elle est activée localement ; les exemples restent à `0`. Une reprise d'activité rétablit uniquement
-les protections encore valables, sans renouveler leurs échéances. Les alliances,
-la limite d'écart de score et le stock protégé restent applicables.
+les protections encore valables, sans renouveler leurs échéances. Le statut « Inactif » lève aussi la limite d’attaque de 5:1 jusqu’à la reprise d’activité. Les alliances et le stock protégé restent applicables.
 Le socle des vacances prépare les périodes et les limites de 48 h minimum,
 90 jours maximum et 15 jours entre activations. La migration d'historique
 `Version20261107230000` a été appliquée localement après accord et sauvegarde

@@ -1,5 +1,9 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Attaques contre un empire inactif — 28 novembre 2026
+
+Le propriétaire lève la limite de 5:1 lorsque la cible a le statut « Inactif » dans l’univers, y compris après marquage administratif. La fin de ce statut rétablit le contrôle habituel du rapport de points. Cette décision révise la règle de score du lot de protections à J14.
+
 ## Trois campagnes pirates successives — 28 novembre 2026
 
 Le propriétaire valide des campagnes successives de vingt formations cumulatives. Chaque mission garde les mêmes classes et les mêmes effectifs dans les trois campagnes. Tous les pirates sont de rang Basique en T1, Intermédiaire en T2 et Supérieur en T3. La victoire finale attribue le titre de la campagne et ouvre la suivante dans le dossier de cette participation. Les formations, rangs et titres validés sont consignés dans le [catalogue de campagne](CAMPAGNE_PIRATE_PILOTE_LOCAL.md#campagnes-successives). Les clés historiques et les preuves déjà figées sont conservées.
