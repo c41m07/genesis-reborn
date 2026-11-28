@@ -1,5 +1,11 @@
 # Synthèse de conception
 
+## Protection après pertes et riposte
+
+Lorsque l’attaque gagne, le propriétaire de la colonie défendue reçoit 24 h de protection s’il perd au moins 70 % de ses vaisseaux militaires engagés. Le délai entre deux activations est de sept jours et la suspension pour inactivité s’applique. La protection prend fin dès le départ d’une attaque contre un autre joueur. Un devis, une mission d’espionnage ou une attaque de PNJ la préserve.
+
+Chaque départ d’attaque entre joueurs ouvre à sa cible un droit de riposte contre cet agresseur pendant 24 h dans le même univers. Le rapport de points est levé pour un départ de riposte dans ce délai. Diplomatie, vacances et protections de la cible restent vérifiées. Une sonde détectée donne également un rapport d’observation privé au propriétaire espionné. Ce rapport ne révèle aucune composition ennemie.
+
 ## Répartition des prix courante
 
 Les 156 profils par défaut utilisent des recettes propres à chaque fiche et à chaque rang, sans parts de valeur imposées par rang. Voir [les raisons des recettes RP](CATALOGUE_COUTS_RP.md) et [les anciens prix](SAUVEGARDE_CATALOGUE_COUTS_AVANT_RP.md).
@@ -26,7 +32,7 @@ Les matériaux des recherches progressent de 35 % par niveau. Les durées progre
 
 Pour les quatre extracteurs, la centrale, les cinq dépôts, le laboratoire, le chantier et le bunker, la hausse des matériaux est de 10 % aux niveaux 2–10, puis 9 %, 8 %, 7 %, 6 %, 5 %, 4 %, 3 % et 2 % par tranches de dix niveaux. Dès le niveau 91, elle vaut 1 %. La durée de construction suit sa courbe propre.
 
-Pour chaque rang, la contribution de L niveaux vaut sa base par niveau × L × (1 + taux)^L. Les taux T1/T2/T3 valent 0,25 %, 0,5 % et 1 %. La production industrielle additionne les contributions, avec les facteurs de production 1 / 1,5 / 2,25. Les consommations électriques dépendent des niveaux installés et l’hydrogène du réacteur dépend de l’antimatière produite. La capacité additionne les contributions des dépôts (poids 1 / 1,25 / 1,5625) aux 10 000 places initiales de la colonie.
+Pour chaque rang, la contribution de L niveaux vaut sa base par niveau × L × (1 + taux)^L. Les taux T1/T2/T3 valent 0,25 %, 0,5 % et 1 %. La production industrielle additionne les contributions, avec les facteurs de production 1 / 1,5 / 2,25. Pour l’électricité des quatre extracteurs, on applique la même formule à la consommation de base, avec les mêmes facteurs de rang et des taux propres de 0,125 % en Basique, 0,0625 % en Intermédiaire et 0,03125 % en Supérieur. Les trois consommations s’additionnent. Le piège consomme 4 hydrogènes par antimatière effectivement produite. La capacité additionne les contributions des dépôts (poids 1 / 1,25 / 1,5625) aux 10 000 places initiales de la colonie.
 
 Pour le laboratoire, le chantier et le bunker, les poids sont 1 / 1,25 / 1,5625. On divise la somme des contributions par celle obtenue aux trois maxima. Pour cette proportion p, l’effet vaut plafond × ln(1 + 2p) / ln(3). Le laboratoire et le chantier atteignent **89,5 % à 25/25/25** pour les recherches lancées sur cette colonie et ses constructions de vaisseaux respectivement. Une durée nominale de 10 h passe à 1 h 03 min. Aucun cumul entre ces deux effets : chaque opération utilise sa propre infrastructure. Le bunker atteint +25 % de structure des défenses à 10/10/10, en composition avec le blindage.
 
@@ -94,6 +100,8 @@ automatisée 5. Leur Supérieur exige le même bâtiment Basique 50, son
 Intermédiaire 25 et Planification industrielle intégrée 5. L’hydrogène
 utilise les mêmes seuils de bâtiments et exige sa recherche industrielle
 du même rang au niveau 3, dès le Basique.
+
+Le premier laboratoire Basique coûte 4 800 métal et 2 600 nano et se construit en 30 minutes à vitesse standard avant bonus. Au niveau 1, l’Intermédiaire demande 37 min 30 s et le Supérieur 46 min 53 s.
 
 Le laboratoire reste libre en Basique. Son Intermédiaire exige le laboratoire
 Basique 10 et Génie civil colonial 5. Son Supérieur exige les laboratoires
@@ -174,9 +182,9 @@ Les opérations en retard sont rejouées à leurs dates théoriques avant dépen
 
 Guildes : candidature depuis la recherche ou la présentation, à accepter par le commandant ou un grade autorisé ; invitation d’un commandant sans guilde, à accepter par le destinataire. Adhésion exclusive dans chaque univers, transfert du commandement à un autre membre, départ après transfert, dissolution par le dirigeant. Alliances personnelles et alliances de guildes exigent le consentement réciproque. Une hostilité de guilde invalide les contrats personnels incompatibles.
 
-PNJ : les planètes PNJ découvertes du même univers peuvent être combattues par la mission Attaque, sans capture ni butin de ressources PNJ. Leur capture reste réservée à Conquête JcE, avec vaisseau colonie survivant, place disponible et règles d’occupation existantes (24 heures lorsque ce mécanisme est activé). Les bâtiments et stocks suivent les règles de conservation de la capture. Les planètes vierges restent colonisables ; les joueurs actifs ou simplement inactifs ne sont pas conquérables. Les empires déjà oubliés suivent les règles spécifiques détaillées ci-dessous.
+PNJ : les planètes PNJ découvertes du même univers peuvent être combattues par la mission Attaque, sans capture ni butin de ressources PNJ. Leur capture reste réservée à Conquête JcE, avec vaisseau colonie survivant, place disponible et règles d’occupation existantes (24 heures lorsque ce mécanisme est activé). Le récapitulatif de mission affiche le délai de capture après la victoire séparément de la durée du trajet. Les bâtiments et stocks suivent les règles de conservation de la capture. Les planètes vierges restent colonisables ; les joueurs actifs ou simplement inactifs ne sont pas conquérables. Les empires déjà oubliés suivent les règles spécifiques détaillées ci-dessous.
 
-Espionnage : une mission cible une planète connue du même univers autre que celles de l’émetteur. Elle transporte uniquement des sondes, détruites à l’arrivée. La détection avertit le propriétaire et bloque le rapport; les règles de détection actuelles sont décrites dans la section [Espionnage](#espionnage), les archives conservant les décisions initiales.
+Espionnage : une mission cible une planète connue du même univers autre que celles de l’émetteur. Elle transporte uniquement des sondes, détruites à l’arrivée. La détection avertit le propriétaire, lui donne un rapport d’observation et empêche la collecte de renseignements ; les règles de détection actuelles sont décrites dans la section [Espionnage](#espionnage), les archives conservant les décisions initiales.
 
 Les classements, l’administration, les combats, les missions avancées et l’espionnage sont livrés. Les choix chiffrés de base figurent dans docs/archives/CHOIX_EQUILIBRAGE_2026-11-02.md; leur effet sur le rythme et la difficulté sera mesuré avec les joueurs Alpha.
 
@@ -208,11 +216,11 @@ Les bonus technologiques en pourcentage qui étaient à +5 % par niveau passent 
 
 Depuis la décision du 6 novembre 2026, les prérequis servent uniquement au déblocage initial de chaque rang, dès le niveau 1. Aucun nouveau prérequis pendant les améliorations. L’accès acquis reste conservé pour le joueur sur cette colonie (bâtiments, vaisseaux, défenses), ou dans cet univers (recherches). Les [conditions par rang et leurs raisons](DEBLOCAGES.md) remplacent les anciens paliers sans cumuler leurs exigences. Les seuils hors plafond sont corrigés ; comptes, niveaux, rangs, unités, files et accès historiques sont conservés par un registre persistant. Coûts, ressources, durées et plafonds restent applicables. Migration et reprise doivent être effectuées avant réouverture ; elles ne sont pas appliquées automatiquement.
 
-Les coûts de recherche par niveau conservent la croissance ×2 et les durées de recherche la croissance ×1,8. Les durées de bâtiment conservent ×1,6. Ces courbes restent des paramètres distincts des multiplicateurs de rang. La migration attribue les données historiques au rang Basique; les opérations déjà en file conservent leurs coûts et durées enregistrés.
+Dans la grille historique du 2 novembre, les coûts de recherche par niveau suivaient la croissance ×2 et les durées de recherche la croissance ×1,8. Pour les devis actuels, voir la section « Progression économique par rang ». Les durées de bâtiment suivent leur courbe propre. Ces courbes restent des paramètres distincts des multiplicateurs de rang. La migration attribue les données historiques au rang Basique; les opérations déjà en file conservent leurs coûts et durées enregistrés.
 
 Les technologies de combat couvrent structure, bouclier, attaque, précision, suivi, esquive, signature, cadence de tir, vitesse, réservoir et soute. Le tir supplémentaire est une chance indépendante par tir de base pour conserver une résolution entière et éviter des valeurs de tirs fractionnaires.
 
-Pour les effets discrets de colonisation, chaque rang contribue son quota pondéré, puis les fractions de colonies sont arrondies vers le bas; la limite de colonies configurée par l’univers reste prioritaire. Les productions et capacités de stockage de plusieurs bâtiments-rangs s’additionnent, car chaque rang fonctionne comme une installation distincte. Les coûts des ressources non énergétiques suivent les budgets de valeur par famille; l’électricité n’est pas facturée lors de la construction. Les usines reçoivent un rendement de secours minimal de 10 % en déficit électrique, selon une simulation segmentée hors connexion; la production d’antimatière est limitée par l’hydrogène et s’arrête sans apport. La consommation électrique de référence par niveau Basique est de 0,05/s pour le métal, le nano et l’hydrogène, et de 0,025/s pour le piège à antimatière. Celui-ci consomme aussi 4 H par AM produite.
+Pour la colonisation, chaque niveau de recherche apporte un emplacement, dans la limite de 5 niveaux Basiques, 10 Intermédiaires et 15 Supérieurs ; la limite de colonies configurée par l’univers reste prioritaire. Les productions et capacités de stockage de plusieurs bâtiments-rangs s’additionnent, car chaque rang fonctionne comme une installation distincte. Les coûts des ressources non énergétiques suivent les budgets de valeur par famille; l’électricité n’est pas facturée lors de la construction. Les usines reçoivent un rendement de secours minimal de 10 % en déficit électrique, selon une simulation segmentée hors connexion; la production d’antimatière est limitée par l’hydrogène et s’arrête sans apport. La consommation électrique de référence par niveau Basique est de 0,05/s pour le métal, le nano et l’hydrogène, et de 0,025/s pour le piège à antimatière. Celui-ci consomme aussi 4 H par AM produite.
 
 
 ### Research et art temporaire
@@ -350,9 +358,11 @@ initiales :
 
 Les plafonds initiaux par boîte correspondent au grand format. Le joueur ouvre
 manuellement la boîte sur une colonie lui appartenant dans le même univers.
-L’ouverture est refusée pendant les vacances ou si un seul des entrepôts manque
-de place ; aucune ressource n’est déposée et la boîte est conservée intacte.
-Une même ouverture ne peut pas être appliquée deux fois.
+Les vacances bloquent l’ouverture. Si un entrepôt manque de place, le joueur voit
+les pertes maximales par ressource et peut changer de colonie ou confirmer. Après
+confirmation, chaque stock reçoit ce qui tient et le surplus est perdu. Une perte
+supérieure à l’avertissement demande une nouvelle validation.
+La confirmation indique la perte estimée à l’ouverture de l’avertissement et, si la production la fait évoluer, le plafond calculé une minute plus tard. Ce plafond reste opposable à la confirmation. Une même ouverture ne peut pas être appliquée deux fois.
 
 Un événement attribue au maximum un objet par participant éligible : un boost
 ou une boîte. Le plafond quotidien des boosts de missions à risque est conservé.
@@ -458,11 +468,15 @@ Les recherches historiquement actives en parallèle terminent leur travail sans 
 
 ## Classements quotidiens — 10 novembre 2026
 
-Tous les classements (points totaux des joueurs, bâtiments, recherche, flotte, nombre de colonies et guildes) sont figés entre deux calculs quotidiens, à 00 h en Europe/Paris, en tenant compte des changements d’heure. Les points affichés dans l’aperçu de colonie et l’API utilisent le même instantané. Les points sont la valeur des biens actuellement possédés aux prix catalogue courants : (H + 2 M + 4 N + 8 A) / 200, hors électricité, arrondie à l’inférieur séparément pour bâtiments, recherches et militaire (vaisseaux et défenses). En Alpha, le premier calcul pondéré se compare au dernier classement disponible, même établi avec l’ancienne formule. Les scores utilisés pour les protections et combats restent en temps réel : ratio d’attaque 5:1 inchangé ; protection débutant tant que les 7 jours ne sont pas écoulés et que le score reste inférieur à 7 500.
+Dans **Profil → Apparence du profil**, le joueur peut équiper jusqu’à deux titres acquis et une bannière. Les titres équipés s’affichent sous son pseudo dans le classement et sur sa fiche publique dès l’enregistrement. La bannière équipée, par exemple « Nuit polaire », apparaît en fond de ligne et dans l’en-tête de la fiche publique, derrière le pseudo et les titres.
+
+Le classement distingue les membres de la même guilde, les guildes alliées, les pactes actifs et les liens personnels. Un pacte peut être affiché avec une alliance ou une rivalité personnelle. Le badge « En vacances » donne accès à l’échéance. Quand le suivi des empires oubliés est activé, « Inactif » signale 14 jours sans visite dans cet univers, hors vacances. Le statut disparaît à la reprise d’activité. Les règles de pillage et de conquête s’appliquent normalement.
+
+Tous les classements (points totaux des joueurs, bâtiments, recherche, flotte, nombre de colonies, crédits et guildes) sont figés entre deux calculs quotidiens, à 00 h et 12 h en Europe/Paris, en tenant compte des changements d’heure. Les points affichés dans l’aperçu de colonie et l’API utilisent le même instantané. Les points sont la valeur des biens actuellement possédés aux prix catalogue courants : (H + 2 M + 4 N + 8 A) / 200, hors électricité, arrondie à l’inférieur séparément pour bâtiments, recherches et militaire (vaisseaux et défenses). En Alpha, le premier calcul pondéré se compare au dernier classement disponible, même établi avec l’ancienne formule. Les scores utilisés pour les protections et combats restent en temps réel : ratio d’attaque 5:1 inchangé ; protection débutant tant que les 7 jours ne sont pas écoulés et que le score reste inférieur à 7 500.
 
 Les évolutions comparent les deux derniers calculs persistés : points actuels moins points précédents ; rang précédent moins rang actuel (une place gagnée est positive). Dans le tableau joueur, gains et pertes sont signés et entre parenthèses sur la même ligne que la valeur ; une valeur inchangée s’affiche « (=) ». Sans référence précédente, l’évolution s’affiche « (—) ». La présentation des guildes et de l’aperçu conserve ses marqueurs existants. Les nouveaux inscrits et guildes entrent au prochain calcul. Les noms, relations diplomatiques et protections restent actuels ; les joueurs supprimés ou devenus empires oubliés et les guildes archivées ne sont plus affichés, sans renuméroter les rangs avant l’échéance suivante.
 
-Le classement joueur propose points totaux (défaut), bâtiments, recherche, flotte et nombre de planètes. Chaque catégorie possède son rang et sa variation ; le tri global, décroissant par défaut ou croissant après un second clic sur l’en-tête actif, précède la pagination de 50 lignes. Catégorie et sens sont conservés entre les pages et au retour d’un signalement. Le rang officiel de l’instantané ne change pas avec le sens d’affichage. Les égalités conservent l’ordre des rangs de l’instantané, issu du départage existant par pseudonyme, sans casse. Aucune variation de rang bâtiments/recherche n’est inventée pour les anciens instantanés : elle devient disponible après deux calculs contenant ce rang.
+Le classement joueur propose points totaux (défaut), bâtiments, recherche, flotte, nombre de planètes et crédits disponibles. Chaque catégorie possède son rang et sa variation ; le tri global, décroissant par défaut ou croissant après un second clic sur l’en-tête actif, précède la pagination de 50 lignes. Catégorie et sens sont conservés entre les pages et au retour d’un signalement. Le rang officiel de l’instantané ne change pas avec le sens d’affichage. Les égalités conservent l’ordre des rangs de l’instantané, issu du départage existant par pseudonyme, sans casse. Aucune variation de rang bâtiments/recherche n’est inventée pour les anciens instantanés : elle devient disponible après deux calculs contenant ce rang.
 
 Le relais existant déclenche les calculs même sans visite. Les lectures rattrapent une échéance manquée ; après interruption, le calcul utilise l’état disponible à la reprise et indique son heure réelle, sans inventer les états des jours manqués. Les constructions et recherches déjà terminées sont réconciliées avant le calcul. Les instantanés et leurs dernières évolutions sont conservés en base, avec uniquement des identifiants et valeurs de classement, sans copie des identités.
 
@@ -670,7 +684,7 @@ du plus récent au plus ancien, avec 50 résultats par page après tri et filtra
 L’archive est personnelle à la participation dans l’univers : retirer un rapport
 de sa liste n’affecte pas celle d’un autre participant. Archive/restauration
 individuelle ou par sélection, sans supprimer ni altérer les rapports d’origine.
-L’archivage n’accorde aucun droit de consultation supplémentaire.
+Le retrait définitif depuis les archives masque le rapport pour ce joueur dans les deux listes. Les autres destinataires conservent leur accès. L’archivage n’accorde aucun droit de consultation supplémentaire.
 
 Un administrateur actif peut attribuer un type/rang de vaisseaux existant au
 stock au sol d’une colonie du joueur désigné. Motif et confirmation obligatoires,
@@ -884,7 +898,7 @@ cette probabilité réelle. Victoires, défaites, égalités et autres issues re
 distinctes ; les détails des dix combats sont repliables, sans pertes moyennes. Les deux camps, leurs arrivées
 et les défenses sont saisis ; occupations, interventions non saisies, voyages,
 butin et reconstruction ne sont pas estimés. Aucun ordre, perte ou paiement
-réel n’est appliqué. Les limites de calcul sont décrites dans le
+réel n’est appliqué. Les scénarios volumineux validés passent en calcul différé, avec un résultat privé consultable jusqu’à 24 heures ou jusqu’au prochain calcul différé. Les limites de calcul sont décrites dans le
 [suivi technique](CADRAGE_OUTILS_STRATEGIQUES.md).
 
 Seuls ses vaisseaux disponibles et un rapport d’espionnage encore accessible
@@ -911,6 +925,10 @@ absent. Les résultats sont paginés par 50 et les dates utilisent le fuseau cho
 
 Décision du 14 novembre 2026 : ces valeurs sont une base d’essais Alpha, pas un équilibrage confirmé par les joueurs. Configuration : `app/config/game/espionage.yaml`.
 
+Dans la liste des renseignements et dans le rapport, l’expéditeur voit le propriétaire observé à l’arrivée. Pour les anciens rapports, le nom est affiché lorsque la date d’acquisition confirme la possession de la planète. Les coordonnées du rapport ouvrent son système sur la carte. Dans un nouveau rapport de détection reçu, le défenseur voit le nom de l’expéditeur si le système d’origine lui était connu lors de la détection.
+
+Depuis les deux vues de Galaxie, l’envoi rapide permet de combiner les rangs dans la limite de 100 sondes au total et de la taille de flotte autorisée. Le stock de la colonie de départ est vérifié pour chaque rang au départ.
+
 Le risque de détection de base vaut 50 % pour une sonde Basique, 40 % pour une Intermédiaire et 30 % pour une Supérieure. Pour plusieurs rangs, prendre la moyenne pondérée par leurs quantités, sans arrondi intermédiaire. Le rang n’ajoute aucun renseignement.
 
 Le bonus défensif vaut `min(20, floor(sondes présentes / 5))` points : 0 à 4 sondes donnent 0 point ; 5 donnent 1 ; 99 donnent 19 ; 100 ou davantage donnent 20. Chaque sonde compte pour une unité, quel que soit son rang. Le périmètre reste celui du moteur : sondes dans les flottes inactives de la planète, en défense ou en orbite sur elle ; les trajets ne sont pas ajoutés. Une planète PNJ sans propriétaire conserve le décompte de sa garnison de sondes et ses recherches PNJ.
@@ -925,7 +943,7 @@ Le score reste `1 + Analyse tactique de l’espion − Analyse tactique adverse 
 
 ## Profils des joueurs et pages de guildes — 14 novembre 2026
 
-Les profils sont consultables par les joueurs connectés du même univers, depuis le classement, les messages et les membres de guilde. Ils affichent uniquement pseudo, guilde/tag et les cinq scores/rangs déjà publics du classement quotidien. Un nouveau joueur sans instantané reste « Pas encore classé ». Aucun email, activité précise, coordonnées ou effectif militaire n’est exposé ; aucun système de titres ou trophées n’est ajouté.
+Les profils sont consultables par les joueurs connectés du même univers, depuis le classement, les messages et les membres de guilde. Ils affichent le pseudo, la guilde, les titres et la bannière équipés. Les cinq scores publics du profil (total, bâtiments, recherche, flotte et planètes) proviennent du dernier relevé. Les crédits se consultent dans le classement. Un nouveau joueur sans instantané reste « Pas encore classé ». Aucun email, activité précise, coordonnées ou effectif militaire n’est exposé.
 
 Les pages des guildes sont consultables dans le même univers lorsque les guildes y sont activées. Elles montrent nom/tag, description, logo, bannière, commandant et nombre de membres. Seul le commandant actuel peut modifier la présentation, même si des grades disposent d’autres permissions déléguées. Les descriptions restent du texte simple, échappé à l’affichage ; les images sont contrôlées et réencodées. Voir les [contraintes et limites](PROFILS_JOUEURS_GUILDES.md).
 
@@ -973,7 +991,11 @@ L’administration choisit la période de visibilité dans chaque univers. Les p
 
 ## Bourse de ressources
 
-La station commerciale A:0:0, ouverte par univers, échange les quatre matériaux sans électricité. Le lot voyage sur les propres cargos du joueur, protégés en mission commerciale. Il est échangé en station après 30 minutes, puis livré après les 30 minutes du retour. Au déchargement, le surplus est placé dans une boîte de ressources de l’empire, y compris après un rappel. Si l’inventaire est plein, la boîte attend une place. Les frais d’essai sont de 2 %. Vendredi à 9 h à Paris, les marchands réapprovisionnent jusqu’à la moitié des ventes réelles hebdomadaires de la station, sans dépasser la cible ni modifier les cours. [Détail du parcours et du stock](BOURSE_DE_RESSOURCES.md).
+La station commerciale A:0:0, ouverte par univers, échange les quatre matériaux sans électricité. Le lot voyage sur les propres cargos du joueur, protégés en mission commerciale. Un même convoi peut réunir les rangs Basique, Intermédiaire et Supérieur dans la limite de flotte de l’univers. Il est échangé en station après 30 minutes, puis livré après les 30 minutes du retour. Au déchargement, le surplus est placé dans une boîte de ressources de l’empire, y compris après un rappel. Si l’inventaire est plein, la boîte attend une place. Les frais d’essai sont de 2 %. Vendredi à 9 h à Paris, les marchands réapprovisionnent une fraction des ventes réelles hebdomadaires de la station (50 % par défaut), sans dépasser la cible. Leur livraison réduit la rareté des ressources livrées. [Détail du parcours et du stock](BOURSE_DE_RESSOURCES.md).
+
+Les cours partent de 1 crédit pour l’hydrogène, 2 pour le métal, 4 pour le nano et 8 pour l’antimatière. Ils augmentent sous la réserve cible et diminuent au-dessus, entre 50 et 150 % du cours initial. Le comptoir délivre un devis pour le lot entier. Le troc applique 2 % de frais. La station paie les ventes en crédits après déduction de 2 % et facture les achats avec 2 % de frais. Chaque empire dispose de son propre solde par univers. Le classement affiche les crédits disponibles lors du relevé de minuit ou midi à Paris. Les crédits sont distincts des points de protection.
+
+Sur le marché des joueurs, le vendeur dépose sa cargaison à A:0:0 et fixe le prix unitaire en crédits. La taxe exigible à la publication est calculée sur le prix total au taux de l’univers (2 % par défaut), puis arrondie au centime supérieur. Elle est détruite immédiatement. Un solde insuffisant empêche la publication. Le vendeur reçoit le prix intégral des unités effectivement achetées. Les achats partiels et le retrait des invendus se règlent en station. Retirer une offre ne rembourse pas sa taxe. Un rapatriement volontaire depuis le dépôt nécessite un convoi. Le retour des invendus à échéance est automatique.
 
 ## Bonus quotidiens temporaires
 
@@ -991,9 +1013,17 @@ Un retrait quotidien par **compte**, tous univers confondus. Le jour change à m
 
 L’effet combat est figé à l’ouverture du combat et ne s’applique pas aux combats PNJ. Les trajets spécifiques de la Bourse, de la campagne pirate et des convois du Hall ne prennent pas le bonus de vol.
 
+## Campagnes pirates
+
+La progression est propre à la participation dans l’univers. Chaque victoire ouvre la mission suivante. À la fin des vingt missions, le dossier passe à la campagne suivante. Les vingt victoires précédentes restent acquises. Le titre de chaque finale est attribué une seule fois par compte et s’équipe dans le profil.
+
+La flotte de chaque nouvelle rencontre reprend les classes déjà rencontrées et ajoute celle du chapitre en cours. Le rapport de reconnaissance révèle les rangs et les effectifs. Le fret dépend de leur coût catalogue dans l’univers et reste figé dès le départ de la sonde. Les dossiers déjà engagés gardent leurs conditions.
+
 ## Rapports de campagne et fret des convois pirates
 
-Les rapports privés de reconnaissance et de combat de la campagne rejoignent les rubriques Espionnage et Combats. Chaque trajet du convoi produit un rapport de transport dans Économie. À la livraison, une boîte de ressources contient la totalité du fret annoncé, demi-unités comprises. Le joueur choisit une colonie de son univers à l’ouverture. Elle doit pouvoir accueillir tout le contenu. Une livraison déjà créditée avant cette évolution reste acquise et ne donne aucune boîte supplémentaire.
+La reconnaissance pirate envoie une seule sonde de la colonie de départ, du premier rang disponible dans l’ordre Basique, Intermédiaire, Supérieur. Le devis indique le rang qui sera perdu. La durée et le carburant aller-retour dépendent de la sonde retenue. Sans sonde à quai, le départ est indisponible.
+
+Les rapports privés de reconnaissance et de combat de la campagne rejoignent les rubriques Espionnage et Combats. Chaque trajet du convoi produit un rapport de transport dans Économie. À la livraison, une boîte de ressources contient la totalité du fret annoncé, demi-unités comprises. Le joueur choisit une colonie de son univers à l’ouverture. Le joueur peut confirmer la perte du surplus si les entrepôts manquent de place. Une livraison déjà créditée avant cette évolution reste acquise et ne donne aucune boîte supplémentaire.
 
 ## Notifications des boîtes et des demandes d’orbite
 
@@ -1002,3 +1032,7 @@ Les nouvelles boîtes de convoi pirate et de surplus de Bourse expirent exacteme
 Une boîte de convoi pirate devient nouvelle lors de sa livraison effective. Toute nouvelle boîte suit cette règle de signalement, quelle que soit sa provenance. Un objet reçu lorsque l’inventaire est plein est signalé dans les récompenses en attente. Son éventuelle promotion conserve son état de lecture. La consultation de l’onglet Boîtes marque les boîtes affichées comme vues sans les ouvrir. Un premier retrait réussi, même partiel pour l’Avent, ou un marquage comme vu retire le signal de la boîte. Les stocks antérieurs conservent leur état de lecture.
 
 Le badge Flottes compte les demandes d’orbite reçues qui attendent encore une réponse sur les colonies du joueur dans son univers. Le lien ouvre la colonie de la demande à l’échéance la plus proche. Les anciennes demandes à traiter après l’arrivée restent accessibles.
+
+## Édition du jeu par univers
+
+Le badge manuel disparaît à la visite suivante et préserve le calendrier naturel J14/J30. La conversion administrative est distincte et définitive. Une mission pirate supplémentaire peut proposer plusieurs vagues et un fret fixé avant l’espionnage. Les offres nouvelles expirent par défaut à sept jours ; le taux de mise en vente initial est de 2 %, la station conserve une capacité illimitée par défaut et le marchand remplace par défaut 50 % des ventes dans la limite de la cible de stock. Les réglages sont propres à l’univers. Le vendeur choisit la colonie de retour des invendus. À l’expiration, le stock qui excède sa capacité est perdu. Voir les [éditeurs administratifs](EDITEURS_ADMIN.md).

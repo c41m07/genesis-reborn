@@ -3,7 +3,7 @@
 namespace App\Controller;
 
 use App\Entity\{Planet, PlanetBuilding, PlayerTechnology, PlayerDiscovery, Fleet, FleetShip};
-use App\Repository\{GameRepository, GuildHallRepository, ResourceMarketRepository};
+use App\Repository\{EmpireFleetRepository, GameRepository, GuildHallRepository, ResourceMarketRepository};
 use App\Service\Universe\UniverseContext;
 use App\Service\Notification\JournalService;
 use App\Service\Colony\{CatalogueInsights, CatalogueItemLink, ColonyComparisonActivities, ColonyView, GameShell, ResourceService, LiveRegionResponse};
@@ -90,21 +90,31 @@ final class ColonyController extends AbstractController
             }
         }
         return $this->render('colony/planets.html.twig', [
+            'planet' => $request->query->has('colony') ? $this->owned($request->query->getInt('colony')) : null,
             'membership' => $membership,
             'planets' => $planets,
             'position_modifiers' => $positionModifiers,
             'comparison_activities' => $tableView ? $comparison->forPlanets($membership, $planets) : null,
             'table_view' => $tableView,
-            'comparison_resource' => in_array($request->query->getString('resource'), [
-                'metal',
-                'nano',
-                'hydrogen',
-                'antimatter',
-                'electricity',
-            ], true) ? $request->query->getString('resource') : 'metal',
             'planet_details' => $details->planets($membership),
         ]);
     }
+    #[Route('/planetes/flotte', name: 'app_planets_fleet', methods: ['GET'])]
+    public function empireFleet(Request $request, EmpireFleetRepository $fleets, GameCatalog $catalog): Response
+    {
+        $member = $this->context->membership();
+        $planet = $request->query->has('colony') ? $this->owned($request->query->getInt('colony')) : null;
+        $ships = $fleets->ships($member);
+
+        return $this->render('colony/empire_fleet.html.twig', [
+            'membership' => $member,
+            'planet' => $planet,
+            'ships' => $ships,
+            'total' => array_sum(array_column($ships, 'quantity')),
+            'catalog' => $catalog->forUniverse($member->universe)['catalog']['ships'],
+        ], new Response(headers: ['Cache-Control' => 'private, no-store']));
+    }
+
     #[Route('/planetes/{id}', name: 'app_colony', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function show(
         int $id,
@@ -443,13 +453,16 @@ final class ColonyController extends AbstractController
         }
         $galaxies = array_values($galaxiesById);
         $ownedPlanets = $this->repo->planets($m->universe, $m);
-        $originId = (int) $request->getSession()->get('selected_planet_' . $m->id, 0);
+        $originId = $request->query->getInt('colony', (int) $request->getSession()->get('selected_planet_' . $m->id, 0));
         $mapOrigin = null;
         foreach ($ownedPlanets as $ownedPlanet) {
             if ($ownedPlanet->id === $originId) {
                 $mapOrigin = $ownedPlanet;
                 break;
             }
+        }
+        if ($request->query->has('colony') && !$mapOrigin) {
+            throw $this->createNotFoundException('Planète de départ inaccessible.');
         }
         $mapOrigin ??= $ownedPlanets[0] ?? null;
         $defaultGalaxyId = $interactive ? $mapOrigin?->solarSystem->galaxy->id : null;
@@ -508,7 +521,7 @@ final class ColonyController extends AbstractController
             foreach (GameCatalog::TIERS as $tier) {
                 $quantity = $mapStock[$slug][$tier] ?? 0;
                 if ($quantity > 0) {
-                    $mapMissionShips[$slug][] = [
+                    $mapMissionShips[$slug][$tier] = [
                         'tier' => $tier,
                         'label' => $catalog->getTierForUniverse($m->universe, 'ships', $slug, $tier)['label'],
                         'quantity' => $quantity,
@@ -616,6 +629,7 @@ final class ColonyController extends AbstractController
                 'systems' => $mapSystems,
                 'selectedSystemId' => $selectedId > 0 ? $selectedSystem['system']->id : null,
                 'origin' => $mapOrigin ? [
+                    'planetId' => $mapOrigin->id,
                     'planetName' => $mapOrigin->name,
                     'planetCoordinates' => $mapOrigin->coordinates(),
                     'galaxyId' => $mapOrigin->solarSystem->galaxy->id,
@@ -637,7 +651,9 @@ final class ColonyController extends AbstractController
         $hasColonySlot = count($ownedPlanets) + $this->occupations->reservedSlots($m) < $this->occupations->colonyLimit($m);
         return [
             'membership' => $m,
+            'planet' => $request->query->has('colony') ? $mapOrigin : null,
             'map_origin' => $mapOrigin,
+            'map_tiers' => $catalog->tiers(),
             'map_mission_ships' => $mapMissionShips,
             'map_fleet_limit' => $mapFleetLimit,
             'systems' => $systems,

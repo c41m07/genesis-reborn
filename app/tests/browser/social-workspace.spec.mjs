@@ -125,12 +125,25 @@ test('L7E A : tableaux complets, protection au clavier et colonnes des guildes s
     const owner = await register(page, 'Ranking', 'Omega');
     const context = await browser.newContext({ baseURL });
     try {
-        const peer = await register(await context.newPage(), 'Ranking-Peer', 'Omega');
+        const peerPage = await context.newPage();
+        const peer = await register(peerPage, 'Ranking-Peer', 'Omega');
         await page.goto('/guildes/creer');
         await expect(page.getByLabel('Nom de votre nouvelle guilde')).toBeVisible();
         await page.getByLabel('Nom de votre nouvelle guilde').fill('La confrérie des explorateurs des mondes lointains');
         await page.getByLabel('Tag de la guilde', { exact: true }).fill('L7E');
         await page.getByRole('button', { name: 'Fonder une guilde' }).click();
+        runIsolatedSql(process.env.BROWSER_ROUTER,
+            `INSERT INTO profile_cosmetic(player_id,code,awarded_at,equipped)
+             SELECT player_id,'amateur_pirate_hunter',UTC_TIMESTAMP(),1 FROM player_universe WHERE id=${owner.member}
+             UNION ALL SELECT player_id,'polar_night',UTC_TIMESTAMP(),0 FROM player_universe WHERE id IN (${owner.member},${peer.member})
+             UNION ALL SELECT player_id,'guardian_of_stars',UTC_TIMESTAMP(),0 FROM player_universe WHERE id=${owner.member}
+             UNION ALL SELECT player_id,'guardian_of_stars',UTC_TIMESTAMP(),0 FROM player_universe WHERE id=${peer.member}`);
+        await page.goto('/profil#profile-cosmetics');
+        await expect(page.getByRole('checkbox', { name: /Chasseur de Pirate amateur/ })).toBeChecked();
+        await page.getByRole('checkbox', { name: /Gardien des étoiles/ }).check();
+        await page.getByRole('checkbox', { name: /Nuit polaire/ }).check();
+        await page.getByRole('button', { name: 'Enregistrer l’apparence' }).click();
+        await expect(page.getByRole('checkbox', { name: /Gardien des étoiles/ })).toBeChecked();
         // Deux calculs avec les mêmes joueurs garantissent une variation visible « (=) ».
         // Sans cet état, la première lecture peut ne montrer que « (—) » et masquer un débordement.
         const expireRanking = () => runIsolatedSql(process.env.BROWSER_ROUTER, 'UPDATE leaderboard_snapshot SET updated_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 2 DAY)');
@@ -145,6 +158,12 @@ test('L7E A : tableaux complets, protection au clavier et colonnes des guildes s
             await expect(ownRow.locator('td').first().locator('.ranking-change')).toHaveText('(=)');
             await expect(ownRow.locator('.leaderboard-contact,.leaderboard-report')).toHaveCount(0);
             const peerRow = page.getByRole('row').filter({ hasText: peer.name });
+            await expect(ownRow.locator('th .ranking-label--title')).toHaveText(['Chasseur de Pirate amateur', 'Gardien des étoiles']);
+            await expect(ownRow.getByText('Vous', { exact: true })).toHaveCount(0);
+            await expect(peerRow.locator('.ranking-label--title')).toHaveCount(0);
+            await expect(peerRow.locator('.ranking-label--protection')).toHaveText('Protégé');
+            await expect(ownRow).toHaveCSS('background-image', /genesis-avent-panorama-720/);
+            await expect(peerRow).not.toHaveClass(/ranking-banner--polar-night/);
             const protection = peerRow.locator('.ranking-protection summary');
             await protection.focus();
             await page.keyboard.press('Enter');
@@ -163,7 +182,8 @@ test('L7E A : tableaux complets, protection au clavier et colonnes des guildes s
                 expect(overflowingCells).toEqual([]);
                 if (width <= 390) {
                     await peerRow.locator('.ranking-extra summary').click();
-                    await expect(peerRow.locator('.ranking-extra dl dt')).toHaveCount(4);
+                    await expect(peerRow.locator('.ranking-extra dl dt')).toHaveCount(5);
+                    await expect(peerRow.locator('.ranking-extra dt').last()).toHaveText('Crédits');
                     await expect(peerRow.locator('.ranking-extra dl')).toBeVisible();
                     await peerRow.locator('.ranking-extra summary').click();
                 }
@@ -207,6 +227,73 @@ test('L7E A : tableaux complets, protection au clavier et colonnes des guildes s
                     await page.screenshot({ path: info.outputPath(`guildes-${theme}-${width}.png`), fullPage: true, animations: 'disabled' });
                 }
             }
+        }
+        await page.goto('/classement');
+        await page.getByRole('link', { name: owner.name, exact: true }).click();
+        await expect(page.locator('.commander-profile-identity .ranking-label--title')).toHaveText(['Chasseur de Pirate amateur', 'Gardien des étoiles']);
+        await peerPage.goto(page.url());
+        const heading = peerPage.locator('header.commander-profile-identity');
+        const banner = heading.getByRole('img', { name: 'Bannière Nuit polaire' });
+        for (const [theme, width] of [['dark', 1920], ['light', 390]]) {
+            await setTheme(peerPage, peer.name, theme);
+            await peerPage.setViewportSize({ width, height: 1080 });
+            await peerPage.reload();
+            await expect(banner).toBeVisible();
+            await expect.poll(() => banner.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+            await expect(heading.getByRole('link', { name: 'Écrire à ' + owner.name })).toBeVisible();
+            await expect(heading.locator('.ranking-label--title')).toHaveCount(2);
+            expect((await new AxeBuilder({ page: peerPage }).include('.commander-profile-identity').analyze()).violations).toEqual([]);
+            await heading.screenshot({ path: info.outputPath(`profil-banniere-${theme}-${width}.png`), animations: 'disabled' });
+        }
+        const project = process.env.BROWSER_ROUTER;
+        const peerBadges = page.getByRole('row').filter({ hasText: peer.name }).locator('.ranking-badges');
+        runIsolatedSql(project, `INSERT INTO alliance_contract (player_a_id,player_b_id,proposer_id,status)
+            VALUES (${owner.member},${peer.member},${owner.member},'accepted')`);
+        await page.goto('/classement');
+        await expect(peerBadges.locator('.ranking-label--commander')).toHaveText('Allié commandant');
+        runIsolatedSql(project, `UPDATE alliance_contract SET status='enemies' WHERE player_a_id=${owner.member} AND player_b_id=${peer.member}`);
+        await page.reload();
+        await expect(peerBadges.locator('.ranking-label--enemy')).toHaveText('Ennemi');
+        runIsolatedSql(project, `INSERT INTO guild_member (guild_id,player_universe_id)
+            SELECT id,${peer.member} FROM guild WHERE leader_id=${owner.member}`);
+        await page.reload();
+        await expect(peerBadges.locator('.ranking-label--guild')).toHaveText('Même guilde');
+        await expect(peerBadges.locator('.ranking-label--enemy')).toHaveCount(0);
+        runIsolatedSql(project, `UPDATE profile_cosmetic c JOIN player_universe m ON m.player_id=c.player_id
+            SET c.equipped=1 WHERE m.id=${peer.member} AND c.code='guardian_of_stars';
+            INSERT INTO profile_cosmetic(player_id,code,awarded_at,equipped)
+            SELECT player_id,'amateur_pirate_hunter',UTC_TIMESTAMP(),1 FROM player_universe WHERE id=${peer.member}`);
+        await page.reload();
+        await expect(peerBadges.locator('.ranking-label')).toHaveText(['Gardien des étoiles', 'Chasseur de Pirate amateur', 'Même guilde', 'Protégé']);
+        for (const width of [390, 320]) {
+            await page.setViewportSize({ width, height: 844 });
+            expect(await peerBadges.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+        }
+        runIsolatedSql(project, `INSERT INTO guild (universe_id,leader_id,name,tag)
+            SELECT universe_id,id,'Veilleurs du Nord','VN' FROM player_universe WHERE id=${peer.member};
+            UPDATE guild_member SET guild_id=(SELECT id FROM guild WHERE leader_id=${peer.member}) WHERE player_universe_id=${peer.member};
+            INSERT INTO guild_relation (guild_a_id,guild_b_id,proposer_id,status,version)
+            SELECT a.id,b.id,a.id,'pending',1 FROM guild a JOIN guild b ON a.leader_id=${owner.member} AND b.leader_id=${peer.member};
+            INSERT INTO vacation_period (membership_id,started_at,scheduled_end_at) VALUES (${peer.member},UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 2 DAY))`);
+        await page.reload();
+        await expect(peerBadges.locator('.ranking-label--allied-guild')).toHaveCount(0);
+        expireRanking();
+        await expect(peerBadges.locator('summary')).toHaveText('En vacances');
+        await peerBadges.locator('summary').click();
+        await expect(peerBadges.locator('details p')).toContainText('jusqu’au');
+        for (const [status, label, badge] of [
+            ['non_aggression', 'Pacte de non-agression', 'non-aggression'],
+            ['defense', 'Pacte de défense', 'defense'],
+            ['allies', 'Guilde alliée', 'allied-guild'],
+        ]) {
+            runIsolatedSql(project, `UPDATE guild_relation SET status='${status}' WHERE guild_b_id=(SELECT id FROM guild WHERE leader_id=${peer.member})`);
+            await page.reload();
+            await expect(peerBadges.locator('.ranking-label--' + badge)).toHaveText(label);
+            await expect(peerBadges.locator('.ranking-label--enemy')).toHaveCount(status === 'allies' ? 0 : 1);
+            await page.getByRole('navigation', { name: 'Classements', exact: true }).getByRole('link', { name: 'Guildes' }).click();
+            const guildRow = page.getByRole('row').filter({ hasText: 'Veilleurs du Nord' });
+            await expect(guildRow.locator('.ranking-label--' + badge)).toHaveText(label);
+            await page.getByRole('navigation', { name: 'Classements', exact: true }).getByRole('link', { name: 'Joueurs' }).click();
         }
         const plainContext = await browser.newContext({ baseURL, javaScriptEnabled: false, storageState: await page.context().storageState(), viewport: { width: 390, height: 1000 } });
         try {

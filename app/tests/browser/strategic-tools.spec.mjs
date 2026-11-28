@@ -45,6 +45,11 @@ test('P13 : assistant face-à-face et contrôles natifs du simulateur', async ({
    const nav=page.getByRole('navigation',{name:'Étapes du simulateur'});
    await expect(nav.getByRole('link')).toHaveText(['01Vaisseaux','02Défenses','03Recherches','04Simulation']);
    await expect(nav.getByRole('link',{name:'Vaisseaux',exact:true})).toHaveAttribute('aria-current','step');
+   const symbolFor = input => page.locator(`tr:has(#${input}) th[scope="row"] svg[aria-hidden="true"] use`);
+   for (const side of ['attacker','defender']) {
+    await expect(symbolFor(`sim-${side}-ships-fighter-basic`)).toHaveAttribute('href', /#fleet$/);
+    await expect(symbolFor(`sim-${side}-ships-probe-basic`)).toHaveAttribute('href', /#probe$/);
+   }
    const attacker=page.locator('#sim-attacker-ships-fighter-basic');
    const defender=page.locator('#sim-defender-ships-fighter-basic');
    await attacker.fill('24');
@@ -52,8 +57,38 @@ test('P13 : assistant face-à-face et contrôles natifs du simulateur', async ({
    const shipsStep=page.getByRole('region',{name:'Vaisseaux',exact:true});
    const cards=shipsStep.locator('.simulation-wizard-camp');
    await expect(cards).toHaveCount(2);
+   const classes = ['Légers', 'Bombardiers', 'Escorteurs', 'Lourds', 'Capitaux', 'Transport', 'Colonisation', 'Espionnage'];
+   await expect(cards.first().locator('th[scope="rowgroup"]')).toHaveText(classes);
+   await expect(cards.last().locator('th[scope="rowgroup"]')).toHaveText([...classes, 'Utilitaires']);
+   for (const card of await cards.all()) {
+    const light = card.locator('tbody').filter({ has: page.getByRole('rowheader', { name: 'Chasseur de patrouille', exact: true }) });
+    await expect(light.locator('th[scope="row"]')).toHaveText(['Chasseur de patrouille', 'Intercepteur atmosphérique', 'Chasseur furtif']);
+   }
    // Lire les deux rectangles au même instant même si le navigateur vient de défiler.
    const [left,right]=await cards.evaluateAll(elements=>elements.map(el=>el.getBoundingClientRect().toJSON()));
+   const swap=page.getByRole('button',{name:'Inverser l’attaquant et le défenseur',exact:true});
+   await expect(swap).toBeVisible();
+   await expect(swap.locator('use')).toHaveAttribute('href', /#swap-camps$/);
+   const button=await swap.boundingBox();
+   const header=await shipsStep.locator('header').boundingBox();
+   expect(button.width).toBeGreaterThanOrEqual(44);
+   expect(button.height).toBeGreaterThanOrEqual(44);
+   expect(Math.abs(button.x+button.width/2-header.x-header.width/2)).toBeLessThan(2);
+   expect(button.y+button.height).toBeLessThanOrEqual(left.top);
+   const arrowOffset = () => swap.evaluate(element => {
+    const button = element.getBoundingClientRect();
+    const arrows = element.querySelector('use').getBoundingClientRect();
+    return Math.max(
+     Math.abs(arrows.x + arrows.width / 2 - button.x - button.width / 2),
+     Math.abs(arrows.y + arrows.height / 2 - button.y - button.height / 2),
+    );
+   });
+   expect(await arrowOffset()).toBeLessThan(0.6);
+   await swap.hover();
+   await swap.locator('svg').evaluate(async icon => {
+    await Promise.all(icon.getAnimations().map(animation => animation.finished));
+   });
+   expect(await arrowOffset()).toBeLessThan(0.6);
    if (viewport.width===1920) {
     expect(right.left).toBeGreaterThanOrEqual(left.right);
     expect(Math.abs(left.top-right.top)).toBeLessThanOrEqual(2);
@@ -67,17 +102,30 @@ test('P13 : assistant face-à-face et contrôles natifs du simulateur', async ({
    }
    await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
    for (const card of await cards.all()) {
-    expect(await card.evaluate(el => el.querySelector('tbody tr:last-child').getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom)).toBe(true);
+    expect(await card.evaluate(el => el.querySelector('tbody:last-of-type tr:last-child').getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom)).toBe(true);
    }
    await page.screenshot({path:testInfo.outputPath('P13-wizard-ships-'+theme+'-'+viewport.width+'.png'),scale:'css',animations:'disabled'});
    await next.focus();
    await page.keyboard.press('Enter');
    await expect(page.getByRole('heading',{name:'Défenses',exact:true})).toBeFocused();
+   await expect(page.locator('#simulation-defenses header')).toContainText('Défenses');
+   await expect(page.locator('#simulation-defenses header #simulation-swap')).toBeVisible();
    await expect(page.getByText('Non applicable',{exact:true})).toBeVisible();
    await expect(page.locator('[name^="forces[attacker][defenses]"]')).toHaveCount(0);
    await expect(page.locator('[name^="forces[defender][defenses]"]').first()).toBeVisible();
+   await expect(page.getByRole('region', { name: 'Défenses', exact: true }).locator('th[scope="rowgroup"]')).toHaveText(['Anti-légers', 'Anti-escorteurs', 'Anti-lourds', 'Anti-capitaux']);
+   await expect(symbolFor('sim-defender-defenses-ground_turret_anti_light-basic')).toHaveAttribute('href', /#diplomacy$/);
+   await expect(symbolFor('sim-defender-fortress-fortress-basic')).toHaveAttribute('href', /#fortification$/);
    await page.getByRole('link',{name:'Continuer : recherches'}).click();
    await expect(page.getByRole('heading',{name:'Recherches',exact:true})).toBeFocused();
+   for (const side of ['attacker','defender']) {
+    await expect(symbolFor(`sim-${side}-research-vector_propulsion-basic`)).toHaveAttribute('href', /#propulsion$/);
+    await expect(symbolFor(`sim-${side}-research-weapon_calibration-basic`)).toHaveAttribute('href', /#target$/);
+    await expect.poll(() => symbolFor(`sim-${side}-research-vector_propulsion-basic`).evaluate(use => use.getBBox().width)).toBeGreaterThan(0);
+   }
+   for (const table of await page.getByRole('region', { name: 'Recherches', exact: true }).getByRole('table').all()) {
+    await expect(table.locator('th[scope="rowgroup"]')).toHaveText(['Logistique', 'Propulsion', 'Combat']);
+   }
    await expect(page.locator('[name^="forces[attacker][research]"]').first()).toBeVisible();
    await expect(page.locator('[name^="forces[defender][research]"]').first()).toBeVisible();
    await page.getByRole('link',{name:'Continuer : simulation'}).click();
@@ -101,6 +149,24 @@ test('P13 : assistant face-à-face et contrôles natifs du simulateur', async ({
    await nav.getByRole('link',{name:'Vaisseaux',exact:true}).click();
    await expect(attacker).toHaveValue('24');
    await expect(defender).toHaveValue('18');
+   await swap.focus();
+   await page.keyboard.press('Enter');
+   await expect(attacker).toHaveValue('18');
+   await expect(defender).toHaveValue('24');
+   await page.waitForLoadState('load');
+   const sources = page.locator('.simulation-wizard-sources');
+   if (!await sources.evaluate(element => element.open)) await sources.locator('summary').click();
+   const panels = sources.locator('.simulation-wizard-source');
+   await expect(panels.locator('h2 span')).toHaveText(['Attaquant', 'Défenseur']);
+   await expect(panels.first().locator('#simulation-source-intel-title')).toBeVisible();
+   await expect(panels.last().getByLabel('Colonie à défendre')).toBeVisible();
+   const [attackBox, defenseBox] = await panels.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+   if (viewport.width === 1920) expect(defenseBox.left).toBeGreaterThanOrEqual(attackBox.right);
+   else expect(defenseBox.top).toBeGreaterThanOrEqual(attackBox.bottom);
+   await nav.getByRole('link',{name:'Simulation',exact:true}).click();
+   const recap = page.locator('.simulation-wizard-recap .simulation-wizard-camps > div');
+   await expect(recap.locator('strong')).toHaveText(['Attaquant','Défenseur']);
+   await expect(recap.last()).toContainText('Les défenses de votre colonie participent au combat.');
    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
   }
  }
@@ -119,6 +185,17 @@ test('P13 : assistant face-à-face et contrôles natifs du simulateur', async ({
   const request=tab.waitForRequest(request=>request.method()==='POST' && new URL(request.url()).pathname==='/simulateur');
   await nativeImport.click();
   expect(new URLSearchParams((await request).postData()).get('wizard_action')).toBe('load_own');
+  await expect(tab.locator('#sim-attacker-ships-fighter-basic')).toHaveValue('2');
+  await expect(tab.locator('#sim-defender-ships-fighter-basic')).toHaveValue('18');
+  await tab.getByRole('button', {name:'Inverser l’attaquant et le défenseur'}).click();
+  await expect(tab.locator('#sim-attacker-ships-fighter-basic')).toHaveValue('18');
+  await expect(tab.locator('#sim-defender-ships-fighter-basic')).toHaveValue('2');
+  const sourceTitles = tab.locator('.simulation-wizard-source h2');
+  await expect(sourceTitles.nth(0)).toHaveAttribute('id', 'simulation-source-intel-title');
+  await expect(sourceTitles.nth(1)).toContainText('Défenseur');
+  await tab.getByRole('button', {name:'Inverser l’attaquant et le défenseur'}).click();
+  await expect(sourceTitles.nth(0)).toHaveAttribute('id', 'simulation-source-own-title');
+  await expect(sourceTitles.nth(0)).toContainText('Attaquant');
   await expect(tab.locator('#sim-attacker-ships-fighter-basic')).toHaveValue('2');
   await expect(tab.locator('#sim-defender-ships-fighter-basic')).toHaveValue('18');
   await expect(tab.locator('#simulation-research')).toBeVisible();
@@ -150,6 +227,18 @@ test('Simulateur : sources datées, champs inconnus éditables et brouillon cons
  await page.getByRole('button',{name:'Importer',exact:true}).click();
  await expect(page.locator('#sim-attacker-ships-fighter-basic')).toHaveValue('12');
  await expect(page.locator('#sim-defender-ships-fighter-basic')).toHaveValue('8');
+ const swap = page.getByRole('button', {name:'Inverser l’attaquant et le défenseur'});
+ await swap.click();
+ const attackSource = page.locator('.simulation-wizard-source').first();
+ await expect(attackSource.getByRole('link', {name:'Relire le rapport source'})).toBeVisible();
+ await expect(attackSource.getByLabel('Choisir un rapport d’espionnage')).toHaveValue(String(reportId));
+ await page.locator('#sim-attacker-ships-fighter-basic').fill('6');
+ page.once('dialog', dialog => dialog.accept());
+ await attackSource.getByRole('button', {name:'Importer', exact:true}).click();
+ await expect(page.locator('#sim-attacker-ships-fighter-basic')).toHaveValue('8');
+ await expect(page.locator('#sim-defender-ships-fighter-basic')).toHaveValue('12');
+ await swap.click();
+ await expect(page.locator('#sim-attacker-ships-fighter-basic')).toHaveValue('12');
  const reportLink=page.getByRole('link',{name:'Relire le rapport source'});
  await expect(reportLink).toBeVisible();
  expect(await reportLink.evaluate(link=>new URL(link.href).pathname)).toBe('/rapports/espionnage/'+reportId);
@@ -237,6 +326,7 @@ test('Simulateur : dix combats reproductibles, détails accessibles et aucune mu
  const campTables=trial.locator('.simulation-losses');
  await expect(campTables).toHaveCount(2);
  for(const table of await campTables.all()){
+  await expect(table.locator('[data-simulation-unit="fighter"] th use')).toHaveAttribute('href', /#fleet$/);
   await expect(table.getByRole('columnheader')).toHaveText(['Unité','Engagés','Survivants','Pertes']);
   const unitTotals=await table.locator('tbody tr').evaluateAll(rows=>rows.map(row=>[...row.querySelectorAll('td')].map(cell=>Number(cell.textContent.replace('−','-')))));
   expect(unitTotals.length).toBeGreaterThan(0);

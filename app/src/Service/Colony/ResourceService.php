@@ -146,12 +146,12 @@ final class ResourceService
                 $level = $this->tierLevel($levels[$building['slug']] ?? 0, $tier);
                 $factor = $this->catalog->productionTierFactor($tier);
                 $outputLevels += GameCatalog::compoundedLevels($level, $tier, $rules['building_level_growth'] ?? []) * $factor;
-                $powerLevels += $level * $factor;
+                $powerLevels += GameCatalog::compoundedLevels($level, $tier, $rules['extractor_electricity_level_growth'] ?? []) * $factor;
             }
             if ($outputLevels <= 0) {
                 continue;
             }
-            // La consommation électrique dépend des niveaux installés, l’hydrogène du débit produit.
+            // L’électricité dépend des niveaux de chaque rang. Le réacteur prélève son hydrogène selon le débit produit.
             $location = $this->positionFactor($planet, $resource) * $mult;
             $rate = $outputLevels * ($building['production_per_level'] ?? $rules['mine_production_per_level']) * $location * $eventMultiplier;
             $electricity = $resource === 'electricity' ? 0.0 : $powerLevels * ($building['electricity_use_per_level'] ?? $rules['factory_electricity_use_per_level']) * $location;
@@ -285,8 +285,8 @@ final class ResourceService
         $result=[];
         foreach($this->catalog->rules()['resources'] as $slug=>$label){
             $capacity=$this->capacity($planet,$slug,$levels);
-            $result[$slug]=['label'=>$label,'stock'=>0.0,'rate'=>0.0,'capacity'=>$capacity,'protectedCapacity'=>$capacity*$protectedRatio,'productivity'=>null];
-            if($includeEconomy) $result[$slug]+= ['gross'=>0.0,'consumption'=>0.0,'uncredited'=>0.0,'sources'=>[],'consumptionSources'=>[],'estimateSeconds'=>null,'potentialGross'=>0.0,'potentialSources'=>[],'productionInputs'=>[],'consumptionPotential'=>0.0,'consumerSources'=>[]];
+            $result[$slug]=['label'=>$label,'stock'=>0.0,'rate'=>0.0,'capacity'=>$capacity,'protectedCapacity'=>$capacity*$protectedRatio,'productivity'=>null,'estimateSeconds'=>null];
+            if($includeEconomy) $result[$slug]+= ['gross'=>0.0,'consumption'=>0.0,'uncredited'=>0.0,'sources'=>[],'consumptionSources'=>[],'potentialGross'=>0.0,'potentialSources'=>[],'productionInputs'=>[],'consumptionPotential'=>0.0,'consumerSources'=>[]];
         }
         if($rows===[])return $result;
         $stocks = [];
@@ -297,6 +297,12 @@ final class ResourceService
         foreach($this->catalog->rules()['resources'] as $slug=>$label){
             $result[$slug]['stock']=max(0.0,(float)($simulation['stocks'][$slug]??0));
             $result[$slug]['rate']=(float)($simulation['rates'][$slug]??0.0);
+            $rate = $result[$slug]['rate'];
+            if (abs($rate) > 1e-9) {
+                $stock = $result[$slug]['stock'];
+                $remaining = $rate > 0 ? max(0.0, $result[$slug]['capacity'] - $stock) : $stock;
+                $result[$slug]['estimateSeconds'] = (int) ceil($remaining / abs($rate));
+            }
             if($includeEconomy) {
                 foreach(['gross'=>'production','consumption'=>'consumption','uncredited'=>'uncredited'] as $field=>$key) $result[$slug][$field]=(float)($simulation[$key][$slug]??0.0);
                 $result[$slug]['sources']=$simulation['sources'][$slug]??[];
@@ -320,8 +326,6 @@ final class ResourceService
                 }
                 $result[$slug]['consumerSources']=$consumerSources;
                 $result[$slug]['consumptionPotential']=array_sum(array_column($consumerSources,'gross'));
-                $rate=$result[$slug]['rate'];$stock=$result[$slug]['stock'];
-                if(abs($rate)>1e-9) $result[$slug]['estimateSeconds']=(int)ceil(($rate>0?max(0.0,$result[$slug]['capacity']-$stock):$stock)/abs($rate));
             }
             if($slug!=='electricity'&&in_array($slug,$producedResources,true)){
                 $efficiency=(float)$simulation[$slug==='antimatter'?'antimatter_efficiency':'efficiency'];
@@ -365,10 +369,10 @@ final class ResourceService
      * Dépose les ressources dans la capacité existante. Pour un dépôt indivisible, overflow
      * indique la place manquante et aucune ressource du lot n’est créditée si elle est insuffisante.
      */
-    public function deposit(Planet $planet, array $cargo, bool $allOrNothing = false): array
+    public function deposit(Planet $planet, array $cargo, bool $allOrNothing = false, ?array $acceptedOverflow = null): array
     {
         // Le retrait indivisible est transactionnel et doit s’appuyer sur les stocks courants.
-        $rows = $this->materialize($planet, lockStocks: $allOrNothing);
+        $rows = $this->materialize($planet, lockStocks: $allOrNothing || $acceptedOverflow !== null);
         $levels = $this->repo->levelsByTier(PlanetBuilding::class, ['planet' => $planet]);
         $delivered = [];
         $overflow = [];
@@ -380,8 +384,13 @@ final class ResourceService
             $delivered[$slug] = min((float) $amount, $room);
             $overflow[$slug] = max(0.0, (float) $amount - $delivered[$slug]);
         }
-        if ($allOrNothing && max([0.0, ...array_values($overflow)]) > 0.0) {
-            return ['delivered' => array_fill_keys(array_keys($delivered), 0.0), 'overflow' => $overflow];
+        if ($allOrNothing || $acceptedOverflow !== null) {
+            foreach ($overflow as $slug => $amount) {
+                $limit = $allOrNothing ? 0.0 : ($acceptedOverflow[$slug] ?? 0.0);
+                if ($amount > $limit) {
+                    return ['delivered' => array_fill_keys(array_keys($delivered), 0.0), 'overflow' => $overflow];
+                }
+            }
         }
         foreach ($delivered as $slug => $amount) {
             $rows[$slug]->currentStock += $amount;

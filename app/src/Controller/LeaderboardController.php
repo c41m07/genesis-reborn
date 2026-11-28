@@ -2,7 +2,7 @@
 
 namespace App\Controller;
 
-use App\Service\Player\{DailyLeaderboard, RelationResolver};
+use App\Service\Player\{DailyLeaderboard, PlayerReportService, ProfileCosmetics, RelationResolver};
 use App\Service\Universe\UniverseContext;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\{JsonResponse, Request, Response};
@@ -16,19 +16,14 @@ final class LeaderboardController extends AbstractController
         UniverseContext $context,
         DailyLeaderboard $leaderboard,
         RelationResolver $relations,
+        ProfileCosmetics $cosmetics,
     ): Response
     {
         $membership = $context->membership();
         $tab = $request->query->getString('tab') === 'guilds' ? 'guilds' : 'players';
         $ownGuild = $relations->guild($membership);
         $daily = $leaderboard->forUniverse($membership);
-        $categories = [
-            'points' => 'Points totaux',
-            'buildings' => 'Points de bâtiments',
-            'research' => 'Points de recherche',
-            'fleet' => 'Points de flotte',
-            'planets' => 'Nombre de planètes',
-        ];
+        $categories = PlayerReportService::CATEGORIES;
         $category = $request->query->getString('category', 'points');
         if (!isset($categories[$category])) {
             $category = 'points';
@@ -40,6 +35,7 @@ final class LeaderboardController extends AbstractController
             'research' => 'research_points',
             'fleet' => 'fleet_points',
             'planets' => 'planets',
+            'credits' => 'credit_cents',
         ][$category];
         $rows = $tab === 'players' ? $daily['players'] : [];
         // Trier avant de paginer conserve les rangs globaux et le départage des égalités.
@@ -48,19 +44,21 @@ final class LeaderboardController extends AbstractController
         $pages = max(1, (int) ceil(count($rows) / $pageSize));
         $page = max(1, min($pages, $request->query->getInt('page', 1)));
         $rows = array_slice($rows, ($page - 1) * $pageSize, $pageSize);
+        $appearance = $cosmetics->forLeaderboard($membership->universe, array_column($rows, 'membership_id'));
         // Les relations restent actuelles ; seuls les joueurs de cette page ont besoin de cet enrichissement.
         foreach ($rows as &$row) {
             $peer = $row['membership'];
+            $row['cosmetics'] = $appearance[$peer->id] ?? [];
             $guild = $relations->guild($peer);
             $row['guild_tag'] = $guild?->tag;
-            $guildStatus = $relations->guildStatus($ownGuild, $guild);
-            $row['relation'] = $peer->id === $membership->id ? 'self' : ($relations->enemy($membership, $peer) ? 'enemy' : ($guildStatus === 'allies' ? 'guild' : ($relations->contract($membership, $peer)?->status === 'accepted' ? 'commander' : 'neutral')));
+            $guildBadge = $relations->rankingGuildBadge($ownGuild, $guild);
+            $row['badges'] = $relations->rankingPlayerBadges($membership, $peer, $guildBadge);
+            $row['relation'] = $peer->id === $membership->id ? 'self' : ($row['badges'][0] ?? 'neutral');
         }
         unset($row);
         $guildRows = $tab === 'guilds' ? $daily['guilds'] : [];
         foreach ($guildRows as &$row) {
-            $status = $relations->guildStatus($ownGuild, $row['guild']);
-            $row['relation'] = $status === 'enemies' ? 'enemy' : ($status === 'allies' ? 'guild' : 'neutral');
+            $row['relation'] = $relations->rankingGuildBadge($ownGuild, $row['guild']) ?? 'neutral';
         }
         unset($row);
         return $this->render('player/leaderboard.html.twig', [
@@ -86,6 +84,7 @@ final class LeaderboardController extends AbstractController
             'ranks' => $row['ranks'],
             'score_changes' => $row['score_changes'],
             'rank_changes' => $row['rank_changes'],
+            'credit_cents' => $row['credit_cents'],
             'username' => $row['membership']->player->username,
             'total_points' => $row['total_points'],
             'research_points' => $row['research_points'],
