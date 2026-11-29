@@ -5,6 +5,25 @@ use Doctrine\ORM\Mapping as ORM;
 
 class OutboxMessage
 {
+    public const EVENT_KINDS = [
+        'queue',
+        'fleet',
+        'combat',
+        'universe',
+        'occupation',
+        'guild_project',
+        'reconstruction',
+        \App\Message\AdventCaptureDue::KIND,
+        \App\Message\PlayerCombatSimulationDue::KIND,
+        \App\Message\PlayerCombatSimulationDue::EXPIRY,
+        \App\Message\PirateReconnaissanceDue::KIND,
+        \App\Message\PirateAttackDue::KIND,
+        \App\Message\PirateConvoyDue::KIND,
+        \App\Message\PirateSurvivorsDue::KIND,
+        \App\Message\MarketConvoyDue::KIND,
+    ];
+    public const HELD_UNTIL_DUE = [\App\Message\AdventCaptureDue::KIND, \App\Message\PlayerCombatSimulationDue::EXPIRY];
+
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public ?int $id = null;
     #[ORM\Column(length: 30)]

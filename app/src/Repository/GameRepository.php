@@ -1251,28 +1251,12 @@ final class GameRepository
 
     public function outbox(bool $notifications, \DateTimeImmutable $now): array
     {
-        $query = $this->em->createQueryBuilder()->select('o')->from(OutboxMessage::class, 'o')->where($notifications ? 'o.kind = :kind' : 'o.kind IN (:kind)')->setParameter('kind', $notifications ? 'notification' : [
-            'queue',
-            'fleet',
-            'combat',
-            'universe',
-            'occupation',
-            'guild_project',
-            'reconstruction',
-            \App\Message\AdventCaptureDue::KIND,
-            \App\Message\PlayerCombatSimulationDue::KIND,
-            \App\Message\PlayerCombatSimulationDue::EXPIRY,
-            \App\Message\PirateReconnaissanceDue::KIND,
-            \App\Message\PirateAttackDue::KIND,
-            \App\Message\PirateConvoyDue::KIND,
-            \App\Message\PirateSurvivorsDue::KIND,
-            \App\Message\MarketConvoyDue::KIND,
-        ]);
+        $query = $this->em->createQueryBuilder()->select('o')->from(OutboxMessage::class, 'o')->where($notifications ? 'o.kind = :kind' : 'o.kind IN (:kind)')->setParameter('kind', $notifications ? 'notification' : OutboxMessage::EVENT_KINDS);
         if (!$notifications) {
             // La programmation annuelle peut précéder Noël de plusieurs mois.
             // L’outbox conserve les échéances longues jusqu’à leur heure, sans délai AMQP de longue durée.
             $query->andWhere('o.kind NOT IN (:holdUntilDue) OR o.dueAt <= :now')
-                ->setParameter('holdUntilDue', [\App\Message\AdventCaptureDue::KIND, \App\Message\PlayerCombatSimulationDue::EXPIRY])
+                ->setParameter('holdUntilDue', OutboxMessage::HELD_UNTIL_DUE)
                 ->setParameter('now', $now->setTimezone(new \DateTimeZone('UTC')));
         }
 
