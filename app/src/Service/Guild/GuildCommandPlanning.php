@@ -24,6 +24,7 @@ final readonly class GuildCommandPlanning
         private VacationCalendar $vacations,
         private CombatEventService $combat,
         private ClockInterface $clock,
+        private GuildCommandSortieQuote $sortieQuote,
     ) {
     }
 
@@ -100,6 +101,29 @@ final readonly class GuildCommandPlanning
 
 
     /**
+     * Aperçu sans reçu, débit ni mouvement. Le lancement refera les mêmes
+     * contrôles sous verrou avant de comparer l’empreinte du devis.
+     *
+     * @param list<int> $fleetIds
+     * @return array{duration:int,reserved_hall_fuel:float,confirmation:string}
+     */
+    public function preview(PlayerUniverse $actor, int $guildId, int $hallId, int $planId, array $fleetIds, float $ratio): array
+    {
+        return $this->manager->transaction(function () use ($actor, $guildId, $hallId, $planId, $fleetIds, $ratio): array {
+            $selection = $this->lockSelection($actor, $guildId, $hallId, $planId, $fleetIds, null);
+            if ($selection === null) {
+                throw new \LogicException('Un aperçu du Centre ne prend pas de reçu d’action.');
+            }
+            $quote = $this->sortieQuote->forLockedSelection(
+                $selection['plan'], $selection['hall'], $selection['fleets'], $selection['target'], $ratio, $this->clock->now(),
+            );
+            unset($quote['routes']);
+
+            return $quote;
+        });
+    }
+
+    /**
      * Prépare le départ sous la transaction de l’appelant. Aucun ordre n’est
      * lancé ici : les devis, les réserves, l’état et l’outbox doivent être
      * écrits par l’appelant avant de rendre les verrous.
@@ -108,6 +132,15 @@ final readonly class GuildCommandPlanning
      * @return array{plan:GuildCommandPlan,hall:GuildHall,target:Planet,fleets:list<Fleet>,consents:array<int,GuildCommandConsent>}|null
      */
     public function lockLaunch(PlayerUniverse $actor, int $guildId, int $hallId, int $planId, array $fleetIds, string $key): ?array
+    {
+        return $this->lockSelection($actor, $guildId, $hallId, $planId, $fleetIds, $key);
+    }
+
+    /**
+     * @param list<int> $fleetIds
+     * @return array{plan:GuildCommandPlan,hall:GuildHall,target:Planet,fleets:list<Fleet>,consents:array<int,GuildCommandConsent>}|null
+     */
+    private function lockSelection(PlayerUniverse $actor, int $guildId, int $hallId, int $planId, array $fleetIds, ?string $key): ?array
     {
         if ($fleetIds === [] || !array_is_list($fleetIds)) {
             throw new \DomainException('Sélectionnez les flottes engagées qui doivent partir.');
@@ -123,7 +156,7 @@ final readonly class GuildCommandPlanning
         }
         $hall = $this->access->lockCommandSortie($actor, $guildId, $hallId);
         $this->assertBuilt($hall);
-        if (!$this->guard->receipt($actor, $key)) {
+        if ($key !== null && !$this->guard->receipt($actor, $key)) {
             return null;
         }
         $plan = $this->lockOpenPlan($hall, $planId);
