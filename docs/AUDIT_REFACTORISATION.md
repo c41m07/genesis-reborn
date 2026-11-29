@@ -203,3 +203,39 @@ Dans le second scénario, une nouvelle soumission explicite du message d’origi
 - La première mise au point du banc a nécessité d’attendre la publication effective dans la file et d’éviter qu’un tube de journalisation non lu ralentisse les consommateurs. Les résultats ci-dessus proviennent des exécutions terminées avec ces deux corrections. La fréquence de l’incident en exploitation et les performances ne sont pas mesurées.
 
 **Proposition soumise à décision.** Étudier une reprise sur connexion propre après un rollback incohérent, avant que le consommateur ne traite une autre livraison. Critère de validation du futur correctif : sur le scénario du consommateur unique restant, reprise automatique, file d’échec vide et mêmes effets uniques que sur le consommateur sain. Les transactions, les verrous, le contrat du worker et la règle de report du round nécessitent l’accord du propriétaire avant modification.
+
+## Première erreur SQL lors du report d’un combat
+
+**29 novembre 2026, base `fe3dc7fd`.** MariaDB rejette l’`INSERT INTO combat_participant` du renfort avec l’erreur **1020 / HY000** (« Record has changed since last read »). Les deux erreurs **1305 / 42000** sur `ROLLBACK TO SAVEPOINT DOCTRINE_2` viennent ensuite. La [recette précédente](#relivraison-de-deux-arrivées-simultanées) décrit les conséquences pour Messenger.
+
+### Parcours observé
+
+1. Le [gestionnaire d’arrivée](../app/src/MessageHandler/FleetArrivedHandler.php) appelle [FleetService](../app/src/Service/Fleet/FleetService.php). Dans la transaction, le consommateur acquiert le verrou sur la participation, effectue une lecture ordinaire de cette participation et attend le verrou d’univers détenu par la recette. La lecture ordinaire ouvre une vue des données en `REPEATABLE READ`.
+2. Pendant cette attente, le [gestionnaire du combat](../app/src/Service/Combat/CombatEventService.php) reporte le round. Il renouvelle le jeton du combat et enregistre la prochaine échéance en outbox. Cette transaction se termine avant que le consommateur ne poursuive son arrivée.
+3. La synchronisation des files se termine normalement et libère ses savepoints. Ensuite, `joinAttack()` prépare le participant et la notification de renfort. Le [flush de la notification](../app/src/Service/Notification/NotificationService.php) ouvre un nouveau savepoint 2. MariaDB accepte l’insertion de la dépense de carburant, puis refuse celle du participant. La dépense disparaît avec le rollback. Sur une connexion indépendante, la flotte est toujours en trajet, sans participant ni dépense aller.
+4. Pour la connexion en échec sur le schéma migré, Performance Schema donne les instructions successives 93 à 97 : création du savepoint (succès), insertion du carburant (succès), insertion du participant (1020), puis deux tentatives de rollback vers le savepoint absent (1305). Au retour dans Messenger, DBAL indique un niveau de transaction de 2 et MariaDB indique `@@in_transaction = 0`.
+
+### Témoins sur base migrée
+
+| Flottes livrées | Écriture sur une connexion distincte | Arrivées validées | Arrivées en erreur 1020 |
+|---:|---|---:|---:|
+| 1 | Aucun report | 1 | 0 |
+| 2 | Aucun report | 2 | 0 |
+| 1 | Report avant la réception | 1 | 0 |
+| 2 | Report avant la réception | 2 | 0 |
+| 1 | Report pendant l’attente | 0 | 1 |
+| 2 | Report pendant l’attente | 1 | 1 |
+| 1 | Modification isolée du jeton pendant l’attente | 0 | 1 |
+| 1 | Insertion isolée de l’échéance en outbox pendant l’attente | 1 | 0 |
+
+Les deux derniers témoins séparent les écritures du report sur les seules données synthétiques. La modification de `combat_event.dispatch_token` pendant l’attente suffit à reproduire le conflit sur l’insertion du participant qui référence ce combat. La seule insertion en outbox laisse l’arrivée aboutir. Le jeton de combat et celui du message de flotte ont des fonctions distinctes. L’erreur survient lors de l’écriture SQL du participant.
+
+Une seule arrivée suffit. Avec deux arrivées du même attaquant, la barrière observe un consommateur en attente sur `universe` et l’autre sur `player_universe`. Le compteur serveur `Innodb_deadlocks` reste à zéro. Aucune attribution de boost n’intervient dans ces essais. L’hypothèse d’un ordre de verrous inversé avec un boost reste un parcours distinct à examiner.
+
+### Protocole et limites
+
+SchemaTool a d’abord reproduit la séquence 1020 → 1305 → 1305. La série de huit témoins a ensuite utilisé une nouvelle instance MariaDB 11.8.9 et RabbitMQ jetables, avec toutes les migrations jusqu’à `Version20261129150000`. Chaque essai restaure la même référence synthétique puis prépare les acteurs. Niveau d’isolation `REPEATABLE READ`, `innodb_snapshot_isolation=1`, PHP 8.4 et vrais consommateurs `messenger:consume async`. Aucun réglage d’isolation n’a été modifié pour obtenir le résultat.
+
+Le banc reprend la première échéance à +60 secondes et la graine 77 de la #224. Il compare les messages de première livraison et les lignes persistées avant la reprise différée. La trace serveur provient de `performance_schema.events_statements_history_long`, avec les collecteurs `events_statements_current` et `events_statements_history_long` actifs. La chronologie est triée par `EVENT_ID` sur la connexion en échec. Les empreintes SQL suffisent pour identifier les tables et les codes d’erreur.
+
+Les huit témoins sur migrations passent avec 109 assertions de recette, y compris les cas où l’échec est attendu. Les fréquences en exploitation et le gain de performance restent non mesurés. La proposition de récupération du worker après un rollback incohérent reste soumise au propriétaire. Un futur correctif doit aussi repasser le témoin du report pendant l’attente, préserver le report, les jetons et les droits, et permettre une reprise sans double effet.
