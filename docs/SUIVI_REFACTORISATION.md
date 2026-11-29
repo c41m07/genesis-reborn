@@ -1,6 +1,6 @@
 # Reprendre la refactorisation
 
-Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `016d7e39` (fusion du guide du relais). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
+Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `edc96597` (fusion du placement du Hall). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
 
 ## État vérifié
 
@@ -19,12 +19,13 @@ Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `016d7e39` (fusion du
 | Profils des défenses | [PR #221](https://github.com/c41m07/genesis-reborn/pull/221), branche `refactor/lectures-profils-defenses`, base `a7e4da99`, code `bf54a625` | Recette locale réussie. Fusion vers dev avec CI sautée. Mesures à zéro, un et quatre types dans le rapport. |
 | Signal du relais d’outbox | [PR #222](https://github.com/c41m07/genesis-reborn/pull/222), branche `docs/signal-relais-outbox`, base `1e03e04e`, guide `0067ed9c` | Guide aligné sur la commande. Neuf passages isolés, vérification en boucle et cinq tests d’intégration. Fusion vers dev avec CI sautée. |
 | Placement du Hall | [PR #223](https://github.com/c41m07/genesis-reborn/pull/223), branche `refactor/condition-placement-hall`, base `016d7e39`, révision `2020bdfc` | Condition Twig simplifiée et refus d’un formulaire devenu obsolète vérifié au POST. Recette Playwright avant/après et tests d’intégration dans le rapport. Fusion vers dev avec CI sautée. |
+| Relivraison des arrivées de combat | [PR #224](https://github.com/c41m07/genesis-reborn/pull/224), branche `docs/relivraison-arrivees-combat`, base `edc96597`, rapport `7030c234` | Recette AMQP réalisée. Reprise automatique sur un consommateur sain, épuisement des cinq tentatives sur le même consommateur après erreur et report du round reproduits. Lot documentaire vers dev, CI sautée. |
 
 ## Prochaine action
 
-Reprendre le cas de concurrence observé dans la #220 sur une instance MariaDB et RabbitMQ jetable. Déclencher deux arrivées simultanées vers le même combat avec les vrais consommateurs, puis observer la nouvelle livraison par Messenger après échec. Vérifier participants, round, rapport et absence de double effet. Si l’incident ne se reproduit pas, consigner les conditions et distinguer ce résultat de la reprise manuelle déjà vérifiée. Toute proposition de changement de verrou, de règle ou de contrat de worker reste soumise au propriétaire.
+La [recette de relivraison](AUDIT_REFACTORISATION.md#relivraison-de-deux-arrivees-simultanees) clôt la vérification demandée par la #220. Un correctif qui change la récupération du worker ou ses transactions attend la décision du propriétaire. Si celui-ci l’autorise, vérifier le cas où seul le consommateur défaillant peut reprendre le message. La nouvelle tentative doit aboutir automatiquement, avec un participant et une dépense aller par flotte, un seul rapport et aucune entrée en échec.
 
-Deux points sensibles restent distincts du lot des arrivées. Une livraison simultanée a échoué au premier essai sur la référence et sur la version optimisée, puis réussi après une nouvelle livraison. Le rattrapage des rounds relit aussi l’horloge après les verrous. Toute proposition touchant aux verrous, au worker ou à la règle de rattrapage attend une décision du propriétaire.
+En attendant cette décision, le prochain lot disponible est un diagnostic sur instance jetable. Capturer la première opération SQL fautive avant que le rollback ne signale le savepoint manquant, puis confronter cette trace à l’hypothèse d’ordre de verrous de l’audit. Le compteur InnoDB n’a enregistré aucun deadlock dans la recette de la #224. Examiner séparément l’interaction avec l’attribution de boosts si elle requiert un autre scénario. Le franchissement d’une minute entre la vérification des arrivées et le calcul du rattrapage demeure une question distincte de règle de jeu.
 
 ## À chaque « continue »
 
