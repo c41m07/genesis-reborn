@@ -3,92 +3,92 @@
     "warehouse": {
       "1": {
         "cost": {
-          "metal": 100000,
-          "nano": 40000,
-          "antimatter": 10000,
-          "hydrogen": 40000
+          "metal": 1000000,
+          "nano": 400000,
+          "antimatter": 100000,
+          "hydrogen": 400000
         },
-        "duration": 14400
+        "duration": 43200
       },
       "2": {
         "cost": {
-          "metal": 480000,
-          "nano": 240000,
-          "antimatter": 72000,
-          "hydrogen": 384000
+          "metal": 4800000,
+          "nano": 2400000,
+          "antimatter": 720000,
+          "hydrogen": 3840000
         },
-        "duration": 43200
+        "duration": 129600
       }
     },
     "atelier": {
       "1": {
         "cost": {
-          "metal": 200000,
-          "nano": 88000,
-          "antimatter": 16000,
-          "hydrogen": 80000
+          "metal": 2000000,
+          "nano": 880000,
+          "antimatter": 160000,
+          "hydrogen": 800000
         },
-        "duration": 28800
+        "duration": 86400
       }
     },
     "dock": {
       "1": {
         "cost": {
-          "metal": 256000,
-          "nano": 104000,
-          "antimatter": 24000,
-          "hydrogen": 80000
+          "metal": 2560000,
+          "nano": 1040000,
+          "antimatter": 240000,
+          "hydrogen": 800000
         },
-        "duration": 36000
+        "duration": 108000
       }
     },
     "relay": {
       "1": {
         "cost": {
-          "metal": 100000,
-          "nano": 80000,
-          "antimatter": 20000,
-          "hydrogen": 40000
+          "metal": 1000000,
+          "nano": 800000,
+          "antimatter": 200000,
+          "hydrogen": 400000
         },
-        "duration": 21600
+        "duration": 64800
       }
     },
     "command": {
       "1": {
         "cost": {
-          "metal": 352000,
-          "nano": 152000,
-          "antimatter": 56000,
-          "hydrogen": 160000
+          "metal": 3520000,
+          "nano": 1520000,
+          "antimatter": 560000,
+          "hydrogen": 1600000
         },
-        "duration": 57600
+        "duration": 172800
       }
     },
     "jump_point": {
       "1": {
         "cost": {
-          "metal": 72000,
-          "nano": 72000,
-          "antimatter": 24000,
-          "hydrogen": 96000
+          "metal": 720000,
+          "nano": 720000,
+          "antimatter": 240000,
+          "hydrogen": 960000
         },
-        "duration": 21600
+        "duration": 64800
       }
     }
   },
   "capacities": {
     "1": {
-      "metal": 600000,
-      "nano": 300000,
-      "antimatter": 120000,
-      "hydrogen": 440000
+      "metal": 6000000,
+      "nano": 3000000,
+      "antimatter": 1200000,
+      "hydrogen": 4400000
     },
     "2": {
-      "metal": 2400000,
-      "nano": 1200000,
-      "antimatter": 480000,
-      "hydrogen": 1760000
+      "metal": 24000000,
+      "nano": 12000000,
+      "antimatter": 4800000,
+      "hydrogen": 17600000
     }
   },
-  "jump_instability_seconds": 21600
+  "jump_instability_seconds": 64800
 }
