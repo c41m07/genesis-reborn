@@ -1,6 +1,6 @@
 # Reprendre la refactorisation
 
-Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `edc96597` (fusion du placement du Hall). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
+Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `fe3dc7fd` (fusion de la recette AMQP). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
 
 ## État vérifié
 
@@ -20,12 +20,13 @@ Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `edc96597` (fusion du
 | Signal du relais d’outbox | [PR #222](https://github.com/c41m07/genesis-reborn/pull/222), branche `docs/signal-relais-outbox`, base `1e03e04e`, guide `0067ed9c` | Guide aligné sur la commande. Neuf passages isolés, vérification en boucle et cinq tests d’intégration. Fusion vers dev avec CI sautée. |
 | Placement du Hall | [PR #223](https://github.com/c41m07/genesis-reborn/pull/223), branche `refactor/condition-placement-hall`, base `016d7e39`, révision `2020bdfc` | Condition Twig simplifiée et refus d’un formulaire devenu obsolète vérifié au POST. Recette Playwright avant/après et tests d’intégration dans le rapport. Fusion vers dev avec CI sautée. |
 | Relivraison des arrivées de combat | [PR #224](https://github.com/c41m07/genesis-reborn/pull/224), branche `docs/relivraison-arrivees-combat`, base `edc96597`, rapport `7030c234` | Recette AMQP réalisée. Reprise automatique sur un consommateur sain, épuisement des cinq tentatives sur le même consommateur après erreur et report du round reproduits. Lot documentaire vers dev, CI sautée. |
+| Origine de l’erreur de l’arrivée | [PR #225](https://github.com/c41m07/genesis-reborn/pull/225), branche `docs/origine-erreur-arrivees`, base `fe3dc7fd`, rapport `2d221789` | Première erreur identifiée sur les deux schémas. Huit témoins sur migrations et 109 assertions. Rapport et guide intégrés sur dev avec CI sautée. |
 
 ## Prochaine action
 
-La [recette de relivraison](AUDIT_REFACTORISATION.md#relivraison-de-deux-arrivées-simultanées) clôt la vérification demandée par la #220. Un correctif qui change la récupération du worker ou ses transactions attend la décision du propriétaire. Si celui-ci l’autorise, vérifier le cas où seul le consommateur défaillant peut reprendre le message. La nouvelle tentative doit aboutir automatiquement, avec un participant et une dépense aller par flotte, un seul rapport et aucune entrée en échec.
+La [trace SQL et ses témoins](AUDIT_REFACTORISATION.md#première-erreur-sql-lors-du-report-dun-combat) établissent l’origine de l’échec de la #224. Une arrivée suffit quand le jeton du combat change après l’ouverture de sa vue de lecture. Le correctif de récupération du worker reste soumis à la décision du propriétaire. Critère de clôture après accord : refaire le cas avec un seul consommateur disponible pour la reprise, obtenir une participation et une dépense par flotte, un seul rapport et une file d’échec vide. Toute évolution de la règle de report ou de l’ordre des verrous demande une décision distincte.
 
-En attendant cette décision, le prochain lot disponible est un diagnostic sur instance jetable. Capturer la première opération SQL fautive avant que le rollback ne signale le savepoint manquant, puis confronter cette trace à l’hypothèse d’ordre de verrous de l’audit. Le compteur InnoDB n’a enregistré aucun deadlock dans la recette de la #224. Examiner séparément l’interaction avec l’attribution de boosts si elle requiert un autre scénario. Le franchissement d’une minute entre la vérification des arrivées et le calcul du rattrapage demeure une question distincte de règle de jeu.
+Sans accord sur ce correctif, le prochain lot disponible consiste à vérifier l’autre hypothèse de concurrence de l’audit. Identifier le chemin réel d’attribution d’un boost qui partage une participation et une planète avec une action de flotte, relever l’ordre des verrous réellement pris et, si ces chemins se recoupent, les exercer sur deux connexions isolées. Contrôler le nombre de récompenses et les effets après rejeu. Si les chemins ne partagent pas ces verrous, consigner la preuve et clore cette piste. Le franchissement d’une minute lors du rattrapage des rounds reste une question de règle distincte.
 
 ## À chaque « continue »
 
