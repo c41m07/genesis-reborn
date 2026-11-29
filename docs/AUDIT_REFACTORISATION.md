@@ -45,7 +45,7 @@ L’ordre ci-dessous tient compte de la disponibilité des fichiers. La priorit�
 | Haute · hypothèse de concurrence | [FleetService.php](../app/src/Service/Fleet/FleetService.php), CombatEventService.php et [BoostGrantService.php](../app/src/Service/Boost/BoostGrantService.php) peuvent prendre planète et participation dans un ordre inverse. Aucun interblocage observé pendant l’audit. | Reproduire sur deux connexions MariaDB avec barrière. Vérifier résultat au rejeu et unicité de la récompense. Soumettre toute modification de verrou à validation. |
 | Moyenne · vérification après le Hall | [OutboxRelayCommand.php](../app/src/Command/OutboxRelayCommand.php) peut rafraîchir le heartbeat malgré l’échec d’un cycle annexe. Le [guide du worker](WORKER_NOTIFIER.md) décrit une interruption plus large et figure dans #202. | Simuler localement un échec par phase, observer la suite du lot et le signal d’exploitation, puis aligner le guide. Accord préalable pour modifier le contrat du worker. |
 | Basse · dépend de #202 | Le [gabarit du Hall](../app/templates/player/guild_hall.html.twig) répète deux conditions déjà incluses dans may_place par le contrôleur. Sur la branche Hall, les deux contrôles isDue de GuildAtelierShipmentSettlement encadrent une prise de verrous. | Revoir le code intégré avant toute simplification. Tester refus, financement et placement. Préserver la relecture sous verrou qui protège la livraison contre le rejeu. |
-| Basse · piste d’exploitation | Dans le workflow CI, huit lots navigateur reconstruisent les assets d’une même révision. | Mesurer compilation et transfert d’un artefact commun. Vérifier le manifeste, la couverture et le temps total sur une CI complète. Gain de durée non mesuré. |
+| Basse · étude terminée, workflow conservé | Dans le workflow CI, huit lots navigateur reconstruisent les assets d’une même révision. | Mesurer compilation et transfert d’un artefact commun. Vérifier le manifeste, la couverture et le temps total sur une CI complète. Gain de durée non mesuré. |
 
 Ajouter à la suite de ce rapport le bilan daté de chaque lot repris, avec sa révision, les fichiers touchés, les mesures ou le bénéfice de lisibilité, les vérifications et les réserves.
 
@@ -74,3 +74,23 @@ La recette [galaxie → station → Bourse](../app/tests/browser/galaxy-market.s
 Sur MariaDB jetable, le [test HTTP](../app/tests/Controller/AdminDedicatedPagesTest.php) échoue avant correction sur la clé absente. Après correction, il retrouve le champ vide, le message de validation et le nom déjà saisi. La classe passe avec 202 assertions. Le lint PHP, Twig, YAML et le conteneur Symfony passent. Correctif de rendu, performance non mesurée.
 
 Les deux parcours Playwright des rotations passent sur base éphémère, dont les trois pages à 390, 768 et 1440 px dans les deux thèmes, l’activation au clavier et les erreurs de formulaire sans JavaScript. Fusion vers dev selon la consigne du chantier, CI sautée.
+
+## 29 novembre 2026 — Coût des compilations dans les lots navigateur
+
+**Décision à `121a1138`**. Conserver la compilation dans chaque lot navigateur. Le regroupement économiserait du calcul cumulé, mais les mesures disponibles ne démontrent pas que la suite finirait plus tôt. Le [workflow](../.github/workflows/ci.yml) fait déjà dépendre tous les lots du job de référence. Y déplacer une compilation placerait sa durée et l’envoi des assets avant le départ des huit lots.
+
+### Mesures dans GitHub Actions
+
+Lecture des horodatages existants, du début de `make assets` à la confirmation de compilation Webpack. La dernière colonne va de la fin du journal du job de référence à la fin du dernier journal navigateur. Elle inclut l’attente de runners et l’ensemble des tests.
+
+| Exécution | Compilations | Temps cumulé | Compilation du dernier lot à finir | Délai jusqu’à la fin du dernier lot |
+|---|---:|---:|---:|---:|
+| [#890](https://github.com/c41m07/genesis-reborn/actions/runs/46192556546) | 8 | 32,28 s | 4,47 s | 22 min 46 s |
+| [#893](https://github.com/c41m07/genesis-reborn/actions/runs/46197276803) | 8 | 31,76 s | 4,53 s | 21 min 59 s |
+| [#906](https://github.com/c41m07/genesis-reborn/actions/runs/46273693963) | 8 | 30,02 s | 4,11 s | 22 min 56 s |
+
+### Coût local et intégrité
+
+Copie isolée des sources à `121a1138` et des dépendances installées, Node 20.19.2, sortie sur tmpfs. Six appels à `make assets` avec les mêmes entrées. Le premier prend 7,94 s. Après ce passage, les médianes de cinq essais sont de **7,576 s** pour compiler, **26,8 ms** pour créer un ZIP Deflate niveau 6 et **4,8 ms** pour l’extraire dans un répertoire neuf. Les six fichiers totalisent **1 123 252 octets**, l’archive **227 743 octets**. À chaque passage, les empreintes SHA-256 des fichiers compilés et restaurés concordent avec la première compilation. Tous les chemins de `manifest.json` et `entrypoints.json` aboutissent après extraction.
+
+Sur le run #906, l’artefact de référence existant pesait 19 760 octets. La simulation locale mesure la compression et la restitution des assets. Le surcoût réel d’envoi, des huit téléchargements et l’effet sur la dernière fin de lot restent non mesurés. Pour rouvrir la piste, comparer sur GitHub deux suites équivalentes avec et sans partage, ou fixer un objectif explicite de réduction des secondes de runner. Aucune nouvelle CI lancée pour cette étude.
