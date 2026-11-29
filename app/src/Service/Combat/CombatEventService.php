@@ -371,14 +371,26 @@ final class CombatEventService
 
     public function resolve(int $eventId, string $token): void
     {
-        $this->manager->transaction(function () use ($eventId, $token): void {
-            $event = $this->repo->find(CombatEvent::class, $eventId);
+        $memberIds = [];
+        do {
+            $memberIds = $this->resolveWithRewardMembers($eventId, $token, $memberIds);
+        } while ($memberIds !== []);
+    }
+
+    /**
+     * @param list<int> $memberIds
+     * @return list<int> Participations à verrouiller lors de la prochaine tentative.
+     */
+    private function resolveWithRewardMembers(int $eventId, string $token, array $memberIds): array
+    {
+        return $this->manager->transaction(function () use ($eventId, $token, $memberIds): array {
+            $this->repo->lockRewardMembers($memberIds);
+            $event = $this->repo->lockCombatEvent($eventId);
             if (!$event) {
-                return;
+                return [];
             }
-            $this->manager->lock($event);
             if ($event->status !== 'pending' || !hash_equals($event->dispatchToken, $token) || $event->startedAt->modify('+' . ($event->currentRound + 1) * 60 . ' seconds') > $this->clock->now()) {
-                return;
+                return [];
             }
             $firstArrival = $this->repo->earliestTravelingFleetArrival($event->planet);
             if ($firstArrival !== null && $firstArrival <= $this->clock->now()) {
@@ -389,25 +401,36 @@ final class CombatEventService
                 $outbox->token = $event->dispatchToken;
                 $outbox->dueAt = $this->clock->now()->modify('+1 second');
                 $this->manager->save($outbox);
-                return;
+                return [];
             }
-            if(isset($event->combatSnapshot['occupation'])) { $this->registerOccupationForces($event);$this->manager->flush(); }
-            $participants = $this->repo->all(CombatParticipant::class, ['combatEvent' => $event], ['id' => 'ASC']);
-            $conquestOwners = [];
-            foreach ($participants as $participant) {
-                if (isset($event->combatSnapshot['occupation']) || ($participant->role === 'attacker' && $participant->fleet->mission === 'conquer')) {
-                    $conquestOwners[$participant->playerUniverse->id] = $participant->playerUniverse;
+            $occupation = isset($event->combatSnapshot['occupation']);
+            if (!$occupation) {
+                // Un renfort peut s’être inscrit depuis le relevé. Libérer le combat
+                // avant d’attendre son propriétaire, puis revérifier le jeton et les arrivées.
+                $required = $this->repo->possibleCombatRewardMembers($eventId);
+                if (array_diff($required, $memberIds) !== []) {
+                    return $required;
                 }
+            } else {
+                $this->registerOccupationForces($event);
+                $this->manager->flush();
             }
-            ksort($conquestOwners, SORT_NUMERIC);
-            foreach ($conquestOwners as $owner) {
-                $this->manager->lock($owner);
+            $participants = $this->repo->all(CombatParticipant::class, ['combatEvent' => $event], ['id' => 'ASC']);
+            if ($occupation) {
+                $owners = [];
+                foreach ($participants as $participant) {
+                    $owners[$participant->playerUniverse->id] = $participant->playerUniverse;
+                }
+                ksort($owners, SORT_NUMERIC);
+                foreach ($owners as $owner) {
+                    $this->manager->lock($owner);
+                }
             }
             $this->manager->lock($event->planet);
             if ($participants === []) {
                 $event->status = 'resolved';
                 $this->reconstruction->afterCombatLocked($event->planet);
-                return;
+                return [];
             }
 
             $rules = $this->catalog->rules();
@@ -611,7 +634,7 @@ final class CombatEventService
                 $outbox->token = $event->dispatchToken;
                 $outbox->dueAt = $event->startedAt->modify('+' . ($event->currentRound + 1) * 60 . ' seconds');
                 $this->manager->save($outbox);
-                return;
+                return [];
             }
             $event->currentRound = $result['rounds_played'];
 
@@ -695,6 +718,7 @@ final class CombatEventService
             $this->manager->flush();
             $this->resources->refreshProduction($event->planet);
             $this->reconstruction->afterCombatLocked($event->planet);
+            return [];
         });
     }
 
