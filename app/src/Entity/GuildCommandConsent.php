@@ -30,6 +30,9 @@ final class GuildCommandConsent
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $sortieSnapshot = null;
 
+    #[ORM\Column(length: 36, nullable: true)]
+    private ?string $sortieReturnToken = null;
+
     public function __construct(
         #[ORM\ManyToOne]
         #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -95,6 +98,35 @@ final class GuildCommandConsent
         return $this->sortieToken !== null && hash_equals($this->sortieToken, $token)
             ? $this->sortieSnapshot
             : null;
+    }
+
+    /**
+     * Le retour a son propre jeton, mais reste lié à l’aller et à son reçu.
+     * L’appelant consomme l’aller ou la sortie de combat dans la même transaction.
+     */
+    public function recordSortieReturn(string $outboundToken, string $returnToken, bool $toHall, float $spentOutbound): void
+    {
+        if ($this->sortieSnapshotFor($outboundToken) === null || $this->plan->launchedAt === null
+            || $this->hallFuelSettledAt !== null || $this->sortieReturnToken !== null
+            || $returnToken === '' || strlen($returnToken) > 36
+            || hash_equals($outboundToken, $returnToken) || hash_equals($this->berthToken, $returnToken)
+            || !is_finite($spentOutbound) || $spentOutbound < 0.0 || $spentOutbound > $this->openHallFuelReservation()) {
+            throw new \DomainException('Retour du Centre invalide.');
+        }
+
+        $this->sortieReturnToken = $returnToken;
+        $this->sortieSnapshot['return'] = ['to_hall' => $toHall, 'spent_outbound' => $spentOutbound];
+    }
+
+    /** @return array{hall_return:array,colony_return:array,dock:array,return:array{to_hall:bool,spent_outbound:float}}|null */
+    public function openSortieReturnFor(string $token): ?array
+    {
+        if ($this->hallFuelSettledAt !== null || $this->sortieReturnToken === null
+            || !hash_equals($this->sortieReturnToken, $token)) {
+            return null;
+        }
+
+        return $this->sortieSnapshot;
     }
 
     /** Montant encore immobilisé dans la capacité de l'entrepôt. */

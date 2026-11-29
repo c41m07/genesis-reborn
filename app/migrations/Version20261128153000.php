@@ -45,6 +45,7 @@ final class Version20261128153000 extends AbstractMigration
             hall_fuel_settled_at DATETIME DEFAULT NULL,
             sortie_token VARCHAR(36) DEFAULT NULL,
             sortie_snapshot JSON DEFAULT NULL,
+            sortie_return_token VARCHAR(36) DEFAULT NULL,
             INDEX guild_command_consent_fleet (fleet_id, withdrawn_at),
             UNIQUE INDEX guild_command_consent_plan_fleet (plan_id, fleet_id),
             PRIMARY KEY (id),
