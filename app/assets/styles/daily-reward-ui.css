@@ -177,12 +177,3 @@
 .daily-board-destination { display:flex; align-items:end; gap:.6rem; flex-wrap:wrap; margin-block:.7rem; }
 .daily-board-destination > div { display:grid; gap:.25rem; min-inline-size:0; }
 .daily-board-destination select { inline-size:100%; }
-
-.achievement-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-    gap: 1rem;
-    margin-block: 1rem;
-}
-.achievement-grid progress { max-width: 100%; accent-color: var(--accent); }
-.achievement-grid li { margin-block: .45rem; }

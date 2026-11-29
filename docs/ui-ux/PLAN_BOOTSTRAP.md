@@ -4,7 +4,7 @@
 
 Un joueur retrouve les mêmes commandes et la même identité visuelle sur ordinateur et mobile, avec des formulaires, tableaux et panneaux cohérents dans les deux thèmes. Bootstrap devient la base de présentation de toutes les pages web du jeu et de l’administration. Le thème Genesis porte les couleurs, les illustrations, les icônes et les éléments de jeu spécifiques.
 
-**État au 30 novembre 2026** — plan proposé. Le dépôt comporte 73 fichiers dans `app/assets/styles` et 303 gabarits HTML Twig, fragments compris. Encore compile les assets et Stimulus pilote les interactions. Avec le crédit restant annoncé, viser les lots 0 à 2 et réévaluer après la recette du pilote. Le pourcentage disponible ne permet pas de garantir leur durée.
+**État au 30 novembre 2026** — lots 0 à 2 réalisés sur `dev`, 3 lots sur 10. Le pilote Hauts faits est prêt pour la validation visuelle prévue avant le lot 3 (navigation commune). L’inventaire initial comptait 73 fichiers CSS et 303 gabarits HTML Twig, fragments compris. Encore compile les assets et Stimulus pilote les interactions.
 
 | Lot | Résultat et travail prévu | Critère de fin |
 | --- | --- | --- |
@@ -53,3 +53,15 @@ Les gabarits de `templates/emails` sont destinés aux clients de messagerie. Une
 **Lot 0 vérifié sur la base visuelle `74553648`.** Seize [captures de référence](captures/bootstrap/reference/) couvrent la barre du jeu, les Hauts faits, une fiche Bâtiments ouverte et Galaxie dans les deux thèmes. Le bureau est capturé à 1920 × 1080 et le téléphone à 390 × 844. Le compte synthétique participe à Omega, avec les paliers à zéro. La première carte mesure 255 px de large environ sur le bureau (six colonnes) et 358 px sur le téléphone (une colonne), avec 24 px de marge intérieure. Le thème est sélectionné dans les préférences du compte.
 
 **Lot 1 vérifié.** Bootstrap 5.3.9 est verrouillé avec Sass et compilé par Encore dans l’entrée CSS `bootstrap-game`. Seul le contenu de Hauts faits charge cette feuille, sous `.genesis-bootstrap`, avec le thème effectivement enregistré par le joueur. Le test a contrôlé l’absence de cette entrée sur Galaxie et Bâtiments. Aucun Reboot global ni plugin JavaScript Bootstrap n’est chargé. Installation npm depuis le verrou, compilation de production et lint statique réussis. La comparaison des quatre zones de contenu de Hauts faits avant et après installation retrouve la même géométrie et les mêmes pixels (tolérance de 3 niveaux RVB). Sass signale la dépréciation des imports utilisés par Bootstrap 5.3.
+
+
+**Lot 2 vérifié.** Les cartes Bootstrap et leurs utilitaires remplacent les trois règles CSS de la grille des hauts faits. Les variables de thème règlent les surfaces et les bordures. L’API des utilitaires Bootstrap fournit les colonnes de 19 rem, l’espacement compact des paliers et la couleur de la jauge native. L’en-tête et les boutons communs relèvent du lot 3.
+
+| Pilote | Référence | Avec Bootstrap |
+| --- | --- | --- |
+| Sombre, 1920 × 1080 | [Avant](captures/bootstrap/reference/hauts-faits-dark-1920.webp) | [Après](captures/bootstrap/pilote/hauts-faits-dark-1920.webp) |
+| Clair, 1920 × 1080 | [Avant](captures/bootstrap/reference/hauts-faits-light-1920.webp) | [Après](captures/bootstrap/pilote/hauts-faits-light-1920.webp) |
+| Sombre, 390 × 844 | [Avant](captures/bootstrap/reference/hauts-faits-dark-390.webp) | [Après](captures/bootstrap/pilote/hauts-faits-dark-390.webp) |
+| Clair, 390 × 844 | [Avant](captures/bootstrap/reference/hauts-faits-light-390.webp) | [Après](captures/bootstrap/pilote/hauts-faits-light-390.webp) |
+
+Sur les PNG source, aucun pixel de la zone de contenu comparée ne dépasse 3 niveaux d’écart par canal RVB. Zone bureau de (300, 180) à (1920, 1080), zone mobile de (0, 163) à (390, 781). Les données dynamiques et barres de navigation entourant ces zones sont exclues de la mesure. La recette Playwright couvre aussi 320 et 1440 px, la consultation au clavier, la notification, les 32 paliers, une jauge de fret à 50 %, l’équipement du titre et le retrait du compteur. Compilation de production et lint statique réussis.

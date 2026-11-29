@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Migration Bootstrap — 30 novembre 2026
+
+Le premier écran pilote est Hauts faits. Le suivi regroupe l’inventaire des familles de routes, les références visuelles dans les deux thèmes et le passage à la navigation commune prévu au lot 3. [Plan et recette Bootstrap](ui-ux/PLAN_BOOTSTRAP.md).
+
 ## Hauts faits de commandant — 29 novembre 2026
 
 La coupe près du Wiki ouvre une page dédiée aux objectifs et nouveautés, accessible directement sur ordinateur et mobile. La migration `Version20261129235500` prépare les compteurs et reprend les participations AlphaTest, découvertes hors système initial, premières colonisations attestées et identifiables, niveaux de recherche, rapports de fret et d’espionnage et reçus du Hall encore disponibles. Les ventes historiques anonymes et les défenses sans preuve du propriétaire au moment du combat ne sont pas extrapolées. Appliquer sur une base existante exige une sauvegarde vérifiée et une autorisation explicite. [Règles](REGLES.md#hauts-faits-de-commandant).

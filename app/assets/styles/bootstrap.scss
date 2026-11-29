@@ -2,6 +2,11 @@
 // pages en attente de migration continuent à utiliser leur feuille habituelle.
 @use "sass:map";
 @import "bootstrap/scss/functions";
+$enable-shadows: true;
+$card-spacer-y: 24px;
+$card-spacer-x: 24px;
+$card-box-shadow: var(--bs-box-shadow-sm);
+
 @import "bootstrap/scss/variables";
 @import "bootstrap/scss/variables-dark";
 @import "bootstrap/scss/maps";
@@ -11,12 +16,23 @@
 // Émettre les utilitaires utilisés par les écrans migrés.
 $utilities: (
   "display": map.get($utilities, "display"),
-  "margin-y": map.get($utilities, "margin-y"),
+  "margin-y": map.merge(map.get($utilities, "margin-y"), (
+    values: map.merge($spacers, (compact: .45rem))
+  )),
+  "accent-color": (property: accent-color, class: accent, values: (primary: var(--bs-primary))),
+  "gradient": map.get($utilities, "gradient"),
+  // La largeur disponible dépend aussi du menu latéral. La grille se règle
+  // sur son contenu pour retrouver les mêmes colonnes des deux côtés du seuil.
+  "columns": (property: grid-template-columns, class: cols, values: (
+    cards: repeat(auto-fit, minmax(min(100%, 19rem), 1fr))
+  )),
   "gap": map.get($utilities, "gap"),
   "max-width": map.get($utilities, "max-width")
 );
 
 .genesis-bootstrap {
+  --bs-gradient: linear-gradient(125deg, #152233, #101a29);
+  --bs-box-shadow-sm: none;
   --bs-body-color: var(--text);
   --bs-body-bg: var(--panel);
   --bs-primary: var(--accent);
@@ -26,10 +42,12 @@ $utilities: (
   --bs-border-color-translucent: var(--line);
 
   &[data-bs-theme="light"] {
+    --bs-gradient: none;
+    --bs-box-shadow-sm: 0 1px 2px #17212b08;
+    --bs-border-color-translucent: #e1e4e7;
     --bs-border-radius: 5px;
   }
 
   @import "bootstrap/scss/card";
-  @import "bootstrap/scss/progress";
   @import "bootstrap/scss/utilities/api";
 }

@@ -5,28 +5,28 @@
 <div class="genesis-bootstrap" data-bs-theme="{{ preferences.theme }}">
 <div class="page-heading"><h1>Hauts faits</h1><p>Votre progression dans {{ universe.name }}. Les titres obtenus restent disponibles sur votre compte.</p></div>
 {% if newAwards %}
-<section class="panel" aria-labelledby="achievement-news"><h2 id="achievement-news">Nouveaux titres</h2>
+<section class="card card-body d-block bg-gradient" aria-labelledby="achievement-news"><h2 id="achievement-news">Nouveaux titres</h2>
 <ul>{% for award in newAwards %}<li><strong>{{ titles[award.code].label }}</strong> · {{ titles[award.code].description }}</li>{% endfor %}</ul>
 <a class="secondary" href="{{ path('app_profile', {_fragment:'profile-cosmetics'}) }}">Équiper un titre</a></section>
 {% elseif awards %}
 <a class="secondary" href="{{ path('app_profile', {_fragment:'profile-cosmetics'}) }}">Choisir mes titres de profil</a>
 {% endif %}
-<div class="achievement-grid">
+<div class="d-grid cols-cards gap-3 my-3">
 {% for track in tracks %}
-<section class="panel"><h2>{{ track.name }}</h2><p>{{ track.objective }}</p>
+<section class="card card-body d-block bg-gradient"><h2>{{ track.name }}</h2><p>{{ track.objective }}</p>
 {% set next = track.levels|filter(level => level.threshold > track.amount)|first %}
 {% if next %}<p>Prochain palier dans cet univers · <strong>{{ next.label }}</strong><br>{{ track.amount|number_format(0, ',', ' ') }} / {{ next.threshold|number_format(0, ',', ' ') }}</p>
-<progress value="{{ track.amount }}" max="{{ next.threshold }}" aria-label="Progression en {{ track.name }}"></progress>
+<progress class="mw-100 accent-primary" value="{{ track.amount }}" max="{{ next.threshold }}" aria-label="Progression en {{ track.name }}"></progress>
 {% else %}<p>Quatre paliers atteints dans cet univers.</p>{% endif %}
 {% if track.creditedToday %}<p>Votre livraison d’aujourd’hui a été comptée.</p>{% endif %}
-<ol>{% for level in track.levels %}<li>{{ level.label }} · {{ level.threshold|number_format(0, ',', ' ') }}{% if awards[level.code] is defined %}
+<ol>{% for level in track.levels %}<li class="my-compact">{{ level.label }} · {{ level.threshold|number_format(0, ',', ' ') }}{% if awards[level.code] is defined %}
 <small> · Acquis le {{ (awards[level.code].awarded_at ~ ' UTC')|date('d/m/Y', app.user.preferences.timezone|default('Europe/Paris')) }}</small>{% endif %}</li>{% endfor %}</ol>
 </section>
 {% endfor %}
-<section class="panel"><h2>Campagnes pirates</h2>
-<ul>{% for code, title in pirateTitles %}<li><strong>{{ title.label }}</strong> · {{ title.description }}
+<section class="card card-body d-block bg-gradient"><h2>Campagnes pirates</h2>
+<ul>{% for code, title in pirateTitles %}<li class="my-compact"><strong>{{ title.label }}</strong> · {{ title.description }}
 {% if awards[code] is defined %}<small>Acquis le {{ (awards[code].awarded_at ~ ' UTC')|date('d/m/Y', app.user.preferences.timezone|default('Europe/Paris')) }}</small>{% endif %}</li>{% endfor %}</ul></section>
-<section class="panel"><h2>Titres spéciaux</h2><strong>AlphaTesteur</strong><p>Rejoignez l’univers AlphaTest.</p>
+<section class="card card-body d-block bg-gradient"><h2>Titres spéciaux</h2><strong>AlphaTesteur</strong><p>Rejoignez l’univers AlphaTest.</p>
 {% if awards.achievement_alpha is defined %}<p>Acquis le {{ (awards.achievement_alpha.awarded_at ~ ' UTC')|date('d/m/Y', app.user.preferences.timezone|default('Europe/Paris')) }}</p>{% endif %}</section>
 </div>
 </div>
