@@ -32,3 +32,22 @@ Pour les essais spécialisés, reprendre `quantity-max.spec.mjs` (catalogues et 
 Conserver un commit identifiable par étape livrable. En cas de régression, revenir sur le lot concerné. Inscrire dans le suivi les routes migrées, les tests exécutés et la prochaine famille à traiter pour permettre une reprise à la session suivante.
 
 Le mode couleur de Bootstrap peut être appliqué à un composant. Reboot cible directement les éléments HTML et mérite un essai séparé avant d’étendre son chargement à toutes les pages. [Modes de couleur Bootstrap](https://getbootstrap.com/docs/5.3/customize/color-modes/) · [Reboot](https://getbootstrap.com/docs/5.3/content/reboot/)
+
+### Inventaire de départ
+
+La [liste des routes, gabarits et interactions](../INVENTAIRE_INTERFACES.md) décrit les parcours. Le tableau ci-dessous les rattache aux lots Bootstrap, y compris les écrans apparus depuis l’inventaire initial.
+
+| Lot | Famille et points d’entrée | Styles ou contrats à suivre | Parcours témoin |
+| --- | --- | --- | --- |
+| 2 | Hauts faits, depuis la coupe ou directement | Grille du pilote dans `daily-reward-ui.css`, badge partagé avec l’administration, test des 32 paliers | Ouvrir la coupe au clavier et équiper un titre |
+| 3 | Cadre commun, menu desktop/mobile, colonie active, barre des ressources | `base.html.twig`, `layout-structure.css`, `resource-strip.css`. Stimulus bascule `nav-open` et `nav-ready` sur le document | Changer de planète depuis un onglet |
+| 4 | Accueil, sécurité, choix d’univers, compte et profils, aide, Wiki, feedback, légal, patchnotes, erreurs Symfony | Familles `entry-`, `account-`, `information-` et `wiki-workspace`. Inclure les formulaires Twig et les pages de refus | Inscription, validation de formulaire, préférences et retour |
+| 5 | Empire, colonies, files, abandon, catalogues, arbre technologique, inventaire et marché | Familles `catalogue-`, `empire-`, `colony-`, `inventory-`, `market-`. Les onglets du catalogue s’appuient sur `.building-rank-tabs`, les identifiants de rang et les targets Stimulus | Ouvrir la fiche, remplir Quantité, Max et commander |
+| 6 | Premiers pas, récompenses, Avent, défis, événements, profils de guilde, Hall et projets, diplomatie, messagerie et classement | Familles `guild-`, `social-`, `event-`, `daily-reward-`. Les cibles des notifications reçoivent des mises à jour après le rendu | Convoi au Hall et lecture du rapport |
+| 7 | Galaxie, préparation, compositions et suivi de flotte, campagnes pirates, combat, simulateur et rapports | Familles `galaxy-`, `fleet-`, `report-`, `pirate-campaign`. Les tests de carte lisent les points dessinés sur `.gv2-canvas--galaxy` | Sélectionner un système puis suivre une mission |
+| 8 | Console admin, éditeurs, exploitation et modération | Layout admin et familles `admin-*`. Les fragments et dialogues appartiennent au parcours de leur formulaire | Ouvrir une fiche depuis une liste filtrée et y revenir |
+| 9 | Revue des styles partagés, fragments de chaque lot et routes restantes | Imports de `app/assets/app.js`, styles du thème clair chargés par Twig, macros et composants communs | Recette transversale et revue des usages avant retrait |
+
+Les gabarits de `templates/emails` sont destinés aux clients de messagerie. Une réponse JSON, un endpoint temps réel ou un traitement sans HTML relève du test de la page qui le consomme.
+
+**Lot 0 vérifié sur la base visuelle `74553648`.** Seize [captures de référence](captures/bootstrap/reference/) couvrent la barre du jeu, les Hauts faits, une fiche Bâtiments ouverte et Galaxie dans les deux thèmes. Le bureau est capturé à 1920 × 1080 et le téléphone à 390 × 844. Le compte synthétique participe à Omega, avec les paliers à zéro. La première carte mesure 255 px de large environ sur le bureau (six colonnes) et 358 px sur le téléphone (une colonne), avec 24 px de marge intérieure. Le thème est sélectionné dans les préférences du compte.
