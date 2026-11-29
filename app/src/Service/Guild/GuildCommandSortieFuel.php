@@ -20,7 +20,7 @@ final class GuildCommandSortieFuel
         }
         self::assertBalances($fleet, $hallAboard, $privateReserve);
         $fleet->reservedFuel = $privateReserve + ($hallAboard - $spent);
-        $fleet->cargo['hydrogen'] = max($fleet->reservedFuel, $fleet->cargo['hydrogen'] - $spent);
+        $fleet->cargo['hydrogen'] = max($fleet->reservedFuel, (float) ($fleet->cargo['hydrogen'] ?? 0.0) - $spent);
     }
 
     /**
