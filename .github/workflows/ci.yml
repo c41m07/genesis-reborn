@@ -61,6 +61,7 @@ jobs:
           fetch-depth: 2
       - run: git diff --check HEAD^ HEAD
       - uses: ./.github/actions/prepare-ci
+      - run: node app/tests/scripts/quantity-format.test.mjs
       - run: make lint-static EXEC="docker compose --env-file .env.local run --rm --no-deps --user $(id -u):$(id -g) app"
       - if: needs.select.outputs.scope == 'development'
         run: make test-python

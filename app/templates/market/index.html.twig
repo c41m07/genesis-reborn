@@ -2,7 +2,7 @@
 {% block title %}Bourse de ressources · Genesis Reborn{% endblock %}
 {% block body %}
 <div class="market-space">
-    {% include 'market/_banner.html.twig' with {destination:'station',world:member.universe,cents:account.cents|default(0),banner:editorial_page(member.universe,'station')} only %}
+    {% include 'market/_banner.html.twig' with {destination:'station',world:member.universe,cents:account.cents|default(0),banner:banner} only %}
     {% include 'market/_navigation.html.twig' %}
     <p class="panel">Votre solde : <strong>{{ (account.cents|default(0) / 100)|number_format(2, ',', ' ') }} crédits</strong></p>
     {% set mode = draft.operation|default('barter') %}

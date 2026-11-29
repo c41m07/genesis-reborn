@@ -137,6 +137,7 @@ final class MarketController extends AbstractController
             }
         }
         return $this->render('market/index.html.twig', $overview + [
+            'banner' => $presentation->banner($universe, 'station'),
             'account' => $players->account($member), 'operations' => $operations, 'draft' => $draft, 'member' => $member,
             'colonies' => $member->orderedColonies($colonies), 'planet' => $planet, 'trades' => $markets->trades($universe, $member->id),
             'quote' => $quote,
