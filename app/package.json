@@ -9,6 +9,8 @@
         "@symfony/webpack-encore": "^7.0.0",
         "babel-plugin-polyfill-corejs3": "^1.0.0",
         "core-js": "^3.49.0",
+        "sass": "1.93.3",
+        "sass-loader": "16.0.5",
         "webpack": "^5.82",
         "webpack-cli": "^7.0.0"
     },
@@ -20,5 +22,8 @@
         "watch": "encore dev --watch --config webpack.config.mjs",
         "build": "encore production --progress --config webpack.config.mjs",
         "test:browser": "cd .. && app/node_modules/.bin/playwright test --config app/playwright.config.mjs"
+    },
+    "dependencies": {
+        "bootstrap": "5.3.9"
     }
 }

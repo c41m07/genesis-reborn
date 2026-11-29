@@ -1,0 +1,35 @@
+// Le pilote charge les composants Bootstrap dans son contenu. Le shell et les
+// pages en attente de migration continuent à utiliser leur feuille habituelle.
+@use "sass:map";
+@import "bootstrap/scss/functions";
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/variables-dark";
+@import "bootstrap/scss/maps";
+@import "bootstrap/scss/mixins";
+@import "bootstrap/scss/utilities";
+
+// Émettre les utilitaires utilisés par les écrans migrés.
+$utilities: (
+  "display": map.get($utilities, "display"),
+  "margin-y": map.get($utilities, "margin-y"),
+  "gap": map.get($utilities, "gap"),
+  "max-width": map.get($utilities, "max-width")
+);
+
+.genesis-bootstrap {
+  --bs-body-color: var(--text);
+  --bs-body-bg: var(--panel);
+  --bs-primary: var(--accent);
+  --bs-border-color: var(--line);
+  --bs-border-width: 1px;
+  --bs-border-radius: 7px;
+  --bs-border-color-translucent: var(--line);
+
+  &[data-bs-theme="light"] {
+    --bs-border-radius: 5px;
+  }
+
+  @import "bootstrap/scss/card";
+  @import "bootstrap/scss/progress";
+  @import "bootstrap/scss/utilities/api";
+}

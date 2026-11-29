@@ -1,6 +1,8 @@
 {% extends 'base.html.twig' %}
 {% block title %}Hauts faits · Genesis Reborn{% endblock %}
+{% block page_styles %}{{ encore_entry_link_tags('bootstrap-game') }}{% endblock %}
 {% block body %}
+<div class="genesis-bootstrap" data-bs-theme="{{ preferences.theme }}">
 <div class="page-heading"><h1>Hauts faits</h1><p>Votre progression dans {{ universe.name }}. Les titres obtenus restent disponibles sur votre compte.</p></div>
 {% if newAwards %}
 <section class="panel" aria-labelledby="achievement-news"><h2 id="achievement-news">Nouveaux titres</h2>
@@ -26,5 +28,6 @@
 {% if awards[code] is defined %}<small>Acquis le {{ (awards[code].awarded_at ~ ' UTC')|date('d/m/Y', app.user.preferences.timezone|default('Europe/Paris')) }}</small>{% endif %}</li>{% endfor %}</ul></section>
 <section class="panel"><h2>Titres spéciaux</h2><strong>AlphaTesteur</strong><p>Rejoignez l’univers AlphaTest.</p>
 {% if awards.achievement_alpha is defined %}<p>Acquis le {{ (awards.achievement_alpha.awarded_at ~ ' UTC')|date('d/m/Y', app.user.preferences.timezone|default('Europe/Paris')) }}</p>{% endif %}</section>
+</div>
 </div>
 {% endblock %}

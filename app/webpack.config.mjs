@@ -9,6 +9,10 @@ Encore
     .setPublicPath('/build')
     .configureCssLoader(options => { options.url = false; })
     .addEntry('app', './assets/app.js')
+    .addStyleEntry('bootstrap-game', './assets/styles/bootstrap.scss')
+    .enableSassLoader(options => {
+        options.sassOptions.quietDeps = true;
+    }, { resolveUrlLoader: false })
     .splitEntryChunks()
     .enableStimulusBridge('./assets/controllers.json')
     .enableSingleRuntimeChunk()
