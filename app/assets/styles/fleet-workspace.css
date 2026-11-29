@@ -455,11 +455,7 @@ body.authenticated .fleet-redesign .space-navigation-menu .space-navigation {
 .core-fleet-kicker { color:var(--accent); font-size:11px; letter-spacing:.12em; font-weight:800; text-transform:uppercase; }
 body.authenticated .fleet-redesign .core-fleet-workspace { grid-template-columns:minmax(0,1fr); }
 body.authenticated .fleet-redesign .core-fleet-workspace > .fleet-operations-rail { grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr)); }
-.core-fleet-composition-layout, .core-fleet-steps, .core-fleet-side { min-width:0; }
-.core-fleet-side { display:grid; gap:14px; align-content:start; }
-.core-fleet-side .fleet-mission-summary-card { padding:14px; }
-/* Le récap se trouve dans le formulaire, mais sa liste n’est pas un message d’erreur. */
-body.authenticated .fleet-redesign .core-fleet-side .fleet-mission-summary-card > ul { color:var(--text); }
+.core-fleet-composition-layout, .core-fleet-steps { min-width:0; }
 .core-fleet-recap { padding:18px; min-width:0; align-self:start; }
 .core-fleet-recap h2 { display:flex; align-items:center; gap:7px; margin:0 0 12px; font-size:19px; }
 .core-fleet-recap h2 .icon { width:18px; height:18px; color:var(--accent); }
@@ -531,16 +527,15 @@ body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-con
     padding-inline:2px;
 }
 @media(min-width:1200px) {
-    .core-fleet-composition-layout:has(.core-fleet-recap:not([hidden])) {
+    .core-fleet-composition-layout:has(.core-fleet-recap:not([hidden])),
+    body.authenticated .core-fleet-workspace:has(.fleet-wizard-ready) > .fleet-operations-rail {
         display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,30%); gap:16px; align-items:start;
     }
+    .core-fleet-workspace:has(.fleet-wizard-ready) .fleet-mission-summary-card { grid-area:1/2; }
     .core-fleet-composition-layout .core-fleet-steps { grid-area:1/1; }
-    .core-fleet-composition-layout .core-fleet-side { grid-area:1/2; }
 }
 @media(max-width:1199px) {
     .core-fleet-composition-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
-    .core-fleet-side { display:contents; }
-    .core-fleet-side .fleet-mission-summary-card { grid-row:3; }
     .core-fleet-recap-notice { display:none; }
     .core-fleet-recap-ships { display:none; }
     .core-fleet-recap-facts>div { padding:2px 0; }
@@ -567,7 +562,6 @@ body.authenticated .fleet-redesign:has(#prepare-mission) .page-heading h1 {
 }
 
 body.authenticated .fleet-redesign .fleet-form:has(.core-fleet-composition-layout) {
-    --fleet-recap-top:calc(var(--topbar-height) + var(--resource-stack-height, 0px) + 8px);
     padding:0;
     border:0;
     background:transparent;
@@ -575,8 +569,13 @@ body.authenticated .fleet-redesign .fleet-form:has(.core-fleet-composition-layou
 }
 
 /* Le bandeau de ressources peut changer de hauteur pendant la préparation. */
+.fleet-redesign .core-fleet-composition-layout {
+    --fleet-recap-top:calc(var(--topbar-height) + var(--resource-stack-height, 0px) + var(--fleet-recap-gap, 8px));
+}
 @media(min-width:1200px) {
-    .fleet-redesign .fleet-wizard-ready .core-fleet-side {
+    .fleet-redesign .core-fleet-composition-layout { --fleet-recap-gap:16px; }
+    .fleet-redesign .fleet-wizard-ready .core-fleet-recap {
+        grid-area:1/2;
         position:sticky;
         top:var(--fleet-recap-top);
         max-height:calc(100dvh - var(--fleet-recap-top) - 12px);
@@ -598,7 +597,6 @@ body.authenticated .fleet-redesign .fleet-form:has(.core-fleet-composition-layou
         overflow-y:auto;
         background:var(--panel);
     }
-    .fleet-redesign .fleet-wizard-ready .fleet-mission-summary-card { order:1; }
     .fleet-redesign .fleet-wizard-ready .core-fleet-steps :is(input,select,button,summary,[tabindex]) {
         scroll-margin-top:var(--fleet-recap-max-height);
     }

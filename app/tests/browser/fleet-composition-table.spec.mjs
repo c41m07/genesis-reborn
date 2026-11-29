@@ -241,13 +241,24 @@ test('Flottes : les trois rangs restent alignés et arrivent ensemble au devis, 
 
 test('Le récapitulatif suit la composition sous la barre de ressources', async ({ page }) => {
     const { fleet, project } = await seed(page);
-    const families = ['transport', 'interceptor', 'corvette', 'frigate', 'destroyer', 'cruiser', 'battleship', 'bomber', 'capital', 'colony_ship'];
-    const stocks = families.map(slug => `(${fleet},'${slug}','basic',12)`);
-    runIsolatedSql(project, 'INSERT INTO fleet_ship (fleet_id,slug,tier,quantity) VALUES ' + stocks.join(','));
+    await page.setViewportSize({ width: 1920, height: 915 });
+    runIsolatedSql(project, `INSERT INTO fleet_ship (fleet_id,slug,tier,quantity) VALUES (${fleet},'transport','basic',5)`);
     await page.goto('/flottes/preparer');
+    const guide = page.locator('.first-steps-popup-enhanced[open] > summary');
+    await guide.click();
     const recap = page.getByRole('complementary', { name: 'Récapitulatif de mission' });
     const gap = () => recap.evaluate(panel => panel.getBoundingClientRect().top
         - document.querySelector('.resource-event-stack').getBoundingClientRect().bottom);
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    await expect.poll(gap).toBeCloseTo(16, 0);
+    await expect(recap.getByRole('heading')).toBeInViewport({ ratio: 1 });
+    await expect(recap.getByRole('button', { name: /Choisir la destination/ })).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: test.info().outputPath('recapitulatif-bas-de-page.png'), animations: 'disabled' });
+
+    const families = ['interceptor', 'corvette', 'frigate', 'destroyer', 'cruiser', 'battleship', 'bomber', 'capital', 'colony_ship'];
+    const stocks = families.map(slug => `(${fleet},'${slug}','basic',12)`);
+    runIsolatedSql(project, 'INSERT INTO fleet_ship (fleet_id,slug,tier,quantity) VALUES ' + stocks.join(','));
+    await page.goto('/flottes/preparer');
 
     for (const [width, height] of [[1920, 1080], [768, 900], [390, 844], [320, 680]]) {
         await page.setViewportSize({ width, height });
@@ -256,7 +267,7 @@ test('Le récapitulatif suit la composition sous la barre de ressources', async 
             layout.getBoundingClientRect().top + window.scrollY);
         for (const distance of [80, 240]) {
             await page.evaluate(y => window.scrollTo({ top: y, behavior: 'instant' }), start + distance);
-            await expect.poll(gap).toBeCloseTo(8, 0);
+            await expect.poll(gap).toBeCloseTo(width >= 1200 ? 16 : 8, 0);
         }
         if (width <= 390) {
             const toggle = page.locator('.resource-toggle');
