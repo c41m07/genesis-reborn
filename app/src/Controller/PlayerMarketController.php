@@ -70,6 +70,7 @@ final class PlayerMarketController extends AbstractController
         }
 
         return $this->render('market/players.html.twig', [
+            'banner' => $presentation->banner($member->universe, 'exchange'),
             'member' => $member, 'market' => $market, 'account' => $players->account($member),
             'labels' => MarketPresentation::LABELS, 'resource' => $resource, 'page' => $page,
             'offers' => $visibleOffers, 'offerKeys' => $offerKeys, 'more' => count($offers) > 20,

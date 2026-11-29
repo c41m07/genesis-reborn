@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Market;
 
 use App\Entity\{ResourceMarket, Universe};
-use App\Repository\ResourceMarketRepository;
+use App\Repository\{EditorialRepository, ResourceMarketRepository};
 use Doctrine\DBAL\Connection;
 
 final readonly class MarketPresentation
@@ -16,7 +16,13 @@ final readonly class MarketPresentation
         private ResourceMarketRepository $repo,
         private MarketPriceHistory $history,
         private Connection $db,
+        private EditorialRepository $editorial,
     ) {}
+
+    public function banner(Universe $universe, string $destination): ?array
+    {
+        return $this->editorial->published('page', $universe, $destination)[$destination] ?? null;
+    }
 
     public function overview(Universe $universe): array
     {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
-use App\Entity\{Fleet, FleetShip, MarketAccount, MarketOffer, MarketPlayerSale, PlayerUniverse, MarketTrade, Planet, PlanetResource, Player, PlayerBoost, Universe};
+use App\Entity\{EditorialRevision, Fleet, FleetShip, MarketAccount, MarketOffer, MarketPlayerSale, PlayerUniverse, MarketTrade, Planet, PlanetResource, Player, PlayerBoost, Universe};
 use App\Message\MarketConvoyDue;
 use App\MessageHandler\MarketConvoyDueHandler;
 use App\Repository\ResourceMarketRepository;
@@ -57,6 +57,44 @@ final class ResourceMarketTest extends WebTestCase
         }
         $tool->createSchema($metadata);
         self::getContainer()->get(UniverseImporter::class)->import();
+    }
+
+    public function testClosedMarketShowsOnlyItsPublishedBannersAndAdminCanPreviewTheDraft(): void
+    {
+        [$admin] = $this->fixture('BannerAdmin', true);
+        $world = $admin->currentPlayerUniverse->universe;
+        $other = $this->em->getRepository(Universe::class)->findOneBy(['slug' => 'turbo-1']);
+        $this->client->loginUser($admin);
+        $now = $this->clock->now();
+        foreach ([
+            [$world, 'station', 'Station publiée', $now],
+            [$other, 'exchange', 'Autre univers', $now],
+            [$world, 'exchange', 'Prochaine ouverture', $now->modify('+1 hour')],
+        ] as [$universe, $code, $label, $publication]) {
+            $revision = new EditorialRevision();
+            $revision->kind = 'page';
+            $revision->universe = $universe;
+            $revision->code = $code;
+            $revision->content = ['label' => $label, 'desktop' => 50, 'mobile' => 50];
+            $revision->createdAt = $now;
+            $revision->publishAt = $publication;
+            $this->em->persist($revision);
+        }
+        $draft = clone $revision;
+        $draft->content['label'] = 'Aperçu privé';
+        $draft->publishAt = null;
+        $this->em->persist($draft);
+        $this->em->flush();
+
+        $this->client->request('GET', '/bourse');
+        self::assertSelectorTextSame('.market-hero h1', 'Station publiée');
+        $this->client->request('GET', '/bourse/joueurs');
+        self::assertSelectorTextSame('.market-hero h1', 'Marché des joueurs');
+        $this->client->request('GET', '/admin/contenus?version='.$draft->id);
+        self::assertSelectorTextSame('.market-hero h3', 'Aperçu privé');
+        $this->clock->sleep(3600);
+        $this->client->request('GET', '/bourse/joueurs');
+        self::assertSelectorTextSame('.market-hero h1', 'Prochaine ouverture');
     }
 
     public function testAdminOpeningAndPlayerRoundTripThroughOutboxAndHandler(): void
