@@ -2,7 +2,7 @@
 
 ## Migration Bootstrap — 30 novembre 2026
 
-Le premier écran pilote est Hauts faits. Le suivi regroupe l’inventaire des familles de routes, les références visuelles dans les deux thèmes et le passage à la navigation commune prévu au lot 3. [Plan et recette Bootstrap](ui-ux/PLAN_BOOTSTRAP.md).
+Après le pilote Hauts faits, les menus, la barre supérieure et celle des ressources utilisent les utilitaires Bootstrap. Le lot 4 couvre les pages publiques, le compte et l’aide. [Plan et recette Bootstrap](ui-ux/PLAN_BOOTSTRAP.md).
 
 ## Hauts faits de commandant — 29 novembre 2026
 

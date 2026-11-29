@@ -81,13 +81,8 @@
 .daily-reward-actions form { margin: 0; }
 
 .has-daily-reward-shortcuts .daily-reward-shortcut {
-    position: relative;
-    flex-shrink: 0;
     width: 44px;
     height: 44px;
-    display: grid;
-    place-items: center;
-    padding: 0;
 }
 .daily-reward-shortcut[hidden] { display: none !important; }
 .daily-reward-shortcut > span[hidden] { display: none !important; }

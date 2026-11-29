@@ -1,6 +1,6 @@
 <section class="event-drawer-wrap" aria-label="Événements de l’univers">
 <details class="event-drawer" data-controller="event-drawer" data-action="keydown.esc@window->event-drawer#close click@window->event-drawer#outside">
-    <summary><span class="event-drawer-title"><i aria-hidden="true"></i> Événements</span><span class="event-drawer-count">{{ chrome.events|length }}</span><span class="event-drawer-arrow" aria-hidden="true">⌄</span><span class="visually-hidden">Afficher ou masquer les événements</span></summary>
+    <summary class="d-flex align-items-center justify-content-between"><span class="event-drawer-title d-flex align-items-center"><i aria-hidden="true"></i> Événements</span><span class="event-drawer-count">{{ chrome.events|length }}</span><span class="event-drawer-arrow" aria-hidden="true">⌄</span><span class="visually-hidden">Afficher ou masquer les événements</span></summary>
     <div class="event-drawer-list">
     {% for event in chrome.events %}
         <article class="event-drawer-item"{% if not event.pending %} data-controller="event-countdown" data-event-countdown-start-value="{{ event.startsAt|date('c') }}" data-event-countdown-end-value="{{ event.endsAt|date('c') }}"{% endif %}>
@@ -16,7 +16,7 @@
                 <p class="event-drawer-reward">{{ challenge.reward_label }} · {{ challenge.guided ? 'Objectif global et participation requis' : (challenge.event.rewardMode=='top3' ? 'Top 3 si l’objectif global est atteint' : (challenge.event.rewardMode=='threshold' ? 'Seuil individuel à atteindre' : 'Toute contribution positive')) }}</p>
                 <a class="event-drawer-link" href="{{ path('app_challenge',{id:challenge.event.id}) }}">Objectif et récompenses<span class="visually-hidden"> : {{ event.name }}</span></a>
             {% endif %}
-            <div class="event-drawer-countdown">{% if event.pending %}<span>En attente de démarrage</span>{% else %}<span data-event-countdown-target="status">Calcul du compte à rebours…</span><time data-event-countdown-target="time"></time>{% endif %}</div>
+            <div class="event-drawer-countdown d-flex justify-content-between">{% if event.pending %}<span>En attente de démarrage</span>{% else %}<span data-event-countdown-target="status">Calcul du compte à rebours…</span><time data-event-countdown-target="time"></time>{% endif %}</div>
         </article>
     {% endfor %}
     <a href="{{ path('app_game_events') }}" class="event-drawer-link">Voir les événements</a>

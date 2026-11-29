@@ -251,7 +251,8 @@ test('Hauts faits : obtenir AlphaTesteur, consulter la coupe et équiper le titr
     await expect(page.locator('main')).toContainText('Quartier-maître');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.getByRole('link', { name: 'Équiper un titre' }).click();
-    await expect(page.locator('link[href*="bootstrap-game"]')).toHaveCount(0);
+    await expect(page.locator('link[href*="bootstrap-game"]')).toHaveCount(1);
+    await expect(page.locator('main .genesis-bootstrap')).toHaveCount(0);
     await page.getByLabel('Titre : AlphaTesteur').check();
     await page.locator('form[action="/profil/cosmetiques"] button').click();
     await expect(page.getByLabel('Titre : AlphaTesteur')).toBeChecked();

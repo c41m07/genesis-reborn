@@ -1,5 +1,5 @@
-// Le pilote charge les composants Bootstrap dans son contenu. Le shell et les
-// pages en attente de migration continuent à utiliser leur feuille habituelle.
+// Les composants sont limités au contenu migré. La navigation commune charge
+// uniquement les utilitaires dont ses gabarits ont besoin.
 @use "sass:map";
 @import "bootstrap/scss/functions";
 $enable-shadows: true;
@@ -12,6 +12,15 @@ $card-box-shadow: var(--bs-box-shadow-sm);
 @import "bootstrap/scss/maps";
 @import "bootstrap/scss/mixins";
 @import "bootstrap/scss/utilities";
+
+// Un seul jeu de classes de placement pour les fragments du menu, y compris
+// après leur remplacement par Stimulus. Les seuils de repli sont ceux du jeu.
+:where(.bootstrap-navigation) {
+  @each $key in "display", "align-items", "justify-content", "flex-direction", "flex-wrap",
+      "flex-shrink", "position", "top", "width", "height", "padding", "border", "rounded", "overflow" {
+    @include generate-utility(map.get($utilities, $key));
+  }
+}
 
 // Émettre les utilitaires utilisés par les écrans migrés.
 $utilities: (
