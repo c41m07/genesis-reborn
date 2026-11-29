@@ -9,7 +9,7 @@
             <h3>{{ title }}</h3>
             <p><strong class="{{ loss.ships ? 'report-loss' : '' }}">{{ loss.ships|quantity(0) }}</strong> {{ loss.ships > 1 ? 'vaisseaux perdus' : 'vaisseau perdu' }}</p>
             {% if loss.permanent_defenses %}<p>{{ loss.permanent_defenses|quantity(0) }} défenses fixes définitivement perdues</p>{% endif %}
-            <p class="muted">Valeur de remplacement au moment du combat</p>
+            <p class="muted">Matériaux de remplacement au tarif du catalogue lors du combat</p>
             {% if loss.replacement is null %}
                 <p>Valeur historique indisponible.</p>
             {% elseif loss.replacement is empty %}
