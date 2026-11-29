@@ -3,6 +3,7 @@ body.authenticated .guild-workspace .guild-overview-hero.guild-hub-hero {
     grid-template-columns: 80px minmax(0, 1fr) auto;
     align-items: center;
     min-height: 150px;
+    padding-block: 18px;
 }
 body.authenticated .guild-workspace .guild-overview-hero > :is(.guild-public-logo, .guild-hub-emblem) {
     grid-row: auto;
@@ -68,6 +69,28 @@ body.authenticated .social-board .guild-overview-approved .guild-overview-detail
 .guild-overview-project progress {
     grid-column: 1 / -1;
     width: 100%;
+}
+body.authenticated .social-board .guild-overview-hero .core-guild-stats {
+    margin-block: 6px 0;
+}
+body.authenticated .social-board .guild-overview-hero .core-guild-stats > div {
+    padding-block: 4px;
+}
+body.authenticated .social-board .guild-overview-approved .guild-message-preview {
+    padding-block: 10px;
+}
+body.authenticated .social-board .guild-overview-approved .guild-message-preview p {
+    margin-top: 4px;
+}
+body.authenticated .social-board .guild-overview-approved .guild-overview-relations > div {
+    padding-block: 8px;
+    border-color: transparent;
+    background: transparent;
+}
+body.authenticated .social-board .guild-overview-approved :is(.guild-overview-read-all, .guild-hub-actions > a:first-child) {
+    color: var(--accent);
+    background: var(--bg);
+    border-color: var(--social-border);
 }
 .guild-design-project-rate {
     color: var(--accent);

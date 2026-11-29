@@ -40,7 +40,7 @@
     <div><dt>Neutres enregistrées</dt><dd>{{ guildRelationCounts.neutral|default(0)|quantity(0) }}</dd></div>
     <div><dt>Guildes ennemies</dt><dd>{{ guildRelationCounts.enemies|default(0)|quantity(0) }}</dd></div>
 </dl>
-    <a class="secondary" href="{{ path('app_diplomacy') }}">Consulter la diplomatie</a>
+    <a class="guild-design-inline" href="{{ path('app_diplomacy') }}">Consulter la diplomatie {{ ui.icon('arrow') }}</a>
 </section>
 <section class="panel"><h2>Projets collectifs</h2><p>Financez les paliers avec votre guilde.</p>
 {% if guildProjectPreview is defined %}
