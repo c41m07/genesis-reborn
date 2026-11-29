@@ -233,6 +233,16 @@ après pertes des participants engagés, comme une attaque ordinaire. Le Centre
 ne permet pas le rappel individuel pendant le départ collectif ; les flottes
 encore à quai peuvent repartir par le parcours de retour habituel.
 
+### Barème Alpha validé pour 14 joueurs
+
+Le [barème Alpha en JSON](BAREME_ALPHA_HALL.json) est validé pour 1 chef, 3 officiers et 10 membres. Ces rôles servent à dimensionner le prix, sans créer de condition d’effectif ni de contribution individuelle. Le fichier peut être fourni sous forme de JSON compact à `GUILD_HALL_OPERATIONS_JSON`. Sa présence dans le dépôt ne l’active sur aucun serveur.
+
+Le calcul prend le catalogue Omega ×1, une colonie en position 5 par personne, les quatre extracteurs basiques niveau 10, une centrale basique niveau 10, sans bonus, unité civile ni saturation des stocks. Pour chaque extracteur, les niveaux productifs valent `10 × 1,0025¹⁰`. En une heure, une colonie produit environ 3 701 métal, 1 856 nano, 923 antimatière et 3 691 hydrogène net après consommation de 4 hydrogènes par antimatière. Les chiffres proviennent du [catalogue](../app/config/game/rules.yaml) et du [calcul de production](../app/src/Service/Colony/ResourceService.php). Les cadences réelles dépendent des colonies et des réglages de l’univers.
+
+À 25 % de contribution de chacun, la guilde dispose de l’équivalent de 3,5 colonies. Pour chaque chantier, le temps de collecte depuis zéro est le maximum de `coût de la ressource / (production horaire nette × 3,5)`. Le tarif de pose de référence est de 500 000 points de force. Les prix retenus vont de 4 800 000 points pour le premier Entrepôt à 19 200 000 pour le Centre, avec la conversion du jeu (2 par métal, 4 par nano, 8 par antimatière et 1 par hydrogène). Le premier Entrepôt représente 1 900 000 unités de fret, soit 38 chargements d’un cargo basique de 50 000 unités avant bonus. Le carburant de trajet est à prévoir en plus.
+
+Après la pose, tous les services avec deux Jump Points et un Entrepôt de niveau 1 coûtent ensemble 11 520 000 métal, 6 080 000 nano, 1 740 000 antimatière et 5 920 000 hydrogène. Le nano limite la collecte à environ 936 h (39 jours), hors trajets et chantiers. Le deuxième niveau d’Entrepôt est facultatif et quadruple les capacités. Les durées de chantier sont des choix de cadence en heures réelles. L’instabilité d’un Jump Point dure 18 h après perte du lien de guilde.
+
 ### Activer les opérations sur une instance de recette
 
 La pose du Hall et ses opérations avancées ne partagent pas le même réglage.

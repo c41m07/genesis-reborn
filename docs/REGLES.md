@@ -1,5 +1,9 @@
 # Synthèse de conception
 
+## Opérations avancées du Hall
+
+Avec le [barème Alpha validé](BAREME_ALPHA_HALL.json), chaque installation se paie en matériaux et les capacités de l’Entrepôt sont fixées par ressource. Une liaison requiert deux Jump Points. Le financement initial de la pose relève de son propre réglage. Le [guide des guildes](GUIDE_GUILDES_ALLIANCES.md#barème-alpha-validé-pour-14-joueurs) détaille les hypothèses de collecte.
+
 ## Protection après pertes et riposte
 
 Lorsque l’attaque gagne, le propriétaire de la colonie défendue reçoit 24 h de protection s’il perd au moins 70 % de ses vaisseaux militaires engagés. Le délai entre deux activations est de sept jours et la suspension pour inactivité s’applique. La protection prend fin dès le départ d’une attaque contre un autre joueur. Un devis, une mission d’espionnage ou une attaque de PNJ la préserve.
