@@ -147,10 +147,18 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
     await page.getByRole('button', {name:'Retirer les invendus'}).click();
     await expect(page.getByText(/Votre solde/)).toContainText('13,00 crédits');
     await page.getByRole('link', {name:'Comptoir de la station'}).click();
+    runIsolatedSql(project, `INSERT INTO admin_audit_log (action,target_type,target_id,created_at,details)
+        VALUES ('market_settings','universe',${universe},UTC_TIMESTAMP() - INTERVAL 31 DAY,
+                '{"enabled":true,"targets":{"metal":25000,"nano":100000}}')`);
+    runIsolatedSql(project, `INSERT INTO market_player_sale (universe_id,resource,quantity,unit_cents,sold_at)
+        VALUES (${universe},'metal',30,350,UTC_TIMESTAMP()),(${universe},'metal',10,150,UTC_TIMESTAMP()),
+               (${universe},'metal',1,500,UTC_TIMESTAMP() - INTERVAL 10 DAY)`);
     const withoutScripts = await browser.newContext({ javaScriptEnabled: false, storageState: await page.context().storageState() });
     try {
         const native = await withoutScripts.newPage();
         await native.goto('/bourse?operation=deposit');
+        await native.getByRole('radio', {name:'30 jours'}).check();
+        await expect(native.locator('.market-chart:visible')).toHaveAttribute('data-days', '30');
         await native.getByRole('spinbutton', {name:/Basique/}).fill('1');
         await native.getByLabel('Quantité du lot').fill('100');
         await native.getByRole('button', {name:'Calculer le devis'}).click();
@@ -167,9 +175,34 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
         runIsolatedSql(project, `UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE email='${email}'`);
         await page.goto('/bourse?operation=barter');
         await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
+        const history = page.getByRole('region', {name:'Évolution des cours'});
+        const week = history.getByRole('radio', {name:'7 jours'});
+        await expect(week).toBeChecked();
+        await expect(page.locator('.market-trend[data-direction="1"] strong')).toHaveText('↗');
+        await expect(page.locator('.market-trend[data-direction="-1"] strong')).toHaveText('↘');
+        await expect(page.locator('.market-trend[data-direction="0"] strong').first()).toHaveText('=');
         for (const width of [1920, 768, 390, 320]) {
             await page.setViewportSize({width, height: 900});
             await expect(table).toBeVisible();
+            await basic.fill('1');
+            await week.focus();
+            await page.keyboard.press('ArrowRight');
+            const chart = history.locator('figure:visible');
+            await expect(chart).toHaveAttribute('data-days', '30');
+            await expect(chart.locator('.market-line-players circle')).toHaveCount(2);
+            const values = history.locator('details:visible');
+            await values.locator('summary').click();
+            await expect(values.locator('tbody tr:visible')).toHaveCount(30);
+            await expect(values.locator('tbody tr:visible').first()).toContainText('3,0000');
+            await week.check();
+            await expect(values.locator('tbody tr:visible')).toHaveCount(7);
+            await expect(chart.locator('.market-line-players circle')).toHaveCount(1);
+            await values.locator('summary').click();
+            const resource = history.getByRole('combobox', {name:'Ressource'});
+            await resource.selectOption('nano');
+            await expect(chart).toContainText('Aucune vente entre joueurs enregistrée');
+            await expect(basic).toHaveValue('1');
+            await resource.selectOption('metal');
             await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         }
     }

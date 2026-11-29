@@ -19,12 +19,21 @@
                     <table class="data-table market-table">
                         <thead><tr><th scope="col">Ressource</th><th scope="col">Indice</th><th scope="col">La station rachète (cr.)</th><th scope="col">La station vend (cr.)</th><th scope="col">Sur 24 h</th><th scope="col">Stock disponible</th></tr></thead>
                         <tbody>
-                        {% for row in rows %}
+                        {% for resource, row in rows %}
                             <tr>
                                 <th scope="row">{{ row.label }}</th>
                                 <td>{{ row.index|number_format(2, ',', ' ') }}</td>
                                 <td>{{ (row.bid / 100)|number_format(2, ',', ' ') }}</td><td>{{ (row.ask / 100)|number_format(2, ',', ' ') }}</td>
-                                <td>{{ row.trend > 0 ? '+' : '' }}{{ row.trend|number_format(1, ',', ' ') }} %</td>
+                                {% set trend = history[resource].trend %}
+                                <td class="market-trend"{% if trend is not null %} data-direction="{{ trend <=> 0 }}"{% else %} title="Cours indisponible il y a 24 h"{% endif %}>
+                                    {% if trend is null %}
+                                        <span aria-hidden="true">—</span><span class="visually-hidden">Cours indisponible il y a 24 h</span>
+                                    {% else %}
+                                        <strong aria-hidden="true">{{ trend > 0 ? '↗' : (trend < 0 ? '↘' : '=') }}</strong>
+                                        <span class="visually-hidden">{{ trend > 0 ? 'Hausse de' : (trend < 0 ? 'Baisse de' : 'Stable') }}</span>
+                                        {{ trend != 0 and trend|abs < 0.05 ? '< 0,1' : trend|abs|number_format(1, ',', ' ') }} %
+                                    {% endif %}
+                                </td>
                                 <td>{{ row.available|number_format(0, ',', ' ') }}{% if row.available < 1 %} · Épuisé{% endif %}</td>
                             </tr>
                         {% endfor %}
@@ -33,6 +42,7 @@
                 </div>
                 <p class="muted">Indice indicatif : le devis donne ce que vous recevrez pour le lot, frais de {{ fee }} % inclus. Les lots réservés ne sont plus disponibles.</p>
                 <p>Les marchands reviennent le vendredi à 9 h (heure de Paris) et réduisent la rareté des ressources qu’ils livrent.</p>
+                {% include 'market/_price_history.html.twig' with {history: history, labels: labels, zone: zone} only %}
             </section>
             <section class="panel fleet-redesign" aria-labelledby="market-quote" data-controller="market-wizard">
                 <p class="market-kicker">Préparer un échange</p>

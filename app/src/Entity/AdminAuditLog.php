@@ -5,6 +5,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity]
 #[ORM\Index(name: 'admin_audit_created_idx', columns: ['created_at'])]
+#[ORM\Index(name: 'audit_target_action_time', columns: ['target_type', 'target_id', 'action', 'created_at'])]
 class AdminAuditLog
 {
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
