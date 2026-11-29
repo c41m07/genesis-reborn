@@ -105,7 +105,7 @@ final readonly class GuildCommandPlanning
      * écrits par l’appelant avant de rendre les verrous.
      *
      * @param list<int> $fleetIds
-     * @return array{plan:GuildCommandPlan,hall:GuildHall,target:Planet,fleets:list<Fleet>}|null
+     * @return array{plan:GuildCommandPlan,hall:GuildHall,target:Planet,fleets:list<Fleet>,consents:array<int,GuildCommandConsent>}|null
      */
     public function lockLaunch(PlayerUniverse $actor, int $guildId, int $hallId, int $planId, array $fleetIds, string $key): ?array
     {
@@ -131,6 +131,7 @@ final readonly class GuildCommandPlanning
         $at = $this->clock->now();
         $owners = [];
         $fleets = [];
+        $consents = [];
         foreach ($fleetIds as $fleetId) {
             $consent = $this->repository->one(GuildCommandConsent::class, ['plan' => $plan, 'fleetId' => $fleetId]);
             if (!$consent instanceof GuildCommandConsent) {
@@ -156,9 +157,11 @@ final readonly class GuildCommandPlanning
                 $owners[$consent->ownerId] = true;
             }
             $fleets[] = $fleet;
+            // La réserve est attachée au même accord déjà verrouillé, pas à une nouvelle lecture.
+            $consents[$fleetId] = $consent;
         }
 
-        return ['plan' => $plan, 'hall' => $hall, 'target' => $target, 'fleets' => $fleets];
+        return ['plan' => $plan, 'hall' => $hall, 'target' => $target, 'fleets' => $fleets, 'consents' => $consents];
     }
 
     private function lockPlanTarget(GuildHall $hall, GuildCommandPlan $plan): Planet
