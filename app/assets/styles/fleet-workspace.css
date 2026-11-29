@@ -567,9 +567,41 @@ body.authenticated .fleet-redesign:has(#prepare-mission) .page-heading h1 {
 }
 
 body.authenticated .fleet-redesign .fleet-form:has(.core-fleet-composition-layout) {
+    --fleet-recap-top:calc(var(--topbar-height) + var(--resource-stack-height, 0px) + 8px);
     padding:0;
     border:0;
     background:transparent;
+    overflow:visible;
+}
+
+/* Le bandeau de ressources peut changer de hauteur pendant la préparation. */
+@media(min-width:1200px) {
+    .fleet-redesign .fleet-wizard-ready .core-fleet-side {
+        position:sticky;
+        top:var(--fleet-recap-top);
+        max-height:calc(100dvh - var(--fleet-recap-top) - 12px);
+        overflow-y:auto;
+    }
+}
+@media(max-width:1199px) {
+    .fleet-redesign .fleet-wizard-ready .core-fleet-composition-layout {
+        --fleet-recap-max-height:calc((100dvh - var(--fleet-recap-top)) * .4);
+        display:flex;
+        flex-direction:column;
+    }
+    .fleet-redesign .fleet-wizard-ready .core-fleet-recap {
+        position:sticky;
+        top:var(--fleet-recap-top);
+        z-index:2;
+        align-self:stretch;
+        max-height:var(--fleet-recap-max-height);
+        overflow-y:auto;
+        background:var(--panel);
+    }
+    .fleet-redesign .fleet-wizard-ready .fleet-mission-summary-card { order:1; }
+    .fleet-redesign .fleet-wizard-ready .core-fleet-steps :is(input,select,button,summary,[tabindex]) {
+        scroll-margin-top:var(--fleet-recap-max-height);
+    }
 }
 
 .core-fleet-steps {

@@ -239,6 +239,42 @@ test('Flottes : les trois rangs restent alignés et arrivent ensemble au devis, 
     expect(Number(queryIsolatedSql(project, 'SELECT COUNT(*) FROM fleet WHERE player_universe_id=' + owner + " AND status<>'idle'"))).toBe(0);
 });
 
+test('Le récapitulatif suit la composition sous la barre de ressources', async ({ page }) => {
+    const { fleet, project } = await seed(page);
+    const families = ['transport', 'interceptor', 'corvette', 'frigate', 'destroyer', 'cruiser', 'battleship', 'bomber', 'capital', 'colony_ship'];
+    const stocks = families.map(slug => `(${fleet},'${slug}','basic',12)`);
+    runIsolatedSql(project, 'INSERT INTO fleet_ship (fleet_id,slug,tier,quantity) VALUES ' + stocks.join(','));
+    await page.goto('/flottes/preparer');
+    const recap = page.getByRole('complementary', { name: 'Récapitulatif de mission' });
+    const gap = () => recap.evaluate(panel => panel.getBoundingClientRect().top
+        - document.querySelector('.resource-event-stack').getBoundingClientRect().bottom);
+
+    for (const [width, height] of [[1920, 1080], [768, 900], [390, 844], [320, 680]]) {
+        await page.setViewportSize({ width, height });
+        await expect(recap).toBeVisible();
+        const start = await page.locator('.core-fleet-composition-layout').evaluate(layout =>
+            layout.getBoundingClientRect().top + window.scrollY);
+        for (const distance of [80, 240]) {
+            await page.evaluate(y => window.scrollTo({ top: y, behavior: 'instant' }), start + distance);
+            await expect.poll(gap).toBeCloseTo(8, 0);
+        }
+        if (width <= 390) {
+            const toggle = page.locator('.resource-toggle');
+            // Cliquer à l’écran sans demander au navigateur de défiler vers le bouton sticky.
+            const box = await toggle.boundingBox();
+            for (const expanded of ['true', 'false']) {
+                await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+                await expect(toggle).toHaveAttribute('aria-expanded', expanded);
+                await expect.poll(gap).toBeCloseTo(8, 0);
+            }
+        }
+        const next = recap.getByRole('button', { name: /Choisir la destination/ });
+        await next.focus();
+        await expect(next).toBeFocused();
+        await next.click({ trial: true });
+    }
+});
+
 test('Flotte de l’empire : effectifs cumulés par famille et par rang en lecture seule', async ({ page }) => {
     const { fleet, project, owner } = await seed(page);
     const second = Number(queryIsolatedSql(project, 'SELECT id FROM planet WHERE owner_id=' + owner + ' AND id<>(SELECT home_planet_id FROM fleet WHERE id=' + fleet + ') LIMIT 1'));
