@@ -1,0 +1,50 @@
+# Audit de refactorisation de Genesis Reborn
+
+Première passe du 29 novembre 2026, sur `dev` à `17ed7266`. Les résultats ci-dessous datent de cette révision. Le [suivi de reprise](SUIVI_REFACTORISATION.md) donne l’état des branches et la prochaine action. La [PR #212](https://github.com/c41m07/genesis-reborn/pull/212) contient le diff des deux premiers lots et leur recette.
+
+## Périmètre et méthode
+
+L’inventaire portait sur 2 159 fichiers suivis, dont 589 sous `app/src`, 387 sous `app/tests`, 292 gabarits et 100 fichiers sous `app/migrations`. Les lectures détaillées ont ciblé des parcours et leurs usages indirects dans Symfony, Doctrine, les routes, Twig, Stimulus, les commandes, le routage des messages et les tests. L’inventaire est transversal. La lecture ligne par ligne et la couverture fonctionnelle de chaque fichier restent hors de cette passe.
+
+Les vérifications ont suivi les quantités du bandeau au devis, les écrans d’administration, le marché, les arrivées de flottes, la préparation des défenses, les rapports privés et le relais d’outbox. Pour les données et l’économie, la lecture a identifié la matérialisation de la production avant les pertes, son recalcul après écriture et l’accès aux rapports par participation active. Ces opérations ont des effets distincts. La [PR Hall #202](https://github.com/c41m07/genesis-reborn/pull/202) a également été lue à `dc622954`. Ses 153 fichiers étaient distincts des quatre fichiers modifiés par la #212.
+
+## Corrigé et intégré à dev
+
+| Lot | Preuve et changement | Risque contrôlé |
+|---|---|---|
+| Lint PHP · `5c2d2796` | Le [Makefile](../Makefile) lançait un processus par fichier. PHP 8.4 accepte plusieurs chemins par invocation. Le lint groupe désormais les mêmes 909 fichiers de src, tests et migrations. | Les chemins restent séparés par NUL. Un fichier invalide, avec des espaces dans son nom et placé entre deux fichiers valides, produit le code de sortie 124 dans les deux versions. |
+| Quantités · `733ec30b` | Le [formateur de quantités](../app/assets/quantity.js) reconstruisait le format français à chaque appel. Le bandeau, la construction et les flottes réutilisent les formats à zéro et deux décimales. Les autres précisions restent acceptées. | Le [test JavaScript](../app/tests/scripts/quantity-format.test.mjs) vérifie le texte compact, la valeur exacte, le libellé accessible et l’alternance des précisions. Le [workflow CI](../.github/workflows/ci.yml) l’exécute dans le job statique. |
+
+### Mesures avant et après
+
+| Scénario local | Avant | Après | Protocole |
+|---|---:|---:|---|
+| Syntaxe PHP sur 909 fichiers | 36,208 s | 0,258 s | PHP hôte 8.4.16, mêmes fichiers et options, caches chauds, médiane de trois passages alternés. Depuis `app`, comparer la ligne de lint du Makefile avec et sans `-n1`. |
+| 3 000 actualisations de quantité dans Chromium | 158,6 ms | 11,2 ms | Même page vierge, cinq éléments span attachés au DOM. Pour i de 0 à 2 999, afficher i × 13,125 en alternant deux et zéro décimales. Un tour de chauffe puis médiane de sept tours, ordre des versions alterné. |
+
+Sur les mêmes valeurs, les empreintes calculées sous Node sur le texte, le titre et le libellé accessible sont identiques avant et après. Temps de page complète, serveur, réseau et durée de CI non mesurés.
+
+### Recette de la révision livrée
+
+- `make lint-static` réussi, dont 80 fichiers YAML, 292 gabarits Twig et le conteneur Symfony. Compilation avec `make assets`, trois cas JavaScript et `git diff --check` réussis.
+- `make test-browser BROWSER_ARGS=quantity-max.spec.mjs` réussi sur un projet Compose neuf et jetable. Les quatre scénarios couvrent Chantier, Défenses, coût insuffisant, flotte et fret, saisie, Max, clavier, mobile et repli sans JavaScript.
+- Pendant l’audit, 69 tests PHP ciblés réussis avec 6 350 assertions, notamment en combat, navigation, économie et diagnostic d’outbox. Les 17 tests Python ont réussi. La découverte Playwright a réparti 370 scénarios sur 148 fichiers, chacun sélectionné une fois. Ce dernier contrôle porte sur la sélection des scénarios.
+- Fusion de la #212 dans `dev` à `023cfb4d`, sur demande du propriétaire avant le résultat de la CI complète. Les deux commits peuvent être annulés séparément. Aucun changement de schéma.
+
+## Bilan des prochains lots
+
+L’ordre ci-dessous tient compte de la disponibilité des fichiers. La priorité de risque indique l’impact à examiner. Seules les deux lignes de la section « Corrigé » ont donné lieu à une modification.
+
+| Priorité et état | Fichier et preuve | Action et critère de clôture |
+|---|---|---|
+| Basse · simplification disponible | [AdminWeeklyRotationController.php](../app/src/Controller/AdminWeeklyRotationController.php) calcule deux booléens complémentaires à partir de la route et de la méthode HTTP. | Conserver un seul choix de vue. Exercer liste, création, modification, anciens POST et refus entre univers avec AdminDedicatedPagesTest et admin-rotations-refonte.spec.mjs. Bénéfice de lisibilité. |
+| Moyenne · piste disponible | [EditorialExtension.php](../app/src/Twig/EditorialExtension.php) charge la bannière publiée depuis les gabarits market/index et market/players. | Examiner la préparation dans les deux réponses GET. Vérifier publication par univers, publication future, repli, marché fermé et aperçu admin avec ResourceMarketTest et le rendu des deux pages. Gain SQL non établi. |
+| Haute · mesure après le Hall | [CombatEventService.php](../app/src/Service/Combat/CombatEventService.php) hydrate les flottes en trajet vers la planète pour déterminer si une arrivée est échue. | Premier travail du lot combat séparé après #202. Mesurer sur peu puis beaucoup de flottes en base synthétique isolée, avec zéro puis une arrivée échue. Fixer planète, instant, débogage et caches. Relever nombre de requêtes, temps SQL, temps serveur et mémoire. Évaluer ensuite une requête d’existence si le coût le justifie. Vérifier toutes les missions incluses, la borne exacte, deux arrivées concurrentes, le verrou, le nouveau jeton et le rejet de l’ancien avec CombatEventTest. |
+| Haute · hypothèse à reproduire | Le même service reporte le round d’une seconde en présence d’une arrivée échue. Une arrivée définitivement en échec pourrait prolonger ce report. | Reproduire en environnement jetable avec worker et rejeu. Toute évolution de la règle de report attend une décision explicite. |
+| Moyenne · mesure après le Hall | Le premier round relit les technologies et bâtiments pour chaque profil de défense non vide dans CombatEventService.php. | Mesurer avec plusieurs nombres de profils. Si le gain est établi, étudier une lecture au premier profil sous le verrou existant. Comparer rapports, bonus, renforts et instantanés historiques. |
+| Haute · hypothèse de concurrence | [FleetService.php](../app/src/Service/Fleet/FleetService.php), CombatEventService.php et [BoostGrantService.php](../app/src/Service/Boost/BoostGrantService.php) peuvent prendre planète et participation dans un ordre inverse. Aucun interblocage observé pendant l’audit. | Reproduire sur deux connexions MariaDB avec barrière. Vérifier résultat au rejeu et unicité de la récompense. Soumettre toute modification de verrou à validation. |
+| Moyenne · vérification après le Hall | [OutboxRelayCommand.php](../app/src/Command/OutboxRelayCommand.php) peut rafraîchir le heartbeat malgré l’échec d’un cycle annexe. Le [guide du worker](WORKER_NOTIFIER.md) décrit une interruption plus large et figure dans #202. | Simuler localement un échec par phase, observer la suite du lot et le signal d’exploitation, puis aligner le guide. Accord préalable pour modifier le contrat du worker. |
+| Basse · dépend de #202 | Le [gabarit du Hall](../app/templates/player/guild_hall.html.twig) répète deux conditions déjà incluses dans may_place par le contrôleur. Sur la branche Hall, les deux contrôles isDue de GuildAtelierShipmentSettlement encadrent une prise de verrous. | Revoir le code intégré avant toute simplification. Tester refus, financement et placement. Préserver la relecture sous verrou qui protège la livraison contre le rejeu. |
+| Basse · piste d’exploitation | Dans le workflow CI, huit lots navigateur reconstruisent les assets d’une même révision. | Mesurer compilation et transfert d’un artefact commun. Vérifier le manifeste, la couverture et le temps total sur une CI complète. Gain de durée non mesuré. |
+
+Ajouter à la suite de ce rapport le bilan daté de chaque lot repris, avec sa révision, les fichiers touchés, les mesures ou le bénéfice de lisibilité, les vérifications et les réserves.
