@@ -24,7 +24,7 @@
 {% if chrome.membership %}
 <a class="quiet-button daily-reward-shortcut achievement-shortcut" href="{{ path('app_achievements') }}" data-header-tooltip="Hauts faits"
    aria-label="Hauts faits" aria-describedby="achievement-notices"{% if route == 'app_achievements' %} aria-current="page"{% endif %}>
-    <span aria-hidden="true">🏆</span>
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 4h10v5a5 5 0 0 1-10 0V4Zm0 2H3.5v1.5a4 4 0 0 0 4 4m9 0a4 4 0 0 0 4-4V6H17M12 14v4.5M8 20h8l-1.5-1.5h-5L8 20Z"/></svg>
     <span class="admin-notification-count" aria-hidden="true" data-message-notifications-target="achievementCount"{% if not achievementUnread %} hidden{% endif %}>{{ achievementUnread }}</span>
 </a>
 <span class="visually-hidden" id="achievement-notices" data-message-notifications-target="achievementDescription">{{ achievementUnread }} titre(s) à consulter</span>
