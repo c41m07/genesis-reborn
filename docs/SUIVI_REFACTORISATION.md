@@ -11,11 +11,12 @@ Dernier point du 29 novembre 2026. Le [rapport d’audit](AUDIT_REFACTORISATION.
 | Rapports et reprise | [PR #213](https://github.com/c41m07/genesis-reborn/pull/213), branche `docs/audit-refactorisation`, premier commit documentaire `cee7094f`, base `origin/dev` à `023cfb4d` | Intégrée sur dev à `5cb1f931`. Point de reprise commun aux lots. |
 | Rotations administratives | [PR #214](https://github.com/c41m07/genesis-reborn/pull/214), branche `refactor/vues-rotations-admin`, révision `261c687a`, base `023cfb4d` | Fusionnée sur dev à `a498d966`. Le bilan de recette figure dans le rapport. |
 | Bannières de la Bourse | [PR #215](https://github.com/c41m07/genesis-reborn/pull/215), branche `refactor/bannieres-bourse`, révision applicative `4bd584a1` | Intégrée dans dev après les contrôles locaux, CI sautée. Recette dans le rapport. |
+| Durée de rotation absente | [PR #216](https://github.com/c41m07/genesis-reborn/pull/216), branche `fix/duree-absente-rotation`, révision applicative `e71d6a09`, base `79330f9d` | Intégré à dev après les contrôles locaux, CI sautée. Recette dans le rapport. |
 | Hall | [PR #202](https://github.com/c41m07/genesis-reborn/pull/202), branche `feature/hall-operations`, tête `dc622954` | Brouillon ouvert à cet arrêt. Le combat attend son intégration. Le Hall modifie aussi docs/README.md et WORKER_NOTIFIER.md. Reprendre l’indexation des deux rapports après libération de l’index. |
 
 ## Prochaine action
 
-Le prochain lot disponible concerne la durée absente d’un formulaire de rotation. Le scénario HTTP a reproduit une erreur Twig sur dev quand un POST à `/admin/rotations` omet `duration_hours`. La #214 est intégrée. Reproduire sur le dernier dev, traiter le champ absent au rendu du formulaire, puis vérifier le message de validation et la conservation du nom saisi. Maintenir le refus serveur d’une soumission invalide. Les travaux sur le combat et l’index documentaire attendent toujours le Hall.
+Le prochain lot disponible est l’étude des compilations d’assets dans les lots navigateur de CI. À la révision de référence, le job `reference` installe les dépendances et chaque lot `browser` compile les mêmes sources. Relever les durées dans les exécutions déjà disponibles, puis comparer localement le coût de compilation, la taille et le temps de préparation d’une archive du build. Distinguer le temps cumulé des runners du délai réel jusqu’au dernier lot. Vérifier l’intégrité du manifeste et des fichiers référencés. Si le bénéfice reste incertain, consigner la mesure et conserver le workflow actuel. Respecter la consigne de sauter la CI. Le combat et l’index documentaire attendent toujours le Hall.
 
 ## À chaque « continue »
 
