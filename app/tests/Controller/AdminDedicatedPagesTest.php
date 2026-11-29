@@ -152,6 +152,16 @@ final class AdminDedicatedPagesTest extends WebTestCase
             $crawler = $client->request('GET', $route);
             self::assertCount(0, $crawler->filter('main input[name="name"]'), 'La liste ne doit pas préparer les formulaires de création.');
         }
+        // Les anciens formulaires de création peuvent encore poster sur l’URL de la liste.
+        $crawler = $client->request('GET', '/admin/rotations/nouveau?universe='.$universe->id);
+        $client->request('POST', '/admin/rotations', [
+            '_token' => $crawler->filter('.admin-rotation-form input[name="_token"]')->attr('value'),
+            'universe' => $universe->id,
+            'name' => 'Brouillon historique',
+        ]);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('.flash.error');
+        self::assertInputValueSame('name', 'Brouillon historique');
         $client->request('GET', '/admin/projets-guilde?edit='.$definition->id);
         self::assertResponseRedirects('/admin/projets-guilde/'.$definition->id.'/modifier');
         // Les boutons de paliers ne valident ni n’enregistrent un brouillon encore vide.

@@ -34,7 +34,6 @@ final class AdminWeeklyRotationController extends AbstractController
             foreach ($definitions as $row) if ($row['key'] === $key) { $definition = $row; break; }
             if ($definition === null) throw $this->createNotFoundException('Modèle introuvable dans cet univers.');
         }
-        $form = $request->attributes->get('_route') !== 'app_admin_weekly_rotations' || $request->isMethod('POST');
         $draft = $definition === null ? ['duration_hours'=>168, 'enabled'=>true] : $definition + ['duration_hours'=>$definition['duration_seconds']/3600, 'version'=>$rotations->version($definition)];
         if ($request->isMethod('POST')) {
             $token = $key === null ? 'weekly_rotation_create_'.$id : 'weekly_rotation_edit_'.$id.'_'.$key;
@@ -48,8 +47,8 @@ final class AdminWeeklyRotationController extends AbstractController
                 return $this->redirectToRoute('app_admin_weekly_rotations', ['universe'=>$id]);
             } catch (\DomainException $error) { $this->addFlash('error', $error->getMessage()); }
         }
-        return $this->render($form ? 'admin/weekly_rotation_form.html.twig' : 'admin/weekly_rotations.html.twig', [
-            'universes'=>$universes, 'universe'=>$universe, 'definitions'=>$form ? [] : $definitions,
+        return $this->render($list ? 'admin/weekly_rotations.html.twig' : 'admin/weekly_rotation_form.html.twig', [
+            'universes'=>$universes, 'universe'=>$universe, 'definitions'=>$list ? $definitions : [],
             'objectives'=>AdminEventPlanner::OBJECTIVES, 'formats'=>WeeklyRotationService::FORMATS,
             'reward_modes'=>WeeklyRotationService::REWARDS, 'draft'=>$draft, 'editing'=>$definition,
         ]);
