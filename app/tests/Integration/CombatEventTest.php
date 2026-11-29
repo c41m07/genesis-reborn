@@ -18,6 +18,7 @@ use App\Entity\PlayerTechnology;
 use App\Entity\PlayerBoost;
 use App\Service\Boost\{TimedBoostEffects, TimedBoostUseService};
 use App\Manager\GameManager;
+use App\Repository\GameRepository;
 use App\Message\CombatEventDue;
 use App\Message\FleetArrived;
 use App\MessageHandler\CombatEventDueHandler;
@@ -136,6 +137,36 @@ final class CombatEventTest extends KernelTestCase
         $this->em->persist($ship);
         $this->em->flush();
         return $fleet;
+    }
+
+    public function testEarliestTravelingArrivalUsesDestinationStatusAndUtc(): void
+    {
+        $pilot = $this->player('TransportPilot');
+        $origin = $this->join($pilot);
+        $target = $this->join($this->player('TransportRecipient'));
+        $fleet = $this->attackFleet($pilot, $origin, $target, 'transport');
+        $fleet->mission = 'transport';
+        $fleet->arrivalAt = null;
+        $this->em->flush();
+
+        $repository = self::getContainer()->get(GameRepository::class);
+        self::assertNull($repository->earliestTravelingFleetArrival($target));
+        $fleet->arrivalAt = new \DateTimeImmutable('2026-10-21T12:00:01Z');
+        $this->em->flush();
+        self::assertSame('2026-10-21T12:00:01+00:00', $repository->earliestTravelingFleetArrival($target)?->format(DATE_ATOM));
+
+        $fleet->arrivalAt = new \DateTimeImmutable('2026-10-21T12:00:00Z');
+        $fleet->status = 'returning';
+        $this->em->flush();
+        self::assertNull($repository->earliestTravelingFleetArrival($target));
+        $fleet->status = 'traveling';
+        $later = $this->attackFleet($pilot, $origin, $target, 'later');
+        $later->arrivalAt = new \DateTimeImmutable('2026-10-21T12:01:00Z');
+        $this->em->flush();
+        $this->em->clear();
+        self::assertNull($repository->earliestTravelingFleetArrival($origin));
+        self::assertSame('2026-10-21T12:00:00+00:00', $repository->earliestTravelingFleetArrival($target)?->format(DATE_ATOM));
+        self::assertArrayNotHasKey(Fleet::class, $this->em->getUnitOfWork()->getIdentityMap());
     }
 
     public function testAttackArrivalsJoinOneWindowAndResolutionPersistsOnce(): void
