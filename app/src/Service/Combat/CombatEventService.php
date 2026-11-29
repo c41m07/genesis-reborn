@@ -51,6 +51,7 @@ final class CombatEventService
         private LeaderboardService $leaderboard,
         private NotificationService $notifications,
         private ReportNoticeWriter $reportNotices,
+        private \App\Service\Player\Achievements $achievements,
         private ClockInterface $clock,
         private PlanetNpcSeeder $npcSeeder,
         private PlanetNameGenerator $planetNames,
@@ -653,6 +654,22 @@ final class CombatEventService
             $recoveryProtection = $result['outcome'] === 'attacker_wins' && $event->planet->owner !== null
                 ? $this->applyRecoveryProtection($snapshot, $result['losses'], $event->planet->owner)
                 : [];
+            // Un renfort arrivé après le dernier round ou sans vaisseau engagé ne participe pas à la victoire.
+            if ($occupationContext === null && $result['outcome'] === 'defender_wins' && $event->planet->owner?->isPlayerControlled()) {
+                $allies = [];
+                foreach ($snapshot as $entry) {
+                    $member = $memberships[$entry['player_universe_id'] ?? 0] ?? null;
+                    if ($member?->isPlayerControlled() && $member->id !== $event->planet->owner->id && $entry['role'] === 'defender'
+                        && $entry['arrival_round'] <= $event->currentRound && $entry['units'] !== []) {
+                        $allies[$member->player->id] = $member;
+                    }
+                }
+                // Prendre les verrous des comptes dans le même ordre dans tous les univers.
+                ksort($allies, SORT_NUMERIC);
+                foreach ($allies as $ally) {
+                    $this->achievements->record($ally, 'defense', distinct: $event->id);
+                }
+            }
             $loot = $this->collectLoot($participants, $result['outcome'], $event);
             $capture = $occupationContext!==null?$this->resolveOccupationBattle($participants,$result,$event):$this->capturePlanet($participants, $result['outcome'], $event, $result['losses']);
             $winningAttackerCamps = [];

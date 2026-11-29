@@ -19,6 +19,7 @@ final readonly class PlayerMarket
         private ResourceMarketRepository $markets,
         private ActionGuard $guard,
         private VacationCalendar $vacations,
+        private \App\Service\Player\Achievements $achievements,
         private \Psr\Clock\ClockInterface $clock,
     ) {}
 
@@ -132,6 +133,7 @@ final readonly class PlayerMarket
             $gross = $offer->unitCents * $quantity;
             $account->moveCredits(-$gross);
             $account->moveGoods($resource, $quantity);
+            $this->achievements->record($offer->seller, 'trade', distinct: $member->player->id);
             $seller->moveCredits($gross);
             $offer->remaining -= $quantity;
             $market->lastPlayerPrices[$resource] = $offer->unitCents;

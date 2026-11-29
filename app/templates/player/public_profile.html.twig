@@ -24,7 +24,7 @@
             {% if profile.cosmetics.titles is defined %}
                 <div class="ranking-badges">
                     {% for title in profile.cosmetics.titles %}
-                        <span class="badge ranking-label ranking-label--title editorial-{{ profile.cosmetics.colors[loop.index0]|default('gold') }}">{{ title }}</span>
+                        <span class="badge ranking-label ranking-label--title editorial-{{ profile.cosmetics.colors[loop.index0]|default('gold') }}">{{ title }}</span>{% if profile.cosmetics.descriptions[loop.index0] is defined %} <small>{{ profile.cosmetics.descriptions[loop.index0] }}</small>{% endif %}
                     {% endfor %}
                 </div>
             {% endif %}

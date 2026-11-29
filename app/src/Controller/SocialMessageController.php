@@ -16,7 +16,7 @@ use Symfony\Component\Uid\Uuid;
 final class SocialMessageController extends AbstractController
 {
     #[Route('/messages/non-lus', name: 'app_messages_unread', methods: ['GET'])]
-    public function unread(Request $request, UniverseContext $context, SocialMessageService $messages, GameRepository $repo, JournalService $journal, PreferencesService $preferences, GuildRecruitmentView $recruitment, InventoryGiftNotices $gifts, \Psr\Clock\ClockInterface $clock): Response
+    public function unread(Request $request, UniverseContext $context, SocialMessageService $messages, GameRepository $repo, JournalService $journal, PreferencesService $preferences, GuildRecruitmentView $recruitment, InventoryGiftNotices $gifts, \App\Service\Player\Achievements $achievements, \Psr\Clock\ClockInterface $clock): Response
     {
         $membership = $context->membership();
         $unreadGuild = $messages->unreadGuildCount($membership);
@@ -27,6 +27,7 @@ final class SocialMessageController extends AbstractController
         $giftSummary = $gifts->summary($membership);
         return $this->json([
             'unread' => $messages->unreadPrivateCount($membership) + $unreadGuild,
+            'achievementUnread' => $achievements->unread($membership->player),
             'guildRecruitmentCount' => $recruitment->unread($membership, $guildMember),
             'inventoryGiftCount' => $giftSummary['count'],
             'inventoryTabs' => array_intersect_key($giftSummary, array_flip(['boosts', 'boxes', 'pending'])),

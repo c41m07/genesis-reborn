@@ -13,7 +13,7 @@ use Psr\Clock\ClockInterface;
 
 final class TransportService
 {
-    public function __construct(private GameRepository $repo, private GameManager $manager, private ResourceService $resources, private PreferencesService $preferences, private RelationResolver $relations, private NotificationService $notifications, private ReportNoticeWriter $reportNotices, private BoostEventService $boostEvents, private ClockInterface $clock, private VacationCalendar $vacations) {}
+    public function __construct(private GameRepository $repo, private GameManager $manager, private ResourceService $resources, private PreferencesService $preferences, private RelationResolver $relations, private NotificationService $notifications, private ReportNoticeWriter $reportNotices, private BoostEventService $boostEvents, private ClockInterface $clock, private VacationCalendar $vacations, private \App\Service\Player\Achievements $achievements) {}
 
     public function canReceive(PlayerUniverse $sender, ?Planet $target): bool
     {
@@ -59,6 +59,9 @@ final class TransportService
         $result = $allowed ? $this->resources->deposit($target, $freight) : ['delivered' => [], 'overflow' => $freight];
         foreach ($result['delivered'] as $slug => $amount) $fleet->cargo[$slug] -= $amount;
         if ($recipient->id === $fleet->playerUniverse->id && array_sum($result['delivered']) > 0) {
+            if ($target->id !== $fleet->homePlanet->id) {
+                $this->achievements->record($fleet->playerUniverse, 'freight', array_sum($result['delivered']));
+            }
             $this->boostEvents->recordTransportDelivery($fleet->playerUniverse, $fleet->id, array_sum($result['delivered']));
         }
         if ($report) {

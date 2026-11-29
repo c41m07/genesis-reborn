@@ -270,6 +270,7 @@ final class CombatEventTest extends KernelTestCase
             $this->em->getRepository(Notification::class)->findBy(['recipient' => $defender->currentPlayerUniverse]),
             static fn (Notification $notice): bool => str_starts_with($notice->message, 'Combat terminé sur '),
         );
+        self::assertEquals(1, $this->em->getConnection()->fetchOne("SELECT amount FROM achievement_progress WHERE track='defense' AND player_id=?", [$relief->id]));
         self::assertSame('defender_wins', $log->outcome);
         self::assertSame(1, $this->em->getRepository(\App\Entity\PlayerBoost::class)->count(['playerUniverse' => $relief->currentPlayerUniverse, 'sourceType' => 'risk_mission']));
         self::assertCount(1, $attackerCompletionNotices);

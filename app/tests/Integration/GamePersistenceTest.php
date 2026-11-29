@@ -226,6 +226,7 @@ final class GamePersistenceTest extends KernelTestCase
         foreach ($traveling as $fleet) {
             $fleets->arrive($fleet->id, $fleet->dispatchToken);
             self::assertSame('completed', $fleet->status);
+            self::assertEquals(1, $this->em->getConnection()->fetchOne("SELECT amount FROM achievement_progress WHERE player_id=? AND track='exploration'", [$player->id]));
             self::assertSame(1, $discoveries->count(['playerUniverse' => $membership, 'solarSystem' => $system]));
         }
         self::assertSame(1, $this->em->getRepository(\App\Entity\PlayerBoost::class)->count([
@@ -287,6 +288,7 @@ final class GamePersistenceTest extends KernelTestCase
         self::assertEqualsWithDelta($targetHydrogenBeforeArrival+67,$resource($target,'hydrogen')->currentStock,.000001);
         self::assertEqualsWithDelta(190.0,$this->em->getRepository(\App\Entity\BoostEventContribution::class)->findOneBy(['event'=>$transportEvent,'playerUniverse'=>$m])->value,.000001);
         self::assertEqualsWithDelta($q['one_way_fuel'],$fleet->reservedFuel,.000001);
+        self::assertEquals(190, $this->em->getConnection()->fetchOne("SELECT amount FROM achievement_progress WHERE player_id=? AND track='freight'", [$p->id]));
         $sourceBeforeLanding=self::getContainer()->get(ResourceService::class)->snapshot($origin)['hydrogen']['stock'];$returnHydrogen=max(0.0,($fleet->cargo['hydrogen']??0)-$fleet->reservedFuel);$this->land($fleet,$service);self::assertSame('completed',$fleet->status);
         self::assertEqualsWithDelta($sourceBeforeLanding+$returnHydrogen,$resource($origin,'hydrogen')->currentStock,.000001);
     }

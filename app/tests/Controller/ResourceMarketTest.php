@@ -705,6 +705,7 @@ final class ResourceMarketTest extends WebTestCase
         $this->client->followRedirect();
         $sellerAccount = $this->em->find(MarketAccount::class, $member->id);
         $buyerAccount = $this->em->find(MarketAccount::class, $buyer->currentPlayerUniverse->id);
+        self::assertEquals(1, $this->em->getConnection()->fetchOne("SELECT amount FROM achievement_progress WHERE player_id=? AND track='trade'", [$seller->id]));
         self::assertSame(1300 + 10500, $sellerAccount->cents);
         self::assertSame(39500, $buyerAccount->cents);
         $sales = $this->em->getRepository(MarketPlayerSale::class)->findAll();

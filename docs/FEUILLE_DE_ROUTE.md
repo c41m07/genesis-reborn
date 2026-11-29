@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Hauts faits de commandant — 29 novembre 2026
+
+La coupe près du Wiki ouvre une page dédiée aux objectifs et nouveautés, accessible directement sur ordinateur et mobile. La migration `Version20261129235500` prépare les compteurs et reprend les participations AlphaTest, découvertes hors système initial, premières colonisations attestées et identifiables, niveaux de recherche, rapports de fret et d’espionnage et reçus du Hall encore disponibles. Les ventes historiques anonymes et les défenses sans preuve du propriétaire au moment du combat ne sont pas extrapolées. Appliquer sur une base existante exige une sauvegarde vérifiée et une autorisation explicite. [Règles](REGLES.md#hauts-faits-de-commandant).
+
 ## Ordre personnel des colonies — 29 novembre 2026
 
 Le joueur règle l’ordre de ses colonies dans les préférences de l’univers actif. Le menu latéral, Planètes et les sélecteurs de destination partagent cet ordre. Le réglage reste à côté des préférences existantes pour garder le changement de colonie en un seul geste.

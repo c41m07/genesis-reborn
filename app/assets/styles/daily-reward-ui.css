@@ -145,13 +145,13 @@
     .has-daily-reward-shortcuts .header-account { gap: 5px; }
 }
 @media (max-width: 420px) {
-    .has-daily-reward-shortcuts .daily-reward-shortcut { width: 40px; }
+    .has-daily-reward-shortcuts .daily-reward-shortcut { width: clamp(28px, calc(12vw - 10px), 38px); }
     .has-daily-reward-shortcuts .daily-reward-shortcut > svg { width: 18px; height: 18px; }
 }
 
 @media (max-width: 360px) {
     .topbar:has(.has-daily-reward-shortcuts) { gap: 5px; padding-inline: 9px; }
-    .has-daily-reward-shortcuts .daily-reward-shortcut { width: 36px; }
+    .has-daily-reward-shortcuts { gap: 3px !important; }
 }
 
 .daily-reward-resource-lines { max-width: 32rem; margin-block: 16px; }
@@ -177,3 +177,12 @@
 .daily-board-destination { display:flex; align-items:end; gap:.6rem; flex-wrap:wrap; margin-block:.7rem; }
 .daily-board-destination > div { display:grid; gap:.25rem; min-inline-size:0; }
 .daily-board-destination select { inline-size:100%; }
+
+.achievement-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: 1rem;
+    margin-block: 1rem;
+}
+.achievement-grid progress { max-width: 100%; accent-color: var(--accent); }
+.achievement-grid li { margin-block: .45rem; }

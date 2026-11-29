@@ -21,6 +21,14 @@
    data-daily-reward-ui-target="wiki" {% if route starts with 'app_wiki' %}aria-current="{{ route == 'app_wiki' ? 'page' : 'location' }}"{% endif %}>
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 6.5C9.5 4.8 6.4 4.6 3.5 5.5v13c2.9-.9 6-.7 8.5 1 2.5-1.7 5.6-1.9 8.5-1v-13c-2.9-.9-6-.7-8.5 1Zm0 0v13"/></svg>
 </a>
+{% if chrome.membership %}
+<a class="quiet-button daily-reward-shortcut achievement-shortcut" href="{{ path('app_achievements') }}" data-header-tooltip="Hauts faits"
+   aria-label="Hauts faits" aria-describedby="achievement-notices"{% if route == 'app_achievements' %} aria-current="page"{% endif %}>
+    <span aria-hidden="true">🏆</span>
+    <span class="admin-notification-count" aria-hidden="true" data-message-notifications-target="achievementCount"{% if not achievementUnread %} hidden{% endif %}>{{ achievementUnread }}</span>
+</a>
+<span class="visually-hidden" id="achievement-notices" data-message-notifications-target="achievementDescription">{{ achievementUnread }} titre(s) à consulter</span>
+{% endif %}
 <a class="quiet-button daily-reward-shortcut" href="{{ path('app_feedback', {context_url: app.request.uri}) }}"
    aria-label="Feedback" data-header-tooltip="Feedback">
     {{ ui.icon('notifications') }}
