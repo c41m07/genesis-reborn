@@ -113,6 +113,7 @@ L’outbox évite de coupler directement le commit métier à un appel réseau v
 | --- | --- | --- |
 | `queue` | `QueueItemFinished(queueItemId, dispatchToken)` | `QueueItemFinishedHandler` → `QueueService::complete()` |
 | `fleet` | `FleetArrived(fleetId, dispatchToken)` | `FleetArrivedHandler` → `FleetService::arrive()` |
+| `guild_hall_fleet` | `FleetArrived(fleetId, dispatchToken)` | Même worker ; l’outbox conserve les trajets du Hall jusqu’à leur échéance. |
 | `combat` | `CombatEventDue(combatEventId, dispatchToken)` | `CombatEventDueHandler` → `CombatEventService::resolve()` |
 | `guild_project` | `GuildProjectRewardsDue(projectId, dispatchToken)` | `GuildProjectRewardsDueHandler` → `GuildProjectRewardService::distribute()` |
 | `occupation` | `OccupationDue(occupationId, dispatchToken)` | `OccupationDueHandler` → `OccupationCaptureService::capture()` ; reprogrammation via `OccupationScheduler` si nécessaire et circuit activé |

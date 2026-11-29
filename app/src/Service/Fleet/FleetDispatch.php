@@ -2,6 +2,7 @@
 namespace App\Service\Fleet;
 
 use App\Entity\{Fleet,GuildHallConvoy,OutboxMessage};
+use App\Service\Guild\GuildCommandSortieDeparture;
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
 use Symfony\Component\Uid\Uuid;
@@ -29,7 +30,10 @@ final class FleetDispatch
         }
         $this->orbits->reschedule($fleet);
         $fleet->dispatchToken = $token;
-        $message = new OutboxMessage();$message->kind = 'fleet';$message->targetId = $fleet->id;
+        $message = new OutboxMessage();
+        $message->kind = in_array($fleet->mission, [GuildHallConvoy::MISSION, GuildCommandSortieDeparture::MISSION], true)
+            ? OutboxMessage::HALL_FLEET : 'fleet';
+        $message->targetId = $fleet->id;
         $message->token = $fleet->dispatchToken;$message->dueAt = $fleet->arrivalAt;
         $this->manager->save($message);
     }

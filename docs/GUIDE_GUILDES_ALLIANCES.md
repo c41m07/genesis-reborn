@@ -209,3 +209,20 @@ Le [suivi de refonte](REFONTE_VISUELLE_INTERFACES.md) distingue les vérificatio
 locales, la CI requise avant fusion et le déploiement, non réalisé pour ce lot.
 
 Ce nouveau lot nécessite sa migration et son stockage persistant avant activation sur une base existante ; voir le [suivi](PROFILS_JOUEURS_GUILDES.md). Aucun déploiement Alpha n’est annoncé.
+
+### Sorties du Centre de commandement (en préparation)
+
+Le Centre prévoit des accords associés à une flotte privée précise et à une
+colonie ennemie, dans une guerre entre deux guildes. Le service contrôle encore
+la cible et la guerre à l’arrivée. Si le combat est refusé, la flotte reprend
+le chemin du Hall d’origine ou de sa colonie. Si elle ne peut plus s’amarrer au
+Hall pendant son retour, elle utilise ensuite sa réserve personnelle pour
+évacuer ; si la colonie a changé de propriétaire, elle ne dépose rien chez le tiers.
+
+Le Hall finance la sortie, séparément de la réserve privée du stationnement.
+Un reliquat transporté revient uniquement au Hall d’origine s’il existe toujours.
+Une flotte détruite perd sa soute. La consommation effective des trajets du
+Centre est inscrite dans l’Observatoire ; le mouvement et le règlement ne peuvent
+pas être effectués deux fois en rejouant un message.
+
+Le lancement depuis l’interface n’est pas encore ouvert sur cette branche.

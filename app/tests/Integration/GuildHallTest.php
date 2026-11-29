@@ -138,7 +138,9 @@ final class GuildHallTest extends KernelTestCase
         ]);
         // Figer le stock juste avant le traitement pour isoler le débordement.
         $metal->currentStock = $capacity - 10.0;
-        $metal->lastUpdatedAt = $clock->now();
+        foreach ($this->em->getRepository(PlanetResource::class)->findBy(['planet' => $origin]) as $resource) {
+            $resource->lastUpdatedAt = $clock->now();
+        }
         $this->em->flush();
 
         $relay->run();
@@ -343,7 +345,10 @@ final class GuildHallTest extends KernelTestCase
         $capacity = $container->get(ResourceService::class)->capacity($origin, 'metal', []);
         $metal = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $origin, 'resourceType' => 'metal']);
         $metal->currentStock = $capacity - 10;
-        $metal->lastUpdatedAt = $clock->now();
+        // Le calcul repart de l’horodatage commun des stocks, en particulier de l’électricité.
+        foreach ($this->em->getRepository(PlanetResource::class)->findBy(['planet' => $origin]) as $resource) {
+            $resource->lastUpdatedAt = $clock->now();
+        }
         $this->em->flush();
         $key = str_repeat('f', 32);
         self::assertTrue($recovery->land($owner, $id, $key));
@@ -691,7 +696,7 @@ final class GuildHallTest extends KernelTestCase
         self::assertSame('returning', $fleet->status);
         self::assertSame($clock->now()->getTimestamp(), $fleet->departureAt->getTimestamp());
         self::assertSame($clock->now()->getTimestamp() + $duration, $fleet->arrivalAt->getTimestamp());
-        self::assertSame(2, $this->em->getRepository(OutboxMessage::class)->count(['kind' => 'fleet', 'targetId' => $fleetId]));
+        self::assertSame(2, $this->em->getRepository(OutboxMessage::class)->count(['kind' => OutboxMessage::HALL_FLEET, 'targetId' => $fleetId]));
 
         $return = new FleetArrived($fleetId, $fleet->dispatchToken);
         $clock->sleep($duration + 1);
@@ -700,7 +705,10 @@ final class GuildHallTest extends KernelTestCase
         $handler($return);
         $this->em->clear();
         self::assertSame(1, $this->dockHullCount($ownerId, $originId, 'transport', 'basic'));
-        self::assertSame(2, $this->em->getRepository(FleetFuelExpense::class)->count(['fleetId' => $fleetId]));
+        // Le retour consomme bien sa réserve, mais le journal des dépenses exclut les empires PNJ.
+        $expectedPhases = $trigger === 'conversion' ? ['outbound'] : ['outbound', 'return'];
+        $expenses = $this->em->getRepository(FleetFuelExpense::class)->findBy(['fleetId' => $fleetId], ['phase' => 'ASC']);
+        self::assertSame($expectedPhases, array_column($expenses, 'phase'));
     }
 
     public static function commandReturnTriggers(): iterable
@@ -813,6 +821,168 @@ final class GuildHallTest extends KernelTestCase
         $inventory = $this->em->find(GuildAtelierStock::class, $hallId);
         self::assertSame($atLimit, $inventory->ships);
         self::assertSame([], $inventory->returnCapacity);
+    }
+
+    #[DataProvider('commandSortieArrivals')]
+    public function testCommandSortieReturnsToItsOriginalBerthOnlyOnce(bool $wartime): void
+    {
+        $clock = new MockClock('now', new \DateTimeZone('UTC'));
+        $container = self::getContainer();
+        $container->set('clock', $clock);
+        [$owner, $origin, $guild] = $this->guild('SortieLeader', 'SLD');
+        [$enemy, $target, $enemyGuild] = $this->guild('SortieTarget', 'STG');
+        if ($wartime) {
+            $owner->joinedAt = $enemy->joinedAt = $clock->now()->modify('-30 days');
+            foreach ([$origin, $target] as $colony) {
+                $mine = $this->em->getRepository(PlanetBuilding::class)->findOneBy([
+                    'planet' => $colony, 'slug' => 'mine_metal', 'tier' => 'basic',
+                ]) ?? new PlanetBuilding();
+                $mine->planet = $colony;
+                $mine->slug = 'mine_metal';
+                $mine->tier = 'basic';
+                $mine->level = 30;
+                $this->em->persist($mine);
+            }
+            $this->em->flush();
+            $container->get(DiplomacyService::class)->relation($owner, $enemyGuild->id, 'enemies');
+            self::assertSame('enemies', $container->get(RelationResolver::class)->guildStatus($guild, $enemyGuild));
+        }
+        $halls = GuildHallFixture::enable($container);
+        $hall = $halls->contribute($owner, $guild->id, $origin->id, 0, ['hydrogen' => 32]);
+        $hall = $halls->place($owner, $guild->id, $origin->solarSystem->id, $hall->revision);
+        $command = new GuildHallBuilding();
+        $command->hall = $hall;
+        $command->slug = GuildHallBuilding::COMMAND;
+        $command->level = 1;
+        $stock = new GuildHallStock();
+        $stock->hall = $hall;
+        $stock->materials = ['hydrogen' => 85];
+        $this->em->persist($command);
+        $this->em->persist($stock);
+
+        $coordinates = static fn (SolarSystem $system, int $position): array =>
+            [$system->id, $system->galaxy->id, $system->coordX, $system->coordY, $position];
+        $dock = $coordinates($origin->solarSystem, 0);
+        $home = $coordinates($origin->solarSystem, $origin->position);
+        $destination = $coordinates($target->solarSystem, $target->position);
+        $route = static fn (array $from, array $to, int $seconds, float $fuel): array =>
+            ['origin' => $from, 'target' => $to, 'seconds' => $seconds, 'one_way_fuel' => $fuel];
+        $fleet = new Fleet();
+        $fleet->playerUniverse = $owner;
+        $fleet->homePlanet = $origin;
+        $fleet->destination = $target;
+        $fleet->destinationSystem = $target->solarSystem;
+        $fleet->mission = \App\Service\Guild\GuildCommandSortieDeparture::MISSION;
+        $fleet->status = 'traveling';
+        $fleet->departureAt = $clock->now();
+        $fleet->arrivalAt = $clock->now()->modify('+5 seconds');
+        $fleet->dispatchToken = 'test-sortie';
+        $fleet->travelSeconds = 5;
+        $fleet->navigation = $route($dock, $destination, 5, 4.0);
+        $fleet->reservedFuel = 17;
+        $fleet->cargo = ['hydrogen' => 20, 'metal' => 3];
+        $ship = new FleetShip();
+        $ship->fleet = $fleet;
+        $ship->slug = 'fighter';
+        $ship->tier = 'basic';
+        $ship->quantity = 20;
+        $this->em->persist($fleet);
+        $this->em->persist($ship);
+        $this->em->flush();
+
+        $plan = new GuildCommandPlan($guild->universe->id, $hall->id, $guild->id, $enemyGuild->id, $target->id, $enemy->id, $owner->id, $clock->now());
+        $consent = new GuildCommandConsent($plan, $fleet->id, $owner->id, $origin->id, 'test-berth', $clock->now());
+        $consent->reserveHallFuel(15.0);
+        $originalDock = $route($home, $dock, 10, 2.0);
+        $consent->recordSortie('test-sortie', [
+            'hall_return' => $route($destination, $dock, 6, 5.0),
+            'colony_return' => $route($destination, $home, 8, 11.0),
+            'dock' => ['navigation' => $originalDock, 'travel_seconds' => 10, 'speed_ratio' => 0.5, 'reserved_fuel' => 2.0],
+        ]);
+        $plan->launchedAt = $clock->now();
+        $this->em->persist($plan);
+        $this->em->persist($consent);
+        $this->em->flush();
+
+        if ($wartime) {
+            self::assertTrue($container->get(\App\Service\Combat\CombatEventService::class)->canAttack($owner, $target), 'La fixture de guerre doit satisfaire les protections ordinaires.');
+        }
+        $handler = $container->get(FleetArrivedHandler::class);
+        $outbound = new FleetArrived($fleet->id, 'test-sortie');
+        $handler($outbound);
+        $this->em->refresh($fleet);
+        self::assertSame('traveling', $fleet->status);
+        self::assertSame(17.0, $fleet->reservedFuel);
+        $radar = $container->get(\App\Service\Fleet\FleetVisibility::class);
+        $forTarget = static fn (array $rows): array => array_values(array_filter($rows, static fn (array $row): bool => $row['id'] === $fleet->id));
+        self::assertSame([], $forTarget($radar->incoming($enemy)));
+        $clock->sleep(3);
+        $warning = $forTarget($radar->incoming($enemy));
+        self::assertCount(1, $warning);
+        self::assertSame('Sortie de guilde', $warning[0]['missionLabel']);
+        self::assertNull($warning[0]['departureAt']);
+        self::assertNull($warning[0]['progressAt']);
+        $clock->sleep(2);
+        $handler($outbound);
+        $handler($outbound);
+        $this->em->refresh($fleet);
+        $participants = $this->em->getRepository(\App\Entity\CombatParticipant::class);
+        if ($wartime) {
+            self::assertSame('attacking', $fleet->status);
+            self::assertSame(1, $participants->count(['fleet' => $fleet]));
+            $battle = $participants->findOneBy(['fleet' => $fleet])->combatEvent;
+            $due = new \App\Message\CombatEventDue($battle->id, $battle->dispatchToken);
+            $clock->sleep(601);
+            $combat = $container->get(\App\MessageHandler\CombatEventDueHandler::class);
+            $combat($due);
+            $combat($due);
+            $this->em->refresh($fleet);
+            self::assertSame(\App\Service\Guild\GuildCommandSortieReturn::RESOLVED, $fleet->status);
+            self::assertSame(1, $this->em->getRepository(\App\Entity\CombatLog::class)->count(['combatEvent' => $battle]));
+            $handler($outbound);
+            $handler($outbound);
+            $this->em->refresh($fleet);
+        } else {
+            self::assertSame(0, $participants->count(['fleet' => $fleet]));
+        }
+        self::assertSame('returning', $fleet->status);
+        self::assertSame($dock, $fleet->navigation['target']);
+        self::assertSame([], $forTarget($radar->incoming($enemy)));
+        $ownTracks = $forTarget($radar->forMap($owner, $origin->solarSystem->galaxy)['flights']);
+        self::assertCount(1, $ownTracks);
+        self::assertSame($target->solarSystem->id, $ownTracks[0]['originSystemId']);
+        self::assertSame($origin->solarSystem->id, $ownTracks[0]['destinationSystemId']);
+        self::assertTrue($ownTracks[0]['forwardRoute']);
+        self::assertSame(13.0, $fleet->reservedFuel);
+        $return = new FleetArrived($fleet->id, $fleet->dispatchToken);
+        self::assertNotSame('test-sortie', $fleet->dispatchToken);
+        $clock->sleep(6);
+        $handler($return);
+        $handler($return);
+        $handler($outbound);
+        $this->em->refresh($fleet);
+        $this->em->refresh($consent);
+        $this->em->refresh($stock);
+        self::assertSame('hall_stationed', $fleet->status);
+        self::assertSame(GuildHallConvoy::MISSION, $fleet->mission);
+        self::assertSame($originalDock, $fleet->navigation);
+        self::assertSame(2.0, $fleet->reservedFuel);
+        if (!$wartime) {
+            self::assertEquals(['hydrogen' => 5, 'metal' => 3], $fleet->cargo);
+        } else {
+            self::assertGreaterThanOrEqual(5.0, $fleet->cargo['hydrogen']);
+        }
+        self::assertSame(91, $stock->materials['hydrogen']);
+        $expenses = $this->em->getRepository(FleetFuelExpense::class)->findBy(['fleetId' => $fleet->id], ['phase' => 'ASC']);
+        self::assertSame(['outbound', 'return'], array_column($expenses, 'phase'));
+        self::assertSame([4.0, 5.0], array_column($expenses, 'hydrogen'));
+        self::assertSame(0.0, $consent->openHallFuelReservation());
+    }
+
+    public static function commandSortieArrivals(): iterable
+    {
+        yield 'paix : retour sans rejoindre le combat' => [false];
+        yield 'guerre : combat puis retour' => [true];
     }
 
     public function testCommandFuelReservesWarehouseSpaceUntilOnlyTheUnspentFuelReturns(): void

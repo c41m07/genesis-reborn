@@ -7,6 +7,7 @@ namespace App\Service\Guild;
 use App\Entity\{Fleet, GuildCommandConsent, GuildHall};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
+use App\Service\Fleet\FleetFuelExpenseRecorder;
 use App\Service\Player\RelationResolver;
 
 /** Contrôle de l’arrivée du Centre, avant d’appliquer les règles du combat ordinaire. */
@@ -16,6 +17,7 @@ final readonly class GuildCommandSortieArrival
         private GameManager $manager,
         private GameRepository $repository,
         private RelationResolver $relations,
+        private FleetFuelExpenseRecorder $fuelExpenses,
     ) {
     }
 
@@ -43,9 +45,9 @@ final readonly class GuildCommandSortieArrival
             || $consent->ownerId !== $owner->id || $consent->homeColonyId !== $fleet->homePlanet->id) {
             throw new \LogicException('Reçu d’arrivée de sortie du Centre incohérent.');
         }
-        GuildCommandSortieFuel::burnSegment(
-            $fleet, $consent->openHallFuelReservation(), (float) $fleet->navigation['one_way_fuel'], (float) $snapshot['dock']['reserved_fuel'],
-        );
+        $spent = (float) $fleet->navigation['one_way_fuel'];
+        GuildCommandSortieFuel::burnSegment($fleet, $consent->openHallFuelReservation(), $spent, (float) $snapshot['dock']['reserved_fuel']);
+        $this->fuelExpenses->recordBurnLocked($fleet, $spent, 'outbound');
 
         $hall = $this->repository->find(GuildHall::class, $plan->hallId);
         $target = $fleet->destination;

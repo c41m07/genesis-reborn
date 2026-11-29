@@ -27,6 +27,7 @@ use App\Service\Boost\BoostEventService;
 use App\Service\Boost\TimedBoostEffects;
 use App\Service\Colony\ResourceService;
 use App\Service\Notification\NotificationService;
+use App\Service\Guild\{GuildCommandSortieDeparture, GuildCommandSortieReturn};
 use App\Service\Report\ReportNoticeWriter;
 use App\Service\Player\RelationResolver;
 use App\Service\Player\LeaderboardService;
@@ -57,6 +58,7 @@ final class CombatEventService
         private BoostEventService $boostEvents,
         private PlayerProtection $playerProtection,
         private VacationCalendar $vacations,
+        private GuildCommandSortieReturn $sortieReturn,
         private OccupationService $occupations,
         private \App\Service\Player\EmpireReconstructionScheduler $reconstruction,
         private \App\Service\Queue\QueueService $queues,
@@ -1025,6 +1027,11 @@ final class CombatEventService
     private function sendFleetHome(CombatParticipant $participant): void
     {
         $fleet = $participant->fleet;
+        if ($fleet->mission === GuildCommandSortieDeparture::MISSION) {
+            $this->sortieReturn->deferAfterCombat($fleet, $this->clock->now());
+
+            return;
+        }
         if ($participant->role === 'defender' && $fleet->homePlanet->id === $participant->combatEvent->planet->id) {
             $capturedByAnotherCommander = $fleet->homePlanet->owner?->id !== $participant->playerUniverse->id;
             $fleet->status = $capturedByAnotherCommander ? 'completed' : 'idle';

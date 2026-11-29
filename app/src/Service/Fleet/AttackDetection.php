@@ -3,11 +3,17 @@ namespace App\Service\Fleet;
 
 use App\Entity\{Fleet,PlayerTechnology,PlayerUniverse,Universe};
 use App\Repository\GameRepository;
+use App\Service\Guild\GuildCommandSortieDeparture;
 use App\Service\Catalog\GameCatalog;
 
 final class AttackDetection
 {
     public function __construct(private GameRepository $repo,private GameCatalog $catalog) {}
+
+    public static function isAttackMission(string $mission): bool
+    {
+        return in_array($mission, ['attack', 'conquer', GuildCommandSortieDeparture::MISSION], true);
+    }
 
     public static function warningSeconds(int $level, int $travelSeconds): int
     {
@@ -38,7 +44,7 @@ final class AttackDetection
 
     public function detected(Fleet $fleet,\DateTimeImmutable $now,int $level): bool
     {
-        if($fleet->status!=='traveling' || !in_array($fleet->mission,['attack','conquer'],true) || !$fleet->departureAt || !$fleet->arrivalAt
+        if($fleet->status!=='traveling' || !self::isAttackMission($fleet->mission) || !$fleet->departureAt || !$fleet->arrivalAt
             || $fleet->departureAt>$now || $fleet->arrivalAt<=$fleet->departureAt) return false;
         $seconds=self::warningSeconds($level,$fleet->arrivalAt->getTimestamp()-$fleet->departureAt->getTimestamp());
         return $now >= $fleet->arrivalAt->modify('-'.$seconds.' seconds');

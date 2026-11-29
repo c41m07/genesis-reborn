@@ -20,7 +20,12 @@ final readonly class FleetFuelExpenseRecorder
         $before = $fleet->cargo['hydrogen'] ?? 0;
         $after = max(0.0, $before - $requested);
         $fleet->cargo['hydrogen'] = $after;
-        $burned = $before - $after;
+        $this->recordBurnLocked($fleet, $before - $after, $phase);
+    }
+
+    /** Comptabilise un carburant déjà retiré par un système de réservation dédié. */
+    public function recordBurnLocked(Fleet $fleet, float $burned, string $phase): void
+    {
         if ($burned <= 0 || !$fleet->playerUniverse->isPlayerControlled()) {
             return;
         }

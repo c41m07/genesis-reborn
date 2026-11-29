@@ -125,11 +125,14 @@ final readonly class GuildAtelierManufacturing
     private function lockColony(PlayerUniverse $sponsor, int $colonyId): Planet
     {
         $colony = $this->repository->find(Planet::class, $colonyId);
-        if (!$colony instanceof Planet || $colony->owner?->id !== $sponsor->id
-            || $colony->solarSystem->galaxy->universe->id !== $sponsor->universe->id) {
+        if (!$colony instanceof Planet || $colony->solarSystem->galaxy->universe->id !== $sponsor->universe->id) {
             throw new \DomainException('Sélectionnez une colonie de votre empire.');
         }
         $this->manager->lockCurrent($colony);
+        // Une conquête peut avoir changé le propriétaire depuis le devis.
+        if ($colony->owner?->id !== $sponsor->id) {
+            throw new \DomainException('Sélectionnez une colonie de votre empire.');
+        }
 
         return $colony;
     }

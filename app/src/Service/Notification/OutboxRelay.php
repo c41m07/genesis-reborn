@@ -2,7 +2,7 @@
 
 namespace App\Service\Notification;
 
-use App\Entity\Notification;
+use App\Entity\{Notification, OutboxMessage};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
 use App\Integration\Mercure\PublisherInterface;
@@ -70,7 +70,7 @@ final class OutboxRelay
                             GuildAtelierShipmentDue::KIND => new GuildAtelierShipmentDue($outboxMessage->targetId, $outboxMessage->token),
                             GuildHallConstructionDue::KIND => new GuildHallConstructionDue($outboxMessage->targetId, $outboxMessage->token),
                             GuildAtelierManufacturingDue::KIND => new GuildAtelierManufacturingDue($outboxMessage->targetId, $outboxMessage->token),
-                            'fleet' => new FleetArrived($outboxMessage->targetId, $outboxMessage->token),
+                            'fleet', OutboxMessage::HALL_FLEET => new FleetArrived($outboxMessage->targetId, $outboxMessage->token),
                             'combat' => new CombatEventDue($outboxMessage->targetId, $outboxMessage->token),
                             PlayerCombatSimulationDue::KIND => new PlayerCombatSimulationDue($outboxMessage->targetId, $outboxMessage->token),
                             PlayerCombatSimulationDue::EXPIRY => new PlayerCombatSimulationDue($outboxMessage->targetId, $outboxMessage->token, true),
