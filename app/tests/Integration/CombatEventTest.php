@@ -343,8 +343,35 @@ final class CombatEventTest extends KernelTestCase
         $reinforcementParticipant = $this->em->getRepository(CombatParticipant::class)->findOneBy(['combatEvent' => $event, 'fleet' => $reinforcement]);
         self::assertSame(1, $reinforcementParticipant->arrivalRound, 'Une arrivée exactement à +60 s rejoint le round 1.');
 
-        $clock->sleep(1);
-        $service->resolve($event->id, $waitingToken);
+        $secondDeadline = $event->startedAt->modify('+120 seconds');
+        $defense = $this->defenseFleet($defender, $target, $target, 'second-round', $secondDeadline);
+        $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $defense])->slug = 'probe';
+        $this->em->flush();
+        $clock->sleep(59);
+        $clockFile = tempnam(sys_get_temp_dir(), 'combat-clock-');
+        $round = new \Symfony\Component\Process\Process([
+            PHP_BINARY, dirname(__DIR__).'/Support/concurrent_combat_round.php',
+            $clock->now()->format(DATE_ATOM), (string) $event->id, $waitingToken, $clockFile,
+        ], timeout: 25);
+        $db = $this->em->getConnection();
+        $db->beginTransaction();
+        try {
+            $db->fetchOne('SELECT id FROM planet WHERE id = ? FOR UPDATE', [$target->id]);
+            file_put_contents($clockFile, $clock->now()->format(DATE_ATOM));
+            $round->start();
+            $this->waitForLock($round, 'planet');
+            $clock->sleep(2);
+            file_put_contents($clockFile, $clock->now()->format(DATE_ATOM));
+            $db->commit();
+            self::assertSame(0, $round->wait(), $round->getErrorOutput());
+        } finally {
+            if ($db->isTransactionActive()) {
+                $db->rollBack();
+            }
+            $round->stop(0.5);
+            unlink($clockFile);
+        }
+        $this->em->refresh($event);
         self::assertSame(1, $event->currentRound);
         self::assertSame('pending', $event->status);
         self::assertNotSame($firstToken, $event->dispatchToken);
@@ -359,12 +386,26 @@ final class CombatEventTest extends KernelTestCase
         $this->em->refresh($event);
         self::assertSame(1, $event->combatSnapshot['round_checkpoint']['completed_round']);
         $firstRound = $event->combatSnapshot['round_history'][0];
-        $clock->sleep(60);
-        $service->resolve($event->id, $secondToken);
+        $tick = self::getContainer()->get(CombatEventDueHandler::class);
+        $tick(new CombatEventDue($event->id, $secondToken));
+        self::assertSame(1, $event->currentRound);
+        self::assertNotSame($secondToken, $event->dispatchToken);
+        $arrived = new FleetArrived($defense->id, $defense->dispatchToken);
+        $arrival = self::getContainer()->get(FleetArrivedHandler::class);
+        $arrival($arrived);
+        $arrival($arrived);
+        $participant = $this->em->getRepository(CombatParticipant::class)->findOneBy(['combatEvent' => $event, 'fleet' => $defense]);
+        self::assertNotNull($participant);
+        self::assertEquals($secondDeadline, $participant->arrivalAt);
+        self::assertSame(2, $participant->arrivalRound);
+        $clock->sleep(1);
+        $tick(new CombatEventDue($event->id, $event->dispatchToken));
         self::assertSame(2, $event->currentRound);
         self::assertSame('pending', $event->status);
         self::assertSame(2, $event->combatSnapshot['round_checkpoint']['completed_round']);
         self::assertSame([1, 2], array_column($event->combatSnapshot['round_history'], 'number'));
+        $profiles = array_column($event->combatSnapshot['participants'], null, 'fleet_id');
+        self::assertSame(2, $profiles[$defense->id]['arrival_round']);
         self::assertSame($firstRound, $event->combatSnapshot['round_history'][0]);
         self::assertSame(0, $this->em->getRepository(CombatLog::class)->count(['combatEvent' => $event]));
 
@@ -379,6 +420,49 @@ final class CombatEventTest extends KernelTestCase
         self::assertSame($firstRound, $log->rounds[0]);
         $service->resolve($event->id, $finalToken);
         self::assertSame(1, $this->em->getRepository(CombatLog::class)->count(['combatEvent' => $event]));
+    }
+
+    public function testDelayedArrivalsUseTheInclusiveLastRoundDeadline(): void
+    {
+        $clock = $this->clock();
+        $host = $this->player('BoundaryHost');
+        $target = $this->join($host);
+        $attacker = $this->player('BoundaryAttacker');
+        $origin = $this->join($attacker);
+        $ally = $this->player('BoundaryAlly');
+        $allyOrigin = $this->join($ally);
+        $arrival = self::getContainer()->get(FleetArrivedHandler::class);
+        $first = $this->attackFleet($attacker, $origin, $target, 'opener');
+        $arrival(new FleetArrived($first->id, $first->dispatchToken));
+        $event = $this->em->getRepository(CombatEvent::class)->findOneBy(['planet' => $target, 'status' => 'pending']);
+        self::assertNotNull($event);
+        $deadline = $event->resolveAt;
+        $attack = $this->attackFleet($attacker, $origin, $target, 'last-round');
+        $attack->arrivalAt = $deadline;
+        $defense = $this->defenseFleet($ally, $allyOrigin, $target, 'on-time', $deadline);
+        $orbit = $this->defenseFleet($ally, $allyOrigin, $target, 'orbit', $deadline);
+        $orbit->mission = 'orbit';
+        $orbit->navigation = [];
+        $requests = self::getContainer()->get(\App\Service\Fleet\OrbitRequestState::class);
+        $requests->open($orbit, false);
+        $requests->decide($orbit, $host->currentPlayerUniverse->id, $requests->read($orbit)['key'], true, $deadline->modify('-1 second'));
+        $late = $this->defenseFleet($ally, $allyOrigin, $target, 'too-late', $deadline->modify('+1 second'));
+        $this->em->flush();
+
+        $clock->sleep(601);
+        $participants = $this->em->getRepository(CombatParticipant::class);
+        foreach ([$attack, $defense, $orbit] as $fleet) {
+            $message = new FleetArrived($fleet->id, $fleet->dispatchToken);
+            $arrival($message);
+            $arrival($message);
+            $rows = $participants->findBy(['combatEvent' => $event, 'fleet' => $fleet]);
+            self::assertCount(1, $rows);
+            self::assertEquals($deadline, $rows[0]->arrivalAt);
+            self::assertSame(10, $rows[0]->arrivalRound);
+        }
+        $arrival(new FleetArrived($late->id, $late->dispatchToken));
+        self::assertSame('returning', $late->status);
+        self::assertSame(0, $participants->count(['combatEvent' => $event, 'fleet' => $late]));
     }
 
     public function testTenMillionShipBattlePersistsReinforcementsDefenseAndOneFinalReport(): void

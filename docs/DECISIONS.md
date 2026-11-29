@@ -1,5 +1,9 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Renforts à l’échéance d’un round — 29 novembre 2026
+
+Le propriétaire confirme que l’heure d’arrivée prévue d’une flotte fait foi. Si le serveur contrôle les arrivées à +119 secondes puis termine son traitement à +121, il peut résoudre le premier round. Avant de résoudre le deuxième, il contrôle à nouveau les arrivées et laisse un renfort éligible prévu à +120 secondes rejoindre ce round. Cette priorité vaut également à +600 secondes pour le dernier round d’un combat encore ouvert. Un round déjà validé conserve son résultat. [Règles du combat](REGLES.md)
+
 ## Attaques contre un empire inactif — 28 novembre 2026
 
 Le propriétaire lève la limite de 5:1 lorsque la cible a le statut « Inactif » dans l’univers, y compris après marquage administratif. La fin de ce statut rétablit le contrôle habituel du rapport de points. Cette décision révise la règle de score du lot de protections à J14.

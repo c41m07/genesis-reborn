@@ -145,6 +145,7 @@ final class CombatEventService
         }
         $this->manager->lock($planet);
         $now = $this->clock->now();
+        $arrivalAt = $fleet->arrivalAt ?? $now;
         $events = $this->repo->all(CombatEvent::class, ['planet' => $planet, 'status' => 'pending'], ['id' => 'DESC']);
         $latestEvent = $this->repo->all(CombatEvent::class, ['planet' => $planet], ['id' => 'DESC'])[0] ?? null;
         if ($events === [] && $latestEvent?->status === 'resolved' && $fleet->departureAt < $latestEvent->startedAt->modify('+' . $latestEvent->currentRound * 60 . ' seconds')) {
@@ -152,7 +153,7 @@ final class CombatEventService
         }
         $event = null;
         foreach ($events as $candidate) {
-            if ($candidate->resolveAt >= $now) {
+            if ($candidate->resolveAt >= $arrivalAt) {
                 $event = $candidate;
                 break;
             }
@@ -165,8 +166,8 @@ final class CombatEventService
                 $participant->fleet = $fleet;
                 $participant->playerUniverse = $fleet->playerUniverse;
                 $participant->role = 'defender';
-                $participant->arrivalAt = $now;
-                $participant->arrivalRound = $this->arrivalRound($event, $now);
+                $participant->arrivalAt = $arrivalAt;
+                $participant->arrivalRound = $this->arrivalRound($event, $arrivalAt);
                 $this->manager->save($participant);
                 $this->notifyReinforcement($planet, $fleet);
             }
@@ -239,7 +240,11 @@ final class CombatEventService
             return false;
         }
         foreach ($this->repo->all(CombatEvent::class, ['planet' => $planet, 'status' => 'pending'], ['id' => 'DESC']) as $event) {
-            if ($event->resolveAt <= $this->clock->now() || ($arrivalAt !== null
+            // Seul un vol déjà autorisé peut franchir la fin de fenêtre pendant sa livraison.
+            $windowClosed = $fleet->status === 'traveling' && $arrivalAt !== null
+                ? $arrivalAt > $event->resolveAt
+                : $this->clock->now() >= $event->resolveAt;
+            if ($windowClosed || ($arrivalAt !== null
                 && $event->currentRound >= max(1, (int)($this->catalog->rules()['max_combat_rounds'] ?? 10)))) {
                 continue;
             }
@@ -253,7 +258,7 @@ final class CombatEventService
                 $participant->arrivalAt = $arrivalAt ?? $this->clock->now();
                 $participant->arrivalRound = $this->arrivalRound($event, $participant->arrivalAt);
                 if ($arrivalAt !== null) {
-                    // Une livraison locale retardée ne rejoue aucun round déjà résolu.
+                    // Une arrivée traitée en retard ne rejoue aucun round déjà résolu.
                     $participant->arrivalRound = max($event->currentRound+1, $participant->arrivalRound);
                 }
                 $this->manager->save($participant);
@@ -288,7 +293,7 @@ final class CombatEventService
             return false;
         }
         if($planet->owner===null && $planet->npcPlanet) $this->npcSeeder->seed($planet);
-        $now = $this->clock->now();
+        $arrivalAt = $fleet->arrivalAt ?? $this->clock->now();
         $events = $this->repo->all(CombatEvent::class, ['planet' => $planet, 'status' => 'pending'], ['id' => 'DESC']);
         $latestEvent = $this->repo->all(CombatEvent::class, ['planet' => $planet], ['id' => 'DESC'])[0] ?? null;
         if ($events === [] && $latestEvent?->status === 'resolved' && $fleet->departureAt < $latestEvent->startedAt->modify('+' . $latestEvent->currentRound * 60 . ' seconds')) {
@@ -296,7 +301,7 @@ final class CombatEventService
         }
         $event = null;
         foreach ($events as $candidate) {
-            if ($candidate->resolveAt >= $now) {
+            if ($candidate->resolveAt >= $arrivalAt) {
                 $event = $candidate;
                 break;
             }
@@ -315,7 +320,7 @@ final class CombatEventService
             $event = new CombatEvent();
             $event->planet = $planet;
             $event->status = 'pending';
-            $event->startedAt = $fleet->arrivalAt ?? $now;
+            $event->startedAt = $arrivalAt;
             $event->resolveAt = $event->startedAt->modify('+' . $window . ' seconds');
             $event->seed = random_int(0, 0xffffffff);
             $event->dispatchToken = Uuid::v4()->toRfc4122();
@@ -339,7 +344,7 @@ final class CombatEventService
         $holder=$context!==null?$this->repo->find(PlayerUniverse::class,$context['occupant_id']):null;
         $friendly=$holder!==null && ($holder->id===$fleet->playerUniverse->id || $this->relations->allied($holder,$fleet->playerUniverse));
         $participant->role = $friendly?'defender':'attacker';
-        $participant->arrivalAt = $fleet->arrivalAt ?? $now;
+        $participant->arrivalAt = $arrivalAt;
         $participant->arrivalRound = $isNew ? 1 : $this->arrivalRound($event, $participant->arrivalAt);
         $this->manager->save($participant);
         $fleet->status = 'attacking';
@@ -389,11 +394,13 @@ final class CombatEventService
             if (!$event) {
                 return [];
             }
-            if ($event->status !== 'pending' || !hash_equals($event->dispatchToken, $token) || $event->startedAt->modify('+' . ($event->currentRound + 1) * 60 . ' seconds') > $this->clock->now()) {
+            // Rattraper seulement les rounds dont les arrivées ont été vérifiées au même instant.
+            $checkedAt = $this->clock->now();
+            if ($event->status !== 'pending' || !hash_equals($event->dispatchToken, $token) || $event->startedAt->modify('+' . ($event->currentRound + 1) * 60 . ' seconds') > $checkedAt) {
                 return [];
             }
             $firstArrival = $this->repo->earliestTravelingFleetArrival($event->planet);
-            if ($firstArrival !== null && $firstArrival <= $this->clock->now()) {
+            if ($firstArrival !== null && $firstArrival <= $checkedAt) {
                 $event->dispatchToken = Uuid::v4()->toRfc4122();
                 $outbox = new OutboxMessage();
                 $outbox->kind = 'combat';
@@ -435,7 +442,7 @@ final class CombatEventService
 
             $rules = $this->catalog->rules();
             $maxRounds = max(1, (int) ($rules['max_combat_rounds'] ?? 10));
-            $elapsedSeconds = max(0, $this->clock->now()->getTimestamp() - $event->startedAt->getTimestamp());
+            $elapsedSeconds = max(0, $checkedAt->getTimestamp() - $event->startedAt->getTimestamp());
             $targetRound = min($maxRounds, max($event->currentRound + 1, intdiv($elapsedSeconds, 60)));
             $state = $event->combatSnapshot;
             $occupationContext=$state['occupation']??null;
