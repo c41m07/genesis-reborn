@@ -7,15 +7,18 @@ namespace App\Service\Guild;
 use App\Entity\{Fleet, GuildCommandPlan, Planet, PlayerUniverse};
 use App\Manager\GameManager;
 use App\Service\Fleet\{FleetDispatch, FleetNavigation};
+use Doctrine\DBAL\Exception\LockWaitTimeoutException;
+use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
-/** Service interne : ne pas exposer avant d’avoir raccordé l’arrivée et les replis. */
+/** Lance uniquement les flottes dont le propriétaire a consenti à ce plan. */
 final readonly class GuildCommandSortieDeparture
 {
     public const MISSION = 'hall_command';
 
     public function __construct(
         private GameManager $manager,
+        private EntityManagerInterface $em,
         private GuildCommandPlanning $planning,
         private GuildCommandSortieQuote $quote,
         private GuildHallStockStore $stock,
@@ -42,6 +45,7 @@ final readonly class GuildCommandSortieDeparture
                 throw new \DomainException('Le trajet ou les accords ont changé. Demandez un nouveau devis.');
             }
 
+            $this->removeRecoveryProtectionLocked($fleets);
             $reservations = [];
             foreach ($quote['routes'] as $id => $route) {
                 $reservations[] = ['consent' => $consents[$id], 'fuel' => $route['reserved_hall_fuel']];
@@ -62,6 +66,35 @@ final readonly class GuildCommandSortieDeparture
 
             return $plan;
         });
+    }
+
+    /**
+     * Comme pour une attaque ordinaire, l'ordre d'attaque retire la protection
+     * après pertes des empires engagés. L'univers est déjà verrouillé : on ne
+     * doit jamais attendre une participation qui attend elle-même cet univers.
+     *
+     * @param list<Fleet> $fleets
+     */
+    private function removeRecoveryProtectionLocked(array $fleets): void
+    {
+        $owners = [];
+        foreach ($fleets as $fleet) {
+            $owners[$fleet->playerUniverse->id] = $fleet->playerUniverse;
+        }
+        ksort($owners, SORT_NUMERIC);
+        $connection = $this->em->getConnection();
+        foreach ($owners as $owner) {
+            try {
+                $locked = $connection->fetchOne('SELECT id FROM player_universe WHERE id = ? FOR UPDATE NOWAIT', [$owner->id]);
+            } catch (LockWaitTimeoutException) {
+                throw new \DomainException('Une flotte est occupée par une autre opération. Recalculez le départ.');
+            }
+            if ($locked === false) {
+                throw new \DomainException('Un propriétaire de flotte n’est plus disponible.');
+            }
+            $this->manager->lockCurrent($owner);
+            $owner->recoveryProtectedUntil = null;
+        }
     }
 
     /** La réserve de guilde occupe la soute mais n’est pas du fret récupérable. */

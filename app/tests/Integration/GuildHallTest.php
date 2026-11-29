@@ -890,7 +890,20 @@ final class GuildHallTest extends KernelTestCase
         $this->em->persist($ship);
         $this->em->flush();
 
-        $plan = new GuildCommandPlan($guild->universe->id, $hall->id, $guild->id, $enemyGuild->id, $target->id, $enemy->id, $owner->id, $clock->now());
+        if ($wartime) {
+            $commands = $container->get(\App\Repository\GuildCommandRepository::class);
+            $ids = static fn (array $planets): array => array_map(static fn (Planet $planet): ?int => $planet->id, $planets);
+            self::assertNotContains($target->id, $ids($commands->knownTargets($owner, $hall, $target->name)));
+            $this->discover($owner, $target->solarSystem);
+            self::assertContains($target->id, $ids($commands->knownTargets($owner, $hall, $target->name)));
+            $plan = $container->get(\App\Service\Guild\GuildCommandPlanning::class)->open(
+                $owner, $guild->id, $hall->id, $target->id, str_repeat('7', 32),
+            );
+            self::assertInstanceOf(GuildCommandPlan::class, $plan);
+            self::assertSame($plan->id, $commands->openPlans($hall)[0]->id);
+        } else {
+            $plan = new GuildCommandPlan($guild->universe->id, $hall->id, $guild->id, $enemyGuild->id, $target->id, $enemy->id, $owner->id, $clock->now());
+        }
         $consent = new GuildCommandConsent($plan, $fleet->id, $owner->id, $origin->id, 'test-berth', $clock->now());
         $consent->reserveHallFuel(15.0);
         $originalDock = $route($home, $dock, 10, 2.0);
@@ -1306,7 +1319,8 @@ final class GuildHallTest extends KernelTestCase
         self::assertGreaterThan(0.0, $normal['one_way_fuel']);
         self::assertEqualsWithDelta(2.0 * $normal['one_way_fuel'], $jump['one_way_fuel'], 0.000001);
         self::assertSame(1, $jump['freight']['metal']);
-        self::assertTrue($fleets->send($leader, $origin, 'transport', $target->id, $units, 1.0, $cargo, str_repeat('e', 32), jumpPoint: true));
+        // Le retour indique si la composition a été ajustée, pas si le départ est réussi.
+        self::assertFalse($fleets->send($leader, $origin, 'transport', $target->id, $units, 1.0, $cargo, str_repeat('e', 32), jumpPoint: true));
         $flight = $this->em->getRepository(Fleet::class)->findOneBy([
             'playerUniverse' => $leader, 'homePlanet' => $origin, 'destination' => $target, 'status' => 'traveling', 'mission' => 'transport',
         ]);

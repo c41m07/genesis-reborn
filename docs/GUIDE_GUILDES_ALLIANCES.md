@@ -210,10 +210,13 @@ locales, la CI requise avant fusion et le déploiement, non réalisé pour ce lo
 
 Ce nouveau lot nécessite sa migration et son stockage persistant avant activation sur une base existante ; voir le [suivi](PROFILS_JOUEURS_GUILDES.md). Aucun déploiement Alpha n’est annoncé.
 
-### Sorties du Centre de commandement (en préparation)
+### Sorties du Centre de commandement
 
-Le Centre prévoit des accords associés à une flotte privée précise et à une
-colonie ennemie, dans une guerre entre deux guildes. Le service contrôle encore
+Dans Hall de guilde → Centre de commandement, le chef ou un officier habilité
+crée un plan pour une colonie ennemie découverte. Chaque propriétaire autorise
+sa propre flotte à quai et peut retirer son accord avant le départ. L’officier
+choisit parmi ces flottes, vérifie l’allure, le carburant et l’arrivée commune,
+puis confirme le lancement. Le devis ne réserve pas de carburant. Le service contrôle encore
 la cible et la guerre à l’arrivée. Si le combat est refusé, la flotte reprend
 le chemin du Hall d’origine ou de sa colonie. Si elle ne peut plus s’amarrer au
 Hall pendant son retour, elle utilise ensuite sa réserve personnelle pour
@@ -225,4 +228,7 @@ Une flotte détruite perd sa soute. La consommation effective des trajets du
 Centre est inscrite dans l’Observatoire ; le mouvement et le règlement ne peuvent
 pas être effectués deux fois en rejouant un message.
 
-Le lancement depuis l’interface n’est pas encore ouvert sur cette branche.
+La sortie respecte le préavis radar des autres attaques et retire la protection
+après pertes des participants engagés, comme une attaque ordinaire. Le Centre
+ne permet pas le rappel individuel pendant le départ collectif ; les flottes
+encore à quai peuvent repartir par le parcours de retour habituel.

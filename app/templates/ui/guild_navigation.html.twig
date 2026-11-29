@@ -22,7 +22,7 @@
 {% set navigationItems = [] %}
 {% set currentLabel = 'Ma guilde' %}
 {% for destination in destinations %}
-    {% set active = route == destination.route or destination.route == 'app_guild_projects' and route in ['app_guild_project','app_guild_projects_available','app_guild_projects_history'] %}
+    {% set active = route == destination.route or destination.route == 'app_guild_projects' and route in ['app_guild_project','app_guild_projects_available','app_guild_projects_history'] or destination.route == 'app_guild_hall' and route == 'app_guild_hall_command' %}
     {% set navigationItems = navigationItems|merge([destination|merge({active: active})]) %}
     {% if active %}{% set currentLabel = destination.label %}{% endif %}
 {% endfor %}

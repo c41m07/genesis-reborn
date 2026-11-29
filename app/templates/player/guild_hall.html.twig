@@ -52,6 +52,13 @@
         {% if warehouse.structures|default([]) is not empty %}
             {% include 'player/_guild_hall_structures.html.twig' with {hall: hall, guild: guild, structures: warehouse.structures, may_build: may_build_at_hall} only %}
         {% endif %}
+        {% if warehouse.command_built|default(false) %}
+            <section class="panel" aria-labelledby="hall-command-room">
+                <h2 id="hall-command-room">Centre de commandement</h2>
+                <p>Consultez les plans de guerre et choisissez les flottes que vous souhaitez engager.</p>
+                <a class="secondary" href="{{ path('app_guild_hall_command') }}">Ouvrir le Centre de commandement</a>
+            </section>
+        {% endif %}
         {% if atelier_delivery is not null %}
             {% include 'player/_guild_atelier_delivery.html.twig' with {hall: hall, guild: guild, delivery: atelier_delivery} only %}
         {% endif %}

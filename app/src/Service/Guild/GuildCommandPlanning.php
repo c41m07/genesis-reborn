@@ -38,6 +38,9 @@ final readonly class GuildCommandPlanning
             }
 
             [$target, $enemyGuildId] = $this->lockEnemyTarget($hall, $targetId);
+            if ($this->repository->one(\App\Entity\PlayerDiscovery::class, ['playerUniverse' => $actor, 'solarSystem' => $target->solarSystem]) === null) {
+                throw new \DomainException('Explorez ce système avant de préparer une sortie du Centre.');
+            }
             $plan = new GuildCommandPlan(
                 $actor->universe->id,
                 $hallId,
