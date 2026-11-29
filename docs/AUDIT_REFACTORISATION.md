@@ -33,11 +33,11 @@ Sur les mêmes valeurs, les empreintes calculées sous Node sur le texte, le tit
 
 ## Bilan des prochains lots
 
-L’ordre ci-dessous tient compte de la disponibilité des fichiers. La priorité de risque indique l’impact à examiner. Seules les deux lignes de la section « Corrigé » ont donné lieu à une modification.
+L’ordre ci-dessous tient compte de la disponibilité des fichiers. La priorité de risque indique l’impact à examiner. Les deux premiers lots sont intégrés. Les bilans datés ci-dessous suivent les lots ultérieurs jusqu’à leur fusion.
 
 | Priorité et état | Fichier et preuve | Action et critère de clôture |
 |---|---|---|
-| Basse · simplification disponible | [AdminWeeklyRotationController.php](../app/src/Controller/AdminWeeklyRotationController.php) calcule deux booléens complémentaires à partir de la route et de la méthode HTTP. | Conserver un seul choix de vue. Exercer liste, création, modification, anciens POST et refus entre univers avec AdminDedicatedPagesTest et admin-rotations-refonte.spec.mjs. Bénéfice de lisibilité. |
+| Basse · réalisée dans la #214 | [AdminWeeklyRotationController.php](../app/src/Controller/AdminWeeklyRotationController.php) calcule deux booléens complémentaires à partir de la route et de la méthode HTTP. | Conserver un seul choix de vue. Exercer liste, création, modification, anciens POST et refus entre univers avec AdminDedicatedPagesTest et admin-rotations-refonte.spec.mjs. Bénéfice de lisibilité. |
 | Moyenne · piste disponible | [EditorialExtension.php](../app/src/Twig/EditorialExtension.php) charge la bannière publiée depuis les gabarits market/index et market/players. | Examiner la préparation dans les deux réponses GET. Vérifier publication par univers, publication future, repli, marché fermé et aperçu admin avec ResourceMarketTest et le rendu des deux pages. Gain SQL non établi. |
 | Haute · mesure après le Hall | [CombatEventService.php](../app/src/Service/Combat/CombatEventService.php) hydrate les flottes en trajet vers la planète pour déterminer si une arrivée est échue. | Premier travail du lot combat séparé après #202. Mesurer sur peu puis beaucoup de flottes en base synthétique isolée, avec zéro puis une arrivée échue. Fixer planète, instant, débogage et caches. Relever nombre de requêtes, temps SQL, temps serveur et mémoire. Évaluer ensuite une requête d’existence si le coût le justifie. Vérifier toutes les missions incluses, la borne exacte, deux arrivées concurrentes, le verrou, le nouveau jeton et le rejet de l’ancien avec CombatEventTest. |
 | Haute · hypothèse à reproduire | Le même service reporte le round d’une seconde en présence d’une arrivée échue. Une arrivée définitivement en échec pourrait prolonger ce report. | Reproduire en environnement jetable avec worker et rejeu. Toute évolution de la règle de report attend une décision explicite. |
@@ -48,3 +48,13 @@ L’ordre ci-dessous tient compte de la disponibilité des fichiers. La priorit�
 | Basse · piste d’exploitation | Dans le workflow CI, huit lots navigateur reconstruisent les assets d’une même révision. | Mesurer compilation et transfert d’un artefact commun. Vérifier le manifeste, la couverture et le temps total sur une CI complète. Gain de durée non mesuré. |
 
 Ajouter à la suite de ce rapport le bilan daté de chaque lot repris, avec sa révision, les fichiers touchés, les mesures ou le bénéfice de lisibilité, les vérifications et les réserves.
+
+## 29 novembre 2026 — Choix de vue des rotations administratives
+
+[PR #214 en brouillon](https://github.com/c41m07/genesis-reborn/pull/214), révision `261c687a`, depuis `dev` à `023cfb4d`. Le [contrôleur](../app/src/Controller/AdminWeeklyRotationController.php) utilise désormais le même booléen pour choisir la vue et les modèles à afficher. Le GET de la liste présente les modèles. La création, l’édition et un POST historique en erreur présentent le formulaire. Bénéfice de lisibilité, performance non mesurée.
+
+Le [test HTTP](../app/tests/Controller/AdminDedicatedPagesTest.php) soumet désormais les champs réels à l’ancienne URL de création. Il retrouve le nom saisi et le message d’erreur. La classe passe sur une base MariaDB éphémère dédiée, avec 195 assertions. Syntaxe PHP et diff contrôlés.
+
+Trois scénarios Playwright réussis sur projets jetables. Les deux scénarios de [la recette des rotations](../app/tests/browser/admin-rotations-refonte.spec.mjs) couvrent les trois pages à 390, 768 et 1440 px, les deux thèmes, le clavier, les contrôles axe et les formulaires sans JavaScript. Le [scénario d’édition périmée](../app/tests/browser/admin-pages.spec.mjs) conserve la saisie après refus et obtient une réponse 404 pour le modèle d’un autre univers.
+
+Une requête synthétique omettant entièrement le champ `duration_hours` a également été essayée avec le contrôleur de référence et avec le contrôleur modifié. Dans les deux cas, le rendu du formulaire en mode Twig strict échoue dans [weekly_rotation_form.html.twig](../app/templates/admin/weekly_rotation_form.html.twig). Ce cas distinct du formulaire servi est à traiter dans un correctif dédié.

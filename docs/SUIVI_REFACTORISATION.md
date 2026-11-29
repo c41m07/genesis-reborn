@@ -8,14 +8,15 @@ Dernier point du 29 novembre 2026. Le [rapport d’audit](AUDIT_REFACTORISATION.
 |---|---|---|
 | Audit initial | `dev` à `17ed7266` | Inventaire transversal et lectures ciblées terminés. |
 | Lint PHP et quantités | [PR #212](https://github.com/c41m07/genesis-reborn/pull/212), branche `refactor/lint-et-formatage-quantites`, commits `5c2d2796` et `733ec30b` | Fusionnés sur `dev` à `023cfb4d`. Périmètre clos. Contrôles locaux consignés dans le rapport. |
-| Rapports et reprise | [PR #213](https://github.com/c41m07/genesis-reborn/pull/213) en brouillon, branche `docs/audit-refactorisation`, premier commit documentaire `cee7094f`, base `origin/dev` à `023cfb4d` | Lot documentaire. Les travaux applicatifs reprennent au prochain « continue ». |
+| Rapports et reprise | [PR #213](https://github.com/c41m07/genesis-reborn/pull/213) en brouillon, branche `docs/audit-refactorisation`, premier commit documentaire `cee7094f`, base `origin/dev` à `023cfb4d` | Point de reprise commun aux lots. |
+| Rotations administratives | [PR #214](https://github.com/c41m07/genesis-reborn/pull/214), branche `refactor/vues-rotations-admin`, révision `261c687a`, base `023cfb4d` | Simplification réalisée. PR en brouillon vers dev. Le bilan de recette figure dans le rapport. |
 | Hall | [PR #202](https://github.com/c41m07/genesis-reborn/pull/202), branche `feature/hall-operations`, tête `dc622954` | Brouillon ouvert à cet arrêt. Le combat attend son intégration. Le Hall modifie aussi docs/README.md et WORKER_NOTIFIER.md. Reprendre l’indexation des deux rapports après libération de l’index. |
 
 ## Prochaine action
 
-Le premier lot disponible concerne les rotations administratives. Depuis un `dev` actualisé, vérifier que les PR ouvertes laissent libres le [contrôleur](../app/src/Controller/AdminWeeklyRotationController.php) et ses tests. Relever les vues et réponses des trois routes GET/POST, vérifier que les deux conditions sont complémentaires pour chacune, puis simplifier le choix liste/formulaire. Conserver CSRF, redirections, univers et réponses aux erreurs.
+Le prochain lot disponible concerne les bannières de la Bourse. Vérifier le dernier dev et les fichiers des PR ouvertes, en particulier les deux pages de marché et le dépôt éditorial. Suivre les deux appels à `editorial_page` depuis les GET de la station et des ventes entre joueurs. Comparer la préparation dans les contrôleurs à celle du fragment Twig actuel. Si cela simplifie effectivement les deux parcours, préserver le filtrage par univers et la date de publication, l’absence de bannière, le marché fermé et l’aperçu admin. Tester ces cas avant de conclure. Le combat reste réservé au lot de mesure après le Hall.
 
-La recette cible [AdminDedicatedPagesTest.php](../app/tests/Controller/AdminDedicatedPagesTest.php) via `make test-php PHP_TEST_PATH=tests/Controller/AdminDedicatedPagesTest.php` sur une base de test jetable dédiée, puis [admin-rotations-refonte.spec.mjs](../app/tests/browser/admin-rotations-refonte.spec.mjs) via `make test-browser BROWSER_ARGS=admin-rotations-refonte.spec.mjs`. Si les fichiers sont occupés, examiner la préparation des bannières Bourse selon le rapport.
+Une vérification annexe a reproduit sur dev une erreur Twig en mode strict pour un POST incomplet de rotation qui omet la durée. Les formulaires normaux envoient ce champ. Reprendre ce point séparément lorsque la #214 aura libéré ses fichiers, avec une recette HTTP qui conserve la saisie et rend une erreur lisible.
 
 ## À chaque « continue »
 
