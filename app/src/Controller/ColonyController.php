@@ -92,7 +92,7 @@ final class ColonyController extends AbstractController
         return $this->render('colony/planets.html.twig', [
             'planet' => $request->query->has('colony') ? $this->owned($request->query->getInt('colony')) : null,
             'membership' => $membership,
-            'planets' => $planets,
+            'planets' => $membership->orderedColonies($planets),
             'position_modifiers' => $positionModifiers,
             'comparison_activities' => $tableView ? $comparison->forPlanets($membership, $planets) : null,
             'table_view' => $tableView,

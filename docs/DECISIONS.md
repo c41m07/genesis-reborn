@@ -1650,7 +1650,7 @@ ne reçoivent pas de date fictive ; les colonies inconnues gardent leur ordre pa
 identifiant, signalé comme approximatif, avant les acquisitions datées. Les dates
 connues sont triées par ordre croissant, puis par identifiant en cas d’égalité.
 Le même ordre s’applique aux cartes de la vue générale, à la page Planètes et
-au sélecteur latéral.
+au sélecteur latéral. Le 29 novembre 2026, le propriétaire valide un réglage personnel par univers dans les préférences. L’ordre d’acquisition reste proposé par défaut. Le joueur peut classer ses colonies sur tous ses appareils, et les sélecteurs filtrés conservent l’ordre relatif des choix autorisés.
 
 Journal : ouverture explicite de la vue générale, requêtes automatiques exclues.
 Les événements proposés restent non consultés entre visites jusqu’au bouton de

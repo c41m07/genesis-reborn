@@ -38,7 +38,7 @@ final class FleetStationingController extends AbstractController
         $target=$request->query->getInt('planet');$quote=null;$error=null;
         if($target) try {$quote=$stationing->preview($member,$id,$target);}
         catch(\DomainException $exception) {$error=$exception->getMessage();}
-        return $this->render('fleet/resume.html.twig',['fleet'=>$fleet,'planets'=>$repo->planets($member->universe,$member),
+        return $this->render('fleet/resume.html.twig',['fleet'=>$fleet,'planets'=>$repo->colonyChoices($member),
             'target_id'=>$target,'quote'=>$quote,'error'=>$error],new Response(status:$error?422:200));
     }
 }

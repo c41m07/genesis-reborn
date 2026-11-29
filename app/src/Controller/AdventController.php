@@ -28,7 +28,7 @@ final class AdventController extends AbstractController
         }
         $edition = $window->edition;
         $now = $clock->now();
-        $colonies = $game->planets($membership->universe, $membership);
+        $colonies = $game->colonyChoices($membership);
         $coloniesById = [];
         foreach ($colonies as $colony) {
             $coloniesById[$colony->id] = $colony;

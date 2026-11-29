@@ -51,7 +51,7 @@ final class FirstStepsController extends AbstractController
             'trainingMembership' => $membership,
             'trainingPlanet' => $planet,
             'rewardPlanet' => $rewardPlanet,
-            'rewardPlanets' => $planets,
+            'rewardPlanets' => $membership->orderedColonies($planets),
             'trainingRewards' => $rewards->available($membership),
         ], new Response(headers: ['Cache-Control' => 'private, no-store']));
     }

@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Ordre personnel des colonies — 29 novembre 2026
+
+Le joueur règle l’ordre de ses colonies dans les préférences de l’univers actif. Le menu latéral, Planètes et les sélecteurs de destination partagent cet ordre. Le réglage reste à côté des préférences existantes pour garder le changement de colonie en un seul geste.
+
 ## Historique des cours de la Bourse — 29 novembre 2026
 
 La comparaison reste dans le tableau du comptoir où le joueur consulte les prix avant son devis. La ressource et la période (7 ou 30 jours) se choisissent sur place. Le journal des achats conclus alimente la moyenne des ventes entre joueurs dès sa mise en service. [Calcul et exploitation](BOURSE_DE_RESSOURCES.md#cours-devis-et-trajet).

@@ -799,6 +799,12 @@ final class GameRepository
         return $q->getQuery()->getResult();
     }
 
+    /** @return list<Planet> */
+    public function colonyChoices(PlayerUniverse $owner): array
+    {
+        return $owner->orderedColonies($this->planets($owner->universe, $owner));
+    }
+
     public function systems(Universe $u): array
     {
         return $this->em->createQueryBuilder()->select('s', 'g')->from(SolarSystem::class, 's')->join('s.galaxy', 'g')->where('g.universe = :u')->setParameter('u', $u)->orderBy('s.id', 'ASC')->getQuery()->getResult();

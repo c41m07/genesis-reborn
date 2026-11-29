@@ -623,8 +623,10 @@ d’une conquête ou d’une capture après occupation par le propriétaire actu
 Les anciennes dates inconnues ne sont pas inventées : les colonies concernées
 conservent un ordre par identifiant indiqué comme approximatif, avant les
 acquisitions datées. Les dates connues vont de la plus ancienne à la plus récente,
-avec départage par identifiant. Vue générale, page Planètes et sélecteur latéral
-partagent cet ordre ; à l’écran, la lecture va de gauche à droite ou de haut en bas.
+avec départage par identifiant. Cet ordre initial peut être personnalisé pour chaque
+univers dans les préférences. La vue générale, la page Planètes, le menu latéral
+et les sélecteurs de destination reprennent le classement choisi. Une colonie
+nouvellement acquise ou reconquise se place en fin de liste.
 
 Le suivi du journal commence à la première ouverture de la vue générale après
 la mise à jour. Les anciennes notifications sont conservées sans être présentées

@@ -82,7 +82,7 @@ final class GuildProjectPageView
         return [
             'row' => $row, 'contributionCursor' => $beforeId, 'nextContributionCursor' => $next,
             'readOnly' => $project->status === 'active' && $this->vacations->isActive($actor),
-            'planets' => $project->status === 'active' ? $this->repository->planets($actor->universe, $actor) : [],
+            'planets' => $project->status === 'active' ? $this->repository->colonyChoices($actor) : [],
             'resources' => $this->catalog->rules()['resources'],
         ];
     }
