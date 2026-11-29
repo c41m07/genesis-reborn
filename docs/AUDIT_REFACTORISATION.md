@@ -328,3 +328,16 @@ Médianes de 11 passages à chaud par version, avec ordre d’exécution altern�
 La [suite de classement](../app/tests/Integration/DailyLeaderboardTest.php) couvre les relevés historiques, les rangs indépendants et le gel des scores. Une nouvelle régression vérifie aussi que les cinq rangs restent rattachés au bon joueur quand l’ordre alphabétique diffère de l’ordre des points. La recette HTTP sur MariaDB isolée exerce les routes authentifiées `/classement` et `/api/classement` avec deux joueurs classés et un troisième dans un autre univers.
 
 Résultats locaux : la recette HTTP passe sur la référence (19 assertions). Sur la révision livrée, la suite et la recette HTTP passent ensemble avec 12 tests et 107 assertions. Push direct vers dev demandé par le propriétaire, CI non lancée.
+
+## Revue ponytail — lot 2 sur 4, persistance de l’installation
+
+Sur la base `5df90331`, [verify-install.sh](../scripts/verify-install.sh) relançait [le seed démo](../app/src/Command/SeedDemoCommand.php) après le redémarrage. Le seed peut recréer un compte absent ou sélectionner à nouveau sa participation. La commande pouvait donc annoncer une conservation alors qu’elle venait de réparer la perte.
+
+La révision `15222399` lit les identifiants du compte démo, de sa participation active et de l’univers avant l’arrêt. La jointure vérifie que la participation appartient au compte et correspond à l’univers attendu. Après redémarrage, le script exige le même résultat avant de rejouer le seed et l’import.
+
+Recette locale du 29 novembre 2026, depuis `make verify-install` sur deux installations vierges isolées :
+
+- Avec les données intactes, le schéma est valide, les trois identifiants sont conservés et la commande aboutit.
+- Dans la copie réservée au test négatif, une instruction SQL efface uniquement le lien vers la participation active après le redémarrage, juste avant la seconde lecture. La commande échoue avec le diagnostic de perte, avant le seed et le message de succès.
+
+Ce contrôle porte sur le compte témoin et sa participation active. Le temps d’installation est non mesuré. CI non lancée.

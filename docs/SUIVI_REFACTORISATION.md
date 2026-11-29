@@ -34,8 +34,8 @@ L’audit initial et sa décision de gameplay sont clos. Pour la nouvelle série
 | Lot | État | Action |
 |---|---|---|
 | 1. Attribution des rangs | Terminé, branche `refactor/attribution-rangs-classement`, code `5eb10b30`, base `eb9a8794` | [Mesures et recette](AUDIT_REFACTORISATION.md#revue-ponytail--lot-1-sur-4-attribution-des-rangs). |
-| 2. Vérification d’installation | À reprendre au prochain « continue » | Vérifier que le compte témoin et sa participation survivent au redémarrage avant toute commande qui pourrait les recréer. Exercer le cas intact et le cas manquant dans une installation jetable. |
-| 3. Décompte des événements | À venir | Arrêter le minuteur à l’état final. Vérifier les transitions et l’arrêt des mutations après échéance. |
+| 2. Vérification d’installation | Terminé le 29 novembre 2026, branche `fix/verification-persistance-installation`, base `5df90331`, code `15222399`. Push direct sur `dev`, sans PR ni CI. | [Recette nominale et perte simulée](AUDIT_REFACTORISATION.md#revue-ponytail--lot-2-sur-4-persistance-de-linstallation). |
+| 3. Décompte des événements | Prochain « continue » | Arrêter le minuteur à l’état final. Vérifier les transitions et l’arrêt des mutations après échéance. |
 | 4. Dépendances Symfony inutilisées | À venir | Retirer les deux injections identifiées dans WeeklyRotationService et UniverseContext, valider le conteneur et les parcours concernés, puis annoncer la fin des quatre lots. |
 
 ## À chaque « continue »
