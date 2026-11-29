@@ -48,6 +48,12 @@ class Planet
         return $this->owner->player->username;
     }
 
+    /** Une reconquête représente une nouvelle acquisition dans les préférences de classement. */
+    public function acquisitionKey(): string
+    {
+        return $this->id.'-'.($this->acquiredAt?->getTimestamp() ?? 'legacy');
+    }
+
     public function coordinates(): string
     {
         return $this->solarSystem->galaxy->coordinateCode().':'.$this->solarSystem->number().':'.$this->position;

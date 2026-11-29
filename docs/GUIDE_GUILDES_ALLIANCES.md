@@ -209,3 +209,49 @@ Le [suivi de refonte](REFONTE_VISUELLE_INTERFACES.md) distingue les vérificatio
 locales, la CI requise avant fusion et le déploiement, non réalisé pour ce lot.
 
 Ce nouveau lot nécessite sa migration et son stockage persistant avant activation sur une base existante ; voir le [suivi](PROFILS_JOUEURS_GUILDES.md). Aucun déploiement Alpha n’est annoncé.
+
+### Sorties du Centre de commandement
+
+Dans Hall de guilde → Centre de commandement, le chef ou un officier habilité
+crée un plan pour une colonie ennemie découverte. Chaque propriétaire autorise
+sa propre flotte à quai et peut retirer son accord avant le départ. L’officier
+choisit parmi ces flottes, vérifie l’allure, le carburant et l’arrivée commune,
+puis confirme le lancement. Le devis ne réserve pas de carburant. Le service contrôle encore
+la cible et la guerre à l’arrivée. Si le combat est refusé, la flotte reprend
+le chemin du Hall d’origine ou de sa colonie. Si elle ne peut plus s’amarrer au
+Hall pendant son retour, elle utilise ensuite sa réserve personnelle pour
+évacuer ; si la colonie a changé de propriétaire, elle ne dépose rien chez le tiers.
+
+Le Hall finance la sortie, séparément de la réserve privée du stationnement.
+Un reliquat transporté revient uniquement au Hall d’origine s’il existe toujours.
+Une flotte détruite perd sa soute. La consommation effective des trajets du
+Centre est inscrite dans l’Observatoire ; le mouvement et le règlement ne peuvent
+pas être effectués deux fois en rejouant un message.
+
+La sortie respecte le préavis radar des autres attaques et retire la protection
+après pertes des participants engagés, comme une attaque ordinaire. Le Centre
+ne permet pas le rappel individuel pendant le départ collectif ; les flottes
+encore à quai peuvent repartir par le parcours de retour habituel.
+
+### Activer les opérations sur une instance de recette
+
+La pose du Hall et ses opérations avancées ne partagent pas le même réglage.
+Sans `GUILD_HALL_OPERATIONS_JSON`, seule la fonction de pose existante est
+disponible. [Le barème de recette](RECETTE_HALL_OPERATIONS.json) fournit des
+coûts, durées et capacités artificiels pour une **copie de test**, pas des
+valeurs d’équilibrage et pas un réglage à reproduire en production.
+
+Dans le terminal WSL, depuis le dépôt, préparer la ligne destinée au
+fichier `.env.local` de l’instance de recette :
+
+```sh
+python3 -c 'import json; print("GUILD_HALL_OPERATIONS_JSON=" + json.dumps(json.load(open("docs/RECETTE_HALL_OPERATIONS.json")), separators=(",", ":")))'
+```
+
+Remplacer la ligne du même nom si elle existe ; ne pas écraser tout le fichier.
+Le Hall doit aussi être autorisé dans l’univers et installé avant d’utiliser
+la construction, les convois ou le Centre. Après mise à jour de l’environnement,
+recréer les services concernés sur **cette copie uniquement** pour que
+l’application, le worker et le relais lisent les mêmes réglages. Utiliser une
+base de recette avec le schéma à jour et vérifier qu’un premier dépôt peut
+financer l’entrepôt ; il n’y a pas de stock rétroactif après la pose.

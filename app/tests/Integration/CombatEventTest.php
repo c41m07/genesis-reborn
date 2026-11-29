@@ -18,6 +18,7 @@ use App\Entity\PlayerTechnology;
 use App\Entity\PlayerBoost;
 use App\Service\Boost\{TimedBoostEffects, TimedBoostUseService};
 use App\Manager\GameManager;
+use App\Repository\GameRepository;
 use App\Message\CombatEventDue;
 use App\Message\FleetArrived;
 use App\MessageHandler\CombatEventDueHandler;
@@ -36,6 +37,8 @@ use Symfony\Component\Clock\MockClock;
 
 final class CombatEventTest extends KernelTestCase
 {
+    use \App\Tests\Support\WaitsForDatabaseLock;
+
     private EntityManagerInterface $em;
 
     protected function setUp(): void
@@ -136,6 +139,36 @@ final class CombatEventTest extends KernelTestCase
         $this->em->persist($ship);
         $this->em->flush();
         return $fleet;
+    }
+
+    public function testEarliestTravelingArrivalUsesDestinationStatusAndUtc(): void
+    {
+        $pilot = $this->player('TransportPilot');
+        $origin = $this->join($pilot);
+        $target = $this->join($this->player('TransportRecipient'));
+        $fleet = $this->attackFleet($pilot, $origin, $target, 'transport');
+        $fleet->mission = 'transport';
+        $fleet->arrivalAt = null;
+        $this->em->flush();
+
+        $repository = self::getContainer()->get(GameRepository::class);
+        self::assertNull($repository->earliestTravelingFleetArrival($target));
+        $fleet->arrivalAt = new \DateTimeImmutable('2026-10-21T12:00:01Z');
+        $this->em->flush();
+        self::assertSame('2026-10-21T12:00:01+00:00', $repository->earliestTravelingFleetArrival($target)?->format(DATE_ATOM));
+
+        $fleet->arrivalAt = new \DateTimeImmutable('2026-10-21T12:00:00Z');
+        $fleet->status = 'returning';
+        $this->em->flush();
+        self::assertNull($repository->earliestTravelingFleetArrival($target));
+        $fleet->status = 'traveling';
+        $later = $this->attackFleet($pilot, $origin, $target, 'later');
+        $later->arrivalAt = new \DateTimeImmutable('2026-10-21T12:01:00Z');
+        $this->em->flush();
+        $this->em->clear();
+        self::assertNull($repository->earliestTravelingFleetArrival($origin));
+        self::assertSame('2026-10-21T12:00:00+00:00', $repository->earliestTravelingFleetArrival($target)?->format(DATE_ATOM));
+        self::assertArrayNotHasKey(Fleet::class, $this->em->getUnitOfWork()->getIdentityMap());
     }
 
     public function testAttackArrivalsJoinOneWindowAndResolutionPersistsOnce(): void
@@ -310,8 +343,35 @@ final class CombatEventTest extends KernelTestCase
         $reinforcementParticipant = $this->em->getRepository(CombatParticipant::class)->findOneBy(['combatEvent' => $event, 'fleet' => $reinforcement]);
         self::assertSame(1, $reinforcementParticipant->arrivalRound, 'Une arrivée exactement à +60 s rejoint le round 1.');
 
-        $clock->sleep(1);
-        $service->resolve($event->id, $waitingToken);
+        $secondDeadline = $event->startedAt->modify('+120 seconds');
+        $defense = $this->defenseFleet($defender, $target, $target, 'second-round', $secondDeadline);
+        $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $defense])->slug = 'probe';
+        $this->em->flush();
+        $clock->sleep(59);
+        $clockFile = tempnam(sys_get_temp_dir(), 'combat-clock-');
+        $round = new \Symfony\Component\Process\Process([
+            PHP_BINARY, dirname(__DIR__).'/Support/concurrent_combat_round.php',
+            $clock->now()->format(DATE_ATOM), (string) $event->id, $waitingToken, $clockFile,
+        ], timeout: 25);
+        $db = $this->em->getConnection();
+        $db->beginTransaction();
+        try {
+            $db->fetchOne('SELECT id FROM planet WHERE id = ? FOR UPDATE', [$target->id]);
+            file_put_contents($clockFile, $clock->now()->format(DATE_ATOM));
+            $round->start();
+            $this->waitForLock($round, 'planet');
+            $clock->sleep(2);
+            file_put_contents($clockFile, $clock->now()->format(DATE_ATOM));
+            $db->commit();
+            self::assertSame(0, $round->wait(), $round->getErrorOutput());
+        } finally {
+            if ($db->isTransactionActive()) {
+                $db->rollBack();
+            }
+            $round->stop(0.5);
+            unlink($clockFile);
+        }
+        $this->em->refresh($event);
         self::assertSame(1, $event->currentRound);
         self::assertSame('pending', $event->status);
         self::assertNotSame($firstToken, $event->dispatchToken);
@@ -326,12 +386,26 @@ final class CombatEventTest extends KernelTestCase
         $this->em->refresh($event);
         self::assertSame(1, $event->combatSnapshot['round_checkpoint']['completed_round']);
         $firstRound = $event->combatSnapshot['round_history'][0];
-        $clock->sleep(60);
-        $service->resolve($event->id, $secondToken);
+        $tick = self::getContainer()->get(CombatEventDueHandler::class);
+        $tick(new CombatEventDue($event->id, $secondToken));
+        self::assertSame(1, $event->currentRound);
+        self::assertNotSame($secondToken, $event->dispatchToken);
+        $arrived = new FleetArrived($defense->id, $defense->dispatchToken);
+        $arrival = self::getContainer()->get(FleetArrivedHandler::class);
+        $arrival($arrived);
+        $arrival($arrived);
+        $participant = $this->em->getRepository(CombatParticipant::class)->findOneBy(['combatEvent' => $event, 'fleet' => $defense]);
+        self::assertNotNull($participant);
+        self::assertEquals($secondDeadline, $participant->arrivalAt);
+        self::assertSame(2, $participant->arrivalRound);
+        $clock->sleep(1);
+        $tick(new CombatEventDue($event->id, $event->dispatchToken));
         self::assertSame(2, $event->currentRound);
         self::assertSame('pending', $event->status);
         self::assertSame(2, $event->combatSnapshot['round_checkpoint']['completed_round']);
         self::assertSame([1, 2], array_column($event->combatSnapshot['round_history'], 'number'));
+        $profiles = array_column($event->combatSnapshot['participants'], null, 'fleet_id');
+        self::assertSame(2, $profiles[$defense->id]['arrival_round']);
         self::assertSame($firstRound, $event->combatSnapshot['round_history'][0]);
         self::assertSame(0, $this->em->getRepository(CombatLog::class)->count(['combatEvent' => $event]));
 
@@ -346,6 +420,49 @@ final class CombatEventTest extends KernelTestCase
         self::assertSame($firstRound, $log->rounds[0]);
         $service->resolve($event->id, $finalToken);
         self::assertSame(1, $this->em->getRepository(CombatLog::class)->count(['combatEvent' => $event]));
+    }
+
+    public function testDelayedArrivalsUseTheInclusiveLastRoundDeadline(): void
+    {
+        $clock = $this->clock();
+        $host = $this->player('BoundaryHost');
+        $target = $this->join($host);
+        $attacker = $this->player('BoundaryAttacker');
+        $origin = $this->join($attacker);
+        $ally = $this->player('BoundaryAlly');
+        $allyOrigin = $this->join($ally);
+        $arrival = self::getContainer()->get(FleetArrivedHandler::class);
+        $first = $this->attackFleet($attacker, $origin, $target, 'opener');
+        $arrival(new FleetArrived($first->id, $first->dispatchToken));
+        $event = $this->em->getRepository(CombatEvent::class)->findOneBy(['planet' => $target, 'status' => 'pending']);
+        self::assertNotNull($event);
+        $deadline = $event->resolveAt;
+        $attack = $this->attackFleet($attacker, $origin, $target, 'last-round');
+        $attack->arrivalAt = $deadline;
+        $defense = $this->defenseFleet($ally, $allyOrigin, $target, 'on-time', $deadline);
+        $orbit = $this->defenseFleet($ally, $allyOrigin, $target, 'orbit', $deadline);
+        $orbit->mission = 'orbit';
+        $orbit->navigation = [];
+        $requests = self::getContainer()->get(\App\Service\Fleet\OrbitRequestState::class);
+        $requests->open($orbit, false);
+        $requests->decide($orbit, $host->currentPlayerUniverse->id, $requests->read($orbit)['key'], true, $deadline->modify('-1 second'));
+        $late = $this->defenseFleet($ally, $allyOrigin, $target, 'too-late', $deadline->modify('+1 second'));
+        $this->em->flush();
+
+        $clock->sleep(601);
+        $participants = $this->em->getRepository(CombatParticipant::class);
+        foreach ([$attack, $defense, $orbit] as $fleet) {
+            $message = new FleetArrived($fleet->id, $fleet->dispatchToken);
+            $arrival($message);
+            $arrival($message);
+            $rows = $participants->findBy(['combatEvent' => $event, 'fleet' => $fleet]);
+            self::assertCount(1, $rows);
+            self::assertEquals($deadline, $rows[0]->arrivalAt);
+            self::assertSame(10, $rows[0]->arrivalRound);
+        }
+        $arrival(new FleetArrived($late->id, $late->dispatchToken));
+        self::assertSame('returning', $late->status);
+        self::assertSame(0, $participants->count(['combatEvent' => $event, 'fleet' => $late]));
     }
 
     public function testTenMillionShipBattlePersistsReinforcementsDefenseAndOneFinalReport(): void
@@ -467,6 +584,53 @@ final class CombatEventTest extends KernelTestCase
         ));
     }
 
+    public function testWinningCombatSeesTheRiskRewardCommittedWhileItWaits(): void
+    {
+        $clock = $this->clock();
+        $target = $this->join($this->player('QuotaDefender'));
+        $attacker = $this->player('QuotaAttacker');
+        $origin = $this->join($attacker);
+        $fleet = $this->attackFleet($attacker, $origin, $target, 'quota');
+        $combat = self::getContainer()->get(CombatEventService::class);
+        self::assertTrue(self::getContainer()->get(GameManager::class)->transaction(fn () => $combat->joinAttack($fleet)));
+        $event = $this->em->getRepository(CombatEvent::class)->findOneBy(['planet' => $target]);
+        $token = $event->dispatchToken;
+        $clock->sleep(60);
+        $other = $this->attackFleet($attacker, $origin, $target, 'other');
+        $other->status = 'returning';
+        $this->em->flush();
+
+        $member = $attacker->currentPlayerUniverse;
+        $db = $this->em->getConnection();
+        $round = new \Symfony\Component\Process\Process([
+            PHP_BINARY, dirname(__DIR__).'/Support/concurrent_combat_round.php',
+            $clock->now()->format(DATE_ATOM), (string) $event->id, $token,
+        ], timeout: 25);
+        $db->beginTransaction();
+        try {
+            $db->fetchOne('SELECT id FROM player_universe WHERE id = ? FOR UPDATE', [$member->id]);
+            $round->start();
+            $this->waitForLock($round, 'player_universe');
+            $db->fetchOne('SELECT id FROM planet WHERE id = ? FOR UPDATE NOWAIT', [$target->id]);
+            self::assertTrue(self::getContainer()->get(\App\Service\Boost\BoostGrantService::class)->awardRiskMission($member, $other));
+            $db->commit();
+            self::assertSame(0, $round->wait(), $round->getErrorOutput());
+        } finally {
+            if ($db->isTransactionActive()) {
+                $db->rollBack();
+            }
+            $round->stop(0.5);
+        }
+
+        self::getContainer()->get(CombatEventDueHandler::class)(new CombatEventDue($event->id, $token));
+        $reports = $this->em->getRepository(CombatLog::class)->findBy(['combatEvent' => $event]);
+        self::assertCount(1, $reports);
+        self::assertSame('attacker_wins', $reports[0]->outcome);
+        $boosts = $this->em->getRepository(PlayerBoost::class)->findBy(['playerUniverse' => $member, 'sourceType' => 'risk_mission']);
+        self::assertCount(1, $boosts);
+        self::assertSame('risk-fleet-'.$other->id, $boosts[0]->sourceKey);
+    }
+
     public function testCombatClosesAsSoonAsTheDefenderCampIsEmptyAndRejectsLateAttackers(): void
     {
         $clock = $this->clock();
@@ -520,6 +684,17 @@ final class CombatEventTest extends KernelTestCase
             $this->em->persist($technology);
         }
 
+        $armor = new PlayerTechnology();
+        $armor->playerUniverse = $defender->currentPlayerUniverse;
+        $armor->slug = 'structural_armor';
+        $armor->level = 5;
+        $this->em->persist($armor);
+        $fortress = new PlanetBuilding();
+        $fortress->planet = $target;
+        $fortress->slug = 'fortress';
+        $fortress->level = 3;
+        $this->em->persist($fortress);
+
         $garrison = new Fleet();
         $garrison->playerUniverse = $defender->currentPlayerUniverse;
         $garrison->homePlanet = $target;
@@ -537,6 +712,11 @@ final class CombatEventTest extends KernelTestCase
         $turret->slug = 'ground_turret_anti_light';
         $turret->quantity = 1;
         $this->em->persist($turret);
+        $heavyTurret = new PlanetDefense();
+        $heavyTurret->planet = $target;
+        $heavyTurret->slug = 'ground_turret_anti_heavy';
+        $heavyTurret->quantity = 1;
+        $this->em->persist($heavyTurret);
         $this->em->flush();
 
         if ($timedEffects) {
@@ -569,7 +749,7 @@ final class CombatEventTest extends KernelTestCase
         self::assertSame(['weapon_calibration' => ['basic' => 2]], $snapshots[$fleet->id]['technology_levels']);
         $defenderSnapshot = array_values(array_filter($snapshots, static fn (array $participant): bool => $participant['player_universe_id'] === $defender->currentPlayerUniverse->id))[0];
         self::assertEqualsWithDelta(55.12511114, $defenderSnapshot['units'][0]['precision'], 0.000001);
-        self::assertSame(['weapon_calibration' => ['basic' => 1]], $defenderSnapshot['technology_levels']);
+        self::assertEquals(['weapon_calibration' => ['basic' => 1], 'structural_armor' => ['basic' => 5]], $defenderSnapshot['technology_levels']);
         self::assertSame(78, $log->snapshot['defenses'][0]['precision']);
         $factory = self::getContainer()->get(\App\Service\Combat\CombatUnitFactory::class);
         foreach ([$snapshots[$fleet->id], $defenderSnapshot] as $snapshot) {
@@ -579,8 +759,13 @@ final class CombatEventTest extends KernelTestCase
                 self::assertEqualsWithDelta($unmodified['base_attack'] * ($timedEffects ? 1.1 : 1.0), $profile['base_attack'], 1e-8);
             }
         }
-        $originalTurret = $factory->defense($target->solarSystem->galaxy->universe, $turret->slug, $turret->tier, ['weapon_calibration' => ['basic' => 1]], []);
-        self::assertEqualsWithDelta($originalTurret['base_attack'] * ($timedEffects ? 1.1 : 1.0), $log->snapshot['defenses'][0]['base_attack'], 1e-8);
+        $profiles = array_column($log->snapshot['defenses'], null, 'id');
+        self::assertCount(2, $profiles);
+        foreach ([$turret, $heavyTurret] as $defense) {
+            $expected = $factory->defense($target->solarSystem->galaxy->universe, $defense->slug, $defense->tier, $defenderSnapshot['technology_levels'], ['basic' => 3]);
+            self::assertEqualsWithDelta($expected['hp'], $profiles[$defense->id]['hp'], 1e-8);
+            self::assertEqualsWithDelta($expected['base_attack'] * ($timedEffects ? 1.1 : 1.0), $profiles[$defense->id]['base_attack'], 1e-8);
+        }
     }
 
     private function activateTimedCombatFixture(Player $player, string $effect, MockClock $clock): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Admin;
 
+use App\Entity\OutboxMessage;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -27,7 +28,7 @@ final class AdminOperationsService
         }
 
         $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
-        $outbox = ['queue' => 0, 'fleet' => 0, 'combat' => 0, 'universe' => 0, 'notification' => 0, 'guild_project' => 0, 'occupation' => 0, 'reconstruction' => 0, 'other' => 0];
+        $outbox = array_fill_keys([...OutboxMessage::EVENT_KINDS, 'notification', 'other'], 0);
         $overdue = 0;
         $outboxAvailable = false;
         $pending = [];

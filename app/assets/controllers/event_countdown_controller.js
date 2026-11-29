@@ -5,8 +5,8 @@ export default class extends Controller {
     static values = { start: String, end: String };
 
     connect() {
-        this.tick();
         this.timer = setInterval(() => this.tick(), 1000);
+        this.tick();
     }
 
     disconnect() {
@@ -17,7 +17,10 @@ export default class extends Controller {
         const now = Date.now();
         const startsAt = Date.parse(this.startValue);
         const endsAt = Date.parse(this.endValue);
-        if (!Number.isFinite(startsAt) || !Number.isFinite(endsAt)) return;
+        if (!Number.isFinite(startsAt) || !Number.isFinite(endsAt)) {
+            clearInterval(this.timer);
+            return;
+        }
 
         if (now < startsAt) {
             this.statusTarget.textContent = 'Commence dans';
@@ -31,6 +34,7 @@ export default class extends Controller {
             return;
         }
 
+        clearInterval(this.timer);
         this.statusTarget.textContent = 'Événement terminé';
         this.timeTarget.textContent = '';
     }

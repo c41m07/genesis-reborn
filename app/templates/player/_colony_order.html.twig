@@ -1,0 +1,30 @@
+<section id="ordre-colonies" class="panel account-board-card colony-order" aria-labelledby="colony-order-title">
+    <h2 id="colony-order-title">Ordre de mes colonies</h2>
+    <p>{{ member.universe.name }} · Les nouvelles colonies s’ajoutent en fin de liste.</p>
+    {% if colonies|length > 1 %}
+        <form method="post" action="{{ path('app_preferences_colony_order') }}" data-controller="colony-order">
+            <input type="hidden" name="_token" value="{{ csrf_token('colony_order_' ~ member.id) }}">
+            <ol data-action="pointerdown->colony-order#start pointermove->colony-order#over pointerup->colony-order#drop pointercancel->colony-order#cancel lostpointercapture->colony-order#cancel">
+                {% for colony in colonies %}
+                    <li data-colony-order-target="row">
+                        <span class="colony-order-handle" hidden data-colony-order-target="handle" aria-hidden="true" title="Glisser pour déplacer">⠿</span>
+                        <span class="colony-order-name"><strong>{{ colony.name }}</strong><small>{{ colony.coordinates() }}</small></span>
+                        <label data-colony-order-target="fallback">Position<span class="visually-hidden"> de {{ colony.name }}</span>
+                            <input type="number" name="positions[{{ colony.acquisitionKey }}]" min="1" max="{{ colonies|length }}" value="{{ loop.index }}" required>
+                        </label>
+                        <div class="colony-order-actions" hidden data-colony-order-target="actions">
+                            <button type="button" class="secondary" data-step="-1" data-action="colony-order#step" aria-label="Monter {{ colony.name }}" title="Monter">↑</button>
+                            <button type="button" class="secondary" data-step="1" data-action="colony-order#step" aria-label="Descendre {{ colony.name }}" title="Descendre">↓</button>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ol>
+            <span class="visually-hidden" role="status" data-colony-order-target="notice"></span>
+            <button type="submit" class="secondary">Enregistrer l’ordre des colonies</button>
+        </form>
+    {% elseif colonies %}
+        <p>{{ colonies[0].name }} est votre seule colonie dans cet univers.</p>
+    {% endif %}
+    {% for error in errors %}<p class="flash error" role="alert">{{ error }}</p>{% endfor %}
+    {% if confirmation %}<p class="flash success" role="status">{{ confirmation }}</p>{% endif %}
+</section>

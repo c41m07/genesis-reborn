@@ -108,31 +108,6 @@ final readonly class ResourceMarketRepository
         return ['incoming' => $incoming, 'outgoing' => $outgoing];
     }
 
-    /** @return array<string, int> Demande nette exécutée depuis l’instant fourni. */
-    public function pressureSince(Universe $universe, \DateTimeImmutable $since): array
-    {
-        $rows = $this->em->getConnection()->fetchAllAssociative(
-            'SELECT pay_resource, receive_resource, SUM(pay_quantity) AS paid, SUM(receive_quantity) AS received
-             FROM market_trade WHERE universe_id = ? AND operation IN (\'barter\', \'buy\', \'sell\') AND exchanged_at >= ? GROUP BY pay_resource, receive_resource',
-            [$universe->id, $since->format('Y-m-d H:i:s')]
-        );
-        $pressure = [];
-        foreach ($rows as $row) {
-            $pressure[$row['pay_resource']] = ($pressure[$row['pay_resource']] ?? 0) - (int) $row['paid'];
-            $pressure[$row['receive_resource']] = ($pressure[$row['receive_resource']] ?? 0) + (int) $row['received'];
-        }
-        // Un réassort réduit la rareté, même en l’absence de vente joueur depuis sa livraison.
-        $deliveries = $this->em->createQueryBuilder()->select('d.quantities')->from(MarketMerchantDelivery::class, 'd')
-            ->where('d.universe = :world AND d.appliedAt >= :since')
-            ->setParameter('world', $universe)->setParameter('since', $since)->getQuery()->getArrayResult();
-        foreach ($deliveries as $delivery) {
-            foreach ($delivery['quantities'] as $resource => $quantity) {
-                $pressure[$resource] = ($pressure[$resource] ?? 0) - $quantity;
-            }
-        }
-        return $pressure;
-    }
-
     /** @return array<string, int> */
     public function soldBetween(Universe $universe, \DateTimeImmutable $from, \DateTimeImmutable $until): array
     {

@@ -102,22 +102,13 @@ final class LeaderboardService
             'planets' => 'planets',
         ] as $sort => $field) {
             $sorted = $result;
-            usort($sorted, static fn (array $a, array $b): int =>
+            uasort($sorted, static fn (array $a, array $b): int =>
                 ($b[$field] <=> $a[$field])
                 ?: strcasecmp($a['membership']->player->username, $b['membership']->player->username)
             );
-            foreach ($sorted as $index => $row) {
-                $resultIndex = null;
-                foreach ($result as $i => $item) {
-                    if ($item['membership']->id === $row['membership']->id) {
-                        $resultIndex = $i;
-                        break;
-                    }
-                }
-                if ($resultIndex === null) {
-                    throw new \LogicException('Inscription absente du classement calculé.');
-                }
-                $result[$resultIndex]['ranks'][$sort] = $index + 1;
+            $rank = 1;
+            foreach ($sorted as $resultIndex => $row) {
+                $result[$resultIndex]['ranks'][$sort] = $rank++;
             }
         }
 

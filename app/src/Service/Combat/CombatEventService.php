@@ -27,6 +27,7 @@ use App\Service\Boost\BoostEventService;
 use App\Service\Boost\TimedBoostEffects;
 use App\Service\Colony\ResourceService;
 use App\Service\Notification\NotificationService;
+use App\Service\Guild\{GuildCommandSortieDeparture, GuildCommandSortieReturn};
 use App\Service\Report\ReportNoticeWriter;
 use App\Service\Player\RelationResolver;
 use App\Service\Player\LeaderboardService;
@@ -57,6 +58,7 @@ final class CombatEventService
         private BoostEventService $boostEvents,
         private PlayerProtection $playerProtection,
         private VacationCalendar $vacations,
+        private GuildCommandSortieReturn $sortieReturn,
         private OccupationService $occupations,
         private \App\Service\Player\EmpireReconstructionScheduler $reconstruction,
         private \App\Service\Queue\QueueService $queues,
@@ -143,6 +145,7 @@ final class CombatEventService
         }
         $this->manager->lock($planet);
         $now = $this->clock->now();
+        $arrivalAt = $fleet->arrivalAt ?? $now;
         $events = $this->repo->all(CombatEvent::class, ['planet' => $planet, 'status' => 'pending'], ['id' => 'DESC']);
         $latestEvent = $this->repo->all(CombatEvent::class, ['planet' => $planet], ['id' => 'DESC'])[0] ?? null;
         if ($events === [] && $latestEvent?->status === 'resolved' && $fleet->departureAt < $latestEvent->startedAt->modify('+' . $latestEvent->currentRound * 60 . ' seconds')) {
@@ -150,7 +153,7 @@ final class CombatEventService
         }
         $event = null;
         foreach ($events as $candidate) {
-            if ($candidate->resolveAt >= $now) {
+            if ($candidate->resolveAt >= $arrivalAt) {
                 $event = $candidate;
                 break;
             }
@@ -163,8 +166,8 @@ final class CombatEventService
                 $participant->fleet = $fleet;
                 $participant->playerUniverse = $fleet->playerUniverse;
                 $participant->role = 'defender';
-                $participant->arrivalAt = $now;
-                $participant->arrivalRound = $this->arrivalRound($event, $now);
+                $participant->arrivalAt = $arrivalAt;
+                $participant->arrivalRound = $this->arrivalRound($event, $arrivalAt);
                 $this->manager->save($participant);
                 $this->notifyReinforcement($planet, $fleet);
             }
@@ -237,7 +240,11 @@ final class CombatEventService
             return false;
         }
         foreach ($this->repo->all(CombatEvent::class, ['planet' => $planet, 'status' => 'pending'], ['id' => 'DESC']) as $event) {
-            if ($event->resolveAt <= $this->clock->now() || ($arrivalAt !== null
+            // Seul un vol déjà autorisé peut franchir la fin de fenêtre pendant sa livraison.
+            $windowClosed = $fleet->status === 'traveling' && $arrivalAt !== null
+                ? $arrivalAt > $event->resolveAt
+                : $this->clock->now() >= $event->resolveAt;
+            if ($windowClosed || ($arrivalAt !== null
                 && $event->currentRound >= max(1, (int)($this->catalog->rules()['max_combat_rounds'] ?? 10)))) {
                 continue;
             }
@@ -251,7 +258,7 @@ final class CombatEventService
                 $participant->arrivalAt = $arrivalAt ?? $this->clock->now();
                 $participant->arrivalRound = $this->arrivalRound($event, $participant->arrivalAt);
                 if ($arrivalAt !== null) {
-                    // Une livraison locale retardée ne rejoue aucun round déjà résolu.
+                    // Une arrivée traitée en retard ne rejoue aucun round déjà résolu.
                     $participant->arrivalRound = max($event->currentRound+1, $participant->arrivalRound);
                 }
                 $this->manager->save($participant);
@@ -286,7 +293,7 @@ final class CombatEventService
             return false;
         }
         if($planet->owner===null && $planet->npcPlanet) $this->npcSeeder->seed($planet);
-        $now = $this->clock->now();
+        $arrivalAt = $fleet->arrivalAt ?? $this->clock->now();
         $events = $this->repo->all(CombatEvent::class, ['planet' => $planet, 'status' => 'pending'], ['id' => 'DESC']);
         $latestEvent = $this->repo->all(CombatEvent::class, ['planet' => $planet], ['id' => 'DESC'])[0] ?? null;
         if ($events === [] && $latestEvent?->status === 'resolved' && $fleet->departureAt < $latestEvent->startedAt->modify('+' . $latestEvent->currentRound * 60 . ' seconds')) {
@@ -294,7 +301,7 @@ final class CombatEventService
         }
         $event = null;
         foreach ($events as $candidate) {
-            if ($candidate->resolveAt >= $now) {
+            if ($candidate->resolveAt >= $arrivalAt) {
                 $event = $candidate;
                 break;
             }
@@ -313,7 +320,7 @@ final class CombatEventService
             $event = new CombatEvent();
             $event->planet = $planet;
             $event->status = 'pending';
-            $event->startedAt = $fleet->arrivalAt ?? $now;
+            $event->startedAt = $arrivalAt;
             $event->resolveAt = $event->startedAt->modify('+' . $window . ' seconds');
             $event->seed = random_int(0, 0xffffffff);
             $event->dispatchToken = Uuid::v4()->toRfc4122();
@@ -337,7 +344,7 @@ final class CombatEventService
         $holder=$context!==null?$this->repo->find(PlayerUniverse::class,$context['occupant_id']):null;
         $friendly=$holder!==null && ($holder->id===$fleet->playerUniverse->id || $this->relations->allied($holder,$fleet->playerUniverse));
         $participant->role = $friendly?'defender':'attacker';
-        $participant->arrivalAt = $fleet->arrivalAt ?? $now;
+        $participant->arrivalAt = $arrivalAt;
         $participant->arrivalRound = $isNew ? 1 : $this->arrivalRound($event, $participant->arrivalAt);
         $this->manager->save($participant);
         $fleet->status = 'attacking';
@@ -369,49 +376,73 @@ final class CombatEventService
 
     public function resolve(int $eventId, string $token): void
     {
-        $this->manager->transaction(function () use ($eventId, $token): void {
-            $event = $this->repo->find(CombatEvent::class, $eventId);
+        $memberIds = [];
+        do {
+            $memberIds = $this->resolveWithRewardMembers($eventId, $token, $memberIds);
+        } while ($memberIds !== []);
+    }
+
+    /**
+     * @param list<int> $memberIds
+     * @return list<int> Participations à verrouiller lors de la prochaine tentative.
+     */
+    private function resolveWithRewardMembers(int $eventId, string $token, array $memberIds): array
+    {
+        return $this->manager->transaction(function () use ($eventId, $token, $memberIds): array {
+            $this->repo->lockRewardMembers($memberIds);
+            $event = $this->repo->lockCombatEvent($eventId);
             if (!$event) {
-                return;
+                return [];
             }
-            $this->manager->lock($event);
-            if ($event->status !== 'pending' || !hash_equals($event->dispatchToken, $token) || $event->startedAt->modify('+' . ($event->currentRound + 1) * 60 . ' seconds') > $this->clock->now()) {
-                return;
+            // Rattraper seulement les rounds dont les arrivées ont été vérifiées au même instant.
+            $checkedAt = $this->clock->now();
+            if ($event->status !== 'pending' || !hash_equals($event->dispatchToken, $token) || $event->startedAt->modify('+' . ($event->currentRound + 1) * 60 . ' seconds') > $checkedAt) {
+                return [];
             }
-            foreach ($this->repo->all(Fleet::class, ['destination' => $event->planet, 'status' => 'traveling']) as $arrivingFleet) {
-                if ($arrivingFleet->arrivalAt !== null && $arrivingFleet->arrivalAt <= $this->clock->now()) {
-                    $event->dispatchToken = Uuid::v4()->toRfc4122();
-                    $outbox = new OutboxMessage();
-                    $outbox->kind = 'combat';
-                    $outbox->targetId = $event->id;
-                    $outbox->token = $event->dispatchToken;
-                    $outbox->dueAt = $this->clock->now()->modify('+1 second');
-                    $this->manager->save($outbox);
-                    return;
+            $firstArrival = $this->repo->earliestTravelingFleetArrival($event->planet);
+            if ($firstArrival !== null && $firstArrival <= $checkedAt) {
+                $event->dispatchToken = Uuid::v4()->toRfc4122();
+                $outbox = new OutboxMessage();
+                $outbox->kind = 'combat';
+                $outbox->targetId = $event->id;
+                $outbox->token = $event->dispatchToken;
+                $outbox->dueAt = $this->clock->now()->modify('+1 second');
+                $this->manager->save($outbox);
+                return [];
+            }
+            $occupation = isset($event->combatSnapshot['occupation']);
+            if (!$occupation) {
+                // Un renfort peut s’être inscrit depuis le relevé. Libérer le combat
+                // avant d’attendre son propriétaire, puis revérifier le jeton et les arrivées.
+                $required = $this->repo->possibleCombatRewardMembers($eventId);
+                if (array_diff($required, $memberIds) !== []) {
+                    return $required;
                 }
+            } else {
+                $this->registerOccupationForces($event);
+                $this->manager->flush();
             }
-            if(isset($event->combatSnapshot['occupation'])) { $this->registerOccupationForces($event);$this->manager->flush(); }
             $participants = $this->repo->all(CombatParticipant::class, ['combatEvent' => $event], ['id' => 'ASC']);
-            $conquestOwners = [];
-            foreach ($participants as $participant) {
-                if (isset($event->combatSnapshot['occupation']) || ($participant->role === 'attacker' && $participant->fleet->mission === 'conquer')) {
-                    $conquestOwners[$participant->playerUniverse->id] = $participant->playerUniverse;
+            if ($occupation) {
+                $owners = [];
+                foreach ($participants as $participant) {
+                    $owners[$participant->playerUniverse->id] = $participant->playerUniverse;
                 }
-            }
-            ksort($conquestOwners, SORT_NUMERIC);
-            foreach ($conquestOwners as $owner) {
-                $this->manager->lock($owner);
+                ksort($owners, SORT_NUMERIC);
+                foreach ($owners as $owner) {
+                    $this->manager->lock($owner);
+                }
             }
             $this->manager->lock($event->planet);
             if ($participants === []) {
                 $event->status = 'resolved';
                 $this->reconstruction->afterCombatLocked($event->planet);
-                return;
+                return [];
             }
 
             $rules = $this->catalog->rules();
             $maxRounds = max(1, (int) ($rules['max_combat_rounds'] ?? 10));
-            $elapsedSeconds = max(0, $this->clock->now()->getTimestamp() - $event->startedAt->getTimestamp());
+            $elapsedSeconds = max(0, $checkedAt->getTimestamp() - $event->startedAt->getTimestamp());
             $targetRound = min($maxRounds, max($event->currentRound + 1, intdiv($elapsedSeconds, 60)));
             $state = $event->combatSnapshot;
             $occupationContext=$state['occupation']??null;
@@ -491,13 +522,22 @@ final class CombatEventService
             $defenseSnapshots = $state['defenses'] ?? [];
             if (!array_key_exists('defenses', $state)) {
                 $defenseFactor = $pvp ? $this->timedBoosts->factor($event->planet->owner, TimedBoostEffects::PVP_DEFENSE, $event->startedAt) : 1.0;
+                $defender = $event->planet->owner;
+                $defenderLevels = $defender ? ($technologyLevels[$defender->id] ?? null) : [];
+                $fortressLevels = null;
                 foreach ($this->repo->all(PlanetDefense::class, ['planet' => $event->planet], ['id' => 'ASC']) as $defense) {
                     if ($defense->quantity < 1) {
                         continue;
                     }
-                    $defender=$event->planet->owner;
-                    $defenderLevels=$defender?$this->repo->levelsByTier(PlayerTechnology::class,['playerUniverse'=>$defender]):[];
-                    $definition=$this->unitFactory->defense($event->planet->solarSystem->galaxy->universe,$defense->slug,$defense->tier,$defenderLevels,$this->repo->levelsByTier(PlanetBuilding::class,['planet'=>$event->planet])['fortress']??[]);
+                    $defenderLevels ??= $this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $defender]);
+                    $fortressLevels ??= $this->repo->levelsByTier(PlanetBuilding::class, ['planet' => $event->planet])['fortress'] ?? [];
+                    $definition = $this->unitFactory->defense(
+                        $event->planet->solarSystem->galaxy->universe,
+                        $defense->slug,
+                        $defense->tier,
+                        $defenderLevels,
+                        $fortressLevels,
+                    );
                     $this->applyTimedDamage($definition, $defenseFactor);
                     $defenseSnapshots[] = $definition + [
                         'id' => (string) $defense->id,
@@ -601,7 +641,7 @@ final class CombatEventService
                 $outbox->token = $event->dispatchToken;
                 $outbox->dueAt = $event->startedAt->modify('+' . ($event->currentRound + 1) * 60 . ' seconds');
                 $this->manager->save($outbox);
-                return;
+                return [];
             }
             $event->currentRound = $result['rounds_played'];
 
@@ -685,6 +725,7 @@ final class CombatEventService
             $this->manager->flush();
             $this->resources->refreshProduction($event->planet);
             $this->reconstruction->afterCombatLocked($event->planet);
+            return [];
         });
     }
 
@@ -1025,6 +1066,11 @@ final class CombatEventService
     private function sendFleetHome(CombatParticipant $participant): void
     {
         $fleet = $participant->fleet;
+        if ($fleet->mission === GuildCommandSortieDeparture::MISSION) {
+            $this->sortieReturn->deferAfterCombat($fleet, $this->clock->now());
+
+            return;
+        }
         if ($participant->role === 'defender' && $fleet->homePlanet->id === $participant->combatEvent->planet->id) {
             $capturedByAnotherCommander = $fleet->homePlanet->owner?->id !== $participant->playerUniverse->id;
             $fleet->status = $capturedByAnotherCommander ? 'completed' : 'idle';

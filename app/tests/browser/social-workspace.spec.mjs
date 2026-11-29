@@ -144,6 +144,9 @@ test('L7E A : tableaux complets, protection au clavier et colonnes des guildes s
         await page.getByRole('checkbox', { name: /Nuit polaire/ }).check();
         await page.getByRole('button', { name: 'Enregistrer l’apparence' }).click();
         await expect(page.getByRole('checkbox', { name: /Gardien des étoiles/ })).toBeChecked();
+        runIsolatedSql(process.env.BROWSER_ROUTER,
+            `INSERT INTO market_account (membership_id,cents,goods) VALUES (${peer.member},1234567,'{}')
+             ON DUPLICATE KEY UPDATE cents=VALUES(cents)`);
         // Deux calculs avec les mêmes joueurs garantissent une variation visible « (=) ».
         // Sans cet état, la première lecture peut ne montrer que « (—) » et masquer un débordement.
         const expireRanking = () => runIsolatedSql(process.env.BROWSER_ROUTER, 'UPDATE leaderboard_snapshot SET updated_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 2 DAY)');
@@ -185,6 +188,15 @@ test('L7E A : tableaux complets, protection au clavier et colonnes des guildes s
                     await expect(peerRow.locator('.ranking-extra dl dt')).toHaveCount(5);
                     await expect(peerRow.locator('.ranking-extra dt').last()).toHaveText('Crédits');
                     await expect(peerRow.locator('.ranking-extra dl')).toBeVisible();
+                }
+                const credits = width <= 390
+                    ? peerRow.locator('.ranking-extra dd').last().locator('abbr')
+                    : peerRow.locator('[data-category="credits"] abbr');
+                await expect(credits).toBeVisible();
+                await expect(credits).toHaveText('12,35 k');
+                await expect(credits).toHaveAttribute('title', '12 345,67');
+                await expect(credits).toHaveAttribute('tabindex', '0');
+                if (width <= 390) {
                     await peerRow.locator('.ranking-extra summary').click();
                 }
                 if (width === 1440 || width === 390) {

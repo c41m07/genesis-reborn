@@ -70,11 +70,12 @@ final class PlayerMarketController extends AbstractController
         }
 
         return $this->render('market/players.html.twig', [
+            'banner' => $presentation->banner($member->universe, 'exchange'),
             'member' => $member, 'market' => $market, 'account' => $players->account($member),
             'labels' => MarketPresentation::LABELS, 'resource' => $resource, 'page' => $page,
             'offers' => $visibleOffers, 'offerKeys' => $offerKeys, 'more' => count($offers) > 20,
             'draft' => $session->get($draftKey), 'rows' => $market?->enabled ? $presentation->rows($market) : [], 'key' => bin2hex(random_bytes(16)),
-            'planets'=>$planets,'policy'=>$policy,'fee' => $policy['fee'], 'maxLot' => MarketPricing::MAX_LOT,
+            'planets'=>$member->orderedColonies($planets),'policy'=>$policy,'fee' => $policy['fee'], 'maxLot' => MarketPricing::MAX_LOT,
         ]);
     }
 }

@@ -2,7 +2,7 @@
 
 namespace App\Repository;
 
-use App\Entity\{Player, PlayerUniverse, Universe, Galaxy, SolarSystem, Planet, PlanetResource, PlanetBuilding, PlayerTechnology, Fleet, FleetShip, PlayerDiscovery, QueueItem, OutboxMessage, PirateAttackCampaign, PirateReconnaissance, CombatLog, CombatParticipant, PlayerBoost, BoostEvent, BoostEventContribution, GameEvent, Guild, GuildProject, GuildProjectDefinition, GuildProjectContribution};
+use App\Entity\{Player, PlayerUniverse, Universe, Galaxy, SolarSystem, Planet, PlanetResource, PlanetBuilding, PlayerTechnology, Fleet, FleetShip, PlayerDiscovery, QueueItem, OutboxMessage, PirateAttackCampaign, PirateReconnaissance, CombatLog, CombatEvent, CombatParticipant, PlayerBoost, BoostEvent, BoostEventContribution, GameEvent, Guild, GuildProject, GuildProjectDefinition, GuildProjectContribution};
 use Doctrine\DBAL\{ArrayParameterType, LockMode, Query\QueryBuilder};
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
@@ -799,6 +799,12 @@ final class GameRepository
         return $q->getQuery()->getResult();
     }
 
+    /** @return list<Planet> */
+    public function colonyChoices(PlayerUniverse $owner): array
+    {
+        return $owner->orderedColonies($this->planets($owner->universe, $owner));
+    }
+
     public function systems(Universe $u): array
     {
         return $this->em->createQueryBuilder()->select('s', 'g')->from(SolarSystem::class, 's')->join('s.galaxy', 'g')->where('g.universe = :u')->setParameter('u', $u)->orderBy('s.id', 'ASC')->getQuery()->getResult();
@@ -842,6 +848,35 @@ final class GameRepository
             ->setParameter('missions', $missions)->setParameter('traveling', 'traveling')
             ->setParameter('orbit', 'orbit')->setParameter('pending', 'orbit_pending')
             ->orderBy('f.arrivalAt', 'ASC')->addOrderBy('f.id', 'ASC')->getQuery()->getResult();
+    }
+
+    public function lockCombatEvent(int $id): ?CombatEvent
+    {
+        return $this->em->createQueryBuilder()->select('e')->from(CombatEvent::class, 'e')
+            ->where('e.id = :id')->setParameter('id', $id)->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)->setHint(Query::HINT_REFRESH, true)
+            ->getOneOrNullResult();
+    }
+
+    /** @return list<int> Participations susceptibles de recevoir une récompense dans un combat ordinaire. */
+    public function possibleCombatRewardMembers(int $eventId): array
+    {
+        return array_map('intval', $this->em->getConnection()->fetchFirstColumn(
+            "SELECT DISTINCT p.player_universe_id FROM combat_participant p JOIN fleet f ON f.id = p.fleet_id
+             WHERE p.combat_event_id = ? AND ((p.role = 'attacker' AND f.mission IN ('attack', 'conquer'))
+                OR (p.role = 'defender' AND f.mission = 'defend')) ORDER BY p.player_universe_id",
+            [$eventId],
+        ));
+    }
+
+    public function earliestTravelingFleetArrival(Planet $planet): ?\DateTimeImmutable
+    {
+        $arrival = $this->em->getConnection()->fetchOne(
+            "SELECT MIN(arrival_at) FROM fleet WHERE destination_id = ? AND status = 'traveling'",
+            [$planet->id],
+        );
+
+        return $arrival === null ? null : new \DateTimeImmutable($arrival, new \DateTimeZone('UTC'));
     }
 
     /** @return list<Fleet> */
@@ -1131,12 +1166,55 @@ final class GameRepository
             return [];
         }
 
-        // La première lecture de la transaction doit être verrouillante. Une lecture
+        // Les lectures précédant ce verrou doivent être verrouillantes. Une lecture
         // ordinaire avant ce verrou figerait un instantané ignorant la rotation déjà inscrite.
         return $this->em->createQueryBuilder()->select('u')->from(Universe::class, 'u')
             ->where('u.id IN (:ids)')->andWhere('u.status = :status')
             ->setParameter('ids', $ids)->setParameter('status', 'active')->orderBy('u.id', 'ASC')
             ->getQuery()->setLockMode(LockMode::PESSIMISTIC_WRITE)->setHint(Query::HINT_REFRESH, true)->getResult();
+    }
+
+    /** @return array{events: list<int>, members: list<int>} Lignes à verrouiller pour les clôtures de cet instant. */
+    public function closingBoostLockIds(\DateTimeImmutable $now): array
+    {
+        $rows = $this->em->getConnection()->fetchAllAssociative(
+            "SELECT DISTINCT e.id, c.player_universe_id
+             FROM boost_event e LEFT JOIN boost_event_contribution c ON c.event_id = e.id
+             WHERE e.status = 'active' AND e.ends_at <= ? ORDER BY e.id, c.player_universe_id",
+            [$now], [Types::DATETIME_IMMUTABLE],
+        );
+        $events = $members = [];
+        foreach ($rows as $row) {
+            $events[(int) $row['id']] = (int) $row['id'];
+            if ($row['player_universe_id'] !== null) {
+                $members[(int) $row['player_universe_id']] = (int) $row['player_universe_id'];
+            }
+        }
+        sort($members, SORT_NUMERIC);
+
+        return ['events' => array_values($events), 'members' => $members];
+    }
+
+    /** @param list<int> $ids */
+    public function lockRewardMembers(array $ids): void
+    {
+        if ($ids !== []) {
+            $this->em->getConnection()->fetchFirstColumn(
+                'SELECT id FROM player_universe WHERE id IN (?) ORDER BY id FOR UPDATE',
+                [$ids], [ArrayParameterType::INTEGER],
+            );
+        }
+    }
+
+    /** @param list<int> $ids */
+    public function lockClosingBoostEvents(array $ids): void
+    {
+        if ($ids !== []) {
+            $this->em->getConnection()->fetchFirstColumn(
+                'SELECT id FROM boost_event WHERE id IN (?) ORDER BY id FOR UPDATE',
+                [$ids], [ArrayParameterType::INTEGER],
+            );
+        }
     }
 
     public function weeklyBoostEventFor(Universe $universe, \DateTimeImmutable $monday): ?BoostEvent
@@ -1251,28 +1329,12 @@ final class GameRepository
 
     public function outbox(bool $notifications, \DateTimeImmutable $now): array
     {
-        $query = $this->em->createQueryBuilder()->select('o')->from(OutboxMessage::class, 'o')->where($notifications ? 'o.kind = :kind' : 'o.kind IN (:kind)')->setParameter('kind', $notifications ? 'notification' : [
-            'queue',
-            'fleet',
-            'combat',
-            'universe',
-            'occupation',
-            'guild_project',
-            'reconstruction',
-            \App\Message\AdventCaptureDue::KIND,
-            \App\Message\PlayerCombatSimulationDue::KIND,
-            \App\Message\PlayerCombatSimulationDue::EXPIRY,
-            \App\Message\PirateReconnaissanceDue::KIND,
-            \App\Message\PirateAttackDue::KIND,
-            \App\Message\PirateConvoyDue::KIND,
-            \App\Message\PirateSurvivorsDue::KIND,
-            \App\Message\MarketConvoyDue::KIND,
-        ]);
+        $query = $this->em->createQueryBuilder()->select('o')->from(OutboxMessage::class, 'o')->where($notifications ? 'o.kind = :kind' : 'o.kind IN (:kind)')->setParameter('kind', $notifications ? 'notification' : OutboxMessage::EVENT_KINDS);
         if (!$notifications) {
-            // La programmation annuelle peut précéder Noël de plusieurs mois.
+            // La programmation annuelle et les gros lots du Dock peuvent précéder l’échéance de plusieurs mois.
             // L’outbox conserve les échéances longues jusqu’à leur heure, sans délai AMQP de longue durée.
             $query->andWhere('o.kind NOT IN (:holdUntilDue) OR o.dueAt <= :now')
-                ->setParameter('holdUntilDue', [\App\Message\AdventCaptureDue::KIND, \App\Message\PlayerCombatSimulationDue::EXPIRY])
+                ->setParameter('holdUntilDue', OutboxMessage::HELD_UNTIL_DUE)
                 ->setParameter('now', $now->setTimezone(new \DateTimeZone('UTC')));
         }
 

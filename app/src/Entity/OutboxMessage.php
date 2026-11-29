@@ -5,6 +5,40 @@ use Doctrine\ORM\Mapping as ORM;
 
 class OutboxMessage
 {
+    // Les trajets du Hall restent en base jusqu’à l’échéance, même s’ils sont très longs.
+    public const HALL_FLEET = 'guild_hall_fleet';
+    public const EVENT_KINDS = [
+        'queue',
+        'fleet',
+        self::HALL_FLEET,
+        'combat',
+        'universe',
+        'occupation',
+        'guild_project',
+        'reconstruction',
+        \App\Message\AdventCaptureDue::KIND,
+        \App\Message\PlayerCombatSimulationDue::KIND,
+        \App\Message\PlayerCombatSimulationDue::EXPIRY,
+        \App\Message\PirateReconnaissanceDue::KIND,
+        \App\Message\PirateAttackDue::KIND,
+        \App\Message\PirateConvoyDue::KIND,
+        \App\Message\PirateSurvivorsDue::KIND,
+        \App\Message\MarketConvoyDue::KIND,
+        \App\Message\GuildDockOrderDue::KIND,
+        \App\Message\GuildAtelierShipmentDue::KIND,
+        \App\Message\GuildHallConstructionDue::KIND,
+        \App\Message\GuildAtelierManufacturingDue::KIND,
+    ];
+    public const HELD_UNTIL_DUE = [
+        self::HALL_FLEET,
+        \App\Message\AdventCaptureDue::KIND,
+        \App\Message\PlayerCombatSimulationDue::EXPIRY,
+        \App\Message\GuildDockOrderDue::KIND,
+        \App\Message\GuildAtelierShipmentDue::KIND,
+        \App\Message\GuildHallConstructionDue::KIND,
+        \App\Message\GuildAtelierManufacturingDue::KIND,
+    ];
+
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public ?int $id = null;
     #[ORM\Column(length: 30)]

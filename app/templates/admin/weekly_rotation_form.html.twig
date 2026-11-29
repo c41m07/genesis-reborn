@@ -27,7 +27,7 @@
     <section class="panel" aria-labelledby="rotation-registration-title">
         <h2 id="rotation-registration-title">Durée et enregistrement</h2>
         <div class="admin-rotation-fields">
-            <div class="admin-rotation-field"><label for="rotation-duration">Durée en heures</label><input id="rotation-duration" name="duration_hours" type="number" min="1" max="720" step="any" value="{{ draft.duration_hours }}" required></div>
+            <div class="admin-rotation-field"><label for="rotation-duration">Durée en heures</label><input id="rotation-duration" name="duration_hours" type="number" min="1" max="720" step="any" value="{{ draft.duration_hours ?? '' }}" required></div>
             <label class="admin-rotation-enabled"><input name="enabled" type="checkbox" value="1"{{ draft.enabled|default(false) ? ' checked' : '' }}> Modèle actif pour les prochaines semaines</label>
             <div class="admin-rotation-field"><label for="rotation-create-reason">Motif de l’enregistrement</label><textarea id="rotation-create-reason" name="reason" maxlength="1000" required>{{ draft.reason|default('') }}</textarea></div>
         </div>

@@ -82,6 +82,74 @@ final class FleetDestinationTest extends WebTestCase
         $discovery=new PlayerDiscovery();$discovery->playerUniverse=$criteria['playerUniverse'];$discovery->solarSystem=$planet->solarSystem;$this->em->persist($discovery);$this->em->flush();
     }
 
+    public function testColonyPreferenceOrdersSelectorsAndKeepsTheActiveColony(): void
+    {
+        $member = $this->player->currentPlayerUniverse;
+        $home = $this->home;
+        $own = $this->own;
+        $this->client->request('GET', '/planetes/'.$home->id);
+        $page = $this->client->request('GET', '/profil/preferences');
+        $form = $page->selectButton('Enregistrer l’ordre des colonies')->form();
+        $positions = [$own->acquisitionKey() => '1', $home->acquisitionKey() => '2'];
+        $this->client->submit($form, ['positions' => $positions]);
+        self::assertResponseRedirects('/profil/preferences#ordre-colonies', 303);
+        $page = $this->client->followRedirect();
+        self::assertSelectorTextContains('#ordre-colonies [role="status"].flash', 'Ordre des colonies enregistré.');
+        self::assertSame((string) $own->id, $page->filter('#sidebar-colony option')->first()->attr('value'));
+        self::assertSame((string) $home->id, $page->filter('#sidebar-colony option[selected]')->attr('value'));
+
+        $this->client->request('GET', '/flottes/destinations?mission=station');
+        $choices = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame([$own->id, $home->id], array_column($choices['groups']['owned'], 'id'));
+
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $member = $em->find(PlayerUniverse::class, $member->id);
+        $canonical = [$home->id => $em->find(Planet::class, $home->id), $own->id => $em->find(Planet::class, $own->id)];
+        ksort($canonical);
+        $pirate = new \App\Service\PirateCampaign\PiratePilotDestinationSelection(static::getContainer()->get(GameRepository::class));
+        $labels = $pirate->labels($member, $canonical);
+        self::assertSame([$own->name, $home->name], array_column($labels, 'label'));
+        self::assertSame($own->id, array_keys($canonical)[$labels[0]['ordinal'] - 1]);
+
+        $previous = $this->em->getConnection()->fetchOne('SELECT preferences FROM player WHERE id = ?', [$this->player->id]);
+        $token = $form->getPhpValues()['_token'];
+        foreach ([
+            [$home->acquisitionKey() => 1, $own->acquisitionKey() => 1],
+            [$home->acquisitionKey() => 1],
+            [$home->acquisitionKey() => 1, $this->ally->acquisitionKey() => 2],
+            $positions + [$this->foreign->acquisitionKey() => 3],
+        ] as $invalid) {
+            $this->client->request('POST', '/profil/preferences/colonies', ['_token' => $token, 'positions' => $invalid]);
+            self::assertResponseRedirects('/profil/preferences#ordre-colonies', 303);
+            $this->client->followRedirect();
+            self::assertSelectorExists('.flash.error');
+            self::assertSame($previous, $this->em->getConnection()->fetchOne('SELECT preferences FROM player WHERE id = ?', [$this->player->id]));
+        }
+        $this->client->request('POST', '/profil/preferences/colonies', ['_token' => 'invalid', 'positions' => $positions]);
+        self::assertResponseStatusCodeSame(403);
+
+        $this->em = static::getContainer()->get(EntityManagerInterface::class);
+        $player = $this->em->find(Player::class, $this->player->id);
+        $member = $player->currentPlayerUniverse;
+        $own = $this->em->find(Planet::class, $own->id);
+        $newColony = $this->em->find(Planet::class, $this->neutral->id);
+        $newColony->acquireBy($member, new \DateTimeImmutable('+1 hour'));
+        $this->em->flush();
+        $sorted = static::getContainer()->get(GameRepository::class)->colonyChoices($member);
+        self::assertSame([$own->id, $home->id, $this->neutral->id], array_column($sorted, 'id'));
+        $own->acquireBy($this->em->find(Planet::class, $this->ally->id)->owner, new \DateTimeImmutable('+2 hours'));
+        $own->acquireBy($member, new \DateTimeImmutable('+3 hours'));
+        $this->em->flush();
+        $sorted = static::getContainer()->get(GameRepository::class)->colonyChoices($member);
+        self::assertSame([$home->id, $this->neutral->id, $own->id], array_column($sorted, 'id'));
+
+        // Un formulaire de cet univers ouvert dans un autre onglet ne doit pas agir sur le suivant.
+        static::getContainer()->get(UniverseService::class)->select($player, $this->foreign->owner->universe->id);
+        $this->client->request('POST', '/profil/preferences/colonies', ['_token' => $token, 'positions' => $positions]);
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame($previous, $this->em->getConnection()->fetchOne('SELECT preferences FROM player WHERE id = ?', [$this->player->id]));
+    }
+
     public function testMapSelectorKeepsTheChosenColonyAndRejectsInaccessibleOrigins(): void
     {
         foreach (['/carte', '/carte-v2'] as $url) {
@@ -288,6 +356,8 @@ final class FleetDestinationTest extends WebTestCase
             self::assertSelectorExists('nav[aria-label="Navigation des flottes"] a[href="'.$url.'"][aria-current="page"]');
             self::assertSelectorExists('.sidebar a[href="/flottes"].active');
             self::assertSelectorCount(1,'[data-live-region="'.$region.'"]');
+            self::assertSelectorCount($url === '/flottes/quai' ? 1 : 0, '[data-live-region="fleet-jump-instability"]');
+            self::assertSelectorNotExists('#fleet-jump-unstable-title');
             foreach (['active-flights','available-fleets','orbit-requests','fleet-holds'] as $other) {
                 if ($other!==$region) self::assertSelectorNotExists('[data-live-region="'.$other.'"]');
             }
@@ -297,6 +367,10 @@ final class FleetDestinationTest extends WebTestCase
             $expected=['colony-selector','resources','fleet-counts',$region];
             if ($url==='/flottes') $expected[]='mission-pagination';
             if ($url==='/flottes/preparer') $expected[]='mission-summary';
+            if ($url==='/flottes/quai') {
+                // Le marqueur vide permet au prochain rafraîchissement d’afficher l’instabilité.
+                $expected[]='fleet-jump-instability';
+            }
             self::assertSame($expected,array_keys($payload['regions']));
         }
     }

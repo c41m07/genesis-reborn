@@ -96,6 +96,7 @@ test('L2A A : missions en lignes, trois étapes, devis et rappel sur ordinateur 
       const recap = form.locator('.core-fleet-recap');
       await expect(recap.locator('[data-fleet-wizard-target="recapCount"]')).toHaveText('8');
       await expect(recap).toContainText('8 Basique');
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
       const recapBox = await recap.boundingBox();
       const tableBox = await form.locator('.fleet-composition-table').boundingBox();
       if (width >= 1200) expect(recapBox.x).toBeGreaterThanOrEqual(tableBox.x + tableBox.width);

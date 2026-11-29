@@ -281,7 +281,7 @@ final class ColonyView
             'market_flights' => $this->marketTraffic->forViewer($membership),
             'membership' => $membership,
             'planet' => $planet,
-            'planets' => $this->repo->planets($membership->universe, $membership),
+            'planets' => $this->repo->colonyChoices($membership),
             'resources' => $resourceSnapshot,
             'building_levels' => $buildings,
             'technology_levels' => $technologies,

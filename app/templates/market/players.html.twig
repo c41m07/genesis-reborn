@@ -7,7 +7,7 @@
 {% endmacro %}
 {% block body %}
 <div class="market-space">
-    {% include 'market/_banner.html.twig' with {destination:'exchange',world:member.universe,cents:account.cents|default(0),banner:editorial_page(member.universe,'exchange')} only %}
+    {% include 'market/_banner.html.twig' with {destination:'exchange',world:member.universe,cents:account.cents|default(0),banner:banner} only %}
     {% include 'market/_navigation.html.twig' %}
     {% if not market or not market.enabled %}
         <p class="panel">La station est fermée dans cet univers.</p>

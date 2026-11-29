@@ -1,4 +1,8 @@
-{% set kindLabels = {'queue':'Files de construction/recherche','fleet':'Flottes','combat':'Combats','universe':'Univers','notification':'Notifications','guild_project':'Récompenses de guilde','occupation':'Occupations','reconstruction':'Reconstructions'} %}
+{% set kindLabels = {'queue':'Files de construction/recherche','fleet':'Flottes','combat':'Combats','universe':'Univers','notification':'Notifications','guild_project':'Récompenses de guilde','occupation':'Occupations','reconstruction':'Reconstructions',
+  'advent_capture':'Inscription des participants à l’Avent','combat_sim_expiration':'Expiration des simulations de combat',
+  'combat_sim_trial':'Essais de simulation de combat','pirate_reconnaissance':'Reconnaissances pirates',
+  'pirate_attack':'Attaques pirates','pirate_convoy':'Convois pirates','pirate_survivors':'Survivants pirates',
+  'market_convoy':'Convois du marché'} %}
 <section class="panel admin-operations">
   <header class="admin-design-panel-heading admin-design-panel-heading--split"><h2>État des opérations</h2><p class="admin-design-badge">Lecture seule</p></header>
   <p>État relevé le <time datetime="{{ operations.captured_at|date('c', 'UTC') }}">{{ operations.captured_at|date('d/m/Y H:i:s', 'UTC') }} UTC</time>. Actualisez la page pour relire les signaux.</p>
@@ -10,7 +14,9 @@
     <article class="admin-operation-card admin-operation-card--outbox"><h3>Relais en attente</h3>
       {% if operations.outbox_available %}
         <strong>{{ operations.outbox_total }}</strong><p>{{ operations.outbox_overdue }} à échéance atteinte · {{ operations.outbox_future }} à échéance future</p>
-        <p>Files : {{ operations.outbox.queue }} · Flottes : {{ operations.outbox.fleet }} · Combats : {{ operations.outbox.combat }} · Univers : {{ operations.outbox.universe }} · Notifications : {{ operations.outbox.notification }} · Récompenses de guilde : {{ operations.outbox.guild_project|default(0) }} · Occupations : {{ operations.outbox.occupation }} · Reconstructions : {{ operations.outbox.reconstruction }} · Autres : {{ operations.outbox.other }}</p>
+        {% if operations.outbox_total %}
+          <p>{% for kind, count in operations.outbox|filter(count => count > 0) %}{{ kindLabels[kind]|default(kind == 'other' ? 'Autres' : kind) }} : {{ count }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+        {% endif %}
       {% else %}<strong>État inconnu</strong><p>Collecte des relais indisponible. Vérifiez la base et les journaux.</p>{% endif %}
     </article>
   </div>

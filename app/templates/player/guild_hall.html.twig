@@ -3,14 +3,12 @@
 {% block body %}
 {% import 'ui/macros.html.twig' as ui %}
 {% set installed = hall and hall.solarSystem %}
-{# Même ordre de garde que le parcours de don : vacances puis financement puis pose. #}
-{% set showPlacement = may_act and remaining == 0 and may_place %}
 <div class="page-refinement guild-project-space project-redesign social-board social-board--guild-hall" data-page-sections="disabled">
     <div class="page-heading"><div><h1>Hall de guilde</h1><p>Une construction collective pour {{ guild.name }} dans cet univers.</p></div></div>
     {% include 'ui/guild_navigation.html.twig' with {compactNavigation:true} %}
-    <div class="guild-project-detail{% if (maximum > 0 and colonies) or showPlacement %} project-active-layout{% endif %}">
+    <div class="guild-project-detail{% if (maximum > 0 and colonies) or may_place %} project-active-layout{% endif %}">
         {# L’action passe avant le bilan sur mobile et dans l’ordre du clavier. #}
-        {% if showPlacement %}
+        {% if may_place %}
             {% include 'player/_guild_hall_placement.html.twig' %}
         {% endif %}
         <section class="panel{% if installed %} guild-hall-installed{% endif %}" aria-labelledby="hall-progress-title">
@@ -28,7 +26,7 @@
             {% if installed %}
                 <a class="primary guild-hall-site-link" href="{{ path('app_map_v2', {galaxy:system.galaxy.id, system:system.id}) }}">{{ ui.icon('galaxy') }} Voir le système dans Galaxie</a>
                 <aside class="guild-hall-closed">
-                    <h3>Dons clos</h3>
+                    <h3>Dons d’installation clos</h3>
                     <p>Le Hall est installé : il n’est plus possible de contribuer ou de choisir un autre emplacement.</p>
                 </aside>
             {% elseif remaining == 0 %}
@@ -43,6 +41,54 @@
             {% endif %}
             <p class="muted">Le Hall revendique le système. Il ne remplace aucune planète et ne donne ni bonus ni nouveau pouvoir.</p>
         </section>
+        {% if installed and warehouse is not null %}
+            {% include 'player/_guild_hall_warehouse.html.twig' with {hall:hall, guild:guild, warehouse:warehouse, may_build:may_build_at_hall} only %}
+            {% if convoy is not null %}
+                {% include 'player/_guild_hall_convoy.html.twig' with {hall:hall, guild:guild, convoy:convoy} only %}
+            {% endif %}
+        {% endif %}
+        {% if warehouse.structures|default([]) is not empty %}
+            {% include 'player/_guild_hall_structures.html.twig' with {hall: hall, guild: guild, structures: warehouse.structures, may_build: may_build_at_hall} only %}
+        {% endif %}
+        {% if warehouse.command_built|default(false) %}
+            <section class="panel" aria-labelledby="hall-command-room">
+                <h2 id="hall-command-room">Centre de commandement</h2>
+                <p>Consultez les plans de guerre et choisissez les flottes que vous souhaitez engager.</p>
+                <a class="secondary" href="{{ path('app_guild_hall_command') }}">Ouvrir le Centre de commandement</a>
+            </section>
+        {% endif %}
+        {% if atelier_delivery is not null %}
+            {% include 'player/_guild_atelier_delivery.html.twig' with {hall: hall, guild: guild, delivery: atelier_delivery} only %}
+        {% endif %}
+        {% if atelier_manufacturing is not null %}
+            {% include 'player/_guild_atelier_manufacturing.html.twig' with {hall: hall, guild: guild, manufacturing: atelier_manufacturing} only %}
+        {% endif %}
+        {% if dock is not null %}
+            {% include 'player/_guild_dock.html.twig' with {hall: hall, guild: guild, dock: dock} only %}
+        {% endif %}
+        {% if jumps is not null and (jumps.quote or jumps.points is not empty) %}
+            {% include 'player/_guild_jump_points.html.twig' with {hall: hall, guild: guild, jumps: jumps} only %}
+        {% endif %}
+        {% if relay|default(null) is not null %}
+            {% include 'player/_guild_hall_relay.html.twig' with {hall: hall, relay: relay} only %}
+        {% endif %}
+        {% if received_donations|default([]) is not empty %}
+            <section class="panel" aria-labelledby="hall-received-donations-title">
+                <h2 id="hall-received-donations-title">Mes derniers dons reçus par l’Atelier</h2>
+                <ul>
+                    {% for donation in received_donations %}
+                        <li>
+                            <span>Reçu au Hall</span>
+                            <ul>
+                                {% for ship in donation.ships %}
+                                    <li>{{ ship.quantity|number_format(0, ',', ' ') }} × {{ ship.name }} · {{ ship.rank }}</li>
+                                {% endfor %}
+                            </ul>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endif %}
         {% if not may_act %}
             <p class="panel">Vous pouvez consulter le Hall, mais pas contribuer ni le placer pendant les vacances.</p>
         {% elseif remaining > 0 %}

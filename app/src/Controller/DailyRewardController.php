@@ -32,7 +32,7 @@ final class DailyRewardController extends AbstractController
 
         return $this->render('player/daily_reward.html.twig', [
             'planet' => $planet,
-            'destinations' => $destinations,
+            'destinations' => $membership->orderedColonies($destinations),
             'universe' => $membership->universe,
             'status' => $status,
             'tokenId' => $planet === null ? null : $this->tokenId($membership, $planet, $status['date']),

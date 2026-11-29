@@ -168,8 +168,13 @@ le choix de vue ne change aucun devis. Les coordonnées persistées restent des
 identifiants historiques. Les vols existants gardent leurs durées et réservations ;
 les nouveaux replis partent de la position physique atteinte.
 
+<a id="combat"></a>
+
 ## Combat (PDF 1 p.6–8, PDF 2 p.2–6)
 Cadence confirmée par Kévin le 01/11/2026 : un round réel par minute, jusqu’à 10 rounds; les renforts rejoignent le prochain round non résolu selon leur heure d’arrivée. Le premier round commence à +60 secondes; les suivants à +120, jusqu’au 10e à +600. Une flotte arrivée exactement au début d’un round est traitée avant ce round et peut y participer, notamment à +600 secondes avant le 10e round. Le combat se clôt immédiatement dès qu’un camp est éliminé; toute flotte arrivée après cette clôture repart sans rejoindre le combat. Le moteur persiste et résout les rounds en temps réel selon cette cadence. L’Alpha conserve un round par minute, jusqu’à dix rounds ou clôture anticipée; voir l’audit de combat et les tests récents.
+
+En cas de retard du serveur, l’heure d’arrivée prévue du renfort détermine son round d’entrée. Chaque rattrapage s’arrête au dernier round dont les arrivées ont été contrôlées. Si le serveur franchit l’échéance suivante pendant ce calcul, il vérifie de nouveau les flottes avant de jouer ce round. Une orbite soumise à autorisation reste soumise au consentement de l’hôte.
+
 Le point de reprise conserve l’état des unités et du générateur de tirage après chaque round validé. Il est enregistré avec l’historique et la prochaine échéance dans la même transaction. Les combats en cours sans ce point de reprise reconstruisent leur état une fois depuis leur graine. Les rapports historiques restent au même format. Cette reprise ne change pas le plafond technique actuel du moteur ; elle ne valide pas encore les grandes batailles.
 
 Fenêtre fixe dès premier attaquant, renforts échelonnés par rounds. Alliances directes et guildes définissent les camps ; défense extérieure intégrée au camp défendeur même sans alliance. FFA si attaquants non alliés. Unité individuelle, tirs bornés, cible vivante, destruction avant tir possible. Chance de base = clamp(15,95,precision+tracking+correction de l’arme−evasion−15+écart de rang). Chance finale = clamp(15,95,chance de base × coefficient de contre). La signature pondère le choix de cible ; le même coefficient de contre ou de faiblesse multiplie une fois la chance de toucher et une fois les dégâts d’un impact, sans second cumul réciproque. Un contre ×1,30 fait passer 50 % à 65 % de chance de toucher et augmente les dégâts par impact de 30 %. Voir le rééquilibrage du 02/11/2026 ci-dessous. Bonus technologiques figés au début de résolution. Notifications avec identité masquée selon découvertes ; destinataires limités. Après victoire offensive, les attaquants survivants peuvent piller le stock au-delà de 10 % de la capacité de stockage par ressource; leurs soutes libres se partagent le butin au prorata des stocks pillables, carburant de retour protégé. Au retour, le stockage restant de la planète d’origine plafonne le dépôt et le surplus est perdu.
@@ -623,8 +628,10 @@ d’une conquête ou d’une capture après occupation par le propriétaire actu
 Les anciennes dates inconnues ne sont pas inventées : les colonies concernées
 conservent un ordre par identifiant indiqué comme approximatif, avant les
 acquisitions datées. Les dates connues vont de la plus ancienne à la plus récente,
-avec départage par identifiant. Vue générale, page Planètes et sélecteur latéral
-partagent cet ordre ; à l’écran, la lecture va de gauche à droite ou de haut en bas.
+avec départage par identifiant. Cet ordre initial peut être personnalisé pour chaque
+univers dans les préférences. La vue générale, la page Planètes, le menu latéral
+et les sélecteurs de destination reprennent le classement choisi. Une colonie
+nouvellement acquise ou reconquise se place en fin de liste.
 
 Le suivi du journal commence à la première ouverture de la vue générale après
 la mise à jour. Les anciennes notifications sont conservées sans être présentées

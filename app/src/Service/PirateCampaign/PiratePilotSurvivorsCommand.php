@@ -37,7 +37,7 @@ final readonly class PiratePilotSurvivorsCommand
             $intent = $this->intent($member, $attack, $evidence, $mission, array_key_first($planets), $proof, $options);
 
             return ['action' => 'survivors', 'token' => $this->csrf->getToken('select:'.$intent)->getValue(),
-                'choices' => $this->destinations->labels($planets)];
+                'choices' => $this->destinations->labels($member, $planets)];
         });
     }
 

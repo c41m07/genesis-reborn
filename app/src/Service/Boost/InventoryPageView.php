@@ -54,7 +54,7 @@ final class InventoryPageView
             }
             return $data + [
                 'advent_reservations' => $reservations,
-                'advent_colonies' => $reservations ? $this->repo->planets($membership->universe, $membership) : [],
+                'advent_colonies' => $reservations ? $this->repo->colonyChoices($membership) : [],
                 'advent_ships' => $reservations ? $this->catalog->all('ships') : [],
                 'advent_resources' => \App\Service\Advent\AdventGifts::RESOURCES,
                 'pending_items' => $pending, 'timed_pending' => $timedPending, 'pending_page' => $number, 'pending_pages' => $pages];
@@ -84,7 +84,7 @@ final class InventoryPageView
                 'advent_ships' => $adventBoxes ? $this->catalog->all('ships') : [],
                 'advent_resources' => \App\Service\Advent\AdventGifts::RESOURCES,
                 'resource_boxes' => array_values($groups), 'box_resources' => $this->catalog->rules()['resources'],
-                'available_colonies' => $this->repo->planets($membership->universe, $membership),
+                'available_colonies' => $this->repo->colonyChoices($membership),
             ];
         }
         $data['active_timed_boost'] = $this->timedEffects->activeBonus($membership);

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
-use App\Entity\{Fleet, FleetShip, MarketAccount, MarketOffer, PlayerUniverse, MarketTrade, Planet, PlanetResource, Player, PlayerBoost, Universe};
+use App\Entity\{EditorialRevision, Fleet, FleetShip, MarketAccount, MarketOffer, MarketPlayerSale, PlayerUniverse, MarketTrade, Planet, PlanetResource, Player, PlayerBoost, Universe};
 use App\Message\MarketConvoyDue;
 use App\MessageHandler\MarketConvoyDueHandler;
 use App\Repository\ResourceMarketRepository;
@@ -59,6 +59,44 @@ final class ResourceMarketTest extends WebTestCase
         self::getContainer()->get(UniverseImporter::class)->import();
     }
 
+    public function testClosedMarketShowsOnlyItsPublishedBannersAndAdminCanPreviewTheDraft(): void
+    {
+        [$admin] = $this->fixture('BannerAdmin', true);
+        $world = $admin->currentPlayerUniverse->universe;
+        $other = $this->em->getRepository(Universe::class)->findOneBy(['slug' => 'turbo-1']);
+        $this->client->loginUser($admin);
+        $now = $this->clock->now();
+        foreach ([
+            [$world, 'station', 'Station publiée', $now],
+            [$other, 'exchange', 'Autre univers', $now],
+            [$world, 'exchange', 'Prochaine ouverture', $now->modify('+1 hour')],
+        ] as [$universe, $code, $label, $publication]) {
+            $revision = new EditorialRevision();
+            $revision->kind = 'page';
+            $revision->universe = $universe;
+            $revision->code = $code;
+            $revision->content = ['label' => $label, 'desktop' => 50, 'mobile' => 50];
+            $revision->createdAt = $now;
+            $revision->publishAt = $publication;
+            $this->em->persist($revision);
+        }
+        $draft = clone $revision;
+        $draft->content['label'] = 'Aperçu privé';
+        $draft->publishAt = null;
+        $this->em->persist($draft);
+        $this->em->flush();
+
+        $this->client->request('GET', '/bourse');
+        self::assertSelectorTextSame('.market-hero h1', 'Station publiée');
+        $this->client->request('GET', '/bourse/joueurs');
+        self::assertSelectorTextSame('.market-hero h1', 'Marché des joueurs');
+        $this->client->request('GET', '/admin/contenus?version='.$draft->id);
+        self::assertSelectorTextSame('.market-hero h3', 'Aperçu privé');
+        $this->clock->sleep(3600);
+        $this->client->request('GET', '/bourse/joueurs');
+        self::assertSelectorTextSame('.market-hero h1', 'Prochaine ouverture');
+    }
+
     public function testAdminOpeningAndPlayerRoundTripThroughOutboxAndHandler(): void
     {
         [$admin, $home, $transport] = $this->fixture('MarketAdmin', true);
@@ -85,6 +123,7 @@ final class ResourceMarketTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/bourse?planet='.$home->id);
         self::assertResponseIsSuccessful();
+        self::assertCount(4, $crawler->filter('.market-trend:not([data-direction])'));
         $quote = $crawler->selectButton('Calculer le devis')->form([
             'quantity' => '2000', 'ships[transport][basic]' => 1, 'ships[transport][intermediate]' => 1,
         ]);
@@ -181,6 +220,12 @@ final class ResourceMarketTest extends WebTestCase
         self::assertEqualsWithDelta($beforeDelivery + $closed->receiveQuantity, $this->stock($home->id, 'nano'), .0001);
         self::assertSame(2, $this->em->find(FleetShip::class, $transport->id)->quantity);
         self::assertSame(1, $this->em->find(FleetShip::class, $advanced->id)->quantity);
+
+        $this->clock->sleep(23 * 3600);
+        $this->client->request('GET', '/bourse');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.market-trend[data-direction="-1"]', 'Baisse de 2,0 %');
+        self::assertSelectorTextSame('.market-series[data-resource="nano"] tbody tr:nth-child(2) td', '4,0000');
     }
 
     public function testTradeCanIncreaseStationStockPastTheMaximumMerchantTarget(): void
@@ -662,6 +707,10 @@ final class ResourceMarketTest extends WebTestCase
         $buyerAccount = $this->em->find(MarketAccount::class, $buyer->currentPlayerUniverse->id);
         self::assertSame(1300 + 10500, $sellerAccount->cents);
         self::assertSame(39500, $buyerAccount->cents);
+        $sales = $this->em->getRepository(MarketPlayerSale::class)->findAll();
+        self::assertCount(1, $sales);
+        self::assertSame(30, $sales[0]->quantity);
+        self::assertSame(350, $sales[0]->unitCents);
         self::assertSame(30, $buyerAccount->goods['metal']);
         $this->client->loginUser($seller);
         $page = $this->client->request('GET', '/bourse/joueurs?resource=metal');
@@ -677,6 +726,61 @@ final class ResourceMarketTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.ranking-table--players tbody tr:first-child', 'MarketListingBuyer');
         self::assertSelectorTextContains('[data-category="credits"]', '395,00');
+    }
+
+    public function testHistoryUsesPastTargetsSettledVolumesAndOnlySalesOfTheCurrentUniverse(): void
+    {
+        $this->clock->modify('2026-10-10 18:40 UTC');
+        [$admin] = $this->fixture('HistoryAdmin', true);
+        $world = $admin->currentPlayerUniverse->universe;
+        $other = $this->em->getRepository(Universe::class)->findOneBy(['slug' => 'turbo-1']);
+        $station = self::getContainer()->get(WeeklyMerchantDelivery::class);
+        $targets = $this->targets();
+        $station->configure($admin, $world, true, $targets);
+        $this->clock->modify('+23 days');
+        $station->configure($admin, $world, false, $targets);
+        $this->clock->modify('+2 days');
+        $station->configure($admin, $world, true, $targets);
+        $this->clock->modify('+5 days +1 second');
+        $station->configure($admin, $world, true, ['metal' => 100000, 'nano' => 25000] + $targets);
+        $this->clock->modify('+1 day -1 second');
+        $now = $this->clock->now();
+
+        // Un apport réellement appliqué change le stock et le cours d’hydrogène de la dernière tranche.
+        $market = self::getContainer()->get(ResourceMarketRepository::class)->find($world);
+        $market->stock['hydrogen'] += 5000;
+        $this->em->getConnection()->insert('market_merchant_delivery', [
+            'universe_id' => $world->id, 'occurrence' => '2026-11-06',
+            'applied_at' => $now->format('Y-m-d H:i:s'), 'quantities' => '{"hydrogen":5000}',
+        ]);
+        foreach ([
+            [$world, 'metal', 30, 350, 'now'], [$world, 'metal', 10, 150, '-24 hours +1 second'],
+            [$world, 'metal', 1, 700, '-24 hours'], [$world, 'metal', 1, 900, '-30 days'],
+            [$world, 'nano', 1, 800, 'now'], [$other, 'metal', 100, 900, 'now'],
+        ] as [$universe, $resource, $quantity, $unit, $date]) {
+            $this->em->persist(new MarketPlayerSale($universe, $resource, $quantity, $unit, $now->modify($date)));
+        }
+        $this->em->flush();
+        $this->client->loginUser($admin);
+        $page = $this->client->request('GET', '/bourse');
+        self::assertResponseIsSuccessful();
+        $trends = $page->filter('.market-trend');
+        self::assertStringContainsString('↗ Hausse de 25,0 %', $trends->eq(0)->text());
+        self::assertStringContainsString('↘ Baisse de 50,0 %', $trends->eq(1)->text());
+        self::assertStringContainsString('↘ Baisse de 5,0 %', $trends->eq(2)->text());
+        self::assertStringContainsString('= Stable 0,0 %', $trends->eq(3)->text());
+
+        $metal = $page->filter('.market-series[data-resource="metal"]');
+        $rows = $metal->filter('tbody tr');
+        self::assertCount(30, $rows);
+        self::assertSame('3,0000', $rows->eq(0)->filter('td')->eq(1)->text());
+        self::assertSame('7,0000', $rows->eq(1)->filter('td')->eq(1)->text());
+        self::assertSame('Aucune vente enregistrée', $rows->eq(2)->filter('td')->eq(1)->text());
+        self::assertSame('Indisponible', $rows->eq(8)->filter('td')->first()->text());
+        self::assertSame('2,0000', $rows->eq(29)->filter('td')->first()->text());
+        self::assertSame('Aucune vente enregistrée', $rows->eq(29)->filter('td')->eq(1)->text());
+        self::assertStringContainsString('19:40', $rows->first()->filter('time')->text());
+        self::assertStringContainsString('20:40', $rows->last()->filter('time')->text());
     }
 
     public function testInsufficientListingCreditsLeaveGoodsAndOrdersIntact(): void

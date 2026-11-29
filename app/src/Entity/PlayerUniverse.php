@@ -38,6 +38,20 @@ class PlayerUniverse
     #[ORM\Column(nullable: true)]
     public ?\DateTimeImmutable $overviewVisitedAt = null;
 
+    /**
+     * @param array<Planet> $planets Colonies déjà autorisées pour ce sélecteur.
+     * @return list<Planet>
+     */
+    public function orderedColonies(array $planets): array
+    {
+        $ranks = array_flip($this->player?->preferences['colonyOrder'][$this->id] ?? []);
+        usort($planets, static function (Planet $left, Planet $right) use ($ranks): int {
+            $rank = ($ranks[$left->acquisitionKey()] ?? PHP_INT_MAX) <=> ($ranks[$right->acquisitionKey()] ?? PHP_INT_MAX);
+            return $rank ?: ($left->acquiredAt <=> $right->acquiredAt) ?: ($left->id <=> $right->id);
+        });
+        return $planets;
+    }
+
     public function isForgotten(): bool { return $this->forgottenAt !== null; }
     public function isPlayerControlled(): bool { return $this->player !== null && !$this->isForgotten(); }
     public function getDisplayName(): string

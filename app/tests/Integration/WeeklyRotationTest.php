@@ -16,6 +16,8 @@ use Symfony\Component\Process\Process;
 
 final class WeeklyRotationTest extends KernelTestCase
 {
+    use \App\Tests\Support\WaitsForDatabaseLock;
+
     private EntityManagerInterface $em;
     private MockClock $clock;
     private Player $admin;
@@ -108,23 +110,7 @@ final class WeeklyRotationTest extends KernelTestCase
             // valider la création des occurrences avant de le laisser continuer.
             $db->fetchOne('SELECT id FROM universe WHERE id = ? FOR UPDATE', [$firstId]);
             $second->start();
-            $id = 0;
-            $deadline = microtime(true) + 12;
-            $waiting = false;
-            while ($second->isRunning() && microtime(true) < $deadline) {
-                if (!$id && preg_match('/connection=(\d+)/', $second->getOutput(), $matches)) {
-                    $id = (int) $matches[1];
-                }
-                foreach ($id ? $db->fetchAllAssociative('SHOW FULL PROCESSLIST') : [] as $row) {
-                    $sql = strtolower((string) ($row['Info'] ?? ''));
-                    if ((int) $row['Id'] === $id && str_contains($sql, 'universe') && str_contains($sql, 'for update')) {
-                        $waiting = true;
-                        break 2;
-                    }
-                }
-                usleep(10000);
-            }
-            self::assertTrue($waiting, 'Le deuxième tick doit attendre le verrou : '.$second->getErrorOutput());
+            $this->waitForLock($second, 'universe');
             self::getContainer()->get(BoostEventService::class)->tick();
             $db->commit();
 
@@ -137,6 +123,48 @@ final class WeeklyRotationTest extends KernelTestCase
                 $db->rollBack();
             }
             $second->stop(0.5);
+        }
+    }
+
+    public function testClosureIncludesAContributorCommittedWhileWaitingForTheFirstMember(): void
+    {
+        $late = $this->player('LateContributor')->currentPlayerUniverse;
+        $first = $this->admin->currentPlayerUniverse;
+        $this->clock->sleep(604800);
+        $events = self::getContainer()->get(BoostEventService::class);
+        $events->tick();
+        self::assertSame(1, $events->recordCombatDamage($first, 501, 1, 5000));
+        $event = $this->current();
+        $closing = new Process([
+            PHP_BINARY, dirname(__DIR__).'/Support/concurrent_weekly_rotation.php',
+            $event->endsAt->format(DATE_ATOM),
+        ], timeout: 25);
+        $db = $this->em->getConnection();
+        $db->beginTransaction();
+        try {
+            $db->fetchOne('SELECT id FROM player_universe WHERE id = ? FOR UPDATE', [$first->id]);
+            $closing->start();
+            $this->waitForLock($closing, 'player_universe');
+            // L’action du joueur doit encore pouvoir prendre son univers et enregistrer ses dégâts.
+            $db->fetchOne('SELECT id FROM universe WHERE id = ? FOR UPDATE NOWAIT', [$this->universe->id]);
+            self::assertSame(1, $events->recordCombatDamage($late, 502, 1, 5000));
+            $db->commit();
+            self::assertSame(0, $closing->wait(), $closing->getErrorOutput());
+        } finally {
+            if ($db->isTransactionActive()) {
+                $db->rollBack();
+            }
+            $closing->stop(0.5);
+        }
+
+        $this->clock->sleep(604800);
+        $events->tick();
+        $this->em->refresh($event);
+        self::assertSame('closed', $event->status);
+        foreach ([$first, $late] as $member) {
+            self::assertSame(1, $this->em->getRepository(PlayerBoost::class)->count([
+                'sourceKey' => 'event-'.$event->eventKey.'-player-'.$member->id,
+            ]));
         }
     }
 
