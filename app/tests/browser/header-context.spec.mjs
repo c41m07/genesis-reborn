@@ -251,3 +251,43 @@ test('Barre haute : aucun encart hors univers, événements conservés sans colo
     await page.locator('.event-drawer summary').click();
     await expect(page.locator('.event-drawer').getByText(eventName, { exact: true })).toBeVisible();
 });
+
+test('Décompte du tiroir : transitions puis arrêt des écritures après échéance', async ({ page }) => {
+    await register(page);
+    const name = createEvent(process.env.BROWSER_ROUTER);
+    await page.reload();
+    const card = page.locator('.event-drawer-item').filter({ has: page.getByText(name, { exact: true }) });
+    const status = card.locator('[data-event-countdown-target="status"]');
+    const time = card.locator('time');
+    const start = Date.parse(await card.getAttribute('data-event-countdown-start-value'));
+    const end = Date.parse(await card.getAttribute('data-event-countdown-end-value'));
+
+    await page.clock.install({ time: new Date(start - 60000) });
+    await page.clock.pauseAt(new Date(start - 1000));
+    await page.reload();
+    await expect(status).toHaveText('Commence dans');
+    await expect(time).toHaveText('1 s');
+    await page.clock.runFor(1000);
+    await expect(status).toHaveText('Se termine dans');
+    await page.clock.setSystemTime(new Date(end - 2000));
+    await page.clock.runFor(1000);
+    await expect(time).toHaveText('1 s');
+    await page.clock.runFor(1000);
+
+    async function mutationsAfterEnd() {
+        await expect(status).toHaveText('Événement terminé');
+        await expect(time).toBeEmpty();
+        const counter = await card.evaluateHandle(element => {
+            const result = { count: 0 };
+            const observer = new MutationObserver(records => { result.count += records.length; });
+            observer.observe(element.querySelector('.event-drawer-countdown'), { childList: true, subtree: true });
+            return result;
+        });
+        await page.clock.runFor(5000);
+        return counter.evaluate(result => result.count);
+    }
+    const afterTransition = await mutationsAfterEnd();
+    await page.reload();
+    const alreadyExpired = await mutationsAfterEnd();
+    expect({ afterTransition, alreadyExpired }).toEqual({ afterTransition: 0, alreadyExpired: 0 });
+});
