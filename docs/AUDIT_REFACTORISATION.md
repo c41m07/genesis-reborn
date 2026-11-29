@@ -341,3 +341,11 @@ Recette locale du 29 novembre 2026, depuis `make verify-install` sur deux instal
 - Dans la copie réservée au test négatif, une instruction SQL efface uniquement le lien vers la participation active après le redémarrage, juste avant la seconde lecture. La commande échoue avec le diagnostic de perte, avant le seed et le message de succès.
 
 Ce contrôle porte sur le compte témoin et sa participation active. Le temps d’installation est non mesuré. CI non lancée.
+
+## Revue ponytail — lot 3 sur 4, décompte des événements
+
+Sur la base `8e50f351`, le [contrôleur du décompte](../app/assets/controllers/event_countdown_controller.js) réécrivait « Événement terminé » chaque seconde jusqu’à la déconnexion du [tiroir](../app/templates/ui/event_drawer.html.twig). La révision `666ec6a3` arrête le minuteur dès que le décompte atteint son état final, y compris lors du premier affichage. Une date illisible conserve le texte initial et annule le minuteur.
+
+Le [test de régression Playwright](../app/tests/browser/header-context.spec.mjs) passe par l’inscription, la sélection d’univers et la page de colonie. Il utilise une annonce synthétique, l’horloge de Chromium et un observateur des mutations du décompte. Il vérifie les libellés avant le début, pendant l’événement et à l’échéance, puis répète la mesure après rechargement à échéance dépassée. Chaque version utilise un bundle compilé avec `make assets` et une base jetable. Un contrôle JavaScript séparé exerce aussi la date invalide, la reconnexion avec des dates valides et la déconnexion.
+
+Sur cinq secondes d’horloge navigateur, le nombre de mutations observées passe de **5 à 0** après la transition et de **5 à 0** au chargement d’un événement déjà terminé. Le temps CPU et le rendu global de la page restent non mesurés. Les quatre scénarios Playwright ciblés passent, dont le tiroir au clavier en thèmes clair et sombre à 320, 390, 768 et 1 440 px. CI non lancée.
