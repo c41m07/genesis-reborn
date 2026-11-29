@@ -1,17 +1,24 @@
-<section class="panel" aria-labelledby="hall-warehouse-title">
+<section class="panel guild-hall-warehouse" aria-labelledby="hall-warehouse-title">
     <h2 id="hall-warehouse-title">Entrepôt de guilde</h2>
     <p>Niveau {{ warehouse.level }}. Ce stock est distinct des dons utilisés pour installer le Hall.</p>
     {% if not warehouse.enabled %}
         <p>Les opérations du Hall ne sont pas encore ouvertes.</p>
     {% else %}
-        <dl class="hall-resource-fields">
+        <dl class="hall-resource-fields guild-hall-stocks">
             {% for entry in warehouse.materials %}
                 <div>
                     <dt>{{ entry.label }}</dt>
-                    <dd>{{ entry.held|number_format(0, ',', ' ') }} / {{ entry.capacity|number_format(0, ',', ' ') }}</dd>
+                    <dd><strong>{{ entry.held|number_format(0, ',', ' ') }}</strong><span> / {{ entry.capacity|number_format(0, ',', ' ') }}</span>
+                        {% if entry.capacity > 0 %}
+                            <meter min="0" max="{{ entry.capacity }}" value="{{ min(entry.held, entry.capacity) }}" aria-label="Stock de {{ entry.label }}"></meter>
+                        {% endif %}
+                    </dd>
                 </div>
             {% endfor %}
         </dl>
+        {% if convoy|default(null) %}
+            <a class="primary guild-hall-deposit" href="#hall-convoy-title">Préparer un dépôt</a>
+        {% endif %}
         {% if warehouse.finishes_at %}
             <p>Niveau {{ warehouse.level + 1 }} en construction.</p>
         {% elseif warehouse.quote %}

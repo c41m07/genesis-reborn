@@ -4,32 +4,72 @@
 {% import 'ui/macros.html.twig' as ui %}
 {% set installed = hall and hall.solarSystem %}
 <div class="page-refinement guild-project-space project-redesign social-board social-board--guild-hall" data-page-sections="disabled">
-    <div class="page-heading"><div><h1>Hall de guilde</h1><p>Une construction collective pour {{ guild.name }} dans cet univers.</p></div></div>
+    <div class="page-heading"><div>
+        <p class="eyebrow guild-design-eyebrow">Guildes / {{ guild.name }}</p>
+        <h1>Hall de guilde</h1>
+        <p>{{ installed ? 'Installations et opérations de votre station orbitale.' : 'Une construction collective pour ' ~ guild.name ~ ' dans cet univers.' }}</p>
+    </div></div>
     {% include 'ui/guild_navigation.html.twig' with {compactNavigation:true} %}
-    <div class="guild-project-detail{% if (maximum > 0 and colonies) or may_place %} project-active-layout{% endif %}">
-        {# L’action passe avant le bilan sur mobile et dans l’ordre du clavier. #}
+    {% if installed %}
+        {% set system = hall.solarSystem %}
+        <div class="guild-hall-dashboard">
+            <div class="guild-hall-dashboard-main">
+                <section class="panel guild-hall-station" aria-labelledby="hall-station-title">
+                    <img src="{{ asset('images/map/hall-guilde.png') }}" alt="" width="174" height="174">
+                    <div>
+                        <p class="eyebrow guild-design-eyebrow">Station de guilde / {{ system.galaxy.coordinateCode() }}:{{ system.number() }} / Position 0</p>
+                        <h2 id="hall-station-title">Station de {{ guild.name }}</h2>
+                        <p>{{ system.name }} · Les dons d’installation sont clos.</p>
+                        <div class="guild-hall-actions">
+                            <strong class="guild-design-state">Hall installé</strong>
+                            <a class="secondary guild-hall-site-link" href="{{ path('app_map_v2', {galaxy:system.galaxy.id, system:system.id}) }}">{{ ui.icon('galaxy') }} Voir le système dans Galaxie</a>
+                        </div>
+                    </div>
+                </section>
+                <section class="panel guild-hall-operations" aria-labelledby="hall-operations-title">
+                    <h2 id="hall-operations-title">Opérations du Hall</h2>
+                    {% if next_material_delivery %}
+                        {% set flight = next_material_delivery %}
+                        <div class="guild-hall-actions"><strong class="guild-design-state">En route</strong><strong>Votre convoi de ressources</strong></div>
+                        <p>{{ flight.homePlanet.name }} → {{ guild.name }}</p>
+                        {{ ui.progress(flight.departureAt, flight.arrivalAt, 'Arrivée du convoi au Hall') }}
+                    {% else %}
+                        <p>Aucun de vos convois de matériaux n’est en route vers le Hall.</p>
+                    {% endif %}
+                    <a class="guild-design-inline" href="{{ path('app_fleets') }}">Voir vos flottes en vol {{ ui.icon('arrow') }}</a>
+                </section>
+                {% if warehouse is not null %}
+                    {% include 'player/_guild_hall_warehouse.html.twig' with {hall:hall, guild:guild, warehouse:warehouse, may_build:may_build_at_hall, convoy:convoy} only %}
+                {% endif %}
+            </div>
+            <div class="guild-hall-dashboard-side">
+                {% include 'player/_guild_hall_directory.html.twig' %}
+                <section class="panel" aria-labelledby="hall-installation-summary">
+                    <h2 id="hall-installation-summary">Installation terminée</h2>
+                    <p><strong>{{ required_donors }} donateurs qualifiés requis lors de l’installation</strong></p>
+                    <p>Les dons de construction sont clos. Le Hall ne remplace aucune planète et ne donne pas de bonus à lui seul.</p>
+                </section>
+            </div>
+        </div>
+    {% endif %}
+    <div class="guild-project-detail guild-hall-content{% if not installed and ((maximum > 0 and colonies) or may_place) %} project-active-layout{% endif %}">
         {% if may_place %}
             {% include 'player/_guild_hall_placement.html.twig' %}
         {% endif %}
-        <section class="panel{% if installed %} guild-hall-installed{% endif %}" aria-labelledby="hall-progress-title">
-            <h2 id="hall-progress-title">{% if installed %}{{ ui.icon('buildings') }} Hall installé{% else %}Progression de la construction{% endif %}</h2>
-            {% if installed %}
-                {% set system = hall.solarSystem %}
-                <p>Installé dans le système {{ system.galaxy.coordinateCode() }}:{{ system.number() }} · {{ system.name }}.</p>
-            {% endif %}
+        {% if not installed %}
+        <section class="panel guild-hall-funding" aria-labelledby="hall-progress-title">
+            <p class="eyebrow guild-design-eyebrow">Construction collective</p>
+            <div class="guild-hall-funding-title">
+                <h2 id="hall-progress-title">Progression de la construction</h2>
+                <span class="guild-design-state">{{ remaining > 0 ? 'En financement' : 'Financement terminé' }}</span>
+            </div>
             <p class="hall-progress-value">{{ (required - remaining)|number_format(0, ',', ' ') }} / {{ required|number_format(0, ',', ' ') }} unités de force</p>
             <progress aria-labelledby="hall-progress-title" max="{{ required }}" value="{{ required - remaining }}">{{ (required - remaining)|number_format(0, ',', ' ') }} sur {{ required|number_format(0, ',', ' ') }}</progress>
             <h3 id="hall-donors-title">Donateurs qualifiés</h3>
             <p>{{ qualified_donors }} / {{ required_donors }} personnes ont donné au moins {{ minimum_donor_strength|number_format(0, ',', ' ') }} points chacun en étant membres de la guilde.</p>
             <progress aria-labelledby="hall-donors-title" max="{{ required_donors }}" value="{{ qualified_donors }}">{{ qualified_donors }} sur {{ required_donors }}</progress>
             <p>Votre contribution : {{ personal|number_format(0, ',', ' ') }} points. {% if personal_remaining %}Il vous manque {{ personal_remaining|number_format(0, ',', ' ') }} points pour compter parmi les donateurs qualifiés.{% else %}Votre minimum personnel est atteint.{% endif %}</p>
-            {% if installed %}
-                <a class="primary guild-hall-site-link" href="{{ path('app_map_v2', {galaxy:system.galaxy.id, system:system.id}) }}">{{ ui.icon('galaxy') }} Voir le système dans Galaxie</a>
-                <aside class="guild-hall-closed">
-                    <h3>Dons d’installation clos</h3>
-                    <p>Le Hall est installé : il n’est plus possible de contribuer ou de choisir un autre emplacement.</p>
-                </aside>
-            {% elseif remaining == 0 %}
+            {% if remaining == 0 %}
                 <p>Le Hall est entièrement financé. Seul le commandant peut choisir et confirmer son emplacement.</p>
                 {% if current_roster < required_donors %}<p>Il faut {{ required_donors }} membres actuels dans la guilde pour installer le Hall ({{ current_roster }} actuellement). Les dons déjà validés restent acquis.</p>{% endif %}
             {% else %}
@@ -41,11 +81,9 @@
             {% endif %}
             <p class="muted">Le Hall revendique le système. Il ne remplace aucune planète et ne donne ni bonus ni nouveau pouvoir.</p>
         </section>
-        {% if installed and warehouse is not null %}
-            {% include 'player/_guild_hall_warehouse.html.twig' with {hall:hall, guild:guild, warehouse:warehouse, may_build:may_build_at_hall} only %}
-            {% if convoy is not null %}
-                {% include 'player/_guild_hall_convoy.html.twig' with {hall:hall, guild:guild, convoy:convoy} only %}
-            {% endif %}
+        {% endif %}
+        {% if convoy is not null %}
+            {% include 'player/_guild_hall_convoy.html.twig' with {hall:hall, guild:guild, convoy:convoy} only %}
         {% endif %}
         {% if warehouse.structures|default([]) is not empty %}
             {% include 'player/_guild_hall_structures.html.twig' with {hall: hall, guild: guild, structures: warehouse.structures, may_build: may_build_at_hall} only %}
@@ -95,7 +133,7 @@
             {% if maximum == 0 %}
                 <p class="panel">La force restante est réservée aux autres donateurs. Vous ne serez pas débité.</p>
             {% elseif colonies %}
-                <section class="panel project-donation-panel" aria-labelledby="hall-donation-title">
+                <section class="panel project-donation-panel guild-hall-funding-form" aria-labelledby="hall-donation-title">
                     <h2 id="hall-donation-title">Contribuer à la construction</h2>
                     <p>Les dons sont prélevés sur la colonie choisie.</p>
                     <form method="post" action="{{ path('app_guild_hall_contribute') }}">

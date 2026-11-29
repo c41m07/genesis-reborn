@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\{Guild, GuildAtelierManufacturingOrder, GuildMember, GuildHallBuilding, PlayerUniverse};
-use App\Repository\{GameRepository, GuildHallRepository};
+use App\Repository\{GameRepository, GuildHallConvoyRepository, GuildHallRepository};
 use App\Service\Catalog\GameCatalog;
 use App\Service\Guild\{GuildAtelierDeliveryDeparture, GuildAtelierDeliveryPlanning, GuildAtelierDeliveryView, GuildAtelierManufacturing, GuildDockService, GuildDockView, GuildHallBuildingOrders, GuildHallConvoyDeparture, GuildHallConvoyView, GuildHallFunding, GuildHallService, GuildHallWarehouseView, GuildJumpConstruction, GuildJumpView, GuildRelayTraffic};
 use App\Service\Player\{DiplomacyAccessPolicy, RelationResolver, VacationCalendar};
@@ -44,6 +44,7 @@ final class GuildHallController extends AbstractController
         GuildJumpView $jumps,
         GuildRelayTraffic $relay,
         GameCatalog $catalog,
+        GuildHallConvoyRepository $convoyRepository,
     ): Response
     {
         [$actor, $guild, $target] = $this->contextForHall();
@@ -138,6 +139,7 @@ final class GuildHallController extends AbstractController
             'guild' => $guild,
             'warehouse' => $warehouseData,
             'convoy' => $convoyData,
+            'next_material_delivery' => $warehouseData ? $convoyRepository->nextMaterialDelivery($actor, $hall) : null,
             'atelier_delivery' => $deliveryData,
             'atelier_manufacturing' => $manufacturing,
             'dock' => $dockData,

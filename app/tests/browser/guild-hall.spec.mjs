@@ -53,7 +53,11 @@ test('Pilote Hall : don natif, confirmation du commandant et présentation depui
     const native = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 390, height: 844 }, storageState: await page.context().storageState() });
     try {
         const screen = await native.newPage();
-        await screen.goto('/guildes/hall');
+        await screen.goto('/guildes');
+        const hallShortcut = screen.getByRole('region', { name: 'Hall de guilde' });
+        await expect(hallShortcut.getByText('En financement')).toBeVisible();
+        await hallShortcut.getByRole('link', { name: /Ouvrir le Hall/ }).press('Enter');
+        await expect(screen).toHaveURL(/\/guildes\/hall$/);
         const resourceFields = screen.locator('.hall-resource-fields input');
         expect(await resourceFields.evaluateAll(inputs => inputs.map(input => input.id)))
             .toEqual(['hall-metal', 'hall-nano', 'hall-hydrogen', 'hall-antimatter']);
@@ -80,7 +84,7 @@ test('Pilote Hall : don natif, confirmation du commandant et présentation depui
                     await page.setViewportSize({ width, height });
                     await page.goto(proofUrl);
                     await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
-                    const target = page.getByRole('heading', { name: state === 'pret' ? 'Placer le Hall' : 'Hall installé', exact: true });
+                    const target = page.getByRole('heading', { name: state === 'pret' ? 'Placer le Hall' : 'Station de Guilde hall ' + key, exact: true });
                     await expect(target).toBeVisible();
                     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
                     if (width === 390) await target.scrollIntoViewIfNeeded();
@@ -166,7 +170,7 @@ test('Pilote Hall : don natif, confirmation du commandant et présentation depui
         await expect(screen.getByRole('button', { name: 'Donner ces ressources' })).toHaveCount(0);
         const placement = screen.getByRole('region', { name: 'Placer le Hall' });
         await expect(screen.locator('.guild-project-detail > section').first()).toHaveAttribute('aria-labelledby', 'hall-placement-title');
-        await expect(screen.getByRole('heading', { name: 'Hall installé', exact: true })).toHaveCount(0);
+        await expect(screen.locator('#hall-station-title')).toHaveCount(0);
         await expect(placement.getByLabel('Je confirme l’emplacement de mon Hall.')).toHaveAttribute('required', '');
         await capturePlacement('pret');
         await screen.getByLabel('Système à revendiquer').selectOption(String(system));
@@ -185,13 +189,27 @@ test('Pilote Hall : don natif, confirmation du commandant et présentation depui
         await screen.getByLabel('Système à revendiquer').selectOption(String(system));
         await screen.getByLabel('Je confirme l’emplacement de mon Hall.').check();
         await screen.getByRole('button', { name: 'Installer le Hall' }).click();
-        await expect(screen.getByText(/Installé dans le système/)).toBeVisible();
-        const installed = screen.getByRole('region', { name: 'Hall installé' });
-        await expect(installed.getByRole('heading', { name: 'Dons d’installation clos', exact: true })).toBeVisible();
+        const installed = screen.getByRole('region', { name: 'Station de Guilde hall ' + key });
+        await expect(installed.getByText('Hall installé', { exact: true })).toBeVisible();
+        await expect(installed.getByText(/Position 0/)).toBeVisible();
+        await expect(screen.getByRole('region', { name: 'Installation terminée' })).toContainText('Les dons de construction sont clos.');
+        await expect(screen.getByRole('region', { name: 'Opérations du Hall' })).toContainText('Aucun de vos convois');
+        const directory = screen.getByRole('region', { name: 'Installations du Hall' });
+        await expect(directory).toBeVisible();
+        const atelier = directory.getByRole('link', { name: 'Consulter : Atelier d’assemblage' });
+        await atelier.press('Enter');
+        await expect(screen).toHaveURL(/#hall-structure-atelier$/);
+        await expect(screen.locator('#hall-structure-atelier')).toBeVisible();
+        const deposit = screen.getByRole('link', { name: 'Préparer un dépôt' });
+        await deposit.press('Enter');
+        await expect(screen).toHaveURL(/#hall-convoy-title$/);
         await expect(screen.getByRole('region', { name: 'Placer le Hall' })).toHaveCount(0);
         await expect(screen.getByRole('button', { name: 'Installer le Hall' })).toHaveCount(0);
         await expect(screen.getByRole('button', { name: 'Donner ces ressources' })).toHaveCount(0);
         await capturePlacement('installe');
+        await screen.goto('/guildes');
+        await expect(hallShortcut.getByText(/Installé · .* · Position 0/)).toBeVisible();
+        await hallShortcut.getByRole('link', { name: /Ouvrir le Hall/ }).click();
         await installed.getByRole('link', { name: 'Voir le système dans Galaxie' }).press('Enter');
         await expect(screen).toHaveURL(/\/carte-v2\?/);
         await screen.goto('/carte?galaxy=' + galaxy + '&system=' + system);

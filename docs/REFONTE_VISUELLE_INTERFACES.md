@@ -4965,3 +4965,25 @@ tactile, le clavier, la conservation du cadre mesuré sur la mini-carte, les
 commandes +/− à 390 et 320 px, la légende, l’aller-retour Carte/Liste avec et
 sans JavaScript et le zoom/pincement de la planète. Les quatre largeurs 1440,
 768, 390 et 320 px ont été parcourues. CI GitHub et déploiement non exécutés.
+
+### Guilde : Vue générale A, Hall B et financement
+
+Références validées par Kévin le 29 novembre 2026 : `01 · Vue générale A`, `04 · Hall B` et
+`05 · Hall en financement` du document FigCraft **Genesis Reborn · Guilde et Hall**.
+Complexité : 3/5 (trois états, navigation existante et lecture limitée d’un convoi).
+
+- **Vue générale :** identité, canal et derniers échanges à gauche ; diplomatie,
+  projets et présentation à droite. Le raccourci du Hall apparaît seulement si le
+  Hall est disponible dans l’univers, pour la guilde actuelle. Le nom de la page,
+  les commandes de recrutement et l’aperçu sans marquage de lecture restent en place.
+- **Hall installé :** station, opérations et entrepôt à gauche ; installations et
+  rappel de l’installation à droite. Le panneau d’opérations ne montre que le
+  prochain convoi de matériaux à l’aller du joueur vers son Hall. Les flottes
+  des autres membres n’y sont pas exposées. L’entrepôt affiche ses plafonds par
+  matériau, pas la capacité fictive partagée de la maquette.
+- **Financement :** progression et quorum séparés du formulaire de contribution.
+  Les limites, le mode vacances, les prérequis et le placement restent dans leurs
+  parcours existants. Les raccourcis du Hall ne lancent ni achat ni convoi ; ils
+  renvoient aux formulaires, sections et confirmations actuels.
+- **Mobile :** les colonnes s’empilent dans l’ordre de lecture, sans changer le
+  parcours natif. Aucun changement d’URL, permission ou règle du jeu.

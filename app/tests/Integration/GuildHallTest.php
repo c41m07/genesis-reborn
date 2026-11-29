@@ -101,6 +101,10 @@ final class GuildHallTest extends KernelTestCase
         self::assertSame(0, $fuelExpenses->count(['fleetId' => $id]));
         self::assertSame($outboundToken, $convoy->fleet->dispatchToken);
         self::assertSame(0, $convoy->fleet->navigation['target'][4]);
+        $convoys = $container->get(GuildHallConvoyRepository::class);
+        self::assertSame($id, $convoys->nextMaterialDelivery($owner, $hall)?->id);
+        [$other] = $this->guild('ConvoyObserver', 'CVO2');
+        self::assertNull($convoys->nextMaterialDelivery($other, $hall));
 
         $relay = $container->get(OutboxRelay::class);
         $messages = $container->get('messenger.transport.async');
@@ -122,6 +126,7 @@ final class GuildHallTest extends KernelTestCase
         $this->em->clear();
         $fleet = $this->em->find(Fleet::class, $id);
         self::assertSame('returning', $fleet->status);
+        self::assertNull($convoys->nextMaterialDelivery($fleet->playerUniverse, $this->em->find(GuildHall::class, $hallId)));
         self::assertSame(['metal' => 15], array_filter($this->em->find(GuildHallStock::class, $hallId)->materials));
         self::assertEqualsWithDelta(25.0, $fleet->cargo['metal'], 0.001);
         self::assertNotSame($outboundToken, $fleet->dispatchToken);

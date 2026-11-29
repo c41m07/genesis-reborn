@@ -16,7 +16,7 @@ final readonly class GuildHallWarehouseView
         GuildHallBuilding::COMMAND => 'Centre de commandement',
     ];
 
-    private const MATERIALS = ['metal' => 'Métal', 'nano' => 'Nano', 'antimatter' => 'Antimatière', 'hydrogen' => 'Hydrogène'];
+    private const MATERIALS = ['metal' => 'Métal', 'nano' => 'Nano', 'hydrogen' => 'Hydrogène', 'antimatter' => 'Antimatière'];
 
     public function __construct(private GameRepository $repository, private GuildHallScheduleProvider $schedules)
     {

@@ -109,6 +109,9 @@ test('Proposition B : pages de guilde, cartes, menus mobiles et aperçu sans lec
               const status = await page.locator('.guild-overview-diplomacy').boundingBox();
               expect(status.x).toBeGreaterThan(latest.x + latest.width);
               expect(Math.abs(status.y - latest.y)).toBeLessThan(4);
+              const identity = await page.locator('.guild-overview-identity').boundingBox();
+              const channel = await page.getByRole('link', { name: /Ouvrir le canal de guilde/ }).boundingBox();
+              expect(channel.x).toBeGreaterThanOrEqual(identity.x + identity.width);
             }
             const order = await page.locator('.guild-overview-conversation, .guild-overview-details').evaluateAll(elements => elements.map(element => element.className));
             expect(order[0]).toContain('guild-overview-conversation');

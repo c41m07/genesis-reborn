@@ -1,0 +1,36 @@
+{% import 'ui/macros.html.twig' as ui %}
+{% set installations = {
+    atelier: {icon: 'shipyard', detail: 'Fabriquer, donner ou livrer des vaisseaux.', destination: atelier_manufacturing ? '#hall-atelier-manufacturing' : (convoy and warehouse.atelier_built|default(false) ? path('app_guild_hall', {convoy_purpose: 'donation'}) ~ '#hall-convoy-title' : null)},
+    dock: {icon: 'shipyard', detail: 'Moderniser les vaisseaux à quai.', destination: dock ? '#hall-dock' : null},
+    relay: {icon: 'galaxy', detail: 'Suivre les arrivées et départs du système.', destination: relay ? '#hall-relay' : null},
+    command: {icon: 'fleet', detail: 'Coordonner les plans et les flottes engagées.', destination: warehouse.command_built|default(false) ? path('app_guild_hall_command') : null}
+} %}
+<section class="panel guild-hall-directory" aria-labelledby="hall-directory-title">
+    <h2 id="hall-directory-title">Installations du Hall</h2>
+    <p>Retrouvez les fonctions et l’état de chaque structure.</p>
+    <ul>
+        {% for structure in warehouse.structures|default([]) %}
+            {% set item = installations[structure.slug] %}
+            <li>
+                <div class="guild-design-symbol" aria-hidden="true">{{ ui.icon(item.icon) }}</div>
+                <div><h3>{{ structure.name }}</h3><p>{{ item.detail }}</p></div>
+                <div class="guild-hall-directory-action">
+                    <span class="guild-design-state">{{ structure.finishes_at ? 'En construction' : (structure.level ? 'Niveau ' ~ structure.level : 'Non construit') }}</span>
+                    <a class="guild-design-inline" href="{{ item.destination ?? '#hall-structure-' ~ structure.slug }}" aria-label="Consulter : {{ structure.name }}">Consulter {{ ui.icon('arrow') }}</a>
+                </div>
+            </li>
+        {% endfor %}
+        {% if jumps and (jumps.quote or jumps.points is not empty) %}
+            <li>
+                <div class="guild-design-symbol" aria-hidden="true">{{ ui.icon('galaxy') }}</div>
+                <div><h3>Jump Points</h3><p>Installer un point sur une colonie ou consulter ceux de la guilde.</p></div>
+                <div class="guild-hall-directory-action">
+                    <a class="guild-design-inline" href="#hall-jump-points" aria-label="Consulter : Jump Points">Consulter {{ ui.icon('arrow') }}</a>
+                </div>
+            </li>
+        {% endif %}
+    </ul>
+    {% if warehouse.structures|default([]) is empty and not (jumps and (jumps.quote or jumps.points is not empty)) %}
+        <p>Aucune installation n’est ouverte à la consultation pour le moment.</p>
+    {% endif %}
+</section>
