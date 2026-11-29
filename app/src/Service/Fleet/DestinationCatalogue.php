@@ -105,7 +105,7 @@ final class DestinationCatalogue
             return $result;
         }
         // Filtrer les mondes connus côté serveur avant toute suggestion ; le filtre du navigateur ne suffit pas.
-        $owned = $this->repo->planets($viewer->universe, $viewer);
+        $owned = $this->repo->colonyChoices($viewer);
         $others = $mission === 'station' ? [] : array_filter($this->repo->discoveredPlanets($viewer), static fn(Planet $p): bool => $p->owner?->id !== $viewer->id);
         foreach ([...$owned, ...array_values($others)] as $planet) {
             if (!isset($known[$planet->solarSystem->id])) {

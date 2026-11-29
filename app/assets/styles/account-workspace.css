@@ -475,3 +475,19 @@ body.authenticated .account-redesign.vacation-page .vacation-start-actions :is(.
         grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);
     }
 }
+
+.colony-order { scroll-margin-top: calc(var(--topbar-height, 0px) + var(--resource-stack-height, 0px) + 1rem); }
+.colony-order ol { list-style: none; padding: 0; margin: 0 0 1rem; counter-reset: colony-position; }
+.colony-order li { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; padding: .4rem 0; border-bottom: 1px solid var(--line); counter-increment: colony-position; }
+.colony-order li::before { content: counter(colony-position); color: var(--muted); font-variant-numeric: tabular-nums; }
+.colony-order-name { display: grid; flex: 1 1 5rem; min-width: 0; overflow-wrap: anywhere; }
+.colony-order-name small { color: var(--muted); }
+.colony-order-actions { display: flex; gap: .25rem; }
+.colony-order-actions button, .colony-order-handle { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; font-size: 1.15rem; }
+.colony-order-handle { cursor: grab; touch-action: none; user-select: none; }
+.colony-order li.is-dragged .colony-order-handle { cursor: grabbing; }
+.colony-order .insert-before { box-shadow: inset 0 2px var(--accent); }
+.colony-order .insert-after { box-shadow: inset 0 -2px var(--accent); }
+.colony-order label { margin: 0; }
+.colony-order input[type="number"] { width: 5rem; margin: 0; }
+.colony-order [hidden] { display: none; }

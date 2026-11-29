@@ -35,11 +35,13 @@ final readonly class PiratePilotDestinationSelection
     }
 
     /** @return list<array{ordinal:int,label:string}> */
-    public function labels(array $planets): array
+    public function labels(PlayerUniverse $member, array $planets): array
     {
         $labels = [];
-        foreach ($planets as $planet) {
-            $labels[] = ['ordinal' => count($labels) + 1, 'label' => $planet->name];
+        // Le choix signé conserve son numéro canonique, même si le joueur change son tri dans un autre onglet.
+        $ordinals = array_flip(array_keys($planets));
+        foreach ($member->orderedColonies($planets) as $planet) {
+            $labels[] = ['ordinal' => $ordinals[$planet->id] + 1, 'label' => $planet->name];
         }
 
         return $labels;

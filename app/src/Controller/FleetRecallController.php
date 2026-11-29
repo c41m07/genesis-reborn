@@ -32,7 +32,7 @@ final class FleetRecallController extends AbstractController
         if(!$lost || $returnId>0) try { $quote=$recalls->preview($member,$fleet,$returnId?:null); }
         catch(\DomainException $exception) { $error=$exception->getMessage(); }
         return $this->render('fleet/recall.html.twig',['fleet'=>$fleet,'membership'=>$member,'origin_lost'=>$lost,
-            'return_planets'=>$repo->planets($member->universe,$member),'return_id'=>$returnId,'quote'=>$quote,'error'=>$error,
+            'return_planets'=>$repo->colonyChoices($member),'return_id'=>$returnId,'quote'=>$quote,'error'=>$error,
             'resources'=>$catalog->rules()['resources'],'request_key'=>bin2hex(random_bytes(16))],
             new Response(status:$error?422:200));
     }

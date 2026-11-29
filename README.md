@@ -638,9 +638,7 @@ Détails privés des colonies et flottes : la page Planètes présente les vaiss
 disponibles par rang et les stocks calculés de chaque colonie ; le suivi des vols
 présente la composition et le fret de ses propres flottes. Ces panneaux s’ouvrent
 au survol et restent utilisables au clavier et au toucher. Leur lecture ne
-matérialise pas les stocks. La vue générale et le sélecteur latéral partagent
-l’ordre d’acquisition par le propriétaire actuel. Les anciennes dates inconnues
-restent nulles, avec un ordre historique signalé comme approximatif.
+matérialise pas les stocks. Dans **Profil → Paramètres → Ordre de mes colonies**, chaque joueur peut classer ses colonies pour l’univers actif, par glisser-déposer, avec Monter et Descendre ou par position sans JavaScript. Une fois enregistré, ce classement se retrouve sur ses appareils, dans Planètes et dans les sélecteurs de colonie. Une nouvelle acquisition rejoint la fin de la liste. Le classement initial suit l’ordre d’acquisition, avec une ancienneté signalée comme approximative pour les anciennes dates inconnues.
 Le journal commence à la première ouverture après mise à jour. Les événements
 des absences suivantes restent en attente jusqu’à ce que le journal soit visible
 dans l’onglet actif, ou que le joueur valide le formulaire sans JavaScript.

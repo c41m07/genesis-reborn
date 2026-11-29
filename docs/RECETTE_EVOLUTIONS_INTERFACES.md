@@ -17,7 +17,7 @@ opérations sensibles et le confort d’utilisation du compte habituel.
 ## Vue générale et colonies
 
 - [ ] La mention de mise à jour à minuit a disparu de la vue générale ; le classement continue son calcul quotidien.
-- [ ] L’ordre des colonies est identique dans la vue générale et le menu latéral. Les acquisitions nouvelles suivent leur date réelle ; les anciennes dates inconnues ne sont pas inventées.
+- [ ] Dans les préférences, déplacer une colonie puis enregistrer. Vérifier le même ordre dans Planètes, le menu latéral et les destinations autorisées de Flottes. La colonie active reste sélectionnée. Une acquisition ultérieure rejoint la fin de la liste.
 - [ ] Après une première ouverture servant de départ au suivi, quitter la vue générale, provoquer un événement puis revenir : seuls les événements de l’absence apparaissent. Vérifier la consultation explicite et la conservation des notifications historiques.
 - [ ] Survoler le nom d’une colonie puis un encadré de flotte : une bulle flottante montre ressources/vaisseaux ou composition/fret, sans agrandir la carte. Vérifier aussi focus clavier, toucher, fermeture et Échap.
 

@@ -2,10 +2,11 @@
 {# Seule la confirmation des réglages généraux suit leur formulaire. Les autres messages restent à leur emplacement habituel. #}
 {% set preferenceFlashes = app.flashes %}
 {% set settingsSuccess = 'Préférences enregistrées.' %}
+{% set colonyOrderSuccess = 'Ordre des colonies enregistré.' %}
 {% block flash_messages %}
     {% for type, messages in preferenceFlashes %}
         {% for message in messages %}
-            {% if type != 'success' or message != settingsSuccess %}
+            {% if type != 'colony_order_error' and (type != 'success' or message not in [settingsSuccess, colonyOrderSuccess]) %}
                 <div class="flash {{ type }}" role="{{ type == 'error' ? 'alert' : 'status' }}">{{ message }}</div>
             {% endif %}
         {% endfor %}
@@ -14,7 +15,7 @@
 {% block title %}Préférences · Genesis Reborn{% endblock %}
 {% block body %}
 <div class="page-refinement account-space preferences-page account-redesign player-account-board" data-page-sections="disabled">
-<div class="page-heading"><div><p class="account-board-eyebrow">Compte · réglages</p><h1>Préférences</h1><p>Ces réglages sont communs à votre compte, dans tous vos univers.</p></div></div>
+<div class="page-heading"><div><p class="account-board-eyebrow">Compte · réglages</p><h1>Préférences</h1><p>Vos réglages généraux s’appliquent à tous vos univers.</p></div></div>
 {% include 'ui/account_navigation.html.twig' %}
 <div class="account-board-grid">
 {{ form_start(form, {attr: {class: 'panel account-panel account-preferences-form account-board-settings'}}) }}
@@ -43,7 +44,13 @@
         <p class="flash success account-preferences-confirmation" role="status">{{ settingsSuccess }}</p>
     {% endif %}
 {{ form_end(form) }}
-<aside class="account-board-rail" aria-label="Guide et mode vacances">
+<aside class="account-board-rail" aria-label="Colonies, guide et mode vacances">
+{% if chrome.membership and (chrome.planets or preferenceFlashes.colony_order_error is defined) %}
+    {% include 'player/_colony_order.html.twig' with {
+        member: chrome.membership, colonies: chrome.planets, errors: preferenceFlashes.colony_order_error|default([]),
+        confirmation: colonyOrderSuccess in preferenceFlashes.success|default([]) ? colonyOrderSuccess : null
+    } only %}
+{% endif %}
 <form method="post" action="{{ path('app_first_steps_preference') }}" class="panel account-panel first-steps-preference-form account-board-card" data-turbo="false">
     <fieldset class="account-section">
         <legend>Guide Premiers pas</legend>

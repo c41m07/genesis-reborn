@@ -56,6 +56,6 @@ final class FleetCompositionController extends AbstractController
         try {$composition=$compositions->owned($owner,$id);} catch(\DomainException) {throw $this->createNotFoundException('Composition inaccessible.');}
         $planets=$repo->planets($owner->universe,$owner);$planet=$request->query->getInt('origin')?$repo->find(Planet::class,$request->query->getInt('origin')):($planets[0]??null);
         try {$plan=$planet?$compositions->plan($owner,$composition,$planet):null;} catch(\DomainException) {throw $this->createNotFoundException('Colonie inaccessible.');}
-        return $this->render('fleet/composition_load.html.twig',['composition'=>$composition,'plan'=>$plan,'planet'=>$planet,'planets'=>$planets,'catalog'=>$catalog->forUniverse($owner->universe)['catalog']['ships']]);
+        return $this->render('fleet/composition_load.html.twig',['composition'=>$composition,'plan'=>$plan,'planet'=>$planet,'planets'=>$owner->orderedColonies($planets),'catalog'=>$catalog->forUniverse($owner->universe)['catalog']['ships']]);
     }
 }

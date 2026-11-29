@@ -138,7 +138,7 @@ final class MarketController extends AbstractController
         }
         return $this->render('market/index.html.twig', $overview + [
             'account' => $players->account($member), 'operations' => $operations, 'draft' => $draft, 'member' => $member,
-            'colonies' => $colonies, 'planet' => $planet, 'trades' => $markets->trades($universe, $member->id),
+            'colonies' => $member->orderedColonies($colonies), 'planet' => $planet, 'trades' => $markets->trades($universe, $member->id),
             'quote' => $quote,
             'cargoShips' => $ships, 'cargoCatalog' => $ships ? ['transport' => $catalog->getForUniverse($universe, 'ships', 'transport')] : [],
             'fleetLimit' => $ships ? $catalog->forUniverse($universe)['limits']['max_fleet_size'] : 0, 'fee' => MarketPricing::FEE_PERCENT,

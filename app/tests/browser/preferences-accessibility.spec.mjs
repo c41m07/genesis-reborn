@@ -1,6 +1,7 @@
 import { test, expect } from './support/isolated-test.mjs';
+import { queryIsolatedSql, runIsolatedSql } from './support/game-fixtures.mjs';
 
-test('Préférences accessibles : mouvement réduit, alertes désactivées et fuseau persistant', async ({ page }, testInfo) => {
+test('Préférences accessibles : affichage, fuseau et ordre des colonies', async ({ page, browser }, testInfo) => {
   const id = crypto.randomUUID().slice(0, 8);
   const email = 'preferences-ui-' + id + '@example.test';
   const password = 'Browser-test-2026!';
@@ -51,4 +52,61 @@ test('Préférences accessibles : mouvement réduit, alertes désactivées et fu
   await page.getByRole('button', { name: 'Enregistrer les paramètres' }).click();
   await expect(page.locator('body')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('link[href*=wireframe-theme]')).toHaveCount(0);
+
+  await page.goto('/univers');
+  await page.locator('article.universe-card').filter({has: page.getByRole('heading', {name:/Omega/})}).getByRole('button').click();
+  await expect(page).toHaveURL(/planetes\/\d+$/);
+  const home = Number(new URL(page.url()).pathname.split('/').pop());
+  const project = process.env.BROWSER_ROUTER;
+  const [member, universe] = queryIsolatedSql(project, `SELECT owner_id, universe_id FROM planet JOIN player_universe ON player_universe.id=planet.owner_id WHERE planet.id=${home}`).split(/\s+/).map(Number);
+  const second = Number(queryIsolatedSql(project, `SELECT p.id FROM planet p JOIN solar_system s ON s.id=p.solar_system_id JOIN galaxy g ON g.id=s.galaxy_id WHERE g.universe_id=${universe} AND p.owner_id IS NULL AND p.npc_planet=0 ORDER BY p.id LIMIT 1`));
+  runIsolatedSql(project, `UPDATE planet SET owner_id=${member}, name='Colonie de réserve', acquired_at=UTC_TIMESTAMP() + INTERVAL 1 SECOND WHERE id=${second}`);
+  runIsolatedSql(project, `INSERT INTO resource_market (universe_id, enabled, stock, targets, pressure, last_occurrence) VALUES (${universe},1,'{}','{}','{}','') ON DUPLICATE KEY UPDATE enabled=1`);
+
+  await page.goto('/profil/preferences');
+  const order = page.getByRole('region', {name:'Ordre de mes colonies'});
+  const rows = order.locator('li');
+  const save = order.getByRole('button', {name:'Enregistrer l’ordre des colonies'});
+  const firstName = await rows.first().locator('strong').textContent();
+  await page.setViewportSize({width:1440,height:900});
+  await rows.last().locator('.colony-order-handle').dragTo(rows.first());
+  await expect(rows.first()).toContainText('Colonie de réserve');
+  await save.click();
+  await expect(order).toContainText('Ordre des colonies enregistré.');
+  await page.reload();
+  await expect(rows.first()).toContainText('Colonie de réserve');
+  const sidebar = page.locator('#sidebar-colony');
+  await expect(sidebar.locator('option').first()).toHaveAttribute('value', String(second));
+  await expect(sidebar).toHaveValue(String(home));
+  await page.goto('/bourse');
+  await expect(page.locator('#market-origin option').first()).toHaveAttribute('value', String(second));
+  await page.goto('/profil/preferences');
+  await page.getByLabel('Thème de l’interface').selectOption('light');
+  await page.getByRole('button', {name:'Enregistrer les paramètres'}).click();
+  await page.setViewportSize({width:320,height:840});
+  const up = order.getByRole('button', {name:'Monter ' + firstName,exact:true});
+  await up.focus();
+  await page.keyboard.press('Enter');
+  await expect(rows.first()).toContainText(firstName);
+  await expect(order.getByRole('button', {name:'Descendre ' + firstName,exact:true})).toBeFocused();
+  await save.click();
+  await expect(order).toContainText('Ordre des colonies enregistré.');
+  await expect(sidebar.locator('option').first()).toHaveAttribute('value', String(home));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  const plain = await browser.newContext({javaScriptEnabled:false, storageState:await page.context().storageState()});
+  try {
+    const native = await plain.newPage();
+    await native.goto('/profil/preferences');
+    const positions = native.locator('#ordre-colonies input[type="number"]');
+    await positions.first().fill('2');
+    await positions.last().fill('1');
+    await native.getByRole('button', {name:'Enregistrer l’ordre des colonies'}).click();
+    await expect(native.locator('#sidebar-colony option').first()).toHaveAttribute('value', String(second));
+    await page.reload();
+    await expect(rows.first()).toContainText('Colonie de réserve');
+    await expect(sidebar).toHaveValue(String(home));
+  } finally {
+    await plain.close();
+  }
 });

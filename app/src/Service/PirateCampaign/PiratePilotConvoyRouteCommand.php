@@ -35,7 +35,7 @@ final readonly class PiratePilotConvoyRouteCommand
             $intent = $this->intent($right, $mission, array_key_first($planets), $proof, $options);
 
             return ['action' => 'convoy_route', 'token' => $this->csrf->getToken('select:'.$intent)->getValue(),
-                'choices' => $this->destinations->labels($planets)];
+                'choices' => $this->destinations->labels($member, $planets)];
         });
     }
 

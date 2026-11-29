@@ -211,7 +211,7 @@ final class CombatSimulationController extends AbstractController
             'pirate_intel' => $pirateIntel,
             'sources' => $intel ? $simulation->provenance($owner, $forces, $intel, $intelCamp) : [],
             'report_options' => $repo->recentEspionageReportOptions($owner),
-            'planets' => $planets,
+            'planets' => $owner->orderedColonies($planets),
             'active_planet' => $activePlanet,
             'own_source' => $ownSource,
             'own_camp' => $ownCamp,

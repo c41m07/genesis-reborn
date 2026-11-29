@@ -127,7 +127,7 @@
                             <div><dt>Planète</dt><dd>{{ world.owner and world.owner.id==membership.id?'Colonie de votre empire':(world.npcPlanet?'Monde PNJ':'Planète colonisée') }}</dd></div>
                             <div><dt>Secteur</dt><dd>{{ world.solarSystem.galaxy.name }} · {{ world.solarSystem.name }}</dd></div>
                         </dl>
-                        <p class="muted">{% if world.acquiredAt %}Acquise le {{ world.acquiredAt|date('d/m/Y · H:i',preferences.timezone) }}{% else %}Ancienneté approximative · ordre historique{% endif %}</p>
+                        <p class="muted">{% if world.acquiredAt %}Acquise le {{ world.acquiredAt|date('d/m/Y · H:i',preferences.timezone) }}{% else %}Ancienneté approximative{% endif %}</p>
                         {% include 'ui/empire_details.html.twig' with {detail:planet_details[world.id],detail_label:detail_label,detail_id:detail_id} only %}
                         <details class="planet-rename">
                             <summary aria-label="Renommer cette planète : {{ world.name }}">Renommer cette planète</summary>

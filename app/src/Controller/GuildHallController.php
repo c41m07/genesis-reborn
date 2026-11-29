@@ -160,7 +160,7 @@ final class GuildHallController extends AbstractController
             'resource_fields' => $this->funding->fields($maximum),
             'may_act' => $mayAct,
             'may_place' => $mayPlace,
-            'colonies' => $maximum > 0 ? $game->planets($actor->universe, $actor) : [],
+            'colonies' => $maximum > 0 ? $game->colonyChoices($actor) : [],
             'search' => $query,
             'after' => $after,
             'sites' => array_slice($sites, 0, GuildHallRepository::SITE_PAGE_SIZE),
