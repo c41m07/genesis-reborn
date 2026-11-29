@@ -232,3 +232,26 @@ La sortie respecte le préavis radar des autres attaques et retire la protection
 après pertes des participants engagés, comme une attaque ordinaire. Le Centre
 ne permet pas le rappel individuel pendant le départ collectif ; les flottes
 encore à quai peuvent repartir par le parcours de retour habituel.
+
+### Activer les opérations sur une instance de recette
+
+La pose du Hall et ses opérations avancées ne partagent pas le même réglage.
+Sans `GUILD_HALL_OPERATIONS_JSON`, seule la fonction de pose existante est
+disponible. [Le barème de recette](RECETTE_HALL_OPERATIONS.json) fournit des
+coûts, durées et capacités artificiels pour une **copie de test**, pas des
+valeurs d’équilibrage et pas un réglage à reproduire en production.
+
+Dans le terminal WSL, depuis le dépôt, préparer la ligne destinée au
+fichier `.env.local` de l’instance de recette :
+
+```sh
+python3 -c 'import json; print("GUILD_HALL_OPERATIONS_JSON=" + json.dumps(json.load(open("docs/RECETTE_HALL_OPERATIONS.json")), separators=(",", ":")))'
+```
+
+Remplacer la ligne du même nom si elle existe ; ne pas écraser tout le fichier.
+Le Hall doit aussi être autorisé dans l’univers et installé avant d’utiliser
+la construction, les convois ou le Centre. Après mise à jour de l’environnement,
+recréer les services concernés sur **cette copie uniquement** pour que
+l’application, le worker et le relais lisent les mêmes réglages. Utiliser une
+base de recette avec le schéma à jour et vérifier qu’un premier dépôt peut
+financer l’entrepôt ; il n’y a pas de stock rétroactif après la pose.
