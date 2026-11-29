@@ -369,7 +369,8 @@ final class EmpireConversionTest extends KernelTestCase
     }
     private function conversion(bool $enabled=true): EmpireConversionService
     {
-        return new EmpireConversionService(self::getContainer()->get(GameManager::class),self::getContainer()->get(GameRepository::class),self::getContainer()->get(ActionGuard::class),$this->activity(),self::getContainer()->get(FleetService::class),self::getContainer()->get(QueueService::class),$this->clock,self::getContainer()->get(\App\Service\Combat\OccupationService::class),$enabled,self::getContainer()->get(\App\Service\Player\GuildProjectService::class),self::getContainer()->get(\App\Service\Player\EmpireReconstructionScheduler::class), self::getContainer()->get(\App\Repository\GuildHallRepository::class));
+        return new EmpireConversionService(self::getContainer()->get(GameManager::class),self::getContainer()->get(GameRepository::class),self::getContainer()->get(ActionGuard::class),$this->activity(),self::getContainer()->get(FleetService::class),self::getContainer()->get(QueueService::class),$this->clock,self::getContainer()->get(\App\Service\Combat\OccupationService::class),$enabled,self::getContainer()->get(\App\Service\Player\GuildProjectService::class),self::getContainer()->get(\App\Service\Player\EmpireReconstructionScheduler::class), self::getContainer()->get(\App\Repository\GuildHallRepository::class),
+            self::getContainer()->get(\App\Service\Guild\GuildCommandReturn::class));
     }
     private function membership(string $name): PlayerUniverse
     {
