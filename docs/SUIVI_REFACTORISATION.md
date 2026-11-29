@@ -23,7 +23,7 @@ Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `edc96597` (fusion du
 
 ## Prochaine action
 
-La [recette de relivraison](AUDIT_REFACTORISATION.md#relivraison-de-deux-arrivees-simultanees) clôt la vérification demandée par la #220. Un correctif qui change la récupération du worker ou ses transactions attend la décision du propriétaire. Si celui-ci l’autorise, vérifier le cas où seul le consommateur défaillant peut reprendre le message. La nouvelle tentative doit aboutir automatiquement, avec un participant et une dépense aller par flotte, un seul rapport et aucune entrée en échec.
+La [recette de relivraison](AUDIT_REFACTORISATION.md#relivraison-de-deux-arrivées-simultanées) clôt la vérification demandée par la #220. Un correctif qui change la récupération du worker ou ses transactions attend la décision du propriétaire. Si celui-ci l’autorise, vérifier le cas où seul le consommateur défaillant peut reprendre le message. La nouvelle tentative doit aboutir automatiquement, avec un participant et une dépense aller par flotte, un seul rapport et aucune entrée en échec.
 
 En attendant cette décision, le prochain lot disponible est un diagnostic sur instance jetable. Capturer la première opération SQL fautive avant que le rollback ne signale le savepoint manquant, puis confronter cette trace à l’hypothèse d’ordre de verrous de l’audit. Le compteur InnoDB n’a enregistré aucun deadlock dans la recette de la #224. Examiner séparément l’interaction avec l’attribution de boosts si elle requiert un autre scénario. Le franchissement d’une minute entre la vérification des arrivées et le calcul du rattrapage demeure une question distincte de règle de jeu.
 
