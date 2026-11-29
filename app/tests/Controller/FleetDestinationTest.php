@@ -288,6 +288,8 @@ final class FleetDestinationTest extends WebTestCase
             self::assertSelectorExists('nav[aria-label="Navigation des flottes"] a[href="'.$url.'"][aria-current="page"]');
             self::assertSelectorExists('.sidebar a[href="/flottes"].active');
             self::assertSelectorCount(1,'[data-live-region="'.$region.'"]');
+            self::assertSelectorCount($url === '/flottes/quai' ? 1 : 0, '[data-live-region="fleet-jump-instability"]');
+            self::assertSelectorNotExists('#fleet-jump-unstable-title');
             foreach (['active-flights','available-fleets','orbit-requests','fleet-holds'] as $other) {
                 if ($other!==$region) self::assertSelectorNotExists('[data-live-region="'.$other.'"]');
             }
@@ -297,6 +299,10 @@ final class FleetDestinationTest extends WebTestCase
             $expected=['colony-selector','resources','fleet-counts',$region];
             if ($url==='/flottes') $expected[]='mission-pagination';
             if ($url==='/flottes/preparer') $expected[]='mission-summary';
+            if ($url==='/flottes/quai') {
+                // Le marqueur vide permet au prochain rafraîchissement d’afficher l’instabilité.
+                $expected[]='fleet-jump-instability';
+            }
             self::assertSame($expected,array_keys($payload['regions']));
         }
     }
