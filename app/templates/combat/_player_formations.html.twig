@@ -7,7 +7,7 @@
         {% else %}
             <div><dt>Tirs</dt><dd>—</dd></div><div><dt>Touchés</dt><dd>—</dd></div><div><dt>Précision</dt><dd>—</dd></div>
         {% endif %}
-        <div><dt>Pertes</dt><dd>{{ values.lost|quantity(0) }}</dd></div>
+        <div><dt>Pertes</dt><dd class="{{ values.lost ? 'report-loss' : 'muted' }}">{{ values.lost ? '−' : '' }}{{ values.lost|quantity(0) }}</dd></div>
         <div><dt>Survivants</dt><dd>{{ values.remaining|quantity(0) }}</dd></div>
     </dl>
 {% endmacro %}
