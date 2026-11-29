@@ -60,6 +60,6 @@ final class AdminGuildProjectController extends AbstractController
                 } else throw new \DomainException('Action inconnue.');
             } catch(\DomainException $error) { $this->addFlash('error',$error->getMessage()); }
         }
-        return $this->render('admin/guild_projects.html.twig',['draft'=>$draft,'editing'=>$definition,'focusStage'=>$focusStage,'universes'=>$repo->all(Universe::class),'resources'=>$catalog->rules()['resources'],'projectRules'=>$rules]);
+        return $this->render('admin/guild_projects.html.twig',['draft'=>$draft,'editing'=>$definition,'focusStage'=>$focusStage,'universes'=>$repo->all(Universe::class),'resources'=>$catalog->rules()['resources']]);
     }
 }
