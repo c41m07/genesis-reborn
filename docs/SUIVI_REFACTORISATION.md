@@ -36,7 +36,9 @@ L’audit initial et sa décision de gameplay sont clos. Pour la nouvelle série
 | 1. Attribution des rangs | Terminé, branche `refactor/attribution-rangs-classement`, code `5eb10b30`, base `eb9a8794` | [Mesures et recette](AUDIT_REFACTORISATION.md#revue-ponytail--lot-1-sur-4-attribution-des-rangs). |
 | 2. Vérification d’installation | Terminé le 29 novembre 2026, branche `fix/verification-persistance-installation`, base `5df90331`, code `15222399`. Push direct sur `dev`, sans PR ni CI. | [Recette nominale et perte simulée](AUDIT_REFACTORISATION.md#revue-ponytail--lot-2-sur-4-persistance-de-linstallation). |
 | 3. Décompte des événements | Terminé le 29 novembre 2026, branche `fix/arret-decompte-evenements`, base `8e50f351`, code `666ec6a3`. Push direct sur `dev`, sans PR ni CI. | [Mesures et recette navigateur](AUDIT_REFACTORISATION.md#revue-ponytail--lot-3-sur-4-décompte-des-événements). |
-| 4. Dépendances Symfony inutilisées | Prochain « continue » | Retirer les deux injections identifiées dans WeeklyRotationService et UniverseContext, valider le conteneur et les parcours concernés, puis annoncer la fin des quatre lots. |
+| 4. Dépendances Symfony inutilisées | Terminé le 29 novembre 2026, branche `refactor/injections-rotation-univers`, base `cc68d409`, code `0f5342d6`. Push direct sur `dev`, sans PR ni CI. | [Validation du conteneur et des parcours](AUDIT_REFACTORISATION.md#revue-ponytail--lot-4-sur-4-dépendances-symfony-inutilisées). |
+
+**Série close le 29 novembre 2026.** Les quatre lots sont livrés sur `dev`. Aucun lot en attente ni blocage à reprendre dans cette série.
 
 ## À chaque « continue »
 
