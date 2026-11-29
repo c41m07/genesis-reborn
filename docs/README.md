@@ -22,6 +22,7 @@ une seule référence par sujet ; les anciens bilans ne décrivent pas l’état
 | Comprendre la détection des sondes et les essais Alpha | [Espionnage](REGLES.md#espionnage) |
 | Retrouver un arbitrage produit | [DECISIONS](DECISIONS.md) |
 | Utiliser les guildes, les relations personnelles, les traités et les projets collectifs | [Guide guildes et alliances](GUIDE_GUILDES_ALLIANCES.md) |
+| Chiffrer les installations du Hall pour une guilde de 14 joueurs | [Barème Alpha proposé](GUIDE_GUILDES_ALLIANCES.md#barème-alpha-proposé-pour-14-joueurs) |
 | Essayer les opérations avancées du Hall sans adopter un barème de production | [Recette du Hall](GUIDE_GUILDES_ALLIANCES.md#activer-les-opérations-sur-une-instance-de-recette) |
 | Retrouver la revue, la fusion et les validations du chantier guildes | [Suivi guildes et alliances](GESTION_GUILDES_ALLIANCES.md) |
 | Préparer la refonte de la console et ses récompenses | [Cadrage de l’administration, brouillon](REFONTE_ADMINISTRATION.md) |
