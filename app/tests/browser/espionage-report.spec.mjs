@@ -71,6 +71,14 @@ test('Espionnage PNJ : envoyer une sonde et consulter le rapport privé', async 
   expect(risk).toBeGreaterThanOrEqual(5);expect(risk).toBeLessThanOrEqual(95);
   await expect(page.locator('.report-summary')).toContainText(`Risque de détection estimé : ${risk} %`);
   await expect(page.getByRole('status')).toContainText(/Sondes détectées|catégorie.*renseignements obtenue/);
+  const snapshot = queryIsolatedSql(process.env.BROWSER_ROUTER, `SELECT CONCAT(result, ' ', sender_espionage_level, ' ', target_espionage_level) FROM espionage_report WHERE id=${Number(new URL(page.url()).pathname.split('/').pop())}`);
+  const [outcome, ownIntel, enemyIntel] = snapshot.split(/\s+/);
+  const comparison = page.locator('.report-intel-comparison');
+  if (outcome === 'success') {
+    await expect(comparison).toHaveText(`Renseignement tactique : toi ${ownIntel} / adversaire ${enemyIntel}`);
+  } else {
+    await expect(comparison).toHaveCount(0);
+  }
   await expect(page.getByRole('link', { name: 'Retour aux rapports' })).toBeVisible();
 
   const reportUrl = page.url();

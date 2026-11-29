@@ -492,7 +492,7 @@ final class CombatEventService
                     'camp' => $camp,
                     'arrival_at' => $participant->arrivalAt->format(DATE_ATOM),
                     'arrival_round' => $arrivalRound,
-                    'units' => $units,
+                    'units' => $this->reportUnitsWithCosts($units),
                     'technology_levels' => $technologyLevels[$membershipId],
                 ];
                 $snapshotParticipantIds[(int) $participant->id] = true;
@@ -515,11 +515,12 @@ final class CombatEventService
                     $npcUnits = $this->technologyEffects->applyToShips($npcUnits, $npcResearch, $event->planet->solarSystem->galaxy->universe);
                     $npcId = 'npc:' . $event->planet->id;
                     $combatParticipants[] = ['id' => $npcId, 'role' => 'defender', 'camp' => $this->occupationNpcCamp($event,$occupationContext), 'arrival_round' => 1, 'units' => $npcUnits];
-                    $snapshot[] = ['participant_id' => null, 'fleet_id' => null, 'player_universe_id' => null, 'role' => 'defender', 'camp' => $this->occupationNpcCamp($event,$occupationContext), 'arrival_at' => $event->startedAt->format(DATE_ATOM), 'arrival_round' => 1, 'units' => $npcUnits, 'technology_levels' => $npcResearch, 'pve_npc' => true, 'planet_id' => $event->planet->id];
+                    $snapshot[] = ['participant_id' => null, 'fleet_id' => null, 'player_universe_id' => null, 'role' => 'defender', 'camp' => $this->occupationNpcCamp($event,$occupationContext), 'arrival_at' => $event->startedAt->format(DATE_ATOM), 'arrival_round' => 1, 'units' => $this->reportUnitsWithCosts($npcUnits), 'technology_levels' => $npcResearch, 'pve_npc' => true, 'planet_id' => $event->planet->id];
                 }
             }
 
             $defenseSnapshots = $state['defenses'] ?? [];
+            $defenseOwner = array_key_exists('defenses', $state) ? ($state['defense_owner'] ?? null) : $event->planet->owner?->id;
             if (!array_key_exists('defenses', $state)) {
                 $defenseFactor = $pvp ? $this->timedBoosts->factor($event->planet->owner, TimedBoostEffects::PVP_DEFENSE, $event->startedAt) : 1.0;
                 $defender = $event->planet->owner;
@@ -541,6 +542,7 @@ final class CombatEventService
                     $this->applyTimedDamage($definition, $defenseFactor);
                     $defenseSnapshots[] = $definition + [
                         'id' => (string) $defense->id,
+                        'report_replacement_cost' => $this->catalog->costs($definition),
                         'camp' => $this->occupationNpcCamp($event,$occupationContext),
                         'quantity' => $defense->quantity,
                         'tier' => $defense->tier,
@@ -548,7 +550,7 @@ final class CombatEventService
                 }
             }
             $modifiers = $state['modifiers'] ?? ($this->catalog->all('combat_modifiers')['modifiers'] ?? []);
-            $event->combatSnapshot = ['participants' => $snapshot, 'combat_participants' => $combatParticipants, 'defenses' => $defenseSnapshots, 'modifiers' => $modifiers];
+            $event->combatSnapshot = ['participants' => $snapshot, 'combat_participants' => $combatParticipants, 'defenses' => $defenseSnapshots, 'modifiers' => $modifiers, 'defense_owner' => $defenseOwner];
             if($occupationContext!==null) { $event->combatSnapshot['occupation']=$occupationContext;$event->combatSnapshot['npc_snapshot_initialized']=true; }
             $checkpointMetadata = $state['round_checkpoint'] ?? null;
             $checkpoint = $this->roundCheckpoints->load($event->id, $checkpointMetadata);
@@ -710,6 +712,7 @@ final class CombatEventService
                 'survivors' => $result['survivors'],
                 'losses' => $result['losses'],
                 'defense_rebuilt' => $defenseRebuilt,
+                'defense_owner' => $defenseOwner,
                 'recovery_protection' => $recoveryProtection,
                 'loot' => $loot,
                 'capture' => $capture,
@@ -990,6 +993,12 @@ final class CombatEventService
         }
 
         return $camps;
+    }
+
+    /** Fige un devis unitaire dans le rapport, indépendant des prix modifiés après le combat. */
+    private function reportUnitsWithCosts(array $units): array
+    {
+        return array_map(fn (array $unit): array => $unit + ['report_replacement_cost' => $this->catalog->costs($unit)], $units);
     }
 
     private function persistLosses(array $participants, array $defenseSnapshots, array $losses, Planet $planet): array

@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 {% block title %}Bourse de ressources · Genesis Reborn{% endblock %}
 {% block body %}
-<div class="market-space">
+<div class="market-space market-approved">
     {% include 'market/_banner.html.twig' with {destination:'station',world:member.universe,cents:account.cents|default(0),banner:banner} only %}
     {% include 'market/_navigation.html.twig' %}
     <p class="panel">Votre solde : <strong>{{ (account.cents|default(0) / 100)|number_format(2, ',', ' ') }} crédits</strong></p>
@@ -10,8 +10,8 @@
     {% if not market or not market.enabled %}
         <p class="panel">La Bourse n’accepte pas de nouveaux départs dans cet univers. Les convois engagés terminent leur trajet.</p>
     {% else %}
-        <div class="market-space">
-            <section class="panel" aria-labelledby="market-prices">
+        <div class="market-approved-workspace">
+            <section class="panel market-approved-offers" aria-labelledby="market-prices">
                 <p class="market-kicker">Marché · {{ member.universe.name }}</p>
                 <h2 id="market-prices">Cours et stock disponible</h2>
                 <p>Le cours monte lorsque les réserves diminuent et redescend lorsque les stocks se reconstituent.</p>
@@ -44,7 +44,7 @@
                 <p>Les marchands reviennent le vendredi à 9 h (heure de Paris) et réduisent la rareté des ressources qu’ils livrent.</p>
                 {% include 'market/_price_history.html.twig' with {history: history, labels: labels, zone: zone} only %}
             </section>
-            <section class="panel fleet-redesign" aria-labelledby="market-quote" data-controller="market-wizard">
+            <section class="panel fleet-redesign market-approved-action" aria-labelledby="market-quote" data-controller="market-wizard">
                 <p class="market-kicker">Préparer un échange</p>
                 <h2 id="market-quote">Votre devis</h2>
                 <div class="fleet-wizard-steps" role="group" aria-label="Étapes du devis">

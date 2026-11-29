@@ -37,7 +37,8 @@ final readonly class PirateMissionReports
             foreach ($units as $unit) {
                 $definition = $ships[$unit['slug']] ?? [];
                 $formation[] = ['slug' => $unit['slug'], 'tier' => $unit['tier'], 'quantity' => $unit['quantity'],
-                    'label' => $definition['tier_labels'][$unit['tier']] ?? $definition['label'] ?? $unit['slug']];
+                    'label' => $definition['tier_labels'][$unit['tier']] ?? $definition['label'] ?? $unit['slug'],
+                    'report_replacement_cost' => $definition === [] ? null : $this->catalog->costs($this->catalog->withTier($definition, $unit['tier']))];
             }
             $participants[] = ['report_owner' => $camp, 'camp' => $camp, 'role' => $camp === 'escort' ? 'attacker' : 'defender',
                 'player_universe_id' => $camp === 'escort' ? $owner->id : null, 'units' => $formation];

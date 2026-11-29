@@ -1,0 +1,118 @@
+.inventory-approved .inventory-approved-hero {
+    padding: clamp(16px, 2.8vw, 32px);
+    margin-bottom: 0;
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+    background: linear-gradient(105deg, color-mix(in srgb, var(--panel) 88%, var(--accent)), var(--panel));
+}
+.inventory-approved-hero h2 {
+    margin: .4rem 0 0;
+}
+.market-approved .market-approved-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+    gap: clamp(12px, 1.8vw, 24px);
+    align-items: start;
+}
+.market-approved-players .market-approved-workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr);
+}
+.market-approved .market-approved-workspace > .panel {
+    min-width: 0;
+}
+.approved-report-detail .report-summary {
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+.approved-report-detail .report-intel-comparison {
+    margin: .35rem 0 0;
+    font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1100px) {
+    .market-approved .market-approved-workspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.approved-combat-report .player-combat-layout {
+    grid-template-columns: minmax(0, 1fr);
+}
+.approved-combat-report .combat-approved-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+.approved-combat-report .combat-approved-formation {
+    min-width: 0;
+    padding: .75rem;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--panel);
+}
+.combat-approved-formation h3 {
+    margin-block: 0 .65rem;
+}
+.combat-approved-rank-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, minmax(2.6rem, 5rem));
+    gap: .28rem;
+    align-items: center;
+}
+.combat-approved-rank-heading > :not(:first-child) {
+    text-align: center;
+}
+.combat-approved-rank-heading :is(strong, span, button, dd) {
+    overflow-wrap: anywhere;
+}
+.combat-approved-unit {
+    padding-block: .65rem;
+    border-block-start: 1px solid var(--line);
+}
+.combat-approved-unit .combat-approved-rank button {
+    width: 100%;
+    min-height: 32px;
+    padding: .18rem;
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+.combat-approved-rank:has(button:not([hidden])) .combat-rank-static {
+    display: none;
+}
+.combat-approved-unit .combat-approved-rank button[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 1px var(--accent);
+    background: color-mix(in srgb, var(--accent) 25%, var(--panel));
+}
+.combat-approved-stats {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: .1rem .45rem;
+    margin: .28rem 0;
+    font-variant-numeric: tabular-nums;
+}
+.combat-approved-stats > div {
+    display: block;
+    padding: .1rem;
+    border: 0;
+    overflow-wrap: anywhere;
+}
+.combat-approved-stats dd {
+    margin: 0;
+}
+@media (max-width: 960px) {
+    .approved-combat-report .combat-approved-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .combat-approved-rank-heading {
+        grid-template-columns: minmax(0, 1fr) repeat(3, minmax(2.6rem, 3.4rem));
+    }
+}
+
+
+.approved-report-detail table.espionage-approved-ranks :is(th, td) {
+    overflow-wrap: anywhere;
+}
+.approved-report-detail table.espionage-approved-ranks td {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}

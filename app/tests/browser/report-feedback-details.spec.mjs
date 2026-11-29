@@ -54,7 +54,8 @@ test('Renseignements : rangs actuels, ancien format, ressources et détection', 
   }
   await expect(page.locator('.intel-card').filter({ hasText: 'Métal' })).toContainText('12,00 k');
   await expect(page.locator('.intel-card').filter({ hasText: 'Métal' }).locator('abbr').first()).toHaveAttribute('title', '12 000');
-  await expect(page.locator('.intel-card').filter({ hasText: 'Escadre' })).toContainText('4 000');
+  const observed = page.getByRole('table', { name: 'Flottes · quantités observées par rang' });
+  await expect(observed.getByRole('row').filter({ hasText: 'Escadre' }).getByRole('cell')).toHaveText(['4 000', '0', '0']);
   await expect(page.getByText('Aucun élément détecté dans cette catégorie.')).toBeVisible();
   for (const width of [1920, 1280, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -145,75 +146,47 @@ test('Combats : filtre économique, pertes lisibles et défilement clavier', asy
   const logId = queryIsolatedSql(project, `SELECT id FROM combat_log WHERE combat_event_id=${eventId}`);
   runIsolatedSql(project, `UPDATE combat_log SET snapshot=${quote(JSON.stringify(snapshot))}, rounds=${quote(JSON.stringify(rounds))} WHERE id=${Number(logId)}`);
   await page.reload();
-  const own = page.getByRole('table', { name: 'Votre camp · Round 1', exact: true });
-  const enemy = page.getByRole('table', { name: 'Camp adverse · Round 1', exact: true });
-  await expect(own.getByRole('row')).toHaveCount(5);
-  await expect(enemy.getByRole('row')).toHaveCount(2);
-  const intermediate = own.getByRole('row').filter({ hasText: 'Chasseur intermédiaire' });
-  await expect(intermediate.getByRole('cell')).toHaveText(['2', '−1', '1', '1', '1', '0', '100 %']);
   await page.setViewportSize({ width: 1920, height: 1080 });
-  const [balance, roundsRail] = await Promise.all([page.locator('.player-combat-core').boundingBox(), page.locator('#combat-rounds').boundingBox()]);
-  expect(roundsRail.x).toBeGreaterThanOrEqual(balance.x + balance.width);
+  const [balance, roundsPanel] = await Promise.all([page.locator('.player-combat-core').boundingBox(), page.locator('#combat-rounds').boundingBox()]);
+  expect(roundsPanel.y).toBeGreaterThanOrEqual(balance.y + balance.height);
   const guideToggle = page.locator('.first-steps-popup[open] > summary');
   if (await guideToggle.isVisible()) await guideToggle.click();
   await expect(guideToggle).toHaveCount(0);
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  await page.screenshot({ path: testInfo.outputPath('P02-combat-rounds-1920x1080.png'), scale:'css', animations:'disabled' });
-
   const round = page.locator('#combat-rounds .combat-round').first();
-  const roundSummary = round.locator('summary');
+  const roundSummary = round.locator(':scope > summary');
+  await expect(round).not.toHaveAttribute('open', '');
   await roundSummary.focus();
   await page.keyboard.press('Enter');
-  await expect(round).not.toHaveAttribute('open', '');
-  await page.keyboard.press('Enter');
   await expect(round).toHaveAttribute('open', '');
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-
-  // La comparaison reste dans le rail, mais chaque camp conserve une ligne de valeurs entière.
-  const measureRound = () => round.locator('.combat-versus').evaluate(comparison => {
-    const [own, enemy] = [...comparison.querySelectorAll('.combat-side')];
-    const row = own.querySelector('tbody tr');
-    const firstValue = row.querySelector('[data-label="Début"]');
-    const nextValue = row.querySelector('[data-label="Pertes"]');
-    const first = firstValue.getBoundingClientRect();
-    const next = nextValue.getBoundingClientRect();
-    const range = document.createRange();
-    range.selectNodeContents(firstValue);
-    return {
-      comparisonWidth: Math.round(comparison.clientWidth),
-      campWidth: Math.round(own.getBoundingClientRect().width),
-      firstValueWidth: Math.round(first.width),
-      valueTextWidth: Math.round(range.getBoundingClientRect().width),
-      campsStacked: own.getBoundingClientRect().bottom <= enemy.getBoundingClientRect().top,
-      valuesFit: first.right <= next.left && range.getBoundingClientRect().right <= first.right,
-      inlineLabel: getComputedStyle(firstValue, '::before').content,
-      noOverflow: comparison.scrollWidth <= comparison.clientWidth + 1,
-    };
-  });
-  await expect.poll(measureRound).toMatchObject({
-    campsStacked: true,
-    valuesFit: true,
-    inlineLabel: '"Début"',
-    noOverflow: true,
-  });
-  await testInfo.attach('P02-round-ouvert-mesures-FHD.json', {
-    body: JSON.stringify(await measureRound(), null, 2),
-    contentType: 'application/json',
-  });
+  const versus = round.locator('.combat-approved-grid');
+  const camps = versus.locator('.combat-approved-formation');
+  await expect(camps.nth(0).getByRole('heading', { name: 'Attaquants' })).toBeVisible();
+  await expect(camps.nth(1).getByRole('heading', { name: 'Défenseurs' })).toBeVisible();
+  const intermediate = camps.nth(0).getByRole('button', { name: /Chasseur.*Intermédiaire/ }).first();
+  const formation = intermediate.locator('xpath=ancestor::article');
+  await intermediate.focus();
+  await page.keyboard.press('Enter');
+  await expect(intermediate).toHaveAttribute('aria-pressed', 'true');
+  await expect(formation.locator('[data-rank="intermediate"]:not([hidden]) dd')).toHaveText(['1', '1', '100 %', '1', '1']);
+  await page.keyboard.press('Enter');
+  await expect(intermediate).toHaveAttribute('aria-pressed', 'false');
+  await expect(formation.locator('[data-rank="total"]')).toBeVisible();
   const rebuilt = page.getByRole('table', { name: 'Bilan des défenses planétaires par type et par rang', exact: true });
   await expect(rebuilt.getByRole('row').filter({ hasText: 'Tourelle ionique' }).getByRole('cell')).toHaveText(['Intermédiaire', '10', '3', '−7']);
-  const versus = page.getByRole('region', { name: 'Round 1, comparaison des camps', exact: true });
-  for (const width of [1440, 768, 390, 320]) {
-    await page.setViewportSize({ width, height: 900 });
+
+  for (const width of [1920, 1440, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 1000 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await expect(own.getByRole('row').filter({ hasText: 'Chasseur intermédiaire' }).locator('[data-label="Précision"]')).toBeVisible();
+    const [left, right] = await Promise.all([camps.nth(0).boundingBox(), camps.nth(1).boundingBox()]);
+    if (width >= 1440) {
+      expect(left.x + left.width).toBeLessThanOrEqual(right.x + 1);
+    } else {
+      expect(left.y + left.height).toBeLessThanOrEqual(right.y + 1);
+    }
     expect(await versus.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-    await page.screenshot({ path: testInfo.outputPath(`rapport-A-${width}.png`), fullPage: true, animations: 'disabled' });
+    await expect(intermediate).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`rapport-v3-${width}.png`), fullPage: true, animations: 'disabled' });
   }
-  await versus.focus();
-  await expect(versus).toBeFocused();
-  await expect(own.getByRole('row').filter({ hasText: 'Chasseur intermédiaire' }).getByRole('cell')).toHaveCount(7);
-  await page.screenshot({ path: testInfo.outputPath('combat-versus-320.png'), fullPage: true, animations: 'disabled' });
 });
 
 test('Retour admin : titre long, note lisible et sauvegarde du suivi', async ({ page }, testInfo) => {

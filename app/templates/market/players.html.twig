@@ -6,7 +6,7 @@
     <input type="hidden" name="action" value="{{ action }}">
 {% endmacro %}
 {% block body %}
-<div class="market-space">
+<div class="market-space market-approved market-approved-players">
     {% include 'market/_banner.html.twig' with {destination:'exchange',world:member.universe,cents:account.cents|default(0),banner:banner} only %}
     {% include 'market/_navigation.html.twig' %}
     {% if not market or not market.enabled %}
@@ -19,7 +19,8 @@
             <a href="{{ path('app_market', {operation:'collect', resource:resource}) }}">Rapatrier par cargo</a>
         </section>
         <nav class="ui-tabs" aria-label="Ressource du marché">{% for slug, label in labels %}<a href="{{ path('app_player_market', {resource:slug}) }}" {% if slug == resource %}aria-current="page" class="active"{% endif %}>{{ label }}</a>{% endfor %}</nav>
-        <section class="panel">
+        <div class="market-approved-workspace">
+        <section class="panel market-approved-action">
             <h2>Vendre · {{ labels[resource] }}</h2>
             <p>Prix conseillé : {{ rows[resource].index|number_format(2, ',', ' ') }} crédits par unité.
                La station rachète à environ {{ (rows[resource].bid / 100)|number_format(2, ',', ' ') }} et vend à environ {{ (rows[resource].ask / 100)|number_format(2, ',', ' ') }} crédits. Stock disponible : {{ rows[resource].available|quantity(0) }}.</p>
@@ -49,7 +50,7 @@
                 </form>
             {% else %}<p>Déposez cette ressource à la station pour publier une offre.</p>{% endif %}
         </section>
-        <section class="panel"><h2>Offres de {{ labels[resource]|lower }}</h2>
+        <section class="panel market-approved-offers"><h2>Offres de {{ labels[resource]|lower }}</h2>
             {% for offer in offers %}
                 <article class="market-trip"><div><strong>{{ (offer.unitCents / 100)|number_format(2, ',', ' ') }} crédits par unité</strong>
                     <span>{{ offer.remaining|quantity(0) }} disponibles{% if offer.seller.id == member.id %} · Votre offre{% endif %}</span></div>
@@ -68,6 +69,7 @@
             {% if page > 1 %}<a href="{{ path('app_player_market', {resource:resource,page:page-1}) }}">Page précédente</a>{% endif %}
             {% if more %}<a href="{{ path('app_player_market', {resource:resource,page:page+1}) }}">Page suivante</a>{% endif %}
         </section>
+        </div>
     {% endif %}
 </div>
 {% endblock %}

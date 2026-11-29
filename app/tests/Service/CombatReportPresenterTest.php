@@ -90,6 +90,34 @@ final class CombatReportPresenterTest extends TestCase
         self::assertCount(2, $attackerView['round_details'][0]['enemy']);
     }
 
+    public function testPlayerLossesKeepAlliesAndRebuiltDefensesSeparate(): void
+    {
+        $snapshot = ['participants' => [
+            ['fleet_id' => 10, 'player_universe_id' => 7, 'role' => 'attacker', 'camp' => 'a', 'units' => [
+                ['slug' => 'fighter', 'quantity' => 2, 'tier' => 'intermediate', 'report_replacement_cost' => ['metal' => 40, 'nano' => 20]],
+            ]],
+            ['fleet_id' => 20, 'player_universe_id' => 8, 'role' => 'attacker', 'camp' => 'a', 'units' => [
+                ['slug' => 'fighter', 'quantity' => 4],
+            ]],
+            ['fleet_id' => 30, 'player_universe_id' => 9, 'role' => 'defender', 'units' => [
+                ['slug' => 'fighter', 'quantity' => 8, 'report_replacement_cost' => ['metal' => 10]],
+            ]],
+        ], 'defenses' => [
+            ['id' => 40, 'slug' => 'laser', 'quantity' => 6, 'report_replacement_cost' => ['metal' => 100]],
+        ], 'losses' => ['10:fighter:intermediate' => 1, '20:fighter' => 4, '30:fighter' => 3, 'planet:40:laser' => 5],
+            'defense_rebuilt' => ['laser:basic' => 2], 'defense_owner' => 9];
+
+        $presenter = new CombatReportPresenter();
+        $attacker = $presenter->present($snapshot, [], 7);
+        self::assertSame(['ships' => 1, 'permanent_defenses' => 0, 'replacement' => ['metal' => 40, 'nano' => 20]], $attacker['player_losses']['personal']);
+        self::assertSame(['ships' => 3, 'permanent_defenses' => 3, 'replacement' => ['metal' => 330]], $attacker['player_losses']['opponent']);
+        self::assertSame(4, $attacker['formations']['attackers']['ship:fighter']['tiers']['basic']['initial']);
+        self::assertSame(2, $attacker['formations']['attackers']['ship:fighter']['tiers']['intermediate']['initial']);
+        $defender = $presenter->present($snapshot, [], 9);
+        self::assertSame($attacker['player_losses']['opponent'], $defender['player_losses']['personal']);
+        self::assertNull($defender['player_losses']['opponent']['replacement']);
+    }
+
     public function testHistoricalReportDoesNotInventRoundStatistics(): void
     {
         $snapshot = ['participants' => [['pve_npc' => true, 'planet_id' => 3, 'role' => 'defender', 'units' => [['slug' => 'fighter', 'quantity' => 2]]]], 'losses' => ['npc:3:fighter' => 2]];

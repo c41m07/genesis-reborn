@@ -1,20 +1,22 @@
 {% extends 'base.html.twig' %}
 {% block title %}Rapport de transport · Genesis Reborn{% endblock %}
 {% block body %}
-<div class="mission-report report-workspace player-report-detail player-transport-detail">
+<div class="mission-report report-workspace player-report-detail player-transport-detail approved-report-detail">
 {% include 'ui/report_back_link.html.twig' %}
 <header class="report-heading core-transport-heading">
     <p class="report-eyebrow">ÉCONOMIE · N° {{ report.id }}</p>
     <h1>Rapport de transport</h1>
-    <div class="core-transport-route"><p>{{ report.snapshot.origin }} → {{ report.snapshot.destination }} · <time datetime="{{ report.createdAt|date('c') }}">{{ report.createdAt|date('d/m/Y H:i') }}</time></p>
-        <span class="badge core-report-state{{ report.status == 'delivered' ? ' is-success' : (report.status == 'refused' ? ' is-risk' : '') }}">{{ {traveling:'Transport en route',delivered:'Livraison effectuée',refused:'Livraison refusée',destination_lost:'Destination perdue',waiting_capacity:'En attente de retrait',arrived:'Arrivée confirmée'}[report.status]|default(report.status) }}</span>
-    </div>
+    <p>{{ report.snapshot.origin }} → {{ report.snapshot.destination }} · <time datetime="{{ report.createdAt|date('c') }}">{{ report.createdAt|date('d/m/Y à H:i', preferences.timezone) }}</time></p>
 </header>
 {% if campaign_report_id is defined %}{% include 'ui/report_notice_form.html.twig' with {report_notice_kind:'campaign'} %}{% elseif app.request.attributes.get('_route') == 'app_transport_report' %}{% include 'ui/report_notice_form.html.twig' with {report_notice_kind:'transport'} %}{% endif %}
+{% set boxed = report.snapshot.boxed|default(false) and report.status == 'delivered' %}
+{% set outcome = {traveling:'Transport en route',delivered:'Livraison effectuée',refused:'Livraison refusée',destination_lost:'Destination perdue',waiting_capacity:'En attente de retrait',arrived:'Arrivée confirmée'}[report.status]|default(report.status) %}
+<section class="panel report-summary{% if report.status in ['refused','destination_lost'] %} report-summary--defeat{% endif %}" aria-labelledby="transport-outcome">
+    <h2 id="transport-outcome">{{ boxed ? 'Convoi livré en boîte' : outcome }}</h2>
+    {% if boxed %}<p>Le convoi a livré une boîte contenant le fret indiqué dans votre inventaire.</p>{% endif %}
+    {% if report.status == 'traveling' %}<p>Aucune livraison n’est encore confirmée.</p>{% endif %}
+</section>
 <div class="player-transport-core">
-{% if report.snapshot.boxed|default(false) and report.status == 'delivered' %}
-    <p class="player-report-note">Le convoi a livré une boîte contenant le fret indiqué dans votre inventaire.</p>
-{% endif %}
 <section class="transport-board-summary" aria-labelledby="transport-board-summary-title">
     <h2 id="transport-board-summary-title" class="visually-hidden">Résumé du transport</h2>
     <dl class="report-metrics transport-board-metrics">

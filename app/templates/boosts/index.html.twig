@@ -2,8 +2,8 @@
 {% set pageTitle = {boosts:'Boosts',boxes:'Boîtes',pending:'Récompenses en attente'}[inventory_page] %}
 {% block title %}{{ pageTitle }} · Inventaire · Genesis Reborn{% endblock %}
 {% block body %}
-<div class="page-refinement inventory-page inventory-space inventory-redesign player-inventory-board" data-page-sections="disabled"{% if inventory_page!='pending' %} data-controller="inventory-review"{% endif %}>
-<div class="page-heading"><div><p class="inventory-board-eyebrow">Opérations · objets et récompenses</p><h1>{{ pageTitle }}</h1><p>{{ {boosts:'Accélérez une opération active de votre empire.',boxes:'Choisissez la colonie qui recevra le contenu d’une boîte.',pending:'Consultez les récompenses conservées lorsque votre inventaire est plein.'}[inventory_page] }}</p></div></div>
+<div class="page-refinement inventory-page inventory-space inventory-redesign player-inventory-board inventory-approved" data-page-sections="disabled"{% if inventory_page!='pending' %} data-controller="inventory-review"{% endif %}>
+<header class="page-heading panel inventory-approved-hero"><div><h1>Inventaire</h1><h2>{{ pageTitle }}</h2><p>{{ {boosts:'Accélérez une opération active de votre empire.',boxes:'Choisissez la colonie qui recevra le contenu d’une boîte.',pending:'Consultez les récompenses conservées lorsque votre inventaire est plein.'}[inventory_page] }}</p></div></header>
 {% include 'ui/inventory_navigation.html.twig' %}
 {% if giftNotices.count %}
 <form method="post" action="{{ path('app_inventory_gift_notice_consult') }}" class="panel inventory-gift-notice">

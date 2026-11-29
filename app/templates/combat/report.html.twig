@@ -4,13 +4,13 @@
 {% set playerBoard = not monitoring_context|default(null) %}
 {% set tier_labels = {basic:'Basique', intermediate:'Intermédiaire', superior:'Supérieur'} %}
 {% set defeated = viewer_verdict|default(null) ? viewer_verdict == 'loss' : ((viewer_defends and report.outcome == 'attacker_wins') or (not viewer_defends and report.outcome == 'defender_wins')) %}
-<div class="mission-report report-workspace{{ playerBoard ? ' player-report-detail' : '' }}">
+<div class="mission-report report-workspace{{ playerBoard ? ' player-report-detail approved-report-detail approved-combat-report' : '' }}">
     {% if monitoring_context|default(null) %}<p class="admin-monitor-note">{{ monitoring_context }}</p>{% endif %}
     {% include 'ui/report_back_link.html.twig' %}
     <header class="report-heading">
         <p class="report-eyebrow">COMBAT · N° {{ report.id }}</p>
         <h1>Rapport de combat</h1>
-        <p>{% if campaign_location is defined %}Campagne pirate · {{ campaign_location }} · {{ report.snapshot.location_code }}{% else %}{{ report.combatEvent.planet.name }} · {{ report.combatEvent.planet.coordinates() }}{% endif %} · {{ report.resolvedAt|date('d/m/Y H:i') }}</p>
+        <p>{% if campaign_location is defined %}Campagne pirate · {{ campaign_location }} · {{ report.snapshot.location_code }}{% else %}{{ report.combatEvent.planet.name }} · {{ report.combatEvent.planet.coordinates() }}{% endif %} · {{ report.resolvedAt|date('d/m/Y H:i', preferences.timezone|default('Europe/Paris')) }}</p>
     </header>
 {% if campaign_report_id is defined %}{% include 'ui/report_notice_form.html.twig' with {report_notice_kind:'campaign'} %}{% elseif app.request.attributes.get('_route') == 'app_combat_report' %}{% include 'ui/report_notice_form.html.twig' with {report_notice_kind:'combat'} %}{% endif %}
     {% if not playerBoard %}    <section class="panel report-summary {{ defeated ? 'report-summary--defeat' : '' }}" aria-labelledby="combat-result">
@@ -19,6 +19,9 @@
         <p class="muted">{{ report.snapshot.rounds_played|default(report.rounds|length) }} round(s) joué(s){% if report.snapshot.max_rounds is defined %} · Limite : {{ report.snapshot.max_rounds }} rounds{% endif %}</p>
     </section>
 {% endif %}
+    {% if playerBoard %}
+        {% include 'combat/_player_report_overview.html.twig' %}
+    {% endif %}
     <nav class="ui-tabs report-section-nav" aria-label="Sections du rapport">
         <a href="#combat-overview">Bilan</a><a href="#combat-losses">Effectifs et pertes</a>
         {% if loot_rows or playerBoard %}<a href="#combat-loot">Butin</a>{% endif %}
@@ -27,30 +30,23 @@
     </nav>
     <div class="player-combat-layout">
         <div class="player-combat-core">
-    <section id="combat-overview" aria-labelledby="combat-overview-title">
-        {% if playerBoard %}
-        <header class="combat-board-heading">
-            <div><h2 id="combat-overview-title">Bilan de votre camp</h2>
-                <p class="muted">Les chiffres ci-dessous sont ceux de votre camp.</p>
-            </div>
-            <p id="combat-result" class="combat-board-verdict{{ defeated ? ' combat-board-verdict--defeat' : '' }}">
-                {% if viewer_verdict|default(null) %}{{ {win:'Victoire de votre camp', loss:'Défaite de votre camp', hold:'Position maintenue', draw:'Égalité'}[viewer_verdict] }}{% else %}{{ {attacker_wins:'Victoire des attaquants', defender_wins:'Victoire de la défense', draw:'Égalité'}[report.outcome]|default('Combat terminé') }}{% endif %}
-            </p>
-        </header>
-        {% else %}
+    {% if not playerBoard %}<section id="combat-overview" aria-labelledby="combat-overview-title">
         <h2 id="combat-overview-title">Bilan de votre camp</h2>
-        {% endif %}
         <dl class="report-totals">
             <div><dt>Engagés</dt><dd>{{ totals.own.initial|quantity(0) }}</dd></div>
             <div><dt>Pertes</dt><dd class="{{ totals.own.lost ? 'report-loss' : 'muted' }}">{{ totals.own.lost ? '−' : '' }}{{ totals.own.lost|quantity(0) }}</dd></div>
             <div><dt>Survivants</dt><dd class="{{ totals.own.remaining ? 'report-survivors' : 'muted' }}">{{ totals.own.remaining|quantity(0) }}</dd></div>
         </dl>
-    </section>
+    </section>{% endif %}
     <section class="panel" id="combat-losses" aria-labelledby="combat-losses-title">
         <h2 id="combat-losses-title">Effectifs et pertes</h2>
         <p class="muted">Effectifs par unité, rang et flotte, avant reconstruction.</p>
         <div role="region" tabindex="0" aria-label="Bilan des pertes">
-            {% include 'combat/_report_units.html.twig' %}
+            {% if playerBoard %}
+                {% include 'combat/_player_formations.html.twig' with {columns: formations, has_stats: combat_stats_recorded, prefix: 'overall'} %}
+            {% else %}
+                {% include 'combat/_report_units.html.twig' %}
+            {% endif %}
         </div>
     </section>
     {% if loot_rows %}
@@ -66,7 +62,7 @@
         <p class="muted">{{ report.snapshot.rounds_played|default(report.rounds|length) }} round(s) joué(s){% if report.snapshot.max_rounds is defined %} · Limite : {{ report.snapshot.max_rounds }} rounds{% endif %}. {% if round_details %}Dépliez un round pour consulter les actions et effectifs.{% endif %}</p>
         {% else %}<p class="muted">Statistiques par round, par flotte et par rang.</p>{% endif %}
         {% for round in round_details %}
-            {% include 'combat/_report_round.html.twig' with {first_round: loop.first} %}
+            {% include 'combat/_report_round.html.twig' with {first_round: loop.first and not playerBoard} %}
         {% else %}
             <p>Le détail des rounds n’est pas disponible pour ce rapport historique.</p>
         {% endfor %}

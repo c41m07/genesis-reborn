@@ -3,7 +3,7 @@
 {% block title %}Rapport d’espionnage · Genesis Reborn{% endblock %}
 {% block body %}
 {% set playerBoard = not monitoring_context|default(null) %}
-<div class="mission-report report-workspace{{ playerBoard ? ' player-report-detail' : '' }}">
+<div class="mission-report report-workspace{{ playerBoard ? ' player-report-detail approved-report-detail' : '' }}">
 {% if monitoring_context|default(null) %}<p class="admin-monitor-note">{{ monitoring_context }}</p>{% endif %}
 {% include 'ui/report_back_link.html.twig' %}
 {% block intel_heading %}
@@ -28,7 +28,11 @@
 <section class="panel report-summary report-summary--detected"><h2>Sonde adverse aperçue</h2><p>Votre colonie a détecté une mission d’espionnage. Les sondes adverses n’ont obtenu aucun renseignement.</p></section>
 {% else %}
 <section class="panel report-summary {{ report.result == 'detected' ? 'report-summary--detected' : '' }}" role="status"><h2>{{ report.result == 'detected' ? 'Sondes détectées' : 'Renseignements obtenus' }}</h2>
-{% if report.result == 'detected' %}<p>Le propriétaire a été averti et aucun renseignement n’a été obtenu.</p>{% else %}<p>{{ report.intelCategories }} catégorie(s) de renseignements obtenue(s).</p>{% endif %}<p class="muted">{{ report.probesSent|quantity }} sonde(s) envoyée(s) · Risque de détection estimé : {{ report.detectionChance }} %</p></section>
+{% if report.result == 'detected' %}<p>Le propriétaire a été averti et aucun renseignement n’a été obtenu.</p>{% else %}<p>{{ report.intelCategories }} catégorie(s) de renseignements obtenue(s).</p>{% endif %}<p class="muted">{{ report.probesSent|quantity }} sonde(s) envoyée(s) · Risque de détection estimé : {{ report.detectionChance }} %</p>
+{% if playerBoard and report.result == 'success' %}
+    <p class="report-intel-comparison">Renseignement tactique : <strong>toi {{ report.senderEspionageLevel }} / adversaire {{ report.targetEspionageLevel }}</strong></p>
+{% endif %}
+</section>
 {% if report.result == 'detected' %}{% if not monitoring_context|default(null) %}<p><a class="secondary" href="{{ path('app_combat_simulation',{report:report.id}) }}">Reprendre ces renseignements dans le simulateur</a></p>{% endif %}
 {% endif %}
 {% if report.result != 'detected' %}
@@ -54,7 +58,9 @@
 {% for category, title in {resources:'Ressources et production', buildings:'Bâtiments', research:'Recherches', fleets:'Flottes', defenses:'Défenses fixes'} %}
 {% if report.snapshot[category] is defined %}
 <details class="intel-section" open><summary><h3>{{ title }}</h3></summary>{% set items = report.snapshot[category] %}
-{% if items %}<div class="report-intel-grid">
+{% if items and playerBoard and category in ['fleets', 'defenses'] %}
+    {% include 'espionage/_observed_ranks.html.twig' %}
+{% elseif items %}<div class="report-intel-grid">
 {% for slug, item in items %}
     {% set variants = category in ['buildings', 'research'] and item.level is not defined ? item : {single: item} %}
     {% for tier, variant in variants %}

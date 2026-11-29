@@ -1,0 +1,49 @@
+{% macro stats(values, has_stats) %}
+    <dl class="combat-approved-stats">
+        {% if has_stats %}
+            <div><dt>Tirs</dt><dd>{{ values.shots|quantity(0) }}</dd></div>
+            <div><dt>Touchés</dt><dd>{{ values.hits|quantity(0) }}</dd></div>
+            <div><dt>Précision</dt><dd>{{ values.shots ? (100 * values.hits / values.shots)|round ~ ' %' : '—' }}</dd></div>
+        {% else %}
+            <div><dt>Tirs</dt><dd>—</dd></div><div><dt>Touchés</dt><dd>—</dd></div><div><dt>Précision</dt><dd>—</dd></div>
+        {% endif %}
+        <div><dt>Pertes</dt><dd>{{ values.lost|quantity(0) }}</dd></div>
+        <div><dt>Survivants</dt><dd>{{ values.remaining|quantity(0) }}</dd></div>
+    </dl>
+{% endmacro %}
+<div class="combat-approved-grid">
+    {% for side, title in {attackers:'Attaquants',defenders:'Défenseurs'} %}
+        <section class="combat-approved-formation">
+            <h3>{{ title }}</h3>
+            <div class="combat-approved-rank-heading"><span>Unité</span><abbr title="Basique">T1</abbr><abbr title="Intermédiaire">T2</abbr><abbr title="Supérieur">T3</abbr></div>
+            {% for unit in columns[side] %}
+                <article class="combat-approved-unit" data-controller="combat-report-rank">
+                    <div class="combat-approved-rank-heading">
+                        <strong>{{ unit.name }}</strong>
+                        {% for tier, label in tier_labels %}
+                            {% if unit.tiers[tier] is defined %}
+                                <span class="combat-approved-rank">
+                                    <span class="combat-rank-static" aria-label="{{ label }}">{{ unit.tiers[tier].initial|quantity(0) }}</span>
+                                    <button type="button" hidden aria-pressed="false" aria-label="{{ unit.name }} · {{ label }} · {{ unit.tiers[tier].initial|quantity(0) }} engagés" data-rank="{{ tier }}" data-combat-report-rank-target="button" data-action="combat-report-rank#select">{{ unit.tiers[tier].initial|quantity(0) }}</button>
+                                </span>
+                            {% else %}<span aria-label="{{ label }} : absent">—</span>{% endif %}
+                        {% endfor %}
+                    </div>
+                    <div aria-live="polite">
+                        <div data-combat-report-rank-target="panel" data-rank="total">{{ _self.stats(unit.total, has_stats) }}</div>
+                        {% for tier, values in unit.tiers %}
+                            <div hidden data-combat-report-rank-target="panel" data-rank="{{ tier }}">{{ _self.stats(values, has_stats) }}</div>
+                        {% endfor %}
+                    </div>
+                    <details data-combat-report-rank-target="fallback">
+                        <summary>Détail par rang</summary>
+                        {% for tier, values in unit.tiers %}
+                            <p><strong>{{ tier_labels[tier]|default(tier) }}</strong></p>
+                            {{ _self.stats(values, has_stats) }}
+                        {% endfor %}
+                    </details>
+                </article>
+            {% else %}<p>Aucune unité engagée.</p>{% endfor %}
+        </section>
+    {% endfor %}
+</div>

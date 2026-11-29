@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 {% block title %}{{ report.subjectLabel }} · Rapports · Genesis Reborn{% endblock %}
 {% block body %}
-<div class="mission-report report-workspace player-report-detail">
+<div class="mission-report report-workspace player-report-detail approved-report-detail">
     {% include 'ui/report_back_link.html.twig' %}
     <header class="report-heading">
         <p class="report-eyebrow">DIPLOMATIE · N° {{ report.id }}</p>
@@ -11,6 +11,8 @@
     {% include 'ui/report_notice_form.html.twig' with {report_notice_kind:'diplomatic'} %}
     <section class="panel report-summary">
         <h2>{{ report.outcomeLabel }}</h2>
+    </section>
+    <section class="panel"><h2>Détail de la demande</h2>
         {% if report.guildName %}
             <p>Guilde : {{ report.guildName }}</p>
         {% elseif report.counterpart and not report.counterpart.forgotten %}

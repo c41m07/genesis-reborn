@@ -1,0 +1,23 @@
+{# Les rapports PNJ anciens emploient un identifiant sans rang : il s’agit du rang basique. #}
+{% set families = {} %}
+{% for key, unit in items %}
+    {% set identity = key|split(':', 2) %}
+    {% set group = identity[0] %}
+    {% set tier = identity[1]|default('basic') %}
+    {% set current = families[group]|default({name:unit.label|default(group), quantities:{}}) %}
+    {% set families = families|merge({(group): current|merge({quantities:current.quantities|merge({(tier):unit.quantity})})}) %}
+{% endfor %}
+<table class="data-table espionage-approved-ranks">
+    <caption class="visually-hidden">{{ title }} · quantités observées par rang</caption>
+    <thead><tr><th scope="col">Unité</th><th scope="col"><abbr title="Basique">T1</abbr></th><th scope="col"><abbr title="Intermédiaire">T2</abbr></th><th scope="col"><abbr title="Supérieur">T3</abbr></th></tr></thead>
+    <tbody>
+        {% for family in families %}
+            <tr>
+                <th scope="row">{{ family.name }}</th>
+                {% for tier in ['basic','intermediate','superior'] %}
+                    <td>{{ family.quantities[tier]|default(0)|quantity(0) }}</td>
+                {% endfor %}
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>

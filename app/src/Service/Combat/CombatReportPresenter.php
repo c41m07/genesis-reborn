@@ -10,6 +10,8 @@ final class CombatReportPresenter
      *     rows_by_side: array{own: list<array<string, mixed>>, enemy: list<array<string, mixed>>},
      *     totals: array<string, array{initial: int, lost: int, remaining: int}>,
      *     round_details: list<array<string, mixed>>,
+     *     player_losses: array<string, array<string, mixed>>,
+     *     formations: array<string, array<string, mixed>>,
      *     reconstruction: list<array<string, mixed>>,
      *     viewer_defends: bool,
      *     viewer_verdict: ?string
@@ -34,6 +36,7 @@ final class CombatReportPresenter
         }
         $groups = [];
         $units = [];
+        $attribution = [];
         foreach ($snapshot['participants'] ?? [] as $participant) {
             $npc = (bool) ($participant['pve_npc'] ?? false);
             $owner = $participant['report_owner'] ?? ($npc ? 'npc:'.$participant['planet_id'] : (string) $participant['fleet_id']);
@@ -42,15 +45,20 @@ final class CombatReportPresenter
             $label = $npc ? 'Flotte PNJ' : ((int) ($participant['player_universe_id'] ?? 0) === $membershipId ? 'Votre flotte' : ($camp === $viewerCamp ? 'Flotte alliée' : 'Flotte adverse'));
             foreach ($participant['units'] ?? [] as $unit) {
                 $this->addGroup($groups, $units, $unit, $owner, $role, $camp === $viewerCamp ? 'own' : 'enemy', $label, (int) ($participant['arrival_round'] ?? 1), $snapshot);
+                $attribution[] = [$unit, $owner, $camp === $viewerCamp ? ($label === 'Votre flotte' ? 'personal' : null) : 'opponent', false];
             }
         }
         foreach ($snapshot['defenses'] ?? [] as $defense) {
             $this->addGroup($groups, $units, $defense, 'planet:'.$defense['id'], 'static_defense', $viewerCamp === 'defenders' ? 'own' : 'enemy', 'Défense planétaire', 1, $snapshot);
+            $defenseCamp = $defense['camp'] ?? 'defenders';
+            $summarySide = $defenseCamp !== $viewerCamp ? 'opponent' : ((int) ($snapshot['defense_owner'] ?? 0) === $membershipId ? 'personal' : null);
+            $attribution[] = [$defense, 'planet:'.$defense['id'], $summarySide, true];
         }
 
         $details = [];
         $destroyed = [];
         $deadUnits = [];
+        $tallies = [];
         foreach ($rounds as $round) {
             $number = (int) $round['number'];
             $rows = [];
@@ -85,7 +93,9 @@ final class CombatReportPresenter
                 }
             }
             $sides = ['own' => [], 'enemy' => []];
-            foreach ($rows as $row) {
+            foreach ($rows as $groupKey => $row) {
+                $tallies[$groupKey]['shots'] = ($tallies[$groupKey]['shots'] ?? 0) + $row['shots'];
+                $tallies[$groupKey]['hits'] = ($tallies[$groupKey]['hits'] ?? 0) + $row['hits'];
                 $row['end'] = max(0, $row['start'] - $row['round_lost']);
                 $row['misses'] = $row['shots'] - $row['hits'];
                 $row['accuracy'] = $row['shots'] > 0 ? round(100 * $row['hits'] / $row['shots']) : null;
@@ -95,6 +105,7 @@ final class CombatReportPresenter
                 'number' => $number,
                 'shots_count' => array_sum(array_column($rows, 'shots')),
                 'lost_count' => array_sum(array_column($rows, 'round_lost')),
+                'formations' => $this->formations($sides['own'], $sides['enemy'], true),
             ] + $sides;
         }
 
@@ -119,7 +130,8 @@ final class CombatReportPresenter
         ];
         // Le bilan compte les unités avant reconstruction, selon les camps déjà déterminés.
         // Il inclut les renforts enregistrés, même s’ils arrivent après le premier round.
-        foreach ($groups as $group) {
+        foreach ($groups as $groupKey => $group) {
+            $group += $tallies[$groupKey] ?? [];
             $group['remaining'] = max(0, $group['initial'] - $group['lost']);
             $rowsBySide[$group['side']][] = $group;
             foreach (['initial', 'lost', 'remaining'] as $field) {
@@ -133,9 +145,73 @@ final class CombatReportPresenter
             'totals' => $totals,
             'round_details' => $details,
             'reconstruction' => array_values($reconstruction),
+            'player_losses' => $this->playerLosses($attribution, $snapshot),
+            'formations' => $this->formations($rowsBySide['own'], $rowsBySide['enemy'], false),
+            'combat_stats_recorded' => $rounds !== [],
             'viewer_defends' => $viewerDefends,
             'viewer_verdict' => $viewerVerdict,
         ];
+    }
+
+    /** Les pertes personnelles excluent les renforts alliés et les défenses reconstruites. */
+    private function playerLosses(array $attribution, array $snapshot): array
+    {
+        $baseline = ['ships' => 0, 'permanent_defenses' => 0, 'replacement' => []];
+        $summary = ['personal' => $baseline, 'opponent' => $baseline];
+        $rebuilt = $snapshot['defense_rebuilt'] ?? [];
+        foreach ($attribution as [$unit, $owner, $side, $static]) {
+            if ($side === null) {
+                continue;
+            }
+            $tier = $unit['tier'] ?? 'basic';
+            $slug = $unit['slug'];
+            $lost = max(0, (int) ($snapshot['losses'][$owner.':'.$slug.($tier === 'basic' ? '' : ':'.$tier)] ?? 0));
+            if ($static) {
+                // Un total reconstruit appartient au couple défense/rang et ne doit être soustrait qu’une fois.
+                $key = $slug.':'.$tier;
+                $restored = min($lost, (int) ($rebuilt[$key] ?? 0));
+                $rebuilt[$key] = ($rebuilt[$key] ?? 0) - $restored;
+                $lost -= $restored;
+            }
+            $summary[$side][$static ? 'permanent_defenses' : 'ships'] += $lost;
+            if ($lost === 0 || $summary[$side]['replacement'] === null) {
+                continue;
+            }
+            if (!is_array($unit['report_replacement_cost'] ?? null)) {
+                $summary[$side]['replacement'] = null;
+                continue;
+            }
+            foreach ($unit['report_replacement_cost'] as $resource => $cost) {
+                if ($cost > 0) {
+                    $summary[$side]['replacement'][$resource] = ($summary[$side]['replacement'][$resource] ?? 0) + $cost * $lost;
+                }
+            }
+        }
+        return $summary;
+    }
+
+    /** Garde les rangs côte à côte et calcule les totaux sans matérialiser chaque vaisseau. */
+    private function formations(array $own, array $enemy, bool $round): array
+    {
+        $out = ['attackers' => [], 'defenders' => []];
+        foreach (array_merge($own, $enemy) as $row) {
+            $side = $row['role'] === 'attacker' ? 'attackers' : 'defenders';
+            $key = ($row['role'] === 'static_defense' ? 'defense:' : 'ship:').$row['slug'];
+            $tier = $row['tier'];
+            $empty = ['initial' => 0, 'lost' => 0, 'remaining' => 0, 'shots' => 0, 'hits' => 0];
+            $out[$side][$key] ??= ['name' => $row['unit'], 'tiers' => [], 'total' => $empty];
+            $formation = &$out[$side][$key];
+            $formation['tiers'][$tier] ??= $empty;
+            $counts = $round
+                ? ['initial' => $row['start'], 'lost' => $row['round_lost'], 'remaining' => $row['end'], 'shots' => $row['shots'], 'hits' => $row['hits']]
+                : array_intersect_key($row, $empty);
+            foreach ($counts as $field => $amount) {
+                $formation['tiers'][$tier][$field] += $amount;
+                $formation['total'][$field] += $amount;
+            }
+            unset($formation);
+        }
+        return $out;
     }
 
     private function addGroup(array &$groups, array &$units, array $unit, string $owner, string $role, string $side, string $label, int $round, array $snapshot): void

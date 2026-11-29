@@ -4,6 +4,9 @@
         <span>{{ round.shots_count|quantity(0) }} tirs · {{ round.lost_count|quantity(0) }} {{ round.lost_count > 1 ? 'pertes' : 'perte' }}</span>
     </summary>
     <div class="report-round-content">
+        {% if playerBoard|default(false) %}
+            {% include 'combat/_player_formations.html.twig' with {columns: round.formations, has_stats: true, prefix: 'round-'~round.number} %}
+        {% else %}
         <div class="table-scroll" role="region" tabindex="0" aria-label="Round {{ round.number }}, comparaison des camps">
             <div class="combat-versus">
             {% for side, sideLabel in {own:'Votre camp', enemy:'Camp adverse'} %}
@@ -34,6 +37,7 @@
             {% endfor %}
             </div>
         </div>
+        {% endif %}
         <p class="report-table-note">Début / fin : effectifs · Pertes : destructions de ce round · Tirs : armes principales et secondaires · Préc. : proportion de tirs touchés.</p>
     </div>
 </details>
