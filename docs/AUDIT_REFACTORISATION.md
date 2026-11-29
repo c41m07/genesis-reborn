@@ -104,3 +104,28 @@ Le [test HTTP des pages administratives](../app/tests/Controller/AdminDedicatedP
 Les deux [parcours navigateur](../app/tests/browser/admin-projects-refonte.spec.mjs) passent sur un projet éphémère. La liste affiche le maximum attendu de cinq récompenses pour le modèle témoin. Les scénarios couvrent aussi les deux thèmes, les cinq ressources, les paliers, les erreurs de saisie, la version du modèle et la pagination sans JavaScript. Fusion locale vers dev après recette, CI sautée selon la consigne du chantier.
 
 **Reprise du 29 novembre sur `9c4c2ab3`.** Depuis la fusion de la #218 à `40187c4c`, seul DESIGN.md a changé. GitHub indique que la [PR Hall #202](https://github.com/c41m07/genesis-reborn/pull/202) est ouverte en brouillon. Sa tête `dc622954` ne figure pas dans l’ascendance de dev. Aucun lot indépendant du tableau ne reste à exécuter. La mesure combat reste en attente de cette intégration.
+
+## 29 novembre 2026 — Arrivées avant un round de combat
+
+Le commit de fusion du [Hall #202](https://github.com/c41m07/genesis-reborn/pull/202), `48eb3749`, sert de référence à la [PR #220](https://github.com/c41m07/genesis-reborn/pull/220). Le [service de combat](../app/src/Service/Combat/CombatEventService.php) chargeait toutes les flottes en trajet vers la planète pour décider si le tour devait attendre. Le [repository](../app/src/Repository/GameRepository.php) ramène maintenant une seule valeur, la première échéance non nulle, toutes missions confondues. Le service compare cet instant UTC à l’horloge après la lecture. À l’égalité, il reporte le round, renouvelle le jeton et programme un message à une seconde.
+
+### Mesure avant et après
+
+Même gestionnaire `CombatEventDueHandler`, premier round dû à 12 h 01 UTC, deux sondes de chaque côté. Sur MariaDB jetable, 2 ou 1 000 transports synthétiques visent la planète à 12 h 02. Dans le scénario avec arrivée échue, le dernier transport arrive à 12 h 01. Chaque appel repart du même état par rollback, avec un EntityManager vidé, le même mode test/debug et PHP 8.4 limité à 512 Mio. Médianes de sept passages après un échauffement. Le temps serveur couvre l’appel du gestionnaire. Le temps SQL cumule les instructions via le profilage MariaDB. La mémoire est le surcroît de pic PHP pendant l’appel.
+
+| Flottes | Échues | Serveur avant → après (ms) | SQL avant → après (ms) | Instructions SQL avant → après | Pic PHP avant → après (Kio) |
+|---:|---:|---:|---:|---:|---:|
+| 2 | 0 | 12,96 → 11,59 | 5,05 → 4,80 | 26 → 26 | 444,2 → 436,0 |
+| 2 | 1 | 3,89 → 3,33 | 1,58 → 1,40 | 10 → 10 | 122,0 → 111,8 |
+| 1000 | 0 | 50,85 → 11,69 | 6,03 → 4,96 | 26 → 26 | 3064,1 → 436,0 |
+| 1000 | 1 | 44,49 → 3,48 | 2,95 → 1,63 | 10 → 10 | 2842,0 → 111,8 |
+
+Le bénéfice apparaît surtout à 1 000 flottes grâce à la suppression de l’hydratation des entités. Les temps SQL varient selon le scénario. À froid, en production et sur un cycle complet de transport Messenger, le gain reste non mesuré.
+
+### Recette et points ouverts
+
+- [Suite de combat](../app/tests/Integration/CombatEventTest.php) réussie sur la base jetable (21 tests, 292 assertions). Le test définitif de la lecture minimale a aussi été rejoué avec deux échéances distinctes (6 assertions). La suite couvre notamment l’arrivée à l’échéance, le rejeu, les renforts et le rapport final. Une première exécution avec la limite PHP par défaut de 128 Mio s’est interrompue sur le scénario à dix millions de vaisseaux. La suite complète a été exécutée avec 1 Gio.
+- [Sortie de commandement du Hall](../app/tests/Integration/GuildHallTest.php), deux variantes de retour à l’emplacement d’origine, 62 assertions réussies. Banc de mesure avant et après, 34 assertions à chaque fois.
+- Concurrence exercée sur la référence et la version livrée. Deux processus PHP livrent deux messages distincts au même combat. Un verrou témoin retient les deux arrivées pendant l’appel du round. Vérifications sur les participants, leur round d’entrée, le renouvellement du jeton, l’unicité de l’outbox et le rejeu du tour. Dans les deux versions, une première livraison échoue avec `SAVEPOINT DOCTRINE_2 does not exist`. La nouvelle livraison explicite réussit, puis les rejeux gardent un seul participant par flotte et un seul round (12 assertions). Le redémarrage automatique par le transport reste à vérifier.
+- Le calcul du rattrapage consulte de nouveau l’horloge après les verrous. Une frontière de minute peut donc être franchie entre le contrôle des arrivées et ce calcul, comme sur la référence. Toute évolution de cette règle ou des verrous constitue un lot séparé.
+- Lint PHP des trois fichiers et `git diff --check` réussis. CI sautée conformément à la consigne du chantier. Prochaine mesure dans le [suivi](SUIVI_REFACTORISATION.md).
