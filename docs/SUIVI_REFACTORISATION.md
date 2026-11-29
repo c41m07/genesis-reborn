@@ -1,6 +1,6 @@
 # Reprendre la refactorisation
 
-Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `831bd578` (fusion du correctif worker #226). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
+Dernier lot vérifié sur la base `origin/dev` à `e767ab67` (fusion de la rotation #228). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
 
 ## État vérifié
 
@@ -23,11 +23,12 @@ Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `831bd578` (fusion du
 | Origine de l’erreur de l’arrivée | [PR #225](https://github.com/c41m07/genesis-reborn/pull/225), branche `docs/origine-erreur-arrivees`, base `fe3dc7fd`, rapport `2d221789` | Première erreur identifiée sur les deux schémas. Huit témoins sur migrations et 109 assertions. Rapport et guide intégrés sur dev avec CI sautée. |
 | Reprise du worker | [PR #226](https://github.com/c41m07/genesis-reborn/pull/226), branche `fix/reprise-transaction-worker`, base `d2dbe6c6`, correctif `36bc650e` | Fusionné à `831bd578`. La première relivraison sur le même processus termine le combat dans les deux répétitions. [Résultats et limites](AUDIT_REFACTORISATION.md#reprise-sur-le-même-consommateur). |
 | Interblocages lors de l’attribution de boosts | [PR #227](https://github.com/c41m07/genesis-reborn/pull/227), branche `docs/concurrence-flotte-boost`, base `831bd578`, diagnostic `b3b7f2ce` | Deux interblocages reproduits en local. Quatre essais, 62 assertions. Lot documentaire vers dev avec CI sautée. [Protocole et résultats](AUDIT_REFACTORISATION.md#interblocages-entre-départ-de-flotte-et-attribution-de-boost). |
-| Clôture hebdomadaire | [PR #228](https://github.com/c41m07/genesis-reborn/pull/228), branche `fix/verrous-recompense-hebdomadaire`, base `6b450275`, code `0366b88d` | Accord reçu pour les deux correctifs. Rotation validée, CI sautée. |
+| Clôture hebdomadaire | [PR #228](https://github.com/c41m07/genesis-reborn/pull/228), branche `fix/verrous-recompense-hebdomadaire`, base `6b450275`, code `0366b88d` | Accord reçu pour les deux correctifs. Rotation intégrée à `e767ab67`, CI sautée. |
+| Récompense de combat | [PR #229](https://github.com/c41m07/genesis-reborn/pull/229), branche `fix/verrous-recompense-combat`, base `e767ab67`, code `cf079ca4` | Combat, quota, renforts et clôture hebdomadaire simultanée vérifiés. [Recettes finales](AUDIT_REFACTORISATION.md#correction-de-la-récompense-du-combat-ordinaire). Livraison vers dev avec CI sautée. |
 
 ## Prochaine action
 
-Terminer le correctif du combat ordinaire autorisé avec celui de la rotation. Vérifier le premier passage des deux actions, leur rejeu et le plafond de boosts lorsqu’une autre mission termine pendant l’attente. La décision sur la frontière de minute des rounds reste indépendante.
+L’audit et les deux correctifs de concurrence autorisés sont terminés. Aucun lot de refactorisation identifié ne reste à exécuter. La seule décision produit reportée porte sur le franchissement d’une minute pendant le rattrapage des rounds. Conserver la règle actuelle sauf demande explicite de la modifier.
 
 ## À chaque « continue »
 
