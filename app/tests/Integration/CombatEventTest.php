@@ -37,6 +37,8 @@ use Symfony\Component\Clock\MockClock;
 
 final class CombatEventTest extends KernelTestCase
 {
+    use \App\Tests\Support\WaitsForDatabaseLock;
+
     private EntityManagerInterface $em;
 
     protected function setUp(): void
@@ -496,6 +498,53 @@ final class CombatEventTest extends KernelTestCase
             'SELECT COUNT(*) FROM combat_round_checkpoint_part WHERE combat_event_id = ?',
             [$event->id],
         ));
+    }
+
+    public function testWinningCombatSeesTheRiskRewardCommittedWhileItWaits(): void
+    {
+        $clock = $this->clock();
+        $target = $this->join($this->player('QuotaDefender'));
+        $attacker = $this->player('QuotaAttacker');
+        $origin = $this->join($attacker);
+        $fleet = $this->attackFleet($attacker, $origin, $target, 'quota');
+        $combat = self::getContainer()->get(CombatEventService::class);
+        self::assertTrue(self::getContainer()->get(GameManager::class)->transaction(fn () => $combat->joinAttack($fleet)));
+        $event = $this->em->getRepository(CombatEvent::class)->findOneBy(['planet' => $target]);
+        $token = $event->dispatchToken;
+        $clock->sleep(60);
+        $other = $this->attackFleet($attacker, $origin, $target, 'other');
+        $other->status = 'returning';
+        $this->em->flush();
+
+        $member = $attacker->currentPlayerUniverse;
+        $db = $this->em->getConnection();
+        $round = new \Symfony\Component\Process\Process([
+            PHP_BINARY, dirname(__DIR__).'/Support/concurrent_combat_round.php',
+            $clock->now()->format(DATE_ATOM), (string) $event->id, $token,
+        ], timeout: 25);
+        $db->beginTransaction();
+        try {
+            $db->fetchOne('SELECT id FROM player_universe WHERE id = ? FOR UPDATE', [$member->id]);
+            $round->start();
+            $this->waitForLock($round, 'player_universe');
+            $db->fetchOne('SELECT id FROM planet WHERE id = ? FOR UPDATE NOWAIT', [$target->id]);
+            self::assertTrue(self::getContainer()->get(\App\Service\Boost\BoostGrantService::class)->awardRiskMission($member, $other));
+            $db->commit();
+            self::assertSame(0, $round->wait(), $round->getErrorOutput());
+        } finally {
+            if ($db->isTransactionActive()) {
+                $db->rollBack();
+            }
+            $round->stop(0.5);
+        }
+
+        self::getContainer()->get(CombatEventDueHandler::class)(new CombatEventDue($event->id, $token));
+        $reports = $this->em->getRepository(CombatLog::class)->findBy(['combatEvent' => $event]);
+        self::assertCount(1, $reports);
+        self::assertSame('attacker_wins', $reports[0]->outcome);
+        $boosts = $this->em->getRepository(PlayerBoost::class)->findBy(['playerUniverse' => $member, 'sourceType' => 'risk_mission']);
+        self::assertCount(1, $boosts);
+        self::assertSame('risk-fleet-'.$other->id, $boosts[0]->sourceKey);
     }
 
     public function testCombatClosesAsSoonAsTheDefenderCampIsEmptyAndRejectsLateAttackers(): void

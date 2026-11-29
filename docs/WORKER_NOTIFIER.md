@@ -180,6 +180,8 @@ Lors d’une arrivée de flotte, le report concurrent d’un combat peut provoqu
 
 Pour diagnostiquer ce cas, corréler les tentatives de `FleetArrived`, le processus qui les a traitées, la file d’échec, l’état de la flotte et le round courant. [Recette et limites](AUDIT_REFACTORISATION.md#relivraison-de-deux-arrivées-simultanées)
 
+Pour une erreur 1213 pendant une attribution de boost, relever les transactions et les tables citées par InnoDB. Les départs concurrents d’une flotte, la résolution d’une victoire et la clôture de rotation ont des recettes distinctes. [Diagnostic des verrous](AUDIT_REFACTORISATION.md#interblocages-entre-départ-de-flotte-et-attribution-de-boost) et [vérifications après correction](AUDIT_REFACTORISATION.md#correction-de-la-récompense-du-combat-ordinaire).
+
 Les services de jeu disposent aussi de chemins de réconciliation, notamment `QueueService::synchronize()`. Une action peut donc être finalisée lors d’un accès métier avant la consommation de son message ; les contrôles du gestionnaire doivent accepter cette situation sans répéter l’effet.
 
 ## Publication par notifier

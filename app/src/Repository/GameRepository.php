@@ -2,7 +2,7 @@
 
 namespace App\Repository;
 
-use App\Entity\{Player, PlayerUniverse, Universe, Galaxy, SolarSystem, Planet, PlanetResource, PlanetBuilding, PlayerTechnology, Fleet, FleetShip, PlayerDiscovery, QueueItem, OutboxMessage, PirateAttackCampaign, PirateReconnaissance, CombatLog, CombatParticipant, PlayerBoost, BoostEvent, BoostEventContribution, GameEvent, Guild, GuildProject, GuildProjectDefinition, GuildProjectContribution};
+use App\Entity\{Player, PlayerUniverse, Universe, Galaxy, SolarSystem, Planet, PlanetResource, PlanetBuilding, PlayerTechnology, Fleet, FleetShip, PlayerDiscovery, QueueItem, OutboxMessage, PirateAttackCampaign, PirateReconnaissance, CombatLog, CombatEvent, CombatParticipant, PlayerBoost, BoostEvent, BoostEventContribution, GameEvent, Guild, GuildProject, GuildProjectDefinition, GuildProjectContribution};
 use Doctrine\DBAL\{ArrayParameterType, LockMode, Query\QueryBuilder};
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
@@ -848,6 +848,25 @@ final class GameRepository
             ->setParameter('missions', $missions)->setParameter('traveling', 'traveling')
             ->setParameter('orbit', 'orbit')->setParameter('pending', 'orbit_pending')
             ->orderBy('f.arrivalAt', 'ASC')->addOrderBy('f.id', 'ASC')->getQuery()->getResult();
+    }
+
+    public function lockCombatEvent(int $id): ?CombatEvent
+    {
+        return $this->em->createQueryBuilder()->select('e')->from(CombatEvent::class, 'e')
+            ->where('e.id = :id')->setParameter('id', $id)->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)->setHint(Query::HINT_REFRESH, true)
+            ->getOneOrNullResult();
+    }
+
+    /** @return list<int> Participations susceptibles de recevoir une récompense dans un combat ordinaire. */
+    public function possibleCombatRewardMembers(int $eventId): array
+    {
+        return array_map('intval', $this->em->getConnection()->fetchFirstColumn(
+            "SELECT DISTINCT p.player_universe_id FROM combat_participant p JOIN fleet f ON f.id = p.fleet_id
+             WHERE p.combat_event_id = ? AND ((p.role = 'attacker' AND f.mission IN ('attack', 'conquer'))
+                OR (p.role = 'defender' AND f.mission = 'defend')) ORDER BY p.player_universe_id",
+            [$eventId],
+        ));
     }
 
     public function earliestTravelingFleetArrival(Planet $planet): ?\DateTimeImmutable
