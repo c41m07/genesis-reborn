@@ -66,3 +66,11 @@ Une requête synthétique omettant entièrement le champ `duration_hours` a éga
 Le [test HTTP de la Bourse](../app/tests/Controller/ResourceMarketTest.php) couvre une station fermée avec une bannière publiée, le titre de repli du marché des joueurs quand seule une autre publication est visible dans un autre univers, la parution à l’heure prévue et l’aperçu du brouillon dans l’administration. La classe passe sur MariaDB éphémère avec 17 tests et 237 assertions. Le lint PHP, 292 gabarits Twig, 80 fichiers YAML et le conteneur Symfony passent également.
 
 La recette [galaxie → station → Bourse](../app/tests/browser/galaxy-market.spec.mjs) passe sur un projet Compose éphémère. Au premier essai, le manifeste local référençait deux bundles JavaScript absents et le marqueur de la station restait masqué. Après compilation avec `make assets` et contrôle des fichiers référencés, le même scénario passe sans modification du test. Fusion dans dev après les contrôles locaux, CI sautée sur demande du propriétaire.
+
+## 29 novembre 2026 — Durée manquante sur un formulaire de rotation
+
+[PR #216](https://github.com/c41m07/genesis-reborn/pull/216), base `dev` à `79330f9d`, correctif `e71d6a09`. Sur l’ancienne URL de création, soumettre le formulaire réel en retirant uniquement le champ de durée faisait échouer Twig lors de l’affichage de l’erreur. Le [gabarit](../app/templates/admin/weekly_rotation_form.html.twig) affiche désormais une valeur vide si la clé manque. Le serveur continue d’exiger une durée entre 1 et 720 heures et la valeur initiale du formulaire de création reste 168 heures.
+
+Sur MariaDB jetable, le [test HTTP](../app/tests/Controller/AdminDedicatedPagesTest.php) échoue avant correction sur la clé absente. Après correction, il retrouve le champ vide, le message de validation et le nom déjà saisi. La classe passe avec 202 assertions. Le lint PHP, Twig, YAML et le conteneur Symfony passent. Correctif de rendu, performance non mesurée.
+
+Les deux parcours Playwright des rotations passent sur base éphémère, dont les trois pages à 390, 768 et 1440 px dans les deux thèmes, l’activation au clavier et les erreurs de formulaire sans JavaScript. Fusion vers dev selon la consigne du chantier, CI sautée.
