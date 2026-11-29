@@ -1,6 +1,6 @@
 # Reprendre la refactorisation
 
-Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `48eb3749` (fusion du Hall). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
+Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `a7e4da99` (fusion du lot des arrivées). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
 
 ## État vérifié
 
@@ -16,10 +16,11 @@ Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `48eb3749` (fusion du
 | Formulaire des modèles de projets de guilde | [PR #218](https://github.com/c41m07/genesis-reborn/pull/218), branche `refactor/contexte-formulaire-projet-guilde`, révision applicative `11e89ca1`, base `23a20d8a` | Fusionnée sur dev à `40187c4c`. Donnée inutilisée retirée du formulaire. Le plafond de récompenses reste affiché dans la liste. |
 | Hall | [PR #202](https://github.com/c41m07/genesis-reborn/pull/202), tête `67929aa2` | Fusionnée dans dev à `48eb3749`. Liens vers les deux rapports ajoutés dans l’index. |
 | Arrivées pendant un combat | [PR #220](https://github.com/c41m07/genesis-reborn/pull/220), branche `refactor/lecture-arrivees-combat`, base `48eb3749`, révision applicative `c240f19b` | Lot intégré à dev par la #220, CI sautée. Lecture de la première échéance, mesure sur 2 et 1 000 flottes et recette concurrente détaillées dans le rapport. |
+| Profils des défenses | [PR #221](https://github.com/c41m07/genesis-reborn/pull/221), branche `refactor/lectures-profils-defenses`, base `a7e4da99`, code `bf54a625` | Recette locale réussie. Fusion vers dev avec CI sautée. Mesures à zéro, un et quatre types dans le rapport. |
 
 ## Prochaine action
 
-Mesurer les lectures des technologies et bâtiments lors de la préparation des défenses au premier round. Comparer une défense active à plusieurs types actifs sur une base jetable, vérifier le profil inscrit dans le rapport de combat et le rejeu. Si les lectures répétées ont un coût mesurable, étudier leur mutualisation dans la même opération.
+Vérifier le signal de vie du relais d’outbox depuis la commande `app:outbox:relay`. Sur une instance jetable, provoquer un échec contrôlé d’une phase annexe, relever les phases suivantes, le résultat de la commande et l’horodatage du signal. Comparer avec le [guide du worker](WORKER_NOTIFIER.md). Si le guide diverge, corriger la documentation selon les observations. Toute modification du comportement du worker attend une décision du propriétaire.
 
 Deux points sensibles restent distincts du lot des arrivées. Une livraison simultanée a échoué au premier essai sur la référence et sur la version optimisée, puis réussi après une nouvelle livraison. Le rattrapage des rounds relit aussi l’horloge après les verrous. Toute proposition touchant aux verrous, au worker ou à la règle de rattrapage attend une décision du propriétaire.
 
