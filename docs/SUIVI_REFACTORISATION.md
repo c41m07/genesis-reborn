@@ -23,10 +23,11 @@ Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `831bd578` (fusion du
 | Origine de l’erreur de l’arrivée | [PR #225](https://github.com/c41m07/genesis-reborn/pull/225), branche `docs/origine-erreur-arrivees`, base `fe3dc7fd`, rapport `2d221789` | Première erreur identifiée sur les deux schémas. Huit témoins sur migrations et 109 assertions. Rapport et guide intégrés sur dev avec CI sautée. |
 | Reprise du worker | [PR #226](https://github.com/c41m07/genesis-reborn/pull/226), branche `fix/reprise-transaction-worker`, base `d2dbe6c6`, correctif `36bc650e` | Fusionné à `831bd578`. La première relivraison sur le même processus termine le combat dans les deux répétitions. [Résultats et limites](AUDIT_REFACTORISATION.md#reprise-sur-le-même-consommateur). |
 | Interblocages lors de l’attribution de boosts | [PR #227](https://github.com/c41m07/genesis-reborn/pull/227), branche `docs/concurrence-flotte-boost`, base `831bd578`, diagnostic `b3b7f2ce` | Deux interblocages reproduits en local. Quatre essais, 62 assertions. Lot documentaire vers dev avec CI sautée. [Protocole et résultats](AUDIT_REFACTORISATION.md#interblocages-entre-départ-de-flotte-et-attribution-de-boost). |
+| Clôture hebdomadaire | [PR #228](https://github.com/c41m07/genesis-reborn/pull/228), branche `fix/verrous-recompense-hebdomadaire`, base `6b450275`, code `0366b88d` | Accord reçu pour les deux correctifs. Rotation validée, CI sautée. |
 
 ## Prochaine action
 
-Les investigations prévues par l’audit sont terminées. Deux interblocages ont été reproduits entre un départ de flotte et une attribution de boost. La modification des verrous attend une décision explicite du propriétaire. Après accord, traiter d’abord le combat ordinaire, puis la clôture hebdomadaire, chacun avec sa barrière et son témoin séquentiel. Vérifier zéro nouvel interblocage, une seule récompense et un seul départ après rejeu. La décision de gameplay sur la frontière de minute des rounds reste indépendante.
+Terminer le correctif du combat ordinaire autorisé avec celui de la rotation. Vérifier le premier passage des deux actions, leur rejeu et le plafond de boosts lorsqu’une autre mission termine pendant l’attente. La décision sur la frontière de minute des rounds reste indépendante.
 
 ## À chaque « continue »
 

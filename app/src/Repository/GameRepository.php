@@ -1147,12 +1147,55 @@ final class GameRepository
             return [];
         }
 
-        // La première lecture de la transaction doit être verrouillante. Une lecture
+        // Les lectures précédant ce verrou doivent être verrouillantes. Une lecture
         // ordinaire avant ce verrou figerait un instantané ignorant la rotation déjà inscrite.
         return $this->em->createQueryBuilder()->select('u')->from(Universe::class, 'u')
             ->where('u.id IN (:ids)')->andWhere('u.status = :status')
             ->setParameter('ids', $ids)->setParameter('status', 'active')->orderBy('u.id', 'ASC')
             ->getQuery()->setLockMode(LockMode::PESSIMISTIC_WRITE)->setHint(Query::HINT_REFRESH, true)->getResult();
+    }
+
+    /** @return array{events: list<int>, members: list<int>} Lignes à verrouiller pour les clôtures de cet instant. */
+    public function closingBoostLockIds(\DateTimeImmutable $now): array
+    {
+        $rows = $this->em->getConnection()->fetchAllAssociative(
+            "SELECT DISTINCT e.id, c.player_universe_id
+             FROM boost_event e LEFT JOIN boost_event_contribution c ON c.event_id = e.id
+             WHERE e.status = 'active' AND e.ends_at <= ? ORDER BY e.id, c.player_universe_id",
+            [$now], [Types::DATETIME_IMMUTABLE],
+        );
+        $events = $members = [];
+        foreach ($rows as $row) {
+            $events[(int) $row['id']] = (int) $row['id'];
+            if ($row['player_universe_id'] !== null) {
+                $members[(int) $row['player_universe_id']] = (int) $row['player_universe_id'];
+            }
+        }
+        sort($members, SORT_NUMERIC);
+
+        return ['events' => array_values($events), 'members' => $members];
+    }
+
+    /** @param list<int> $ids */
+    public function lockRewardMembers(array $ids): void
+    {
+        if ($ids !== []) {
+            $this->em->getConnection()->fetchFirstColumn(
+                'SELECT id FROM player_universe WHERE id IN (?) ORDER BY id FOR UPDATE',
+                [$ids], [ArrayParameterType::INTEGER],
+            );
+        }
+    }
+
+    /** @param list<int> $ids */
+    public function lockClosingBoostEvents(array $ids): void
+    {
+        if ($ids !== []) {
+            $this->em->getConnection()->fetchFirstColumn(
+                'SELECT id FROM boost_event WHERE id IN (?) ORDER BY id FOR UPDATE',
+                [$ids], [ArrayParameterType::INTEGER],
+            );
+        }
     }
 
     public function weeklyBoostEventFor(Universe $universe, \DateTimeImmutable $monday): ?BoostEvent

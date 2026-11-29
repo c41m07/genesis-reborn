@@ -31,52 +31,71 @@ final class BoostEventService
         $monday = $now->modify('monday this week')->setTime(0, 0);
         $ids = $anchor <= $now && $monday >= $anchor ? $this->repo->activeUniverseIds() : [];
 
-        return $this->manager->transaction(function () use ($now, $settings, $anchor, $monday, $ids): array {
-            $universes = $this->repo->lockActiveUniversesForRotation($ids);
-            if ($universes !== []) {
-                $this->scheduleWeeklyInstances($universes, $monday, $anchor, $settings);
-            }
-            $closed = 0;
-            foreach ($this->repo->boostEvents('active') as $event) {
-                if ($event->endsAt && $event->endsAt <= $now) {
-                    $this->manager->lock($event);
-                    if ($event->status === 'active' && $event->endsAt && $event->endsAt <= $now) {
-                        $this->close($event, $now);
-                        $this->manager->flush();
-                        ++$closed;
-                    }
+        // Les contributeurs peuvent changer pendant l’attente. Recommencer avant toute écriture
+        // si une clôture demande une ligne absente du premier relevé.
+        do {
+            $locks = $this->repo->closingBoostLockIds($now);
+            $result = $this->manager->transaction(function () use ($now, $settings, $anchor, $monday, $ids, $locks): ?array {
+                $this->repo->lockRewardMembers($locks['members']);
+                $universes = $this->repo->lockActiveUniversesForRotation($ids);
+                $this->repo->lockClosingBoostEvents($locks['events']);
+                if ($this->repo->closingBoostLockIds($now) !== $locks) {
+                    return null;
                 }
-            }
 
-            $started = 0;
-            $limit = max(1, min(20, (int) ($settings['max_concurrent'] ?? 2)));
-            foreach ($this->repo->activeUniverses() as $universe) {
-                foreach ($this->repo->boostEventsForUniverse('scheduled', $universe) as $event) {
-                    if ($event->scheduledAt > $now) {
-                        break;
-                    }
-                    if (($event->configuration['guided'] ?? false) && $event->endsAt && $event->endsAt <= $now) {
-                        $this->manager->lock($event);
-                        if ($event->status === 'scheduled' && $event->endsAt <= $now) { $event->status='cancelled';$event->closedAt=$now;$this->manager->flush(); }
-                        continue;
-                    }
-                    if (count($this->repo->boostEventsForUniverse('active', $universe)) >= $limit) {
-                        break;
-                    }
-                    $this->manager->lock($event);
-                    if ($event->status !== 'scheduled' || $event->scheduledAt > $now) {
-                        continue;
-                    }
-                    $event->status = 'active';
-                    $event->startedAt = $now;
-                    if (!($event->configuration['guided'] ?? false)) $event->endsAt = $now->modify('+' . $event->durationSeconds . ' seconds');
+                return $this->advanceEvents($now, $settings, $anchor, $monday, $universes);
+            });
+        } while ($result === null);
+
+        return $result;
+    }
+
+    /** @param list<Universe> $universes Univers actifs déjà verrouillés. */
+    private function advanceEvents(\DateTimeImmutable $now, array $settings, \DateTimeImmutable $anchor, \DateTimeImmutable $monday, array $universes): array
+    {
+        if ($universes !== []) {
+            $this->scheduleWeeklyInstances($universes, $monday, $anchor, $settings);
+        }
+        $closed = 0;
+        foreach ($this->repo->boostEvents('active') as $event) {
+            if ($event->endsAt && $event->endsAt <= $now) {
+                $this->manager->lock($event);
+                if ($event->status === 'active' && $event->endsAt && $event->endsAt <= $now) {
+                    $this->close($event, $now);
                     $this->manager->flush();
-                    ++$started;
+                    ++$closed;
                 }
             }
+        }
 
-            return ['started' => $started, 'closed' => $closed];
-        });
+        $started = 0;
+        $limit = max(1, min(20, (int) ($settings['max_concurrent'] ?? 2)));
+        foreach ($this->repo->activeUniverses() as $universe) {
+            foreach ($this->repo->boostEventsForUniverse('scheduled', $universe) as $event) {
+                if ($event->scheduledAt > $now) {
+                    break;
+                }
+                if (($event->configuration['guided'] ?? false) && $event->endsAt && $event->endsAt <= $now) {
+                    $this->manager->lock($event);
+                    if ($event->status === 'scheduled' && $event->endsAt <= $now) { $event->status='cancelled';$event->closedAt=$now;$this->manager->flush(); }
+                    continue;
+                }
+                if (count($this->repo->boostEventsForUniverse('active', $universe)) >= $limit) {
+                    break;
+                }
+                $this->manager->lock($event);
+                if ($event->status !== 'scheduled' || $event->scheduledAt > $now) {
+                    continue;
+                }
+                $event->status = 'active';
+                $event->startedAt = $now;
+                if (!($event->configuration['guided'] ?? false)) $event->endsAt = $now->modify('+' . $event->durationSeconds . ' seconds');
+                $this->manager->flush();
+                ++$started;
+            }
+        }
+
+        return ['started' => $started, 'closed' => $closed];
     }
 
     public function recordExplorationDiscovery(PlayerUniverse $membership, SolarSystem $system): int
