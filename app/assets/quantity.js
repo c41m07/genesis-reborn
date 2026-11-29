@@ -1,9 +1,19 @@
 const units = [[1e12, 'Bn'], [1e9, 'Md'], [1e6, 'M'], [1e3, 'k']];
 
-export function exactNumber(value, decimals = 0) {
-    return Number(value).toLocaleString('fr-FR', {
+function frenchNumberFormat(decimals) {
+    return new Intl.NumberFormat('fr-FR', {
         minimumFractionDigits: decimals, maximumFractionDigits: decimals,
-    }).replaceAll('\u202f', ' ').replaceAll('\u00a0', ' ');
+    });
+}
+
+const integerFormat = frenchNumberFormat(0);
+const twoDecimalFormat = frenchNumberFormat(2);
+
+export function exactNumber(value, decimals = 0) {
+    let format = integerFormat;
+    if (decimals === 2) format = twoDecimalFormat;
+    else if (decimals !== 0) format = frenchNumberFormat(decimals);
+    return format.format(Number(value)).replaceAll('\u202f', ' ').replaceAll('\u00a0', ' ');
 }
 
 export function compactNumber(value, decimals = 0) {

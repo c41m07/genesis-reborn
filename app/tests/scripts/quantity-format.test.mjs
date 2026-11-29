@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 const source = await readFile(new URL('../../assets/quantity.js', import.meta.url), 'utf8');
-const { compactNumber, displayQuantity } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const { exactNumber, compactNumber, displayQuantity } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 const cases = JSON.parse(await readFile(new URL('../Fixtures/quantity-format.json', import.meta.url), 'utf8'));
 
 test('Seuils et suffixes identiques au rendu Twig', () => {
@@ -18,4 +18,11 @@ test('La valeur exacte suit les actualisations de quantité', () => {
     displayQuantity(target, 9999);
     assert.equal(target.textContent, '9 999');
     assert.equal(target.title, '9 999');
+});
+
+test('Les précisions alternées conservent le format français exact', () => {
+    assert.equal(exactNumber(1234.567, 2), '1 234,57');
+    assert.equal(exactNumber(-1234.567), '-1 235');
+    assert.equal(exactNumber(1234.567, 3), '1 234,567');
+    assert.equal(exactNumber(1234, 2), '1 234,00');
 });
