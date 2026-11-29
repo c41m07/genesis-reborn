@@ -398,14 +398,14 @@ final class FleetService
                         return;
                     }
                     $this->orbitRequests->close($f,'arrived',$this->clock->now());
-                    if(!$this->combats->joinOpenDefense($f)) $this->startOrbit($f);
+                    if(!$this->combats->joinOpenDefense($f, $f->arrivalAt)) $this->startOrbit($f);
                     $this->notifications->enqueue($m,'Votre flotte rejoint l’orbite autorisée de '.$f->destination->name.'.',journalKind:'arrival');
                     if($f->destination->owner->id!==$m->id) $this->notifications->enqueue($f->destination->owner,'Une flotte autorisée de '.$m->getDisplayName().' est arrivée sur '.$f->destination->name.'.',journalKind:'arrival');
                     return;
                 }
                 if(!$this->combats->canOrbit($m,$f->destination)) { $f->releaseOrbitFuel();$this->startReturn($f,$f->arrivalAt);return; }
                 if($this->combats->orbitAutoAccepted($m,$f->destination)) {
-                    if($this->combats->joinOpenDefense($f)) return;
+                    if($this->combats->joinOpenDefense($f, $f->arrivalAt)) return;
                     $this->startOrbit($f);
                     $this->notifications->enqueue($m,'Votre flotte est acceptée automatiquement en orbite sur '.$f->destination->name.'.',journalKind:'arrival');
                     $this->notifications->enqueue($f->destination->owner,'Flotte alliée en orbite sur '.$f->destination->name.'.',journalKind:'arrival');
