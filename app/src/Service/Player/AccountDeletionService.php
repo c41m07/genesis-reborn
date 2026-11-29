@@ -42,6 +42,7 @@ final class AccountDeletionService
             $player->firstPlanetStarterPending=false;
             $this->em->getConnection()->delete('daily_reward_claim', ['player_id' => $player->id]);
             $this->em->getConnection()->delete('advent_claim', ['player_id' => $player->id]);
+            $this->em->getConnection()->delete('achievement_progress', ['player_id' => $player->id]);
             $this->em->getConnection()->delete('profile_cosmetic', ['player_id' => $player->id]);
             $this->em->getConnection()->delete('advent_binding', ['player_id' => $player->id]);
             $this->em->getConnection()->delete('advent_progression', ['player_id' => $player->id]);

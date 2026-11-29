@@ -124,6 +124,7 @@ final class GuildHallTest extends KernelTestCase
         self::assertSame('returning', $fleet->status);
         self::assertSame(['metal' => 15], array_filter($this->em->find(GuildHallStock::class, $hallId)->materials));
         self::assertEqualsWithDelta(25.0, $fleet->cargo['metal'], 0.001);
+        self::assertEquals(1, $this->em->getConnection()->fetchOne("SELECT amount FROM achievement_progress WHERE player_id=? AND track='hall'", [$fleet->playerUniverse->player->id]));
         self::assertNotSame($outboundToken, $fleet->dispatchToken);
         self::assertSame(1, $fuelExpenses->count(['fleetId' => $id]));
         $outboundExpense = $fuelExpenses->findOneBy(['fleetId' => $id, 'phase' => 'outbound']);
