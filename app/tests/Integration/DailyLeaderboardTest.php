@@ -63,6 +63,18 @@ final class DailyLeaderboardTest extends KernelTestCase
         throw new \RuntimeException('Joueur absent du classement.');
     }
 
+    public function testLiveRanksStayWithTheirPlayerWhenCategoriesAreTied(): void
+    {
+        $zulu = $this->join('ZuluRank');
+        $alpha = $this->join('AlphaRank');
+        $this->ship($zulu, 10);
+
+        $rows = self::getContainer()->get(LeaderboardService::class)->forUniverse($alpha);
+        self::assertSame([$zulu->id, $alpha->id], array_map(static fn (array $row) => $row['membership']->id, $rows));
+        self::assertSame(['points' => 1, 'buildings' => 2, 'research' => 2, 'fleet' => 1, 'planets' => 2], $rows[0]['ranks']);
+        self::assertSame(['points' => 2, 'buildings' => 1, 'research' => 1, 'fleet' => 2, 'planets' => 1], $rows[1]['ranks']);
+    }
+
     public function testScoresAndRanksStayFrozenUntilParisMidnightWithSignedChanges(): void
     {
         $a = $this->join('Alpha');$b = $this->join('Beta');
