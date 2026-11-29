@@ -75,7 +75,8 @@ final class InventoryPagesTest extends WebTestCase
     {
         foreach (['/boosts'=>'Boosts','/inventaire/boites'=>'Boîtes','/inventaire/recompenses'=>'Récompenses en attente'] as $url=>$title) {
             $this->client->request('GET',$url);self::assertResponseIsSuccessful();
-            self::assertSelectorTextSame('h1',$title);self::assertTrue($this->client->getResponse()->headers->hasCacheControlDirective('no-store'));
+            self::assertSelectorTextSame('h1', 'Inventaire');
+            self::assertSelectorTextSame('.inventory-approved-hero h2', $title);self::assertTrue($this->client->getResponse()->headers->hasCacheControlDirective('no-store'));
             self::assertSelectorExists('nav[aria-label="Navigation de l’inventaire"] a[href="'.$url.'"][aria-current="page"]');
             self::assertSelectorExists('.sidebar a[href="/boosts"].active');
             self::assertSelectorExists('progress[value="5"][max="100"]');

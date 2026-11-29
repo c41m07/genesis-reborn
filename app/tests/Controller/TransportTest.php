@@ -390,7 +390,8 @@ final class TransportTest extends WebTestCase
 
         $this->client->request('GET', $reportPath);
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.core-report-state', 'Transport en route');
+        self::assertSelectorTextSame('#transport-outcome', 'Transport en route');
+        self::assertSelectorTextContains('.transport-board-metrics', 'Non confirmée');
         $amounts = $this->client->getCrawler()->filter('.report-resource-table td[data-label="Envoyé"]')->each(
             static fn (\Symfony\Component\DomCrawler\Crawler $amount): string => $amount->text(),
         );
