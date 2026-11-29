@@ -8,7 +8,7 @@ Dernier point du 29 novembre 2026. Le [rapport d’audit](AUDIT_REFACTORISATION.
 |---|---|---|
 | Audit initial | `dev` à `17ed7266` | Inventaire transversal et lectures ciblées terminés. |
 | Lint PHP et quantités | [PR #212](https://github.com/c41m07/genesis-reborn/pull/212), branche `refactor/lint-et-formatage-quantites`, commits `5c2d2796` et `733ec30b` | Fusionnés sur `dev` à `023cfb4d`. Périmètre clos. Contrôles locaux consignés dans le rapport. |
-| Rapports et reprise | Branche `docs/audit-refactorisation`, créée depuis `origin/dev` à `023cfb4d` | Lot documentaire. Les travaux applicatifs reprennent au prochain « continue ». |
+| Rapports et reprise | [PR #213](https://github.com/c41m07/genesis-reborn/pull/213) en brouillon, branche `docs/audit-refactorisation`, premier commit documentaire `cee7094f`, base `origin/dev` à `023cfb4d` | Lot documentaire. Les travaux applicatifs reprennent au prochain « continue ». |
 | Hall | [PR #202](https://github.com/c41m07/genesis-reborn/pull/202), branche `feature/hall-operations`, tête `dc622954` | Brouillon ouvert à cet arrêt. Le combat attend son intégration. Le Hall modifie aussi docs/README.md et WORKER_NOTIFIER.md. Reprendre l’indexation des deux rapports après libération de l’index. |
 
 ## Prochaine action
