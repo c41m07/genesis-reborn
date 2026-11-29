@@ -233,9 +233,9 @@ après pertes des participants engagés, comme une attaque ordinaire. Le Centre
 ne permet pas le rappel individuel pendant le départ collectif ; les flottes
 encore à quai peuvent repartir par le parcours de retour habituel.
 
-### Barème Alpha proposé pour 14 joueurs
+### Barème Alpha validé pour 14 joueurs
 
-Le [barème Alpha en JSON](BAREME_ALPHA_HALL.json) est proposé pour 1 chef, 3 officiers et 10 membres. Ces rôles servent à dimensionner le prix, sans créer de condition d’effectif ni de contribution individuelle. Le fichier peut être fourni sous forme de JSON compact à `GUILD_HALL_OPERATIONS_JSON` après validation. Sa présence dans le dépôt ne l’active sur aucun serveur.
+Le [barème Alpha en JSON](BAREME_ALPHA_HALL.json) est validé pour 1 chef, 3 officiers et 10 membres. Ces rôles servent à dimensionner le prix, sans créer de condition d’effectif ni de contribution individuelle. Le fichier peut être fourni sous forme de JSON compact à `GUILD_HALL_OPERATIONS_JSON`. Sa présence dans le dépôt ne l’active sur aucun serveur.
 
 Le calcul prend le catalogue Omega ×1, une colonie en position 5 par personne, les quatre extracteurs basiques niveau 10, une centrale basique niveau 10, sans bonus, unité civile ni saturation des stocks. Pour chaque extracteur, les niveaux productifs valent `10 × 1,0025¹⁰`. En une heure, une colonie produit environ 3 701 métal, 1 856 nano, 923 antimatière et 3 691 hydrogène net après consommation de 4 hydrogènes par antimatière. Les chiffres proviennent du [catalogue](../app/config/game/rules.yaml) et du [calcul de production](../app/src/Service/Colony/ResourceService.php). Les cadences réelles dépendent des colonies et des réglages de l’univers.
 

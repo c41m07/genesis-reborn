@@ -2,7 +2,7 @@
 
 ## Calibrage du Hall Alpha
 
-Pour une guilde de référence de 14 joueurs, le propriétaire demande de multiplier par au moins dix les valeurs du barème proposé et par trois les durées. Le [barème Alpha](BAREME_ALPHA_HALL.json) applique le facteur dix aux matériaux et aux capacités, et le facteur trois aux chantiers et à l’instabilité des Jump Points. Son activation sur le serveur est distincte.
+Pour une guilde de référence de 14 joueurs, le propriétaire valide les valeurs de la révision `74af6f6c`. Le [barème Alpha](BAREME_ALPHA_HALL.json) applique le facteur dix aux matériaux et aux capacités, et le facteur trois aux chantiers et à l’instabilité des Jump Points. Son activation sur le serveur est distincte.
 
 ## Renforts à l’échéance d’un round — 29 novembre 2026
 
