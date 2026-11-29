@@ -224,6 +224,13 @@ test('Hauts faits : obtenir AlphaTesteur, consulter la coupe et équiper le titr
     await page.getByRole('dialog', { name: 'Récompense quotidienne' }).waitFor();
     await page.keyboard.press('Escape');
     const trophy = page.getByRole('link', { name: 'Hauts faits', exact: true });
+    const wikiIcon = page.locator('a[data-header-tooltip="Wiki"] svg');
+    const trophyIcon = trophy.locator('svg');
+    await expect(trophyIcon).toBeVisible();
+    for (const property of ['width', 'height', 'stroke-width', 'stroke', 'fill']) {
+        const reference = await wikiIcon.evaluate((icon, name) => getComputedStyle(icon).getPropertyValue(name), property);
+        await expect(trophyIcon).toHaveCSS(property, reference);
+    }
     await expect(trophy.locator('.admin-notification-count')).toHaveText('1');
     await trophy.focus();
     await page.keyboard.press('Enter');
