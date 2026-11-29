@@ -239,3 +239,19 @@ SchemaTool a d’abord reproduit la séquence 1020 → 1305 → 1305. La série 
 Le banc reprend la première échéance à +60 secondes et la graine 77 de la #224. Il compare les messages de première livraison et les lignes persistées avant la reprise différée. La trace serveur provient de `performance_schema.events_statements_history_long`, avec les collecteurs `events_statements_current` et `events_statements_history_long` actifs. La chronologie est triée par `EVENT_ID` sur la connexion en échec. Les empreintes SQL suffisent pour identifier les tables et les codes d’erreur.
 
 Les huit témoins sur migrations passent avec 109 assertions de recette, y compris les cas où l’échec est attendu. Les fréquences en exploitation et le gain de performance restent non mesurés. La proposition de récupération du worker après un rollback incohérent reste soumise au propriétaire. Un futur correctif doit aussi repasser le témoin du report pendant l’attente, préserver le report, les jetons et les droits, et permettre une reprise sans double effet.
+
+## Reprise sur le même consommateur
+
+Correctif de fiabilité autorisé après la #225. La [PR #226](https://github.com/c41m07/genesis-reborn/pull/226) part de `dev` à `d2dbe6c6`. Le risque pour le joueur était de laisser une flotte en trajet et le premier round en attente après épuisement des tentatives.
+
+| Vérification sur données synthétiques | Avant | Après |
+|---|---|---|
+| Rollback serveur entre deux transactions Doctrine imbriquées | Savepoint absent, profondeur DBAL de 2 pour 0 côté MariaDB après l’événement d’échec | Profondeur de 0, nouvelle session MariaDB et transaction suivante validée |
+| Deux arrivées et report pendant leur attente, seul le consommateur en échec reste disponible pour la relivraison | Une flotte arrive. Pour l’autre, les quatre premières relivraisons échouent sur le même processus en 20 s et Messenger programme la cinquième. La #224 avait suivi ce cas jusqu’à épuisement des cinq tentatives | Deux passages indépendants réussis, 46 assertions chacun. Une relivraison sur le même processus avec le jeton d’origine suffit |
+| État persistant après rejeu des deux arrivées et des échéances | Le premier round restait bloqué dans la #224 | Une participation au round 1 et une dépense de 10 hydrogènes par flotte, un combat résolu, un rapport, un avis par participant destinataire. Files de jeu et d’échec vides |
+
+Même scénario avant et après sur MariaDB et RabbitMQ jetables, données synthétiques restaurées depuis le même schéma migré, même horloge et même graine. Le conflit initial reste reproductible. La correction porte sur la reprise après cet échec. La fréquence du conflit en exploitation et le gain de performance restent non mesurés.
+
+[`WorkerTransactionRecoveryListener.php`](../app/src/EventListener/WorkerTransactionRecoveryListener.php) intervient sur l’événement d’échec, avant les métriques et la décision de relivraison. Le conteneur de production confirme cet ordre. [Le test de régression](../app/tests/Integration/WorkerTransactionRecoveryTest.php) vérifie aussi qu’un échec ordinaire conserve la connexion saine. Retour arrière possible en retirant le listener, sans conversion de données.
+
+Contrôles locaux de la #226. Les deux nouveaux tests passent avec 12 assertions. Sur les 40 cas de combat, de récupération et d’outils stratégiques, 38 passent au premier lancement. Les deux autres échouent dans la préparation SchemaTool sur des tables laissées par le banc migré. Tous deux passent après recréation de la base jetable vide (35 assertions). Le conteneur Symfony de production passe le lint. CI sautée sur demande du propriétaire.

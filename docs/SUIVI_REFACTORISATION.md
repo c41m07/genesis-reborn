@@ -1,6 +1,6 @@
 # Reprendre la refactorisation
 
-Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `fe3dc7fd` (fusion de la recette AMQP). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
+Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `d2dbe6c6` (fusion du diagnostic SQL #225). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
 
 ## État vérifié
 
@@ -21,12 +21,11 @@ Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `fe3dc7fd` (fusion de
 | Placement du Hall | [PR #223](https://github.com/c41m07/genesis-reborn/pull/223), branche `refactor/condition-placement-hall`, base `016d7e39`, révision `2020bdfc` | Condition Twig simplifiée et refus d’un formulaire devenu obsolète vérifié au POST. Recette Playwright avant/après et tests d’intégration dans le rapport. Fusion vers dev avec CI sautée. |
 | Relivraison des arrivées de combat | [PR #224](https://github.com/c41m07/genesis-reborn/pull/224), branche `docs/relivraison-arrivees-combat`, base `edc96597`, rapport `7030c234` | Recette AMQP réalisée. Reprise automatique sur un consommateur sain, épuisement des cinq tentatives sur le même consommateur après erreur et report du round reproduits. Lot documentaire vers dev, CI sautée. |
 | Origine de l’erreur de l’arrivée | [PR #225](https://github.com/c41m07/genesis-reborn/pull/225), branche `docs/origine-erreur-arrivees`, base `fe3dc7fd`, rapport `2d221789` | Première erreur identifiée sur les deux schémas. Huit témoins sur migrations et 109 assertions. Rapport et guide intégrés sur dev avec CI sautée. |
+| Reprise du worker | [PR #226](https://github.com/c41m07/genesis-reborn/pull/226), branche `fix/reprise-transaction-worker`, base `d2dbe6c6`, correctif `36bc650e` | Accord reçu. La première relivraison sur le même processus termine le combat dans les deux répétitions. [Résultats et limites](AUDIT_REFACTORISATION.md#reprise-sur-le-même-consommateur). |
 
 ## Prochaine action
 
-La [trace SQL et ses témoins](AUDIT_REFACTORISATION.md#première-erreur-sql-lors-du-report-dun-combat) établissent l’origine de l’échec de la #224. Une arrivée suffit quand le jeton du combat change après l’ouverture de sa vue de lecture. Le correctif de récupération du worker reste soumis à la décision du propriétaire. Critère de clôture après accord : refaire le cas avec un seul consommateur disponible pour la reprise, obtenir une participation et une dépense par flotte, un seul rapport et une file d’échec vide. Toute évolution de la règle de report ou de l’ordre des verrous demande une décision distincte.
-
-Sans accord sur ce correctif, le prochain lot disponible consiste à vérifier l’autre hypothèse de concurrence de l’audit. Identifier le chemin réel d’attribution d’un boost qui partage une participation et une planète avec une action de flotte, relever l’ordre des verrous réellement pris et, si ces chemins se recoupent, les exercer sur deux connexions isolées. Contrôler le nombre de récompenses et les effets après rejeu. Si les chemins ne partagent pas ces verrous, consigner la preuve et clore cette piste. Le franchissement d’une minute lors du rattrapage des rounds reste une question de règle distincte.
+Identifier le chemin réel d’attribution d’un boost qui partage une participation et une planète avec une action de flotte, relever l’ordre des verrous réellement pris et, si ces chemins se recoupent, les exercer sur deux connexions isolées. Contrôler le nombre de récompenses et les effets après rejeu. Si les chemins ne partagent pas ces verrous, consigner la preuve et clore cette piste. Le franchissement d’une minute lors du rattrapage des rounds reste une question de règle distincte.
 
 ## À chaque « continue »
 
