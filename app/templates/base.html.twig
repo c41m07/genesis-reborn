@@ -46,7 +46,7 @@
 <meta property="og:image" content="{{ metadata.image }}">
 <meta property="og:image:alt" content="Genesis Reborn">
 {% else %}<meta name="robots" content="noindex">{% endif %}
-<link rel="icon" href="{{ asset('art/favicon.svg') }}" type="image/svg+xml">{{ encore_entry_link_tags('app') }}{% if preferences.theme=='light' %}<link rel="stylesheet" href="{{ asset('styles/wireframe-theme.css') }}">{% endif %}{{ encore_entry_script_tags('app', attributes={defer:true}) }}{% if preferences.reducedMotion %}<style>.reduced-motion *, .reduced-motion *::before, .reduced-motion *::after { scroll-behavior:auto !important; animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; }</style>{% endif %}</head>
+<link rel="icon" href="{{ asset('art/favicon.svg') }}" type="image/svg+xml">{{ encore_entry_link_tags('app') }}{% if preferences.theme=='light' %}<link rel="stylesheet" href="{{ asset('styles/wireframe-theme.css') }}">{% endif %}{% block page_styles %}{% endblock %}{{ encore_entry_script_tags('app', attributes={defer:true}) }}{% if preferences.reducedMotion %}<style>.reduced-motion *, .reduced-motion *::before, .reduced-motion *::after { scroll-behavior:auto !important; animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; }</style>{% endif %}</head>
 {% set giftNotices = chrome.membership ? inventory_gift_notices(chrome.membership) : {count: 0, through: {}} %}
 {% set orbitDecisions = chrome.orbitDecisions|default({count:0, colony:null}) %}
 {% set fleetMenuUrl = orbitDecisions.count ? path('app_fleet_orbits', {colony:orbitDecisions.colony}) : path('app_fleets') %}

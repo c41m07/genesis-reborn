@@ -220,7 +220,11 @@ test('Barre du jeu : encarts, six raccourcis, droits, focus et infobulles', asyn
 test('Hauts faits : obtenir AlphaTesteur, consulter la coupe et équiper le titre sur mobile', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     runIsolatedSql(process.env.BROWSER_ROUTER, "UPDATE universe SET name='AlphaTest' WHERE slug='omega-1'");
-    await newMember(page, { universeName: 'AlphaTest' });
+    const member = await newMember(page, { universeName: 'AlphaTest' });
+    runIsolatedSql(process.env.BROWSER_ROUTER, `
+        INSERT INTO achievement_progress (player_id, universe_id, track, amount, milestones)
+        SELECT p.id, m.universe_id, 'freight', 5000, JSON_ARRAY()
+        FROM player p JOIN player_universe m ON m.id = p.current_player_universe_id WHERE p.email = '${member.email}'`);
     await page.getByRole('dialog', { name: 'Récompense quotidienne' }).waitFor();
     await page.keyboard.press('Escape');
     const trophy = page.getByRole('link', { name: 'Hauts faits', exact: true });
@@ -237,10 +241,17 @@ test('Hauts faits : obtenir AlphaTesteur, consulter la coupe et équiper le titr
     await expect(page.getByRole('heading', { name: 'Nouveaux titres' })).toBeVisible();
     await expect(page.locator('section[aria-labelledby="achievement-news"]')).toContainText('AlphaTesteur');
     await expect(trophy.locator('.admin-notification-count')).toBeHidden();
-    await expect(page.locator('.achievement-grid ol li')).toHaveCount(32);
+    await expect(page.locator('main ol li')).toHaveCount(32);
+    const progress = page.getByRole('progressbar', { name: 'Progression en Cartographie' });
+    await expect(progress).toHaveAttribute('max', '1');
+    await expect(progress).toHaveAttribute('value', '0');
+    const freight = page.getByRole('progressbar', { name: 'Progression en Logistique' });
+    await expect(freight).toHaveJSProperty('position', 0.5);
+    await expect(page.locator('link[href*="bootstrap-game"]')).toHaveCount(1);
     await expect(page.locator('main')).toContainText('Quartier-maître');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.getByRole('link', { name: 'Équiper un titre' }).click();
+    await expect(page.locator('link[href*="bootstrap-game"]')).toHaveCount(0);
     await page.getByLabel('Titre : AlphaTesteur').check();
     await page.locator('form[action="/profil/cosmetiques"] button').click();
     await expect(page.getByLabel('Titre : AlphaTesteur')).toBeChecked();
