@@ -176,6 +176,8 @@ Messenger configure cinq nouvelles tentatives après la première exécution, av
 
 Ces reprises concernent les erreurs d’exécution des messages consommés par le worker. Elles ne concernent pas les publications directes du notifier vers Mercure.
 
+Pour deux arrivées simultanées vers un même combat, une erreur de savepoint peut être suivie d’une nouvelle tentative réussie sur un autre consommateur. Dans la recette isolée, quand le même processus a reçu les cinq nouvelles tentatives, la flotte est restée en trajet et le message a rejoint `failed`. Le combat a alors continué à reporter son premier round. Pour diagnostiquer ce cas, corréler les tentatives de `FleetArrived`, le processus qui les a traitées, la file d’échec, l’état de la flotte et le round courant. [Recette et limites](AUDIT_REFACTORISATION.md#relivraison-de-deux-arrivees-simultanees)
+
 Les services de jeu disposent aussi de chemins de réconciliation, notamment `QueueService::synchronize()`. Une action peut donc être finalisée lors d’un accès métier avant la consommation de son message ; les contrôles du gestionnaire doivent accepter cette situation sans répéter l’effet.
 
 ## Publication par notifier
