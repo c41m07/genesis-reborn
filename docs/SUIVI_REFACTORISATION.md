@@ -1,6 +1,6 @@
 # Reprendre la refactorisation
 
-Dernier point du 29 novembre 2026. Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
+Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `9c4c2ab3`. Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
 
 ## État vérifié
 
@@ -13,7 +13,7 @@ Dernier point du 29 novembre 2026. Le [rapport d’audit](AUDIT_REFACTORISATION.
 | Bannières de la Bourse | [PR #215](https://github.com/c41m07/genesis-reborn/pull/215), branche `refactor/bannieres-bourse`, révision applicative `4bd584a1` | Intégrée dans dev après les contrôles locaux, CI sautée. Recette dans le rapport. |
 | Durée de rotation absente | [PR #216](https://github.com/c41m07/genesis-reborn/pull/216), branche `fix/duree-absente-rotation`, révision applicative `e71d6a09`, base `79330f9d` | Intégré à dev après les contrôles locaux, CI sautée. Recette dans le rapport. |
 | Compilations des assets en CI | [PR #217](https://github.com/c41m07/genesis-reborn/pull/217), branche `chore/mesure-assets-ci`, mesures `23abe54c`, base `121a1138` | Étude terminée. Trois exécutions existantes et six compilations locales. Workflow conservé. |
-| Formulaire des modèles de projets de guilde | [PR #218](https://github.com/c41m07/genesis-reborn/pull/218), branche `refactor/contexte-formulaire-projet-guilde`, révision applicative `11e89ca1`, base `23a20d8a` | Donnée inutilisée retirée du formulaire. Le plafond de récompenses reste affiché dans la liste. |
+| Formulaire des modèles de projets de guilde | [PR #218](https://github.com/c41m07/genesis-reborn/pull/218), branche `refactor/contexte-formulaire-projet-guilde`, révision applicative `11e89ca1`, base `23a20d8a` | Fusionnée sur dev à `40187c4c`. Donnée inutilisée retirée du formulaire. Le plafond de récompenses reste affiché dans la liste. |
 | Hall | [PR #202](https://github.com/c41m07/genesis-reborn/pull/202), branche `feature/hall-operations`, tête `dc622954` | Brouillon ouvert à cet arrêt. Le combat attend son intégration. Le Hall modifie aussi docs/README.md et WORKER_NOTIFIER.md. Reprendre l’indexation des deux rapports après libération de l’index. |
 
 ## Prochaine action
