@@ -59,6 +59,7 @@ async function inspectPage(page, user, row, width, theme) {
   await expect(page.getByRole('heading', {
     level: 1
   })).toHaveText(row.title);
+  if (row.subtitle) await expect(page.locator('.inventory-approved-hero h2')).toHaveText(row.subtitle);
   await expect(page).toHaveTitle(new RegExp((row.documentTitle ?? row.title).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   await expect(page.locator('body')).toHaveAttribute('data-menu-notifications-membership-value', String(user.membership));
   await expect(page.locator('#sidebar-colony')).toHaveValue(String(user.planet));
@@ -140,9 +141,11 @@ const commonPages = [{
   space: 'Navigation des flottes',
   active: url.endsWith('/creer') ? '/flottes/compositions' : url,
   audit: url === '/flottes/preparer'
-})), ...[['/boosts', 'Boosts'], ['/inventaire/boites', 'Boîtes'], ['/inventaire/recompenses', 'Récompenses en attente']].map(([url, title]) => ({
+})), ...[['/boosts', 'Boosts'], ['/inventaire/boites', 'Boîtes'], ['/inventaire/recompenses', 'Récompenses en attente']].map(([url, subtitle]) => ({
   url,
-  title,
+  title: 'Inventaire',
+  subtitle,
+  documentTitle: subtitle,
   entry: '/boosts',
   space: 'Navigation de l’inventaire',
   audit: url === '/inventaire/boites'

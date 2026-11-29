@@ -162,7 +162,8 @@ test('Inventaire : pages directes, navigation, attente paginée et anciens fragm
       await page.setViewportSize({width,height:900});
       for (const [url,title] of routes) {
         expect((await page.goto(url)).status()).toBe(200);
-        await expect(page.locator('h1')).toHaveText(title);
+        await expect(page.getByRole('heading',{level:1})).toHaveText('Inventaire');
+        await expect(page.locator('.inventory-approved-hero h2')).toHaveText(title);
         await expect(page.locator('body')).toHaveAttribute('data-theme',theme);
         await expect(page.locator(`nav[aria-label="Navigation de l’inventaire"] a[href="${url}"]`)).toHaveAttribute('aria-current','page');
         await expect(page.locator('.sidebar a[href="/boosts"]')).toHaveClass(/active/);
@@ -184,8 +185,8 @@ test('Inventaire : pages directes, navigation, attente paginée et anciens fragm
     const plain=await context.newPage();await plain.goto('/inventaire/recompenses?page=2');
     await expect(plain.locator('[data-pending-item]')).toHaveCount(3);
     const nav=plain.getByRole('navigation',{name:'Navigation de l’inventaire'});
-    await nav.getByRole('link',{name:/^Boosts/}).click();await expect(plain.locator('h1')).toHaveText('Boosts');
-    await nav.getByRole('link',{name:/^Boîtes/}).click();await expect(plain.locator('h1')).toHaveText('Boîtes');
+    await nav.getByRole('link',{name:/^Boosts/}).click();await expect(plain.locator('.inventory-approved-hero h2')).toHaveText('Boosts');
+    await nav.getByRole('link',{name:/^Boîtes/}).click();await expect(plain.locator('.inventory-approved-hero h2')).toHaveText('Boîtes');
     await nav.getByRole('link',{name:/Récompenses en attente/}).click();await expect(plain.locator('[data-pending-item]')).toHaveCount(25);
   } finally {await context.close();}
 });

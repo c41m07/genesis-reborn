@@ -20,9 +20,10 @@ test('Pages validées : diplomatie, profil et inventaire, thèmes, clavier et é
   await expect(page).toHaveURL(/planetes\/\d+$/);
   for (const theme of ['dark', 'light']) {
     runIsolatedSql(process.env.BROWSER_ROUTER, `UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE email='${email}'`);
-    for (const [route, heading, name] of [['/guildes/creer','Créer une guilde','creation-guilde'],['/diplomatie','Relations entre commandants','diplomatie'],['/profil','Mes identifiants','profil'],['/boosts','Boosts','inventaire']]) {
+    for (const [route, heading, name] of [['/guildes/creer','Créer une guilde','creation-guilde'],['/diplomatie','Relations entre commandants','diplomatie'],['/profil','Mes identifiants','profil'],['/boosts','Inventaire','inventaire']]) {
       await page.goto(route);
       await expect(page.getByRole('heading',{level:1,name:heading,exact:true})).toBeVisible();
+      if (route === '/boosts') await expect(page.getByRole('heading',{level:2,name:'Boosts',exact:true})).toBeVisible();
       await expect(page.locator('body')).toHaveAttribute('data-theme',theme);
       for (const width of [1440, 834, 768, 390, 320]) {
         await page.setViewportSize({width,height:900});
