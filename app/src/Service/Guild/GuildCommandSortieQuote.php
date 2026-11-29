@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Guild;
 
-use App\Entity\{Fleet, FleetShip, GuildHall, Planet, PlayerTechnology};
+use App\Entity\{Fleet, FleetShip, GuildCommandPlan, GuildHall, Planet, PlayerTechnology};
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Combat\TechnologyEffectCalculator;
@@ -21,11 +21,31 @@ final readonly class GuildCommandSortieQuote
     }
 
     /**
+     * @param list<Fleet> $fleets Flottes verrouillées et revalidées par la planification.
+     * @return array{routes:array<int,array>,duration:int,reserved_hall_fuel:float,confirmation:string}
+     */
+    public function forLockedSelection(
+        GuildCommandPlan $plan, GuildHall $hall, array $fleets, Planet $target, float $ratio, \DateTimeImmutable $now,
+    ): array {
+        $routes = $berths = [];
+        foreach ($fleets as $fleet) {
+            if ($fleet->id === null || isset($routes[$fleet->id])) {
+                throw new \DomainException('Sélection de flottes invalide.');
+            }
+            $routes[$fleet->id] = $this->forLockedBerth($hall, $fleet, $target, $ratio, $now);
+            $berths[$fleet->id] = [$fleet->playerUniverse->id, $fleet->homePlanet->id, $fleet->dispatchToken];
+        }
+
+        return GuildCommandSortieManifest::fromLockedRoutes($plan, $routes, $berths, $ratio);
+    }
+
+    /**
      * @return array{
      *     outbound:array{movement:array<string,mixed>,navigation:array<string,mixed>},
      *     hall_return:array{movement:array<string,mixed>,navigation:array<string,mixed>},
      *     colony_return:array{movement:array<string,mixed>,navigation:array<string,mixed>},
-     *     reserved_hall_fuel:float
+     *     reserved_hall_fuel:float,
+     *     composition:list<array{slug:string,tier:string,quantity:int}>
      * }
      */
     public function forLockedBerth(GuildHall $hall, Fleet $fleet, Planet $target, float $ratio, \DateTimeImmutable $now): array
@@ -70,6 +90,10 @@ final readonly class GuildCommandSortieQuote
             || $privateHydrogen + $route['reserved_hall_fuel'] > $route['outbound']['movement']['capacity'] + 1.0e-8) {
             throw new \DomainException('La soute ne peut pas contenir les deux réserves de carburant.');
         }
+
+        $route['composition'] = array_map(static fn (array $ship): array => [
+            'slug' => $ship['slug'], 'tier' => $ship['tier'], 'quantity' => $ship['quantity'],
+        ], $ships);
 
         return $route;
     }
