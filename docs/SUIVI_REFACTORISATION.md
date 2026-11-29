@@ -1,6 +1,6 @@
 # Reprendre la refactorisation
 
-Dernier lot vérifié sur la base `origin/dev` à `432bcb11` (fusion du combat #229). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
+Base du premier lot de la revue ponytail : `origin/dev` à `eb9a8794` (fusion de la #230). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
 
 ## État vérifié
 
@@ -29,7 +29,14 @@ Dernier lot vérifié sur la base `origin/dev` à `432bcb11` (fusion du combat #
 
 ## Prochaine action
 
-L’audit, les deux correctifs de concurrence et la décision sur l’échéance des renforts sont traités. Aucun lot identifié ni décision de gameplay en attente dans ce chantier.
+L’audit initial et sa décision de gameplay sont clos. Pour la nouvelle série, le propriétaire demande un lot par « continue », un push direct vers `dev` après validation locale et un avis explicite à la fin du quatrième lot.
+
+| Lot | État | Action |
+|---|---|---|
+| 1. Attribution des rangs | Terminé, branche `refactor/attribution-rangs-classement`, code `5eb10b30`, base `eb9a8794` | [Mesures et recette](AUDIT_REFACTORISATION.md#revue-ponytail--lot-1-sur-4-attribution-des-rangs). |
+| 2. Vérification d’installation | À reprendre au prochain « continue » | Vérifier que le compte témoin et sa participation survivent au redémarrage avant toute commande qui pourrait les recréer. Exercer le cas intact et le cas manquant dans une installation jetable. |
+| 3. Décompte des événements | À venir | Arrêter le minuteur à l’état final. Vérifier les transitions et l’arrêt des mutations après échéance. |
+| 4. Dépendances Symfony inutilisées | À venir | Retirer les deux injections identifiées dans WeeklyRotationService et UniverseContext, valider le conteneur et les parcours concernés, puis annoncer la fin des quatre lots. |
 
 ## À chaque « continue »
 

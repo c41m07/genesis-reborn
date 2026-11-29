@@ -312,3 +312,19 @@ Le propriétaire a retenu la règle A. Le rattrapage du combat s’arrête au de
 Les suites de combat, d’orbite et d’occupation passent sur MariaDB isolée avec 57 tests et 451 assertions. Les deux tests ciblés sur la révision livrée passent avec 47 assertions. Le conteneur Symfony de production passe le lint.
 
 Ce lot tranche la dernière question de gameplay du suivi. Le changement porte sur l’ordre chronologique des actions. Les mesures de performance en exploitation restent hors de cette recette.
+
+## Revue ponytail — lot 1 sur 4, attribution des rangs
+
+Sur la base `eb9a8794`, [LeaderboardService](../app/src/Service/Player/LeaderboardService.php) reparcourait les lignes du classement pour retrouver chaque participation après chacun des cinq tris. La révision `5eb10b30` utilise `uasort` pour conserver l’index de chaque ligne. Chaque rang est écrit directement à cet index. Le comparateur par score puis par pseudo et le tri final par points sont conservés.
+
+| Joueurs synthétiques | Avant | Après |
+|---:|---:|---:|
+| 10 | 0,034 ms | 0,020 ms |
+| 100 | 1,478 ms | 0,434 ms |
+| 1 000 | 189,342 ms | 10,549 ms |
+
+Médianes de 11 passages à chaud par version, avec ordre d’exécution alterné, sous PHP CLI 8.4.16, OPcache CLI désactivé. Le chronométrage couvre les cinq tris, l’attribution des rangs et le tri final. Données déterministes identiques avec identifiants non consécutifs, égalités de scores et pseudos de casse différente. Les tableaux complets des deux versions sont strictement identiques pour 0, 1, 10, 100 et 1 000 joueurs. Le coût SQL, le temps HTTP et le rendu navigateur restent non mesurés.
+
+La [suite de classement](../app/tests/Integration/DailyLeaderboardTest.php) couvre les relevés historiques, les rangs indépendants et le gel des scores. Une nouvelle régression vérifie aussi que les cinq rangs restent rattachés au bon joueur quand l’ordre alphabétique diffère de l’ordre des points. La recette HTTP sur MariaDB isolée exerce les routes authentifiées `/classement` et `/api/classement` avec deux joueurs classés et un troisième dans un autre univers.
+
+Résultats locaux : la recette HTTP passe sur la référence (19 assertions). Sur la révision livrée, la suite et la recette HTTP passent ensemble avec 12 tests et 107 assertions. Push direct vers dev demandé par le propriétaire, CI non lancée.
