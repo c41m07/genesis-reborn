@@ -61,24 +61,24 @@ final class GuildCommandConsent
     {
         if ($this->withdrawnAt !== null || !$this->plan->acceptsConsent()
             || $this->reservedHallFuel !== null || !is_finite($fuel) || $fuel < 0.0) {
-            throw new \DomainException('R\u00e9servation de carburant du Centre invalide.');
+            throw new \DomainException('Réservation de carburant du Centre invalide.');
         }
 
         $this->reservedHallFuel = $fuel;
     }
 
-    /** Montant encore immobilis\u00e9 dans la capacit\u00e9 de l'entrep\u00f4t. */
+    /** Montant encore immobilisé dans la capacité de l'entrepôt. */
     public function openHallFuelReservation(): float
     {
         return $this->hallFuelSettledAt === null ? ($this->reservedHallFuel ?? 0.0) : 0.0;
     }
 
-    /** Le r\u00e8glement et le cr\u00e9dit du reliquat doivent partager la m\u00eame transaction. */
+    /** Le règlement et le crédit du reliquat doivent partager la même transaction. */
     public function settleHallFuel(float $spent, \DateTimeImmutable $now): float
     {
         if ($this->reservedHallFuel === null || $this->hallFuelSettledAt !== null
             || !is_finite($spent) || $spent < 0.0 || $spent > $this->reservedHallFuel) {
-            throw new \DomainException('R\u00e8glement de carburant du Centre invalide.');
+            throw new \DomainException('Règlement de carburant du Centre invalide.');
         }
 
         $this->hallFuelSettledAt = $now;

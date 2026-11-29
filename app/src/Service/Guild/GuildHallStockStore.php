@@ -29,8 +29,8 @@ final readonly class GuildHallStockStore
     public function receiveLocked(GuildHall $hall, array $capacity, array $cargo): array
     {
         $stock = $this->existingLocked($hall);
-        // Les r\u00e9serves ouvertes occupent encore la place du carburant susceptible
-        // de revenir. Un d\u00e9p\u00f4t n'accepte que des unit\u00e9s enti\u00e8res.
+        // Les réserves ouvertes occupent encore la place du carburant susceptible
+        // de revenir. Un dépôt n'accepte que des unités entières.
         $occupied = ($stock?->hydrogenFraction ?? 0.0) + $this->openSortieFuelLocked($hall);
         if ($occupied > 0.0) {
             $capacity['hydrogen'] = max(0, ($capacity['hydrogen'] ?? 0) - (int) ceil($occupied));
@@ -107,8 +107,8 @@ final readonly class GuildHallStockStore
     }
 
     /**
-     * Lot entier sous verrou du Hall, dans la transaction du d\u00e9part. Les accords
-     * ont \u00e9t\u00e9 recharg\u00e9s sous verrou par le planificateur, avant le stock.
+     * Lot entier sous verrou du Hall, dans la transaction du départ. Les accords
+     * ont été rechargés sous verrou par le planificateur, avant le stock.
      * @param non-empty-list<array{consent:GuildCommandConsent,fuel:float}> $reservations
      */
     public function reserveSortieFuelLocked(GuildHall $hall, array $reservations): void
@@ -119,7 +119,7 @@ final readonly class GuildHallStockStore
         foreach ($reservations as ['consent' => $consent, 'fuel' => $fuel]) {
             $this->assertSortieReceipt($hall, $consent);
             if ($consent->id === null || isset($seen[$consent->id])) {
-                throw new \DomainException('S\u00e9lection de re\u00e7us du Centre invalide.');
+                throw new \DomainException('Sélection de reçus du Centre invalide.');
             }
             $seen[$consent->id] = true;
             $remaining = GuildHallFuelBalance::debit($remaining['whole'], $remaining['fraction'], $fuel);
@@ -135,8 +135,8 @@ final readonly class GuildHallStockStore
     }
 
     /**
-     * Le re\u00e7u et le Hall d'origine sont verrouill\u00e9s par l'appelant. Si le Hall
-     * n'existe plus, l'appelant cl\u00f4t le re\u00e7u sans appeler ce cr\u00e9dit.
+     * Le reçu et le Hall d'origine sont verrouillés par l'appelant. Si le Hall
+     * n'existe plus, l'appelant clôt le reçu sans appeler ce crédit.
      */
     public function settleSortieFuelLocked(GuildHall $hall, GuildCommandConsent $consent, float $spent, \DateTimeImmutable $now): void
     {
@@ -147,7 +147,7 @@ final readonly class GuildHallStockStore
             return;
         }
         if ($stock === null) {
-            throw new \LogicException('Stock absent pour une r\u00e9serve du Centre.');
+            throw new \LogicException('Stock absent pour une réserve du Centre.');
         }
         $remaining = GuildHallFuelBalance::credit($stock->materials['hydrogen'] ?? 0, $stock->hydrogenFraction, $refund);
         $stock->materials['hydrogen'] = $remaining['whole'];
@@ -159,14 +159,14 @@ final readonly class GuildHallStockStore
         if ($hall->id === null || $consent->plan->hallId !== $hall->id
             || $consent->plan->guildId !== $hall->guild->id
             || $consent->plan->universeId !== $hall->guild->universe->id) {
-            throw new \DomainException('Ce re\u00e7u ne correspond pas au Hall.');
+            throw new \DomainException('Ce reçu ne correspond pas au Hall.');
         }
     }
 
     private function openSortieFuelLocked(GuildHall $hall): float
     {
-        // Lecture courante : un d\u00e9p\u00f4t qui attend le verrou du Hall doit inclure
-        // la r\u00e9serve qui vient d'\u00eatre valid\u00e9e, m\u00eame s'il a lu auparavant.
+        // Lecture courante : un dépôt qui attend le verrou du Hall doit inclure
+        // la réserve qui vient d'être validée, même s'il a lu auparavant.
         $rows = $this->connection->fetchFirstColumn(
             'SELECT c.reserved_hall_fuel
              FROM guild_command_plan p

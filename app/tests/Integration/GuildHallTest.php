@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration;
 
-use App\Entity\{Guild, GuildHall, Planet, PlayerDiscovery, PlayerUniverse, SolarSystem, Universe};
+use App\Entity\{Guild, GuildCommandConsent, GuildCommandPlan, GuildHall, Planet, PlayerDiscovery, PlayerUniverse, SolarSystem, Universe};
 use App\Entity\{Fleet, FleetFuelExpense, FleetShip, GuildAtelierShipment, GuildAtelierStock, GuildDockOrder, GuildHallBuilding, GuildHallConvoy, GuildHallStock, OutboxMessage, PlanetBuilding, PlanetResource};
 use App\Message\{FleetArrived, GuildAtelierShipmentDue, GuildDockOrderDue, GuildHallConstructionDue};
 use App\MessageHandler\{FleetArrivedHandler, GuildAtelierShipmentDueHandler, GuildDockOrderDueHandler, GuildHallConstructionDueHandler};
@@ -12,7 +12,7 @@ use App\Repository\{GuildHallConvoyRepository, GuildHallRepository};
 use App\Service\Notification\OutboxRelay;
 use App\Service\Colony\ResourceService;
 use App\Service\Fleet\{FleetRecallService, FleetService};
-use App\Service\Guild\{GuildAtelierDeliveryDeparture, GuildAtelierDeliveryPlanning, GuildDockService, GuildDockSettlement, GuildHallBuildingOrders, GuildHallConvoyDeparture, GuildHallConvoyRecovery, GuildHallFunding, GuildHallScheduleProvider, GuildHallService, GuildJumpConstruction, GuildJumpLink, GuildJumpView};
+use App\Service\Guild\{GuildAtelierDeliveryDeparture, GuildAtelierDeliveryPlanning, GuildDockService, GuildDockSettlement, GuildHallBuildingOrders, GuildHallConvoyDeparture, GuildHallConvoyRecovery, GuildHallFunding, GuildHallScheduleProvider, GuildHallService, GuildHallStockStore, GuildJumpConstruction, GuildJumpLink, GuildJumpView};
 use App\Service\Player\{DiplomacyService, RegistrationService, RelationResolver};
 use App\Service\Universe\{UniverseImporter, UniverseService};
 use App\Tests\Support\{GuildHallFixture, GuildRecruitmentFixture};
@@ -813,6 +813,53 @@ final class GuildHallTest extends KernelTestCase
         $inventory = $this->em->find(GuildAtelierStock::class, $hallId);
         self::assertSame($atLimit, $inventory->ships);
         self::assertSame([], $inventory->returnCapacity);
+    }
+
+    public function testCommandFuelReservesWarehouseSpaceUntilOnlyTheUnspentFuelReturns(): void
+    {
+        [$owner, $origin, $guild] = $this->guild('CommandFuel', 'CFL');
+        $container = self::getContainer();
+        $halls = GuildHallFixture::enable($container);
+        $hall = $halls->contribute($owner, $guild->id, $origin->id, 0, ['hydrogen' => 32]);
+        $hall = $halls->place($owner, $guild->id, $origin->solarSystem->id, $hall->revision);
+        $stock = $container->get(GuildHallStockStore::class);
+        $manager = $container->get(\App\Manager\GameManager::class);
+        $now = new \DateTimeImmutable('@1900000000');
+        $plan = new GuildCommandPlan($guild->universe->id, $hall->id, $guild->id, $guild->id + 1, 2, 3, $owner->id, $now);
+        $consent = new GuildCommandConsent($plan, 1, $owner->id, $origin->id, 'test-berth', $now);
+        $this->em->persist($plan);
+        $this->em->persist($consent);
+        $this->em->flush();
+        $capacity = ['hydrogen' => 100];
+
+        $manager->transaction(function () use ($manager, $stock, $hall, $capacity): void {
+            $manager->lockCurrent($hall);
+            $stock->receiveLocked($hall, $capacity, ['hydrogen' => 100]);
+        });
+        $manager->transaction(function () use ($manager, $stock, $hall, $consent, $plan, $now): void {
+            $manager->lockCurrent($hall);
+            $manager->lockCurrent($plan);
+            $manager->lockCurrent($consent);
+            $stock->reserveSortieFuelLocked($hall, [['consent' => $consent, 'fuel' => 12.75]]);
+            $plan->launchedAt = $now;
+        });
+        $manager->transaction(function () use ($manager, $stock, $hall, $capacity): void {
+            $manager->lockCurrent($hall);
+            $delivery = $stock->receiveLocked($hall, $capacity, ['hydrogen' => 10]);
+            self::assertSame(87, $delivery['stock']['hydrogen']);
+            self::assertSame(10, $delivery['overflow']['hydrogen']);
+        });
+
+        $manager->transaction(function () use ($manager, $stock, $hall, $consent, $now): void {
+            $manager->lockCurrent($hall);
+            $manager->lockCurrent($consent);
+            $stock->settleSortieFuelLocked($hall, $consent, 8.25, $now);
+        });
+        $hallId = $hall->id;
+        $this->em->clear();
+        $stored = $this->em->find(GuildHallStock::class, $hallId);
+        self::assertSame(91, $stored->materials['hydrogen']);
+        self::assertSame(0.75, $stored->hydrogenFraction);
     }
 
     /** @return list<FleetArrived> */

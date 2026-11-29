@@ -55,7 +55,7 @@ final class GuildCommandConsentTest extends TestCase
         self::assertFalse($consent->withdraw(9, $now));
         try {
             $consent->reserveHallFuel(2.0);
-            self::fail('Le re\u00e7u ne doit pas \u00eatre remplac\u00e9.');
+            self::fail('Le reçu ne doit pas être remplacé.');
         } catch (\DomainException) {
             self::assertSame(12.75, $consent->openHallFuelReservation());
         }
@@ -73,7 +73,7 @@ final class GuildCommandConsentTest extends TestCase
         $consent = new GuildCommandConsent($plan, 8, 9, 10, 'active', $now);
         try {
             $consent->settleHallFuel(0.0, $now);
-            self::fail('Aucun carburant n\'a \u00e9t\u00e9 r\u00e9serv\u00e9.');
+            self::fail('Aucun carburant n\'a été réservé.');
         } catch (\DomainException) {
             self::assertSame(0.0, $consent->openHallFuelReservation());
         }
@@ -81,7 +81,7 @@ final class GuildCommandConsentTest extends TestCase
         foreach ([NAN, INF, -0.5, 1.75] as $invalid) {
             try {
                 $consent->settleHallFuel($invalid, $now);
-                self::fail('Le montant de r\u00e8glement est invalide.');
+                self::fail('Le montant de règlement est invalide.');
             } catch (\DomainException) {
                 self::assertSame(1.5, $consent->openHallFuelReservation());
             }
