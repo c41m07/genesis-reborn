@@ -23,7 +23,6 @@ final class MarketController extends AbstractController
     ): Response {
         $member = $context->membership();
         $universe = $member->universe;
-        $market = $markets->find($universe);
         $session = $request->getSession();
         $sessionKey = 'market_quote_'.$member->id;
         $draftKey = 'market_draft_'.$member->id;
@@ -130,14 +129,15 @@ final class MarketController extends AbstractController
         }
         $planet = $byId[$request->query->getInt('planet', $quote['details']['planet'] ?? $draft['planet'] ?? 0)] ?? ($colonies[0] ?? null);
         $ships = [];
-        if ($market?->enabled && $planet && !$quote) {
+        $overview = $presentation->overview($universe);
+        if ($overview['market']?->enabled && $planet && !$quote) {
             $stock = $terms->cargos($member, $planet);
             foreach (GameCatalog::TIERS as $tier) {
                 $ships[] = ['slug' => 'transport', 'tier' => $tier, 'quantity' => $stock[$tier] ?? 0];
             }
         }
-        return $this->render('market/index.html.twig', [
-            'account' => $players->account($member), 'operations' => $operations, 'draft' => $draft, 'member' => $member, 'market' => $market, 'rows' => $market ? $presentation->rows($market) : [],
+        return $this->render('market/index.html.twig', $overview + [
+            'account' => $players->account($member), 'operations' => $operations, 'draft' => $draft, 'member' => $member,
             'colonies' => $colonies, 'planet' => $planet, 'trades' => $markets->trades($universe, $member->id),
             'quote' => $quote,
             'cargoShips' => $ships, 'cargoCatalog' => $ships ? ['transport' => $catalog->getForUniverse($universe, 'ships', 'transport')] : [],

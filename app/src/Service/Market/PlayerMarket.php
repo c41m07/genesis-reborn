@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Market;
 
-use App\Entity\{MarketAccount, MarketOffer, PlayerUniverse};
+use App\Entity\{MarketAccount, MarketOffer, MarketPlayerSale, PlayerUniverse};
 use App\Manager\GameManager;
 use App\Repository\ResourceMarketRepository;
 use App\Service\Colony\ActionGuard;
@@ -135,6 +135,10 @@ final readonly class PlayerMarket
             $seller->moveCredits($gross);
             $offer->remaining -= $quantity;
             $market->lastPlayerPrices[$resource] = $offer->unitCents;
+            $this->manager->save(new MarketPlayerSale(
+                $market->universe, $resource, $quantity, $offer->unitCents,
+                $this->clock->now()->setTimezone(new \DateTimeZone('UTC')),
+            ));
             if ($offer->remaining === 0) {
                 $this->manager->remove($offer);
             }

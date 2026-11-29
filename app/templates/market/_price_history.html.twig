@@ -1,0 +1,57 @@
+<section class="market-history" aria-labelledby="market-history-title">
+    <h3 id="market-history-title">Évolution des cours</h3>
+    <p>Chaque point compare le cours de la station en fin de période de 24 h au prix moyen payé entre joueurs, pondéré par le nombre d’unités vendues.</p>
+    <div class="market-history-filters">
+        <fieldset>
+            <legend>Période</legend>
+            <label><input type="radio" name="market-period" value="7" checked> 7 jours</label>
+            <label><input type="radio" name="market-period" value="30"> 30 jours</label>
+        </fieldset>
+        <label>Ressource
+            <select class="market-history-resource">
+                {% for resource, label in labels %}<option value="{{ resource }}">{{ label }}</option>{% endfor %}
+            </select>
+        </label>
+    </div>
+    {% for resource, item in history %}
+        <div class="market-series" data-resource="{{ resource }}">
+            {% for days, chart in item.charts %}
+                <figure class="market-chart" data-days="{{ days }}">
+                    <figcaption>{{ labels[resource] }} · crédits par unité sur {{ days }} jours</figcaption>
+                    <div class="market-chart-plot">
+                        <div class="market-chart-scale" aria-hidden="true"><span>{{ chart.max|number_format(4, ',', ' ')|trim('0', 'right')|trim(',', 'right') }}</span><span>{{ chart.min|number_format(4, ',', ' ')|trim('0', 'right')|trim(',', 'right') }}</span></div>
+                        <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="{{ labels[resource] }} sur {{ days }} jours, du {{ chart.first|date('d/m', zone) }} au {{ chart.last|date('d/m', zone) }}. Valeurs détaillées sous le graphique.">
+                            {% for name, line in chart.lines %}
+                                <g class="market-line-{{ name }}">
+                                    <path d="{{ line.path }}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>
+                                    {% for dot in line.dots %}<circle cx="{{ dot[0] }}" cy="{{ dot[1] }}" r="2.5" fill="currentColor"/>{% endfor %}
+                                </g>
+                            {% endfor %}
+                        </svg>
+                        <div class="market-chart-dates" aria-hidden="true"><span>{{ chart.first|date('d/m', zone) }}</span><span>{{ chart.last|date('d/m', zone) }}</span></div>
+                    </div>
+                    <div class="market-chart-legend"><span class="market-line-station">Cours station</span><span class="market-line-players">Prix moyen entre joueurs</span></div>
+                    {% if chart.lines.players.dots is empty %}<p class="muted">Aucune vente entre joueurs enregistrée sur cette période.</p>{% endif %}
+                </figure>
+            {% endfor %}
+            <details>
+                <summary>Valeurs du graphique</summary>
+                <div class="market-table-wrap" tabindex="0" role="region" aria-label="Cours détaillés du matériau {{ labels[resource] }}">
+                    <table class="data-table market-table">
+                        <caption>{{ labels[resource] }} · crédits par unité · {{ zone }}</caption>
+                        <thead><tr><th scope="col">Fin de période</th><th scope="col">Cours station</th><th scope="col">Moyenne joueurs</th></tr></thead>
+                        <tbody>
+                        {% for row in item.rows|reverse %}
+                            <tr{% if loop.index > 7 %} class="market-history-older"{% endif %}>
+                                <th scope="row"><time datetime="{{ row.at|date('c', 'UTC') }}">{{ row.at|date('d/m/Y H:i', zone) }}</time></th>
+                                <td>{{ row.station is null ? 'Indisponible' : row.station|number_format(4, ',', ' ') }}</td>
+                                <td>{{ row.players is null ? 'Aucune vente enregistrée' : row.players|number_format(4, ',', ' ') }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </div>
+    {% endfor %}
+</section>
