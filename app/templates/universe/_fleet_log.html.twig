@@ -6,9 +6,9 @@
     <article class="gv2-flight-entry" data-flight-id="{{ flight.id }}"{% if guildFlight %} data-guild-flight{% endif %}>
         <strong>{{ flight.missionLabel }}</strong><span>{{ flight.statusLabel }}</span>
         <small>{{ flight.relationLabel }} · {{ flight.ownerName }}</small>
-        {% if guildFlight and flight.recallRoute %}
+        {% if (guildFlight or flight.ownedByCurrentPlayer) and flight.recallRoute %}
             <small>{% if flight.recallRoute.hidden is defined %}Trajet de rappel non découvert{% else %}Point de rappel → {{ flight.recallRoute.returnName }}{% endif %}</small>
-        {% elseif guildFlight and flight.status == 'returning' and not flight.forwardRoute %}
+        {% elseif (guildFlight or flight.ownedByCurrentPlayer) and flight.status == 'returning' and not flight.forwardRoute %}
             <small>{{ flight.destinationName }} → {{ flight.originName }}</small>
         {% else %}
             <small>{{ flight.originName }} → {{ flight.destinationName }}</small>

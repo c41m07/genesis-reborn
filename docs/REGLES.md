@@ -780,7 +780,7 @@ carte de leur propriétaire et des membres actuels de la même guilde ; leur
 détection à l’arrivée est inchangée. Sur la carte interactive, le filtre
 « Afficher les flottes de guilde » couvre toutes les missions ordinaires, à
 l’aller, au retour ou sur place, si les deux systèmes sont déjà découverts.
-Un point de repli non découvert reste masqué. Le suivi de guilde est limité au
+Les convois du Hall en vol suivent les mêmes conditions de découverte à l’aller et au retour. Un point de repli non découvert reste masqué. Le suivi de guilde est limité au
 commandant, à la mission, à son trajet et à son échéance ; ni composition,
 ni effectifs, ni fret. Les anciens accès du destinataire et des autres alliés
 ne changent pas. Les trajets rattachés aux dossiers privés de la campagne pirate

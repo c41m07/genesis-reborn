@@ -1,7 +1,7 @@
 <?php
 namespace App\Service\Fleet;
 
-use App\Entity\{Fleet,FleetShip,Galaxy,Planet,PlayerDiscovery,PlayerUniverse,SolarSystem};
+use App\Entity\{Fleet,FleetShip,Galaxy,GuildHallConvoy,Planet,PlayerDiscovery,PlayerUniverse,SolarSystem};
 use App\Service\Guild\GuildCommandSortieDeparture;
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
@@ -10,7 +10,7 @@ use Psr\Clock\ClockInterface;
 
 final class FleetVisibility
 {
-    private const MISSIONS=['explore'=>'Exploration','spy'=>'Espionnage','colonize'=>'Colonisation','transport'=>'Transport','attack'=>'Attaque','conquer'=>'Conquête JcE','defend'=>'Défense','orbit'=>'Mise en orbite','station'=>'Stationnement',GuildCommandSortieDeparture::MISSION=>'Sortie de guilde'];
+    public const MISSIONS=['explore'=>'Exploration','spy'=>'Espionnage','colonize'=>'Colonisation','transport'=>'Transport','attack'=>'Attaque','conquer'=>'Conquête JcE','defend'=>'Défense','orbit'=>'Mise en orbite','station'=>'Stationnement',GuildHallConvoy::MISSION=>'Convoi du Hall de guilde',GuildCommandSortieDeparture::MISSION=>'Sortie de guilde'];
     private const STATUSES=['traveling'=>'En vol','returning'=>'Retour','attacking'=>'Combat','defending'=>'Défense','orbiting'=>'En orbite','occupying'=>'Occupation JcE','orbit_pending'=>'Demande d’orbite','station_waiting'=>'Stationnement en attente'];
 
     public function __construct(private GameRepository $repo,private RelationResolver $relations,private AttackDetection $detection,
@@ -362,7 +362,7 @@ final class FleetVisibility
             'destinationGalaxy' => $destinationSystem->galaxy->coordinateCode(),
             'destinationX' => $destinationSystem->coordX,
             'destinationY' => $destinationSystem->coordY,
-            'destinationName' => $fleet->destination?->name ?? $destinationSystem->name,
+            'destinationName' => $fleet->getDestinationName() ?? $destinationSystem->name,
             'destinationCoordinates' => $fleet->destination?->coordinates() ?? ($destinationSystem->galaxy->coordinateCode().':'.$destinationSystem->number()),
             'recallRoute'=>$recallRoute,
             'forwardRoute'=>$fleet->mission==='station' && isset($fleet->navigation['station']['route_origin_id']),
