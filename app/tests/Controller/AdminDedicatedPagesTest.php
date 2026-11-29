@@ -154,11 +154,8 @@ final class AdminDedicatedPagesTest extends WebTestCase
         }
         // Les anciens formulaires de création peuvent encore poster sur l’URL de la liste.
         $crawler = $client->request('GET', '/admin/rotations/nouveau?universe='.$universe->id);
-        $client->request('POST', '/admin/rotations', [
-            '_token' => $crawler->filter('.admin-rotation-form input[name="_token"]')->attr('value'),
-            'universe' => $universe->id,
-            'name' => 'Brouillon historique',
-        ]);
+        $form = $crawler->filter('.admin-rotation-form')->form(['name' => 'Brouillon historique']);
+        $client->request('POST', '/admin/rotations', $form->getPhpValues());
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('.flash.error');
         self::assertInputValueSame('name', 'Brouillon historique');
