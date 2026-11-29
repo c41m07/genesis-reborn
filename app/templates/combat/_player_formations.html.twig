@@ -24,7 +24,7 @@
                             {% if unit.tiers[tier] is defined %}
                                 <span class="combat-approved-rank">
                                     <span class="combat-rank-static" aria-label="{{ label }}">{{ unit.tiers[tier].initial|quantity(0) }}</span>
-                                    <button type="button" hidden aria-pressed="false" aria-label="{{ unit.name }} · {{ label }} · {{ unit.tiers[tier].initial|quantity(0) }} engagés" data-rank="{{ tier }}" data-combat-report-rank-target="button" data-action="combat-report-rank#select">{{ unit.tiers[tier].initial|quantity(0) }}</button>
+                                    <button type="button" hidden aria-pressed="false" aria-label="{{ unit.name }} · {{ label }} · {{ unit.tiers[tier].initial|number_format(0, ',', ' ') }} engagés" data-rank="{{ tier }}" data-combat-report-rank-target="button" data-action="combat-report-rank#select">{{ unit.tiers[tier].initial|quantity(0) }}</button>
                                 </span>
                             {% else %}<span aria-label="{{ label }} : absent">—</span>{% endif %}
                         {% endfor %}
