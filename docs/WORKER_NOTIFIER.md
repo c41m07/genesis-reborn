@@ -176,7 +176,7 @@ Messenger configure cinq nouvelles tentatives après la première exécution, av
 
 Ces reprises concernent les erreurs d’exécution des messages consommés par le worker. Elles ne concernent pas les publications directes du notifier vers Mercure.
 
-Pour deux arrivées simultanées vers un même combat, une erreur de savepoint peut être suivie d’une nouvelle tentative réussie sur un autre consommateur. Dans la recette isolée, quand le même processus a reçu les cinq nouvelles tentatives, la flotte est restée en trajet et le message a rejoint `failed`. Le combat a alors continué à reporter son premier round. La trace SQL isolée montre une erreur 1020 à l’insertion du participant avant les erreurs 1305 de rollback. [Chronologie et témoins](AUDIT_REFACTORISATION.md#première-erreur-sql-lors-du-report-dun-combat)
+Lors d’une arrivée de flotte, le report concurrent d’un combat peut provoquer une erreur MariaDB 1020 à l’insertion du participant, suivie d’une erreur de savepoint 1305. Depuis la #226, si Doctrine compte encore une transaction à la fin d’une livraison en échec, le worker ferme sa connexion et réinitialise son gestionnaire avant que Messenger programme la nouvelle tentative. Sur le scénario reproduit, le même consommateur termine l’arrivée à la première relivraison. [Recette du correctif](AUDIT_REFACTORISATION.md#reprise-sur-le-même-consommateur)
 
 Pour diagnostiquer ce cas, corréler les tentatives de `FleetArrived`, le processus qui les a traitées, la file d’échec, l’état de la flotte et le round courant. [Recette et limites](AUDIT_REFACTORISATION.md#relivraison-de-deux-arrivées-simultanées)
 
