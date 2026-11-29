@@ -50,7 +50,7 @@ test-php: ## Exécuter PHPUnit (PHP_TEST_PATH facultatif)
 test-python: ## Vérifier les scripts Python de sauvegarde
 	python3 -m unittest discover -s app/tests/scripts -p "test_backup*.py"
 lint-static: ## Vérifier PHP, Twig, YAML et conteneur sans contrôler le schéma SQL
-	$(EXEC) sh -c 'find src tests migrations -name "*.php" -print0 | xargs -0 -n1 php -l >/dev/null'
+	$(EXEC) sh -c 'find src tests migrations -name "*.php" -print0 | xargs -0 php -l >/dev/null'
 	$(EXEC) php bin/console lint:yaml config
 	$(EXEC) php bin/console lint:twig templates
 	$(EXEC) php bin/console lint:container
