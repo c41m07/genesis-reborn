@@ -1,6 +1,6 @@
 # Reprendre la refactorisation
 
-Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `9c4c2ab3`. Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
+Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `48eb3749` (fusion du Hall). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
 
 ## État vérifié
 
@@ -14,13 +14,14 @@ Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `9c4c2ab3`. Le [rappo
 | Durée de rotation absente | [PR #216](https://github.com/c41m07/genesis-reborn/pull/216), branche `fix/duree-absente-rotation`, révision applicative `e71d6a09`, base `79330f9d` | Intégré à dev après les contrôles locaux, CI sautée. Recette dans le rapport. |
 | Compilations des assets en CI | [PR #217](https://github.com/c41m07/genesis-reborn/pull/217), branche `chore/mesure-assets-ci`, mesures `23abe54c`, base `121a1138` | Étude terminée. Trois exécutions existantes et six compilations locales. Workflow conservé. |
 | Formulaire des modèles de projets de guilde | [PR #218](https://github.com/c41m07/genesis-reborn/pull/218), branche `refactor/contexte-formulaire-projet-guilde`, révision applicative `11e89ca1`, base `23a20d8a` | Fusionnée sur dev à `40187c4c`. Donnée inutilisée retirée du formulaire. Le plafond de récompenses reste affiché dans la liste. |
-| Hall | [PR #202](https://github.com/c41m07/genesis-reborn/pull/202), branche `feature/hall-operations`, tête `dc622954` | Brouillon ouvert à cet arrêt. Le combat attend son intégration. Le Hall modifie aussi docs/README.md et WORKER_NOTIFIER.md. Reprendre l’indexation des deux rapports après libération de l’index. |
+| Hall | [PR #202](https://github.com/c41m07/genesis-reborn/pull/202), tête `67929aa2` | Fusionnée dans dev à `48eb3749`. Liens vers les deux rapports ajoutés dans l’index. |
+| Arrivées pendant un combat | [PR #220](https://github.com/c41m07/genesis-reborn/pull/220), branche `refactor/lecture-arrivees-combat`, base `48eb3749`, révision applicative `c240f19b` | Lot intégré à dev par la #220, CI sautée. Lecture de la première échéance, mesure sur 2 et 1 000 flottes et recette concurrente détaillées dans le rapport. |
 
 ## Prochaine action
 
-Les lots indépendants identifiés dans le suivi sont traités. Le prochain lot porte sur la requête des arrivées de flottes. Vérifier d’abord l’intégration de la [PR Hall #202](https://github.com/c41m07/genesis-reborn/pull/202) dans dev. Sa révision examinée modifie CombatEventService.php, FleetService.php, le gabarit du Hall, le guide du worker et l’index documentaire. Si elle est toujours ouverte, conserver le report demandé.
+Mesurer les lectures des technologies et bâtiments lors de la préparation des défenses au premier round. Comparer une défense active à plusieurs types actifs sur une base jetable, vérifier le profil inscrit dans le rapport de combat et le rejeu. Si les lectures répétées ont un coût mesurable, étudier leur mutualisation dans la même opération.
 
-Après son intégration, partir du nouveau dev sur une branche dédiée. Mesurer le traitement d’un round sur une base jetable, avec peu puis beaucoup de flottes vers la même planète, dans les cas zéro et une arrivée échue. Consigner requêtes, temps SQL, temps serveur et mémoire à conditions identiques avant d’envisager une optimisation. Le [rapport](AUDIT_REFACTORISATION.md) précise les garanties de rejeu et de concurrence à vérifier. Reprendre aussi les liens vers les deux rapports dans l’index documentaire lorsque ce fichier sera libre.
+Deux points sensibles restent distincts du lot des arrivées. Une livraison simultanée a échoué au premier essai sur la référence et sur la version optimisée, puis réussi après une nouvelle livraison. Le rattrapage des rounds relit aussi l’horloge après les verrous. Toute proposition touchant aux verrous, au worker ou à la règle de rattrapage attend une décision du propriétaire.
 
 ## À chaque « continue »
 

@@ -850,6 +850,16 @@ final class GameRepository
             ->orderBy('f.arrivalAt', 'ASC')->addOrderBy('f.id', 'ASC')->getQuery()->getResult();
     }
 
+    public function earliestTravelingFleetArrival(Planet $planet): ?\DateTimeImmutable
+    {
+        $arrival = $this->em->getConnection()->fetchOne(
+            "SELECT MIN(arrival_at) FROM fleet WHERE destination_id = ? AND status = 'traveling'",
+            [$planet->id],
+        );
+
+        return $arrival === null ? null : new \DateTimeImmutable($arrival, new \DateTimeZone('UTC'));
+    }
+
     /** @return list<Fleet> */
     public function planetHasActiveFleet(Planet $planet): bool
     {

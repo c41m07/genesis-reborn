@@ -380,17 +380,16 @@ final class CombatEventService
             if ($event->status !== 'pending' || !hash_equals($event->dispatchToken, $token) || $event->startedAt->modify('+' . ($event->currentRound + 1) * 60 . ' seconds') > $this->clock->now()) {
                 return;
             }
-            foreach ($this->repo->all(Fleet::class, ['destination' => $event->planet, 'status' => 'traveling']) as $arrivingFleet) {
-                if ($arrivingFleet->arrivalAt !== null && $arrivingFleet->arrivalAt <= $this->clock->now()) {
-                    $event->dispatchToken = Uuid::v4()->toRfc4122();
-                    $outbox = new OutboxMessage();
-                    $outbox->kind = 'combat';
-                    $outbox->targetId = $event->id;
-                    $outbox->token = $event->dispatchToken;
-                    $outbox->dueAt = $this->clock->now()->modify('+1 second');
-                    $this->manager->save($outbox);
-                    return;
-                }
+            $firstArrival = $this->repo->earliestTravelingFleetArrival($event->planet);
+            if ($firstArrival !== null && $firstArrival <= $this->clock->now()) {
+                $event->dispatchToken = Uuid::v4()->toRfc4122();
+                $outbox = new OutboxMessage();
+                $outbox->kind = 'combat';
+                $outbox->targetId = $event->id;
+                $outbox->token = $event->dispatchToken;
+                $outbox->dueAt = $this->clock->now()->modify('+1 second');
+                $this->manager->save($outbox);
+                return;
             }
             if(isset($event->combatSnapshot['occupation'])) { $this->registerOccupationForces($event);$this->manager->flush(); }
             $participants = $this->repo->all(CombatParticipant::class, ['combatEvent' => $event], ['id' => 'ASC']);
