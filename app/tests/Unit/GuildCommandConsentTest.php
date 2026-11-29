@@ -66,6 +66,21 @@ final class GuildCommandConsentTest extends TestCase
         $consent->settleHallFuel(8.25, $now);
     }
 
+    public function testLaunchSnapshotBelongsToOneNewDispatchOnly(): void
+    {
+        $now = new \DateTimeImmutable('@1900000000');
+        $plan = new GuildCommandPlan(1, 2, 3, 4, 5, 6, 7, $now);
+        $consent = new GuildCommandConsent($plan, 8, 9, 10, 'berth', $now);
+        $snapshot = ['hall_return' => ['seconds' => 15], 'colony_return' => ['seconds' => 53], 'dock' => ['seconds' => 21]];
+        self::assertNull($consent->sortieSnapshotFor('outbound'));
+        $consent->reserveHallFuel(12.5);
+        $consent->recordSortie('outbound', $snapshot);
+        self::assertNull($consent->sortieSnapshotFor('berth'));
+        self::assertSame($snapshot, $consent->sortieSnapshotFor('outbound'));
+        $this->expectException(\DomainException::class);
+        $consent->recordSortie('replacement', $snapshot);
+    }
+
     public function testFuelCannotBeSettledWithoutReservationOrWithInvalidAmounts(): void
     {
         $now = new \DateTimeImmutable('@1900000000');

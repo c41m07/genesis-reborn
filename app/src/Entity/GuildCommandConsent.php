@@ -24,6 +24,12 @@ final class GuildCommandConsent
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $hallFuelSettledAt = null;
 
+    #[ORM\Column(length: 36, nullable: true)]
+    private ?string $sortieToken = null;
+
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $sortieSnapshot = null;
+
     public function __construct(
         #[ORM\ManyToOne]
         #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -65,6 +71,30 @@ final class GuildCommandConsent
         }
 
         $this->reservedHallFuel = $fuel;
+    }
+
+    /**
+     * L’accord reste associé à son quai d’origine ; le jeton d’aller permet
+     * d’identifier le nouveau mouvement sans réarmer le reçu du convoi.
+     *
+     * @param array{hall_return:array,colony_return:array,dock:array} $snapshot
+     */
+    public function recordSortie(string $token, array $snapshot): void
+    {
+        if ($this->reservedHallFuel === null || $this->hallFuelSettledAt !== null
+            || $this->sortieToken !== null || $token === '' || strlen($token) > 36
+            || hash_equals($this->berthToken, $token) || !$this->plan->acceptsConsent()) {
+            throw new \DomainException('Départ du Centre invalide.');
+        }
+        $this->sortieToken = $token;
+        $this->sortieSnapshot = $snapshot;
+    }
+
+    public function sortieSnapshotFor(string $token): ?array
+    {
+        return $this->sortieToken !== null && hash_equals($this->sortieToken, $token)
+            ? $this->sortieSnapshot
+            : null;
     }
 
     /** Montant encore immobilisé dans la capacité de l'entrepôt. */
