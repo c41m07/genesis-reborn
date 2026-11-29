@@ -21,7 +21,7 @@ Un joueur retrouve les mêmes commandes et la même identité visuelle sur ordin
 
 ### Critère de réussite de chaque lot
 
-Suivre la [convention du dépôt](../../AGENTS.md). À écran, données, thème et largeur identiques, comparer les captures avant et après, en particulier la densité, les alignements, la typographie, les couleurs et les icônes. Chercher d’abord l’équivalent Bootstrap, puis ajuster ses variables communes. Si un écart visible ou une interaction du jeu le justifie, conserver la règle spécifique la plus ciblée. Dans le bilan du lot, indiquer le CSS personnalisé retiré et l’usage de celui qui reste. Garder un seul gestionnaire pour chaque interaction pilotée par Stimulus.
+Suivre la [convention du dépôt](../../AGENTS.md). À écran, données, thème et largeur identiques, comparer les captures avant et après, en particulier la densité, les alignements, la typographie, les couleurs et les icônes. Employer d’abord le composant ou l’utilitaire Bootstrap, puis ajuster ses variables ou surcharger le composant si nécessaire. Avant de créer ou de conserver une règle CSS propre au jeu, préciser quelle limite de Bootstrap subsiste après surcharge. Dans le bilan du lot, indiquer le CSS personnalisé retiré et l’usage de celui qui reste. Garder un seul gestionnaire pour chaque interaction pilotée par Stimulus.
 
 ### Vérifications et reprise
 
