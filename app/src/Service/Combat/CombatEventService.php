@@ -87,7 +87,9 @@ final class CombatEventService
         $attackerScore = $scores[$attacker->id] ?? 0;
         $defenderScore = $scores[$defender->id] ?? 0;
         $protection = $rules['new_player_protection'] ?? [];
-        if ($this->playerProtection->status($defender, $defenderScore)['active']) return false;
+        $defenderProtection = $this->playerProtection->status($defender, $defenderScore);
+        if ($defenderProtection['active']) return false;
+        if (($defenderProtection['status'] ?? null) === 'inactive') return true;
         $ratio = max(1.0, (float) ($protection['attacker_score_ratio'] ?? 5));
         return $attackerScore <= max(1, $defenderScore) * $ratio
             || $this->repo->hasRecentAttack($defender, $attacker, $departedAt ?? $this->clock->now());

@@ -4,6 +4,8 @@
 
 La préparation de mission, le choix de l’escorte pirate et la page Flotte de l’empire partagent le tableau Élément / Basique / Intermédiaire / Supérieur. Chaque groupe reprend une catégorie du chantier spatial. Les familles sont triées par puissance croissante à partir du profil de base de l’univers. La valeur de tri est la moyenne de la coque, du bouclier et des dégâts d’une salve (attaque multipliée par le nombre moyen de tirs). Les égalités suivent l’identifiant de famille. Le récapitulatif cumule les unités possédées, y compris les satellites fixes, les flottes en vol, les cargos de Bourse et les escortes pirates encore réservées.
 
+Dans le récapitulatif en lecture seule, les en-têtes, noms longs et effectifs peuvent revenir à la ligne sur mobile. La dernière colonne ne réserve pas la largeur des boutons d’action du tableau générique. Les commandes des tableaux de préparation restent inchangées.
+
 ## Ordre des champs de ressources
 
 - Le bandeau, la saisie du fret, les dons (Hall et projets collectifs) et les réglages administratifs correspondants présentent les ressources dans l’ordre de `ResourceService::DISPLAY_ORDER` : métal, nano, hydrogène, antimatière, électricité. L’ordre du DOM sert aussi à la navigation au clavier et n’est pas modifié en CSS. Les prix, les détails unitaires et les ressources manquantes des quatre catalogues reprennent ce même ordre, y compris après recalcul de la quantité.
@@ -329,13 +331,11 @@ résumé utilisé par l’administration sont conservés. Styles limités à
 
 ## Colonies — proposition A du lot L7A
 
-Planètes conserve deux présentations du même ensemble : cartes et comparaison,
-avec `view=table` et `resource`. Cartes horizontales sur grand écran : illustration
+Planètes conserve deux présentations du même ensemble : cartes et suivi des colonies
+(`view=table`). La flotte de l’empire possède sa page dans ce même menu. Cartes horizontales sur grand écran : illustration
 existante, identité et informations, puis actions ; une colonne sur tablette/mobile.
 Renommage et bonus/malus restent dépliables, stocks/vaisseaux dans le panneau
-existant utilisable au clavier et au toucher. Comparatif sémantique à cinq ressources
-sur grand écran, à une ressource sélectionnée sur format étroit, avec formulaire
-GET de repli sans JavaScript.
+existant utilisable au clavier et au toucher. Le suivi affiche les cinq ressources, leur taux de remplissage, le solde net signé et le délai estimé avant saturation ou épuisement. Sur écran étroit, le tableau défile horizontalement. Les valeurs initiales restent lisibles sans JavaScript.
 
 L’abandon garde une page dédiée, son bilan complet et ses refus sans divulgation.
 Confirmation à droite sur grand écran, sous le bilan sinon ; aucune information
@@ -374,7 +374,7 @@ Les cartes suivent le même ordre que les filtres. Le pictogramme de catégorie 
 
 ## Assistant du simulateur de combat
 
-- Une étape montre la même catégorie pour les deux camps, côte à côte sur ordinateur, puis empilés sur téléphone. Chaque tableau affiche toutes ses lignes et défile avec la page. Les ancres et tous les champs sont rendus côté serveur ; JavaScript ne fait que guider l’affichage et placer le focus. Un champ invalide ramène à son étape. Le résultat reste sur la même page.
+- Une étape montre la même catégorie pour les deux camps, côte à côte sur ordinateur, puis empilés sur téléphone. Les vaisseaux, défenses et recherches portent le pictogramme de leur famille devant leur nom, comme dans leur catalogue. Chaque tableau affiche toutes ses lignes et défile avec la page. Les ancres et tous les champs sont rendus côté serveur ; JavaScript ne fait que guider l’affichage et placer le focus. Le bouton rond à deux flèches inverse les camps en un clic. Il est centré au-dessus des deux panneaux et suit l’étape active. Les sources, les tableaux et le récapitulatif présentent toujours l’attaquant en premier (à gauche sur ordinateur), puis le défenseur. La colonie et le rapport changent de côté lors de l’inversion. Un champ invalide ramène à son étape. Le résultat reste sur la même page.
 - Les sources sont deux actions explicites : la copie de la colonie reprend seulement les vaisseaux disponibles et les recherches du membre ; le rapport reste limité à l’instantané de l’émetteur. Appliquer une source conserve l’autre camp et ne produit ni mission ni calcul.
 - La date et le lien restent associés au rapport ; un renseignement non révélé n’est pas affiché comme zéro. Un champ laissé inconnu compte pour zéro pour le calcul seulement après confirmation. Les défenses fixes et la forteresse appartiennent uniquement au défenseur.
 

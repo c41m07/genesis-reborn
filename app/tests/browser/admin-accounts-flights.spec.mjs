@@ -263,13 +263,21 @@ test('Flottes actives : aller, retour, noms longs et thème clair', async ({ pag
 test('Relais admin : échéance, retard, nature inconnue et lecture mobile sans jeton', async ({page}, testInfo) => {
   await enter(page, true);
   const token=crypto.randomUUID();
-  runIsolatedSql(process.env.BROWSER_ROUTER, `INSERT INTO outbox_message (kind,target_id,token,due_at) VALUES ('diagnostic_test',987654,'${token}',UTC_TIMESTAMP()-INTERVAL 5 MINUTE)`);
+  runIsolatedSql(process.env.BROWSER_ROUTER, `INSERT INTO outbox_message (kind,target_id,token,due_at) VALUES ('diagnostic_test',987654,'${token}',UTC_TIMESTAMP()-INTERVAL 5 MINUTE),
+    ('combat_sim_expiration',987654,'${token}',UTC_TIMESTAMP()+INTERVAL 1 DAY),
+    ('advent_capture',987654,'${token}',UTC_TIMESTAMP()+INTERVAL 1 DAY)`);
   await page.goto('/admin/exploitation');
   const details=page.locator('.admin-operations details');
   await details.locator('summary').focus();await page.keyboard.press('Enter');
   const relayId = Number(queryIsolatedSql(process.env.BROWSER_ROUTER, "SELECT id FROM outbox_message WHERE kind='diagnostic_test' AND target_id=987654"));
   expect(relayId).toBeGreaterThan(0);
   const rows = details.getByRole('region', { name: 'Relais en attente, tableau défilant' });
+  const summary = details.getByRole('region', { name: 'Échéances par nature de relais' });
+  for (const label of ['Expiration des simulations de combat', 'Inscription des participants à l’Avent']) {
+    await expect(summary.getByRole('rowheader', { name: label, exact: true })).toBeVisible();
+    const scheduled = rows.getByRole('row').filter({ has: page.getByRole('cell', { name: label, exact: true }) });
+    await expect(scheduled.locator('[data-label="Diagnostic"]')).toHaveText(/Échéance future.*Le relais attend l’échéance/);
+  }
   const row = rows.getByRole('row').filter({ has: page.getByRole('rowheader', { name: '#'+relayId, exact: true }) });
   await expect(row.getByRole('cell', { name: '#987654', exact: true })).toBeVisible();
   await expect(row.getByRole('cell', { name: /3\d{2} s/ })).toBeVisible();

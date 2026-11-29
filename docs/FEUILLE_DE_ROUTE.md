@@ -1,5 +1,13 @@
 # Roadmap Genesis Reborn
 
+## Progression des campagnes pirates — 28 novembre 2026
+
+Le dossier existant suit les trois campagnes par participation. Le passage au rang suivant réutilise la même page et remet son compteur de missions à zéro. Les liens historiques permettent de reprendre une livraison ou un repli. [Règles des campagnes](REGLES.md#campagnes-pirates).
+
+## Manuel en jeu — revue du 28 novembre 2026
+
+Revue du manuel sur `dev` au commit `877d6819`. La Bourse, la campagne pirate, les protections et les récompenses ont chacune un chapitre accessible depuis le sommaire et la recherche. Les règles chiffrées et les guides du dépôt complètent ces parcours. Le guide des éditeurs utilise le même document depuis le wiki et le panneau admin. La recette vérifie chaque chapitre, la navigation au clavier et sur mobile, les anciennes adresses et le refus du guide administratif en accès direct pour un joueur.
+
 ## Galaxie — colonie active et sondes par rang
 
 La fiche planète regroupe la sélection des sondes et leur envoi dans un tableau, utilisable également depuis la liste des systèmes. Le raccourci « Ma colonie » retrouve la planète active depuis la galaxie consultée. La recette couvre deux colonies, la saisie et Max, les rangs mélangés et le refus du départ si le stock a changé.
@@ -672,8 +680,7 @@ attaques et aux informations du classement et de l'interface. La protection de
 récupération après combat n'est plus accordée à un empire inactif lorsque le
 cycle est activé. Les échéances existantes et le délai entre activations ne
 sont pas modifiés par la suspension. Un retour rétablit les règles normales,
-sans renouvellement rétroactif. La limite d'écart de score, les alliances et le
-stock protégé restent conservés.
+sans renouvellement rétroactif. Depuis la révision du 28 novembre, le statut « Inactif » lève également la limite de 5:1. Les alliances et le stock protégé continuent de s’appliquer.
 
 Le nouveau réglage `FORGOTTEN_EMPIRES_ENABLED` vaut `0` par défaut ; les fichiers
 privés ne sont pas modifiés. Aucune migration ni activation réelle dans ce lot.
@@ -2294,3 +2301,7 @@ Déploiement local futur : appliquer normalement en base dédiée la migration
 additive `Version20261120000830` (drapeaux à faux pour les actions existantes,
 registre des droits vide). Ne pas annuler une migration pour supprimer les
 preuves de crédits, même déjà consommés.
+
+## Éditeurs administratifs du jeu
+
+Lot de complexité 5/5 couvrant les parcours de contenu, d’animation, de conversion et de station. L’historique et les brouillons disposent d’une page dédiée ; les interventions partent de la fiche du joueur, les missions et la Bourse de l’univers concerné. Le [guide des éditeurs](EDITEURS_ADMIN.md) décrit les fonctions et la migration.

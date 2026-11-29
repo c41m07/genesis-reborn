@@ -414,6 +414,8 @@ test('Avent : devis J6 et J12 maquetés, calcul et confirmation séparés', asyn
         baseURL, javaScriptEnabled: false, viewport: { width: 390, height: 844 },
         storageState: await page.context().storageState(),
     });
+    native.setDefaultTimeout(10_000);
+    native.setDefaultNavigationTimeout(15_000);
     const proof = process.env.GR_AVENT_QUOTE_PROOF_DIRECTORY;
     async function captureActualQuote(view, name, width, height) {
         if (!proof) return;
@@ -455,11 +457,13 @@ test('Avent : devis J6 et J12 maquetés, calcul et confirmation séparés', asyn
         const mobile = await native.newPage();
         await mobile.goto('/evenements/avent/' + edition);
         await mobile.getByRole('button', { name: /Confirmer .* pour cette édition/ }).press('Enter');
+        await expect(mobile.getByText(/Univers choisi pour cette édition/)).toBeVisible();
         for (const day of [6, 12, 24]) {
+            await mobile.waitForLoadState('load');
             await mobile.getByRole('link', { name: new RegExp('^Porte ' + day + ',') }).press('Enter');
             const door = mobile.locator('#advent-door-' + day);
-            await door.getByRole('radio').press('Space');
-            await door.getByRole('button', { name: 'Confirmer le cadeau' }).press('Enter');
+            await expect(door).toBeFocused();
+            await submitDoorWithKeyboard(mobile, door, edition, day);
             const link = door.getByRole('link', { name: 'Voir le devis de cette remise' });
             const destination = await link.getAttribute('href');
             expect(destination).toContain('/avoirs/');

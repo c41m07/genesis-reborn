@@ -1,5 +1,21 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Attaques contre un empire inactif — 28 novembre 2026
+
+Le propriétaire lève la limite de 5:1 lorsque la cible a le statut « Inactif » dans l’univers, y compris après marquage administratif. La fin de ce statut rétablit le contrôle habituel du rapport de points. Cette décision révise la règle de score du lot de protections à J14.
+
+## Trois campagnes pirates successives — 28 novembre 2026
+
+Le propriétaire valide des campagnes successives de vingt formations cumulatives. Chaque mission garde les mêmes classes et les mêmes effectifs dans les trois campagnes. Tous les pirates sont de rang Basique en T1, Intermédiaire en T2 et Supérieur en T3. La victoire finale attribue le titre de la campagne et ouvre la suivante dans le dossier de cette participation. Les formations, rangs et titres validés sont consignés dans le [catalogue de campagne](CAMPAGNE_PIRATE_PILOTE_LOCAL.md#campagnes-successives). Les clés historiques et les preuves déjà figées sont conservées.
+
+## Visibilité de l’inactivité au classement — 28 novembre 2026
+
+Le classement rend public le statut « Inactif » à partir du seuil existant de 14 jours dans l’univers. Le classement ne publie ni la date de dernière visite ni celle de conversion. La reprise d’activité retire le badge. Les pactes actifs et les vacances sont identifiables dans le classement.
+
+## Deux titres sur le profil — 28 novembre 2026
+
+Un commandant peut afficher ensemble deux titres acquis, chacun dans son badge doré, sous son pseudo au classement et sur son profil public. La bannière dispose de son propre emplacement. « Nuit polaire » reprend le panorama de Noël dans l’en-tête du profil et en fond de ligne du classement lorsque le joueur l’équipe.
+
 ## Espionnage depuis Galaxie — 28 novembre 2026
 
 La fiche de la cible reprend le choix des quantités par rang de Flottes, limité aux sondes présentes sur la colonie active. Un envoi peut réunir plusieurs rangs dans le plafond existant de 100 sondes. [Règles d’espionnage](REGLES.md#espionnage).
@@ -2388,3 +2404,7 @@ attribuées sans date limite.
 ## 27 novembre 2026 — Consultation des boîtes
 
 Visiter l’onglet Boîtes acquitte les notifications des boîtes affichées dans l’univers actif. Le joueur peut choisir plus tard quand ouvrir ses boîtes. Les cadeaux en attente et les boosts gardent leur propre état de lecture.
+
+## Éditeurs administratifs du jeu
+
+Le propriétaire valide les dix outils de contenu, d’animation et d’intervention et choisit la colonie de retour des invendus à la mise en vente avec perte de l’excédent à l’expiration. La portée des cosmétiques reste le compte, celle des contenus de jeu reste l’univers. Les règles détaillées figurent dans le [guide des éditeurs](EDITEURS_ADMIN.md).

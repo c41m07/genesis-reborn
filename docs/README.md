@@ -8,6 +8,7 @@ une seule référence par sujet ; les anciens bilans ne décrivent pas l’état
 
 | Besoin | Référence |
 | --- | --- |
+| Éditer les titres, bannières, guides, missions et récompenses ou gérer un empire | [Éditeurs du panneau admin](EDITEURS_ADMIN.md) |
 | Suivre la fiabilité, les devis et l’historique du catalogue admin | [Catalogue administratif](ADMIN_CATALOGUE_FIABILITE.md) |
 | Suivre le diagnostic complémentaire des relais admin | [Exploitation administrative](ADMIN_EXPLOITATION_DIAGNOSTIC.md) |
 | Consulter les guildes depuis l’administration | [Consultation des guildes](ADMIN_GUILDES_CONSULTATION.md) |
@@ -23,6 +24,7 @@ une seule référence par sujet ; les anciens bilans ne décrivent pas l’état
 | Retrouver la revue, la fusion et les validations du chantier guildes | [Suivi guildes et alliances](GESTION_GUILDES_ALLIANCES.md) |
 | Préparer la refonte de la console et ses récompenses | [Cadrage de l’administration, brouillon](REFONTE_ADMINISTRATION.md) |
 | Suivre les évolutions des interfaces et flottes | [Lots et décisions ouvertes](EVOLUTIONS_INTERFACES_FLOTTES.md) |
+| Suivre les campagnes pirates et leurs récompenses | [Dossier, progression et titres](CAMPAGNE_PIRATE_PILOTE_LOCAL.md) |
 | Comprendre les arrivées étrangères et leur visibilité | [Flottes entrantes](FLOTTES_ENTRANTES.md) |
 | Consulter le lot parcours UI/UX et ses validations locales | [Suivi des parcours](PARCOURS_UI_UX.md) |
 | Choisir une destination, déplacer une base et reprendre un stationnement | [Destinations et Stationnement](DESTINATIONS_STATIONNEMENT.md) |
@@ -51,8 +53,8 @@ une seule référence par sujet ; les anciens bilans ne décrivent pas l’état
 | Recréer une illustration | [Prompts](ILLUSTRATIONS.md) |
 | Consulter une preuve ou décision historique | [Archives et liste de consolidation](archives/README.md) |
 
-`wiki.json` reste le contenu unique du manuel : accueil, chapitres et recherche
-servent des pages distinctes ; [navigation et compatibilité](NAVIGATION_PAGES_DEDIEES.md). `CATALOGUE_LABELS.csv` conserve les
+Le [manuel en jeu](wiki.json) couvre notamment le comptoir et le marché des joueurs, les étapes de campagne pirate, les protections, les classements et les récompenses. Son contenu est partagé entre ses trois entrées : accueil, chapitres et recherche
+servent des pages distinctes. À chaque changement visible en jeu, vérifier le chapitre, les exemples chiffrés et les textes d’aide concernés à partir du comportement livré sur `dev`. Les décisions datées gardent leur valeur historique. Voir [navigation et compatibilité](NAVIGATION_PAGES_DEDIEES.md). `CATALOGUE_LABELS.csv` conserve les
 156 libellés, descriptions et utilités de jeu ; la copie Markdown a été retirée.
 Les spécifications textuelles et PDF d’origine restent dans specifications/ et technic/.
 

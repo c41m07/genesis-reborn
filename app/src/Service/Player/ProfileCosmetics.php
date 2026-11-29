@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Player;
 
-use App\Entity\{Player, ProfileCosmetic};
+use App\Entity\{Player, PlayerUniverse, ProfileCosmetic, Universe};
 use App\Manager\GameManager;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -12,19 +12,43 @@ final readonly class ProfileCosmetics
 {
     public const PIRATE_HUNTER_TITLE = 'amateur_pirate_hunter';
 
+    public const CONFIRMED_PIRATE_HUNTER_TITLE = 'confirmed_pirate_hunter';
+    public const SENIOR_PIRATE_HUNTER_TITLE = 'senior_pirate_hunter';
+
+    public const MAX_TITLES = 2;
+
     public const DEFINITIONS = [
         self::PIRATE_HUNTER_TITLE => ['slot' => 'title', 'label' => 'Chasseur de Pirate amateur'],
+        self::CONFIRMED_PIRATE_HUNTER_TITLE => ['slot' => 'title', 'label' => 'Chasseur de pirate confirmé'],
+        self::SENIOR_PIRATE_HUNTER_TITLE => ['slot' => 'title', 'label' => 'Chasseur de pirate sénior'],
         'guardian_of_stars' => ['slot' => 'title', 'label' => 'Gardien des étoiles'],
         'polar_night' => ['slot' => 'banner', 'label' => 'Nuit polaire'],
     ];
 
-    public function __construct(private GameManager $manager, private EntityManagerInterface $em) {}
+    public function __construct(private GameManager $manager, private EntityManagerInterface $em, private \App\Repository\EditorialRepository $library) {}
+
+    public function definitions(): array
+    {
+        $definitions = self::DEFINITIONS;
+        foreach (['title','banner'] as $slot) {
+            foreach ($this->library->published($slot, null) as $code => $content) {
+                $definitions[$code] = ['slot'=>$slot] + $content;
+            }
+        }
+        return $definitions;
+    }
+
+    private function forCodes(array $codes): array
+    {
+        return array_diff($codes,array_keys(self::DEFINITIONS)) ? $this->definitions() : self::DEFINITIONS;
+    }
 
     /** @param list<string> $codes Le compte est déjà verrouillé par l’appelant. */
     public function grantLocked(Player $player, array $codes, \DateTimeImmutable $at): void
     {
+        $definitions = $this->forCodes($codes);
         foreach (array_unique($codes) as $code) {
-            if (!isset(self::DEFINITIONS[$code])) {
+            if (!isset($definitions[$code])) {
                 throw new \DomainException('Cosmétique inconnu.');
             }
             // Même verrou compte que la sélection et l’effacement : une autre
@@ -41,22 +65,71 @@ final readonly class ProfileCosmetics
     public function owned(Player $player): array
     {
         $cosmetics = [];
-        foreach ($this->em->getRepository(ProfileCosmetic::class)->findBy(['player' => $player], ['id' => 'ASC']) as $row) {
-            if (isset(self::DEFINITIONS[$row->code])) {
-                $cosmetics[$row->code] = self::DEFINITIONS[$row->code] + ['equipped' => $row->equipped];
+        $rows = $this->em->getRepository(ProfileCosmetic::class)->findBy(['player' => $player], ['id' => 'ASC']);
+        $definitions = $this->forCodes(array_column($rows,'code'));
+        foreach ($rows as $row) {
+            if (isset($definitions[$row->code])) {
+                $cosmetics[$row->code] = $definitions[$row->code] + ['equipped' => $row->equipped];
             }
         }
 
         return $cosmetics;
     }
 
-    /** @return array<string,string> Uniquement ce que le commandant a choisi d’équiper. */
+    /** @return array{titles?:list<string>,banner?:string} Uniquement ce que le commandant a choisi d’équiper. */
     public function display(Player $player): array
     {
+        $equipped = array_filter($this->owned($player), static fn(array $item): bool => $item['equipped']);
+
+        return self::publicLabels(array_keys($equipped), $equipped);
+    }
+
+    /**
+     * @param list<int> $membershipIds
+     * @return array<int,array{titles?:list<string>,banner?:string}> Apparences publiques des empires visibles sur la page.
+     */
+    public function forLeaderboard(Universe $universe, array $membershipIds): array
+    {
+        if ($membershipIds === []) {
+            return [];
+        }
+
+        $rows = $this->em->createQueryBuilder()
+            ->select('m.id AS membershipId', 'c.code')
+            ->from(PlayerUniverse::class, 'm')
+            ->innerJoin(ProfileCosmetic::class, 'c', 'WITH', 'c.player = m.player')
+            ->where('m.universe = :universe AND m.forgottenAt IS NULL AND m.id IN (:ids)')
+            ->andWhere('c.equipped = true')
+            ->setParameter('universe', $universe)
+            ->setParameter('ids', $membershipIds)
+            ->orderBy('c.id', 'ASC')
+            ->getQuery()->getArrayResult();
+
+        $codesByMember = [];
+        foreach ($rows as $row) {
+            $codesByMember[$row['membershipId']][] = $row['code'];
+        }
+
+        $definitions = $this->forCodes(array_column($rows, 'code'));
+        return array_map(static fn(array $codes): array => self::publicLabels($codes,$definitions), $codesByMember);
+    }
+
+    /**
+     * @param list<string> $codes
+     * @return array{titles?:list<string>,banner?:string}
+     */
+    private static function publicLabels(array $codes, array $definitions): array
+    {
         $result = [];
-        foreach ($this->owned($player) as $cosmetic) {
-            if ($cosmetic['equipped']) {
-                $result[$cosmetic['slot']] = $cosmetic['label'];
+        foreach ($codes as $code) {
+            $item = $definitions[$code] ?? null;
+            if (!$item) continue;
+            if ($item['slot'] === 'title') {
+                if (isset($item['color'])) $result['colors'][count($result['titles'] ?? [])] = $item['color'];
+                $result['titles'][] = $item['label'];
+            } else {
+                $result['banner'] = $item['label'];
+                if (isset($item['art'])) $result['bannerArt'] = $item;
             }
         }
 
@@ -72,16 +145,21 @@ final readonly class ProfileCosmetics
                 throw new \DomainException('Ce compte ne peut pas être personnalisé.');
             }
             $owned = $this->owned($player);
-            $slots = [];
+            $selected = [];
+            $slotCounts = ['title' => 0, 'banner' => 0];
             foreach ($codes as $code) {
-                if (!is_string($code) || !isset($owned[$code]) || isset($slots[$owned[$code]['slot']])) {
+                if (!is_string($code) || !isset($owned[$code]) || isset($selected[$code])) {
                     throw new \DomainException('Cet élément n’est pas disponible pour votre profil.');
                 }
-                $slots[$owned[$code]['slot']] = $code;
+                $selected[$code] = true;
+                ++$slotCounts[$owned[$code]['slot']];
+            }
+            if ($slotCounts['title'] > self::MAX_TITLES || $slotCounts['banner'] > 1) {
+                throw new \DomainException(sprintf('Choisissez au maximum %d titres et une bannière.', self::MAX_TITLES));
             }
             foreach ($this->em->getRepository(ProfileCosmetic::class)->findBy(['player' => $player]) as $row) {
                 if (isset($owned[$row->code])) {
-                    $row->equipped = in_array($row->code, $slots, true);
+                    $row->equipped = isset($selected[$row->code]);
                 }
             }
         });
