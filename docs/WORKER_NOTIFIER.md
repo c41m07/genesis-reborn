@@ -67,9 +67,17 @@ Ces lignes décrivent les processus déjà supervisés par Compose ; les lancer 
 
 `OutboxRelayCommand` accepte uniquement `events` et `notifications`. Sans `--loop`, elle effectue une seule passe. Avec `--loop`, elle attend une seconde après chaque passe : la période réelle inclut le temps de traitement, ce n’est pas une cadence garantie d’une passe par seconde.
 
-En mode `events`, la commande appelle d’abord `BoostEventService::tick()`, puis `DailyLeaderboard::tick()`, avant de vider le lot d’outbox. Le relais participe donc aussi au cycle des événements de boosts et à l’actualisation quotidienne des classements. Une exception dans ces appels interrompt la passe avant la publication des échéances. Le mode `notifications` n’appelle aucun de ces deux services.
+En mode `events`, la commande tente successivement les cycles des boosts, du classement, des marchands de la Bourse et de l’expiration des offres. Si un cycle échoue, elle affiche son nom et la classe de l’erreur, réinitialise le gestionnaire Doctrine s’il est fermé et poursuit les cycles suivants. Elle appelle ensuite l’entretien périodique des métriques, puis le relais de l’outbox. En mode `notifications`, elle passe directement au lot de notifications.
 
-Après une passe réussie, même vide, la commande écrit le heartbeat correspondant. Une exception est affichée sous la forme `Relais <kind> interrompu : <message>` et termine la commande avec le code 1. Une valeur `--kind` invalide donne le code 2 ; une exécution normale donne 0.
+Après avoir parcouru le lot avec succès, même vide, la commande rafraîchit le heartbeat de son circuit. **Un heartbeat `relay` récent peut donc coexister avec un cycle métier en échec.** Pour diagnostiquer un classement ou une offre en retard, chercher aussi `Cycle … en échec` dans les journaux du relais.
+
+| Résultat | Passe unique | Avec `--loop` |
+| --- | --- | --- |
+| Cycles et lot réussis | Code 0, heartbeat rafraîchi | Passe suivante après une seconde |
+| Cycle métier en échec, lot publié intégralement | Code 1, heartbeat rafraîchi | Passe suivante après une seconde |
+| Publication Messenger non confirmée par le transport | Code 1, heartbeat conservé | Le relais termine le lot et retente les lignes conservées lors des passes suivantes |
+| Erreur inattendue pendant le relais, dont une erreur de publication Mercure | Code 1, heartbeat conservé | Le processus sort avec le code 1 |
+| Valeur de `--kind` invalide | Code 2 avant la première passe | Même résultat |
 
 Les trois services utilisent `restart: unless-stopped`. La sortie du worker à ses limites de temps ou de mémoire permet son renouvellement par Docker ; ces options Messenger ne sont pas des délais d’exécution maximum pour chaque tâche. Les relais n’ont pas de limite équivalente dans leur commande.
 
@@ -107,7 +115,7 @@ L’outbox évite de coupler directement le commit métier à un appel réseau v
 
 ## Publication des événements par relay
 
-`GameRepository::outbox(false)` sélectionne au maximum 100 lignes, par `id` croissant, parmi les sept natures métier prises en charge. La sélection ne filtre pas les échéances futures.
+`GameRepository::outbox(false)` sélectionne au maximum 100 lignes, par `id` croissant, parmi les natures de `OutboxMessage::EVENT_KINDS`. Celles de `HELD_UNTIL_DUE` deviennent éligibles à leur échéance. Les autres peuvent être transmises en avance. Le tableau présente les principaux parcours. [Natures et échéances retenues en base](../app/src/Entity/OutboxMessage.php)
 
 | Nature | Message Messenger | Gestionnaire et service appelé |
 | --- | --- | --- |
@@ -128,9 +136,9 @@ Pour chaque ligne, `OutboxRelay::run(false)` :
 4. Appelle `MessageBusInterface::dispatch()` avec un `DelayStamp`.
 5. Supprime la ligne d’outbox, puis valide la transaction.
 
-Les six messages sont explicitement routés vers `async` dans [messenger.yaml](../app/config/packages/messenger.yaml). Avec le DSN AMQP de l’installation, le transport RabbitMQ porte le délai. Le calcul utilise des timestamps à la seconde ; une échéance passée produit un délai nul.
+Les messages du tableau sont routés vers `async` dans [messenger.yaml](../app/config/packages/messenger.yaml). Avec le DSN AMQP de l’installation, le transport RabbitMQ porte le délai. Le calcul utilise des timestamps à la seconde ; une échéance passée produit un délai nul.
 
-Exemple : une échéance située 60 secondes après l’horloge du relais est publiée immédiatement au transport avec `DelayStamp(60000)`. Elle n’attend pas 60 secondes dans MariaDB. Une outbox vide peut donc coexister avec de nombreux messages encore différés dans RabbitMQ.
+Exemple : une échéance de construction (`queue`) située 60 secondes après l’horloge du relais est publiée immédiatement au transport avec `DelayStamp(60000)`. Elle n’attend pas 60 secondes dans MariaDB. Une outbox vide peut donc coexister avec de nombreux messages encore différés dans RabbitMQ.
 
 Dans le bridge AMQP installé, ces délais passent par des queues durables de délai, avec `x-message-ttl`, puis un routage par dead-letter exchange vers la destination finale. Ce mécanisme n’exige pas de plugin RabbitMQ de messages différés. Pour les reprises, le bridge utilise un routage adapté à la queue d’origine. Les détails d’implémentation sont dans `Symfony\Component\Messenger\Bridge\Amqp\Transport\Connection`, fourni par `symfony/amqp-messenger`.
 
@@ -261,7 +269,8 @@ La construction n’attend ni navigateur, ni accusé de réception SSE. La final
 | Situation | Comportement et limite |
 | --- | --- |
 | Rollback de l’action métier englobante | Les écritures métier, la notification et son intention de publication sont annulées ensemble si le contrat transactionnel est respecté. |
-| RabbitMQ ou Mercure refuse la publication | La transaction de cette ligne est annulée ; elle reste en outbox. La commande sort en erreur et Compose peut relancer le processus. Les lignes validées auparavant restent traitées. |
+| Envoi Messenger non confirmé (`TransportException`) | La ligne reste en outbox avec son jeton. Le relais traite les lignes suivantes et signale un lot incomplet. |
+| Erreur du hub Mercure | La transaction de la notification échoue et la ligne reste en outbox. Le notifier sort en erreur. Compose peut le relancer. Les lignes déjà validées restent traitées. |
 | Interruption après acceptation réseau, avant commit SQL | Le message peut être publié une seconde fois à la reprise. Il n’existe pas d’atomicité distribuée ni de garantie « exactly once ». |
 | Échec du gestionnaire après publication dans RabbitMQ | Les reprises Messenger s’appliquent ; l’outbox d’origine est déjà supprimée. Les effets SQL dépendent des transactions du service appelé. |
 | Hub accepte la publication, joueur déconnecté | La publication est validée côté application ; cela ne prouve ni réception navigateur, ni lecture. Le rendu peut relire les notifications conservées, sans garantie de rejouer tous les bandeaux. |
@@ -318,7 +327,7 @@ docker compose --env-file .env.prod -f compose.prod.yaml ps
 docker compose --env-file .env.prod -f compose.prod.yaml logs --tail=100 relay worker simulation-worker notifier mercure
 ```
 
-Les healthchecks recherchent `var/run/{worker,relay,notifier}.heartbeat` et une date de modification de moins de 45 secondes. Ils sont évalués toutes les 10 secondes, avec timeout de 5 secondes, période de démarrage de 10 secondes et 6 échecs consécutifs avant l’état unhealthy. Le worker écrit son heartbeat sur `WorkerRunningEvent` ; les relais l’écrivent après une passe réussie. Un heartbeat récent indique une activité récente, pas la réussite de toutes les tâches. Un état unhealthy ne provoque pas à lui seul un redémarrage avec la politique Compose utilisée ; la sortie du processus déclenche le mécanisme de reprise.
+Les healthchecks recherchent `var/run/{worker,simulation-worker,relay,notifier}.heartbeat` et une date de modification de moins de 45 secondes. Ils sont évalués toutes les 10 secondes, avec timeout de 5 secondes, période de démarrage de 10 secondes et 6 échecs consécutifs avant l’état unhealthy. Chaque consommateur écrit son propre heartbeat sur `WorkerRunningEvent`. Pour les relais, le signal date du dernier lot d’outbox parcouru avec succès, y compris un lot vide. Un état unhealthy ne provoque pas à lui seul un redémarrage avec la politique Compose utilisée ; la sortie du processus déclenche le mécanisme de reprise.
 
 L’administration expose les signaux, les compteurs d’outbox et les 20 premières échéances, avec retard `max(0, maintenant - dueAt)`. Les lignes `occupation` et `reconstruction` sont consommées par `relay`, mais le collecteur d’administration les regroupe actuellement dans « Autres ». Ce classement visuel ne signifie pas qu’elles sont inconnues du relais.
 

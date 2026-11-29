@@ -43,7 +43,7 @@ L’ordre ci-dessous tient compte de la disponibilité des fichiers. La priorit�
 | Haute · hypothèse à reproduire | Le même service reporte le round d’une seconde en présence d’une arrivée échue. Une arrivée définitivement en échec pourrait prolonger ce report. | Reproduire en environnement jetable avec worker et rejeu. Toute évolution de la règle de report attend une décision explicite. |
 | Moyenne · traitée par la #221 | Le premier round relit les technologies et bâtiments pour chaque profil de défense non vide dans CombatEventService.php. | Mesurer avec plusieurs nombres de profils. Si le gain est établi, étudier une lecture au premier profil sous le verrou existant. Comparer rapports, bonus, renforts et instantanés historiques. |
 | Haute · hypothèse de concurrence | [FleetService.php](../app/src/Service/Fleet/FleetService.php), CombatEventService.php et [BoostGrantService.php](../app/src/Service/Boost/BoostGrantService.php) peuvent prendre planète et participation dans un ordre inverse. Aucun interblocage observé pendant l’audit. | Reproduire sur deux connexions MariaDB avec barrière. Vérifier résultat au rejeu et unicité de la récompense. Soumettre toute modification de verrou à validation. |
-| Moyenne · vérification après le Hall | [OutboxRelayCommand.php](../app/src/Command/OutboxRelayCommand.php) peut rafraîchir le heartbeat malgré l’échec d’un cycle annexe. Le [guide du worker](WORKER_NOTIFIER.md) décrit une interruption plus large et figure dans #202. | Simuler localement un échec par phase, observer la suite du lot et le signal d’exploitation, puis aligner le guide. Accord préalable pour modifier le contrat du worker. |
+| Moyenne · guide corrigé par la #222 | [OutboxRelayCommand.php](../app/src/Command/OutboxRelayCommand.php) peut rafraîchir le heartbeat malgré l’échec d’un cycle annexe. Le [guide du worker](WORKER_NOTIFIER.md) décrit une interruption plus large et figure dans #202. | Simuler localement un échec par phase, observer la suite du lot et le signal d’exploitation, puis aligner le guide. Accord préalable pour modifier le contrat du worker. |
 | Basse · dépend de #202 | Le [gabarit du Hall](../app/templates/player/guild_hall.html.twig) répète deux conditions déjà incluses dans may_place par le contrôleur. Sur la branche Hall, les deux contrôles isDue de GuildAtelierShipmentSettlement encadrent une prise de verrous. | Revoir le code intégré avant toute simplification. Tester refus, financement et placement. Préserver la relecture sous verrou qui protège la livraison contre le rejeu. |
 | Basse · étude terminée, workflow conservé | Dans le workflow CI, huit lots navigateur reconstruisent les assets d’une même révision. | Mesurer compilation et transfert d’un artefact commun. Vérifier le manifeste, la couverture et le temps total sur une CI complète. Gain de durée non mesuré. |
 
@@ -149,3 +149,22 @@ Valeurs médianes avant → après. Dans ce combat, le propriétaire fournit aus
 ### Vérifications
 
 Les 24 paires d’exécutions avant/après donnent des profils de défense persistés identiques, identifiants, ordre, quantités et caractéristiques compris. Le banc réalise 74 assertions sur chaque version. Le [test de rapport](../app/tests/Integration/CombatEventTest.php) vérifie désormais les points de structure et l’attaque de deux types de tourelles avec la recherche d’armure du propriétaire et la forteresse locale. Ses deux variantes, avec et sans bonus PvP, passent déjà sur la référence (30 assertions). Sur la révision modifiée, la suite de combat passe avec 21 tests et 300 assertions, dont le rejeu d’un ancien jeton, les renforts et l’unicité du rapport final. Lint PHP des deux fichiers et `git diff --check` réussis. CI sautée selon la consigne du chantier.
+
+## 29 novembre 2026 — Signal de vie du relais d’outbox
+
+La [PR #222](https://github.com/c41m07/genesis-reborn/pull/222) corrige le [guide du worker](WORKER_NOTIFIER.md) depuis `dev` à `1e03e04e`. Le guide indiquait qu’un échec des boosts ou du classement interrompait la publication. En réalité, la [commande](../app/src/Command/OutboxRelayCommand.php) poursuit les cycles suivants. Le signal `relay` date du dernier lot d’outbox parcouru avec succès. En exploitation, une offre ou un classement en retard justifie donc aussi de lire les erreurs de cycle.
+
+### Recette de la commande
+
+MariaDB neuve sur un réseau Compose dédié, transport Messenger en mémoire et répertoire de signaux en mémoire. Avant chaque appel à `bin/console app:outbox:relay`, la recette crée une échéance de construction synthétique et antidate les deux fichiers de signal. Pour provoquer l’erreur d’une phase, elle rend temporairement sa table indisponible sur cette base jetable. Elle contrôle la sortie de la commande, le retrait de l’échéance et les dates de modification des deux signaux.
+
+| Cas observé | Code | Échéance de construction | Signal |
+|---|---:|---|---|
+| Référence `events` | 0 | Transmise au transport de test | `relay` rafraîchi |
+| Échec individuel du boost, du classement, des marchands ou de l’expiration (quatre appels) | 1 | Transmise dans chacun des quatre cas | `relay` rafraîchi |
+| Quatre cycles en échec dans la même passe | 1 | Transmise après les quatre erreurs consignées dans cet ordre | `relay` rafraîchi |
+| `notifications` avec les quatre tables métier indisponibles | 0 | Conservée pour `events` | Seul `notifier` rafraîchi |
+| Table d’outbox indisponible | 1 | Conservée | Ancienne date |
+| Mode inconnu | 2 | Conservée | Ancienne date |
+
+En mode `--loop`, une expiration des offres en échec sur deux passages successifs a laissé le processus actif et son signal récent. Les [tests d’intégration du relais](../app/tests/Integration/GamePersistenceTest.php) passent, soit cinq cas et 66 assertions. Ils couvrent le rollback Doctrine, l’envoi non confirmé, la panne Mercure et l’effet unique sur la construction après rejeu. Les cas de panne réseau utilisent des doublures de test. Aucune vérification sur une instance en exploitation. La modification porte sur le guide et les rapports. Aucune mesure de performance pour ce lot.
