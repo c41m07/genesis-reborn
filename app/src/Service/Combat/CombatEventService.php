@@ -492,13 +492,22 @@ final class CombatEventService
             $defenseSnapshots = $state['defenses'] ?? [];
             if (!array_key_exists('defenses', $state)) {
                 $defenseFactor = $pvp ? $this->timedBoosts->factor($event->planet->owner, TimedBoostEffects::PVP_DEFENSE, $event->startedAt) : 1.0;
+                $defender = $event->planet->owner;
+                $defenderLevels = $defender ? ($technologyLevels[$defender->id] ?? null) : [];
+                $fortressLevels = null;
                 foreach ($this->repo->all(PlanetDefense::class, ['planet' => $event->planet], ['id' => 'ASC']) as $defense) {
                     if ($defense->quantity < 1) {
                         continue;
                     }
-                    $defender=$event->planet->owner;
-                    $defenderLevels=$defender?$this->repo->levelsByTier(PlayerTechnology::class,['playerUniverse'=>$defender]):[];
-                    $definition=$this->unitFactory->defense($event->planet->solarSystem->galaxy->universe,$defense->slug,$defense->tier,$defenderLevels,$this->repo->levelsByTier(PlanetBuilding::class,['planet'=>$event->planet])['fortress']??[]);
+                    $defenderLevels ??= $this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $defender]);
+                    $fortressLevels ??= $this->repo->levelsByTier(PlanetBuilding::class, ['planet' => $event->planet])['fortress'] ?? [];
+                    $definition = $this->unitFactory->defense(
+                        $event->planet->solarSystem->galaxy->universe,
+                        $defense->slug,
+                        $defense->tier,
+                        $defenderLevels,
+                        $fortressLevels,
+                    );
                     $this->applyTimedDamage($definition, $defenseFactor);
                     $defenseSnapshots[] = $definition + [
                         'id' => (string) $defense->id,

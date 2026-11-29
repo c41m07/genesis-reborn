@@ -551,6 +551,17 @@ final class CombatEventTest extends KernelTestCase
             $this->em->persist($technology);
         }
 
+        $armor = new PlayerTechnology();
+        $armor->playerUniverse = $defender->currentPlayerUniverse;
+        $armor->slug = 'structural_armor';
+        $armor->level = 5;
+        $this->em->persist($armor);
+        $fortress = new PlanetBuilding();
+        $fortress->planet = $target;
+        $fortress->slug = 'fortress';
+        $fortress->level = 3;
+        $this->em->persist($fortress);
+
         $garrison = new Fleet();
         $garrison->playerUniverse = $defender->currentPlayerUniverse;
         $garrison->homePlanet = $target;
@@ -568,6 +579,11 @@ final class CombatEventTest extends KernelTestCase
         $turret->slug = 'ground_turret_anti_light';
         $turret->quantity = 1;
         $this->em->persist($turret);
+        $heavyTurret = new PlanetDefense();
+        $heavyTurret->planet = $target;
+        $heavyTurret->slug = 'ground_turret_anti_heavy';
+        $heavyTurret->quantity = 1;
+        $this->em->persist($heavyTurret);
         $this->em->flush();
 
         if ($timedEffects) {
@@ -600,7 +616,7 @@ final class CombatEventTest extends KernelTestCase
         self::assertSame(['weapon_calibration' => ['basic' => 2]], $snapshots[$fleet->id]['technology_levels']);
         $defenderSnapshot = array_values(array_filter($snapshots, static fn (array $participant): bool => $participant['player_universe_id'] === $defender->currentPlayerUniverse->id))[0];
         self::assertEqualsWithDelta(55.12511114, $defenderSnapshot['units'][0]['precision'], 0.000001);
-        self::assertSame(['weapon_calibration' => ['basic' => 1]], $defenderSnapshot['technology_levels']);
+        self::assertEquals(['weapon_calibration' => ['basic' => 1], 'structural_armor' => ['basic' => 5]], $defenderSnapshot['technology_levels']);
         self::assertSame(78, $log->snapshot['defenses'][0]['precision']);
         $factory = self::getContainer()->get(\App\Service\Combat\CombatUnitFactory::class);
         foreach ([$snapshots[$fleet->id], $defenderSnapshot] as $snapshot) {
@@ -610,8 +626,13 @@ final class CombatEventTest extends KernelTestCase
                 self::assertEqualsWithDelta($unmodified['base_attack'] * ($timedEffects ? 1.1 : 1.0), $profile['base_attack'], 1e-8);
             }
         }
-        $originalTurret = $factory->defense($target->solarSystem->galaxy->universe, $turret->slug, $turret->tier, ['weapon_calibration' => ['basic' => 1]], []);
-        self::assertEqualsWithDelta($originalTurret['base_attack'] * ($timedEffects ? 1.1 : 1.0), $log->snapshot['defenses'][0]['base_attack'], 1e-8);
+        $profiles = array_column($log->snapshot['defenses'], null, 'id');
+        self::assertCount(2, $profiles);
+        foreach ([$turret, $heavyTurret] as $defense) {
+            $expected = $factory->defense($target->solarSystem->galaxy->universe, $defense->slug, $defense->tier, $defenderSnapshot['technology_levels'], ['basic' => 3]);
+            self::assertEqualsWithDelta($expected['hp'], $profiles[$defense->id]['hp'], 1e-8);
+            self::assertEqualsWithDelta($expected['base_attack'] * ($timedEffects ? 1.1 : 1.0), $profiles[$defense->id]['base_attack'], 1e-8);
+        }
     }
 
     private function activateTimedCombatFixture(Player $player, string $effect, MockClock $clock): void
