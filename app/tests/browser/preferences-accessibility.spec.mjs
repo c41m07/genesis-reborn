@@ -92,6 +92,7 @@ test('Préférences accessibles : affichage, fuseau et ordre des colonies', asyn
   await save.click();
   await expect(order).toContainText('Ordre des colonies enregistré.');
   await expect(sidebar.locator('option').first()).toHaveAttribute('value', String(home));
+  await page.waitForLoadState('load');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
   const plain = await browser.newContext({javaScriptEnabled:false, storageState:await page.context().storageState()});
