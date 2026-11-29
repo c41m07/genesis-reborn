@@ -159,6 +159,13 @@ final class AdminDedicatedPagesTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('.flash.error');
         self::assertInputValueSame('name', 'Brouillon historique');
+        $fields = $form->getPhpValues();
+        unset($fields['duration_hours']);
+        $client->request('POST', '/admin/rotations', $fields);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.flash.error', 'Durée en heures');
+        self::assertInputValueSame('name', 'Brouillon historique');
+        self::assertInputValueSame('duration_hours', '');
         $client->request('GET', '/admin/projets-guilde?edit='.$definition->id);
         self::assertResponseRedirects('/admin/projets-guilde/'.$definition->id.'/modifier');
         // Les boutons de paliers ne valident ni n’enregistrent un brouillon encore vide.
