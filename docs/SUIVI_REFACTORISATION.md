@@ -1,6 +1,6 @@
 # Reprendre la refactorisation
 
-Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `d2dbe6c6` (fusion du diagnostic SQL #225). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
+Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `831bd578` (fusion du correctif worker #226). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
 
 ## État vérifié
 
@@ -21,11 +21,11 @@ Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `d2dbe6c6` (fusion du
 | Placement du Hall | [PR #223](https://github.com/c41m07/genesis-reborn/pull/223), branche `refactor/condition-placement-hall`, base `016d7e39`, révision `2020bdfc` | Condition Twig simplifiée et refus d’un formulaire devenu obsolète vérifié au POST. Recette Playwright avant/après et tests d’intégration dans le rapport. Fusion vers dev avec CI sautée. |
 | Relivraison des arrivées de combat | [PR #224](https://github.com/c41m07/genesis-reborn/pull/224), branche `docs/relivraison-arrivees-combat`, base `edc96597`, rapport `7030c234` | Recette AMQP réalisée. Reprise automatique sur un consommateur sain, épuisement des cinq tentatives sur le même consommateur après erreur et report du round reproduits. Lot documentaire vers dev, CI sautée. |
 | Origine de l’erreur de l’arrivée | [PR #225](https://github.com/c41m07/genesis-reborn/pull/225), branche `docs/origine-erreur-arrivees`, base `fe3dc7fd`, rapport `2d221789` | Première erreur identifiée sur les deux schémas. Huit témoins sur migrations et 109 assertions. Rapport et guide intégrés sur dev avec CI sautée. |
-| Reprise du worker | [PR #226](https://github.com/c41m07/genesis-reborn/pull/226), branche `fix/reprise-transaction-worker`, base `d2dbe6c6`, correctif `36bc650e` | Accord reçu. La première relivraison sur le même processus termine le combat dans les deux répétitions. [Résultats et limites](AUDIT_REFACTORISATION.md#reprise-sur-le-même-consommateur). |
+| Reprise du worker | [PR #226](https://github.com/c41m07/genesis-reborn/pull/226), branche `fix/reprise-transaction-worker`, base `d2dbe6c6`, correctif `36bc650e` | Fusionné à `831bd578`. La première relivraison sur le même processus termine le combat dans les deux répétitions. [Résultats et limites](AUDIT_REFACTORISATION.md#reprise-sur-le-même-consommateur). |
 
 ## Prochaine action
 
-Identifier le chemin réel d’attribution d’un boost qui partage une participation et une planète avec une action de flotte, relever l’ordre des verrous réellement pris et, si ces chemins se recoupent, les exercer sur deux connexions isolées. Contrôler le nombre de récompenses et les effets après rejeu. Si les chemins ne partagent pas ces verrous, consigner la preuve et clore cette piste. Le franchissement d’une minute lors du rattrapage des rounds reste une question de règle distincte.
+Les investigations prévues par l’audit sont terminées. Deux interblocages ont été reproduits entre un départ de flotte et une attribution de boost. La modification des verrous attend une décision explicite du propriétaire. Après accord, traiter d’abord le combat ordinaire, puis la clôture hebdomadaire, chacun avec sa barrière et son témoin séquentiel. Vérifier zéro nouvel interblocage, une seule récompense et un seul départ après rejeu. La décision de gameplay sur la frontière de minute des rounds reste indépendante.
 
 ## À chaque « continue »
 
