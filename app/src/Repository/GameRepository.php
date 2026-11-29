@@ -1259,7 +1259,7 @@ final class GameRepository
     {
         $query = $this->em->createQueryBuilder()->select('o')->from(OutboxMessage::class, 'o')->where($notifications ? 'o.kind = :kind' : 'o.kind IN (:kind)')->setParameter('kind', $notifications ? 'notification' : OutboxMessage::EVENT_KINDS);
         if (!$notifications) {
-            // La programmation annuelle peut précéder Noël de plusieurs mois.
+            // La programmation annuelle et les gros lots du Dock peuvent précéder l’échéance de plusieurs mois.
             // L’outbox conserve les échéances longues jusqu’à leur heure, sans délai AMQP de longue durée.
             $query->andWhere('o.kind NOT IN (:holdUntilDue) OR o.dueAt <= :now')
                 ->setParameter('holdUntilDue', OutboxMessage::HELD_UNTIL_DUE)

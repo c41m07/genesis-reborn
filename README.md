@@ -57,6 +57,8 @@ L’orientation confirmée est une stratégie au rythme modéré ; les durées d
 
 - Administration : la liste filtre les adresses confirmées ou en attente et la fiche joueur distingue confirmation, suspension et échéances des liens de compte, sans exposer de secret ni prétendre mesurer la réception des emails. [Diagnostic et limites](docs/ADMIN_SUPPORT_COMPTES.md).
 - Administration : [diagnostic des relais](docs/ADMIN_EXPLOITATION_DIAGNOSTIC.md) en lecture seule, échéances par nature et limites des indicateurs explicites.
+- Hall de guilde : le [Centre de commandement](docs/GUIDE_GUILDES_ALLIANCES.md#sorties-du-centre-de-commandement) coordonne les flottes autorisées par leurs propriétaires pendant une guerre active. Le parcours n’est proposé que dans un univers où le Hall est accessible et après construction du Centre.
+
 - Administration : [consultation des guildes actives](docs/ADMIN_GUILDES_CONSULTATION.md), membres/direction, diplomatie et projets lancés, en lecture seule et par univers.
 
 

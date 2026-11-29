@@ -1,7 +1,8 @@
 <?php
 namespace App\Service\Fleet;
 
-use App\Entity\{Fleet,FleetShip,Galaxy,Planet,PlayerDiscovery,PlayerUniverse};
+use App\Entity\{Fleet,FleetShip,Galaxy,Planet,PlayerDiscovery,PlayerUniverse,SolarSystem};
+use App\Service\Guild\GuildCommandSortieDeparture;
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Player\{LeaderboardService,RelationResolver};
@@ -9,7 +10,7 @@ use Psr\Clock\ClockInterface;
 
 final class FleetVisibility
 {
-    private const MISSIONS=['explore'=>'Exploration','spy'=>'Espionnage','colonize'=>'Colonisation','transport'=>'Transport','attack'=>'Attaque','conquer'=>'Conquête JcE','defend'=>'Défense','orbit'=>'Mise en orbite','station'=>'Stationnement'];
+    private const MISSIONS=['explore'=>'Exploration','spy'=>'Espionnage','colonize'=>'Colonisation','transport'=>'Transport','attack'=>'Attaque','conquer'=>'Conquête JcE','defend'=>'Défense','orbit'=>'Mise en orbite','station'=>'Stationnement',GuildCommandSortieDeparture::MISSION=>'Sortie de guilde'];
     private const STATUSES=['traveling'=>'En vol','returning'=>'Retour','attacking'=>'Combat','defending'=>'Défense','orbiting'=>'En orbite','occupying'=>'Occupation JcE','orbit_pending'=>'Demande d’orbite','station_waiting'=>'Stationnement en attente'];
 
     public function __construct(private GameRepository $repo,private RelationResolver $relations,private AttackDetection $detection,
@@ -31,8 +32,8 @@ final class FleetVisibility
         $rows = [];
         $allies = [];
         foreach ($fleets as $fleet) {
-            $origin = $this->origin($fleet)->solarSystem;
-            $destination = $fleet->destination?->solarSystem ?? $fleet->destinationSystem;
+            $origin = $this->sortieSystem($fleet, 'origin') ?? $this->origin($fleet)->solarSystem;
+            $destination = $this->sortieSystem($fleet, 'target') ?? $fleet->destination?->solarSystem ?? $fleet->destinationSystem;
             if (!$destination || ($origin->galaxy->id !== $galaxy->id && $destination->galaxy->id !== $galaxy->id)) {
                 continue;
             }
@@ -131,8 +132,8 @@ final class FleetVisibility
         if ($visible === []) return [];
         // Les attaques détectées restent prioritaires quand les transports s’ajoutent au panneau.
         usort($visible, static function (Fleet $left, Fleet $right): int {
-            $leftHostile = in_array($left->mission, ['attack', 'conquer'], true);
-            $rightHostile = in_array($right->mission, ['attack', 'conquer'], true);
+            $leftHostile = AttackDetection::isAttackMission($left->mission);
+            $rightHostile = AttackDetection::isAttackMission($right->mission);
             return ($rightHostile <=> $leftHostile)
                 ?: (($left->arrivalAt?->getTimestamp() ?? PHP_INT_MAX) <=> ($right->arrivalAt?->getTimestamp() ?? PHP_INT_MAX))
                 ?: ($left->id <=> $right->id);
@@ -284,8 +285,29 @@ final class FleetVisibility
         // Même guilde et destinations déjà connues : seule la carte reçoit ces sondes.
         if($fleet->mission==='spy') return $guildFlight;
         $recipient=$fleet->destination?->owner?->id===$viewer->id;
-        if($recipient && $fleet->status==='traveling' && in_array($fleet->mission,['attack','conquer'],true)) return $this->detection->detected($fleet,$now,$level);
+        if ($fleet->mission === GuildCommandSortieDeparture::MISSION) {
+            if ($recipient && $fleet->status === 'traveling') {
+                return $this->detection->detected($fleet, $now, $level);
+            }
+
+            // Hors de l’alerte de la cible, seule la carte de la guilde montre
+            // le trajet, et seulement si ses deux systèmes réels sont connus.
+            return $guildFlight;
+        }
+        if($recipient && $fleet->status==='traveling' && AttackDetection::isAttackMission($fleet->mission)) return $this->detection->detected($fleet,$now,$level);
         return $recipient || ($allied && isset($known[$origin->id],$known[$target->id]));
+    }
+
+    private function sortieSystem(Fleet $fleet, string $endpoint): ?SolarSystem
+    {
+        $id = $fleet->navigation[$endpoint][0] ?? null;
+        if ($fleet->mission !== GuildCommandSortieDeparture::MISSION || !is_int($id)) {
+            return null;
+        }
+        $system = $this->repo->find(SolarSystem::class, $id);
+
+        return $system instanceof SolarSystem && $system->galaxy->universe->id === $fleet->playerUniverse->universe->id
+            ? $system : null;
     }
 
     private function origin(Fleet $fleet): Planet
@@ -298,7 +320,9 @@ final class FleetVisibility
     /** @param list<FleetShip>|null $preparedShips */
     private function row(PlayerUniverse $m,Fleet $fleet,array $known,?array $preparedShips=null, bool $shareGuildTrack = false): array
     {
-        $originPlanet=$this->origin($fleet);$originSystem=$originPlanet->solarSystem;$destinationSystem=$fleet->destination?->solarSystem??$fleet->destinationSystem;
+        $originPlanet=$this->origin($fleet);
+        $originSystem=$this->sortieSystem($fleet, 'origin') ?? $originPlanet->solarSystem;
+        $destinationSystem=$this->sortieSystem($fleet, 'target') ?? $fleet->destination?->solarSystem ?? $fleet->destinationSystem;
         $isOwnFleet=$fleet->playerUniverse->id===$m->id;$targetsOwnColony=$fleet->destination?->owner?->id===$m->id;
         $ships = $shareGuildTrack ? [] : array_values(array_filter(
             $preparedShips ?? $this->repo->all(FleetShip::class, ['fleet' => $fleet]),
@@ -317,7 +341,7 @@ final class FleetVisibility
         $progressState=($fleet->navigation['active']['status']??null)===$fleet->status?$fleet->navigation['active']:null;
 
         $seeOrigin=$isOwnFleet || isset($known[$originSystem->id]);
-        $incomingAttack=!$isOwnFleet && $targetsOwnColony && in_array($fleet->mission,['attack','conquer'],true) && $fleet->status==='traveling';
+        $incomingAttack=!$isOwnFleet && $targetsOwnColony && AttackDetection::isAttackMission($fleet->mission) && $fleet->status==='traveling';
         $row = [
             'id' => $fleet->id,
             'mission' => $fleet->mission,
@@ -348,6 +372,22 @@ final class FleetVisibility
             'arrivalAt' => $fleet->arrivalAt?->format(\DateTimeInterface::ATOM),
             'ownedByCurrentPlayer' => $isOwnFleet,
         ];
+        if ($fleet->mission === GuildCommandSortieDeparture::MISSION) {
+            // La route du Centre est figée dans le sens réel du mouvement. La
+            // colonie personnelle de base n’est pas le point de départ à l’aller.
+            $position = $fleet->navigation['target'][4] ?? null;
+            $isReturning = $fleet->status === 'returning';
+            $targetPlanet = $isReturning ? ($position === 0 ? null : $fleet->homePlanet) : $fleet->destination;
+            $coordinates = static fn (SolarSystem $system) => $system->galaxy->coordinateCode().':'.$system->number();
+            $row['originName'] = $seeOrigin
+                ? ($isReturning ? ($fleet->destination?->name ?? $originSystem->name) : 'Centre de commandement')
+                : 'Origine non découverte';
+            $row['originCoordinates'] = $seeOrigin ? $coordinates($originSystem) : null;
+            $row['destinationPlanetId'] = $targetPlanet?->id;
+            $row['destinationName'] = $targetPlanet?->name ?? 'Centre de commandement';
+            $row['destinationCoordinates'] = $targetPlanet?->coordinates() ?? $coordinates($destinationSystem);
+            $row['forwardRoute'] = true;
+        }
         if ($shareGuildTrack) {
             return $row + ['guildFlight' => true];
         }

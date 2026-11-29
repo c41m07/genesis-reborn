@@ -30,7 +30,7 @@ final class OutboxDiagnostic
                 'guidance' => in_array($kind, OutboxMessage::HELD_UNTIL_DUE, true)
                     ? 'Le relais attend l’échéance avant de publier ce message.'
                     : 'La publication peut précéder l’échéance ; Messenger porte le délai des événements. La notification suit son circuit séparé.',
-                'fleet_link' => $kind === 'fleet',
+                'fleet_link' => in_array($kind, ['fleet', OutboxMessage::HALL_FLEET], true),
             ];
         }
 
@@ -38,7 +38,7 @@ final class OutboxDiagnostic
             'state' => 'due',
             'label' => 'Publication à vérifier',
             'guidance' => 'Comparer les signaux et journaux du relais concerné, puis contrôler le résultat métier. Une échéance atteinte ne prouve pas un échec.',
-            'fleet_link' => $kind === 'fleet',
+            'fleet_link' => in_array($kind, ['fleet', OutboxMessage::HALL_FLEET], true),
         ];
     }
 }

@@ -133,7 +133,7 @@ test('Le système possédé garde son anneau vert et son libellé, sans maison ;
     stroke() { strokes.push(this.strokeStyle); },
   };
   const known = {
-    known: true, galaxy: 1, number: 8, starRadius: 1, wx: 120, wy: 90,
+    id: 8, known: true, galaxy: 1, number: 8, starRadius: 1, wx: 120, wy: 90,
     planets: ['own', 'uninhabited', 'allied', 'neutral', 'npc', 'enemy'].map(relation => ({
       relation, ownedByCurrentPlayer: relation === 'own',
     })),
@@ -142,7 +142,8 @@ test('Le système possédé garde son anneau vert et son libellé, sans maison ;
   const state = Object.assign(Object.create(GalaxyController.prototype), {
     galaxyCanvasTarget: { getContext: () => ctx }, width: 330, height: 210, zoom: 1, galaxyExtentX: 200, galaxyExtentY: 100,
     layout: 'grid', backgroundStars: [], nebulae: [], dust: [],
-    systems: [known, unknown], hiddenMarkers: new Set(), mapMode: 'exploration',
+    systems: [known, unknown], systemById: new Map([[known.id, known]]), relayTraffic: null,
+    hiddenMarkers: new Set(), mapMode: 'exploration',
     galaxyPoint: ({ wx, wy }) => ({ x: wx, y: wy }),
     drawBackdrop() {}, drawGalaxyCore() {}, drawFlights() {}, drawSelection() {},
   });

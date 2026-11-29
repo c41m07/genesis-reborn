@@ -1,0 +1,71 @@
+{
+  "levels": {
+    "warehouse": {
+      "1": {
+        "cost": {
+          "metal": 100,
+          "nano": 50,
+          "antimatter": 5,
+          "hydrogen": 100
+        },
+        "duration": 60
+      }
+    },
+    "atelier": {
+      "1": {
+        "cost": {
+          "metal": 250,
+          "nano": 100
+        },
+        "duration": 60
+      }
+    },
+    "dock": {
+      "1": {
+        "cost": {
+          "metal": 250,
+          "nano": 150
+        },
+        "duration": 60
+      }
+    },
+    "relay": {
+      "1": {
+        "cost": {
+          "metal": 150,
+          "nano": 100
+        },
+        "duration": 60
+      }
+    },
+    "command": {
+      "1": {
+        "cost": {
+          "metal": 300,
+          "nano": 150,
+          "antimatter": 20
+        },
+        "duration": 60
+      }
+    },
+    "jump_point": {
+      "1": {
+        "cost": {
+          "nano": 100,
+          "hydrogen": 150,
+          "antimatter": 20
+        },
+        "duration": 60
+      }
+    }
+  },
+  "capacities": {
+    "1": {
+      "metal": 1000000,
+      "nano": 1000000,
+      "antimatter": 1000000,
+      "hydrogen": 1000000
+    }
+  },
+  "jump_instability_seconds": 120
+}

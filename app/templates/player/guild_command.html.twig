@@ -1,0 +1,116 @@
+{% extends 'base.html.twig' %}
+{% block title %}Centre de commandement · Genesis Reborn{% endblock %}
+{% block body %}
+{% import 'ui/macros.html.twig' as ui %}
+{% set post = path('app_guild_hall_command_apply') %}
+{% set token = csrf_token('guild_command_' ~ hall.id) %}
+<div class="page-refinement guild-project-space project-redesign social-board social-board--guild-hall" data-page-sections="disabled">
+    <div class="page-heading">
+        <div><h1>Centre de commandement</h1><p>Coordonnez les flottes privées de {{ guild.name }} pendant une guerre de guildes.</p></div>
+        <a class="secondary" href="{{ path('app_guild_hall') }}">Retour au Hall</a>
+    </div>
+    {% include 'ui/guild_navigation.html.twig' with {compactNavigation:true} %}
+    {% if not may_act %}<p class="panel">Vous pouvez consulter les plans pendant les vacances, mais pas y participer ni les lancer.</p>{% endif %}
+    <section class="panel" aria-labelledby="command-open-plans">
+        <h2 id="command-open-plans">{{ ui.icon('fleet') }} Plans ouverts</h2>
+        {% if plans is empty %}
+            <p>Aucun plan en préparation.</p>
+        {% else %}
+            <ul>
+                {% for row in plans %}
+                    <li><a href="{{ path('app_guild_hall_command', {plan: row.plan.id}) }}"{% if selected and selected.plan.id == row.plan.id %} aria-current="page"{% endif %}>#{{ row.plan.id }} · {{ row.target ? row.target.name : 'Cible indisponible' }}</a></li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </section>
+
+    {% if selected %}
+        {% set plan_id = selected.plan.id %}
+        <section class="panel" aria-labelledby="command-selected-plan">
+            <h2 id="command-selected-plan">Plan #{{ plan_id }} · {{ selected.target ? selected.target.name : 'Cible indisponible' }}</h2>
+            {% if selected.target %}<p>{{ selected.target.coordinates() }}</p>{% endif %}
+            <p>Accorder une flotte ne la fait pas partir. Elle reste à quai tant que le lancement n’est pas confirmé.</p>
+            {% set approved_ids = consents|map(consent => consent.fleetId) %}
+            {% if may_act %}
+                <h3>Mes flottes à quai</h3>
+                {% for receipt in berths %}
+                    {% set approved = receipt.fleet.id in approved_ids %}
+                    <form action="{{ post }}" method="post">
+                        <input type="hidden" name="_token" value="{{ token }}">
+                        <input type="hidden" name="request_key" value="{{ action_keys.berths[receipt.fleet.id] }}">
+                        <input type="hidden" name="plan" value="{{ plan_id }}">
+                        <input type="hidden" name="fleet" value="{{ receipt.fleet.id }}">
+                        {% if approved %}
+                            <button class="secondary" type="submit" name="operation" value="withdraw">Retirer l’accord de la flotte #{{ receipt.fleet.id }} – {{ receipt.fleet.homePlanet.name }}</button>
+                        {% elseif selected.target %}
+                            <button class="secondary" type="submit" name="operation" value="consent">Accorder la flotte #{{ receipt.fleet.id }} – {{ receipt.fleet.homePlanet.name }}</button>
+                        {% endif %}
+                    </form>
+                {% else %}
+                    <p>Stationnez d’abord une flotte privée au Centre depuis <a href="{{ path('app_guild_hall', {convoy_purpose: 'station'}) }}">le Hall</a>.</p>
+                {% endfor %}
+            {% endif %}
+            {% if may_lead and may_act and selected.target %}
+                {% if review %}
+                    <h3>Vérifier le départ groupé</h3>
+                    <p>{{ review.fleets|length }} flotte(s) · allure {{ review.speed }} % · arrivée groupée dans
+                        {{ review.quote.duration // 3600 }} h {{ (review.quote.duration % 3600) // 60 }} min {{ review.quote.duration % 60 }} s.<br>
+                        Réservation sur le Hall : {{ review.quote.reserved_hall_fuel|number_format(2, ',', ' ') }} hydrogène.</p>
+                    <form action="{{ post }}" method="post">
+                        <input type="hidden" name="_token" value="{{ token }}">
+                        <input type="hidden" name="request_key" value="{{ review.key }}">
+                        <input type="hidden" name="plan" value="{{ plan_id }}">
+                        <button class="primary" type="submit" name="operation" value="launch">Confirmer le départ vers {{ selected.target.name }}</button>
+                    </form>
+                    <a href="{{ path('app_guild_hall_command', {plan: plan_id}) }}">Modifier la sélection</a>
+                {% elseif consents is not empty %}
+                    <h3>Flottes engagées</h3>
+                    <form action="{{ post }}" method="post">
+                        <input type="hidden" name="_token" value="{{ token }}">
+                        <input type="hidden" name="request_key" value="{{ action_keys.review }}">
+                        <input type="hidden" name="plan" value="{{ plan_id }}">
+                        <fieldset><legend>Flottes à inclure dans le départ</legend>
+                            {% for consent in consents %}
+                                <label for="command-fleet-{{ consent.fleetId }}"><input id="command-fleet-{{ consent.fleetId }}" type="checkbox" name="fleets[]" value="{{ consent.fleetId }}"> Flotte #{{ consent.fleetId }}</label>
+                            {% endfor %}
+                        </fieldset>
+                        <label for="command-speed">Allure</label>
+                        <select id="command-speed" name="speed"><option value="100">100 %</option><option value="75">75 %</option><option value="50">50 %</option><option value="25">25 %</option></select>
+                        <button class="primary" type="submit" name="operation" value="review">Calculer le départ groupé</button>
+                    </form>
+                {% else %}
+                    <p>En attente du premier accord d’un propriétaire de flotte.</p>
+                {% endif %}
+            {% endif %}
+        </section>
+    {% endif %}
+
+    {% if may_lead and may_act %}
+        <section class="panel" aria-labelledby="command-opening">
+            <h2 id="command-opening">Préparer une sortie</h2>
+            <p>Seules les colonies découvertes d’une guilde actuellement en guerre sont proposées. Le Centre vérifie aussi les protections de la cible avant le départ.</p>
+            <form action="{{ path('app_guild_hall_command') }}" method="get">
+                {% if selected %}<input type="hidden" name="plan" value="{{ selected.plan.id }}">{% endif %}
+                <label for="command-target-search">Chercher une colonie ou un commandant</label>
+                <input id="command-target-search" type="search" name="q" value="{{ search }}" maxlength="80">
+                <button class="secondary" type="submit">Rechercher</button>
+            </form>
+            {% if targets is empty %}
+                <p>Aucune cible ne correspond. Explorez le système d’une guilde ennemie ou modifiez la recherche.</p>
+            {% else %}
+                {% if targets|length == 50 %}<p>Les 50 premiers résultats sont affichés. Affinez la recherche au besoin.</p>{% endif %}
+                <form action="{{ post }}" method="post">
+                    <input type="hidden" name="_token" value="{{ token }}">
+                    <input type="hidden" name="request_key" value="{{ action_keys.open }}">
+                    <label for="command-target">Colonie cible</label>
+                    <select id="command-target" name="target" required>
+                        <option value="">Choisir une colonie</option>
+                        {% for target in targets %}<option value="{{ target.id }}">{{ target.name }} · {{ target.coordinates() }} · {{ target.owner.getDisplayName() }}</option>{% endfor %}
+                    </select>
+                    <button class="primary" type="submit" name="operation" value="open">Créer un plan pour cette cible</button>
+                </form>
+            {% endif %}
+        </section>
+    {% endif %}
+</div>
+{% endblock %}
