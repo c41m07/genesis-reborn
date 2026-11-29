@@ -64,6 +64,7 @@ test('Pilote Hall : don natif, confirmation du commandant et présentation depui
         }
         const progress = screen.getByRole('progressbar', { name: 'Progression de la construction' });
         const quorum = screen.getByRole('progressbar', { name: 'Donateurs qualifiés' });
+        await expect(screen.getByRole('region', { name: 'Placer le Hall' })).toHaveCount(0);
         await expect(progress).toHaveAttribute('value', '0');
         await expect(quorum).toHaveAttribute('value', '0');
         const fundingNotice = screen.locator('.guild-hall-funding-notice');
@@ -137,6 +138,7 @@ test('Pilote Hall : don natif, confirmation du commandant et présentation depui
         await expect(screen.getByRole('button', { name: 'Installer le Hall' })).toHaveCount(0);
 
         // Les deux inscriptions sont isolées ; la fixture ne préfinance aucun don.
+        let successor;
         for (const peerKey of [key + 'a', key + 'b']) {
             const peerContext = await browser.newContext({ baseURL });
             try {
@@ -144,12 +146,14 @@ test('Pilote Hall : don natif, confirmation du commandant et présentation depui
                 await register(peer, peerKey);
                 const planet = Number(new URL(peer.url()).pathname.split('/').pop());
                 runIsolatedSql(project, 'INSERT INTO guild_member (guild_id,player_universe_id) SELECT ' + guild + ', owner_id FROM planet WHERE id=' + planet);
+                successor = Number(queryIsolatedSql(project, 'SELECT owner_id FROM planet WHERE id=' + planet));
                 await peer.goto('/guildes/hall');
                 await expect(peer.getByText(/Il vous manque 8 points/)).toBeVisible();
                 await expect(peer.getByText(/utiliser une part réservée : de 8 à 8 points/)).toBeVisible();
                 await peer.getByLabel('Hydrogène', { exact: true }).fill('8');
                 await peer.getByRole('button', { name: 'Donner ces ressources' }).click();
                 await expect(peer.getByText(/Votre minimum personnel est atteint/)).toBeVisible();
+                await expect(peer.getByRole('region', { name: 'Placer le Hall' })).toHaveCount(0);
                 await expect(peer.getByRole('button', { name: 'Installer le Hall' })).toHaveCount(0);
             } finally {
                 await peerContext.close();
@@ -167,10 +171,23 @@ test('Pilote Hall : don natif, confirmation du commandant et présentation depui
         await capturePlacement('pret');
         await screen.getByLabel('Système à revendiquer').selectOption(String(system));
         await screen.getByLabel('Je confirme l’emplacement de mon Hall.').check();
+        // Un formulaire encore ouvert doit respecter un changement de commandement.
+        const commander = Number(queryIsolatedSql(project, 'SELECT leader_id FROM guild WHERE id=' + guild));
+        runIsolatedSql(project, 'UPDATE guild SET leader_id=' + successor + ' WHERE id=' + guild);
+        try {
+            await screen.getByRole('button', { name: 'Installer le Hall' }).click();
+            await expect(screen.getByText('Seul le commandant actuel peut installer le Hall.')).toBeVisible();
+            await expect(screen.getByRole('region', { name: 'Placer le Hall' })).toHaveCount(0);
+        } finally {
+            runIsolatedSql(project, 'UPDATE guild SET leader_id=' + commander + ' WHERE id=' + guild);
+        }
+        await screen.reload();
+        await screen.getByLabel('Système à revendiquer').selectOption(String(system));
+        await screen.getByLabel('Je confirme l’emplacement de mon Hall.').check();
         await screen.getByRole('button', { name: 'Installer le Hall' }).click();
         await expect(screen.getByText(/Installé dans le système/)).toBeVisible();
         const installed = screen.getByRole('region', { name: 'Hall installé' });
-        await expect(installed.getByRole('heading', { name: 'Dons clos' })).toBeVisible();
+        await expect(installed.getByRole('heading', { name: 'Dons d’installation clos', exact: true })).toBeVisible();
         await expect(screen.getByRole('region', { name: 'Placer le Hall' })).toHaveCount(0);
         await expect(screen.getByRole('button', { name: 'Installer le Hall' })).toHaveCount(0);
         await expect(screen.getByRole('button', { name: 'Donner ces ressources' })).toHaveCount(0);

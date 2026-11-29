@@ -1,6 +1,6 @@
 # Reprendre la refactorisation
 
-Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `1e03e04e` (fusion du lot des défenses). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
+Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `016d7e39` (fusion du guide du relais). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
 
 ## État vérifié
 
@@ -18,10 +18,11 @@ Reprise vérifiée le 29 novembre 2026 sur `origin/dev` à `1e03e04e` (fusion du
 | Arrivées pendant un combat | [PR #220](https://github.com/c41m07/genesis-reborn/pull/220), branche `refactor/lecture-arrivees-combat`, base `48eb3749`, révision applicative `c240f19b` | Lot intégré à dev par la #220, CI sautée. Lecture de la première échéance, mesure sur 2 et 1 000 flottes et recette concurrente détaillées dans le rapport. |
 | Profils des défenses | [PR #221](https://github.com/c41m07/genesis-reborn/pull/221), branche `refactor/lectures-profils-defenses`, base `a7e4da99`, code `bf54a625` | Recette locale réussie. Fusion vers dev avec CI sautée. Mesures à zéro, un et quatre types dans le rapport. |
 | Signal du relais d’outbox | [PR #222](https://github.com/c41m07/genesis-reborn/pull/222), branche `docs/signal-relais-outbox`, base `1e03e04e`, guide `0067ed9c` | Guide aligné sur la commande. Neuf passages isolés, vérification en boucle et cinq tests d’intégration. Fusion vers dev avec CI sautée. |
+| Placement du Hall | [PR #223](https://github.com/c41m07/genesis-reborn/pull/223), branche `refactor/condition-placement-hall`, base `016d7e39`, révision `2020bdfc` | Condition Twig simplifiée et refus d’un formulaire devenu obsolète vérifié au POST. Recette Playwright avant/après et tests d’intégration dans le rapport. Fusion vers dev avec CI sautée. |
 
 ## Prochaine action
 
-Vérifier la condition de placement dans le Hall intégré. Suivre `may_place` du contrôleur au gabarit, puis comparer l’affichage pour un membre autorisé, un membre sans droit et un projet insuffisamment financé. Retirer une condition du gabarit seulement si tous ses contextes de rendu garantissent la même décision. Vérifier également le refus côté serveur depuis l’action de placement. Les deux lectures de l’échéance d’une livraison autour de la prise de verrou relèvent d’un autre parcours.
+Reprendre le cas de concurrence observé dans la #220 sur une instance MariaDB et RabbitMQ jetable. Déclencher deux arrivées simultanées vers le même combat avec les vrais consommateurs, puis observer la nouvelle livraison par Messenger après échec. Vérifier participants, round, rapport et absence de double effet. Si l’incident ne se reproduit pas, consigner les conditions et distinguer ce résultat de la reprise manuelle déjà vérifiée. Toute proposition de changement de verrou, de règle ou de contrat de worker reste soumise au propriétaire.
 
 Deux points sensibles restent distincts du lot des arrivées. Une livraison simultanée a échoué au premier essai sur la référence et sur la version optimisée, puis réussi après une nouvelle livraison. Le rattrapage des rounds relit aussi l’horloge après les verrous. Toute proposition touchant aux verrous, au worker ou à la règle de rattrapage attend une décision du propriétaire.
 
