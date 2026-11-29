@@ -5,14 +5,13 @@ use App\Entity\{AdminAuditLog, BoostEvent, Player, Universe};
 use App\Manager\GameManager;
 use App\Service\Admin\AdminEventPlanner;
 use App\Service\Catalog\GameCatalog;
-use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
 final class WeeklyRotationService
 {
     public const FORMATS=['individual'=>'Individuel','collective'=>'Collectif','competitive'=>'Compétitif'];
     public const REWARDS=['all_contributors'=>'Tous les contributeurs','threshold'=>'Seuil individuel','top3'=>'Top 3 et ex æquo'];
-    public function __construct(private GameCatalog $catalog,private GameManager $manager,private EntityManagerInterface $em,private ClockInterface $clock) {}
+    public function __construct(private GameCatalog $catalog,private GameManager $manager,private ClockInterface $clock) {}
 
     public function definitions(Universe $universe): array
     {

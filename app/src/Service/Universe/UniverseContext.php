@@ -8,7 +8,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use App\Service\Player\EmpireActivityService;
 final class UniverseContext
 {
-    public function __construct(private Security $security,private ClockInterface $clock,private GameCatalog $catalog,private RequestStack $requests,private EmpireActivityService $activity) {}
+    public function __construct(private Security $security,private ClockInterface $clock,private GameCatalog $catalog,private RequestStack $requests) {}
     public function membership(): PlayerUniverse
     {
         $p=$this->security->getUser();
