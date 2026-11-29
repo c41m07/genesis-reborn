@@ -168,8 +168,11 @@ le choix de vue ne change aucun devis. Les coordonnées persistées restent des
 identifiants historiques. Les vols existants gardent leurs durées et réservations ;
 les nouveaux replis partent de la position physique atteinte.
 
+<a id="combat"></a>
+
 ## Combat (PDF 1 p.6–8, PDF 2 p.2–6)
 Cadence confirmée par Kévin le 01/11/2026 : un round réel par minute, jusqu’à 10 rounds; les renforts rejoignent le prochain round non résolu selon leur heure d’arrivée. Le premier round commence à +60 secondes; les suivants à +120, jusqu’au 10e à +600. Une flotte arrivée exactement au début d’un round est traitée avant ce round et peut y participer, notamment à +600 secondes avant le 10e round. Le combat se clôt immédiatement dès qu’un camp est éliminé; toute flotte arrivée après cette clôture repart sans rejoindre le combat. Le moteur persiste et résout les rounds en temps réel selon cette cadence. L’Alpha conserve un round par minute, jusqu’à dix rounds ou clôture anticipée; voir l’audit de combat et les tests récents.
+
 En cas de retard du serveur, l’heure d’arrivée prévue du renfort détermine son round d’entrée. Chaque rattrapage s’arrête au dernier round dont les arrivées ont été contrôlées. Si le serveur franchit l’échéance suivante pendant ce calcul, il vérifie de nouveau les flottes avant de jouer ce round. Une orbite soumise à autorisation reste soumise au consentement de l’hôte.
 
 Le point de reprise conserve l’état des unités et du générateur de tirage après chaque round validé. Il est enregistré avec l’historique et la prochaine échéance dans la même transaction. Les combats en cours sans ce point de reprise reconstruisent leur état une fois depuis leur graine. Les rapports historiques restent au même format. Cette reprise ne change pas le plafond technique actuel du moteur ; elle ne valide pas encore les grandes batailles.

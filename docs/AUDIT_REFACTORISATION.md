@@ -127,7 +127,7 @@ Le bénéfice apparaît surtout à 1 000 flottes grâce à la suppression de l�
 - [Suite de combat](../app/tests/Integration/CombatEventTest.php) réussie sur la base jetable (21 tests, 292 assertions). Le test définitif de la lecture minimale a aussi été rejoué avec deux échéances distinctes (6 assertions). La suite couvre notamment l’arrivée à l’échéance, le rejeu, les renforts et le rapport final. Une première exécution avec la limite PHP par défaut de 128 Mio s’est interrompue sur le scénario à dix millions de vaisseaux. La suite complète a été exécutée avec 1 Gio.
 - [Sortie de commandement du Hall](../app/tests/Integration/GuildHallTest.php), deux variantes de retour à l’emplacement d’origine, 62 assertions réussies. Banc de mesure avant et après, 34 assertions à chaque fois.
 - Concurrence exercée sur la référence et la version livrée. Deux processus PHP livrent deux messages distincts au même combat. Un verrou témoin retient les deux arrivées pendant l’appel du round. Vérifications sur les participants, leur round d’entrée, le renouvellement du jeton, l’unicité de l’outbox et le rejeu du tour. Dans les deux versions, une première livraison échoue avec `SAVEPOINT DOCTRINE_2 does not exist`. La nouvelle livraison explicite réussit, puis les rejeux gardent un seul participant par flotte et un seul round (12 assertions). Le redémarrage automatique par le transport reste à vérifier.
-- Le calcul du rattrapage consulte de nouveau l’horloge après les verrous. Une frontière de minute peut donc être franchie entre le contrôle des arrivées et ce calcul, comme sur la référence. Toute évolution de cette règle ou des verrous constitue un lot séparé.
+- Sur cette révision, le calcul du rattrapage consultait de nouveau l’horloge après les verrous. Le franchissement d’une minute entre les deux lectures a ensuite été reproduit et corrigé dans le [lot sur l’échéance des renforts](#rattrapage-à-léchéance-dun-renfort).
 - Lint PHP des trois fichiers et `git diff --check` réussis. CI sautée conformément à la consigne du chantier. Prochaine mesure dans le [suivi](SUIVI_REFACTORISATION.md).
 
 ## 29 novembre 2026 — Niveaux des défenses au premier round
@@ -297,3 +297,18 @@ La [PR #229](https://github.com/c41m07/genesis-reborn/pull/229) part de `dev` à
 | Deux renforts déjà échus et relivraison sur le même consommateur RabbitMQ | Le combat reporte le round. L’arrivée en échec reprend à la première relivraison, le combat se résout et les files se vident. La recette de la #226 passe avec 46 assertions. |
 
 Les suites locales CombatEventTest, WeeklyRotationTest, OccupationCaptureTest, OccupationStartTest et PlanetOccupationTest passent avec 82 tests et 768 assertions. Le lint du conteneur Symfony de production et la syntaxe PHP des fichiers touchés passent également. La vérification porte sur la fiabilité. Un round avec des bénéficiaires possibles peut demander une transaction de lecture supplémentaire. Son coût en exploitation reste non mesuré.
+
+## Rattrapage à l’échéance d’un renfort
+
+Le propriétaire a retenu la règle A. Le rattrapage du combat s’arrête au dernier round couvert par le contrôle des arrivées. Les attaques, défenses et orbites déjà autorisées en vol conservent leur heure d’arrivée prévue lorsqu’un worker les traite en retard. La [PR #230](https://github.com/c41m07/genesis-reborn/pull/230) part de `dev` à `432bcb11`. [Décision](DECISIONS.md#renforts-à-léchéance-dun-round--29-novembre-2026) et [règles](REGLES.md).
+
+| Scénario sur données synthétiques | Résultat observé |
+|---|---|
+| Contrôle à +119 s avec un défenseur en route pour +120 s. Le processus attend réellement le verrou de planète. L’horloge avance à +121 s avant la libération du verrou. | Sur la référence, deux rounds sont validés. Après correction, seul le premier est validé. Le message de combat suivant attend la livraison de la flotte. Le défenseur entre au deuxième round avec son heure prévue. Le premier round reste identique et un seul rapport est produit. |
+| Arrivées traitées à +601 s pendant que le combat reste ouvert | L’attaque, la défense et l’orbite autorisée prévues à +600 s sont inscrites une fois au round 10, y compris après rejeu. Une défense prévue à +601 s repart sans inscription. |
+| Arrivées simultanées et reprise sur le même consommateur RabbitMQ | La recette de la #226 passe avec 46 assertions. La relivraison termine l’arrivée et préserve l’unicité des effets. |
+| Combat juste avant la clôture hebdomadaire | Les deux processus aboutissent. Les dégâts du dernier round comptent dans l’événement. La recette de la #229 passe avec 13 assertions. |
+
+Les suites de combat, d’orbite et d’occupation passent sur MariaDB isolée avec 57 tests et 451 assertions. Les deux tests ciblés sur la révision livrée passent avec 47 assertions. Le conteneur Symfony de production passe le lint.
+
+Ce lot tranche la dernière question de gameplay du suivi. Le changement porte sur l’ordre chronologique des actions. Les mesures de performance en exploitation restent hors de cette recette.

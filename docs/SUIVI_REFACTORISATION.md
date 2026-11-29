@@ -1,6 +1,6 @@
 # Reprendre la refactorisation
 
-Dernier lot vérifié sur la base `origin/dev` à `e767ab67` (fusion de la rotation #228). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
+Dernier lot vérifié sur la base `origin/dev` à `432bcb11` (fusion du combat #229). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
 
 ## État vérifié
 
@@ -25,10 +25,11 @@ Dernier lot vérifié sur la base `origin/dev` à `e767ab67` (fusion de la rotat
 | Interblocages lors de l’attribution de boosts | [PR #227](https://github.com/c41m07/genesis-reborn/pull/227), branche `docs/concurrence-flotte-boost`, base `831bd578`, diagnostic `b3b7f2ce` | Deux interblocages reproduits en local. Quatre essais, 62 assertions. Lot documentaire vers dev avec CI sautée. [Protocole et résultats](AUDIT_REFACTORISATION.md#interblocages-entre-départ-de-flotte-et-attribution-de-boost). |
 | Clôture hebdomadaire | [PR #228](https://github.com/c41m07/genesis-reborn/pull/228), branche `fix/verrous-recompense-hebdomadaire`, base `6b450275`, code `0366b88d` | Accord reçu pour les deux correctifs. Rotation intégrée à `e767ab67`, CI sautée. |
 | Récompense de combat | [PR #229](https://github.com/c41m07/genesis-reborn/pull/229), branche `fix/verrous-recompense-combat`, base `e767ab67`, code `cf079ca4` | Combat, quota, renforts et clôture hebdomadaire simultanée vérifiés. [Recettes finales](AUDIT_REFACTORISATION.md#correction-de-la-récompense-du-combat-ordinaire). Livraison vers dev avec CI sautée. |
+| Échéance des renforts | [PR #230](https://github.com/c41m07/genesis-reborn/pull/230), branche `fix/renfort-echeance-round`, base `432bcb11`, code `8b701f61` | Règle A validée. [Recettes avant et après](AUDIT_REFACTORISATION.md#rattrapage-à-léchéance-dun-renfort). Livraison vers dev, CI sautée. |
 
 ## Prochaine action
 
-L’audit et les deux correctifs de concurrence autorisés sont terminés. Aucun lot de refactorisation identifié ne reste à exécuter. La seule décision produit reportée porte sur le franchissement d’une minute pendant le rattrapage des rounds. Conserver la règle actuelle sauf demande explicite de la modifier.
+L’audit, les deux correctifs de concurrence et la décision sur l’échéance des renforts sont traités. Aucun lot identifié ni décision de gameplay en attente dans ce chantier.
 
 ## À chaque « continue »
 
