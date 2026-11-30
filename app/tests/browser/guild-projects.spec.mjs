@@ -88,8 +88,8 @@ test('Les membres financent deux paliers et le traitement attribue les boosts un
     await other.goto('/diplomatie?tab=diplomacy&q=' + encodeURIComponent(guildName));
     await other.getByRole('button', { name: 'Demander à rejoindre' }).click();
     await expect(other.getByText('Candidature envoyée. Elle doit être acceptée par la guilde.', { exact: true })).toBeVisible();
-    await page.goto('/guildes');
-    await page.getByRole('button', { name: 'Accepter la candidature', exact: true }).click();
+    await page.goto('/guildes/candidatures');
+    await page.getByRole('button', { name: /Accepter la candidature de/ }).click();
     await expect(page.getByText('Demande acceptée : l’adhésion est enregistrée.', { exact: true })).toBeVisible();
     await other.goto('/guildes');
     const project = process.env.BROWSER_ROUTER;

@@ -116,3 +116,7 @@ body.authenticated .app-frame > .resource-event-stack {position:sticky;top:var(-
 #main .pont-panorama .pont-legende p { color: #c4d5e8; }
 #main .pont-panorama .pont-legende p span { opacity: 1; }
 [data-theme="light"] #main .pont-files .pont-queue-nom small { color: #435367; }
+
+@media (min-width:1200px) {
+    body[data-ui-page="flottes"].authenticated .app-frame > main.shell:has(.core-fleet-composition-layout) { padding-bottom: 32px !important; }
+}

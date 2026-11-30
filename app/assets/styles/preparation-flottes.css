@@ -34,7 +34,3 @@
 .core-fleet-recap .core-fleet-recap-ships li { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 9px; border-bottom: 1px solid var(--line); }
 .core-fleet-recap-ships img { width: 44px; height: 34px; object-fit: cover; border-radius: 3px; }
 .core-fleet-recap-ships small { display: block; color: var(--muted); }
-@media (max-width:1199px) {
-    .fleet-redesign .fleet-wizard-ready .core-fleet-recap { position: static; max-height: none; overflow: visible; }
-    .fleet-redesign .fleet-wizard-ready .core-fleet-steps :is(input,select,button,summary,[tabindex]) { scroll-margin-top: var(--fleet-recap-top); }
-}

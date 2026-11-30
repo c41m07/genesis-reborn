@@ -188,8 +188,8 @@ test('L1B A : recherche, création conservée, présentation et adhésion native
       await native.goto('/guildes?q=Vig');
       await native.locator('.guild-card').first().getByRole('button', { name: 'Demander à rejoindre', exact: true }).click();
       await expect(native.getByText('Candidature envoyée. Elle doit être acceptée par la guilde.', { exact: true })).toBeVisible();
-      await owner.goto('/guildes');
-      await owner.getByRole('button', { name: 'Accepter la candidature', exact: true }).click();
+      await owner.goto('/guildes/candidatures');
+      await owner.getByRole('button', { name: /Accepter la candidature de/ }).click();
       await expect(owner.getByText('Demande acceptée : l’adhésion est enregistrée.', { exact: true })).toBeVisible();
       await native.goto('/guildes');
       await expect(native.getByRole('heading', { level: 1 })).toHaveText('Ma guilde');
