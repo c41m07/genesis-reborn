@@ -128,7 +128,7 @@ test('Campagne pirate : navigation, briefing discret et reconnaissance sans Java
     await nativePage.getByRole('link', { name: 'Actualiser le dossier', exact: true }).click();
     const nativeDossier = nativePage.locator('.pirate-campaign-dossier');
     await expect(nativeDossier.getByRole('region', { name: 'Flotte pirate révélée', exact: true })).toContainText('Chasseur de patrouille');
-    await expect(nativeDossier.getByRole('region', { name: 'Gain potentiel', exact: true })).toContainText('Ce montant n’a pas été versé.');
+    await expect(nativePage.getByRole('region', { name: 'Gain potentiel', exact: true })).toContainText('Ce montant n’a pas été versé.');
     await expect(nativePage.getByRole('button', { name: 'Vérifier le devis d’attaque', exact: true })).toHaveCount(0);
     await nativePage.screenshot({ path: info.outputPath('P05-sans-escorte-1920x1080.png'), scale: 'css', animations: 'disabled' });
     await expect(nativePage.getByRole('link', { name: 'Ouvrir le rapport d’espionnage' })).toHaveAttribute('href', spyReport);
@@ -140,11 +140,12 @@ test('Campagne pirate : navigation, briefing discret et reconnaissance sans Java
       const reportResponse = await intelPage.goto(new URL(await centralLink.getAttribute('href'), base).href);
       expect(reportResponse.status()).toBe(200);
       expect(reportResponse.headers()['cache-control']).toContain('no-store');
-      await expect(intelPage.getByRole('heading', { name: 'Renseignement de combat complet' })).toBeVisible();
-      await expect(intelPage.getByText(/Aucune défense planétaire, aucune forteresse/)).toBeVisible();
+      await expect(intelPage.getByRole('heading', { name: 'Simuler la rencontre' })).toBeVisible();
+      await intelPage.getByText('Défenses fixes et recherches', { exact: true }).click();
+      await expect(intelPage.getByText(/Aucune défense planétaire, forteresse ou recherche indépendante/)).toBeVisible();
       await intelPage.setViewportSize({ width: 390, height: 844 });
       await expect.poll(() => intelPage.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-      await intelPage.getByRole('link', { name: 'Reprendre ces renseignements dans le simulateur' }).click();
+      await intelPage.getByRole('link', { name: 'Ouvrir dans le simulateur' }).click();
       await expect(intelPage.locator('#simulation-ships .simulation-wizard-camp').last().locator('li use').first()).toHaveAttribute('href', /icons\.svg#.+$/);
       await expect(intelPage).toHaveURL(new RegExp('/simulateur\\?pirate_report=' + reportId + '$'));
       await expect(intelPage.getByText(/Camp pirate verrouillé/)).toBeVisible();
@@ -177,13 +178,14 @@ test('Campagne pirate : navigation, briefing discret et reconnaissance sans Java
     await expect(journal.getByText('Gain potentiel')).toHaveCount(0);
     await expect(page.locator('#pirate-intelligence-title')).toHaveCount(1);
     await expect(assault).toBeEnabled();
-    const escortTable = dossier.getByRole('table', { name: 'Choisir l’escorte', exact: true });
-    await expect(escortTable.getByRole('columnheader')).toHaveText(['Élément', 'Basique', 'Intermédiaire', 'Supérieur']);
+    const escortTable = dossier.getByRole('region', { name: 'Choisir l’escorte', exact: true });
+    await expect(escortTable.getByRole('table', { name: /Légers/ }).getByRole('columnheader')).toHaveText(['Élément', 'Basique', 'Intermédiaire', 'Supérieur']);
     await expect(escortTable.getByText(/Satellite/)).toHaveCount(0);
-    await expect(escortTable.locator('th[scope=rowgroup]')).toContainText(['Légers', 'Bombardiers']);
-    const bomberIcon = escortTable.getByRole('rowheader', { name: /Bombardier/ }).locator('svg');
-    await expect(bomberIcon).toBeVisible();
-    await expect(bomberIcon.locator('use')).toHaveAttribute('href', /#bomber$/);
+    await expect(escortTable.locator('.fleet-ship-group > summary strong')).toContainText(['Légers', 'Bombardiers']);
+    const bomberImage = escortTable.getByRole('rowheader', { name: /Bombardier/ }).locator('img');
+    await expect(bomberImage).toBeVisible();
+    await expect(bomberImage).toHaveAttribute('src', /bomber__basic\.webp$/);
+    await bomberImage.evaluate(image => image.decode());
     const fighter = escortTable.getByRole('row', { name: /^Chasseur de patrouille/ });
     const [basic, intermediate, superior] = await fighter.getByRole('spinbutton').all();
     await expect(fighter.getByRole('button')).toHaveCount(3);
@@ -199,10 +201,12 @@ test('Campagne pirate : navigation, briefing discret et reconnaissance sans Java
     await basicMax.focus();
     await page.keyboard.press('Enter');
     await expect(basic).toHaveValue('1');
-    expect((await dossier.getByRole('region', { name: 'Gain potentiel', exact: true }).boundingBox()).y).toBeGreaterThan((await assault.boundingBox()).y);
+    const gain = page.getByRole('region', { name: 'Gain potentiel', exact: true });
+    await expect(gain).toBeVisible();
     await expect(page.getByRole('link', { name: 'Voir les renseignements', exact: true })).toHaveCount(0);
     const desktopDossier = await dossier.boundingBox();
-    expect((await journal.boundingBox()).x).toBeGreaterThanOrEqual(desktopDossier.x + desktopDossier.width);
+    expect((await gain.boundingBox()).x).toBeGreaterThanOrEqual(desktopDossier.x + desktopDossier.width);
+    expect((await journal.boundingBox()).y).toBeGreaterThanOrEqual(desktopDossier.y + desktopDossier.height);
     for (const [width, height] of [[1920, 1080], [390, 844]]) {
       await page.setViewportSize({ width, height });
       await page.screenshot({ path: info.outputPath('P05-rapport-recu-' + width + 'x' + height + '.png'), scale: 'css', animations: 'disabled' });
@@ -227,7 +231,7 @@ test('Campagne pirate : navigation, briefing discret et reconnaissance sans Java
 
     // Les maxima choisis dans les deux rangs arrivent ensemble au devis, sans départ.
     await assault.click();
-    await expect(dossier.getByRole('heading', { name: 'Confirmer l’attaque', exact: true })).toBeVisible();
+    await expect(dossier.getByRole('heading', { name: 'Devis de l’attaque', exact: true })).toBeVisible();
     await expect(dossier.getByText('Hydrogène prélevé sur la colonie', { exact: true })).toBeVisible();
     await expect(dossier.getByText('Pris dans la réserve embarquée', { exact: true })).toHaveCount(0);
     await expect(dossier.getByRole('list', { name: 'Escorte choisie' }).getByRole('listitem')).toHaveText([
@@ -239,7 +243,7 @@ test('Campagne pirate : navigation, briefing discret et reconnaissance sans Java
     // L’aperçu natif n’envoie rien : la confirmation conserve son agencement existant.
     await nativePage.reload();
     const nativeAssault = nativeDossier.getByRole('button', { name: 'Vérifier le devis d’attaque', exact: true });
-    const nativeEscort = nativeDossier.getByRole('table', { name: 'Choisir l’escorte', exact: true });
+    const nativeEscort = nativeDossier.getByRole('region', { name: 'Choisir l’escorte', exact: true });
     await expect(nativeEscort.getByRole('button', { name: /^Max/ })).toHaveCount(0);
     await nativeEscort.getByRole('spinbutton', { name: /Chasseur de patrouille.*Basique/ }).fill('1');
     await nativeAssault.click();

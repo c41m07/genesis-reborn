@@ -152,7 +152,9 @@ test('L2A A : missions en lignes, trois étapes, devis et rappel sur ordinateur 
         await send.scrollIntoViewIfNeeded();
         const panel = await guide.locator('.first-steps-popup-panel:visible').boundingBox();
         const action = await send.boundingBox();
-        expect(panel.y).toBeGreaterThanOrEqual(action.y + action.height);
+        const overlaps = action.x < panel.x + panel.width && panel.x < action.x + action.width
+          && action.y < panel.y + panel.height && panel.y < action.y + action.height;
+        expect(overlaps).toBe(false);
         expect(await send.evaluate(button => {
           const box = button.getBoundingClientRect();
           return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));

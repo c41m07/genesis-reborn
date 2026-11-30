@@ -1,12 +1,12 @@
 {% extends 'base.html.twig' %}
-{% set pageTitle = {boosts:'Boosts',boxes:'Boîtes',pending:'Récompenses en attente'}[inventory_page] %}
+{% set pageTitle = {boosts:'Boosts de durée',boxes:'Boîtes',pending:'Récompenses en attente'}[inventory_page] %}
 {% block title %}{{ pageTitle }} · Inventaire · Genesis Reborn{% endblock %}
 {% block body %}
 <div class="page-refinement inventory-page inventory-space inventory-redesign player-inventory-board" data-page-sections="disabled"{% if inventory_page!='pending' %} data-controller="inventory-review"{% endif %}>
 <header class="page-heading registre-hero">
     <img class="registre-panorama" alt="" src="{{ asset('images/catalog/buildings/storage_metal__basic.webp') }}" fetchpriority="high">
     <div class="registre-titres"><p>Opérations / Inventaire</p>
-    <h1>{{ inventory_page == 'boosts' ? 'Boosts de durée' : pageTitle }}</h1>
+    <h1>{{ pageTitle }}</h1>
     <p>{{ {boosts:'Accélérez une opération active de votre empire.',boxes:'Choisissez la colonie qui recevra le contenu d’une boîte.',pending:'Les récompenses en attente rejoignent votre inventaire dans leur ordre d’arrivée.'}[inventory_page] }}</p></div>
 </header>
 {% include 'ui/inventory_navigation.html.twig' %}

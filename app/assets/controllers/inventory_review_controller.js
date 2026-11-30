@@ -1,10 +1,13 @@
 import { Controller } from '@hotwired/stimulus';
 
 export default class extends Controller {
-    static targets = ['picker', 'selection', 'operation', 'dialog', 'title', 'copy', 'confirm'];
+    static targets = ['picker', 'selection', 'operation', 'dialog', 'title', 'copy', 'confirm', 'reviewLabel'];
 
     connect() {
         if (typeof this.dialogTarget.showModal !== 'function') return;
+        for (const button of this.reviewLabelTargets) {
+            button.textContent = button.form.dataset.reviewTitle;
+        }
         if (this.hasPickerTarget) {
             this.pickerTarget.hidden = false;
             this.choose();

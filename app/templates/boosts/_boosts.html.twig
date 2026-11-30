@@ -31,7 +31,7 @@
                     <input type="hidden" name="_token" value="{{ csrf_token('boost-queue-' ~ item.id) }}">
                     <input type="hidden" name="request_key" value="{{ request_key() }}">
                     <p id="boost-effect-{{ item.id }}">1 boost sur {{ boost_count }} disponible{{ boost_count > 1 ? 's' : '' }} : réduit le temps restant de {{ duration_reduction_percent|number_format(2, ',', ' ') }} %.</p>
-                    <button class="primary" aria-describedby="boost-effect-{{ item.id }}">Vérifier l’accélération</button>
+                    <button class="primary" aria-describedby="boost-effect-{{ item.id }}" data-inventory-review-target="reviewLabel">Utiliser un boost pour {{ row.label }}</button>
                 </form>
             </article>
         {% endfor %}

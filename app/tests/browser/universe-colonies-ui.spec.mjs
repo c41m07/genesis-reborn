@@ -190,7 +190,8 @@ test('Colonies : noms longs, renommage, sélection, raccourcis et état vide', a
   await expect(page).toHaveURL(new RegExp('/planetes/' + extra + '\\?section=buildings'));
   await page.goto('/planetes');
   await expect(card.getByRole('link', { name: 'Chantier', exact: true })).toHaveAttribute('href', new RegExp('/planetes/' + extra + '\\?section=ships'));
-  await expect(card.getByRole('link', { name: 'Flotte', exact: true })).toHaveAttribute('href', new RegExp('/flottes\\?origin=' + extra));
+  await expect(card.getByRole('link', { name: 'Flotte', exact: true })).toHaveAttribute('href', new RegExp('/flottes/preparer\\?origin=' + extra));
+  await card.locator('.registre-options > summary').click();
   await card.locator('.planet-production>summary').click();
   await expect(card.locator('.planet-production dl>div')).toHaveCount(5);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
