@@ -92,8 +92,6 @@ body.authenticated .fleet-redesign .flight-operation {
 }
 
 body.authenticated .fleet-redesign .flight-details-action .empire-name {
-    display: inline-flex;
-    align-items: center;
     min-height: 44px;
     padding: 10px 12px;
     border: 1px solid var(--fleet-control-border);

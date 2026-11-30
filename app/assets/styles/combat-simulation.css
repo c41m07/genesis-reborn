@@ -1,5 +1,3 @@
-.simulation-workspace .simulation-form>.strategic-grid { gap:20px; }
-.simulation-workspace .simulation-form>.strategic-grid>section { min-width:0; padding:16px; border:1px solid var(--line); border-radius:6px; background:var(--bg); }
 .simulation-workspace .simulation-trial { margin-top:12px; border:1px solid var(--line); border-radius:6px; padding:0 16px 16px; }
 .simulation-workspace .simulation-trial>summary { min-height:48px; padding-block:12px; }
 .simulation-workspace .simulation-versus { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:16px 0; }
@@ -26,11 +24,6 @@ body[data-theme=light] .simulation-workspace .simulation-survivors { color:#1767
 /* P13/P21 : le scénario, les hypothèses et le résultat restent des sections nommées du même calcul. */
 .player-simulation-board .simulation-board-eyebrow { margin:0 0 .6rem; color:var(--accent); font-size:.72rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase; }
 .player-simulation-board .page-heading h1 { font-size:clamp(2rem,3vw,2.55rem); }
-.simulation-board-nav { display:flex; flex-wrap:wrap; gap:.5rem; margin:.8rem 0; }
-.simulation-board-nav a { display:inline-flex; align-items:center; min-height:44px; padding:.4rem .85rem; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--text); text-decoration:none; }
-.simulation-board-nav a:first-child { border-color:var(--accent); box-shadow:inset 0 -2px var(--accent); }
-.player-simulation-board .strategic-grid > section { min-width:0; border:1px solid var(--line); border-radius:8px; padding:1rem; background:color-mix(in srgb,var(--accent) 4%,var(--panel)); }
-.player-simulation-board .strategic-grid h2 { margin-top:0; }
 .simulation-board-options { grid-template-columns:minmax(13rem,.65fr) minmax(0,1fr); gap:1rem; align-items:start; margin:1rem 0; }
 .simulation-board-assumptions { min-width:0; padding:.85rem; border:1px solid var(--line); border-radius:6px; background:color-mix(in srgb,var(--accent) 8%,var(--panel)); }
 .player-simulation-board :is(#simulation-scenario,#simulation-result) { scroll-margin-top:180px; }
@@ -40,26 +33,11 @@ body[data-theme=light] .simulation-workspace .simulation-survivors { color:#1767
 }
 
 .player-simulation-board .simulation-board-note { max-width:92ch; margin:0 0 .65rem; }
-.player-simulation-board .simulation-board-load { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem; scroll-margin-top:180px; }
-.player-simulation-board .simulation-board-load label { margin:0; }
-.player-simulation-board .simulation-board-load select { width:auto; min-width:min(15rem,100%); max-width:100%; min-height:44px; }
-.player-simulation-board .simulation-board-source-link { display:block; min-height:1.5rem; margin:.3rem 0 .75rem; }
 .player-simulation-board .simulation-board-options > button { grid-column:1 / -1; justify-self:start; margin:0; }
 /* À grand écran, les réglages avancés fermés partagent une ligne. Une
    section ouverte retrouve toute la largeur, sans superposer de commandes. */
 @media (min-width: 1180px) and (min-height: 850px) {
-    .player-simulation-board .simulation-board-nav { margin-block:.55rem; }
     .player-simulation-board .simulation-form { padding-block:.65rem; }
-    .player-simulation-board .simulation-form > .strategic-grid > section {
-        display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-content:start; align-items:start; gap:.25rem .6rem;
-        padding-block:.65rem;
-    }
-    .player-simulation-board .simulation-form > .strategic-grid > section > * { grid-column:1 / -1; }
-    .player-simulation-board .simulation-form > .strategic-grid > section > details:not([open]):not(:first-of-type) { grid-column:auto; }
-    .player-simulation-board .simulation-form > .strategic-grid > section > details { min-width:0; margin:0; }
-    .player-simulation-board .simulation-form > .strategic-grid > section > details > summary { padding:.35rem 0; overflow-wrap:anywhere; }
-    .player-simulation-board .simulation-form > .strategic-grid > section > label { margin:.2rem 0 0; }
-    .player-simulation-board .simulation-board-source-link { margin:0 0 .1rem; }
     .player-simulation-board .simulation-board-options { gap:.4rem .85rem; margin:.55rem 0 0; }
     .player-simulation-board .simulation-board-options > div > label { margin:0 0 .3rem; }
     .player-simulation-board .simulation-board-options > div > p { margin:.3rem 0 0; }
@@ -72,11 +50,6 @@ body[data-theme=light] .simulation-workspace .simulation-survivors { color:#1767
 
 /* P13 : le scénario manuel dispose de deux cartes et d’un bloc de validation séparé. */
 .player-simulation-board--scenario .simulation-form { padding:0; border:0; background:none; box-shadow:none; }
-.player-simulation-board--scenario .simulation-form > .strategic-grid > section { padding:clamp(.85rem,1.25vw,1.4rem); }
-.player-simulation-board--scenario .strategic-grid input[id^="arrival-"] { width:min(100%,15rem); }
-.player-simulation-board--scenario .simulation-board-load { margin-block:0 .25rem; }
-.player-simulation-board--scenario .simulation-board-load label { flex-basis:100%; }
-.player-simulation-board--scenario .simulation-board-load select { min-width:0; max-width:100%; }
 .player-simulation-board--scenario .simulation-board-options { padding:clamp(.85rem,1.25vw,1.4rem); margin-top:1rem; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
 .player-simulation-board--scenario #simulation-seed { width:min(100%,20rem); }
 .player-simulation-board--scenario .simulation-board-assumptions { display:flex; gap:.7rem; align-items:flex-start; margin:0; }
@@ -94,14 +67,6 @@ body[data-theme=light] .simulation-workspace .simulation-survivors { color:#1767
 
 @media (min-width: 1280px) and (min-height: 900px) {
     .player-simulation-board--scenario .page-heading > div > p:not(.simulation-board-eyebrow) { max-width:72ch; }
-    .player-simulation-board--scenario .simulation-board-load { min-height:44px; }
-    .player-simulation-board--scenario .simulation-board-load label { flex-basis:auto; }
-    .player-simulation-board--scenario .strategic-grid > section > .simulation-board-source-link {
-        display:flex;
-        align-items:center;
-        min-height:44px;
-        margin-block:0 .25rem;
-    }
     .player-simulation-board--scenario .simulation-board-options > button {
         grid-column:1;
         grid-row:2;

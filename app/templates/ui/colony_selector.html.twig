@@ -6,7 +6,7 @@
     <div class="sidebar-colonies" data-live-region="colony-selector">
         <label for="sidebar-colony">VOS COLONIES <span>{{ chrome.planets|length }}/{{ chrome.colonyLimit }}</span></label>
         {# Sur Flottes, « origin » choisit la colonie sans activer l’ancienne redirection « colony » vers les orbites. #}
-        <form action="{{ path(onFleetPage or onMapPage or onPlanetsPage ? currentRoute : 'app_home') }}" method="get">
+        <form data-controller="colony-switch" data-action="submit->colony-switch#preserveSection" action="{{ path(onFleetPage or onMapPage or onPlanetsPage ? currentRoute : 'app_home') }}" method="get">
             {% if onMapPage %}
                 {% if selected_galaxy %}<input type="hidden" name="galaxy" value="{{ selected_galaxy.id }}">{% endif %}
                 {% if selected_system_id %}<input type="hidden" name="system" value="{{ selected_system_id }}">{% endif %}
@@ -17,13 +17,13 @@
             {% elseif not onFleetPage %}<input type="hidden" name="section" value="{{ section }}">{% endif %}
             <div class="sidebar-colony-choice d-flex align-items-center">
                 <span class="tiny-planet" aria-hidden="true"></span>
-                <select class="w-100" id="sidebar-colony" name="{{ onFleetPage ? 'origin' : 'colony' }}" data-controller="colony-switch" data-action="change->colony-switch#change" aria-label="Choisir une colonie">
+                <select class="w-100" id="sidebar-colony" name="{{ onFleetPage ? 'origin' : 'colony' }}" data-colony-switch-target="select" data-action="change->colony-switch#change" aria-label="Choisir une colonie">
                     {% for p in chrome.planets %}
                         <option value="{{ p.id }}"{% if p.id == chrome.planet.id %} selected{% endif %}>{{ p.name }} · {{ p.coordinates() }}{{ p.acquiredAt ? '' : ' · ancienneté approximative' }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <noscript><button class="secondary full">Choisir cette colonie</button></noscript>
+            <div data-colony-switch-target="confirmation"><button type="submit" class="secondary full">Choisir cette colonie</button></div>
         </form>
     </div>
 {% endif %}

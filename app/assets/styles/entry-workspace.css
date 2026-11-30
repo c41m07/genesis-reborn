@@ -488,27 +488,6 @@ body.ui-refined[data-ui-page="accueil-public"] .entry-home .public-previews .ent
     font-size: 11px;
 }
 
-.entry-first-universe {
-    padding: 18px;
-    margin-bottom: 24px;
-    border: 1px solid var(--line);
-    border-left: 3px solid var(--accent);
-    border-radius: 5px;
-    background: var(--panel);
-}
-
-.entry-first-universe h2 {
-    margin: 0 0 8px;
-    font-size: 18px;
-}
-
-.entry-first-universe p {
-    margin: 0;
-    color: var(--muted);
-    font-size: 13px;
-    line-height: 1.6;
-}
-
 .entry-universes .empty-state {
     grid-column: 1/-1;
 }

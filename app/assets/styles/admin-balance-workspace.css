@@ -81,11 +81,6 @@ body.admin-console.admin-balance-workspace .admin-balance-actions {
     grid-template-columns: minmax(0, 1fr);
 }
 
-body.admin-console.admin-balance-workspace .admin-catalogue-reference {
-    color: var(--muted);
-    font-size: 13px;
-}
-
 body.admin-console.admin-balance-workspace .admin-page-search {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

@@ -928,19 +928,6 @@ body.authenticated .advent-credit-board :is(a, select, button):focus-visible {
 
 /* Saison close sans droit en attente : grille et récépissé restent consultables
    par les ancres existantes. Aucun de ces styles ne touche le choix ou le retrait. */
-body.authenticated .advent-board--history .advent-history-kicker {
-    display: inline-flex;
-    margin: 0 0 .4rem;
-    padding: .28rem .65rem;
-    border: 1px solid var(--advent-line);
-    border-radius: .3rem;
-    background: var(--advent-panel);
-    color: var(--accent);
-    font-size: .72rem;
-    font-weight: 750;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-}
 
 .advent-board--history .advent-history-notice {
     display: flex;

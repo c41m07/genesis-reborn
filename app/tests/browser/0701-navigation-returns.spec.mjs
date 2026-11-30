@@ -76,7 +76,9 @@ test('07-01 : contexte et retour d’une commande native', async ({page}, info) 
   await expect(strip).toHaveAttribute('aria-label','Ressources de Horizon témoin');
   await page.setViewportSize(fixed);
   await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Bâtiments',exact:true}).click();
+  await expect(page).toHaveURL(url => url.pathname === '/planetes/' + alpha && url.searchParams.get('section') === 'buildings');
   for (const planet of [beta, alpha]) {
+    await expect(page.locator('[data-colony-switch-target="confirmation"]')).toHaveJSProperty('hidden', true);
     await chooser.selectOption(String(planet));
     await expect(page).toHaveURL(url => url.pathname === '/planetes/' + planet && url.searchParams.get('section') === 'buildings');
     await expect(chooser).toHaveValue(String(planet));
@@ -108,4 +110,26 @@ test('07-01 : contexte et retour d’une commande native', async ({page}, info) 
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   await shot('commande-confirmee',mobile);
   await shot('commande-confirmee',fixed);
+
+  // Le formulaire reste utilisable si le joueur choisit une colonie avant Stimulus.
+  let resumeScripts;
+  const scriptsReady = new Promise(resolve => { resumeScripts = resolve; });
+  await page.route('**/build/*.js', async route => {
+    await scriptsReady;
+    await route.continue();
+  });
+  try {
+    await page.reload({waitUntil:'commit'});
+    await chooser.selectOption(String(beta));
+    const submit = page.getByRole('button', {name:'Choisir cette colonie'});
+    await expect(submit).toBeVisible();
+    resumeScripts();
+    await page.waitForLoadState('load');
+    await expect(page.locator('body')).toHaveClass(/nav-ready/);
+    await submit.click();
+    await expect(page).toHaveURL(url => url.pathname === '/planetes/' + beta && url.searchParams.get('section') === 'buildings');
+  } finally {
+    resumeScripts();
+    await page.unroute('**/build/*.js');
+  }
 });

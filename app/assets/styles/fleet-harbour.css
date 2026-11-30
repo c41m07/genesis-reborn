@@ -1,6 +1,5 @@
 /* L2B A : les demandes restent lisibles et les deux périmètres du quai restent distincts. */
-.fleet-harbour .fleet-dock-layout,
-.fleet-harbour .fleet-resume-layout {
+.fleet-harbour .fleet-dock-layout {
     display: grid;
     gap: 20px;
     align-items: start;
@@ -96,44 +95,6 @@ body.authenticated .fleet-harbour .orbit-request-decision .mission-state {
     color: var(--accent);
 }
 
-.fleet-harbour .fleet-resume-layout form {
-    display: grid;
-    gap: 12px;
-    margin: 24px 0 0;
-}
-
-body.authenticated .fleet-harbour .fleet-resume-layout :is(label, select) {
-    width: 100%;
-    margin: 0;
-    font-size: 16px;
-}
-
-.fleet-harbour .fleet-resume-layout button {
-    justify-self: start;
-}
-
-.fleet-harbour .fleet-resume-layout .report-facts {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-    margin-top: 24px;
-}
-
-body.authenticated .fleet-harbour .fleet-resume-layout .report-facts > div {
-    display: block;
-    min-width: 0;
-}
-
-.fleet-harbour .fleet-resume-layout dt {
-    color: var(--muted);
-}
-
-.fleet-harbour .fleet-resume-layout dd {
-    margin: 6px 0 0;
-    text-align: left;
-    color: var(--text);
-}
-
 .fleet-harbour :is(a, button, summary, select):focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
@@ -145,8 +106,7 @@ body.authenticated .fleet-harbour .fleet-resume-layout .report-facts > div {
         gap: 32px;
     }
 
-    .fleet-harbour .fleet-dock-layout,
-    .fleet-harbour .fleet-resume-layout:has(.fleet-resume-quote) {
+    .fleet-harbour .fleet-dock-layout {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
@@ -179,7 +139,6 @@ body.authenticated .fleet-harbour .fleet-resume-layout .report-facts > div {
         padding: 16px;
     }
 
-    .fleet-harbour .fleet-resume-layout button,
     .fleet-harbour .fleet-held-list a {
         width: 100%;
     }
