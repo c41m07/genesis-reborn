@@ -65,7 +65,7 @@ test('Campagne pirate : navigation, briefing discret et reconnaissance sans Java
   await expect(page.locator('.header-technology-goal')).not.toHaveAttribute('data-controller');
   await expect(page.getByRole('heading', { name: 'Le silence de Balise 17', exact: true })).toBeVisible();
   await expect(page.getByText('Mission 1 / 20', { exact: true })).toBeVisible();
-  await expect(page.locator('.pirate-campaign-progress [aria-current="step"]')).toHaveText('Chapitre 1');
+  await expect(page.locator('.pirate-dossier-hero')).toContainText('Chapitre 1');
   await expect(page.getByRole('progressbar', { name: 'Missions réussies' })).toHaveAttribute('value', '0');
   const missionList = page.getByRole('navigation', { name: 'Dossiers de la campagne', exact: true });
   await expect(missionList.getByText('Verrouillée', { exact: true })).toHaveCount(2);

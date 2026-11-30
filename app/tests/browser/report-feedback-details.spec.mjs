@@ -108,6 +108,7 @@ test('Combats : filtre économique, pertes lisibles et défilement clavier', asy
   const family = page.locator('.rr-unit').filter({has:page.getByText('Escadre de défense',{exact:true})});
   await expect(family.getByRole('button',{name:/Basique/})).toContainText('12 000');
   await expect(family.locator('[data-stats=all] .rr-negative')).toHaveText('−1 234');
+  await expect(family.getByRole('button',{name:/Basique/})).toBeEnabled();
   await family.getByRole('button',{name:/Basique/}).press('Enter');
   await expect(family.locator('[data-stats=basic]')).toBeVisible();
   for (const width of [1280, 768, 390]) {

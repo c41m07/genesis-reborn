@@ -119,7 +119,8 @@ test('L3 A : inventaire guidé, confirmations, états vides et vacances dans les
           await expect(page.locator('.boost-operation:visible')).toHaveCount(1);
           if (width === 1440) {
             const stock = await page.locator('.inventory-boost-stock').boundingBox();
-            expect((await page.locator('.inventory-boost-use').boundingBox()).x).toBeGreaterThanOrEqual(stock.x + stock.width);
+            const operation = await page.locator('.inventory-boost-use').boundingBox();
+            expect(stock.x).toBeGreaterThanOrEqual(operation.x + operation.width);
           }
         }
         if (key === 'boxes') {

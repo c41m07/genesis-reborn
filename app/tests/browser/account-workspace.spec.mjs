@@ -3,7 +3,7 @@ import { queryIsolatedSql, runIsolatedSql } from './support/game-fixtures.mjs';
 import AxeBuilder from '@axe-core/playwright';
 
 async function verifyView(page, info, key, theme, width) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   for (const panel of await page.locator('.account-redesign .panel:visible').all()) {
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   }

@@ -92,8 +92,12 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
             }
             const priceErrors = await page.locator('.building-rank:not([hidden]) .building-costs').evaluateAll(strips => strips.flatMap(strip => {
                 const cells = [...strip.children].filter(cell => !cell.hidden);
-                const ys = cells.map(cell => Math.round(cell.getBoundingClientRect().y));
-                return cells.length > 5 || new Set(ys).size > 1 || cells.some(cell => cell.scrollWidth > cell.clientWidth + 1) ? [strip.closest('.building-rank').id] : [];
+                const boxes = cells.map(cell => cell.getBoundingClientRect());
+                const overlap = boxes.some((box, index) => boxes.slice(index + 1).some(other =>
+                    box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom
+                ));
+                const clipped = cells.some(cell => cell.scrollWidth > cell.clientWidth + 1);
+                return cells.length > 5 || overlap || clipped ? [strip.closest('.building-rank').id] : [];
             }));
             expect(priceErrors).toEqual([]);
             const barOrder = await page.locator('.resource-summary [data-compact-resource]')

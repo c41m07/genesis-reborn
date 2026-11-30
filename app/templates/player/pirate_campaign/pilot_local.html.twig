@@ -20,7 +20,7 @@
 <div class="page-refinement pirate-campaign d-grid player-campaign-board pirate-review" data-page-sections="disabled">
     {% set heading = needs_colony ? 'Sélectionner une colonie' : (encounter_form and encounter_form.action == 'attack' and encounter_form.kind != 'selection' ? 'Confirmer l’attaque' : (dossier.signal_pending ? narrative.title : briefing.status|default(narrative.title))) %}
     {% include 'player/pirate_campaign/_hero_revue.html.twig' with {
-        heading:heading, chapter:'Chapitre ' ~ dossier.chapter.number ~ ' · ' ~ dossier.chapter.title,
+        heading:heading, tier:dossier.campaign_tier, chapter:'Chapitre ' ~ dossier.chapter.number ~ ' · ' ~ dossier.chapter.title,
         mission:'Mission ' ~ (dossier.selected-offset) ~ ' / ' ~ dossier.mission_count,
         art:dossier.art|default(null), current:dossier.current and dossier.current != dossier.selected
     } only %}
@@ -86,6 +86,7 @@
             {% endif %}
     <section class="panel pirate-campaign-missions" aria-labelledby="pirate-missions-title">
         <h2 id="pirate-missions-title">Missions du chapitre</h2>
+        <progress aria-label="Missions réussies" max="{{ dossier.mission_count }}" value="{{ defeatedCount }}"></progress>
         <p class="pirate-chapter-progress">{{ defeatedCount }} / {{ dossier.mission_count }} missions réussies</p>
         <nav aria-label="Dossiers de la campagne">
             {% set chapterMissions = dossier.chapter.missions|map(mission => mission.number) %}

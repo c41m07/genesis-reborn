@@ -37,7 +37,7 @@ async function assertGuideBelowAction(page, control) {
 
 async function capture(page, info, key, theme, width, audit = true) {
   await expect(page.locator('.page-contents')).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   for (const panel of await page.locator('.colony-redesign .panel:visible').all()) {
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${key} ${theme} ${width} ${await panel.getAttribute('class')}`).toBe(true);
   }
@@ -274,7 +274,7 @@ test('Stocks des colonies : remplissage, solde net et décompte au rythme actuel
       return lines.length === 1 && lines[0].left >= cell.left && lines[0].right <= cell.right;
     }));
     expect(fits).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   const initial = await timer.textContent();
   await expect(timer).not.toHaveText(initial);

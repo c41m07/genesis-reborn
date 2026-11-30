@@ -1,8 +1,8 @@
 <header class="pirate-dossier-hero">
     <div>
-        <p class="pirate-kicker">Opérations · Campagne pirate</p>
+        <p class="pirate-kicker">Opérations · Campagne pirate{% if tier > 0 %} · T{{ tier }}{% endif %}</p>
         <h1>{{ heading }}</h1>
-        <p>{{ chapter }}{% if mission|default('') %}<span> · {{ mission }}</span>{% endif %}</p>
+        <p>{{ chapter }}{% if mission|default('') %} · <span>{{ mission }}</span>{% endif %}</p>
         {% if current|default(false) %}<a class="secondary" href="{{ path('app_pirate_campaign') }}">Mission courante</a>{% endif %}
     </div>
     <img alt="" width="260" height="172" src="{{ asset(art|default('') and art != 'art/genesis-reborn-planet.webp' ? art : 'images/map/station-pirate.png') }}">

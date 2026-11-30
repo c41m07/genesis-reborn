@@ -50,8 +50,12 @@ body[data-game-interface] .first-steps-popup-enhanced > summary {
     border-radius: 5px;
 }
 body[data-game-interface] .first-steps-popup--preview > .first-steps-popup-mount {
-    width: min(100%, 850px);
-    margin: 1rem auto;
+    position: fixed;
+    right: calc(var(--guide-right) + 50px);
+    bottom: var(--guide-bottom);
+    width: min(390px, calc(100% - var(--guide-right) - 60px));
+    z-index: 24;
+    margin: 0;
     pointer-events: none;
 }
 body[data-game-interface] .first-steps-popup-enhanced[open]:not(.first-steps-popup--preview) > .first-steps-popup-mount {
@@ -71,7 +75,7 @@ body[data-game-interface] .entry-home #home-title{font:600 clamp(48px,6.3vw,102p
 body[data-game-interface] .entry-access-panel{border-top:4px solid var(--pont-lien);border-radius:8px}
 body[data-game-interface] .building-card{border-radius:8px!important;border-color:var(--pont-bord)!important;background:var(--pont-surface)!important}
 body[data-game-interface] .fleet-wizard-panel{border-left:3px solid var(--pont-lien)!important;border-radius:4px!important}
-@media(min-width:1080px){body[data-game-interface] .entry-access-layout{grid-template-columns:minmax(0,1.1fr) minmax(350px,.85fr)!important}body[data-game-interface] .entry-access-panel{grid-column:2;grid-row:1}body[data-game-interface] .entry-access-layout>aside{grid-column:1;grid-row:1}}
+@media(min-width:1080px){body[data-game-interface] .entry-access-layout.core-entry-access--task-first{grid-template-columns:minmax(0,1.1fr) minmax(350px,.85fr)!important}body[data-game-interface] .core-entry-access--task-first > .entry-access-panel{grid-column:2;grid-row:1}body[data-game-interface] .core-entry-access--task-first>aside{grid-column:1;grid-row:1}}
 #main .registre-hero{isolation:isolate;position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:end;gap:1rem;min-height:clamp(165px,17vw,260px);padding:clamp(20px,3vw,44px);margin:0 0 16px;background:#13252f;color:white;border:1px solid #38545e;border-radius:10px}
 .registre-hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#091720ed 2%,#0a1c29af 47%,#0a19232b 87%),linear-gradient(0deg,#07161db3,transparent 60%)}
 .registre-panorama{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:60% 52%}
@@ -119,4 +123,24 @@ body.authenticated .app-frame > .resource-event-stack {position:sticky;top:var(-
 
 @media (min-width:1200px) {
     body[data-ui-page="flottes"].authenticated .app-frame > main.shell:has(.core-fleet-composition-layout) { padding-bottom: 32px !important; }
+}
+
+@media (min-width:1200px) {
+    body[data-ui-page="catalogues"] .core-catalogue-header { min-height:128px !important; padding-block:16px !important; }
+}
+@media (max-width:650px) {
+    .pont-legende { flex-wrap:wrap; }
+    .pont-legende > div { min-width:0; overflow-wrap:anywhere; }
+}
+
+.registre-identite > div { min-width:0; }
+.registre-identite h2 button, .registre-options > summary, .registre-titres {
+    max-width:100%;
+    overflow-wrap:anywhere;
+    white-space:normal;
+}
+.registre-options { min-width:0; }
+
+[data-theme="light"] .incoming-attacks :is(.flight-route small, .flight-ownership, .incoming-fleet-summary) {
+    color: #435367;
 }

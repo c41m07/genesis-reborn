@@ -2,7 +2,7 @@
 <div class="rr-unit">
     <strong>{{ unit.label }}</strong>
     <div class="rr-ranks">{% for tier,label in {basic:'Basique',intermediate:'Intermédiaire',superior:'Supérieur'} %}
-        {% if unit.ranks[tier].count|default(0) %}<button type="button" class="rr-rank" aria-pressed="false" aria-label="{{ unit.label }} · {{ label }} · {{ unit.ranks[tier].count }}" data-rank="{{ tier }}">{{ round ? '' : '✓ ' }}{{ unit.ranks[tier].count|number_format(0, ',', ' ') }}</button>{% else %}<span title="{{ label }} · aucun engagé">—</span>{% endif %}
+        {% if unit.ranks[tier].count|default(0) %}<button type="button" class="rr-rank" disabled aria-pressed="false" aria-label="{{ unit.label }} · {{ label }} · {{ unit.ranks[tier].count }}" data-rank="{{ tier }}">{{ round ? '' : '✓ ' }}{{ unit.ranks[tier].count|number_format(0, ',', ' ') }}</button>{% else %}<span title="{{ label }} · aucun engagé">—</span>{% endif %}
     {% endfor %}</div>
     {% for tier,stat in {all:unit.all}|merge(unit.ranks) %}
     <dl class="rr-stats" data-stats="{{ tier }}" {{ tier != 'all' ? 'hidden' }}>

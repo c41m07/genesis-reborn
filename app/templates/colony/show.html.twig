@@ -3,7 +3,7 @@
 {% block incoming_fleets %}{% endblock %}
 {% block colony_activity_bar %}
 {% if section in ['buildings','technologies','ships','defenses'] %}
-<div class="catalog-operations-rail" data-catalog-sticky-target="rail" aria-label="Suivi des files et des flottes">
+<div class="catalog-operations-rail" role="region" data-catalog-sticky-target="rail" aria-label="Suivi des files et des flottes">
         {% include 'ui/colony_queues.html.twig' %}
         <div class="catalog-flight-followups" role="group" aria-label="Suivi des flottes">
             {% include 'ui/flights.html.twig' %}

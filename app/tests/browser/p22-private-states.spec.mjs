@@ -100,7 +100,8 @@ test('P22 : états privés de campagne en lecture seule', async ({ page, browser
   for (const [tier, state] of [[2, 'finish-first'], [3, 'finish-second']]) {
     prepare(owner.origin, state);
     await page.goto(path);
-    await expect(page.locator('.pirate-dossier-hero')).toContainText('Chapitre ' + tier);
+    await expect(page.locator('.pirate-dossier-hero')).toContainText('Campagne pirate · T' + tier);
+    await expect(page.locator('.pirate-dossier-hero')).toContainText('Chapitre 1');
     await expect(page.getByText('Mission 1 / 20', {exact: true})).toBeVisible();
     await expect(page.getByRole('progressbar', {name: 'Missions réussies'})).toHaveAttribute('value', '0');
     if (tier === 2) {

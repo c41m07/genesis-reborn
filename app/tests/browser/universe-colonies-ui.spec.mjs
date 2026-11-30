@@ -168,12 +168,14 @@ test('Colonies : noms longs, renommage, sélection, raccourcis et état vide', a
     for (const title of await page.locator('.registre-identite h2').all()) expect(await title.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   }
   await expect(page.locator('.planet-index-card.is-current')).toHaveCount(1);
+  await card.locator('.registre-options > summary').press('Enter');
   await card.locator('.planet-rename>summary').focus();
   await page.keyboard.press('Enter');
   await card.getByLabel('Nouveau nom').fill('');
   await card.locator('.planet-rename form').evaluate(form => { form.noValidate = true; });
   await card.getByRole('button', { name: /Enregistrer le nom/ }).click();
   await expect(page.locator('.flash.error')).toContainText('entre 1 et 80');
+  await card.locator('.registre-options > summary').click();
   await card.locator('.planet-rename>summary').click();
   await card.getByLabel('Nouveau nom').fill('Orion — colonie secondaire');
   await card.getByRole('button', { name: /Enregistrer le nom/ }).click();

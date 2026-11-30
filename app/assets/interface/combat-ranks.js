@@ -6,3 +6,8 @@ document.addEventListener('click', event => {
     row.querySelectorAll('.rr-rank').forEach(rank => rank.setAttribute('aria-pressed', String(rank.dataset.rank === active)));
     row.querySelectorAll('[data-stats]').forEach(stats => { stats.hidden = stats.dataset.stats !== active; });
 });
+
+// Le total reste lisible pendant le chargement du contrôle de rang.
+document.querySelectorAll('button.rr-rank[disabled]').forEach(button => {
+    button.disabled = false;
+});
