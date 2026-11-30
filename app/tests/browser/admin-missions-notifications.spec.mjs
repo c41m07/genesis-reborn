@@ -225,7 +225,7 @@ test('Surveillance : fiches privées, transports unifiés, rapports et consultat
     await expect(playerPage.getByRole('heading', {name:'Accès refusé'})).toBeVisible();
   }
   await playerPage.goto(`/rapports/espionnage/${intelId}`);
-  await expect(playerPage.getByRole('heading', {name:'Rapport d’espionnage',exact:true})).toBeVisible();
+  await expect(playerPage.getByRole('heading', {name:'Renseignements obtenus',exact:true})).toBeVisible();
   await playerPage.close();
 });
 

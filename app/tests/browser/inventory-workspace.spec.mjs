@@ -105,7 +105,7 @@ test('L3 A : inventaire guidé, confirmations, états vides et vacances dans les
         }
         await expect(nav.locator('[data-page="pending"]')).toHaveText('1 nouveau');
         if (key === 'boosts') {
-          const picker = page.getByLabel('Opération à accélérer', { exact: true });
+          const picker = page.getByRole('combobox', {name:'Opération à accélérer', exact:true});
           await picker.selectOption('queue-' + research);
           await expect(page.locator('.boost-operation:visible')).toHaveCount(1);
           await expect(page.locator('.boost-operation:visible')).toContainText('Avant-poste des Constellations Oubliées');
@@ -137,7 +137,7 @@ test('L3 A : inventaire guidé, confirmations, états vides et vacances dans les
             // Le guide d’un nouveau membre reste ouvert sans recouvrir l’action.
             const guide = page.locator('.first-steps-popup-enhanced[open] .first-steps-popup-panel:visible');
             await expect(guide).toBeVisible();
-            await page.getByLabel('Opération à accélérer', { exact: true }).focus();
+            await page.getByRole('combobox', {name:'Opération à accélérer', exact:true}).focus();
             await page.keyboard.press('Tab');
             await expect(launcher).toBeFocused();
             await launcher.scrollIntoViewIfNeeded();

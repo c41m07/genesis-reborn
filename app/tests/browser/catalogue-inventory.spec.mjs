@@ -111,7 +111,7 @@ test('Inventaire : accélérer une file sans proposer la flotte en cours', async
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await page.screenshot({ path: testInfo.outputPath('boost-use-390.png'), fullPage: true });
-  await page.getByLabel('Opération à accélérer').selectOption('queue-' + queueId);
+  await page.getByRole('combobox', {name:'Opération à accélérer'}).selectOption('queue-' + queueId);
   const queueForm = page.locator(`form[action$="/queue/${queueId}"]`);
   await expect(queueForm.getByRole('button')).toBeVisible();
   await queueForm.locator('input[name="_token"]').evaluate(input => { input.value = 'invalid'; });
@@ -122,7 +122,7 @@ test('Inventaire : accélérer une file sans proposer la flotte en cours', async
   await expect(page.getByRole('heading', { name: 'Accès refusé' })).toBeVisible();
   expect(queryIsolatedSql(project, `SELECT status FROM player_boost WHERE source_key='use-queue'`)).toBe('available');
   await page.goto('/boosts');
-  await page.getByLabel('Opération à accélérer').selectOption('queue-' + queueId);
+  await page.getByRole('combobox', {name:'Opération à accélérer'}).selectOption('queue-' + queueId);
   await queueForm.getByRole('button').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('25,00 %');

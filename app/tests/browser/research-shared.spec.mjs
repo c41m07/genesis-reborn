@@ -31,7 +31,7 @@ test('Une recherche ajoutée depuis une autre colonie rejoint la même file et l
     const { one, two, membership, project } = await colonies(page);
     const queue = page.locator('[data-queue-type="research"]');
     const summary = queue.locator(':scope > summary');
-    const resources = page.getByRole('button', { name: /afficher ou masquer les détails et les files de la colonie/ });
+    const resources = page.getByRole('button', { name: /afficher ou masquer les détails/ });
     const openQueue = async () => {
         if (page.viewportSize().width <= 740) {
             await expect(resources).toBeVisible();
@@ -86,7 +86,7 @@ test('Une recherche ajoutée depuis une autre colonie rejoint la même file et l
     await expect(resources).toBeVisible();
     if (await resources.getAttribute('aria-expanded') === 'true') await resources.press('Enter');
     await expect(resources).toHaveAttribute('aria-expanded', 'false');
-    await expect(queue).toBeHidden();
+    await expect(queue).toBeVisible();
     await openQueue();
     await expect(queue.locator('.queue-detail-item').nth(1).locator('small')).toBeVisible();
     await queue.screenshot({ path: info.outputPath('common-research-390.png'), animations: 'disabled' });
@@ -153,8 +153,8 @@ test('Les anciennes recherches parallèles restent actives et les commandes pay�
     await expect(queue.locator('.queue-detail-item').filter({ hasText: 'En cours' })).toHaveCount(2);
     await expect(queue.locator('.queue-detail-item').filter({ hasText: 'En attente' })).toHaveCount(2);
     await page.setViewportSize({ width: 390, height: 900 });
-    const resources = page.getByRole('button', { name: /afficher ou masquer les détails et les files de la colonie/ });
-    await expect(queue).toBeHidden();
+    const resources = page.getByRole('button', { name: /afficher ou masquer les détails/ });
+    await expect(queue).toBeVisible();
     await resources.press('Enter');
     await expect(queue.locator('.queue-detail-item').filter({ hasText: 'En cours' }).first()).toBeVisible();
     await queue.screenshot({ path: info.outputPath('legacy-research-390.png'), animations: 'disabled' });

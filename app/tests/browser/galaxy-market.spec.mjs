@@ -135,8 +135,8 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
         expect(title.x).toBeGreaterThanOrEqual(illustration.x);
         expect(title.x + title.width).toBeLessThanOrEqual(illustration.x + illustration.width);
         if (width <= 600) {
-            expect(illustration.y).toBeGreaterThanOrEqual(title.y + title.height);
-            expect(illustration.width / illustration.height).toBeCloseTo(3, 1);
+            expect(title.y).toBeGreaterThanOrEqual(illustration.y);
+            expect(title.y + title.height).toBeLessThanOrEqual(illustration.y + illustration.height + 1);
         }
         expect(illustration.x + illustration.width).toBeLessThanOrEqual(width);
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

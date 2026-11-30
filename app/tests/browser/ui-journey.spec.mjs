@@ -27,8 +27,8 @@ test('Parcours : comparaison, économie, rubriques et aperçus réels', async ({
   await expect(page.locator('.catalog-operations-rail')).toHaveCSS('display','grid');
   await expect(page.locator('.catalog-operations-rail')).toHaveCSS('position','sticky');
   const mobileQueues = page.locator('.catalog-queue-ribbon');
-  await expect(mobileQueues).toBeHidden();
-  await page.getByRole('button', { name: /afficher ou masquer les détails et les files de la colonie/ }).press('Enter');
+  await expect(mobileQueues).toBeVisible();
+  await page.getByRole('button', { name: /afficher ou masquer les détails/ }).press('Enter');
   await expect(mobileQueues).toBeVisible();
   await expect(page.locator('.catalog-operations-rail [data-catalog-disclosure]')).toHaveCount(5);
   await page.setViewportSize({width:1440,height:900});
@@ -99,8 +99,8 @@ test('Parcours : comparaison, économie, rubriques et aperçus réels', async ({
   await expect(queue.locator('.queue-extra')).toHaveText('+1');
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto(home+'?section=buildings');
-  await expect(mobileQueues).toBeHidden();
-  const resourcesToggle = page.getByRole('button', { name: /afficher ou masquer les détails et les files de la colonie/ });
+  await expect(mobileQueues).toBeVisible();
+  const resourcesToggle = page.getByRole('button', { name: /afficher ou masquer les détails/ });
   await resourcesToggle.press('Enter');
   await expect(resourcesToggle).toHaveAttribute('aria-expanded', 'true');
   const summary = queue.locator(':scope > summary');

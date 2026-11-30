@@ -1,6 +1,17 @@
 {% extends 'base.html.twig' %}{% import 'ui/macros.html.twig' as ui %}{% import 'ui/ranking_change.html.twig' as evolution %}{% block title %}{{ planet.name }} · Genesis Reborn{% endblock %}
 {# Le contenu place les arrivées dans sa colonne de suivi, sans second panneau en tête. #}
 {% block incoming_fleets %}{% endblock %}
+{% block colony_activity_bar %}
+{% if section in ['buildings','technologies','ships','defenses'] %}
+<div class="catalog-operations-rail" data-catalog-sticky-target="rail" aria-label="Suivi des files et des flottes">
+        {% include 'ui/colony_queues.html.twig' %}
+        <div class="catalog-flight-followups" role="group" aria-label="Suivi des flottes">
+            {% include 'ui/flights.html.twig' %}
+            {% include 'ui/incoming_attacks.html.twig' with {incoming_catalog:true} %}
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
 {% block body %}
 <div class="{{ section == 'overview' ? 'overview-page' : ('catalogue-layout' ~ (app.request.query.get('presentation') == 'registre' ? ' catalogue-layout--registre' : '')) }}" data-controller="colony-live" data-colony-live-url-value="{{ path('app_colony',{id:planet.id}) }}">
 {% set catalogueHeader = {
@@ -66,14 +77,7 @@
 </div></div>
 {% include 'colony/_journal.html.twig' %}
 {% else %}
-<div class="colony-catalog-workspace catalog-workspace" data-controller="catalog-sticky">
-    <div class="catalog-operations-rail" data-catalog-sticky-target="rail" aria-label="Suivi des files et des flottes">
-        {% include 'ui/colony_queues.html.twig' %}
-        <div class="catalog-flight-followups" role="group" aria-label="Suivi des flottes">
-            {% include 'ui/flights.html.twig' %}
-            {% include 'ui/incoming_attacks.html.twig' with {incoming_catalog:true} %}
-        </div>
-    </div>
+<div class="colony-catalog-workspace catalog-workspace">
     {% include 'colony/_catalog.html.twig' %}
 </div>
 {% endif %}

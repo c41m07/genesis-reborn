@@ -100,7 +100,7 @@ test('P22 : états privés de campagne en lecture seule', async ({ page, browser
   for (const [tier, state] of [[2, 'finish-first'], [3, 'finish-second']]) {
     prepare(owner.origin, state);
     await page.goto(path);
-    await expect(page.getByRole('heading', {name: 'Campagne pirate · T' + tier, exact: true})).toBeVisible();
+    await expect(page.locator('.player-campaign-board header')).toContainText('Chapitre ' + tier);
     await expect(page.getByText('Mission 1 / 20', {exact: true})).toBeVisible();
     await expect(page.getByRole('progressbar', {name: 'Missions réussies'})).toHaveAttribute('value', '0');
     if (tier === 2) {
@@ -146,17 +146,19 @@ test('Un ancien convoi en attente remet une seule boîte et un rapport de transp
   }
   await page.goto(path + '/1');
   await page.getByRole('link', {name: 'Ouvrir le rapport de combat'}).click();
-  await expect(page.getByRole('heading', {name: 'Rapport de combat', exact: true})).toBeVisible();
-  await expect(page.locator('#combat-rounds details').first()).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'Victoire', exact: true})).toBeVisible();
+  const firstRound = page.locator('.rr-log details').first();
+  await expect(firstRound.locator('summary')).toContainText('Round 1');
+  await expect(firstRound).not.toHaveAttribute('open', '');
   await page.goto(path + '/1');
   await page.getByRole('button', {name: 'Recevoir la boîte de ressources'}).click();
   await expect(page.getByText('Boîte reçue', {exact: true})).toBeVisible();
   await page.getByRole('link', {name: 'Voir mes boîtes'}).click();
   await expect(page.getByText('Boîte du convoi pirate', {exact: true}).first()).toBeVisible();
   await page.goto('/rapports?type=economy');
-  await page.getByRole('link', {name: /Transport · Convoi de remerciement/}).click();
-  await expect(page.getByRole('heading', {name: 'Rapport de transport'})).toBeVisible();
-  await expect(page.getByText(/une boîte contenant le fret/)).toBeVisible();
+  await page.locator('a.report-row').filter({hasText: /Transport · Convoi de remerciement/}).click();
+  await expect(page.getByRole('heading', {name: 'Livraison effectuée'})).toBeVisible();
+  await expect(page.getByText(/livré une boîte dans ton inventaire/)).toBeVisible();
   const detail = page.url();
   const foreignContext = await browser.newContext({baseURL});
   try {

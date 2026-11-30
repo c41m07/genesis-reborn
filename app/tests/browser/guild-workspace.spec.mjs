@@ -74,7 +74,8 @@ test('Proposition B : pages de guilde, cartes, menus mobiles et aperçu sans lec
     await memberPage.getByRole('button', { name: 'Demander à rejoindre' }).click();
     await expect(memberPage.getByText('Candidature envoyée. Elle doit être acceptée par la guilde.', { exact: true })).toBeVisible();
     await page.goto('/guildes');
-    await page.getByRole('button', { name: 'Accepter la candidature', exact: true }).click();
+    await page.goto('/guildes/candidatures');
+    await page.getByRole('button', { name: /Accepter la candidature de/ }).click();
     await expect(page.getByText('Demande acceptée : l’adhésion est enregistrée.', { exact: true })).toBeVisible();
     await memberPage.goto('/guildes');
     await memberPage.getByRole('link', { name: 'Ouvrir le canal de guilde' }).click();

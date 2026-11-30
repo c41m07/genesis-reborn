@@ -47,7 +47,8 @@ test('Administration catalogue: accès, édition, sauvegarde et restauration res
   const breadcrumbs = page.getByRole('navigation', { name: 'Fil d’Ariane' });
   await expect(breadcrumbs).toContainText('Univers et activité');
   await expect(breadcrumbs.locator('[aria-current="page"]')).toHaveText('Catalogue');
-  await expect(page.locator('.admin-universe-navigation a')).toHaveCount(4);
+  await expect(page.locator('.admin-universe-navigation a')).toHaveCount(5);
+  await expect(page.locator('.admin-universe-navigation').getByRole('link', {name:'Observatoire'})).toBeVisible();
   await expect(breadcrumbs.getByRole('link', { name: 'Univers', exact: true })).toHaveAttribute('href', '/admin/univers');
   const browse = page.getByRole('link', { name: 'Aperçu de Mine à ciel ouvert', exact: true });
   await browse.focus();

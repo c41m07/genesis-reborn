@@ -11,7 +11,7 @@ body[data-game-interface][data-theme="light"] {
     --pont-surface: linear-gradient(120deg, #fff, #f7f8f8);
 }
 body[data-game-interface].authenticated{display:block!important;background:var(--pont-fond)!important;color:var(--pont-texte)}
-body[data-game-interface] .app-frame>main.shell{max-width:1440px!important;margin-inline:auto!important;width:100%!important;padding:clamp(14px,2vw,32px) clamp(14px,3vw,48px) 70px!important}
+body[data-game-interface].authenticated .app-frame>main.shell{max-width:1440px!important;margin-inline:auto!important;width:100%!important;padding:clamp(14px,2vw,32px) clamp(14px,3vw,48px) 70px!important}
 .pont-carte,.pont-premiers a{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--pont-bord);border-radius:5px;background:var(--pont-surface);color:var(--pont-texte);font-weight:650;padding:9px 12px;text-decoration:none;white-space:nowrap}.pont-carte .icon{width:16px;height:16px}
 body[data-game-interface] .resource-event-stack{position:sticky;width:100%;margin:0!important}
 .pont-panorama{isolation:isolate;position:relative;overflow:hidden;border:1px solid var(--pont-bord);border-radius:12px;min-height:clamp(220px,19vw,310px);display:flex;align-items:flex-end;background:#11232e;color:#f7fbff}
@@ -103,28 +103,13 @@ body[data-game-interface] :is(.dashboard-journal,.donation-consequence,.observat
     }
 }
 
-/* Le ruban et ses commandes de flotte suivent les ressources dès l’entrée
-   dans un catalogue. Les enveloppes conservent les contrôleurs du jeu. */
-body[data-game-interface] #main:has(.catalogue-layout) {
-    padding-block-start: 0 !important;
-}
-.catalogue-layout {
-    display: flex;
-    flex-direction: column;
-    reading-flow: flex-visual;
-}
-#main .catalogue-layout :is(.colony-layout, .colony-content, .catalog-workspace) {
-    display: contents;
-}
-#main .catalogue-layout .catalog-operations-rail {
-    order: -1;
-    position: sticky;
-    top: calc(var(--topbar-height,68px) + var(--resource-stack-height));
-    align-self: stretch;
+/* Même marge que le contenu. Le ruban partage le conteneur sticky des ressources jusqu’au pied de page. */
+body[data-game-interface] .app-frame > .catalog-operations-rail {
+    --catalog-gutter: clamp(14px, 3vw, 48px);
+    width: calc(min(100%, 1440px) - 2 * var(--catalog-gutter));
+    margin: 0 auto;
     padding-block: 0;
-    margin: 0 0 12px;
 }
-
 body.authenticated .app-frame > .topbar {position:sticky;top:0}
 body.authenticated .app-frame > .resource-event-stack {position:sticky;top:var(--topbar-height, 68px)}
 

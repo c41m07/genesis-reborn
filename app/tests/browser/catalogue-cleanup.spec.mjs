@@ -24,10 +24,13 @@ test('Le catalogue affiche les gains par niveau, consommations et tourelles spé
   await page.goto(planetPath+'?section=buildings');
   const compact=page.getByRole('switch',{name:'Vue condensée'});
   await expect(page.locator('.catalog-section-title [role="switch"]')).toHaveText(['Vue condensée',/Afficher les éléments verrouillés/]);
+  const art = page.locator('#item-mine_metal-basic .catalog-card-art');
+  const cardArtWidth = (await art.boundingBox()).width;
   await compact.focus();
   await page.keyboard.press('Space');
   await expect(compact).toHaveAttribute('aria-checked','true');
-  await expect(page.locator('#item-mine_metal-basic .catalog-card-art')).toBeHidden();
+  await expect(art).toBeVisible();
+  expect((await art.boundingBox()).width).toBeLessThan(cardArtWidth);
   await page.reload();
   await expect(compact).toHaveAttribute('aria-checked','true');
   await compact.click();

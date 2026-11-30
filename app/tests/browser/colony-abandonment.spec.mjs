@@ -34,6 +34,7 @@ test('Dernière planète : bilan consultable au toucher, abandon indisponible',a
   const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});const page=await context.newPage();
   try {
     const user=await enter(page);await page.goto('/planetes');
+    await page.getByText('Options de '+user.name,{exact:true}).tap();
     await page.getByRole('link',{name:'Préparer l’abandon de '+user.name,exact:true}).tap();
     await expect(page.getByRole('heading',{name:'Abandon indisponible',exact:true})).toBeVisible();
     await expect(page.getByRole('alert')).toContainText('au moins une planète dans cet univers');

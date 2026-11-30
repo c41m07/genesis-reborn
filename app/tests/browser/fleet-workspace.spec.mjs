@@ -98,7 +98,7 @@ test('L2A A : missions en lignes, trois étapes, devis et rappel sur ordinateur 
       await expect(recap).toContainText('8 Basique');
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
       const recapBox = await recap.boundingBox();
-      const tableBox = await form.locator('.fleet-composition-table').boundingBox();
+      const tableBox = await form.locator('.fleet-composition-table').filter({has:form.page().locator('[name="ships[transport]"]')}).boundingBox();
       if (width >= 1200) expect(recapBox.x).toBeGreaterThanOrEqual(tableBox.x + tableBox.width);
       else expect(recapBox.y + recapBox.height).toBeLessThanOrEqual(tableBox.y);
       if (width === 1920) {

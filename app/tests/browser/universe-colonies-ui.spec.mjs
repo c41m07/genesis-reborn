@@ -165,7 +165,7 @@ test('Colonies : noms longs, renommage, sélection, raccourcis et état vide', a
   for (const width of [1920, 1440, 1280, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    for (const title of await page.locator('.planet-index-title h2').all()) expect(await title.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    for (const title of await page.locator('.registre-identite h2').all()) expect(await title.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   }
   await expect(page.locator('.planet-index-card.is-current')).toHaveCount(1);
   await card.locator('.planet-rename>summary').focus();

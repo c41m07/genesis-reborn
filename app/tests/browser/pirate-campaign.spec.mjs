@@ -54,7 +54,8 @@ test('Campagne pirate : navigation, briefing discret et reconnaissance sans Java
   expect(response.status()).toBe(200);
   expect(response.headers()['cache-control']).toMatch(/no-store/);
   await expect(campaign).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('heading', { name: 'Campagne pirate', exact: true })).toBeVisible();
+  await expect(page.locator('.pirate-dossier-hero h1')).toBeVisible();
+  await expect(page.locator('.pirate-dossier-hero .pirate-kicker')).toContainText('Campagne pirate');
   await expect(page.locator('body')).not.toHaveAttribute('data-player-activity-url-value');
   await expect(page.locator('[data-controller="events"], [data-controller="incoming-attacks"], [data-controller="universe-closing"]')).toHaveCount(0);
   const resources = page.locator('[data-live-region="resources"]');

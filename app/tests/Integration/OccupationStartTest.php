@@ -106,7 +106,7 @@ final class OccupationStartTest extends WebTestCase
     {
         $fleet=$this->fleet($this->target);$log=$this->win($fleet);$this->client->loginUser($this->player);
         $this->client->request('GET','/rapports/combat/'.$log->id);self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.mission-report','La planète n’est pas encore acquise');
+        self::assertSelectorTextContains('.rr-sheet','La planète n’est pas encore acquise');
         self::assertSelectorExists('time[datetime="'.$log->snapshot['capture']['capture_at'].'"]');
         $this->client->request('GET','/flottes');self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('[data-active-fleet="'.$fleet->id.'"]','OCCUPATION JcE');
@@ -464,7 +464,7 @@ final class OccupationStartTest extends WebTestCase
         foreach($this->em->getRepository(FleetShip::class)->findBy(['fleet'=>$held]) as $ship) if($ship->slug!=='colony_ship') $ship->quantity=0;
         $this->em->flush();$rival=$this->rivalFleet(['battleship'=>20,'colony_ship'=>1]);$this->win($rival);
         $this->client->loginUser($this->player);$this->client->request('GET','/rapports/combat/'.$original->id);self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.mission-report','Votre occupation a été remplacée');
+        self::assertSelectorTextContains('.rr-sheet','Votre occupation a été remplacée');
         self::assertSelectorNotExists('time[datetime="'.$before['capture']['capture_at'].'"]');
         self::assertSame($before,$this->em->find(CombatLog::class,$original->id)->snapshot);
         $occupation=$this->em->getRepository(PlanetOccupation::class)->findOneBy(['planet'=>$this->target]);
@@ -472,7 +472,7 @@ final class OccupationStartTest extends WebTestCase
         $this->client->request('GET','/connexion');
         $this->client->loginUser($this->em->find(\App\Entity\Player::class,$this->player->id));
         $this->client->request('GET','/rapports/combat/'.$original->id);self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.mission-report','Votre occupation a été remplacée');
+        self::assertSelectorTextContains('.rr-sheet','Votre occupation a été remplacée');
         self::assertSame($before,$this->em->find(CombatLog::class,$original->id)->snapshot);
     }
 
@@ -498,7 +498,7 @@ final class OccupationStartTest extends WebTestCase
         $this->clock->sleep($occupation->captureAt->getTimestamp()-$this->clock->now()->getTimestamp());
         self::assertSame('captured',$this->captureService()->capture($occupation->id,$occupation->dispatchToken)['status']);
         $this->client->loginUser($this->player);$this->client->request('GET','/rapports/combat/'.$log->id);self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('#combat-result','Victoire de votre camp');self::assertSelectorTextContains('.mission-report','Vous avez conquis cette planète PNJ');
+        self::assertSelectorTextSame('#combat-result h1','Victoire');self::assertSelectorTextContains('.rr-sheet','Vous avez conquis cette planète PNJ');
         self::assertSelectorNotExists('time[datetime="'.$before['capture']['capture_at'].'"]');
         self::assertSame($before,$this->em->find(CombatLog::class,$log->id)->snapshot);
     }

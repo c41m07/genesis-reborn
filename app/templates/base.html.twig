@@ -108,7 +108,7 @@
 <div class="sidebar-bottom"><div class="connection"><i></i> Liaison établie <span>{{ ui.icon('signal') }}</span></div><form method="post" action="{{ path('app_logout') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}"><button class="logout">{{ ui.icon('logout') }} Déconnexion</button></form><p>GENESIS REBORN <span>STRATÉGIE SPATIALE</span></p></div>
 </aside><button class="nav-backdrop" aria-label="Fermer la navigation" data-action="navigation#close" tabindex="-1"></button>
 {% endif %}
-<div class="app-frame">
+<div class="app-frame"{% if presentationPage == 'catalogues' %} data-controller="catalog-sticky"{% endif %}>
 {% set showTechnologyGoal = app.user and chrome.membership and chrome.planet and chrome.planet.owner and chrome.planet.owner.id == chrome.membership.id %}
 {% set showEventDrawer = app.user and chrome.membership and chrome.events is not empty %}
 <header class="topbar{{ app.user ? ' bootstrap-navigation' : '' }}{{ entryPublicPage ? ' entry-public-header' : '' }}">{% if app.user %}<button class="mobile-menu" data-navigation-target="toggle" data-action="navigation#toggle" aria-controls="command-navigation" aria-expanded="false" aria-label="Ouvrir le menu"{% if chrome.membership %} aria-describedby="report-unread-description guild-recruitment-description inventory-gift-description"{% endif %}>{{ ui.icon('menu') }}<span class="menu-unread-dot" data-menu-notifications-target="badge" role="img" aria-label="Notifications à consulter dans le menu" {% if not chrome.unreadMessages|default(0) and not unreadPatchNote and not chrome.journal.unreadCount|default(0) %}hidden{% endif %}></span>{% if chrome.membership %}{% include 'ui/menu_special_notices.html.twig' with {pendingRecruitment: pendingRecruitment, giftCount: giftNotices.count, unreadReports: unreadReports} only %}{% endif %}</button><a class="universe-context d-flex align-items-center" href="{{ path('app_universes') }}" aria-label="Ouvrir les univers · {{ chrome.membership?chrome.membership.universe.name:'Centre de commandement' }}" {% if route=='app_universes' %}aria-current="page"{% endif %}>{{ ui.icon('universe') }}<span>{{ chrome.membership?chrome.membership.universe.name:'Centre de commandement' }}</span><span class="connection-dot"></span></a>
@@ -151,6 +151,7 @@
     {% include 'ui/resource_strip.html.twig' with {passive: campaignPage} %}
 </div>
 {% endif %}
+{% block colony_activity_bar %}{% endblock %}
 <main id="main" class="shell {{ route=='app_map_v2'?'shell--galaxy-v2':(route=='app_messages'?'shell--messaging':(adventPage?'shell--advent':(fleetDecisionPage?'shell--fleet-decision':''))) }}">{% if chrome.membership and route != 'app_universes' %}{% include 'universe/_closing.html.twig' with {universe: chrome.membership.universe, passive: campaignPage} %}{% endif %}{% block flash_messages %}{% for type,messages in app.flashes %}{% for message in messages %}<div class="flash {{ type }}" role="{{ type=='error'?'alert':'status' }}">{{ message }}</div>{% endfor %}{% endfor %}{% endblock %}{% block incoming_fleets %}{% if chrome.membership %}{% include 'ui/incoming_attacks.html.twig' with {incoming_panel:false} %}{% endif %}{% endblock %}
     {# Galaxie v2 partage sa page avec les vues locales : seule la carte d’ensemble masque l’aide. #}
     {% if firstStepsPreview and firstStepsInFlow and not fleetDecisionPage %}
@@ -166,7 +167,7 @@
         {% include 'player/_first_steps_popup.html.twig' with {planet: chrome.planet, preview: firstStepsPreview} only %}
     {% endif %}
 </main>
-{% if firstStepsPreview and not firstStepsInFlow and not (route == 'app_colony' and section == 'overview') %}
+{% if firstStepsPreview and not firstStepsInFlow %}
     {% include 'player/_first_steps_popup.html.twig' with {planet: chrome.planet, preview: firstStepsPreview} only %}
 {% endif %}
 <footer class="footer {{ route=='app_map_v2'?'footer--galaxy-v2':'' }}"><span>GENESIS REBORN</span><span>Explorez. Développez. Écrivez votre histoire.</span>{% include 'legal/_navigation.html.twig' %}</footer>
