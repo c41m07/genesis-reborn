@@ -417,7 +417,7 @@ Après l’initialisation : `make start`. Utiliser `make status`, `make logs`, `
 | `make console CMD=about` | Console Symfony dans l’application ; remplacer `about` par la commande voulue. |
 | `make shell` | Terminal dans le conteneur applicatif. |
 | `make assets` / `cd app && npm run build` | Compilation de production dans `app/public/build/` ; Make reste lancé à la racine. |
-| Bootstrap 5.3.9 | Feuille de style locale compilée par Encore avec Sass. La navigation, le compte, l’aide et les interfaces économiques utilisent ses composants et utilitaires. Les écrans couverts figurent dans le [plan Bootstrap](docs/ui-ux/PLAN_BOOTSTRAP.md). |
+| Bootstrap 5.3.9 | Feuille de style locale compilée par Encore avec Sass. La navigation, le compte, l’aide, les interfaces économiques, les guildes et les écrans de vie du joueur utilisent ses composants et utilitaires. Les écrans couverts figurent dans le [plan Bootstrap](docs/ui-ux/PLAN_BOOTSTRAP.md). |
 | `make watch` / `cd app && npm run watch` | Recompilation de développement ; actualiser ensuite le navigateur. |
 | `cd app && npm run dev` | Compilation de développement ponctuelle ; `npm run` liste les scripts déclarés. |
 

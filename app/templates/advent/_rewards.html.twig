@@ -15,7 +15,7 @@
 
     <div class="advent-reward-layout">
         {% if reservedDays %}
-            <div class="advent-moments">
+            <div class="advent-moments d-grid">
                 {% for day in reservedDays %}
                     {% set status = statuses['door-' ~ day] %}
                     {% set claim = doors[day].claim %}
@@ -46,7 +46,7 @@
             <article class="panel advent-finale">
                 <h3>J24 · {{ hasTitle and hasBanner ? 'Deux cosmétiques et un cadeau' : milestoneTitles[24] }}</h3>
                 {% if hasTitle or hasBanner %}
-                    <div class="advent-finale-preview{% if hasBanner %} advent-finale-preview--banner{% endif %}">
+                    <div class="advent-finale-preview position-relative d-grid overflow-hidden{% if hasBanner %} advent-finale-preview--banner{% endif %}">
                         {% if hasBanner %}
                             <img src="{{ asset('images/events/advent-j24-panorama.jpg') }}" alt="" width="2172" height="724" loading="lazy" decoding="async">
                         {% endif %}
@@ -57,7 +57,7 @@
                         </div>
                     </div>
                 {% endif %}
-                <p class="advent-finale-status"><strong>Un seul cadeau à choisir</strong><span class="badge advent-state" data-state="{{ finalState.key }}">{{ finalState.label }}</span></p>
+                <p class="advent-finale-status d-flex flex-wrap justify-content-between align-items-center gap-2"><strong>Un seul cadeau à choisir</strong><span class="badge advent-state" data-state="{{ finalState.key }}">{{ finalState.label }}</span></p>
                 {% if hasTitle or hasBanner %}
                     <p class="advent-notice">Illustration de l’Avent : l’apparence équipée se retrouve dans le profil. Les cosmétiques sont acquis à l’ouverture de la porte, quel que soit le cadeau choisi. Vous pouvez les équiper ou les retirer dans votre profil.</p>
                 {% endif %}

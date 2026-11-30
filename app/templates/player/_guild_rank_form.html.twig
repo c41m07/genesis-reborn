@@ -3,7 +3,7 @@
     <input type="hidden" name="action" value="rank_save">
     <input type="hidden" name="target" value="{{ rank.id|default(0) }}">
     <input type="hidden" name="version" value="{{ rank.version|default(0) }}">
-    <div class="guild-rank-fields">
+    <div class="guild-rank-fields d-grid">
         <div>
             <label for="{{ formKey }}-name">Nom du grade</label>
             <input id="{{ formKey }}-name" name="name" value="{{ rank.name|default('') }}" maxlength="60" required>
@@ -21,7 +21,7 @@
             </label>
         {% endfor %}
     </fieldset>
-    <div class="guild-rank-submit">
+    <div class="guild-rank-submit d-flex flex-wrap align-items-center">
         <button class="primary">{{ rank ? 'Enregistrer le grade' : 'Créer le grade' }}</button>
         <small id="{{ formKey }}-priority-help">Une priorité plus petite indique un grade supérieur.</small>
     </div>

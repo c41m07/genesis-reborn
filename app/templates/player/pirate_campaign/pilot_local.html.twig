@@ -17,7 +17,7 @@
     and not canDeposit and not destination_form and not survivor_form
     and (not encounter_form or encounter_form.kind == 'selection') %}
 
-<div class="page-refinement pirate-campaign player-campaign-board" data-page-sections="disabled">
+<div class="page-refinement pirate-campaign d-grid player-campaign-board" data-page-sections="disabled">
     <header class="page-heading">
         <div>
             <p class="campaign-eyebrow">Opérations · dossier {{ dossier.selected - offset }}</p>
@@ -33,19 +33,19 @@
         <a href="#pirate-missions-title">Missions</a>
         <a href="#pirate-dossier-title">Dossier actif</a>
     </nav>
-    <section class="pirate-campaign-banner" aria-label="Progression de la campagne">
-        <img class="pirate-campaign-art" src="{{ asset(dossier.art|default('art/genesis-reborn-planet.webp')) }}" width="1448" height="1086" alt="" decoding="async">
+    <section class="pirate-campaign-banner overflow-hidden d-grid" aria-label="Progression de la campagne">
+        <img class="pirate-campaign-art w-100 object-fit-cover" src="{{ asset(dossier.art|default('art/genesis-reborn-planet.webp')) }}" width="1448" height="1086" alt="" decoding="async">
         <div class="campaign-board-banner-text">
             {% include 'player/pirate_campaign/_mission_heading.html.twig' with {narrative: narrative, status: dossier.signal_pending ? 'Signal de détresse' : briefing.status, compact: true} only %}
         </div>
-        <div class="pirate-campaign-progress">
+        <div class="pirate-campaign-progress d-grid align-items-center">
             <div>
                 <strong aria-current="step">Chapitre {{ dossier.chapter.number }}</strong>
                 <span>{{ dossier.chapter.title }}</span>
             </div>
             <div class="pirate-campaign-track">
                 <progress class="visually-hidden" value="{{ defeatedCount }}" max="{{ dossier.mission_count }}" aria-label="Missions réussies">{{ defeatedCount }} / {{ dossier.mission_count }}</progress>
-                <span class="pirate-campaign-markers" aria-hidden="true">
+                <span class="pirate-campaign-markers d-flex align-items-center justify-content-between" aria-hidden="true">
                     {% for number in 1..dossier.mission_count %}
                         <i class="{{ number <= defeatedCount ? 'is-cleared' : (number + offset == dossier.current ? 'is-current' : '') }}"></i>
                     {% endfor %}
@@ -116,11 +116,11 @@
         <h2 id="pirate-missions-title">Missions</h2>
         <nav aria-label="Dossiers de la campagne">
             {% set chapterMissions = dossier.chapter.missions|map(mission => mission.number) %}
-            <ol class="pirate-campaign-mission-list" role="list">
+            <ol class="pirate-campaign-mission-list d-grid p-0" role="list">
                 {% for mission in dossier.chapter.missions %}
                     {% set chosen = mission.number == dossier.selected %}
-                    <li class="pirate-campaign-mission-row pirate-campaign-mission-row--{{ mission.state }}{{ chosen ? ' is-selected' : '' }}">
-                        <span class="pirate-campaign-mission-number" aria-hidden="true">{{ mission.number - offset }}</span>
+                    <li class="pirate-campaign-mission-row d-grid align-items-center pirate-campaign-mission-row--{{ mission.state }}{{ chosen ? ' is-selected' : '' }}">
+                        <span class="pirate-campaign-mission-number text-center" aria-hidden="true">{{ mission.number - offset }}</span>
                         {% if chosen %}
                             <span class="pirate-campaign-mission-title" aria-current="page">{{ mission.title }}</span>
                         {% elseif mission.state == 'locked' %}

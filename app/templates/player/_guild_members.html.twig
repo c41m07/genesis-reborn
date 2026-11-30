@@ -1,11 +1,11 @@
 <section class="panel" aria-labelledby="guild-members-title">
 <p><a href="{{ path('app_guild_public_profile',{id:own.id}) }}">Consulter la page de la guilde</a></p>
 <div class="section-heading"><h2 id="guild-members-title">Membres de la guilde</h2><span class="badge">{{ ownRow.members|length }} {{ ownRow.members|length > 1 ? 'membres' : 'membre' }}</span></div>
-<table class="guild-members-table"><caption class="visually-hidden">Équipage de {{ own.name }}</caption>
+<table class="guild-members-table w-100"><caption class="visually-hidden">Équipage de {{ own.name }}</caption>
 <thead><tr><th scope="col">Commandant</th><th scope="col">Grade</th><th scope="col">État</th>{% if rankAssignments %}<th scope="col">Attribution du grade</th>{% endif %}<th scope="col">Contacter</th></tr></thead>
 <tbody>{% for member in ownRow.members %}<tr>
 <th scope="row">
-    <span class="guild-member-identity">
+    <span class="guild-member-identity d-flex align-items-center">
         <span class="guild-member-avatar" aria-hidden="true">{{ member.playerUniverse.displayName|first|upper }}</span>
         <span>
             {% if member.playerUniverse.playerControlled %}
@@ -18,12 +18,12 @@
     </span>
 </th>
 <td>{{ member.playerUniverse.id==own.leader.id ? 'Commandant' : (member.rank.name|default('Membre')) }}</td>
-<td>{% set online=memberPresence[member.playerUniverse.id]|default(false) %}<span class="guild-presence guild-presence--{{ online ? 'online' : 'offline' }}">{{ online ? 'En ligne' : 'Hors ligne' }}</span></td>
+<td>{% set online=memberPresence[member.playerUniverse.id]|default(false) %}<span class="guild-presence d-inline-flex align-items-center guild-presence--{{ online ? 'online' : 'offline' }}">{{ online ? 'En ligne' : 'Hors ligne' }}</span></td>
 {% if rankAssignments %}
 <td class="guild-member-rank-cell">
     {% set assignment = rankAssignments[member.id]|default(null) %}
     {% if assignment %}
-        <form method="post" class="guild-row-rank">
+        <form method="post" class="guild-row-rank d-flex flex-wrap align-items-center">
             <input type="hidden" name="_token" value="{{ csrf_token('diplomacy') }}">
             <input type="hidden" name="action" value="rank_assign">
             <input type="hidden" name="target" value="{{ member.id }}">

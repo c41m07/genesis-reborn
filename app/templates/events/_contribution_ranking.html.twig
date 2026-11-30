@@ -1,6 +1,6 @@
 <section class="panel event-ranking" id="event-ranking" aria-labelledby="event-ranking-title">
     <h2 id="event-ranking-title">Classement des contributions</h2>
-    <table class="event-ranking-table" aria-labelledby="event-ranking-title">
+    <table class="event-ranking-table w-100" aria-labelledby="event-ranking-title">
         <thead><tr>
             <th scope="col">Rang</th>
             <th scope="col">Commandant</th>
@@ -19,7 +19,7 @@
         </tbody>
     </table>
     {% if ranking.pages > 1 %}
-        <nav class="event-ranking-pagination" aria-label="Pages du classement des contributions">
+        <nav class="event-ranking-pagination d-flex flex-wrap align-items-center" aria-label="Pages du classement des contributions">
             {% if ranking.page > 1 %}
                 <a class="secondary" rel="prev" href="{{ path('app_challenge', {id: event_id, ranking_page: ranking.page - 1, _fragment: 'event-ranking'}) }}">Page précédente</a>
             {% endif %}

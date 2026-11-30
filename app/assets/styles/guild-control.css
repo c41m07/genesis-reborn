@@ -118,7 +118,6 @@ body.authenticated .guild-control .guild-rank-navigation a[aria-current="page"] 
 }
 
 .guild-control .guild-rank-fields {
-    display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     gap: 16px;
     max-width: 850px;
@@ -180,14 +179,10 @@ body.authenticated .guild-control .guild-rank-navigation a[aria-current="page"] 
 }
 
 .guild-control .guild-rank-submit {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
     gap: 8px 14px;
 }
 
 .guild-control .guild-management-layout {
-    display: grid;
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
     gap: 20px;
     align-items: start;
@@ -277,7 +272,6 @@ body.authenticated .guild-control .guild-danger-button {
 }
 
 .guild-control .guild-profile-form {
-    display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
 }
@@ -303,7 +297,6 @@ body.authenticated .guild-control .guild-danger-button {
 }
 
 .guild-control .guild-profile-files {
-    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 24px;
     margin-block: 24px;
@@ -349,8 +342,6 @@ body.authenticated .guild-control .guild-danger-button {
 }
 
 .guild-control .guild-result-meta {
-    display: flex;
-    flex-wrap: wrap;
     gap: 6px 20px;
     color: var(--muted);
 }
@@ -400,9 +391,7 @@ body.authenticated .guild-control .guild-danger-button {
 }
 
 .guild-control .guild-treaty-links {
-    display: flex;
     align-items: start;
-    flex-wrap: wrap;
     gap: 12px 28px;
     margin-block: 18px;
 }

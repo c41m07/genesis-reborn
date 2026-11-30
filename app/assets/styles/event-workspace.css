@@ -240,7 +240,6 @@ body.authenticated .event-redesign > .inline-link {
 }
 
 .event-redesign .event-ranking-table {
-    width: 100%;
     table-layout: fixed;
     border-collapse: collapse;
 }
@@ -262,9 +261,6 @@ body.authenticated .event-redesign > .inline-link {
 }
 
 .event-redesign .event-ranking-pagination {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
     gap: 8px 12px;
     margin-block-start: 14px;
 }
@@ -282,11 +278,9 @@ body.authenticated .event-redesign > .inline-link {
 .event-period dd { font-variant-numeric:tabular-nums; }
 
 .advent-doors {
-    display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
     align-items: start;
     gap: 1rem;
-    padding: 0;
     list-style: none;
 }
 
@@ -296,7 +290,6 @@ body.authenticated .event-redesign > .inline-link {
 }
 
 .advent-door-form {
-    display: grid;
     gap: .55rem;
     margin-top: .75rem;
 }
@@ -372,7 +365,6 @@ body.authenticated .event-redesign.player-event-board #advent-link-title { margi
 /* Pas de contribution inventée pour les annonces : seuls les vrais défis alimentent cet aperçu. */
 .player-event-board .event-board-challenges { margin-block:1rem; }
 body.authenticated .player-event-board .event-board-challenge {
-    display:grid;
     grid-template-columns:minmax(0,1fr) minmax(12rem,.6fr);
     align-items:start;
     gap:.7rem 1.2rem;
@@ -423,7 +415,6 @@ body.authenticated .player-event-board .event-board-challenge {
 }
 .advent-board .advent-heading-picture {
     z-index: -2;
-    overflow: hidden;
 }
 .advent-board .advent-heading-picture img {
     display: block;
@@ -497,7 +488,6 @@ body.authenticated .advent-board :is(.advent-calendar, .advent-door, .advent-mom
 
 .advent-board .advent-meta {
     margin: .7rem 0 1rem;
-    padding: 0;
     list-style: none;
 }
 
@@ -505,11 +495,9 @@ body.authenticated .advent-board :is(.advent-calendar, .advent-door, .advent-mom
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: clamp(.45rem, .75vw, .9rem);
     align-items: stretch;
-    margin: 0;
 }
 
 .advent-board .advent-day-tile {
-    display: grid;
     grid-template-columns: 1fr auto;
     align-items: start;
     align-content: space-between;
@@ -679,7 +667,7 @@ body.authenticated .advent-board .advent-notice {
     color: var(--text);
 }
 
-.advent-board .advent-moments { display: grid; gap: .9rem; }
+.advent-board .advent-moments { gap: .9rem; }
 .advent-board .advent-moment,
 .advent-board .advent-finale { display: grid; gap: .65rem; }
 body.authenticated .advent-board :is(.advent-moment, .advent-finale) p { margin: 0; }
@@ -687,15 +675,12 @@ body.authenticated .advent-board :is(.advent-moment, .advent-finale) p { margin:
 .advent-board .advent-finale > a { justify-self: stretch; justify-content: center; text-align: center; }
 
 .advent-board .advent-finale-preview {
-    position: relative;
     isolation: isolate;
-    display: grid;
     align-items: end;
     min-height: 8rem;
     padding: clamp(.9rem, 2vw, 1.4rem);
     border: 1px solid var(--advent-line);
     border-radius: 8px;
-    overflow: hidden;
     background: var(--panel);
 }
 .advent-board .advent-finale-preview--banner {
@@ -746,11 +731,6 @@ body.authenticated .advent-board .advent-finale-preview--banner:has(.advent-bann
     line-height: 1.18;
 }
 .advent-board .advent-finale-status {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: .5rem;
     padding: .65rem .8rem;
     border: 1px solid var(--advent-line);
     border-radius: 6px;
@@ -832,10 +812,8 @@ body.authenticated .advent-credit-board .advent-credit-day {
     text-transform: uppercase;
 }
 body.authenticated .advent-credit-board .advent-credit-grid {
-    display: grid;
     grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
     align-items: start;
-    gap: 1rem;
 }
 body.authenticated .advent-credit-board .advent-credit-grid > .panel {
     min-width: 0;

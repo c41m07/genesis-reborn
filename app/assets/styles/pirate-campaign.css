@@ -13,7 +13,6 @@
     --campaign-focus-bg: #182d41;
     --campaign-focus-line: #5686a3;
     --campaign-won: #85d7b6;
-    display: grid;
     gap: 1.1rem;
 }
 body[data-theme=light] .pirate-campaign {
@@ -26,22 +25,17 @@ body[data-theme=light] .pirate-campaign {
 }
 .pirate-campaign-banner {
     min-width: 0;
-    overflow: hidden;
     border: 1px solid var(--line);
     border-radius: 10px;
     background: var(--panel);
 }
 .pirate-campaign-art {
     display: block;
-    width: 100%;
     height: clamp(8rem, 14vw, 12rem);
-    object-fit: cover;
     object-position: 62% 51%;
 }
 .pirate-campaign-progress {
-    display: grid;
     grid-template-columns: auto minmax(6rem, 1fr) auto;
-    align-items: center;
     gap: .6rem 1.4rem;
     padding: .85rem 1.15rem;
     border-top: 1px solid var(--line);
@@ -56,9 +50,6 @@ body[data-theme=light] .pirate-campaign {
 }
 .pirate-campaign-track .pirate-campaign-markers {
     position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     gap: .12rem;
     min-height: 1rem;
 }
@@ -174,16 +165,12 @@ body[data-theme=light] .pirate-campaign {
     padding-top: .35rem;
 }
 .pirate-campaign-mission-list {
-    display: grid;
     gap: .42rem;
     margin: .7rem 0 0;
-    padding: 0;
     list-style: none;
 }
 .pirate-campaign-mission-row {
-    display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
     gap: .5rem .7rem;
     min-height: 44px;
     padding: .26rem .55rem;
@@ -199,7 +186,6 @@ body[data-theme=light] .pirate-campaign {
     padding: .16rem .28rem;
     border: 1px solid var(--line);
     border-radius: 4px;
-    text-align: center;
     font-variant-numeric: tabular-nums;
 }
 .pirate-campaign-mission-title {
@@ -251,8 +237,8 @@ a.pirate-campaign-mission-title {
 .campaign-board-navigation { display:flex; flex-wrap:wrap; gap:.55rem; }
 .campaign-board-navigation a { display:inline-flex; align-items:center; min-height:44px; padding:.45rem 1rem; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--text); text-decoration:none; }
 .campaign-board-navigation a:last-child { border-color:var(--accent); box-shadow:inset 0 -2px var(--accent); }
-.player-campaign-board .pirate-campaign-banner { position:relative; isolation:isolate; display:grid; align-content:end; min-height:clamp(11rem,15vw,14rem); }
-.player-campaign-board .pirate-campaign-art { position:absolute; z-index:-2; inset:0; width:100%; height:100%; }
+.player-campaign-board .pirate-campaign-banner { position:relative; isolation:isolate; align-content:end; min-height:clamp(11rem,15vw,14rem); }
+.player-campaign-board .pirate-campaign-art { position:absolute; z-index:-2; inset:0; height:100%; }
 .player-campaign-board .pirate-campaign-banner::before { position:absolute; z-index:-1; inset:0; content:""; background:linear-gradient(90deg,var(--panel) 0%, color-mix(in srgb,var(--panel) 85%,transparent) 46%, color-mix(in srgb,var(--panel) 22%,transparent)); }
 .campaign-board-banner-text { padding:1rem 1.3rem; }
 .campaign-board-banner-text .pirate-campaign-mission-heading h2 { font-size:clamp(1.55rem,2.8vw,2.4rem); }

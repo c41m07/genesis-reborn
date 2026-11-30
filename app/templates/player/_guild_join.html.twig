@@ -1,4 +1,4 @@
-<section class="guild-discovery-banner" aria-labelledby="guild-discovery-banner-title">
+<section class="guild-discovery-banner d-grid" aria-labelledby="guild-discovery-banner-title">
     <h2 id="guild-discovery-banner-title">Un empire se construit ensemble</h2>
     <p>Rejoignez un équipage, coordonnez vos opérations et soutenez des projets communs.</p>
 </section>
@@ -9,9 +9,9 @@
     <h2 id="guild-recruitment-title">Guildes qui recrutent</h2>
     {% if recruitingGuilds %}
         <p>Quelques guildes ouvertes au recrutement dans cet univers. Utilisez la recherche pour en trouver d’autres.</p>
-        <ul class="guild-recruitment-grid">
+        <ul class="guild-recruitment-grid d-grid p-0">
             {% for guild in recruitingGuilds %}
-                <li class="panel guild-recruitment-card">
+                <li class="panel guild-recruitment-card d-flex flex-column justify-content-between m-0">
                     <header>
                         <span class="guild-recruitment-initial" aria-hidden="true">{{ guild.name|first|upper }}</span>
                         <div>
@@ -20,7 +20,7 @@
                         </div>
                     </header>
                     <p class="guild-recruitment-description">{{ guild.description ?: 'Cette guilde n’a pas encore ajouté de présentation.' }}</p>
-                    <div class="guild-recruitment-actions">
+                    <div class="guild-recruitment-actions flex-wrap justify-content-between">
                         <span class="badge">Recrutement ouvert</span>
                         <a class="secondary" href="{{ path('app_guild_public_profile', {id:guild.id}) }}" aria-label="Voir la guilde {{ guild.name }}">Voir la guilde</a>
                     </div>
