@@ -7,7 +7,7 @@
             <h3 id="pirate-intel-title">{{ ui.icon('fleet') }} Flotte pirate révélée</h3>
             <ul class="pirate-campaign-formation">
                 {% for ship in briefing.formation %}
-                    <li><strong>{{ ship.quantity }} ×</strong> {{ ship.label }} <span class="muted">({{ ship.tier }})</span></li>
+                    <li class="pirate-intel-ship"><img width="70" height="48" alt="" src="{{ asset('images/catalog/ships/' ~ ship.slug ~ '__' ~ ship.rank ~ '.webp') }}"><span><strong>{{ ship.quantity }} × {{ ship.label }}</strong><small>{{ ship.tier }}</small></span></li>
                 {% endfor %}
             </ul>
             {% if briefing.recon_report_id|default(null) %}

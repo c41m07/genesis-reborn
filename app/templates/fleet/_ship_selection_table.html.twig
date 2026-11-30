@@ -2,6 +2,8 @@
 {% set isEscort = isEscort|default(false) %}
 {% set readOnly = readOnly|default(false) %}
 {% set ranks = {basic: 'Basique', intermediate: 'Intermédiaire', superior: 'Supérieur'} %}
+{% set foldGroups = foldGroups|default(false) %}
+{% macro tableStart(ranks, headingId) %}
 <table class="data-table fleet-composition-table" aria-labelledby="{{ headingId }}">
     <thead>
         <tr>
@@ -11,15 +13,27 @@
             {% endfor %}
         </tr>
     </thead>
+{% endmacro %}
+{% if not foldGroups %}{{ _self.tableStart(ranks, headingId) }}{% endif %}
     {% for category, families in ship_table_groups(ships, catalog) %}
+    {% if foldGroups %}
+        {% set groupId = headingId ~ '-group-' ~ loop.index %}
+        <details class="fleet-ship-group" open>
+            <summary id="{{ groupId }}"><span class="fleet-group-chevron" aria-hidden="true">›</span>
+                <strong>{{ category }}</strong>
+                <span class="fleet-group-count">{{ families|length }} {{ families|length > 1 ? 'modèles' : 'modèle' }}</span>
+                <span class="fleet-group-selected" data-group-selected hidden></span>
+            </summary>
+            {{ _self.tableStart(ranks, groupId) }}
+    {% endif %}
     <tbody>
-        <tr class="fleet-type-heading"><th scope="rowgroup" colspan="4">{{ category }}</th></tr>
+        {% if not foldGroups %}<tr class="fleet-type-heading"><th scope="rowgroup" colspan="4">{{ category }}</th></tr>{% endif %}
         {% for slug, family in families %}
             {% set definition = family.definition %}
             {% set availableByTier = family.tiers %}
             <tr>
                 <th scope="row">
-                    <span class="fleet-composition-name">{{ ui.icon(ship_category_icon(definition)) }} {{ definition.label }}</span>
+                    <span class="fleet-composition-name">{% if foldGroups %}<img src="{{ asset('images/catalog/ships/' ~ slug ~ '__basic.webp') }}" alt="" width="64" height="42" loading="lazy">{% else %}{{ ui.icon(ship_category_icon(definition)) }}{% endif %} {{ definition.label }}</span>
                     {% if not readOnly and not isEscort and definition.economic_unit is defined %}
                         <span class="fleet-composition-restriction">Stationnement entre vos colonies, sans fret</span>
                     {% endif %}
@@ -39,7 +53,7 @@
                         {% set basicAlias = tier == 'basic' ? 'ships[' ~ slug ~ ']' : null %}
                         {# Une cellule vide ne crée pas de nouveau choix et seul Flottes change les noms
                            des champs après mise à jour par son devis. #}
-                        {% set inputName = isEscort ? (ship ? 'escort[' ~ ship.ordinal ~ ']' : null) : (basicAlias and availableByTier|length == 1 ? basicAlias : rankedName) %}
+                        {% set inputName = isEscort ? (ship ? escortField|default('escort') ~ '[' ~ ship.ordinal ~ ']' : null) : (not rankedFields|default(false) and basicAlias and availableByTier|length == 1 ? basicAlias : rankedName) %}
                         {% set selected = loaded ? loadedComposition[slug][tier]|default(0) : 0 %}
                         <td>
                             <span class="fleet-composition-stock" id="{{ stockId }}">
@@ -67,5 +81,6 @@
             </tr>
         {% endfor %}
     </tbody>
+    {% if foldGroups %}</table></details>{% endif %}
     {% endfor %}
-</table>
+{% if not foldGroups %}</table>{% endif %}

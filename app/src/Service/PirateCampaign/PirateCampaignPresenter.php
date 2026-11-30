@@ -211,7 +211,7 @@ final readonly class PirateCampaignPresenter
         foreach ($counts as $family => $tiers) {
             foreach ($tiers as $tier => $quantity) {
                 $definition = $this->catalog->getTierForUniverse($viewer->universe, 'ships', $family, $tier);
-                $rows[] = ['label' => $definition['label'], 'tier' => $definition['_tier_label'], 'quantity' => $quantity];
+                $rows[] = ['label' => $definition['label'], 'tier' => $definition['_tier_label'], 'quantity' => $quantity, 'slug' => $family, 'rank' => $tier];
             }
         }
 

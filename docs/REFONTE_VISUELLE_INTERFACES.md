@@ -1,5 +1,21 @@
 # Refonte visuelle des interfaces — suivi de mission
 
+## Interface Horizon validée le 30 novembre 2026
+
+Kévin a donné son accord pour intégrer la Proposition à la branche de développement après la revue de la console. L’interface du jeu utilise les données de l’univers actif. Le comparateur, l’éditeur de blocs et les scénarios synthétiques appartiennent au prototype.
+
+| Entrée de recette | Résultat à vérifier |
+| --- | --- |
+| Vue générale, puis Planètes | Panorama de la colonie, files locales dépliables séparément, recherche commune identifiable. Une ligne par colonie dans le registre. |
+| Bâtiments, Recherche, Chantier spatial, Défenses | Ruban des files sous les ressources, catalogue condensé et images par rang. |
+| Guide technologique | Tous les éléments du domaine et du rang sélectionnés. Ouvrir un objectif, ses étapes, une dépendance puis la fiche du catalogue. |
+| Flottes, Campagne pirate, Bourse | Ouvrir la préparation, composer une escorte selon le hangar de départ, sélectionner une ressource dans l’offre. |
+| Rapports, Inventaire | Lire une fiche, ouvrir un round, comparer les rangs, partager la fiche dans un navigateur déconnecté. |
+| Ma guilde, Hall | Les officiers habilités traitent les candidatures dans leur onglet. Le Hall regroupe ses installations sur une rangée et ouvre chaque service sur sa propre page. |
+| Administration | Parcourir les quatre rubriques avec un rôle habilité, consulter la surveillance, les fiches par ressource dans l’Observatoire mobile et l’Avent par porte ou en lecture continue. |
+
+Les [illustrations](ILLUSTRATIONS.md) décrivent les nouveaux panoramas. Les suites du dépôt distinguent la recette de l’application et les preuves de conception antérieures.
+
 ## État du 17 novembre 2026
 
 Départ depuis `dev` à `e7acc17`, après récupération GitHub autorisée ; arbre

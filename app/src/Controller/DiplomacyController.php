@@ -149,7 +149,7 @@ final class DiplomacyController extends AbstractController
             // Le brouillon survit au rechargement ; seule une création réussie l’efface.
             $data['guildCreationDraft'] = $request->getSession()->get($creationDraftKey, []);
         }
-        if (in_array($data['tab'], ['guilds', 'join'], true)) {
+        if ($data['tab'] === 'join') {
             $data['recruitmentInbox'] = $recruitment->inbox($membership);
         }
         return $this->render('player/diplomacy.html.twig', $data, new Response(headers: ['Cache-Control' => 'private, no-store']));

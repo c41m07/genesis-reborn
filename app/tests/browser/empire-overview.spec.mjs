@@ -3,39 +3,17 @@ import { runIsolatedSql } from './support/game-fixtures.mjs';
 import AxeBuilder from '@axe-core/playwright';
 
 async function verifyBannerLayers(banner) {
-    const style = await banner.evaluate(element => {
-        const image = element.querySelector(':scope > picture');
-        const hero = element.querySelector(':scope > .hero-content');
-        const bottom = element.querySelector(':scope > .overview-summary');
-        const action = hero.querySelector('a');
-        const rect = element.getBoundingClientRect();
-        const cover = image.getBoundingClientRect();
-        const title = hero.getBoundingClientRect();
-        const summary = bottom.getBoundingClientRect();
-        const cta = action.getBoundingClientRect();
-        return {
-            imagePosition: getComputedStyle(image).position,
-            imagePointer: getComputedStyle(image).pointerEvents,
-            facePosition: getComputedStyle(element, '::before').position,
-            facePointer: getComputedStyle(element, '::before').pointerEvents,
-            faceGradient: getComputedStyle(element, '::before').backgroundImage,
-            contentGradient: getComputedStyle(hero).backgroundImage,
-            coverTopOffset: cover.top - rect.top,
-            bottomCoverOffset: rect.bottom - cover.bottom,
-            contentTopOffset: title.top - rect.top,
-            summaryBottomOffset: rect.bottom - summary.bottom,
-            actionReachable: action.contains(document.elementFromPoint(cta.x + cta.width / 2, cta.y + cta.height / 2)),
-        };
-    });
-    expect(style).toMatchObject({
-        imagePosition: 'absolute', imagePointer: 'none', facePosition: 'absolute',
-        facePointer: 'none', contentGradient: 'none', actionReachable: true,
-    });
-    expect(style.faceGradient.match(/linear-gradient/g)).toHaveLength(1);
-    expect(style.coverTopOffset).toBeLessThanOrEqual(2);
-    expect(style.bottomCoverOffset).toBeLessThanOrEqual(2);
-    expect(style.contentTopOffset).toBeLessThanOrEqual(2);
-    expect(style.summaryBottomOffset).toBeLessThanOrEqual(18);
+    const image = banner.locator('.pont-paysage');
+    const action = banner.getByRole('link', {name:/Explorer la galaxie/});
+    await expect(image).toHaveCSS('position','absolute');
+    expect(await image.evaluate(el => el.complete && el.naturalWidth > 0)).toBe(true);
+    expect(await banner.evaluate(el => getComputedStyle(el,'::before').backgroundImage)).toContain('linear-gradient');
+    await action.scrollIntoViewIfNeeded();
+    expect(await action.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    })).toBe(true);
+
 }
 
 test('La Vue générale validée regroupe les accès et actualise les alertes sans perdre le focus', async ({ page, browser, baseURL }, info) => {
@@ -60,13 +38,13 @@ test('La Vue générale validée regroupe les accès et actualise les alertes sa
     await page.goto('/classement');
     await expect(page.locator('tr[aria-current="true"] .player-protection-shield')).toBeVisible();
     await page.goto(colonyUrl);
-    const banner = page.locator('.empire-banner');
-    const scores = banner.locator('.overview-score-detail');
+    const banner = page.locator('.pont-panorama');
+    const scores = page.locator('.pont-empire-bloc .overview-score-detail');
     await expect(scores.locator('.empire-points')).not.toBeVisible();
-    const metrics = page.locator('.dashboard-metrics');
-    await expect(banner.locator('.metric-card')).toHaveCount(4);
+    const metrics = page.locator('.pont-indicateurs');
+    await expect(metrics.locator('.metric-card')).toHaveCount(4);
     await expect(metrics.locator('.metric-card small')).toHaveText(['Planètes', 'Points d’empire', 'Classement', 'Guilde']);
-    await expect(page.locator('.dashboard-secondary [data-live-region="overview-flight-metric"] strong')).toHaveText('0');
+    await expect(page.locator('.pont-local [data-live-region="active-flights"] .badge').first()).toHaveText('0');
     const colony = Number(new URL(colonyUrl).pathname.split('/').at(-1));
     const project = process.env.BROWSER_ROUTER;
     const resourceStocks = stock => runIsolatedSql(project, `UPDATE planet_resource SET current_stock=${stock},last_updated_at=UTC_TIMESTAMP() WHERE planet_id=${colony}`);
@@ -77,13 +55,12 @@ test('La Vue générale validée regroupe les accès et actualise les alertes sa
         await page.goto(colonyUrl);
         await expect(page.locator('[data-live-region="overview-deadlines"]')).toContainText('Aucune échéance confirmée');
         await verifyBannerLayers(banner);
-        const title = banner.locator('#overview-colony-title');
+        const title = banner.locator('#pont-colonie');
         const titleSize = await title.boundingBox();
         const bannerHeight = (await banner.boundingBox()).height;
         await scores.locator('summary').press('Enter');
         await expect(scores.locator('.empire-points dt')).toHaveText(['Bâtiments', 'Recherche', 'Flotte']);
-        const panel = await scores.locator('.overview-score-body').boundingBox();
-        expect(panel.y + panel.height).toBeLessThanOrEqual((await scores.locator('summary').boundingBox()).y);
+        await expect(scores.locator('.overview-score-body')).toBeVisible();
         expect((await banner.boundingBox()).height).toBe(bannerHeight);
         expect((await title.boundingBox()).height).toBe(titleSize.height);
         await scores.locator('summary').press('Enter');
@@ -104,26 +81,24 @@ test('La Vue générale validée regroupe les accès et actualise les alertes sa
         const heroBounds = await banner.boundingBox();
         const watchBounds = await page.locator('.core-empire-watch').boundingBox();
         expect(attentionBounds.y).toBeGreaterThanOrEqual(watchBounds.y);
-        if (width >= 1250) {
-            expect(watchBounds.x).toBeGreaterThanOrEqual(heroBounds.x + heroBounds.width);
-            expect(Math.abs(watchBounds.y - heroBounds.y)).toBeLessThan(2);
-        } else {
-            expect(watchBounds.y).toBeGreaterThanOrEqual(heroBounds.y + heroBounds.height);
-        }
+        expect(watchBounds.y).toBeGreaterThanOrEqual(heroBounds.y + heroBounds.height);
         const bounds = await metrics.boundingBox();
-        expect(bounds.y).toBeGreaterThan(heroBounds.y);
-        expect(bounds.y + bounds.height).toBeLessThanOrEqual(heroBounds.y + heroBounds.height);
+        expect(bounds.y).toBeGreaterThan(heroBounds.y + heroBounds.height);
+        if (width >= 1250) expect(watchBounds.x).toBeGreaterThanOrEqual(bounds.x + bounds.width);
         for (const card of await metrics.locator('.metric-card').all()) {
             const box = await card.boundingBox();
             expect(box.y + box.height).toBeLessThanOrEqual(bounds.y + bounds.height);
             expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width);
         }
-        for (const selector of ['.overview-attention', '.empire-banner', '.scene-operations', '.dashboard-secondary', '.dashboard-journal']) {
+        for (const selector of ['.overview-attention', '.pont-panorama', '.scene-operations', '.pont-local', '.dashboard-journal']) {
           expect(await page.locator(selector).evaluate(el => el.scrollWidth <= el.clientWidth + 1), selector).toBe(true);
         }
-        const incoming = page.locator('.dashboard-secondary .incoming-attacks');
-        const flights = page.locator('.dashboard-secondary [data-live-region="active-flights"]');
+        const incoming = page.locator('.pont-local .incoming-attacks');
+        const flights = page.locator('.pont-local [data-live-region="active-flights"]');
         expect((await incoming.boundingBox()).y).toBeLessThan((await flights.boundingBox()).y);
+        for (const queue of await page.locator('.pont-files details[data-queue-type]').all()) {
+            await queue.locator(':scope > summary').click();
+        }
         for (const section of ['buildings', 'technologies', 'ships', 'defenses']) {
           await expect(page.locator(`.overview-queue-links a[href="/planetes/${colony}?section=${section}"]`)).toBeVisible();
         }
@@ -155,6 +130,7 @@ test('La Vue générale validée regroupe les accès et actualise les alertes sa
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('genesis:refresh')));
     await expect(page.locator('.overview-attention')).toContainText('Stockages pleins');
 
+    await page.locator('[data-queue-type=building] > summary').click();
     await page.getByRole('link', { name: 'Ouvrir les bâtiments' }).click();
     await page.locator('#item-mine_metal-basic').getByRole('button', { name: /Améliorer .* niveau 1/ }).click();
     // Allonger uniquement la commande de cette base jetable pour vérifier un état occupé stable.
@@ -169,7 +145,7 @@ test('La Vue générale validée regroupe les accès et actualise les alertes sa
         await expect(page.locator('.core-empire-watch')).toContainText('Stockages pleins');
         await verifyBannerLayers(banner);
         if (width === 390) {
-            expect((await new AxeBuilder({ page }).include('.empire-banner').analyze()).violations).toEqual([]);
+            expect((await new AxeBuilder({ page }).include('.pont-panorama').analyze()).violations).toEqual([]);
         }
         await page.screenshot({ path: info.outputPath(`vue-voile-echeance-${theme}-${width}.png`), animations: 'disabled' });
       }
@@ -178,6 +154,7 @@ test('La Vue générale validée regroupe les accès et actualise les alertes sa
     runIsolatedSql(project, `UPDATE player SET preferences=JSON_SET(preferences,'$.theme','dark') WHERE email='${email}'`);
     await page.goto(colonyUrl);
     const queue = page.locator('[data-queue-type="building"]');
+    await queue.locator(':scope > summary').click();
     await expect(queue.locator('.operation-name')).toContainText('Mine à ciel ouvert');
     await queue.locator('.queue-details summary').click();
     await expect(queue.getByRole('link', { name: /Préparer l’annulation/ })).toBeVisible();
@@ -195,7 +172,8 @@ test('La Vue générale validée regroupe les accès et actualise les alertes sa
     try {
       const plain = await context.newPage();
       await plain.goto(colonyUrl);
-      await plain.getByRole('link', { name: 'Ouvrir les bâtiments' }).click();
+      await plain.locator('[data-queue-type=building] > summary').click();
+    await plain.getByRole('link', { name: 'Ouvrir les bâtiments' }).click();
       await expect(plain).toHaveURL(new RegExp(`/planetes/${colony}\\?section=buildings$`));
       await expect(plain.getByRole('heading', { name: 'Bâtiments.', exact: true })).toBeVisible();
       await plain.goBack();

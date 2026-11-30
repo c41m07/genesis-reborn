@@ -1,0 +1,63 @@
+#main .pirate-review { --pirate-surface: var(--pont-surface, var(--panel)); gap: clamp(12px,2vw,24px); }
+.pirate-dossier-hero { position:relative; isolation:isolate; overflow:hidden; display:flex; align-items:center; gap:16px; min-height:184px; padding:clamp(18px,3vw,42px); border:1px solid var(--line); border-radius:10px; background:var(--pirate-surface); }
+.pirate-dossier-hero>div { flex:auto; min-width:0; z-index:1; }
+#main .pirate-dossier-hero h1 { margin:6px 0 10px; color:var(--text); font-size:clamp(1.8rem,4vw,3.5rem); line-height:1.08; letter-spacing:-.035em; overflow-wrap:anywhere; }
+.pirate-dossier-hero p { margin:0; color:var(--muted); }
+#main .pirate-kicker,.pirate-review .pirate-origin { color:var(--accent); font-weight:650; }
+.pirate-kicker { font-size:.8rem; letter-spacing:.045em; }
+.pirate-dossier-hero img { width:clamp(105px,20%,235px); height:145px; object-fit:contain; }
+#main .pirate-review .campaign-board-layout { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(245px,.85fr); grid-template-areas:"dossier missions" "journal missions"; gap:clamp(12px,1.7vw,22px); align-items:start; }
+.pirate-review-side { grid-area:missions; display:grid; gap:16px; min-width:0; }
+.pirate-review .campaign-board-side:empty { display:none; }
+#main .pirate-review .panel { background:var(--pirate-surface); border:1px solid var(--line); border-radius:8px; min-width:0; padding:clamp(15px,2vw,26px); }
+.pirate-review .pirate-campaign-briefing { padding:0; min-width:0; }
+#main .pirate-review h2 { font-size:clamp(1.15rem,2vw,1.55rem); margin:0 0 10px; }
+.pirate-chapter-progress { margin:0 0 12px; color:var(--muted); }
+.pirate-route-facts,.pirate-example-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr)); gap:8px; margin:14px 0; }
+.pirate-route-facts div,.pirate-example-facts div { padding:9px 12px; border-left:2px solid var(--line); }
+.pirate-review dt { color:var(--muted); }.pirate-review dd { margin:2px 0; font-variant-numeric:tabular-nums; font-weight:650; }
+.pirate-review :is(summary,a,button,select):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+@media(max-width:840px){
+    #main .pirate-review .campaign-board-layout { grid-template-columns:minmax(0,1fr); grid-template-areas:"dossier" "journal" "missions"; }
+    .pirate-dossier-hero { min-height:150px; }
+    .pirate-dossier-hero img { height:100px; }
+}
+@media(max-width:520px){
+    .pirate-dossier-hero { display:block; padding:18px 14px; min-height:135px; }
+    .pirate-dossier-hero>div { position:relative; }
+    .pirate-dossier-hero img { position:absolute; right:5px; bottom:3px; width:78px; height:64px; opacity:.65; }
+    .pirate-dossier-hero h1,.pirate-dossier-hero p:last-child { max-width:calc(100% - 55px); }
+}
+.pirate-review-side .pirate-campaign-missions { grid-area:auto; }
+.pirate-instructions summary { display:list-item; cursor:pointer; padding-block:8px; color:var(--accent); }
+.pirate-review .pirate-campaign-command .pirate-quote { margin:10px 0; }
+.pirate-review .pirate-quote .pirate-route-facts { margin:8px 0; }
+.pirate-dossier-hero img { max-height:clamp(90px,9vw,130px); }
+.pirate-dossier-hero p>span { white-space:nowrap; }
+#main .pirate-review :is(.pirate-example-facts,.pirate-route-facts)>div { display:grid; align-content:start; justify-content:start; gap:2px; }
+#main .pirate-review :is(.pirate-example-facts,.pirate-route-facts) dd { text-align:start; }
+#main .pirate-review .secondary { background:var(--panel); border:1px solid var(--line); color:var(--text); }
+.pirate-battle-board { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(265px,.85fr); grid-template-areas:"hangar enemy"; gap:clamp(12px,1.6vw,22px); align-items:start; }
+.pirate-hangar { grid-area:hangar; }
+.pirate-enemy { grid-area:enemy; }
+#main .pirate-battle-board .pirate-kicker { margin:0 0 6px; }
+.pirate-enemy-unit { display:flex; align-items:center; gap:12px; }
+.pirate-battle-board img,.pirate-intel-ship img { display:block; object-fit:cover; border-radius:5px; }
+.pirate-enemy-unit img { width:clamp(80px,9vw,140px); height:auto; aspect-ratio:1.55; }
+.pirate-battle-board small,.pirate-intel-ship small { display:block; color:var(--muted); }
+.escort-review-list li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px; padding-block:9px; border-top:1px solid var(--line); }
+.escort-submit,.pirate-intel-ship { display:flex; align-items:center; gap:7px; }
+.escort-submit { justify-content:space-between; flex-wrap:wrap; padding-top:12px; }
+.escort-submit output { color:var(--accent); font-weight:600; }
+.escort-review-list { list-style:none; margin:0; padding:0; }
+#main .pirate-battle-board .pirate-enemy .pirate-example-facts { grid-template-columns:repeat(3,minmax(0,1fr)); margin-bottom:0; }
+#main .pirate-battle-board [role=alert]:not([hidden]) { border-left:3px solid var(--gold); padding:6px 10px; }
+@media(max-width:900px){.pirate-battle-board {grid-template-columns:minmax(0,1fr);grid-template-areas:"enemy" "hangar";}}
+@media(max-width:520px){.escort-submit button {width:100%;}.pirate-enemy-unit img {width:66px;}.pirate-enemy .pirate-example-facts>div {padding:4px 8px;}}
+.escort-comparison { margin-top:12px; border-top:1px solid var(--line); }
+.escort-comparison summary { cursor:pointer; color:var(--accent); padding:12px 0; min-height:44px; }
+.escort-comparison table { width:100%; font-size:.85rem; border-collapse:collapse; }
+.escort-comparison th,.escort-comparison td { padding:6px 3px; border-bottom:1px solid var(--line); text-align:end; overflow-wrap:anywhere; }
+.escort-comparison th:first-child,.escort-comparison caption { text-align:start; }
+#main .pirate-review .fleet-ship-group .fleet-composition-table tbody th { white-space:normal; }
+#main .pirate-review .fleet-ship-group .fleet-composition-name { max-width:100%; white-space:normal; overflow-wrap:anywhere; }

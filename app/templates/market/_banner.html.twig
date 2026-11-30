@@ -9,7 +9,7 @@
             <p>Votre solde : <strong>{{ (cents / 100)|number_format(2, ',', ' ') }} crédits</strong></p>
         {% else %}
             <p>{{ banner.description|default('Vos cargos relient votre colonie à la station.') }}</p>
-            <ul aria-label="Conditions du trajet"><li>Convoi protégé</li><li>30 min aller · 30 min retour</li></ul>
+            <ul aria-label="Conditions du trajet"><li>Convoi protégé</li><li>30 min aller · 30 min retour</li>{% if not preview|default(false) %}<li>{{ (cents / 100)|number_format(2, ',', ' ') }} crédits</li>{% endif %}</ul>
         {% endif %}
     </div>
     <img class="market-hero-art" src="{{ asset(banner.art|default(exchange ? 'art/marche-joueurs.webp' : 'art/bourse-station.webp')) }}" width="1536" height="512" alt="">

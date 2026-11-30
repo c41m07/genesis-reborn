@@ -3,7 +3,12 @@
 {% block title %}{{ pageTitle }} · Inventaire · Genesis Reborn{% endblock %}
 {% block body %}
 <div class="page-refinement inventory-page inventory-space inventory-redesign player-inventory-board" data-page-sections="disabled"{% if inventory_page!='pending' %} data-controller="inventory-review"{% endif %}>
-<div class="page-heading"><div><p class="inventory-board-eyebrow">Opérations · objets et récompenses</p><h1>{{ pageTitle }}</h1><p>{{ {boosts:'Accélérez une opération active de votre empire.',boxes:'Choisissez la colonie qui recevra le contenu d’une boîte.',pending:'Consultez les récompenses conservées lorsque votre inventaire est plein.'}[inventory_page] }}</p></div></div>
+<header class="page-heading registre-hero">
+    <img class="registre-panorama" alt="" src="{{ asset('images/catalog/buildings/storage_metal__basic.webp') }}" fetchpriority="high">
+    <div class="registre-titres"><p>Opérations / Inventaire</p>
+    <h1>{{ inventory_page == 'boosts' ? 'Boosts de durée' : pageTitle }}</h1>
+    <p>{{ {boosts:'Accélérez une opération active de votre empire.',boxes:'Choisissez la colonie qui recevra le contenu d’une boîte.',pending:'Les récompenses en attente rejoignent votre inventaire dans leur ordre d’arrivée.'}[inventory_page] }}</p></div>
+</header>
 {% include 'ui/inventory_navigation.html.twig' %}
 {% if giftNotices.count %}
 <form method="post" action="{{ path('app_inventory_gift_notice_consult') }}" class="panel inventory-gift-notice">
@@ -18,7 +23,7 @@
 {% if inventory_page != 'boosts' %}
 {% include 'boosts/_capacity.html.twig' %}
 {% endif %}
-{% if inventory_page=='boosts' %}{% include 'boosts/_timed_boosts.html.twig' %}{% include 'boosts/_boosts.html.twig' %}
+{% if inventory_page=='boosts' %}{% include 'boosts/_boosts.html.twig' %}{% include 'boosts/_timed_boosts.html.twig' %}
 {% elseif inventory_page=='boxes' %}
 <section id="inventory-boxes" class="inventory-boxes" aria-labelledby="inventory-boxes-title"><h2 id="inventory-boxes-title" class="visually-hidden">Boîtes disponibles</h2>
 {% include 'boosts/_resource_boxes.html.twig' %}{% if resource_boxes is empty and advent_boxes is empty %}<p class="panel">Aucune boîte disponible.</p>{% endif %}</section>

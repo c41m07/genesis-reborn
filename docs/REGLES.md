@@ -1,5 +1,9 @@
 # Synthèse de conception
 
+## Partage volontaire des rapports
+
+Le joueur qui a accès à un rapport peut en créer une copie consultable par lien, depuis sa fiche. Toute personne possédant ce lien peut lire l’instantané sans compte. Le point de vue, les renseignements révélés et l’heure affichée correspondent au joueur qui l’a partagé. Le lien ouvre une lecture seule et reste valable si le joueur archive sa propre fiche. Le partage ne confère aucun droit sur l’univers, les flottes ou les autres rapports.
+
 ## Hauts faits de commandant
 
 Les résultats sont cumulés par compte dans un même univers. Chaque palier accorde définitivement un titre au compte, équipable depuis Profil → Apparence du profil dans la limite commune de deux titres. Les gains sont cosmétiques. La coupe près du Wiki ouvre la progression et les nouveautés. Consulter cette page acquitte uniquement les gains affichés.

@@ -2,45 +2,36 @@
 {# Le contenu place les arrivées dans sa colonne de suivi, sans second panneau en tête. #}
 {% block incoming_fleets %}{% endblock %}
 {% block body %}
-<div class="{{ section == 'overview' ? 'overview-page' : '' }}" data-controller="colony-live" data-colony-live-url-value="{{ path('app_colony',{id:planet.id}) }}">
+<div class="{{ section == 'overview' ? 'overview-page' : ('catalogue-layout' ~ (app.request.query.get('presentation') == 'registre' ? ' catalogue-layout--registre' : '')) }}" data-controller="colony-live" data-colony-live-url-value="{{ path('app_colony',{id:planet.id}) }}">
 {% set catalogueHeader = {
-    buildings: {title:'Pont d’ingénierie', intro:'Énergie, extraction et infrastructures de cette colonie.', art:'art/catalogue-engineering-orbital.webp'},
-    technologies: {title:'Laboratoire colonial', intro:'Développez les technologies partagées par vos colonies dans cet univers.', art:'images/catalog/buildings/lab__basic-768.webp'},
-    ships: {title:'Hangar d’assemblage', intro:'Assemblez les vaisseaux de reconnaissance, de transport et de combat.', art:'images/catalog/buildings/shipyard__basic.webp'},
-    defenses: {title:'Poste de défense planétaire', intro:'Installez les défenses adaptées aux menaces de cette colonie.', art:'images/catalog/buildings/fortress__basic.webp'},
+    buildings: {title:'Pont d’ingénierie', intro:'Énergie, extraction et infrastructures de cette colonie.', art:'art/horizon-batiments.webp'},
+    technologies: {title:'Laboratoire colonial', intro:'Développez les technologies partagées par vos colonies dans cet univers.', art:'art/horizon-recherche.webp'},
+    ships: {title:'Hangar d’assemblage', intro:'Assemblez les vaisseaux de reconnaissance, de transport et de combat.', art:'art/horizon-chantier.webp'},
+    defenses: {title:'Poste de défense planétaire', intro:'Installez les défenses adaptées aux menaces de cette colonie.', art:'art/horizon-defenses.webp'},
 }[section]|default(null) %}
-<div class="page-heading{{ catalogueHeader ? ' core-catalogue-header core-catalogue-header--' ~ section : ' overview-heading' }}">
-    {% if catalogueHeader %}
-        <img class="core-catalogue-header-art position-absolute object-fit-cover h-100" src="{{ asset(catalogueHeader.art) }}" alt="" decoding="async">
-    {% endif %}
+{% if catalogueHeader %}
+<header class="page-heading core-catalogue-header core-catalogue-header--{{ section }}">
+    <img class="core-catalogue-header-art position-absolute object-fit-cover h-100" src="{{ asset(catalogueHeader.art) }}" alt="" decoding="async">
     <div>
-        {% if catalogueHeader %}<p class="core-catalogue-kicker">{{ catalogueHeader.title }} · {{ planet.name }}</p>{% endif %}
-        <h1>{{ {overview:'Vue générale',buildings:'Bâtiments',technologies:'Recherche',ships:'Chantier spatial',defenses:'Défenses'}[section] }}{% if section != 'overview' %}<span>.</span>{% endif %}</h1>
-        {% if catalogueHeader %}
-            <p>{{ catalogueHeader.intro }}</p>
-        {% elseif section == 'overview' %}
-            <p class="overview-kicker">Poste de commandement</p>
-        {% endif %}
+        <p class="core-catalogue-kicker">{{ catalogueHeader.title }} · {{ planet.name }}</p>
+        <h1>{{ {buildings:'Bâtiments',technologies:'Recherche',ships:'Chantier spatial',defenses:'Défenses'}[section] }}<span>.</span></h1>
+        <p>{{ catalogueHeader.intro }}</p>
     </div>
-    {# Les catalogues restent accessibles dans le menu Développement, y compris dans le tiroir mobile. #}
-</div>
+</header>
+{% endif %}
 <div class="colony-layout colony-layout--integrated"><div class="colony-content">
 {% if section=='overview' %}
-<div class="core-overview-top d-grid align-items-stretch">
-<section class="colony-banner panel empire-banner" aria-labelledby="overview-colony-title">
-    <picture><source type="image/webp" srcset="{{ asset('art/colony-overview.webp') }}"><img class="colony-scene" src="{{ asset('art/colony-overview.png') }}" alt="" aria-hidden="true"></picture>
-    <div class="hero-content">
-        <div class="overview-colony-heading d-flex flex-column justify-content-between align-items-start">
-            <div>
-                <span class="badge"><i class="connection-dot" aria-hidden="true"></i> {{ chrome.vacation ? 'Colonie en vacances' : 'Colonie opérationnelle' }}</span>
-                <h2 id="overview-colony-title">{{ planet.name }}</h2>
-                <p>{{ ui.icon('galaxy') }} {{ planet.coordinates() }} · Colonie active</p>
-            </div>
-            <a class="quiet-button" href="{{ path('app_map_v2') }}">{{ ui.icon('galaxy') }} Explorer la galaxie {{ ui.icon('arrow') }}</a>
-        </div>
-    </div>
-    <div class="overview-summary position-relative d-grid align-items-center">
-        <nav class="dashboard-metrics d-grid w-100 p-0 border-0 m-0" aria-label="Résumé de votre empire">
+<section class="pont-panorama" aria-labelledby="pont-colonie">
+  <img class="pont-paysage" src="{{ asset('art/horizon-colonie.webp') }}" alt="">
+  <div class="pont-legende"><div><p>Commandement <span>/</span> Vue générale</p>
+   <h1 id="pont-colonie">{{ planet.name }}</h1>
+   <div class="pont-position">{{ ui.icon('galaxy') }} {{ planet.coordinates() }} <span>·</span> {{ chrome.vacation ? 'Colonie en vacances' : 'Colonie active' }}</div>
+  </div><a class="pont-carte" href="{{ path('app_map_v2') }}">{{ ui.icon('galaxy') }} Explorer la galaxie <span aria-hidden="true">↗</span></a></div>
+</section>
+<div class="pont-travail">
+<div class="pont-local">
+<section class="pont-empire-bloc"><h2>Votre empire</h2>    <div class="pont-empire">
+        <nav class="pont-indicateurs" aria-label="Résumé de votre empire">
             {% include 'ui/colony_summaries.html.twig' %}
             <a class="metric-card" href="{{ path('app_leaderboard') }}"><span class="metric-symbol">{{ ui.icon('universe') }}</span><span><small>Points d’empire</small><strong>{{ empire_points.total_points|quantity(0) }} pts</strong></span></a>
             <a class="metric-card" href="{{ path('app_leaderboard') }}"><span class="metric-symbol">{{ ui.icon('universe') }}</span><span><small>Classement</small><strong>{{ empire_rank ? '#'~empire_rank : '—' }}</strong><span class="metric-caption">Places : {{ evolution.value(ranking_changes is defined ? ranking_changes.rank_changes.points : null, "Places") }}</span></span><span class="metric-arrow" aria-hidden="true">→</span></a>
@@ -60,22 +51,19 @@
         </details>
     </div>
 </section>
+{% include 'ui/incoming_attacks.html.twig' %}
+{% include 'ui/flights.html.twig' %}
+</div>
+<div class="pont-suivi">
 <aside class="core-empire-watch panel" aria-labelledby="core-empire-watch-title">
     <h2 id="core-empire-watch-title">{{ ui.icon('notifications') }} À surveiller</h2>
     <p>Prochaines échéances de votre empire · {{ membership.universe.name }}</p>
     {% include 'colony/_overview_deadlines.html.twig' %}
     {% include 'colony/_overview_attention.html.twig' %}
 </aside>
-</div>
-<div class="dashboard-layout d-grid">
-<div class="dashboard-primary">
-<section class="dashboard-activity" aria-label="Activité et files de la colonie active">{% include 'ui/colony_queues.html.twig' %}</section>
-</div>
-<aside class="dashboard-secondary d-grid">
-{% include 'ui/incoming_attacks.html.twig' %}
-{% include 'ui/flights.html.twig' %}
-</aside>
-</div>
+<section class="pont-files" aria-label="Activité de la colonie">{% include 'ui/colony_queues.html.twig' %}</section>
+{% if firstStepsPreview %}<section class="pont-premiers"><div><p>Premiers pas · {{ planet.name }}</p><h2>{{ firstStepsPreview.guide.title }}</h2><p>{{ firstStepsPreview.guide.action }}</p></div><a href="{{ path('app_first_steps') }}">Voir l’étape →</a></section>{% endif %}
+</div></div>
 {% include 'colony/_journal.html.twig' %}
 {% else %}
 <div class="colony-catalog-workspace catalog-workspace" data-controller="catalog-sticky">

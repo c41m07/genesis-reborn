@@ -1,0 +1,10 @@
+{% extends 'base.html.twig' %}
+{% block title %}Candidatures · Ma guilde · Genesis Reborn{% endblock %}
+{% block body %}
+<section class="page-refinement social-board guild-workspace" data-page-sections="disabled">
+<header class="page-heading"><div><p>{{ chrome.guild.name }}</p><h1>Candidatures</h1></div></header>
+{% include 'ui/guild_navigation.html.twig' with {compactNavigation:true} %}
+{% if recruitmentInbox.applications %}{% include 'player/_guild_recruitment_inbox.html.twig' %}
+{% else %}<section class="panel"><h2>Aucune candidature en attente</h2></section>{% endif %}
+</section>
+{% endblock %}

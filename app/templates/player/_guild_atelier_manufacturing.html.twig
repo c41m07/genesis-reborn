@@ -2,7 +2,7 @@
 {% set scope = 'guild_hall_atelier_manufacturing_' ~ guild.id ~ '_' ~ hall.id %}
 {% set ranks = {basic: 'Basique', intermediate: 'Intermédiaire', superior: 'Supérieur'} %}
 {% set resources = {metal: 'Métal', nano: 'Nano', antimatter: 'Antimatière', hydrogen: 'Hydrogène'} %}
-<section class="panel" aria-labelledby="hall-atelier-manufacturing">
+<section id="hall-atelier-manufacturing-panel" class="panel hall-manufacturing" aria-labelledby="hall-atelier-manufacturing">
     <h2 id="hall-atelier-manufacturing">Fabriquer des vaisseaux à l’Atelier</h2>
     <p>Le Hall paie les matériaux. Vous choisissez laquelle de vos colonies fournit l’électricité. Le lot rejoint le stock de la guilde, pas le chantier de votre colonie.</p>
     {% if manufacturing.active is not null %}
@@ -41,29 +41,37 @@
         {% else %}
             <p>La colonie du devis ne vous appartient plus.</p>
         {% endif %}
-        <a href="{{ path('app_guild_hall') }}#hall-atelier-manufacturing">Revenir au formulaire</a>
+        <a href="{{ path('app_guild_hall_service',{service:'atelier'}) }}#hall-atelier-manufacturing">Revenir au formulaire</a>
     {% elseif manufacturing.colonies is empty or manufacturing.choices is empty or manufacturing.maximum < 1 %}
         <p>Aucun lot ne peut être créé pour l’instant.</p>
     {% else %}
-        <form method="post" action="{{ endpoint }}">
+        <form class="hall-yard" method="post" action="{{ endpoint }}">
             <input type="hidden" name="hall_id" value="{{ hall.id }}">
             <input type="hidden" name="_token" value="{{ csrf_token(scope) }}">
+            <div class="hall-yard-grid">
+                {% for slug, tiers in manufacturing.families %}
+                    {% set firstTier = tiers|keys|first %}
+                    <article class="hall-yard-card">
+                        <img src="{{ asset('images/catalog/ships/' ~ slug ~ '__' ~ firstTier ~ '.webp') }}" alt="" width="300" height="140" loading="lazy">
+                        <div><h3 data-hull-name>{{ tiers[firstTier] }}</h3>
+                        <fieldset><legend class="visually-hidden">Rang de {{ tiers[firstTier] }}</legend>
+                            {% for tier, name in tiers %}
+                                <label><input type="radio" name="hull" value="{{ slug }}:{{ tier }}" required data-hull-name="{{ name }}" data-image="{{ asset('images/catalog/ships/' ~ slug ~ '__' ~ tier ~ '.webp') }}" aria-label="{{ name }} · {{ ranks[tier] }}"><span>{{ ranks[tier] }}</span></label>
+                            {% endfor %}
+                        </fieldset><a class="hall-lot-link" href="#hall-yard-order">Préparer ce lot →</a></div>
+                    </article>
+                {% endfor %}
+            </div>
+            <aside class="panel hall-yard-order" id="hall-yard-order" tabindex="-1"><h3>Ordre de fabrication</h3><p data-hull-selection aria-live="polite">Choisissez un vaisseau et son rang.</p>
             <label for="atelier-mfg-colony">Votre colonie qui fournit l’électricité</label>
             <select id="atelier-mfg-colony" name="colony" required>
                 <option value="">Choisir une colonie</option>
                 {% for colony in manufacturing.colonies %}<option value="{{ colony.id }}">{{ colony.name }}</option>{% endfor %}
             </select>
-            <label for="atelier-mfg-hull">Vaisseau et rang</label>
-            <select id="atelier-mfg-hull" name="hull" required>
-                <option value="">Choisir un vaisseau</option>
-                {% for key, label in manufacturing.choices %}
-                    {% set rank = (key|split(':'))[1] %}
-                    <option value="{{ key }}">{{ label }} · {{ ranks[rank] }}</option>
-                {% endfor %}
-            </select>
             <label for="atelier-mfg-quantity">Quantité</label>
             <input id="atelier-mfg-quantity" type="number" inputmode="numeric" name="quantity" min="1" max="{{ manufacturing.maximum }}" step="1" value="1" required>
             <button type="submit" class="primary">Calculer le coût et la durée</button>
+            </aside>
         </form>
     {% endif %}
 </section>

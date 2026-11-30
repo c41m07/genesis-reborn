@@ -1,0 +1,132 @@
+body[data-game-interface] {
+    --pont-fond: var(--bg);
+    --pont-surface: linear-gradient(120deg, #152638, #0e1a29);
+    --pont-bord: var(--line);
+    --pont-texte: var(--text);
+    --pont-doux: var(--muted);
+    --pont-lien: var(--accent);
+    --pont-ambre: var(--gold);
+}
+body[data-game-interface][data-theme="light"] {
+    --pont-surface: linear-gradient(120deg, #fff, #f7f8f8);
+}
+body[data-game-interface].authenticated{display:block!important;background:var(--pont-fond)!important;color:var(--pont-texte)}
+body[data-game-interface] .app-frame>main.shell{max-width:1440px!important;margin-inline:auto!important;width:100%!important;padding:clamp(14px,2vw,32px) clamp(14px,3vw,48px) 70px!important}
+.pont-carte,.pont-premiers a{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--pont-bord);border-radius:5px;background:var(--pont-surface);color:var(--pont-texte);font-weight:650;padding:9px 12px;text-decoration:none;white-space:nowrap}.pont-carte .icon{width:16px;height:16px}
+body[data-game-interface] .resource-event-stack{position:sticky;width:100%;margin:0!important}
+.pont-panorama{isolation:isolate;position:relative;overflow:hidden;border:1px solid var(--pont-bord);border-radius:12px;min-height:clamp(220px,19vw,310px);display:flex;align-items:flex-end;background:#11232e;color:#f7fbff}
+.pont-paysage{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 49%;z-index:-2}.pont-panorama:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#08171de8,transparent 74%),linear-gradient(0deg,#06141cd4,transparent 60%);z-index:-1}
+.pont-legende{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;width:100%;padding:clamp(20px,3vw,48px)}.pont-legende p,.pont-premiers>div>p:first-child{font:650 12px/1.3 system-ui;letter-spacing:.09em;text-transform:uppercase;margin:0 0 .6rem}.pont-legende p span,.pont-position span{opacity:.65;margin:0 .25em}
+body[data-game-interface] .pont-panorama h1{font:600 clamp(44px,5.5vw,82px)/.98 system-ui;letter-spacing:-.075em;margin:0 0 .8rem;color:white}.pont-position{display:flex;align-items:center;gap:5px;color:#e0edec;font-size:14px}.pont-position svg{width:16px;height:16px}.pont-carte{background:var(--pont-surface);color:var(--pont-texte);border-color:var(--pont-bord)}
+.pont-travail{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(14px,2vw,30px);margin:clamp(16px,2vw,30px) 0}.pont-local,.pont-suivi{min-width:0;display:grid;align-content:start;gap:14px}
+.pont-files,.pont-premiers,.pont-empire-bloc,.overview-page .core-empire-watch{background:var(--pont-surface)!important;border:1px solid var(--pont-bord)!important;border-radius:9px!important;padding:clamp(13px,1.4vw,23px)!important;color:var(--pont-texte)}
+.pont-files .scene-operations{display:grid!important;gap:9px;margin:0!important;padding:0!important;border:0!important;background:none!important}.pont-files h2,.pont-premiers h2,.pont-suivi h2{font:640 clamp(18px,1.55vw,25px)/1.15 system-ui!important;letter-spacing:-.045em;margin:0;color:var(--pont-texte)!important}.pont-files .section-heading{display:flex;align-items:baseline;justify-content:space-between}.pont-files .scene-live{font-size:10px}
+.pont-files .colony-queue-fold,.pont-files [data-queue-type=research]{border:1px solid var(--pont-bord)!important;border-left:3px solid var(--pont-lien)!important;background:var(--pont-fond)!important;border-radius:4px!important;padding:0!important}
+.pont-files [data-queue-type=research]{padding:11px 14px!important;border-left-color:var(--pont-ambre)!important}.pont-files .colony-queue-fold>summary{display:flex;gap:13px;align-items:center;padding:13px;list-style:none}.pont-files .colony-queue-fold>summary::-webkit-details-marker{display:none}.pont-queue-icone{display:grid;place-items:center;background:var(--pont-surface);height:36px;width:36px;flex:none;color:var(--pont-lien);border-radius:4px}.pont-queue-icone svg{width:20px;height:20px}.pont-queue-nom{flex:1;display:grid;gap:3px}.pont-queue-nom b{font-size:16px;color:var(--pont-texte)}.pont-files .pont-queue-nom small{float:none!important;font:400 13px/1.3 system-ui;color:var(--pont-doux)}.pont-plus:after{content:"+";font-size:22px;color:var(--pont-lien)}[open]>.pont-plus:after,.colony-queue-fold[open]>summary .pont-plus:after{content:"−"}.pont-files time{color:var(--pont-ambre);font-variant-numeric:tabular-nums}.pont-files .colony-queue-fold-body{padding:0 14px 12px}
+.pont-premiers{display:flex;align-items:center;justify-content:space-between;gap:16px}.pont-premiers p{margin:.5rem 0 0;color:var(--pont-doux)}.pont-premiers a{color:var(--pont-lien)}.pont-empire-bloc h2{margin-bottom:14px}.pont-indicateurs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pont-indicateurs .metric-card{min-width:0;display:flex;align-items:center;gap:.45rem;padding:9px!important}.pont-indicateurs small,.pont-indicateurs strong,.pont-indicateurs .metric-caption{display:block}.pont-indicateurs strong{color:var(--pont-texte)}.pont-indicateurs .metric-caption{font-size:11px}
+[data-game-interface] .development-navigation{display:flex!important;align-items:center;gap:7px;flex-wrap:wrap;margin:12px 0 18px}
+body[data-game-interface] .core-catalogue-header,body[data-game-interface] .pont-service{min-height:190px!important;padding:clamp(22px,3vw,45px)!important;margin:0!important;border-radius:10px;display:flex;align-items:flex-end;position:relative;isolation:isolate;overflow:hidden;background-color:#101f29;color:#f4faf8}
+body[data-game-interface] .core-catalogue-header h1,body[data-game-interface] .pont-service h1{font:620 clamp(34px,4.3vw,65px)/1.03 system-ui!important;letter-spacing:-.065em;color:white!important}.pont-service>div{position:relative;z-index:1}.pont-service p{color:#d5e6e9!important}.pont-vol{background:linear-gradient(90deg,#071924 14%,#0a1c27b0 56%,#0b1e263a),url('/art/genesis-reborn-planet.webp') center 45%/cover!important}.pont-station{background:linear-gradient(90deg,#0d2532 20%,#0b253bcf 67%,#0b253b91),url('/art/genesis-reborn-planet.webp') center 30%/cover!important}.pont-vaisseau{position:absolute;right:5%;height:105%;top:0;max-width:44%;object-fit:contain}body[data-game-interface] .admin-home-grid .panel{border-top:3px solid var(--pont-lien)}
+body[data-game-interface] :is(.pont-travail,.pont-panorama,.sidebar-raccourcis) :focus-visible{outline:3px solid var(--pont-ambre);outline-offset:2px}
+@media(max-width:1020px){.pont-travail{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+@media(max-width:650px){.pont-travail{grid-template-columns:minmax(0,1fr)}.pont-local,.pont-suivi{gap:10px}.pont-panorama{display:block;min-height:0}.pont-panorama:before{display:none}.pont-paysage{position:static;display:block;height:105px;object-position:center 47%}.pont-legende{padding:12px 14px;align-items:center;background:#101b2b;gap:6px}.pont-legende p{font-size:10px;margin:0 0 5px}.pont-legende .pont-position{font-size:11px}body[data-game-interface] .pont-panorama h1{font-size:33px;margin:0 0 4px}.pont-carte{font-size:12px;padding:7px}.pont-carte .icon{display:none}.pont-files .section-heading{gap:.4rem}.pont-files .scene-live{font-size:8px}.pont-premiers{display:block}.pont-premiers a{margin-top:.7rem}.pont-travail{margin:12px 0}.pont-vaisseau{opacity:.68;height:85%;top:12%}.pont-station>div{max-width:72%}.pont-files .colony-queue-fold>summary{padding:10px}.pont-vol,.pont-station{min-height:145px!important}}
+/* Le résumé automatique reste dans la page. Une ouverture volontaire affiche
+   le guide à côté du chevron, y compris après défilement. */
+body[data-game-interface] .first-steps-popup-enhanced {
+    --guide-right: max(env(safe-area-inset-right), clamp(8px, 2.25vw, 44px));
+    --guide-bottom: max(calc(76px + env(safe-area-inset-bottom)), calc(15dvh - 22px));
+    --guide-top: calc(var(--topbar-height,68px) + var(--resource-stack-height, 88px) + 8px);
+    position: static !important;
+    width: auto !important;
+    min-height: 0;
+    margin: 0 !important;
+    pointer-events: none;
+}
+body[data-game-interface] .first-steps-popup-enhanced > summary {
+    position: fixed;
+    inset: auto var(--guide-right) var(--guide-bottom) auto;
+    z-index: 24;
+    margin: 0;
+    border-radius: 5px;
+}
+body[data-game-interface] .first-steps-popup--preview > .first-steps-popup-mount {
+    width: min(100%, 850px);
+    margin: 1rem auto;
+    pointer-events: none;
+}
+body[data-game-interface] .first-steps-popup-enhanced[open]:not(.first-steps-popup--preview) > .first-steps-popup-mount {
+    position: fixed;
+    right: calc(var(--guide-right) + 50px);
+    bottom: var(--guide-bottom);
+    width: min(435px, calc(100% - var(--guide-right) - 60px));
+    max-height: max(88px, calc(100dvh - var(--guide-top) - var(--guide-bottom)));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    z-index: 24;
+    margin: 0;
+}
+body[data-game-interface] .entry-home .entry-hero{border-radius:12px;min-height:clamp(410px,43vw,640px);background:#091c24}
+body[data-game-interface] .entry-home .entry-home-copy{background:linear-gradient(90deg,#071823e6,transparent);padding:clamp(22px,4vw,64px)}
+body[data-game-interface] .entry-home #home-title{font:600 clamp(48px,6.3vw,102px)/.95 system-ui;letter-spacing:-.075em;color:white}
+body[data-game-interface] .entry-access-panel{border-top:4px solid var(--pont-lien);border-radius:8px}
+body[data-game-interface] .building-card{border-radius:8px!important;border-color:var(--pont-bord)!important;background:var(--pont-surface)!important}
+body[data-game-interface] .fleet-wizard-panel{border-left:3px solid var(--pont-lien)!important;border-radius:4px!important}
+@media(min-width:1080px){body[data-game-interface] .entry-access-layout{grid-template-columns:minmax(0,1.1fr) minmax(350px,.85fr)!important}body[data-game-interface] .entry-access-panel{grid-column:2;grid-row:1}body[data-game-interface] .entry-access-layout>aside{grid-column:1;grid-row:1}}
+#main .registre-hero{isolation:isolate;position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:end;gap:1rem;min-height:clamp(165px,17vw,260px);padding:clamp(20px,3vw,44px);margin:0 0 16px;background:#13252f;color:white;border:1px solid #38545e;border-radius:10px}
+.registre-hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#091720ed 2%,#0a1c29af 47%,#0a19232b 87%),linear-gradient(0deg,#07161db3,transparent 60%)}
+.registre-panorama{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:60% 52%}
+#main .registre-hero h1{font:650 clamp(38px,4.5vw,68px)/1 system-ui;letter-spacing:-.055em;margin:.35rem 0 .65rem;color:#fff}
+#main .registre-titres p{color:#eff9ff;margin:0}.registre-titres>p:first-child{font-size:.78rem;letter-spacing:.07em;text-transform:uppercase}.registre-titres span{margin-inline:.3em}
+#main .registre-hero>.quiet-button{border:1px solid var(--pont-bord);background:var(--pont-surface);color:var(--pont-texte)}
+#main .registre-liste{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#main .registre-liste>.planet-index-card{display:grid;grid-template-columns:minmax(180px,1.1fr) minmax(150px,1fr) minmax(250px,1fr);align-items:center;gap:9px 22px;padding:15px 20px;background:var(--pont-surface);border:1px solid var(--pont-bord);border-radius:8px}
+#main .registre-liste>.is-current{border-inline-start:3px solid var(--pont-lien)}
+.registre-identite{display:flex;align-items:center;gap:14px;min-width:0}.registre-vignette{width:68px;height:64px;object-fit:cover;border-radius:6px}
+#main .registre-identite h2,#main .registre-identite p{margin:0}.registre-identite p,.registre-secteur span,.registre-secteur small{color:var(--pont-doux);font-size:.82rem}
+#main .registre-identite h2 button{color:var(--pont-texte);font-size:1.25rem;font-weight:700}
+.registre-active{display:block;color:var(--pont-lien);font-size:.75rem}.registre-secteur,.registre-actions{display:grid;align-content:center;justify-items:start;gap:4px;min-width:0}.registre-secteur strong{color:var(--pont-texte)}
+#main .registre-actions .full{width:auto}#main .registre-actions .planet-index-shortcuts{margin:0;padding:0;border:0;display:flex;gap:6px;justify-content:flex-start;flex-wrap:wrap}
+#main .registre-actions .planet-index-shortcuts a{width:auto;padding:4px 6px;font-size:.83rem}
+.registre-options{grid-column:1/-1;border-top:1px solid var(--pont-bord);padding-top:6px}.registre-options>summary{cursor:pointer;color:var(--pont-lien);font-weight:600;font-size:.8rem;list-style-position:inside;width:fit-content}
+.registre-secondaire{display:grid;gap:8px;padding:10px 0}.registre-secondaire>p{margin:0}.registre-options .planet-abandon-link{justify-self:start}
+@media(max-width:800px){#main .registre-liste>.planet-index-card{grid-template-columns:1fr 1fr;gap:10px}.registre-actions{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap}}
+@media(max-width:520px){#main .registre-hero{display:grid;min-height:180px;justify-content:start;align-content:end;padding:16px;gap:9px}.registre-hero .quiet-button{justify-self:start}.registre-vignette{width:36px;height:42px}.registre-identite{gap:7px}#main .registre-liste>.planet-index-card{padding:11px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+
+body[data-game-interface] :is(.dashboard-journal,.donation-consequence,.observatory-resources article) {
+    background:var(--pont-surface);
+    border-color:var(--pont-bord);
+    color:var(--pont-texte);
+}
+@media(min-width:1700px) {
+    .overview-page .pont-travail {
+        grid-template-columns:minmax(824px,1.55fr) minmax(0,1fr);
+    }
+}
+
+/* Le ruban et ses commandes de flotte suivent les ressources dès l’entrée
+   dans un catalogue. Les enveloppes conservent les contrôleurs du jeu. */
+body[data-game-interface] #main:has(.catalogue-layout) {
+    padding-block-start: 0 !important;
+}
+.catalogue-layout {
+    display: flex;
+    flex-direction: column;
+    reading-flow: flex-visual;
+}
+#main .catalogue-layout :is(.colony-layout, .colony-content, .catalog-workspace) {
+    display: contents;
+}
+#main .catalogue-layout .catalog-operations-rail {
+    order: -1;
+    position: sticky;
+    top: calc(var(--topbar-height,68px) + var(--resource-stack-height));
+    align-self: stretch;
+    padding-block: 0;
+    margin: 0 0 12px;
+}
+body[data-game-interface] #main #colony-catalog-queues {
+    display: grid;
+}
+
+body.authenticated .app-frame > .topbar {position:sticky;top:0}
+body.authenticated .app-frame > .resource-event-stack {position:sticky;top:var(--topbar-height, 68px)}

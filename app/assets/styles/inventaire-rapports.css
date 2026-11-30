@@ -1,0 +1,37 @@
+#main :is(.player-inventory-board,.player-report-board,.player-report-detail) .panel:not(.registre-hero) { background:var(--pont-surface); border:1px solid var(--line); border-radius:8px; }
+#main .player-report-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+.review-report-filters { padding-block:8px; border-block:1px solid var(--line); }
+:is(.review-report-filters,.review-report-preview,.player-report-help)>summary { cursor:pointer; color:var(--accent); min-height:44px; align-content:center; }
+.review-report-preview[open] { width:100%; }
+.review-report-preview>div { display:grid; gap:4px; margin-bottom:8px; }
+.review-report-preview p { margin:0; }
+.player-inventory-board .inventory-board-stock,.player-inventory-board .inventory-boost-use { min-width:0; }
+.player-inventory-board .inventory-boost-stock .badge { justify-self:start; font-size:1.1rem; }
+.player-inventory-board .inventory-preview-times dd { color:var(--gold); }
+.player-report-detail .report-heading { border-inline-start:3px solid var(--accent); background:var(--pont-surface); padding:clamp(14px,2vw,30px); border-radius:6px; }
+.battle-sheet { display:grid; gap:12px; min-width:0; }
+.battle-sheet-heading { padding-block:clamp(8px,1.4vw,20px); }
+.battle-sheet-heading h1 { margin:5px 0; font-size:clamp(1.9rem,4vw,3.6rem); line-height:1.08; overflow-wrap:anywhere; }
+.battle-sheet-heading p { margin:0 0 6px; }
+.battle-sheet-heading a,.battle-sheet-section a { display:inline-flex; align-items:center; min-height:44px; margin-inline-end:1rem; }
+.battle-sheet-section { min-width:0; padding:clamp(14px,1.5vw,24px); }
+.battle-sheet-section h2 { font-size:clamp(1.05rem,1.6vw,1.45rem); margin:0 0 7px; }
+.battle-sheet-section > p { margin:4px 0; }
+.battle-sheet-section summary { cursor:pointer; padding-block:9px; min-height:44px; align-content:center; color:var(--accent); }
+.battle-sheet-totals { width:100%; max-width:52rem; font-variant-numeric:tabular-nums; }
+.battle-sheet-totals :is(th,td) { padding:5px; text-align:right; border-bottom:1px solid var(--line); }
+.battle-sheet-totals :first-child { text-align:left; }
+.battle-sheet-section [role=region] { overflow-x:auto; }
+.battle-sheet-back { justify-self:start; }
+.battle-preview { min-width:0; align-self:start; display:grid; gap:10px; }
+.battle-preview :is(h2,p) { margin:0; }
+.battle-preview a { justify-self:start; align-content:center; min-height:44px; }
+.battle-preview,.battle-sheet [id] { scroll-margin-top:calc(var(--topbar-height,68px) + var(--resource-stack-height,86px) + 12px); }
+.player-report-board .report-row[aria-current=true] { box-shadow:inset 3px 0 var(--accent); background:var(--pont-surface); }
+@media(min-width:1101px) {
+    #main .player-report-layout:has(.battle-preview) { grid-template-columns:minmax(0,2fr) minmax(240px,1fr); }
+    .player-report-layout:has(.battle-preview) .player-report-help { grid-column:1 / -1; }
+}
+@media(max-width:1100px) {
+    .player-report-layout:has(.battle-preview) > :not(.battle-preview) { display:none; }
+}

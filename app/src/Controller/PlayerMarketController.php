@@ -25,8 +25,12 @@ final class PlayerMarketController extends AbstractController
         if (!isset(MarketPricing::WEIGHTS[$resource])) {
             throw $this->createNotFoundException();
         }
+        $saleResource = $request->query->getString('sale', $resource);
+        if (!isset(MarketPricing::WEIGHTS[$saleResource])) {
+            throw $this->createNotFoundException();
+        }
         $session = $request->getSession();
-        $draftKey = 'player_market_listing_'.$member->id.'_'.$resource;
+        $draftKey = 'player_market_listing_'.$member->id.'_'.$saleResource;
         if ($request->isMethod('POST')) {
             $fields = $request->request;
             $key = $fields->getString('key');
@@ -48,7 +52,7 @@ final class PlayerMarketController extends AbstractController
                     if (!$draft || !hash_equals($draft['key'], $key)) {
                         throw new \DomainException('Vérifiez les conditions de mise en vente.');
                     }
-                    $players->order($member, $key, 'list', $resource, $draft['quantity'], $draft['price'], 0, $draft);
+                    $players->order($member, $key, 'list', $saleResource, $draft['quantity'], $draft['price'], 0, $draft);
                     $session->remove($draftKey);
                     $this->addFlash('success', 'Offre publiée. La taxe de mise en vente a été prélevée.');
                 } else {
@@ -58,7 +62,7 @@ final class PlayerMarketController extends AbstractController
             } catch (\DomainException $error) {
                 $this->addFlash('error', $error->getMessage());
             }
-            return $this->redirectToRoute('app_player_market', ['resource' => $resource], Response::HTTP_SEE_OTHER);
+            return $this->redirectToRoute('app_player_market', ['resource' => $resource, 'sale' => $saleResource], Response::HTTP_SEE_OTHER);
         }
 
         $page = min(100000000, max(1, $request->query->getInt('page', 1)));
@@ -72,7 +76,7 @@ final class PlayerMarketController extends AbstractController
         return $this->render('market/players.html.twig', [
             'banner' => $presentation->banner($member->universe, 'exchange'),
             'member' => $member, 'market' => $market, 'account' => $players->account($member),
-            'labels' => MarketPresentation::LABELS, 'resource' => $resource, 'page' => $page,
+            'labels' => MarketPresentation::LABELS, 'resource' => $resource, 'saleResource' => $saleResource, 'page' => $page,
             'offers' => $visibleOffers, 'offerKeys' => $offerKeys, 'more' => count($offers) > 20,
             'draft' => $session->get($draftKey), 'rows' => $market?->enabled ? $presentation->rows($market) : [], 'key' => bin2hex(random_bytes(16)),
             'planets'=>$member->orderedColonies($planets),'policy'=>$policy,'fee' => $policy['fee'], 'maxLot' => MarketPricing::MAX_LOT,

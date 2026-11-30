@@ -27,7 +27,8 @@ final readonly class GuildHallConvoyView
                 break;
             }
         }
-        $catalogue = $this->catalog->forUniverse($member->universe)['catalog']['ships'];
+        $config = $this->catalog->forUniverse($member->universe);
+        $catalogue = $config['catalog']['ships'];
         $available = [];
         if ($origin !== null) {
             $idle = $this->repository->one(Fleet::class, ['homePlanet' => $origin, 'playerUniverse' => $member, 'status' => 'idle']);
@@ -43,9 +44,13 @@ final readonly class GuildHallConvoyView
             }
         }
 
+        $selection = [];
         $rows = [];
         foreach ($catalogue as $slug => $ship) {
             if (isset($available[$slug])) {
+                foreach ($available[$slug] as $tier => $quantity) {
+                    $selection[] = ['slug' => $slug, 'tier' => $tier, 'quantity' => $quantity];
+                }
                 $rows[] = ['slug' => $slug, 'name' => $ship['label'] ?? $slug, 'ranks' => $available[$slug]];
             }
         }
@@ -54,6 +59,9 @@ final readonly class GuildHallConvoyView
             'colonies' => $colonies,
             'origin' => $origin,
             'ships' => $rows,
+            'selection' => $selection,
+            'catalogue' => $catalogue,
+            'fleet_limit' => (int) $config['limits']['max_fleet_size'],
             'materials' => ['hydrogen' => 'Hydrogène', 'metal' => 'Métal', 'nano' => 'Nano', 'antimatter' => 'Antimatière'],
         ];
     }

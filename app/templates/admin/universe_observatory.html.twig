@@ -74,10 +74,18 @@
         </section>
       {% elseif tab == 'economy' %}
         <section class="panel">
-          <h2>Économie · ressources actuelles</h2>
+          <h2 id="observatory-resources">Économie · ressources actuelles</h2>
           <p>{{ resources.observed }} colonies observées sur cette page, sur {{ resources.total }} colonies possédées dans l’univers. Relevé courant, indépendant du filtre de période. Ce n’est pas un échantillon aléatoire.</p>
           {% if resources.observed > 0 %}
-            <div class="observatory-table"><table>
+            <div class="observatory-resources">
+              {% for resource in resources.rows %}
+                <article><h3>{{ resource.label }}</h3><dl>
+                  <dt>Stock médian</dt><dd>{{ resource.stockPercent is not null ? resource.stockPercent|number_format(1, ',', ' ') ~ ' %' : 'Non disponible' }}</dd>
+                  <dt>Production nette cumulée</dt><dd>{{ resource.rateObserved ? resource.netRate|number_format(1, ',', ' ') ~ ' / h' : 'Non disponible' }}</dd>
+                  <dt>Colonies sans stock</dt><dd>{{ resource.empty }} / {{ resources.observed }}</dd>
+                </dl></article>
+              {% endfor %}
+            </div><div class="observatory-table visite-table-ressources"><table>
               <thead><tr><th scope="col">Ressource</th><th scope="col">Stock médian</th><th scope="col">Production nette cumulée (unités/h)</th><th scope="col">Colonies sans stock</th></tr></thead>
               <tbody>
                 {% for slug, resource in resources.rows %}<tr>

@@ -1,0 +1,91 @@
+#main .hall-service-hero {
+    position:relative; isolation:isolate; overflow:hidden; padding:clamp(20px,3vw,46px); min-height:190px;
+    border:1px solid var(--line); border-radius:10px; background:#101f29; color:white;
+    display:flex; align-items:end;
+}
+#main .hall-service-hero > img, #main .hall-service-hero::before {
+    position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 46%; z-index:-2;
+}
+#main .hall-service-hero::before {content:""; z-index:-1; background:linear-gradient(95deg,#091420f5 4%,#0d1d2ce8 32%,#0c1b2b88 63%,#14243419)}
+#main .hall-service-hero h1 {color:#fff; overflow-wrap:break-word}
+#main .hall-service-hero p {color:#dfebf7; margin:.4rem 0 0}
+#main .hall-service-hero .eyebrow {color:#97e2ff}
+.hall-task-links,.hall-origin {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#main .hall-origin {padding-block:10px 16px;border-bottom:1px solid var(--line);margin-bottom:16px}
+#main .hall-origin select {width:auto;max-width:100%}
+#main .hall-mission, #main .hall-yard, #main .hall-plan-workspace {
+    display:grid;grid-template-columns:minmax(0,2fr) minmax(240px,1fr);gap:16px;align-items:start;
+}
+.hall-plan-workspace > :first-child {grid-column:2;grid-row:1 / span 2}
+.hall-plan-workspace > :not(:first-child) {grid-column:1}
+.hall-mission .core-fleet-steps,.hall-mission .core-fleet-recap,.hall-yard-grid,.hall-yard-card {min-width:0}
+.hall-mission-steps {display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:0 0 15px}
+#main .hall-mission-steps li {margin:0;padding:6px 10px;border:1px solid var(--line);border-radius:5px}
+.hall-mission-steps [aria-current] {color:var(--accent);font-weight:700}
+#main .hall-mission [hidden] {display:none!important}
+.hall-mission .quantity-status:empty,.hall-recap-ships:empty {display:none}
+#main .hall-mission .fleet-composition-table {min-width:0;table-layout:fixed}
+#main .hall-mission .fleet-composition-table th:first-child {width:38%}
+#main .hall-mission .fleet-composition-control {display:flex;flex-wrap:wrap;height:auto}
+#main .hall-mission .fleet-composition-control > :is(input,button) {min-width:0;max-width:100%;flex:1 1 50px}
+.hall-mission .hall-resource-fields input {width:100%}
+.hall-mission h3,.hall-manufacturing h2,#hall-convoy-title {scroll-margin-top:calc(var(--topbar-height,68px) + var(--resource-stack-height,86px) + 12px)}
+#main .hall-quote,.hall-yard-order {border-inline-start:3px solid var(--accent);padding:16px;background:var(--panel)}
+.hall-yard-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+.hall-yard-card {border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--panel)}
+.hall-yard-card:has(input:checked) {border-color:var(--accent)}
+.hall-yard-card > img {width:100%;height:auto;aspect-ratio:2.35;display:block;object-fit:cover;border-bottom:2px solid var(--accent)}
+.hall-yard-card > div {padding:10px}
+#main .hall-yard-card h3 {margin:0 0 8px;font-size:1.05rem}
+#main .hall-yard-card fieldset {display:grid;grid-template-columns:minmax(max-content,1fr) minmax(max-content,1.4fr) minmax(max-content,1fr);gap:0;border:0;padding:0;margin:0;min-width:0}
+#main .hall-yard-card label {position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;min-height:40px;margin:0;border:1px solid var(--line);padding:2px 5px;font-size:.9rem;white-space:nowrap}
+#main .hall-yard-card label:has(:checked) {border-color:var(--accent);color:var(--accent);box-shadow:inset 0 -3px var(--accent)}
+#main .hall-yard-card label:focus-within {outline:2px solid var(--accent);outline-offset:-2px}
+#main .hall-yard-card input {position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+#main .hall-yard-order {position:sticky;top:calc(var(--topbar-height,68px) + var(--resource-stack-height,86px) + 8px);display:grid;gap:8px}
+#main .hall-yard-order :is(input,select) {width:100%;min-width:0}
+@media(max-width:1100px){
+ #main .hall-mission,#main .hall-plan-workspace {grid-template-columns:minmax(0,1fr)}
+ .hall-plan-workspace > :nth-child(n) {grid-column:auto;grid-row:auto}
+ #main .hall-yard {grid-template-columns:minmax(0,1fr)}
+ #main .hall-yard-order {position:static}
+}
+@media(max-width:560px){
+ #main .hall-service-hero {min-height:150px}
+ #main .hall-convoy {padding:10px}
+ #main .hall-mission .fleet-composition-name {display:grid;justify-items:start}
+ #main .hall-mission .fleet-composition-table th:first-child {width:32%}
+ #main .hall-mission .fleet-composition-table :is(td,th) {padding:4px 2px;overflow-wrap:anywhere}
+ #main .hall-mission .fleet-composition-control > :is(input,button) {width:100%;flex-basis:100%;padding-inline:2px}
+}
+.hall-lot-link {display:none}
+@media(max-width:1100px){
+ .hall-yard-card:has(input:checked) .hall-lot-link {display:inline-flex;align-items:center;min-height:44px}
+ #hall-yard-order {scroll-margin-top:calc(var(--topbar-height,68px) + var(--resource-stack-height,86px) + 10px)}
+}
+#main .hall-task-links a:not(.primary), #main .hall-origin .secondary {
+    display:inline-flex;align-items:center;min-height:42px;padding:6px 12px;border:1px solid var(--line);
+    border-radius:5px;background:var(--panel);color:var(--text)
+}
+#main .hall-service-page h2[id] {scroll-margin-top:calc(var(--topbar-height,68px) + var(--resource-stack-height,86px) + 12px)}
+#main .hall-mission .fleet-composition-control > :is(input,button) {height:auto;min-height:44px}
+#main .hall-mission .hall-recap-ships {color:var(--text);padding-inline-start:18px}
+@media(max-width:560px){
+ #main .hall-mission .fleet-composition-name {grid-template-columns:minmax(0,1fr);white-space:normal;overflow-wrap:anywhere}
+ #main .hall-mission .fleet-composition-control > button {font-size:.85rem}
+}
+
+#main .hall-atelier-page > * {min-width:0}
+@media(min-width:720px) {
+    #main .hall-atelier-page {grid-template-columns:repeat(auto-fit,minmax(min(100%,max(335px,calc(50% - 7px))),1fr))}
+    #main .hall-atelier-page > * {grid-column:1 / -1}
+    #main .hall-atelier-page > #hall-atelier-donation-panel:has(+ #hall-atelier-delivery-panel),
+    #main .hall-atelier-page > #hall-atelier-donation-panel + #hall-atelier-delivery-panel {grid-column:auto;align-self:start}
+}
+#main #hall-atelier-donation-panel .hall-mission {grid-template-columns:minmax(0,1fr)}
+#main #hall-atelier-delivery-panel :is(select,input) {min-width:0;max-width:100%}
+#main #hall-atelier-delivery-panel fieldset {min-width:0}
+#main #hall-atelier-delivery-panel table {width:100%;table-layout:fixed}
+#main #hall-atelier-delivery-panel :is(th,td) {white-space:normal;overflow-wrap:anywhere}
+
+#main #hall-atelier-donation-panel .fleet-composition-name {white-space:normal;overflow-wrap:anywhere}

@@ -1,0 +1,7 @@
+{% if not shared_report|default(false) %}
+<footer class="rr-footer">
+{% if footnote|default(null) %}<small>{{ footnote }}</small>{% endif %}
+<a href="{{ path('app_feedback', {context_url:app.request.uri}) }}">Signaler ce rapport</a>
+{% if report_notice_kind|default(null) %}{% include 'ui/report_notice_form.html.twig' %}{% endif %}
+</footer>
+{% endif %}

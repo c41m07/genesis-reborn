@@ -41,6 +41,33 @@ final class ReportArchiveTest extends WebTestCase
         $this->client->loginUser($this->player);
     }
 
+    public function testSharePublishesOnlyTheAuthorizedViewAndCanBeReadWithoutLogin(): void
+    {
+        $id = (int) explode(':', $this->keys[2])[1];
+        $private = '/rapports/transport/'.$id;
+        $page = $this->client->request('GET', $private);
+        $form = $page->selectButton('Partager le rapport')->form();
+        $this->client->request('POST', $private, ['_token' => 'incorrect']);
+        self::assertResponseStatusCodeSame(403);
+        $this->client->submit($form);
+        self::assertResponseStatusCodeSame(303);
+        $url = $this->client->getResponse()->headers->get('Location');
+        self::assertMatchesRegularExpression('~/r/[a-f0-9]{64}$~D', $url);
+
+        $this->client->loginUser($this->foreign);
+        $this->client->request('POST', $private, $form->getPhpValues());
+        self::assertResponseStatusCodeSame(404);
+        $this->client->restart();
+        $this->client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('main', 'ArchiveRecipient');
+        self::assertSelectorNotExists('form');
+        self::assertSelectorNotExists('a[href^="/profil"]');
+        self::assertResponseHeaderSame('Referrer-Policy', 'no-referrer');
+        $this->client->request('GET', '/r/'.str_repeat('0', 64));
+        self::assertResponseStatusCodeSame(404);
+    }
+
     private function player(string $name,string $slug='omega-1'): Player
     {
         $data=new RegistrationData();$data->email=strtolower($name).'@example.test';$data->username=$name;$data->plainPassword='A-test-password-2026';
