@@ -438,7 +438,16 @@ final class ResourceMarketTest extends WebTestCase
         self::assertSame('awaiting_colony', $trade->status);
         self::assertSame($conquerorStock, $this->stock($origin->id, 'nano'));
 
-        $fallback = $this->em->getRepository(Planet::class)->findOneBy(['solarSystem' => $origin->solarSystem, 'owner' => null, 'npcPlanet' => false]);
+        // Le départ est aléatoire. Le convoi peut rejoindre toute autre colonie du même univers.
+        $fallback = $this->em->getRepository(Planet::class)->createQueryBuilder('planet')
+            ->join('planet.solarSystem', 'system')
+            ->join('system.galaxy', 'galaxy')
+            ->where('galaxy.universe = :universe AND planet.owner IS NULL AND planet.npcPlanet = false')
+            ->setParameter('universe', $universe)
+            ->orderBy('planet.id', 'ASC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
         self::assertNotNull($fallback);
         $fallback->owner = $member;
         $resources->initialize($fallback, true);
