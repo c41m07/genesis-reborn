@@ -63,15 +63,19 @@ test('Pages validées : diplomatie, profil et inventaire, thèmes, clavier et é
   await page.waitForLoadState('load');
   await page.unroute('**/build/*.css', delayedStyle);
   await page.setViewportSize({width:1440,height:900});
-  const guildActions=page.locator('.guild-hub-actions');
-  await expect(guildActions.getByRole('link')).toHaveText(['Consulter les projets','Ouvrir la galaxie','Classement']);
-  const actionTops=await guildActions.getByRole('link').evaluateAll(links=>links.map(link=>link.getBoundingClientRect().top));
-  expect(actionTops[0]).toBeLessThan(actionTops[1]);
-  expect(Math.abs(actionTops[1]-actionTops[2])).toBeLessThan(2);
+  await expect(page.locator('.guild-hub-actions').getByRole('link', { name: 'Consulter les projets' })).toHaveAttribute('href', '/guildes/projets');
+  const shortcuts = page.getByRole('region', { name: 'Présentation' }).getByRole('link');
+  await expect(shortcuts).toHaveText(['Profil public', 'Galaxie', 'Classement']);
+  const tops = await shortcuts.evaluateAll(links => links.map(link => link.getBoundingClientRect().top));
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
   await expect(page.getByRole('button',{name:'Dissoudre la guilde',exact:true})).toHaveCount(0);
 
   const navigation=page.getByRole('navigation',{name:'Navigation de guilde'});
-  await expect(navigation.getByRole('link')).toHaveText(['Vue générale','Membres','Grades et permissions','Projets collectifs','Personnalisation','Gestion']);
+  const hallAvailable = await page.getByRole('link', { name: 'Ouvrir le Hall' }).count() > 0;
+  const guildTabs = ['Vue générale', 'Membres', 'Grades et permissions', 'Projets collectifs'];
+  if (hallAvailable) guildTabs.push('Hall de guilde');
+  guildTabs.push('Personnalisation', 'Gestion');
+  await expect(navigation.getByRole('link')).toHaveText(guildTabs);
   const ranks=navigation.getByRole('link',{name:'Grades et permissions',exact:true});
   await ranks.focus();await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/guildes\/grades$/);
@@ -86,7 +90,7 @@ test('Pages validées : diplomatie, profil et inventaire, thèmes, clavier et é
       if (await spaceMenu.count()) {
         await spaceMenu.locator('summary').click();
       }
-      await expect(page.getByRole('navigation',{name:['diplomacy','relations'].includes(tab)?'Navigation de diplomatie':'Navigation de guilde'}).getByRole('link')).toHaveCount(['diplomacy','relations'].includes(tab)?2:6);
+      await expect(page.getByRole('navigation',{name:['diplomacy','relations'].includes(tab)?'Navigation de diplomatie':'Navigation de guilde'}).getByRole('link')).toHaveCount(['diplomacy','relations'].includes(tab)?2:guildTabs.length);
       for(const width of [1440,834,390,320]) {
         await page.setViewportSize({width,height:900});
         expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

@@ -4973,7 +4973,7 @@ Références validées par Kévin le 29 novembre 2026 : `01 · Vue générale A`
 Complexité : 3/5 (trois états, navigation existante et lecture limitée d’un convoi).
 
 - **Vue générale :** identité, canal et derniers échanges à gauche ; diplomatie,
-  projets et présentation à droite. Le raccourci du Hall apparaît seulement si le
+  projets et présentation à droite. La présentation réunit les liens Profil public, Galaxie et Classement. Le raccourci du Hall apparaît seulement si le
   Hall est disponible dans l’univers, pour la guilde actuelle. Le nom de la page,
   les commandes de recrutement et l’aperçu sans marquage de lecture restent en place.
 - **Hall installé :** station, opérations et entrepôt à gauche ; installations et

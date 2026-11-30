@@ -50,7 +50,16 @@
         <progress id="guild-overview-project-progress" value="{{ guildProjectPreview.value }}" max="{{ guildProjectPreview.maximum }}">{{ guildProjectPreview.value }} sur {{ guildProjectPreview.maximum }}</progress>
     </div>
 {% endif %}
-<div class="guild-hub-actions"><a class="secondary" href="{{ path('app_guild_projects') }}">Consulter les projets</a><a class="secondary" href="{{ path('app_map_v2') }}">Ouvrir la galaxie</a><a class="secondary" href="{{ path('app_leaderboard',{tab:'guilds'}) }}">Classement</a></div></section>
-<section class="panel"><h2>Présentation</h2>{% if profile.description %}<p class="guild-public-description">{{ profile.description|nl2br }}</p>{% else %}<p>Votre guilde n’a pas encore ajouté de présentation.</p>{% endif %}</section>
+<div class="guild-hub-actions"><a class="secondary" href="{{ path('app_guild_projects') }}">Consulter les projets</a></div>
+</section>
+<section class="panel" aria-labelledby="guild-presentation-title">
+    <h2 id="guild-presentation-title">Présentation</h2>
+    {% if profile.description %}<p class="guild-public-description">{{ profile.description|nl2br }}</p>{% else %}<p>Votre guilde n’a pas encore ajouté de présentation.</p>{% endif %}
+    <div class="d-flex flex-wrap gap-3">
+        <a class="guild-design-inline" href="{{ path('app_guild_public_profile',{id:own.id}) }}">Profil public</a>
+        <a class="guild-design-inline" href="{{ path('app_map_v2') }}">Galaxie</a>
+        <a class="guild-design-inline" href="{{ path('app_leaderboard',{tab:'guilds'}) }}">Classement</a>
+    </div>
+</section>
 </div>
 </div>

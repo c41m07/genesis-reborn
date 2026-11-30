@@ -46,13 +46,14 @@
                 {% include 'player/_guild_hall_directory.html.twig' %}
                 <section class="panel" aria-labelledby="hall-installation-summary">
                     <h2 id="hall-installation-summary">Installation terminée</h2>
-                    <p><strong>{{ required_donors }} donateurs qualifiés requis lors de l’installation</strong></p>
+                    <p id="hall-installed-donors"><strong>{{ qualified_donors }} / {{ required_donors }} donateurs qualifiés</strong></p>
+                    <progress class="w-100" aria-labelledby="hall-installed-donors" value="{{ qualified_donors }}" max="{{ required_donors }}"></progress>
                     <p>Les dons de construction sont clos. Le Hall ne remplace aucune planète et ne donne pas de bonus à lui seul.</p>
                 </section>
             </div>
         </div>
     {% endif %}
-    <div class="guild-project-detail guild-hall-content{% if not installed and ((maximum > 0 and colonies) or may_place) %} project-active-layout{% endif %}">
+    <div class="guild-project-detail guild-hall-content align-items-stretch{% if not installed and ((maximum > 0 and colonies) or may_place) %} project-active-layout{% endif %}">
         {% if may_place %}
             {% include 'player/_guild_hall_placement.html.twig' %}
         {% endif %}
@@ -63,7 +64,8 @@
                 <h2 id="hall-progress-title">Progression de la construction</h2>
                 <span class="guild-design-state">{{ remaining > 0 ? 'En financement' : 'Financement terminé' }}</span>
             </div>
-            <p class="hall-progress-value">{{ (required - remaining)|number_format(0, ',', ' ') }} / {{ required|number_format(0, ',', ' ') }} unités de force</p>
+            <p class="hall-progress-value">{{ (required - remaining)|number_format(0, ',', ' ') }} / {{ required|number_format(0, ',', ' ') }}</p>
+            <p>Unités de force financées</p>
             <progress aria-labelledby="hall-progress-title" max="{{ required }}" value="{{ required - remaining }}">{{ (required - remaining)|number_format(0, ',', ' ') }} sur {{ required|number_format(0, ',', ' ') }}</progress>
             <h3 id="hall-donors-title">Donateurs qualifiés</h3>
             <p>{{ qualified_donors }} / {{ required_donors }} personnes ont donné au moins {{ minimum_donor_strength|number_format(0, ',', ' ') }} points chacun en étant membres de la guilde.</p>
@@ -136,7 +138,7 @@
                 <section class="panel project-donation-panel guild-hall-funding-form" aria-labelledby="hall-donation-title">
                     <h2 id="hall-donation-title">Contribuer à la construction</h2>
                     <p>Les dons sont prélevés sur la colonie choisie.</p>
-                    <form method="post" action="{{ path('app_guild_hall_contribute') }}">
+                    <form class="gap-2" method="post" action="{{ path('app_guild_hall_contribute') }}">
                         <input type="hidden" name="_token" value="{{ csrf_token('guild_hall_donate_' ~ guild.id) }}">
                         <input type="hidden" name="revision" value="{{ hall.revision|default(0) }}">
                         <label for="hall-colony">Colonie qui finance le don</label>
