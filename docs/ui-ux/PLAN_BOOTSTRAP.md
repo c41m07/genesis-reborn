@@ -124,3 +124,5 @@ Les volets de colonie, de ressources et de flotte utilisent les utilitaires Boot
 La recette finale associe les audits axe et contraste à la navigation joueur, guilde et administration, aux pages publiques, aux erreurs autonomes, aux Hauts faits et aux volets de colonie et de flotte. Le workflow `Genesis Reborn CI` permet de rejouer la suite complète sur la révision à intégrer.
 
 Le contrôle en CI a également repéré une mesure prise pendant le chargement des feuilles après navigation. Les icônes communes annoncent leur taille de base de 20 px dans le HTML pour éviter le cadre SVG par défaut de 300 px. Les deux scénarios Inventaire et Colonie attendent le chargement de la page avant de mesurer sa largeur. Le seuil de débordement reste la largeur complète du viewport.
+
+Le sélecteur de colonie conserve un bouton de validation natif pendant le chargement de Stimulus et sans JavaScript. Le bouton se masque lorsque le changement automatique est prêt. Une sélection effectuée avant cette activation reste validable. Le scénario Bâtiments vérifie le passage entre deux colonies dans le même onglet.
