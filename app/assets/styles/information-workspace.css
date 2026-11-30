@@ -21,13 +21,10 @@
 }
 
 .feedback-workspace .feedback-layout {
-    display: grid;
     grid-template-columns: minmax(0,1.8fr) minmax(0,1fr);
     grid-template-areas: "primary context" "actions context";
     column-gap: 24px;
-    align-items: start;
     margin-top: 28px;
-    width: 100%;
     max-width: none;
     margin-inline: 0;
 }
@@ -69,7 +66,6 @@ body.ui-refined[data-ui-page="feedback"] .feedback-workspace .feedback-layout {
 
 .feedback-workspace .feedback-context {
     grid-area: context;
-    display: grid;
     gap: 24px;
     min-width: 0;
 }
@@ -84,7 +80,6 @@ body.ui-refined[data-ui-page="feedback"] .feedback-workspace .feedback-layout {
 }
 
 .feedback-workspace .account-grid {
-    display: grid;
     grid-template-columns: minmax(0,1fr) minmax(0,1fr);
     gap: 16px;
     margin: 20px 0;
@@ -186,8 +181,6 @@ body.ui-refined[data-ui-page="feedback"] .feedback-workspace .feedback-layout {
 
 /* Les deux actions sont sœurs pour que le retrait reste visible même sans aperçu. */
 .feedback-preview-actions {
-    display: flex;
-    flex-wrap: wrap;
     gap: 8px;
 }
 
@@ -479,12 +472,10 @@ body.ui-refined[data-ui-page="documents-legaux"] main > .legal-page--audit {
 }
 
 .information-workspace.legal-page--audit .legal-audit-layout {
-    display: grid;
     grid-template-columns: minmax(245px, 355px) minmax(0, 1fr);
     grid-template-areas: "contents warning" "contents document";
     grid-template-rows: auto 1fr;
     gap: 0 clamp(16px, 1.4vw, 27px);
-    align-items: start;
 }
 
 .information-workspace.legal-page--audit .legal-audit-layout > .panel {
@@ -639,7 +630,6 @@ body.ui-refined[data-ui-page="feedback"] .feedback-workspace.social-board .feedb
     grid-template-areas: "primary context";
     max-width: none;
     margin-inline: 0;
-    align-items: start;
 }
 
 body.ui-refined[data-ui-page="feedback"] .feedback-workspace.social-board {
@@ -687,9 +677,9 @@ body.ui-refined[data-ui-page="feedback"] .feedback-workspace.social-board {
 .player-patchnotes-board .patchnotes-board-eyebrow { margin:0 0 .6rem; color:var(--accent); font-size:.72rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase; }
 .player-patchnotes-board .page-heading h1 { font-size:clamp(2rem,3vw,2.55rem); }
 .player-patchnotes-board .patchnote-card .section-heading { gap:.45rem; }
-.player-patchnotes-board .patchnote-card .section-heading .badge { display:inline-flex; margin:0 0 .45rem; }
+.player-patchnotes-board .patchnote-card .section-heading .badge { margin:0 0 .45rem; }
 .player-patchnotes-board .patchnote-card .section-heading h2 { margin:0; }
-.player-patchnotes-board .stack-list { max-width:72rem; display:grid; gap:.8rem; }
+.player-patchnotes-board .stack-list { max-width:72rem; gap:.8rem; }
 .player-patchnotes-board .patchnote-card { padding:clamp(1rem,1.5vw,1.5rem); }
 .player-patchnotes-board .patchnote-card .section-heading { margin-block:0 .65rem; }
 

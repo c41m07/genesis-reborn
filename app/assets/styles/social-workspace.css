@@ -373,7 +373,6 @@ body.authenticated .social-workspace .social-profile-scores dt {
 }
 
 .public-player-profile .commander-profile-identity {
-    position: relative;
     isolation: isolate;
     align-items: end;
     gap: 20px;
@@ -381,12 +380,8 @@ body.authenticated .social-workspace .social-profile-scores dt {
 }
 
 .public-player-profile .commander-profile-art {
-    position: absolute;
     z-index: -1;
     inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
     object-position: center 55%;
     border-radius: inherit;
     mask-image: linear-gradient(90deg, rgb(0 0 0 / 16%), rgb(0 0 0 / 85%));
@@ -418,17 +413,11 @@ body.authenticated .social-workspace .social-profile-scores dt {
 }
 
 .public-player-profile .commander-profile-write {
-    flex-shrink: 0;
-    justify-content: center;
     max-inline-size: min(100%, 34ch);
-    text-align: center;
-    text-decoration: none;
 }
 
 .public-player-profile .commander-profile-details {
-    display: grid;
     grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
-    align-items: start;
     gap: 16px;
     margin-block-start: 16px;
 }

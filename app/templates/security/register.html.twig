@@ -6,7 +6,7 @@
 <h1 id="register-title">Rejoignez les étoiles.</h1>
 {% include 'security/_access_notices.html.twig' %}
 <p>Un compte vous permet de jouer dans plusieurs univers indépendants.</p>
-{{ form_start(form, {attr: {class: 'auth-form'}}) }}
+{{ form_start(form, {attr: {class: 'auth-form d-grid'}}) }}
     {{ form_errors(form) }}
     {{ form_row(form.email) }}
     {{ form_row(form.username, {help: '3 à 40 lettres, chiffres, espaces, tirets ou tirets bas.'}) }}

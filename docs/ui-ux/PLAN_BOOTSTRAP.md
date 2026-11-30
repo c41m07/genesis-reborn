@@ -4,7 +4,7 @@
 
 Un joueur retrouve les mêmes commandes et la même identité visuelle sur ordinateur et mobile, avec des formulaires, tableaux et panneaux cohérents dans les deux thèmes. Bootstrap devient la base de présentation de toutes les pages web du jeu et de l’administration. Le thème Genesis porte les couleurs, les illustrations, les icônes et les éléments de jeu spécifiques.
 
-**État au 30 novembre 2026** — lots 0 à 3 réalisés sur `dev`, 4 lots sur 10. Le lot 4 couvre les pages publiques, le compte et l’aide. L’inventaire initial comptait 73 fichiers CSS et 303 gabarits HTML Twig, fragments compris. Encore compile les assets et Stimulus pilote les interactions.
+**État au 30 novembre 2026** — lots 0 à 4 réalisés sur `dev`, 5 lots sur 10. Le lot 5 couvre l’empire et l’économie. L’inventaire initial comptait 73 fichiers CSS et 303 gabarits HTML Twig, fragments compris. Encore compile les assets et Stimulus pilote les interactions.
 
 | Lot | Résultat et travail prévu | Critère de fin |
 | --- | --- | --- |
@@ -71,3 +71,9 @@ Sur les PNG source, aucun pixel de la zone de contenu comparée ne dépasse 3 ni
 Les captures avant/après des menus ont été comparées dans les deux thèmes. Sur les liens latéraux (zone de 224 × 500 px, à partir de y = 280) aux largeurs de 320, 390, 768 et 1440 px et sur les 62 derniers pixels de la barre mobile à 320 et 390 px, aucun pixel ne dépasse la tolérance de 3 niveaux par canal RVB.
 
 Les 13 scénarios navigateur ciblés ont réussi en base isolée, dont le changement de colonie dans Bâtiments avec maintien de la rubrique et actualisation du libellé des ressources, les six raccourcis selon les droits, le focus au clavier, le compteur des Hauts faits et les jauges en cas de pénurie. Compilation de production et lint statique réussis.
+
+**Lot 4 — Accès au jeu, compte et aide.** La connexion et les champs Symfony de création, récupération et confirmation de compte utilisent le même composant Bootstrap. Les erreurs de champ et les résumés du compte reprennent le composant d’alerte avec les couleurs du jeu. Les utilitaires remplacent les règles de placement communes à l’accueil, au choix d’univers, aux profils, aux préférences, au Wiki, au feedback, aux patchnotes et aux pages légales. Les pages d’incident Symfony gardent leur style embarqué pour afficher les liens de reprise même quand les assets sont indisponibles.
+
+Les huit captures de l’accueil, de la connexion, de l’inscription et des mentions légales à 390 et 1440 px ont été comparées avant/après dans un viewport de 900 px de haut. Pour la connexion et l’inscription sur ordinateur, l’illustration latérale a été exclue de la mesure car son décodage varie entre les captures. Aucun pixel des zones comparées ne dépasse 3 niveaux d’écart par canal RVB. Les champs de connexion, d’inscription et de récupération gardent une police de 16 px aux six largeurs contrôlées, de 320 à 1920 px.
+
+Les 24 scénarios navigateur ciblés ont réussi en base isolée. Pendant la première série, une ancienne surveillance Encore a remplacé le manifeste et interrompu deux scénarios. Après redémarrage de la surveillance, les deux scénarios et le contrôle de la taille des champs ont réussi. La compilation de production et le lint statique passent également.

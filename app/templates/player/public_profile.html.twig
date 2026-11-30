@@ -9,12 +9,12 @@
         <a class="secondary" href="{{ path('app_leaderboard') }}"><span aria-hidden="true">←</span> Classement</a>
     </nav>
 
-    <header class="panel page-heading commander-profile-identity">
+    <header class="panel page-heading commander-profile-identity position-relative">
         {% if profile.cosmetics.bannerArt is defined %}
             {% set art = profile.cosmetics.bannerArt %}
-            <img class="commander-profile-art editorial-art" src="{{ asset(art.art) }}" style="--art-crop:{{ art.desktop }}%;--art-mobile:{{ art.mobile }}%" alt="Bannière {{ art.label }}">
+            <img class="commander-profile-art position-absolute w-100 h-100 object-fit-cover editorial-art" src="{{ asset(art.art) }}" style="--art-crop:{{ art.desktop }}%;--art-mobile:{{ art.mobile }}%" alt="Bannière {{ art.label }}">
         {% elseif profile.cosmetics.banner is defined %}
-            <img class="commander-profile-art" src="{{ asset('art/genesis-avent-panorama-720.webp') }}"
+            <img class="commander-profile-art position-absolute w-100 h-100 object-fit-cover" src="{{ asset('art/genesis-avent-panorama-720.webp') }}"
                  srcset="{{ asset('art/genesis-avent-panorama-720.webp') }} 720w, {{ asset('art/genesis-avent-panorama-1536.webp') }} 1536w"
                  sizes="(max-width: 760px) 100vw, 85vw" alt="Bannière {{ profile.cosmetics.banner }}">
         {% endif %}
@@ -31,11 +31,11 @@
             <p>Univers {{ membership.universe.name }}</p>
         </div>
         {% if profile.id != membership.id %}
-            <a class="primary commander-profile-write" href="{{ path('app_messages', {with: profile.id}) }}">Écrire à {{ profile.username }}</a>
+            <a class="primary commander-profile-write flex-shrink-0 justify-content-center text-center text-decoration-none" href="{{ path('app_messages', {with: profile.id}) }}">Écrire à {{ profile.username }}</a>
         {% endif %}
     </header>
 
-    <div class="commander-profile-details">
+    <div class="commander-profile-details d-grid align-items-start">
         <section class="panel" aria-labelledby="player-public-scores">
             <h2 id="player-public-scores">{{ ui.icon('overview') }} Classement quotidien</h2>
             <p>Valeurs du <time datetime="{{ profile.updated_at|date('c') }}">{{ profile.updated_at|date('d/m/Y à H:i', preferences.timezone) }}</time>. Les points de flotte incluent les défenses fixes.</p>

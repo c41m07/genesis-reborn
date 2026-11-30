@@ -5,7 +5,7 @@
 {% block access_content %}
 <h1 id="verification-request-title">Recevoir un nouveau lien</h1>
 {% include 'security/_access_notices.html.twig' %}
-{{ form_start(form, {attr: {class: 'auth-form'}}) }}
+{{ form_start(form, {attr: {class: 'auth-form d-grid'}}) }}
     {{ form_errors(form) }}
     {{ form_row(form.email) }}
     <button class="primary full" type="submit">Envoyer le lien de confirmation</button>

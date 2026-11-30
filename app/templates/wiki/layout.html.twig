@@ -6,7 +6,7 @@
     <h1 id="{{ currentChapter ? 'wiki-title-'~currentChapter : 'wiki-title' }}">{% block wiki_heading %}Wiki du jeu{% endblock %}</h1>
     {% block wiki_intro %}{% endblock %}
   </header>
-  <nav class="wiki-space-navigation" aria-label="Pages du wiki">
+  <nav class="wiki-space-navigation d-flex flex-wrap" aria-label="Pages du wiki">
     <a href="{{ path('app_wiki') }}"{% if app.request.attributes.get('_route')=='app_wiki' %} aria-current="page"{% elseif currentChapter %} aria-current="location"{% endif %}>Accueil</a>
     <a href="{{ path('app_wiki_search',query ? {q:query} : {}) }}"{% if app.request.attributes.get('_route')=='app_wiki_search' %} aria-current="page"{% endif %}>Recherche globale</a>
     <a href="{{ path('app_wiki_reference',{source:'regles'}) }}"{% if source=='regles' %} aria-current="page"{% endif %}>Règles de référence</a>
@@ -19,7 +19,7 @@
     </aside>
     <div class="wiki-chapters">
   {% if app.request.attributes.get('_route') in ['app_wiki','app_wiki_search'] %}
-  <form class="panel wiki-search" method="get" action="{{ path('app_wiki_search') }}" role="search" aria-label="Recherche du manuel">
+  <form class="panel wiki-search d-grid" method="get" action="{{ path('app_wiki_search') }}" role="search" aria-label="Recherche du manuel">
     <label for="wiki-query">Rechercher dans le manuel</label>
     <input id="wiki-query" name="q" type="search" maxlength="150" value="{{ query }}" placeholder="Ressources, colonisation, recherche…">
     <button class="primary">Rechercher</button>
