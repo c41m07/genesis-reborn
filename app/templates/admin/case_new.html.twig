@@ -1,7 +1,7 @@
 {% extends 'admin/layout.html.twig' %}
 {% block title %}Nouveau dossier · Console{% endblock %}
 {% block body %}
-<a class="secondary admin-case-back" href="{{ path('app_admin_cases') }}">← Dossiers de surveillance</a>
+<a class="secondary admin-case-back d-inline-flex align-items-center" href="{{ path('app_admin_cases') }}">← Dossiers de surveillance</a>
 <div class="page-heading">
     <div><p class="eyebrow">Dossiers de surveillance</p><h1>Nouveau dossier</h1><p>Consigner les observations initiales et le contexte associé.</p></div>
 </div>
@@ -15,7 +15,7 @@
         <input type="hidden" name="membership_id" value="{{ draft.membership_id }}">
         <input type="hidden" name="fleet_id" value="{{ draft.fleet_id }}">
         <input type="hidden" name="alert_key" value="{{ draft.alert_key }}">
-        <div class="admin-case-field">
+        <div class="admin-case-field d-grid">
             <label for="case-universe">Univers concerné</label>
             <select id="case-universe" name="universe_id">
                 <option value="0">Plateforme entière</option>
@@ -24,12 +24,12 @@
                 {% endfor %}
             </select>
         </div>
-        <div class="admin-case-field">
+        <div class="admin-case-field d-grid">
             <label for="case-title">Titre du dossier</label>
             <input id="case-title" name="title" value="{{ draft.title }}" maxlength="120" required aria-describedby="case-title-limit">
             <small id="case-title-limit">1 à 120 caractères</small>
         </div>
-        <div class="admin-case-field">
+        <div class="admin-case-field d-grid">
             <label for="case-description">Observations initiales</label>
             <textarea id="case-description" name="description" maxlength="10000" aria-describedby="case-description-limit">{{ draft.description }}</textarea>
             <small id="case-description-limit">10 000 caractères maximum</small>

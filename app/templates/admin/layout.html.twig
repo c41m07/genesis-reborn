@@ -22,11 +22,11 @@
 <title>{% block title %}Console d’administration · Genesis Reborn{% endblock %}</title>
 <link rel="icon" href="{{ asset('art/genesis-reborn-emblem.webp') }}" type="image/png">{{ encore_entry_link_tags('app') }}
 {% if app.user.preferences.theme|default('dark')=='light' %}<link rel="stylesheet" href="{{ asset('styles/wireframe-theme.css') }}">{% endif %}
-{% if currentRoute in ['app_admin_mission_combat', 'app_admin_mission_espionage'] %}{{ encore_entry_link_tags('bootstrap-game') }}{% endif %}
+{{ encore_entry_link_tags('bootstrap-game') }}
 {{ encore_entry_script_tags('app',attributes={defer:true}) }}
 </head><body class="admin-console admin-console--organized ui-refined{{ directWorkspace ? ' admin-workspace' : '' }}{{ moderationWorkspace ? ' admin-moderation-workspace' : '' }}{{ caseWorkspace ? ' admin-case-workspace' : '' }}{{ surveillanceWorkspace ? ' admin-surveillance-workspace' : '' }}{{ universeWorkspace ? ' admin-universe-workspace' : '' }}{{ balanceWorkspace ? ' admin-balance-workspace' : '' }}{{ boxesWorkspace ? ' admin-boxes-workspace' : '' }}{{ eventsWorkspace ? ' admin-events-workspace' : '' }}{{ projectsWorkspace ? ' admin-projects-workspace' : '' }}{{ rotationsWorkspace ? ' admin-rotations-workspace' : '' }}{{ challengesWorkspace ? ' admin-challenges-workspace' : '' }}{{ patchnotesWorkspace ? ' admin-patchnotes-workspace' : '' }}{{ opsWorkspace ? ' admin-ops-workspace' : '' }}" data-ui-page="admin-{{ currentRoute }}" data-theme="{{ app.user.preferences.theme|default('dark') }}" data-controller="admin-notifications page-sections" data-admin-notifications-url-value="{{ path('app_admin_notifications') }}" data-admin-notifications-initial-value="{{ adminNotifications|json_encode|e('html_attr') }}">
 <a class="skip" href="#admin-main">Aller au contenu</a>
-<div class="admin-shell">
+<div class="admin-shell bootstrap-navigation">
 <aside class="admin-sidebar" data-controller="admin-navigation" data-action="keydown.esc->admin-navigation#close click->admin-navigation#navigate">
 <a class="admin-brand" href="{{ path('app_admin_index') }}" aria-label="Genesis Reborn · Administration"><img src="{{ asset('art/genesis-reborn-emblem.webp') }}" alt="Genesis Reborn"><span aria-hidden="true">GENESIS REBORN<br><strong>ADMINISTRATION</strong></span></a>
 <button type="button" class="secondary admin-menu-toggle" data-admin-navigation-target="toggle" data-action="admin-navigation#toggle" aria-controls="admin-navigation-panel" aria-expanded="true" hidden>Menu d’administration</button>
@@ -35,7 +35,7 @@
 
 <div class="admin-sidebar-footer"><a class="secondary" href="{{ path('app_home') }}">← Retour au jeu</a><form method="post" action="{{ path('app_logout') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}"><button class="secondary">Déconnexion</button></form><small>Accès administrateur · actions consignées</small></div>
 </div></aside>
-<div class="admin-main"><header class="admin-topbar">
+<div class="admin-main"><header class="admin-topbar d-flex flex-wrap align-items-center">
     <span>Console d’administration <i class="connection-dot"></i></span>
     {% if (universeWorkspace or balanceWorkspace or boxesWorkspace or rotationsWorkspace) and universe.name is defined %}<span class="core-admin-universe">Univers : <strong>{{ universe.name }}</strong></span>{% endif %}
     <span>{{ app.user.username }} · ADMIN</span>

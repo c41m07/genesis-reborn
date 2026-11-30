@@ -58,6 +58,19 @@ $utilities: (
   "max-width": map.get($utilities, "max-width")
 );
 
+.admin-module-grid {
+  --bs-body-color: var(--text);
+  --bs-body-bg: var(--panel);
+  --bs-border-color-translucent: var(--line);
+  --bs-border-width: 1px;
+  --bs-border-radius: 8px;
+  --bs-box-shadow-sm: none;
+}
+
+:is(.genesis-bootstrap, .admin-module-grid) {
+  @import "bootstrap/scss/card";
+}
+
 .genesis-bootstrap {
   --bs-gradient: linear-gradient(125deg, #152233, #101a29);
   --bs-box-shadow-sm: none;
@@ -76,7 +89,6 @@ $utilities: (
     --bs-border-radius: 5px;
   }
 
-  @import "bootstrap/scss/card";
   @import "bootstrap/scss/utilities/api";
 }
 

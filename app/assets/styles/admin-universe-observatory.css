@@ -8,9 +8,6 @@
     align-items: center;
     gap: .75rem;
 }
-.observatory-banner {
-    justify-content: space-between;
-}
 .observatory-filters details {
     position: relative;
 }
@@ -39,9 +36,7 @@
     min-block-size: 44px;
 }
 .observatory-layout {
-    display: grid;
     grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr);
-    gap: 1rem;
     align-items: start;
 }
 .observatory-navigation {
@@ -55,12 +50,9 @@
     background: color-mix(in srgb, var(--accent) 11%, var(--panel));
 }
 .observatory-content {
-    display: grid;
     min-width: 0;
-    gap: 1rem;
 }
 .observatory-kpis {
-    display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
     gap: .75rem;
 }
@@ -83,7 +75,7 @@
     inline-size: clamp(3rem, 10vw, 8rem);
 }
 .observatory-pagination { margin-top: 1rem; }
-.observatory-chart { width: 100%; height: auto; color: var(--accent); }
+.observatory-chart { height: auto; color: var(--accent); }
 .observatory-grid-line { fill: none; stroke: var(--line); }
 .observatory-axis { fill: var(--text); font-size: 12px; }
 .observatory-series { fill: none; stroke: currentColor; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
@@ -99,9 +91,7 @@
 }
 
 .observatory-performance-layout {
-    display: grid;
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-    gap: 1rem;
 }
 
 .observatory-performance-layout > .panel {
@@ -116,7 +106,6 @@
 }
 
 .observatory-performance-detail {
-    display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, auto);
     column-gap: 1rem;
 }
@@ -156,15 +145,11 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .observatory-expense-grid {
-    display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 1rem;
 }
 .observatory-expense-bars {
-    display: grid;
     gap: .55rem;
     list-style: none;
-    padding: 0;
 }
 .observatory-expense-bars li div {
     display: flex;

@@ -12,7 +12,6 @@ body.admin-console.admin-universe-workspace .admin-universe-manage {
 }
 
 body.admin-console.admin-universe-workspace .admin-universes-grid {
-    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
     gap: 20px;
@@ -53,7 +52,6 @@ body.admin-console.admin-universe-workspace :is(.panel h2, .admin-universe-headi
 
 body.admin-console.admin-universe-workspace .admin-universe-heading {
     align-items: start;
-    flex-wrap: wrap;
     gap: 16px;
 }
 
@@ -104,7 +102,6 @@ body.admin-console.admin-universe-workspace .admin-create-universe form {
 }
 
 body.admin-console.admin-universe-workspace .admin-universe-search-field {
-    display: grid;
     min-width: 0;
     gap: 8px;
 }
@@ -125,7 +122,6 @@ body.admin-console.admin-universe-workspace .admin-universe-settings .admin-cale
 }
 
 body.admin-console.admin-universe-workspace .admin-settings-form {
-    display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
 }

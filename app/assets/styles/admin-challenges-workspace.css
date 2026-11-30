@@ -23,7 +23,6 @@ body.admin-console.admin-challenges-workspace .panel :is(h2, h3) {
 }
 
 body.admin-console.admin-challenges-workspace .admin-challenge-field {
-    display: grid;
     min-width: 0;
     gap: 8px;
 }
@@ -93,10 +92,6 @@ body.admin-console.admin-challenges-workspace :is(a, button, input, select, text
     }
 }
 
-body.admin-console.admin-challenges-workspace :is(.admin-challenges-list, .admin-contribution-cards) {
-    padding: 0;
-    list-style: none;
-}
 body.admin-console.admin-challenges-workspace .admin-challenge-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -112,7 +107,6 @@ body.admin-console.admin-challenges-workspace .admin-challenges-list a {
     min-height: 46px;
 }
 body.admin-console.admin-challenges-workspace .admin-challenge-list-navigation {
-    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
     margin: 24px 0;

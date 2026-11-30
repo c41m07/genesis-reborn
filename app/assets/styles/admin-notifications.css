@@ -5,5 +5,5 @@
 .admin-mission-table:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .admin-mission-table table{min-width:950px;width:100%;font-size:12px}
 .admin-mission-table :is(th,td){max-width:260px;overflow-wrap:anywhere;white-space:normal}
-.admin-mission-pages{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-block:20px}
+.admin-mission-pages{gap:16px;margin-block:20px}
 .admin-console[data-theme=light] .feedback-admin-filters label{color:#535f66}

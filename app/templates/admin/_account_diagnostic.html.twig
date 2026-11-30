@@ -1,6 +1,6 @@
 <section class="panel" aria-labelledby="account-diagnostic-title" id="account-diagnostic">
     <h2 id="account-diagnostic-title">Diagnostic du compte</h2>
-    <dl class="report-facts admin-player-activity">
+    <dl class="report-facts admin-player-activity d-grid">
         <div><dt>Adresse email</dt><dd data-account-state="verification">{{ account_diagnostic.verified_at ? 'Confirmée' : 'Non confirmée : connexion bloquée' }}{% if account_diagnostic.verified_at %} · {{ account_diagnostic.verified_at|date('d/m/Y H:i', preferences.timezone) }}{% endif %}</dd></div>
         <div><dt>Suspension</dt><dd data-account-state="suspension">{{ account_diagnostic.locked_at ? 'Compte suspendu' : 'Aucune suspension' }}{% if account_diagnostic.locked_at %} · {{ account_diagnostic.locked_at|date('d/m/Y H:i', preferences.timezone) }}{% endif %}</dd></div>
         {% for key, label in {verification: 'Lien de confirmation', password_reset: 'Lien de réinitialisation'} %}

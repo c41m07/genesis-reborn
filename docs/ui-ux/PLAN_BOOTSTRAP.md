@@ -4,7 +4,7 @@
 
 Un joueur retrouve les mêmes commandes et la même identité visuelle sur ordinateur et mobile, avec des formulaires, tableaux et panneaux cohérents dans les deux thèmes. Bootstrap devient la base de présentation de toutes les pages web du jeu et de l’administration. Le thème Genesis porte les couleurs, les illustrations, les icônes et les éléments de jeu spécifiques.
 
-**État au 30 novembre 2026** — lots 0 à 7 réalisés sur `dev`, 8 lots sur 10. Il reste le lot 8 pour l’administration et le lot 9 pour le retrait du CSS redondant et la recette finale. L’inventaire initial comptait 73 fichiers CSS et 303 gabarits HTML Twig, fragments compris. Encore compile les assets et Stimulus pilote les interactions.
+**État au 30 novembre 2026** — lots 0 à 8 réalisés sur `dev`, 9 lots sur 10. Il reste le lot 9 pour le retrait du CSS redondant et la recette finale. L’inventaire initial comptait 73 fichiers CSS et 303 gabarits HTML Twig, fragments compris. Encore compile les assets et Stimulus pilote les interactions.
 
 | Lot | Résultat et travail prévu | Critère de fin |
 | --- | --- | --- |
@@ -99,3 +99,11 @@ Ces changements retirent 125 déclarations de douze feuilles CSS. Les 19 tests s
 Les 52 captures avant/après de Flottes ont les mêmes dimensions. Sur la composition, aucun pixel des zones comparées ne dépasse 3 niveaux RVB dans les deux thèmes (captures pleine page, bureau de x = 300 à 1904 et y = 750 à 1050 ; mobile de x = 16 à 374 et y = 1300 à 1800). Les noms des colonies, les coordonnées et les temps de trajet dépendent de la partie synthétique. Sur la composition sombre à 390 px, le bord supérieur du menu se situe à y = 286 dans les deux captures pleine page. Les captures du viewport présentent un écart de défilement de 7 px.
 
 Les douze scénarios navigateur ont réussi en base isolée. Le propriétaire voit « Convoi du Hall de guilde » dans Flottes en vol. Un autre membre le voit sur Galaxie et dans le système, peut le masquer au clavier et en perd la visibilité après sa sortie de guilde. La recette couvre aussi les gestes tactiles, la conservation des saisies, l’envoi et le rappel, les rapports et leurs archives, et dix simulations de combat reproductibles. Compilation de production et lint statique réussis.
+
+**Lot 8 — Administration.** Les cartes de navigation des rubriques utilisent le composant Bootstrap `card`. Leurs couleurs suivent le thème de la console. Les utilitaires Bootstrap gèrent le fil d’Ariane, les listes sans puces et une partie de la disposition des tableaux, filtres et formulaires. Ces changements retirent 148 déclarations de 18 feuilles CSS. Les tableaux conservent la présentation par colonnes sur ordinateur et par champs libellés sur mobile.
+
+Le parcours de recherche de joueurs comprend un contrôle au clavier à 390 px, JavaScript désactivé. L’administrateur filtre la liste, ouvre la fiche avec Entrée, puis utilise le retour du navigateur pour retrouver les filtres et le résultat sélectionné.
+
+Les 24 captures pleine page de la console, des quatre rubriques et de la liste des joueurs conservent leurs dimensions à 390 et 1440 px dans les deux thèmes. Pour les quatre rubriques à 1440 px, aucun pixel du contenu comparé (x ≥ 260, y ≥ 80) ne diffère de plus de trois niveaux RVB par canal. Sur mobile, des différences ponctuelles subsistent, notamment au niveau du nom du compte synthétique. Les six pages ont aussi été contrôlées à 768 px pour le débordement horizontal.
+
+Les quinze scénarios navigateur d’administration passent sur base isolée, ainsi que le parcours mobile « Hauts faits » qui utilise le même composant de carte. Le test serveur des permissions passe avec 42 assertions. Compilation de production et lint statique réussis.

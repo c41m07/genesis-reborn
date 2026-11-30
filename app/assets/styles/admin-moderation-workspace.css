@@ -99,14 +99,8 @@ body.admin-console.admin-moderation-workspace .feedback-admin-list {
 }
 
 body.admin-console.admin-moderation-workspace .feedback-admin-card {
-    display: flex;
-    flex-direction: column;
     padding: 20px;
     border-radius: 6px;
-}
-
-body.admin-console.admin-moderation-workspace .feedback-admin-card-top {
-    flex-wrap: wrap;
 }
 
 body.admin-console.admin-moderation-workspace .feedback-admin-card h2 {

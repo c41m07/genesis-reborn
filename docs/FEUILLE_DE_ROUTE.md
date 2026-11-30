@@ -2,7 +2,7 @@
 
 ## Migration Bootstrap — 30 novembre 2026
 
-Après le pilote Hauts faits, les menus, la barre supérieure et celle des ressources utilisent les utilitaires Bootstrap. Les champs d’accès, les alertes de validation et les mises en page du compte et de l’aide utilisent également Bootstrap. Les quatre catalogues, la vue générale, les colonies, le guide technologique et des fragments de la Bourse et de l’inventaire utilisent ses utilitaires. La migration des guildes, de la messagerie, du classement et des interfaces de progression couvre aussi les dons au Hall et les projets de guilde. Les commandes de Galaxie, la préparation et le rappel de flotte, le simulateur et les rapports utilisent aussi Bootstrap. [Plan et recette Bootstrap](ui-ux/PLAN_BOOTSTRAP.md).
+Après le pilote Hauts faits, les menus, la barre supérieure et celle des ressources utilisent les utilitaires Bootstrap. Les champs d’accès, les alertes de validation et les mises en page du compte et de l’aide utilisent également Bootstrap. Les quatre catalogues, la vue générale, les colonies, le guide technologique et des fragments de la Bourse et de l’inventaire utilisent ses utilitaires. La migration des guildes, de la messagerie, du classement et des interfaces de progression couvre aussi les dons au Hall et les projets de guilde. Les commandes de Galaxie, la préparation et le rappel de flotte, le simulateur et les rapports utilisent aussi Bootstrap. La console d’administration utilise les cartes Bootstrap pour ses rubriques et les mêmes utilitaires pour sa navigation, ses formulaires, ses listes et ses fiches. [Plan et recette Bootstrap](ui-ux/PLAN_BOOTSTRAP.md).
 
 ## Hauts faits de commandant — 29 novembre 2026
 

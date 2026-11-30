@@ -31,7 +31,7 @@
                     <div class="admin-project-field">
                         <label for="stage-{{ loop.index0 }}-name">Nom du palier {{ loop.index }}</label><input id="stage-{{ loop.index0 }}-name" name="stages[{{ loop.index0 }}][name]" required maxlength="80" value="{{ stage.name|default('') }}"{% if focusStage is same as(loop.index0) %} autofocus{% endif %}>
                     </div>
-                    <div class="admin-project-resources">
+                    <div class="admin-project-resources d-grid">
                         {% for resource in resourceOrder %}
                             <div class="admin-project-field">
                                 <label for="stage-{{ loop.parent.loop.index0 }}-{{ resource }}">{{ resources[resource] }} · palier {{ loop.parent.loop.index }}</label><input id="stage-{{ loop.parent.loop.index0 }}-{{ resource }}" type="number" name="stages[{{ loop.parent.loop.index0 }}][costs][{{ resource }}]" min="0" max="1000000000" step="1" value="{{ stage.costs[resource]|default(0) }}">
@@ -44,7 +44,7 @@
         </section>
         <fieldset class="panel"><legend>Minimums pour gagner le boost</legend>
             <p>Chaque minimum positif doit être atteint par le joueur sur l’ensemble des paliers. Il doit encore appartenir à la guilde à la fin. Au moins un minimum doit être positif ; zéro n’ajoute pas de condition sur cette ressource.</p>
-            <div class="admin-project-resources">
+            <div class="admin-project-resources d-grid">
                 {% for resource in resourceOrder %}
                     <div class="admin-project-field">
                         <label for="minimum-{{ resource }}">Minimum {{ resources[resource] }}</label><input id="minimum-{{ resource }}" type="number" name="minimums[{{ resource }}]" min="0" max="10000000000" step="1" value="{{ draft.minimums[resource]|default(0) }}">
@@ -52,7 +52,7 @@
                 {% endfor %}
             </div>
         </fieldset>
-        <label class="admin-project-availability"><input type="checkbox" name="enabled" value="1"{% if draft.enabled %} checked{% endif %}> Disponible pour de nouveaux lancements</label>
+        <label class="admin-project-availability d-flex m-0"><input type="checkbox" name="enabled" value="1"{% if draft.enabled %} checked{% endif %}> Disponible pour de nouveaux lancements</label>
         <p>Un seul boost standard par joueur et modèle, même après changement de guilde. Les dons ne sont pas remboursés. Aucun bonus permanent n’est accordé.</p>
         <div class="admin-project-actions"><button class="primary" name="intent" value="save">Enregistrer le modèle</button>{% if editing %}<a class="secondary" href="{{ path('app_admin_guild_projects') }}">Annuler la modification</a>{% endif %}</div>
     </form>

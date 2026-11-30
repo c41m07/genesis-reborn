@@ -4,7 +4,7 @@
 {% set filters = {id: universe.id, tab: tab, days: days, measure_period: periodId, release: comparePeriod ? -1 : (releases.selected.id ?? 0)} %}
 {% set economyFilters = tab == 'economy' ? filters|merge({expense_member: expenses.selected.id ?? 0, expense_query: expenses.query}) : filters %}
 <div class="observatory">
-  <div class="page-heading admin-design-banner observatory-banner">
+  <div class="page-heading admin-design-banner observatory-banner justify-content-between">
     <div><p class="eyebrow">Administration · Univers</p><h1>{{ tab == 'performance' ? 'Performance' : 'Observatoire' }}</h1><p>{{ tab == 'performance' ? 'Site entier · Chargements et traitements' : universe.name ~ ' · Jours UTC, aujourd’hui incomplet' }}</p></div>
     <div class="observatory-filters">
       {% if tab == 'performance' %}
@@ -27,7 +27,7 @@
     </div>
   </div>
 
-  <div class="observatory-layout">
+  <div class="observatory-layout d-grid gap-3">
     <nav class="panel observatory-navigation" aria-label="Rubriques de l’Observatoire">
       <p class="eyebrow">Explorer</p>
       {% for key, label in tabs %}
@@ -36,13 +36,13 @@
       <a href="{{ path('app_admin_universe_metrics', {id: universe.id}) }}">Relevé de l’univers</a>
     </nav>
 
-    <div class="observatory-content">
+    <div class="observatory-content d-grid gap-3">
       {% if tab == 'economy' %}{% include 'admin/_observatory_expenses.html.twig' with {expenses: expenses, filters: economyFilters, universe: universe} only %}{% endif %}
       {% include 'admin/_observatory_release.html.twig' with {filters: tab == 'performance' ? perfFilters : economyFilters} %}
       {% if tab == 'performance' %}
         {% include 'admin/_observatory_performance.html.twig' with {report: report, filters: perfFilters, comparePeriod: comparePeriod} only %}
       {% elseif tab == 'audience' %}
-        <div class="observatory-kpis">
+        <div class="observatory-kpis d-grid">
           <section class="panel"><h2>Pages vues publiques</h2><p>Pas encore mesurées</p></section>
           <section class="panel"><h2>Confirmations</h2><strong>{{ report.confirmations }}</strong><p>Site entier</p></section>
           <section class="panel"><h2>Entrées</h2><strong>{{ report.entries }}</strong><p>Cet univers</p></section>
@@ -51,7 +51,7 @@
         <section class="panel">
           <h2>Audience · évolution quotidienne</h2>
           <p>L’activité est estimée et disponible au plus sur les sept derniers jours. Les courbes de confirmation et d’entrée ne représentent pas une conversion des mêmes comptes.</p>
-          <svg class="observatory-chart" viewBox="-34 0 790 242" aria-hidden="true">
+          <svg class="observatory-chart w-100" viewBox="-34 0 790 242" aria-hidden="true">
             <path d="M10 30 H750 M10 120 H750 M10 210 H750" class="observatory-grid-line"/>
             <g class="observatory-axis">
               <text x="2" y="34" text-anchor="end">{{ report.chart.max }}</text>
@@ -100,7 +100,7 @@
         <section class="panel"><h2>Historique des ressources</h2><p>Pas encore mesuré : entrées et sorties par source, réserves passées et blocages par manque de ressources. La production nette actuelle inclut l’électricité comme les autres ressources, mais ne reconstitue pas les flux séparés.</p></section>
       {% elseif tab == 'combat' %}
         {% set outcomes = {'attacker_wins': 'Victoires des attaquants', 'defender_wins': 'Victoires de la défense', 'draw': 'Égalités'} %}
-        <div class="observatory-kpis">
+        <div class="observatory-kpis d-grid">
           {% for outcome, label in outcomes %}<section class="panel"><h2>{{ label }}</h2><strong>{{ report.outcomes[outcome]|default(0) }}</strong><p>Rapports conservés</p></section>{% endfor %}
           <section class="panel"><h2>Combats avec composition</h2><strong>{{ report.withComposition }}</strong><p>Sans flotte PNJ identifiée</p></section>
         </div>

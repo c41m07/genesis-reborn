@@ -5,7 +5,7 @@
 <p class="admin-rotation-actions"><a class="primary" href="{{ path('app_admin_weekly_rotation_new', {universe: universe.id}) }}">Créer un modèle hebdomadaire</a></p>
 <p>Une occurrence par univers et par semaine, le lundi à 00 h UTC. Les modèles actifs alternent dans l’ordre ci-dessous. Les changements concernent les semaines non encore programmées ; les occurrences existantes gardent leurs règles et récompenses.</p>
 <form method="get" class="panel admin-rotation-universe">
-    <div class="admin-rotation-field"><label for="rotation-universe">Univers à gérer</label><select id="rotation-universe" name="universe">{% for item in universes %}<option value="{{ item.id }}"{{ item.id==universe.id?' selected':'' }}>{{ item.name }}</option>{% endfor %}</select></div>
+    <div class="admin-rotation-field d-grid"><label for="rotation-universe">Univers à gérer</label><select id="rotation-universe" name="universe">{% for item in universes %}<option value="{{ item.id }}"{{ item.id==universe.id?' selected':'' }}>{{ item.name }}</option>{% endfor %}</select></div>
     <button class="secondary">Afficher cet univers</button>
 </form>
 <p class="admin-rotation-actions"><a class="secondary" href="{{ path('app_admin_challenges', {universe: universe.id}) }}">Occurrences et historique de cet univers</a></p>

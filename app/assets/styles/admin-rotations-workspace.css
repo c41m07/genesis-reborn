@@ -27,7 +27,6 @@ body.admin-console.admin-rotations-workspace .panel :is(h2, h3) {
 }
 
 body.admin-console.admin-rotations-workspace .admin-rotation-field {
-    display: grid;
     min-width: 0;
     gap: 8px;
 }
@@ -68,11 +67,9 @@ body.admin-console.admin-rotations-workspace :is(button, .admin-rotation-actions
 }
 
 body.admin-console.admin-rotations-workspace .admin-rotation-enabled {
-    display: flex;
     align-items: start;
     min-height: 44px;
     gap: 10px;
-    margin: 0;
     font-size: 14px;
 }
 
