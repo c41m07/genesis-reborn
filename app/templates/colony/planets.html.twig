@@ -75,13 +75,13 @@
         {% if planets is not empty %}
         <section class="colony-comparison-quick" aria-labelledby="comparison-colonies-title">
             <h2 id="comparison-colonies-title">Accès rapide à vos colonies</h2>
-            <div class="colony-comparison-cards">
+            <div class="colony-comparison-cards d-grid gap-3">
                 {% for world in planets %}
                 {% set current_world = chrome.planet and chrome.planet.id == world.id %}
                 {% set local = comparison_activities.local[world.id]|default({}) %}
                 {% set research_here = comparison_activities.researchOrigin == world.id ? comparison_activities.research : null %}
                 {% set activity = local.building|default(local.shipyard|default(research_here)) %}
-                <article class="panel colony-comparison-card{{ current_world ? ' is-current' : '' }}" aria-labelledby="comparison-colony-{{ world.id }}">
+                <article class="panel colony-comparison-card d-grid{{ current_world ? ' is-current' : '' }}" aria-labelledby="comparison-colony-{{ world.id }}">
                     <div class="planet-board-hero">
                         <div class="planet-index-art"><img src="{{ asset(current_world ? 'art/colony-overview.webp' : 'art/planet-desert.webp') }}" alt="" loading="lazy" decoding="async"></div>
                         <div>
@@ -96,7 +96,7 @@
                             <p>Aucune opération en cours</p>
                         {% endif %}
                     </div>
-                    <div class="colony-comparison-card-actions">
+                    <div class="colony-comparison-card-actions d-flex flex-wrap">
                         <a class="{{ current_world ? 'secondary' : 'primary' }}" href="{{ path('app_colony',{id:world.id}) }}">Ouvrir cette colonie<span class="visually-hidden"> : {{ world.name }}</span></a>
                         <a class="secondary" href="{{ path('app_planets',{_fragment:'planet-' ~ world.id}) }}">Renommer ou consulter ses bonus<span class="visually-hidden"> : {{ world.name }}</span></a>
                     </div>
@@ -148,7 +148,7 @@
                     </div>
                     <div class="planet-index-actions">
                         <a class="primary full" href="{{ path('app_colony',{id:world.id}) }}">{{ chrome.planet and world.id==chrome.planet.id?'Gérer cette planète':'Sélectionner cette planète' }} {{ ui.icon('arrow') }}</a>
-                        <div class="planet-index-shortcuts">
+                        <div class="planet-index-shortcuts d-flex flex-wrap">
                             <a href="{{ path('app_colony',{id:world.id,section:'buildings'}) }}">{{ ui.icon('buildings') }} Bâtiments</a>
                             <a href="{{ path('app_colony',{id:world.id,section:'ships'}) }}">{{ ui.icon('fleet') }} Chantier</a>
                             <a href="{{ path('app_fleets',{origin:world.id}) }}">{{ ui.icon('fleet') }} Flotte</a>

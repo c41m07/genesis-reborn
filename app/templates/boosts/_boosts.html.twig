@@ -1,9 +1,9 @@
 <section id="inventory-boosts" class="inventory-bonuses" aria-labelledby="available-bonuses-title">
     <h2 id="available-bonuses-title" class="visually-hidden">Bonus disponibles</h2>
-    <div class="inventory-boost-layout">
-        <div class="inventory-board-stock">
+    <div class="inventory-boost-layout d-grid align-items-start">
+        <div class="inventory-board-stock d-grid">
         {% include 'boosts/_capacity.html.twig' %}
-        <article class="panel mission-card inventory-boost-stock">
+        <article class="panel mission-card inventory-boost-stock d-grid m-0">
             {% if boost_count == 0 %}
                 <div class="empty-state"><h3>Aucun bonus disponible</h3><p>Les récompenses de vos missions, événements et projets de guilde apparaîtront ici.</p></div>
             {% else %}
@@ -43,7 +43,7 @@
             <article class="boost-operation" data-inventory-review-target="operation" data-operation="queue-{{ item.id }}">
                 <h3>{{ row.label }} · {{ item.planet.name }}</h3>
                 <p>{% if item.itemLevel %}Niveau {{ item.itemLevel }}{% else %}Quantité : {{ item.quantity|quantity }}{% endif %} · Fin prévue : <time datetime="{{ item.finishAt|date('c') }}">{{ item.finishAt|date('d/m/Y H:i:s', preferences.timezone) }}</time></p>
-                <dl class="inventory-preview-times">
+                <dl class="inventory-preview-times d-grid">
                     <div><dt>Avant</dt><dd>{{ duration_label(row.seconds_before) }}</dd></div>
                     <div><dt>Après</dt><dd>{{ duration_label(row.seconds_after) }}</dd></div>
                 </dl>

@@ -300,9 +300,7 @@ body.authenticated.ui-refined .colony-redesign .colony-abandon-return {
 }
 
 .colony-redesign .colony-abandon-layout {
-    display: grid;
     grid-template-columns: minmax(0, 1fr);
-    align-items: start;
     gap: 20px;
 }
 
@@ -448,12 +446,12 @@ body.authenticated.ui-refined .colony-redesign .colony-comparison th[data-compar
 }
 
 /* Les priorités de l’empire accompagnent la colonie active, en flux normal sur mobile. */
-.core-overview-top { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:stretch; margin-block-end:16px; }
+.core-overview-top { grid-template-columns:minmax(0,1fr); gap:14px; margin-block-end:16px; }
 .core-overview-top .empire-banner { min-width:0; }
 .core-empire-watch { min-width:0; margin:0; padding:16px; }
 .core-empire-watch h2 { margin:0 0 5px; font-size:20px; }
 .core-empire-watch p { margin:0 0 8px; }
-.core-empire-deadlines { display:grid; gap:8px; list-style:none; padding:0; margin:12px 0; }
+.core-empire-deadlines { gap:8px; list-style:none; margin:12px 0; }
 .core-empire-deadline {
     display:flex;
     align-items:baseline;
@@ -504,7 +502,7 @@ body.authenticated.ui-refined .colony-redesign.player-planets-board .planet-boar
 body.authenticated.ui-refined .colony-redesign.player-planets-board .planet-board-hero h2 { font-size:clamp(1.35rem,2.2vw,1.85rem); }
 body.authenticated.ui-refined .colony-redesign.player-planets-board .planet-index-actions { align-self:end; display:flex; flex-wrap:wrap; justify-content:flex-start; align-items:center; min-width:0; }
 body.authenticated.ui-refined .colony-redesign.player-planets-board .planet-index-actions > .full { width:auto; max-width:100%; }
-body.authenticated.ui-refined .colony-redesign.player-planets-board .planet-index-shortcuts { display:flex; flex-wrap:wrap; min-width:0; }
+body.authenticated.ui-refined .colony-redesign.player-planets-board .planet-index-shortcuts { min-width:0; }
 body.authenticated.ui-refined .colony-redesign.player-planets-board .empty-state { grid-column:1 / -1; }
 @media(max-width:1000px) {
     body.authenticated.ui-refined .colony-redesign.player-planets-board .planet-index-grid { grid-template-columns:minmax(0,1fr); }
@@ -516,12 +514,12 @@ body.authenticated.ui-refined .colony-redesign.player-planets-board .empty-state
 body[data-theme="light"] .player-planets-board .colony-comparison-rate[data-trend="-1"] { color:#9b2839; }
 body[data-theme="light"] .player-planets-board .colony-comparison-rate[data-trend="1"] { color:#236642; }
 .player-planets-board .colony-comparison-quick { margin-top:1.2rem; }
-.player-planets-board .colony-comparison-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.player-planets-board .colony-comparison-cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
 /* P10 : les cartes d’accès restent des raccourcis. La table conserve chaque ressource et chaque file. */
-.player-planets-board .colony-comparison-card { min-width:0; padding:1rem; display:grid; gap:.8rem; }
+.player-planets-board .colony-comparison-card { min-width:0; padding:1rem; gap:.8rem; }
 .player-planets-board .colony-comparison-card.is-current { border-color:color-mix(in srgb,var(--accent) 30%,var(--line)); }
 .player-planets-board .colony-comparison-card .planet-board-hero h3 { margin:0; font-size:clamp(1.3rem,2vw,1.65rem); }
 .player-planets-board .colony-comparison-card .planet-board-hero p { margin:.3rem 0 0; color:var(--muted); }
 .player-planets-board .colony-comparison-card-activity p { margin:0; }
-.player-planets-board .colony-comparison-card-actions { display:flex; flex-wrap:wrap; align-self:end; gap:.55rem; }
+.player-planets-board .colony-comparison-card-actions { align-self:end; gap:.55rem; }
 @media(max-width:850px) { .player-planets-board .colony-comparison-cards { grid-template-columns:minmax(0,1fr); } }

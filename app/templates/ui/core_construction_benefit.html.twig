@@ -4,7 +4,7 @@
 {% set benefit = preferred ?: (positive|first) %}
 {% if benefit %}
     {% set benefit = benefit.summary|default(benefit) %}
-    <div class="core-catalogue-gain core-unit-gain" data-catalogue-main-gain>
+    <div class="core-catalogue-gain d-grid align-items-baseline core-unit-gain" data-catalogue-main-gain>
         <span>{{ benefit.label }}{% if benefit.label == 'Attaque' %} par tir{% endif %}</span>
         <strong>{% include 'ui/catalogue_benefit_value.html.twig' with {benefit:benefit} only %}</strong>
     </div>

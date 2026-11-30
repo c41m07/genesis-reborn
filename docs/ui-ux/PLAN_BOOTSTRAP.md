@@ -4,7 +4,7 @@
 
 Un joueur retrouve les mêmes commandes et la même identité visuelle sur ordinateur et mobile, avec des formulaires, tableaux et panneaux cohérents dans les deux thèmes. Bootstrap devient la base de présentation de toutes les pages web du jeu et de l’administration. Le thème Genesis porte les couleurs, les illustrations, les icônes et les éléments de jeu spécifiques.
 
-**État au 30 novembre 2026** — lots 0 à 4 réalisés sur `dev`, 5 lots sur 10. Le lot 5 couvre l’empire et l’économie. L’inventaire initial comptait 73 fichiers CSS et 303 gabarits HTML Twig, fragments compris. Encore compile les assets et Stimulus pilote les interactions.
+**État au 30 novembre 2026** — lots 0 à 5 réalisés sur `dev`, 6 lots sur 10. Le lot 6 couvre les guildes et la vie du joueur. L’inventaire initial comptait 73 fichiers CSS et 303 gabarits HTML Twig, fragments compris. Encore compile les assets et Stimulus pilote les interactions.
 
 | Lot | Résultat et travail prévu | Critère de fin |
 | --- | --- | --- |
@@ -77,3 +77,9 @@ Les 13 scénarios navigateur ciblés ont réussi en base isolée, dont le change
 Les huit captures de l’accueil, de la connexion, de l’inscription et des mentions légales à 390 et 1440 px ont été comparées avant/après dans un viewport de 900 px de haut. Pour la connexion et l’inscription sur ordinateur, l’illustration latérale a été exclue de la mesure car son décodage varie entre les captures. Aucun pixel des zones comparées ne dépasse 3 niveaux d’écart par canal RVB. Les champs de connexion, d’inscription et de récupération gardent une police de 16 px aux six largeurs contrôlées, de 320 à 1920 px.
 
 Les 24 scénarios navigateur ciblés ont réussi en base isolée. Pendant la première série, une ancienne surveillance Encore a remplacé le manifeste et interrompu deux scénarios. Après redémarrage de la surveillance, les deux scénarios et le contrôle de la taille des champs ont réussi. La compilation de production et le lint statique passent également.
+
+**Lot 5 — Empire et économie.** Les quatre catalogues partagent les utilitaires Bootstrap pour les bannières, les gains, les repères de rang et le groupe Quantité / Max. Les grilles de la vue générale, du suivi des colonies et du guide technologique, les confirmations de l’inventaire et les filtres des cours de la Bourse utilisent les mêmes utilitaires. Le volet des files conserve ses seuils, le champ numérique sa largeur en chiffres et les tuiles de coût leur adaptation à la largeur de la carte. Les classes de mise en page remplacent 84 déclarations dans six feuilles CSS. Le lot porte sur les fragments économiques communs sans intervenir dans les trois gabarits principaux de la PR nº 232.
+
+La comparaison porte sur les quatre catalogues à 1920 × 1080 et 390 × 844 dans les deux thèmes. Pour Recherche, Chantier et Défenses, aucun pixel des zones de contenu comparées (ordinateur à partir de x = 300, y = 550 et mobile à partir de y = 250) ne dépasse 3 niveaux RVB d’écart. Sur Bâtiments, les valeurs de production diffèrent entre les colonies synthétiques. La recette contrôle la géométrie des cartes et la visibilité de la commande. En base isolée, les tests PHP de publication/achat et d’historique limité à l’univers passent (39 assertions).
+
+Les 11 scénarios navigateur ciblés ont réussi, dont la saisie de 291 puis Max à 390 px, la lisibilité des coûts à 320 px, la commande de construction, le retour dans la colonie, les cases vides de l’inventaire et le guide technologique au clavier. Compilation de production et lint statique réussis.
