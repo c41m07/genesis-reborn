@@ -8,6 +8,7 @@ final class CombatReportPresenter
      * @return array{
      *     rows: list<array<string, mixed>>,
      *     rows_by_side: array{own: list<array<string, mixed>>, enemy: list<array<string, mixed>>},
+     *     replacement_values: array<string, array<string, int|float>|null>,
      *     totals: array<string, array{initial: int, lost: int, remaining: int}>,
      *     round_details: list<array<string, mixed>>,
      *     reconstruction: list<array<string, mixed>>,
@@ -121,11 +122,15 @@ final class CombatReportPresenter
         // Le bilan compte les unités avant reconstruction, selon les camps déjà déterminés.
         // Il inclut les renforts enregistrés, même s’ils arrivent après le premier round.
         $replacementValues = ['own' => [], 'enemy' => []];
+        $remainingRebuilds = $snapshot['defense_rebuilt'] ?? [];
         foreach ($groups as $key => $group) {
             $side = $group['side'];
             $lost = $group['lost'];
             if ($group['role'] === 'static_defense') {
-                $lost = max(0, $lost - ($snapshot['defense_rebuilt'][$group['slug'].':'.$group['tier']] ?? 0));
+                $family = $group['slug'].':'.$group['tier'];
+                $rebuilt = min($lost, $remainingRebuilds[$family] ?? 0);
+                $remainingRebuilds[$family] = ($remainingRebuilds[$family] ?? 0) - $rebuilt;
+                $lost -= $rebuilt;
             }
             if ($lost > 0 && $replacementValues[$side] !== null) {
                 if ($prices[$key] === null) {

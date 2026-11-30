@@ -163,7 +163,7 @@ test('L7A A : colonies, renommage, stocks et bilan complets sur quatre formats',
   await page.goto(abandon);
   await capture(page, info, 'abandon-nom-long', 'light', 390);
   await page.goto('/planetes/' + user.planet);
-  await expect(page.locator('.dashboard-metrics')).toContainText('2/2');
+  await expect(page.locator('.pont-indicateurs')).toContainText('2/2');
   const deadline = page.locator('.core-empire-watch').getByRole('link', { name: /Mine à ciel ouvert/ });
   await deadline.focus();
   await expect(deadline).toBeFocused();

@@ -76,9 +76,11 @@ final class GuildCommandControllerTest extends WebTestCase
         $client->loginUser($owner->player);
         $page = $client->request('GET', '/guildes/hall');
         self::assertResponseIsSuccessful();
-        $page = $client->click($page->selectLink('Ouvrir le Centre de commandement')->link());
+        $page = $client->click($page->filter('#hall-directory-overview a[href$="/installations/command"]')->link());
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('h1', 'Centre de commandement');
+        $page = $client->click($page->selectLink('Ouvrir les plans de guerre')->link());
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('h1', 'Plans de guerre');
         self::assertSelectorTextContains('#command-open-plans + p', 'Aucun plan');
 
         $form = $page->selectButton('Créer un plan pour cette cible')->form(['target' => $targetId]);

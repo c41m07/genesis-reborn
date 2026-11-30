@@ -97,7 +97,7 @@ test('Planches joueur : rails de décision sur grand écran et flux mobile sans 
                         await details.scrollIntoViewIfNeeded();
                     }
                     await page.screenshot({ path: info.outputPath('P12-selection-' + width + 'x' + height + '.png'), scale: 'css', animations: 'disabled' });
-                    await details.getByRole('button', { name: 'Fermer les détails' }).click();
+                    await details.getByRole('button', { name: 'Retour au guide' }).click();
                     await expect(details).toBeHidden();
                     await expect(item).toBeFocused();
                 }

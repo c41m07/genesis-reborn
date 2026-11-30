@@ -197,7 +197,7 @@ test('Flottes entrantes : transport neutre, propre retour séparé et demande d�
   runIsolatedSql(data.project,"INSERT INTO fleet_ship(fleet_id,slug,tier,quantity) VALUES("+own+",'transport','basic',1)");
   await page.setViewportSize({width:1440,height:1000});
   for(const [label,url,container] of [
-    ['vue-generale','/planetes/'+data.defender.planetId,'.dashboard-secondary'],
+    ['vue-generale','/planetes/'+data.defender.planetId,'.pont-local'],
     ['flottes','/flottes','#active-missions'],
   ]) {
     await page.goto(url);

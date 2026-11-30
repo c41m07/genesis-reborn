@@ -5,7 +5,12 @@ import AxeBuilder from '@axe-core/playwright';
 async function verifyBannerLayers(banner) {
     const image = banner.locator('.pont-paysage');
     const action = banner.getByRole('link', {name:/Explorer la galaxie/});
-    await expect(image).toHaveCSS('position','absolute');
+    const narrow = banner.page().viewportSize().width <= 650;
+    await expect(image).toHaveCSS('position',narrow ? 'static' : 'absolute');
+    if (narrow) {
+        const box = await image.boundingBox();
+        expect((await banner.locator('.pont-legende').boundingBox()).y).toBeGreaterThanOrEqual(box.y + box.height);
+    }
     expect(await image.evaluate(el => el.complete && el.naturalWidth > 0)).toBe(true);
     expect(await banner.evaluate(el => getComputedStyle(el,'::before').backgroundImage)).toContain('linear-gradient');
     await action.scrollIntoViewIfNeeded();

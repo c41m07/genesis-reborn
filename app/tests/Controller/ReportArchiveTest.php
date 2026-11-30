@@ -68,6 +68,33 @@ final class ReportArchiveTest extends WebTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
+    public function testTheSharedSnapshotPreservesEachReportType(): void
+    {
+        $diplomacy = new \App\Entity\DiplomaticReport($this->player->currentPlayerUniverse, $this->recipient->currentPlayerUniverse,
+            'orbit', 'requested', 'Alpha:1:1', null, new \DateTimeImmutable('2026-11-12T14:00:00Z'));
+        $this->em->persist($diplomacy);
+        $this->em->flush();
+        $paths = [
+            '/rapports/combat/'.explode(':', $this->keys[0])[1],
+            '/rapports/espionnage/'.explode(':', $this->keys[1])[1],
+            '/rapports/diplomatie/'.$diplomacy->id,
+        ];
+        foreach ($paths as $path) {
+            $this->client->loginUser($this->player);
+            $private = $this->client->request('GET', $path);
+            $title = $private->filter('main h1')->text();
+            $this->client->submit($private->selectButton('Partager le rapport')->form());
+            self::assertResponseStatusCodeSame(303);
+            $address = $this->client->getResponse()->headers->get('Location');
+            $this->client->restart();
+            $this->client->request('GET', $address);
+            self::assertResponseIsSuccessful();
+            self::assertSelectorTextSame('main h1', $title);
+            self::assertSelectorNotExists('form');
+            self::assertSelectorNotExists('main a[href^="/"]');
+        }
+    }
+
     private function player(string $name,string $slug='omega-1'): Player
     {
         $data=new RegistrationData();$data->email=strtolower($name).'@example.test';$data->username=$name;$data->plainPassword='A-test-password-2026';

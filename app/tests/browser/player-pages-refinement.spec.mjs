@@ -72,7 +72,7 @@ test('Pages validées : diplomatie, profil et inventaire, thèmes, clavier et é
 
   const navigation=page.getByRole('navigation',{name:'Navigation de guilde'});
   const hallAvailable = await page.getByRole('link', { name: 'Ouvrir le Hall' }).count() > 0;
-  const guildTabs = ['Vue générale', 'Membres', 'Grades et permissions', 'Projets collectifs'];
+  const guildTabs = ['Vue générale', /Candidatures\s*0/, 'Membres', 'Grades et permissions', 'Projets collectifs'];
   if (hallAvailable) guildTabs.push('Hall de guilde');
   guildTabs.push('Personnalisation', 'Gestion');
   await expect(navigation.getByRole('link')).toHaveText(guildTabs);

@@ -427,6 +427,6 @@ test('Sur mobile, les ressources et la file partagent un volet sans modifier les
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(user.path);
     await expect(toggle).toHaveAttribute('aria-controls', 'resource-details');
-    await expect(page.locator('.dashboard-activity [data-live-region=queues]')).toBeVisible();
+    await expect(page.locator('.pont-files [data-live-region=queues]')).toBeVisible();
     await expect(queue).toHaveCount(0);
 });

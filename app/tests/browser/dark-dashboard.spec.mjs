@@ -17,9 +17,9 @@ test('Thème sombre par défaut : dashboard structuré et navigation responsive'
   const colonyPath = new URL(page.url()).pathname;
   await expect(page.locator('body')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('link[href*=wireframe-theme]')).toHaveCount(0);
-  await expect.poll(() => page.locator('.dashboard-metrics').evaluate(el => getComputedStyle(el).display)).toBe('grid');
-  await expect.poll(() => page.locator('.dashboard-layout').evaluate(el => getComputedStyle(el).display)).toBe('grid');
-  const metrics = page.locator('.dashboard-metrics .metric-card');
+  await expect.poll(() => page.locator('.pont-indicateurs').evaluate(el => getComputedStyle(el).display)).toBe('grid');
+  await expect.poll(() => page.locator('.pont-travail').evaluate(el => getComputedStyle(el).display)).toBe('grid');
+  const metrics = page.locator('.pont-indicateurs .metric-card');
   await expect(metrics).toHaveCount(4);
   await expect(metrics.nth(0)).toContainText('Planètes');
   await expect(metrics.nth(1)).toContainText('Points d’empire');

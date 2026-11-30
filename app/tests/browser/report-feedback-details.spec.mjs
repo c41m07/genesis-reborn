@@ -44,17 +44,20 @@ test('Renseignements : rangs actuels, ancien format, ressources et détection', 
     WHERE p.email=${quote(email)} LIMIT 1`);
   const id = queryIsolatedSql(project, 'SELECT MAX(id) FROM espionage_report');
   await page.goto(`/rapports/espionnage/${id}`);
-  await expect(page.locator('.intel-section[open]')).toHaveCount(5);
-  for(const summary of await page.locator('.intel-section > summary').all()) { await summary.focus(); await page.keyboard.press('Enter'); }
-  await expect(page.locator('.intel-section[open]')).toHaveCount(0);
-  for(const summary of await page.locator('.intel-section > summary').all()) { await summary.focus(); await page.keyboard.press('Enter'); }
-  await expect(page.locator('.intel-section[open]')).toHaveCount(5);
-  for (const [label, level] of [['Mine basique', 4], ['Mine orbitale', 2], ['Recherche historique', 3], ['Recherche supérieure', 5]]) {
-    await expect(page.locator('.intel-card').filter({ hasText: label })).toContainText(`Niveau ${level}`);
+  const sections = page.locator('.rr-fold');
+  await expect(sections).toHaveCount(5);
+  await expect(sections.first()).toHaveAttribute('open','');
+  for (const section of await sections.all()) {
+    if (await section.getAttribute('open') !== null) await section.locator('summary').press('Enter');
+    await section.locator('summary').press('Enter');
+    await expect(section).toHaveAttribute('open','');
   }
-  await expect(page.locator('.intel-card').filter({ hasText: 'Métal' })).toContainText('12,00 k');
-  await expect(page.locator('.intel-card').filter({ hasText: 'Métal' }).locator('abbr').first()).toHaveAttribute('title', '12 000');
-  await expect(page.locator('.intel-card').filter({ hasText: 'Escadre' })).toContainText('4 000');
+  for (const [label, level] of [['Mine basique',4],['Mine orbitale',2],['Recherche historique',3],['Recherche supérieure',5]]) {
+    await expect(page.getByRole('row').filter({hasText:label}).getByRole('cell').last()).toHaveText(String(level));
+  }
+  const metal = page.getByRole('row').filter({hasText:'Métal'});
+  await expect(metal.getByRole('cell')).toHaveText(['12 000','+1,50','50 000']);
+  await expect(page.getByRole('row').filter({hasText:'Escadre'}).getByRole('cell').last()).toHaveText('4 000');
   await expect(page.getByText('Aucun élément détecté dans cette catégorie.')).toBeVisible();
   for (const width of [1920, 1280, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -65,20 +68,19 @@ test('Renseignements : rangs actuels, ancien format, ressources et détection', 
   delete snapshot.fleets;
   runIsolatedSql(project, `UPDATE espionage_report SET snapshot=${quote(JSON.stringify(snapshot))}, intel_categories=3 WHERE id=${Number(id)}`);
   await page.reload();
-  const unknownIntel = page.locator('.intel-unknown');
-  await expect(unknownIntel.getByText('Recherches : inconnu', { exact: true })).toBeVisible();
-  await expect(unknownIntel.getByText('Flottes : inconnu', { exact: true })).toBeVisible();
-  await expect(page.locator('.intel-section')).toHaveCount(3);
-  await expect(page.locator('.intel-board-summary')).toContainText('Métal observé');
-  await expect(page.locator('.intel-board-summary abbr')).toHaveAttribute('title', '12 000');
+  const unknownIntel = page.locator('.rr-unknown');
+  await expect(unknownIntel.getByText('Recherches · inconnu', { exact: true })).toBeVisible();
+  await expect(unknownIntel.getByText('Flottes · inconnu', { exact: true })).toBeVisible();
+  await expect(page.locator('.rr-fold')).toHaveCount(3);
+  await expect(metal.getByRole('cell').first()).toHaveText('12 000');
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.screenshot({ path: testInfo.outputPath('P03-intel-partiel-1920x1080.png'), scale:'css', animations:'disabled' });
   runIsolatedSql(project, `UPDATE espionage_report SET result='detected', intel_categories=0, snapshot='{}' WHERE id=${Number(id)}`);
   await page.reload();
-  await expect(page.getByRole('status')).toContainText('Sondes détectées');
-  await expect(page.locator('.intel-section')).toHaveCount(0);
-  await expect(page.locator('.intel-board-summary')).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Sondes détectées'})).toBeVisible();
+  await expect(page.locator('.rr-fold')).toHaveCount(0);
+  await expect(page.getByRole('table')).toHaveCount(0);
 });
 
 test('Combats : filtre économique, pertes lisibles et défilement clavier', async ({ page }, testInfo) => {
@@ -103,13 +105,11 @@ test('Combats : filtre économique, pertes lisibles et défilement clavier', asy
   await expect(page.getByRole('link', { name: 'Combats', exact: true })).toHaveAttribute('aria-current', 'page');
   await page.screenshot({ path: testInfo.outputPath('reports-combat.png'), fullPage: true, animations: 'disabled' });
   await report.click();
-  await expect(page.getByRole('rowheader', { name: 'Escadre de défense' })).toBeVisible();
-  await expect(page.getByRole('cell', { name: '12,00 k', exact: true })).toBeVisible();
-  await expect(page.getByRole('cell', { name: '12,00 k', exact: true }).locator('abbr')).toHaveAttribute('title', '12 000');
-  await expect(page.getByRole('cell', { name: '−1 234', exact: true })).toBeVisible();
-  const losses = page.getByRole('region', { name: 'Bilan des pertes', exact: true });
-  await losses.focus();
-  await expect(losses).toBeFocused();
+  const family = page.locator('.rr-unit').filter({has:page.getByText('Escadre de défense',{exact:true})});
+  await expect(family.getByRole('button',{name:/Basique/})).toContainText('12 000');
+  await expect(family.locator('[data-stats=all] .rr-negative')).toHaveText('−1 234');
+  await family.getByRole('button',{name:/Basique/}).press('Enter');
+  await expect(family.locator('[data-stats=basic]')).toBeVisible();
   for (const width of [1280, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
@@ -124,7 +124,7 @@ test('Combats : filtre économique, pertes lisibles et défilement clavier', asy
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await page.screenshot({ path: testInfo.outputPath('combat-detail-390.png'), fullPage: true, animations: 'disabled' });
-  await expect(page.getByText('Le détail des rounds n’est pas disponible pour ce rapport historique.')).toBeVisible();
+  await expect(page.getByText('Le détail des rounds est indisponible pour ce rapport historique.')).toBeVisible();
 
   snapshot.participants[0].camp = 'defenders';
   snapshot.participants[0].units.push(
@@ -145,75 +145,32 @@ test('Combats : filtre économique, pertes lisibles et défilement clavier', asy
   const logId = queryIsolatedSql(project, `SELECT id FROM combat_log WHERE combat_event_id=${eventId}`);
   runIsolatedSql(project, `UPDATE combat_log SET snapshot=${quote(JSON.stringify(snapshot))}, rounds=${quote(JSON.stringify(rounds))} WHERE id=${Number(logId)}`);
   await page.reload();
-  const own = page.getByRole('table', { name: 'Votre camp · Round 1', exact: true });
-  const enemy = page.getByRole('table', { name: 'Camp adverse · Round 1', exact: true });
-  await expect(own.getByRole('row')).toHaveCount(5);
-  await expect(enemy.getByRole('row')).toHaveCount(2);
-  const intermediate = own.getByRole('row').filter({ hasText: 'Chasseur intermédiaire' });
-  await expect(intermediate.getByRole('cell')).toHaveText(['2', '−1', '1', '1', '1', '0', '100 %']);
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  const [balance, roundsRail] = await Promise.all([page.locator('.player-combat-core').boundingBox(), page.locator('#combat-rounds').boundingBox()]);
-  expect(roundsRail.x).toBeGreaterThanOrEqual(balance.x + balance.width);
-  const guideToggle = page.locator('.first-steps-popup[open] > summary');
-  if (await guideToggle.isVisible()) await guideToggle.click();
-  await expect(guideToggle).toHaveCount(0);
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  await page.screenshot({ path: testInfo.outputPath('P02-combat-rounds-1920x1080.png'), scale:'css', animations:'disabled' });
-
-  const round = page.locator('#combat-rounds .combat-round').first();
-  const roundSummary = round.locator('summary');
-  await roundSummary.focus();
-  await page.keyboard.press('Enter');
-  await expect(round).not.toHaveAttribute('open', '');
-  await page.keyboard.press('Enter');
-  await expect(round).toHaveAttribute('open', '');
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-
-  // La comparaison reste dans le rail, mais chaque camp conserve une ligne de valeurs entière.
-  const measureRound = () => round.locator('.combat-versus').evaluate(comparison => {
-    const [own, enemy] = [...comparison.querySelectorAll('.combat-side')];
-    const row = own.querySelector('tbody tr');
-    const firstValue = row.querySelector('[data-label="Début"]');
-    const nextValue = row.querySelector('[data-label="Pertes"]');
-    const first = firstValue.getBoundingClientRect();
-    const next = nextValue.getBoundingClientRect();
-    const range = document.createRange();
-    range.selectNodeContents(firstValue);
-    return {
-      comparisonWidth: Math.round(comparison.clientWidth),
-      campWidth: Math.round(own.getBoundingClientRect().width),
-      firstValueWidth: Math.round(first.width),
-      valueTextWidth: Math.round(range.getBoundingClientRect().width),
-      campsStacked: own.getBoundingClientRect().bottom <= enemy.getBoundingClientRect().top,
-      valuesFit: first.right <= next.left && range.getBoundingClientRect().right <= first.right,
-      inlineLabel: getComputedStyle(firstValue, '::before').content,
-      noOverflow: comparison.scrollWidth <= comparison.clientWidth + 1,
-    };
-  });
-  await expect.poll(measureRound).toMatchObject({
-    campsStacked: true,
-    valuesFit: true,
-    inlineLabel: '"Début"',
-    noOverflow: true,
-  });
-  await testInfo.attach('P02-round-ouvert-mesures-FHD.json', {
-    body: JSON.stringify(await measureRound(), null, 2),
-    contentType: 'application/json',
-  });
-  const rebuilt = page.getByRole('table', { name: 'Bilan des défenses planétaires par type et par rang', exact: true });
-  await expect(rebuilt.getByRole('row').filter({ hasText: 'Tourelle ionique' }).getByRole('cell')).toHaveText(['Intermédiaire', '10', '3', '−7']);
-  const versus = page.getByRole('region', { name: 'Round 1, comparaison des camps', exact: true });
-  for (const width of [1440, 768, 390, 320]) {
-    await page.setViewportSize({ width, height: 900 });
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await expect(own.getByRole('row').filter({ hasText: 'Chasseur intermédiaire' }).locator('[data-label="Précision"]')).toBeVisible();
-    expect(await versus.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-    await page.screenshot({ path: testInfo.outputPath(`rapport-A-${width}.png`), fullPage: true, animations: 'disabled' });
+  const round = page.locator('.rr-log > details').filter({has:page.getByText('Round 1',{exact:true})});
+  await expect(round).not.toHaveAttribute('open','');
+  const summary = round.locator(':scope > summary');
+  await summary.press('Enter');
+  const camps = round.locator('.rr-army');
+  await expect(camps).toHaveCount(2);
+  const own = camps.filter({has:page.getByRole('heading',{name:'Défenseurs'})});
+  const intermediate = own.getByRole('button',{name:/Escadre de défense · Intermédiaire · 2/});
+  await intermediate.press('Enter');
+  await expect(intermediate).toHaveAttribute('aria-pressed','true');
+  await expect(intermediate.locator('../..').locator('[data-stats=intermediate] dd')).toHaveText(['1','1','100 %','−1']);
+  await intermediate.press('Enter');
+  await expect(intermediate.locator('../..').locator('[data-stats=all]')).toBeVisible();
+  const reconstruction = page.locator('details').filter({has:page.getByText('Bilan des défenses reconstruites',{exact:true})});
+  await reconstruction.locator('summary').press('Enter');
+  await expect(reconstruction.getByRole('row').filter({hasText:'Tourelle ionique · Intermédiaire'}).getByRole('cell')).toHaveText(['10','3','7']);
+  for (const width of [1920,1440,768,390,320]) {
+    await page.setViewportSize({width,height:900});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const [left,right] = await Promise.all([camps.first().boundingBox(),camps.last().boundingBox()]);
+    if (width >= 1440) expect(right.x).toBeGreaterThanOrEqual(left.x+left.width);
+    else expect(right.y).toBeGreaterThanOrEqual(left.y+left.height);
+    await page.screenshot({path:testInfo.outputPath(`rapport-combat-${width}.png`),fullPage:true,animations:'disabled'});
   }
-  await versus.focus();
-  await expect(versus).toBeFocused();
-  await expect(own.getByRole('row').filter({ hasText: 'Chasseur intermédiaire' }).getByRole('cell')).toHaveCount(7);
-  await page.screenshot({ path: testInfo.outputPath('combat-versus-320.png'), fullPage: true, animations: 'disabled' });
+  await summary.press('Enter');
+  await expect(round).not.toHaveAttribute('open','');
 });
 
 test('Retour admin : titre long, note lisible et sauvegarde du suivi', async ({ page }, testInfo) => {

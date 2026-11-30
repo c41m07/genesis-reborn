@@ -66,7 +66,7 @@ test('Rapports A : transport complet, retour filtré, effacement, thèmes et lec
     await page.getByLabel('Nom de planète').fill(planetName);
     await page.getByRole('button', { name: 'Rechercher les rapports' }).click();
     await expect(page).toHaveURL(/planet=/);
-    await page.locator(`a[href*="/rapports/transport/${id}"]`).click();
+    await page.locator(`a.report-row[href*="/rapports/transport/${id}"]`).click();
     const reportUrl = page.url();
     await expect(page.locator('.rr-result h1')).toHaveText('Livraison effectuée');
     await expect(page.locator('.report-notice-form')).toBeHidden();
@@ -88,7 +88,10 @@ test('Rapports A : transport complet, retour filtré, effacement, thèmes et lec
         await page.screenshot({ path: info.outputPath(`transport-A-${width}.png`), fullPage: true, animations: 'disabled' });
     }
     for (const theme of ['dark', 'light']) {
-        await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
+        runIsolatedSql(project, `UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE email='${email}'`);
+        await page.reload();
+        await expect(page.locator('body')).toHaveAttribute('data-theme',theme);
+        await returned.locator('summary').click();
         expect((await new AxeBuilder({ page }).include('.rr-sheet').analyze()).violations.filter(v => ['serious', 'critical'].includes(v.impact))).toEqual([]);
         await page.screenshot({ path: info.outputPath(`transport-A-${theme}.png`), fullPage: true, animations: 'disabled' });
     }

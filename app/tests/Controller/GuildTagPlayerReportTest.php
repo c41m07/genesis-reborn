@@ -317,7 +317,7 @@ final class GuildTagPlayerReportTest extends WebTestCase
         $connection=$this->em->getConnection();
         $crawler=$this->client->request('GET','/guildes');
         self::assertResponseIsSuccessful();
-        self::assertSame(['Vue générale','Membres','Grades et permissions','Projets collectifs','Personnalisation','Gestion'],$crawler->filter('nav[aria-label="Navigation de guilde"] a')->each(fn($node)=>$node->text()));
+        self::assertSame(['Vue générale','Candidatures 0','Membres','Grades et permissions','Projets collectifs','Personnalisation','Gestion'],$crawler->filter('nav[aria-label="Navigation de guilde"] a')->each(fn($node)=>$node->text()));
         self::assertSelectorNotExists('.guild-members-table');
         self::assertSelectorNotExists('#guild-ranks-title');
         $this->client->request('GET','/guildes/membres');

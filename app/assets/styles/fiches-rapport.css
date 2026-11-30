@@ -84,3 +84,19 @@
 .rr-public-brand {display:flex;align-items:baseline;gap:16px;border-bottom:1px solid #30445e;font-weight:700}
 .rr-public-brand span {font-weight:400;color:#b2c4d7}
 .rr-public .rr-rank {cursor:pointer}
+
+#main .rr-cost dd {order:-1}
+:is(html,body)[data-theme="light"] #main .rr-sheet {
+    --rr-panel:#fff;
+    --rr-inset:#f1f5f9;
+    --rr-border:#aab8c6;
+    --rr-copy:#162c40;
+    --rr-muted:#42566a;
+    --rr-link:#075c76;
+}
+:is(html,body)[data-theme="light"] #main .rr-result {background:#e2f1f6}
+:is(html,body)[data-theme="light"] #main .rr-result h1 {color:#185954}
+:is(html,body)[data-theme="light"] #main .rr-risk {background:#f9e8ea}
+:is(html,body)[data-theme="light"] #main :is(.rr-risk h1,.rr-loss strong,.rr-negative) {color:#912937}
+
+#main .rr-sheet :is(h2,h3), #main .rr-sheet .rr-card > p:not(.rr-muted) {color:var(--rr-copy)}

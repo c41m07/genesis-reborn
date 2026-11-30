@@ -354,7 +354,7 @@ final class FleetDestinationTest extends WebTestCase
             $this->client->request('GET',$url);self::assertResponseIsSuccessful();
             self::assertSelectorTextSame('h1',$title);
             self::assertSelectorExists('nav[aria-label="Navigation des flottes"] a[href="'.$url.'"][aria-current="page"]');
-            self::assertSelectorExists('.sidebar a[href="/flottes"].active');
+            self::assertSelectorExists('.sidebar a[href="/flottes/preparer"].active');
             self::assertSelectorCount(1,'[data-live-region="'.$region.'"]');
             self::assertSelectorCount($url === '/flottes/quai' ? 1 : 0, '[data-live-region="fleet-jump-instability"]');
             self::assertSelectorNotExists('#fleet-jump-unstable-title');

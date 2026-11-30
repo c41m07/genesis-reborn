@@ -19,7 +19,7 @@ test('Parcours : comparaison, économie, rubriques et aperçus réels', async ({
   await expect(page).toHaveURL(/planetes\/\d+$/);
   const home=page.url(), accessResults=[];
   await page.locator('.overview-score-detail summary').press('Enter');
-  await expect(page.locator('.empire-banner .empire-points')).toBeVisible();
+  await expect(page.locator('.overview-score-detail .empire-points')).toBeVisible();
   await page.goto(home+'?section=buildings');
   await expect(page.locator('.catalog-operations-rail')).toBeVisible();
   await expect(page.locator('.catalog-operations-rail')).toHaveCSS('position','sticky');
@@ -63,7 +63,7 @@ test('Parcours : comparaison, économie, rubriques et aperçus réels', async ({
   setMetalStock(5000);
   await page.goto(home);
   await expect(page.locator('.economy-balance,.dashboard-colonies')).toHaveCount(0);
-  await expect(page.locator('.dashboard-metrics a[href="/planetes"]')).toBeVisible();
+  await expect(page.locator('.pont-indicateurs a[href="/planetes"]')).toBeVisible();
   const metalEconomy=page.getByRole('region',{name:'Bilan économique : Métal',exact:true});
   await page.getByRole('button',{name:'Détails économiques : Métal',exact:true}).focus();
   await expect(metalEconomy,pageErrors.join(' ; ')).toBeVisible();
