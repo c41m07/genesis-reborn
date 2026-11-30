@@ -30,10 +30,12 @@
 }
 .first-steps-popup > summary::-webkit-details-marker { display: none; }
 .first-steps-popup-enhanced {
+    --guide-right: max(env(safe-area-inset-right), clamp(8px, 2.25vw, 44px));
+    --guide-bottom: max(calc(76px + env(safe-area-inset-bottom)), calc(15dvh - 22px));
     position: fixed;
-    bottom: 16px;
-    right: 0;
-    width: min(488px, calc(100vw - 10px));
+    bottom: var(--guide-bottom);
+    right: var(--guide-right);
+    width: min(488px, calc(100vw - var(--guide-right) - 8px));
     min-height: 44px;
     z-index: 24;
     margin: 0;
@@ -131,7 +133,7 @@
     .first-steps .first-steps-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media(max-width: 740px) {
-    .first-steps-popup-enhanced { bottom: calc(78px + env(safe-area-inset-bottom)); width: min(468px, calc(100vw - 8px)); }
+    .first-steps-popup-enhanced { width: min(468px, calc(100vw - var(--guide-right) - 8px)); }
     .first-steps-popup-panel { max-height: 62dvh; padding: 12px; }
     .first-steps-gesture-frame:not(.first-steps-gesture-frame--expanded) { width: min(72%, var(--guide-mobile-fit-width), calc(var(--guide-native-width) * .8)); }
     .first-steps-popup-actions a { font-size: .87rem; }

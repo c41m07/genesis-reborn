@@ -30,44 +30,14 @@ body[data-game-interface] .core-catalogue-header h1,body[data-game-interface] .p
 body[data-game-interface] :is(.pont-travail,.pont-panorama,.sidebar-raccourcis) :focus-visible{outline:3px solid var(--pont-ambre);outline-offset:2px}
 @media(max-width:1020px){.pont-travail{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
 @media(max-width:650px){.pont-travail{grid-template-columns:minmax(0,1fr)}.pont-local,.pont-suivi{gap:10px}.pont-panorama{display:block;min-height:0}.pont-panorama:before{display:none}.pont-paysage{position:static;display:block;height:105px;object-position:center 47%}.pont-legende{padding:12px 14px;align-items:center;background:#101b2b;gap:6px}.pont-legende p{font-size:10px;margin:0 0 5px}.pont-legende .pont-position{font-size:11px}body[data-game-interface] .pont-panorama h1{font-size:33px;margin:0 0 4px}.pont-carte{font-size:12px;padding:7px}.pont-carte .icon{display:none}.pont-files .section-heading{gap:.4rem}.pont-files .scene-live{font-size:8px}.pont-premiers{display:block}.pont-premiers a{margin-top:.7rem}.pont-travail{margin:12px 0}.pont-vaisseau{opacity:.68;height:85%;top:12%}.pont-station>div{max-width:72%}.pont-files .colony-queue-fold>summary{padding:10px}.pont-vol,.pont-station{min-height:145px!important}}
-/* Le résumé automatique reste dans la page. Une ouverture volontaire affiche
-   le guide à côté du chevron, y compris après défilement. */
-body[data-game-interface] .first-steps-popup-enhanced {
-    --guide-right: max(env(safe-area-inset-right), clamp(8px, 2.25vw, 44px));
-    --guide-bottom: max(calc(76px + env(safe-area-inset-bottom)), calc(15dvh - 22px));
-    --guide-top: calc(var(--topbar-height,68px) + var(--resource-stack-height, 88px) + 8px);
-    position: static !important;
-    width: auto !important;
-    min-height: 0;
-    margin: 0 !important;
-    pointer-events: none;
-}
+/* Le chevron reste à portée pendant le défilement. Chaque écran conserve la
+   place de son panneau d’aide pour laisser ses commandes accessibles. */
 body[data-game-interface] .first-steps-popup-enhanced > summary {
     position: fixed;
     inset: auto var(--guide-right) var(--guide-bottom) auto;
     z-index: 24;
     margin: 0;
     border-radius: 5px;
-}
-body[data-game-interface] .first-steps-popup--preview > .first-steps-popup-mount {
-    position: fixed;
-    right: calc(var(--guide-right) + 50px);
-    bottom: var(--guide-bottom);
-    width: min(390px, calc(100% - var(--guide-right) - 60px));
-    z-index: 24;
-    margin: 0;
-    pointer-events: none;
-}
-body[data-game-interface] .first-steps-popup-enhanced[open]:not(.first-steps-popup--preview) > .first-steps-popup-mount {
-    position: fixed;
-    right: calc(var(--guide-right) + 50px);
-    bottom: var(--guide-bottom);
-    width: min(435px, calc(100% - var(--guide-right) - 60px));
-    max-height: max(88px, calc(100dvh - var(--guide-top) - var(--guide-bottom)));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    z-index: 24;
-    margin: 0;
 }
 body[data-game-interface] .entry-home .entry-hero{border-radius:12px;min-height:clamp(410px,43vw,640px);background:#091c24}
 body[data-game-interface] .entry-home .entry-home-copy{background:linear-gradient(90deg,#071823e6,transparent);padding:clamp(22px,4vw,64px)}
