@@ -1,5 +1,5 @@
 <div id="resource-economy-{{ slug }}" class="empire-details resource-economy" popover="auto" role="region" aria-label="Bilan économique : {{ resource.label }}" data-hover-details-target="panel" data-action="pointerenter->hover-details#enter pointerleave->hover-details#leave toggle->hover-details#changed toggle->resource-strip#syncEconomy">
-<div class="empire-details-heading"><strong>{{ resource.label }} · {{ chrome.planet.name }}</strong><button type="button" class="resource-economy-close" popovertarget="resource-economy-{{ slug }}" popovertargetaction="hide" aria-label="Fermer les détails de {{ resource.label }}">×</button></div>
+<div class="empire-details-heading d-flex align-items-center justify-content-between top-0"><strong>{{ resource.label }} · {{ chrome.planet.name }}</strong><button type="button" class="resource-economy-close" popovertarget="resource-economy-{{ slug }}" popovertargetaction="hide" aria-label="Fermer les détails de {{ resource.label }}">×</button></div>
 <div class="empire-details-content">
 {% set inputs=resource.productionInputs %}
 <dl>

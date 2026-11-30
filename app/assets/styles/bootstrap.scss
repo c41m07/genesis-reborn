@@ -43,9 +43,9 @@ $layout-utilities: (
 
 // Émettre les utilitaires utilisés par les écrans migrés.
 $utilities: (
-  "display": map.get($utilities, "display"),
   "margin-y": map.merge(map.get($utilities, "margin-y"), (
-    values: map.merge($spacers, (compact: .45rem))
+    responsive: false,
+    values: (3: map.get($spacers, 3), compact: .45rem)
   )),
   "accent-color": (property: accent-color, class: accent, values: (primary: var(--bs-primary))),
   "gradient": map.get($utilities, "gradient"),
@@ -54,33 +54,28 @@ $utilities: (
   "columns": (property: grid-template-columns, class: cols, values: (
     cards: repeat(auto-fit, minmax(min(100%, 19rem), 1fr))
   )),
-  "gap": map.get($utilities, "gap"),
   "max-width": map.get($utilities, "max-width")
 );
 
-.admin-module-grid {
+:is(.genesis-bootstrap, .admin-module-grid) {
   --bs-body-color: var(--text);
   --bs-body-bg: var(--panel);
   --bs-border-color-translucent: var(--line);
   --bs-border-width: 1px;
-  --bs-border-radius: 8px;
   --bs-box-shadow-sm: none;
+
+  @import "bootstrap/scss/card";
 }
 
-:is(.genesis-bootstrap, .admin-module-grid) {
-  @import "bootstrap/scss/card";
+.admin-module-grid {
+  --bs-border-radius: 8px;
 }
 
 .genesis-bootstrap {
   --bs-gradient: linear-gradient(125deg, #152233, #101a29);
-  --bs-box-shadow-sm: none;
-  --bs-body-color: var(--text);
-  --bs-body-bg: var(--panel);
   --bs-primary: var(--accent);
   --bs-border-color: var(--line);
-  --bs-border-width: 1px;
   --bs-border-radius: 7px;
-  --bs-border-color-translucent: var(--line);
 
   &[data-bs-theme="light"] {
     --bs-gradient: none;

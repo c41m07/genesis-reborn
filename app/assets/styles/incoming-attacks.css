@@ -8,4 +8,3 @@
 .incoming-fleet-actions{gap:4px 12px;margin-top:8px}
 .incoming-fleet-actions a{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .incoming-fleet-actions a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-@media(max-width:740px){.colony-catalog-aside:has(.incoming-attacks){display:grid;grid-column:1;grid-row:3}}

@@ -23,7 +23,7 @@
 }
 
 .quantity-input,.quantity-choice{display:flex;align-items:center;gap:.5rem;min-width:0}
-.quantity-input input,.quantity-choice .fleet-ship-choice{flex:1;min-width:0}
+.quantity-input input{flex:1;min-width:0}
 .quantity-input input{margin-bottom:0}
 .quantity-max{flex:none;min-height:44px;padding:.45rem .7rem;white-space:nowrap}
 .quantity-status{display:block;margin:.4rem 0;color:var(--muted);font-size:.85rem}

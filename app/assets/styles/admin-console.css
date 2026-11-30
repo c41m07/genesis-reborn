@@ -1,5 +1,4 @@
 .admin-console--organized .admin-sidebar nav>a{font-size:13px;line-height:1.5;min-height:40px}
-.admin-console--organized .admin-nav-group{display:block;margin:18px 10px 5px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text);font-weight:700}
 .admin-console--organized .admin-content>.panel,.admin-console--organized .admin-section,.admin-console--organized .admin-content section.panel{margin-bottom:20px}
 .admin-home-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-block:24px}
 .admin-home-grid>.panel{margin:0!important;min-width:0}
@@ -38,7 +37,6 @@
 .admin-console--organized[data-theme=light] .admin-sidebar nav>a:not([aria-current]){color:#535f66}
 .resource-box-settings fieldset{min-width:0;display:grid;gap:10px}
 .admin-confirm-plan{min-height:44px;font-size:13px}
-.admin-event-models>a{display:flex;align-items:center;min-height:44px;font-size:13px}
 .admin-console--organized[data-theme=light] .admin-challenge-contributions :is(caption,thead th){color:#535f66}
 
 /* Disposition de la maquette : cinq entrées, cartes sobres et navigation contextuelle. */

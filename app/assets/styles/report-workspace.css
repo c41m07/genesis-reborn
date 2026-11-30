@@ -68,7 +68,6 @@
 .reports-workspace .report-search-actions { gap:8px; }
 .reports-workspace .report-search-actions a,
 .reports-workspace .report-search-actions button { min-height:44px; font-size:13px; }
-.reports-workspace .report-search-help { padding:0 18px 14px; font-size:12px; }
 .reports-workspace .report-selection { gap:10px 20px; padding:14px 18px; }
 .reports-workspace .report-selection label { display:flex; align-items:center; min-height:44px; gap:10px; margin:0; font-size:13px; }
 .reports-workspace .report-selection [hidden] { display:none; }

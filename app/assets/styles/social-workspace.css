@@ -1353,8 +1353,7 @@ body.authenticated .social-board .guild-rank-editor input[type=number] {
     max-width: 240px;
 }
 
-body.authenticated .social-board .guild-action-review,
-body.authenticated .social-board .guild-rank-assignments {
+body.authenticated .social-board .guild-action-review {
     border-radius: 7px;
 }
 

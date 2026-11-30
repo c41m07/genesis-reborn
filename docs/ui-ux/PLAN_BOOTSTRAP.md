@@ -4,7 +4,7 @@
 
 Un joueur retrouve les mêmes commandes et la même identité visuelle sur ordinateur et mobile, avec des formulaires, tableaux et panneaux cohérents dans les deux thèmes. Bootstrap devient la base de présentation de toutes les pages web du jeu et de l’administration. Le thème Genesis porte les couleurs, les illustrations, les icônes et les éléments de jeu spécifiques.
 
-**État au 30 novembre 2026** — lots 0 à 8 réalisés sur `dev`, 9 lots sur 10. Il reste le lot 9 pour le retrait du CSS redondant et la recette finale. L’inventaire initial comptait 73 fichiers CSS et 303 gabarits HTML Twig, fragments compris. Encore compile les assets et Stimulus pilote les interactions.
+**État au 30 novembre 2026** — les dix lots couvrent les familles web recensées ci-dessous. Le bilan du dernier lot précise les exceptions de rendu et la recette de livraison. L’inventaire initial comptait 73 fichiers CSS et 303 gabarits HTML Twig, fragments compris. Encore compile les assets et Stimulus pilote les interactions.
 
 | Lot | Résultat et travail prévu | Critère de fin |
 | --- | --- | --- |
@@ -107,3 +107,18 @@ Le parcours de recherche de joueurs comprend un contrôle au clavier à 390 px, 
 Les 24 captures pleine page de la console, des quatre rubriques et de la liste des joueurs conservent leurs dimensions à 390 et 1440 px dans les deux thèmes. Pour les quatre rubriques à 1440 px, aucun pixel du contenu comparé (x ≥ 260, y ≥ 80) ne diffère de plus de trois niveaux RVB par canal. Sur mobile, des différences ponctuelles subsistent, notamment au niveau du nom du compte synthétique. Les six pages ont aussi été contrôlées à 768 px pour le débordement horizontal.
 
 Les quinze scénarios navigateur d’administration passent sur base isolée, ainsi que le parcours mobile « Hauts faits » qui utilise le même composant de carte. Le test serveur des permissions passe avec 42 assertions. Compilation de production et lint statique réussis.
+
+**Lot 9 — Nettoyage et recette transversale.** Les layouts du jeu et de la console chargent tous deux l’entrée `bootstrap-game`. La revue des 303 gabarits rapproche les familles de l’inventaire ci-dessus de ces deux layouts, de leurs fragments Twig, des quatre gabarits d’erreur autonomes et des quatre gabarits de courriel.
+
+Après recherche des usages dans Twig, PHP, JavaScript et les fragments, 217 sélecteurs des anciens écrans ont été retirés, soit 534 déclarations devenues inutiles dans les feuilles servies. Le thème clair chargé depuis `app/public/styles/wireframe-theme.css` est la référence unique. Son ancienne copie dans les sources Encore n’était importée ni par les entrées ni par les contrôleurs Stimulus. Les styles de Quotidiennes et de Premiers pas sont importés par leurs contrôleurs respectifs.
+
+Les volets de colonie, de ressources et de flotte utilisent les utilitaires Bootstrap pour aligner leur en-tête et leurs actions. Les cartes de Hauts faits et de l’administration partagent les mêmes variables de base. Les variantes Bootstrap de disposition et d’espacement inutilisées par Hauts faits ont été retirées de la compilation. Sur deux compilations de production, par rapport au lot 8, la somme des fichiers CSS des entrées `app` et `bootstrap-game` passe de 822 042 à 796 253 octets avant compression HTTP.
+
+| CSS spécifique conservé | Usage et contrainte |
+| --- | --- |
+| Galaxie, campagnes et calendrier | Positions calculées sur la carte, tracé de progression et placement des portes selon le jour et leur état. |
+| Barre des ressources, catalogues et tableaux | Seuils de stock sur une seule jauge, largeur selon le nombre de chiffres, repli selon la place disponible dans la carte et libellés par cellule sur mobile. |
+| Volets, focus et thèmes | Position d’un volet par rapport à son déclencheur, repères de focus et contraste des surfaces illustrées dans les deux thèmes. |
+| Pages d’incident et courriels | Les liens de secours doivent fonctionner en cas de panne des assets. Les clients de messagerie interprètent leurs propres styles embarqués. |
+
+La recette finale associe les audits axe et contraste à la navigation joueur, guilde et administration, aux pages publiques, aux erreurs autonomes, aux Hauts faits et aux volets de colonie et de flotte. Le workflow `Genesis Reborn CI` permet de rejouer la suite complète sur la révision à intégrer.
