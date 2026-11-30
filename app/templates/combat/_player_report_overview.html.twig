@@ -15,7 +15,7 @@
             {% elseif loss.replacement is empty %}
                 <p>Aucune ressource de remplacement.</p>
             {% else %}
-                <dl class="report-metrics">
+                <dl class="report-metrics d-grid">
                     {% for slug, label in {metal:'Métal', nano:'Nano', hydrogen:'Hydrogène', antimatter:'Antimatière'} %}
                         {% if loss.replacement[slug]|default(0) > 0 %}
                             <div><dt>{{ label }}</dt><dd>{{ loss.replacement[slug]|quantity(0) }}</dd></div>

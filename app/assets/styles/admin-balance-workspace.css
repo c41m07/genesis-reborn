@@ -94,7 +94,6 @@ body.admin-console.admin-balance-workspace .admin-page-search {
 }
 
 body.admin-console.admin-balance-workspace .admin-catalogue-costs {
-    display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 18px;
     margin-bottom: 28px;
@@ -117,7 +116,6 @@ body.admin-console.admin-balance-workspace .admin-catalogue-costs legend {
 }
 
 body.admin-console.admin-balance-workspace .admin-balance-field {
-    display: grid;
     min-width: 0;
     gap: 8px;
 }
@@ -180,7 +178,7 @@ body.admin-console.admin-balance-workspace .admin-catalogue-reset {
 
 /* L’univers est visible au niveau du shell ; le fil et les accès secondaires occupent une seule bande si possible. */
 .admin-balance-workspace .core-admin-universe { min-width:0; overflow-wrap:anywhere; color:var(--text); }
-.admin-balance-workspace .core-admin-context { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; margin:0 0 10px; }
+.admin-balance-workspace .core-admin-context { gap:4px 14px; margin:0 0 10px; }
 .admin-balance-workspace .core-admin-context :is(.admin-breadcrumbs,.admin-page-navigation) { margin:0; min-width:0; }
 .admin-balance-workspace .core-admin-context .admin-page-navigation a { min-height:40px; padding:6px 10px; }
 .admin-balance-workspace .admin-universe-navigation { margin-bottom:14px; padding-bottom:8px; }
@@ -197,7 +195,6 @@ body.admin-console.admin-balance-workspace .admin-catalogue-reset {
    verticalement, sans dupliquer les liens ni les données. */
 .admin-balance-workspace .admin-design-table {
     border-collapse: collapse;
-    width: 100%;
     font-size: 14px;
     table-layout: fixed;
 }
@@ -216,8 +213,8 @@ body.admin-console.admin-balance-workspace .admin-catalogue-reset {
 .admin-balance-workspace .admin-design-table tbody tr:nth-child(even) { background: color-mix(in srgb,var(--bg) 30%,var(--panel)); }
 .admin-balance-workspace .admin-design-table tbody th small { display: block; margin-top: 4px; font-weight: 400; }
 body.admin-console.admin-balance-workspace .admin-design-table tbody th code { color: var(--muted); }
-.admin-balance-workspace .admin-design-row-link { display: inline-flex; min-height: 44px; align-items: center; font-weight: 700; }
-.admin-balance-workspace .admin-catalogue-history-link { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.admin-balance-workspace .admin-design-row-link { min-height: 44px; font-weight: 700; }
+.admin-balance-workspace .admin-catalogue-history-link { justify-content: flex-end; gap: 6px; }
 .admin-balance-workspace .admin-catalogue-history-link .secondary { width: fit-content; min-height: 44px; }
 .admin-balance-workspace .admin-catalogue-list { margin-bottom: 12px; }
 
@@ -255,7 +252,7 @@ body.admin-console.admin-balance-workspace .admin-catalogue-costs fieldset {
 body.admin-console.admin-balance-workspace .admin-catalogue-preview-inputs > p { color: var(--muted); }
 body.admin-console.admin-balance-workspace .admin-catalogue-costs legend { padding: 0 7px; }
 body.admin-console.admin-balance-workspace .admin-catalogue-publication h3 { margin: 0; }
-.admin-balance-workspace .admin-design-comparison { width: 100%; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.admin-balance-workspace .admin-design-comparison { table-layout: fixed; font-variant-numeric: tabular-nums; }
 .admin-balance-workspace .admin-design-comparison :is(th,td):nth-child(n+2) { text-align: end; width: 27%; }
 .admin-balance-workspace .admin-design-comparison :is(th,td) { overflow-wrap: anywhere; }
 
@@ -287,11 +284,8 @@ body.admin-console.admin-balance-workspace .admin-catalogue-publication h3 { mar
 
 .admin-balance-workspace .admin-design-ranks {
     display: flex;
-    flex-wrap: wrap;
     gap: 3px 12px;
     color: var(--muted);
-    list-style: none;
-    padding: 0;
     margin: 0;
 }
 .admin-balance-workspace .admin-design-ranks strong { color: var(--text); }
@@ -361,7 +355,6 @@ body.admin-console.admin-balance-workspace .admin-content:has(> .admin-catalogue
     gap: 6px 12px;
 }
 body.admin-console.admin-balance-workspace .admin-catalogue-composition {
-    display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
     align-items: start;
@@ -375,8 +368,6 @@ body.admin-console.admin-balance-workspace .admin-catalogue-composition > .panel
     border-inline-start: 3px solid var(--accent);
 }
 .admin-design-mode {
-    display: flex;
-    flex-wrap: wrap;
     gap: 6px;
     margin-block-end: 12px;
 }

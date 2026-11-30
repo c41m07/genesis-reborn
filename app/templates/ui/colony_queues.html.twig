@@ -9,7 +9,7 @@
 {% set selectedQueue = {buildings:'building', technologies:'research', ships:'shipyard', defenses:'shipyard'}[section]|default(null) %}
 {% set queueTypes = queueLabels|keys %}
 {% if catalogue %}
-    <p class="catalog-queue-caption">{{ ui.icon('buildings') }} <strong>Files de la colonie</strong></p>
+    <p class="catalog-queue-caption d-flex align-items-center m-0">{{ ui.icon('buildings') }} <strong>Files de la colonie</strong></p>
     {# La file de l’écran prend la première place ; les autres usages gardent leur ordre naturel. #}
     {% set queueTypes = [selectedQueue]|merge(queueTypes|filter(type => type != selectedQueue)) %}
 {% endif %}

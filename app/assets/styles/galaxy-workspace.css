@@ -1,7 +1,7 @@
 /* L7C : commandes et fiches autour du moteur visuel existant. */
 .shell--galaxy-v2:has(.gv2-workspace) { display:block; overflow:visible!important; padding:24px!important; }
 .gv2-workspace { --line:#2c4057; --panel:#101b2b; --bg:#080f19; --text:#e7eef6; --muted:#aabbd0; --accent:#77d5e9; min-height:0; overflow:visible; border:1px solid var(--line); border-radius:8px; background:var(--bg); }
-.gv2-workspace .gv2-hud { position:relative; inset:auto; padding:16px; flex-wrap:wrap; pointer-events:auto; z-index:9; }
+.gv2-workspace .gv2-hud { position:relative; inset:auto; padding:16px; pointer-events:auto; z-index:9; }
 .gv2-workspace .gv2-search { width:min(360px,100%); }
 .gv2-workspace .gv2-layout-modes,
 .gv2-workspace .gv2-breadcrumbs,
@@ -10,11 +10,10 @@
 .gv2-workspace .gv2-back,
 .gv2-workspace .gv2-map-controls button { position:static; width:auto; min-width:44px; height:auto; min-height:44px; margin:0; padding:8px 12px; font:500 14px Manrope,system-ui,sans-serif; letter-spacing:normal; text-transform:none; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:5px; }
 .gv2-workspace .gv2-layout-modes button[aria-pressed=true] { color:var(--accent); background:var(--active,#173341); border-color:var(--accent); }
-.gv2-workspace .gv2-layout-note { padding:0 16px 12px; margin:0; color:var(--muted); font-size:12px; }
-.gv2-workspace .gv2-map-stage { position:relative; }
+.gv2-workspace .gv2-layout-note { padding:0 16px 12px; color:var(--muted); font-size:12px; }
 .gv2-workspace .gv2-scene { position:relative; inset:auto; height:560px; border-block:1px solid var(--line); border-radius:0; }
 .gv2-workspace .gv2-map-help { position:static; transform:none; max-width:none; padding:8px 16px; text-align:left; }
-.gv2-workspace .gv2-visible-legend { display:flex; flex-wrap:wrap; gap:8px 18px; margin:0; padding:4px 16px 16px; list-style:none; font-size:12px; }
+.gv2-workspace .gv2-visible-legend { gap:8px 18px; padding:4px 16px 16px; list-style:none; font-size:12px; }
 .gv2-workspace .gv2-map-settings { position:static; width:auto; max-width:none; max-height:none; margin:0 16px 16px; }
 .gv2-workspace .gv2-map-settings .gv2-legend ul { max-height:none; grid-template-columns:repeat(3,minmax(0,1fr)); }
 .gv2-workspace .gv2-system-panel,
@@ -63,7 +62,7 @@
 .gv2-workspace .gv2-enter-system:focus-visible,
 .gv2-workspace .gv2-system-panel .gv2-panel-heading button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .gv2-workspace[data-view=galaxy] .gv2-system-panel .gv2-panel-heading button { min-width:44px; min-height:44px; }
-.gv2-workspace .gv2-planet-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; border:0; }
+.gv2-workspace .gv2-planet-list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; border:0; }
 .gv2-workspace .gv2-planet-list li { min-width:0; border:1px solid var(--line); border-radius:5px; padding:6px 10px; }
 .gv2-workspace .gv2-flight-log,
 .gv2-workspace .gv2-flight-log.is-empty:not([open]) { position:static; width:auto; min-width:0; max-width:none; max-height:none; overflow:visible; margin:0 16px 16px; }
@@ -205,28 +204,27 @@ body.authenticated .gv2-workspace .core-galaxy-toolbar .galaxy-view-tabs a:not([
     min-width:0;
 }
 
-.galaxy-list-toolbar { justify-content:space-between; padding:14px; }
-.galaxy-list-toolbar .galaxy-view-tabs { margin:0; }
+.galaxy-list-toolbar { padding:14px; }
 .galaxy-list-select > div { display:grid; gap:4px; min-width:0; }
 .galaxy-list-select select { max-width:100%; }
-.galaxy-list-layout { display:grid; grid-template-columns:minmax(0,2fr) minmax(285px,1fr); align-items:start; gap:14px; }
+.galaxy-list-layout { grid-template-columns:minmax(0,2fr) minmax(285px,1fr); align-items:start; gap:14px; }
 .galaxy-list-layout > * { min-width:0; margin:0; padding:16px; }
 .galaxy-index .section-heading { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:10px; margin-bottom:10px; }
 .galaxy-index .section-heading h2 { margin:0; }
 .galaxy-index-filter:not([hidden]) { display:grid; gap:4px; max-width:100%; }
 .galaxy-index-scroll { max-height:520px; overflow:auto; border:1px solid var(--line); border-radius:5px; }
-.galaxy-index-table { width:100%; margin:0; }
+.galaxy-index-table { margin:0; }
 .galaxy-index-table thead th { position:sticky; top:0; z-index:1; background:var(--panel); }
 .galaxy-index-table th small { display:block; margin-top:3px; font-weight:400; color:var(--text); }
 .galaxy-index-table .active-row { background:color-mix(in srgb,var(--accent) 12%,var(--panel)); }
 .galaxy-index-table [hidden] { display:none; }
 .galaxy-index-coordinates { color:var(--accent); }
 .galaxy-index-guide { margin:12px 0 0; padding:10px; border:1px solid var(--line); border-radius:5px; }
-.galaxy-index-planets { display:grid; gap:8px; padding:0; list-style:none; }
+.galaxy-index-planets { gap:8px; }
 .galaxy-index-planets li { padding:10px; border:1px solid var(--line); border-radius:5px; }
 .galaxy-index-planets p { margin:4px 0; }
-.galaxy-index-planets .galaxy-actions { display:flex; flex-wrap:wrap; gap:6px; }
-.galaxy-open-map { display:flex; align-items:center; justify-content:center; min-height:44px; }
+.galaxy-index-planets .galaxy-actions { gap:6px; }
+.galaxy-open-map { min-height:44px; }
 @media(max-width:1000px) { .galaxy-list-layout { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:740px) {
     .galaxy-list-toolbar,.galaxy-list-select { align-items:stretch; }

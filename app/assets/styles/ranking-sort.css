@@ -1,5 +1,4 @@
-.ranking-table .ranking-sort-heading{padding:0}
-.ranking-sort{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:12px 14px;color:var(--text);text-decoration:none}
+.ranking-sort{gap:8px;min-height:44px;padding:12px 14px;color:var(--text);text-decoration:none}
 .ranking-sort:hover{text-decoration:underline;background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
 .ranking-sort[aria-current=page]{background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
 .ranking-sort:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
@@ -15,7 +14,6 @@
 .player-ranking-board .ranking-board-eyebrow { margin:0 0 .6rem; color:var(--accent); font-size:.72rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase; }
 .player-ranking-board .page-heading h1 { font-size:clamp(2rem,3vw,2.55rem); }
 .ranking-board-main { padding:1.2rem; min-width:0; }
-.ranking-board-help { margin-bottom:1rem; }
 .ranking-board-help summary { width:fit-content; min-height:44px; cursor:pointer; }
 .ranking-board-help > .panel { margin-top:.5rem; padding:1rem; }
 .ranking-board-help p:first-child { margin-top:0; }

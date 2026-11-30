@@ -14,7 +14,7 @@
         <div><label for="technology-state">État</label><select id="technology-state" data-technology-graph-target="filter" data-filter-key="state" data-action="change->technology-graph#filter"><option value="">Tous les états</option><option value="developed">Développé</option><option value="available">Accessible</option><option value="locked">Verrouillé</option></select></div>
         <button type="button" class="secondary" data-action="technology-graph#clear" data-technology-graph-target="clearButton" hidden>Effacer les filtres</button>
     </div>
-    <nav class="technology-navigation" aria-label="Domaines technologiques" data-technology-graph-target="tools" hidden>
+    <nav class="technology-navigation flex-wrap" aria-label="Domaines technologiques" data-technology-graph-target="tools" hidden>
         {% for domain,label in domains %}<button type="button" class="secondary" data-domain="{{ domain }}" aria-pressed="false" aria-controls="technology-domain-{{ domain }}" data-technology-graph-target="domainButton" data-action="technology-graph#chooseDomain">{{ label }} <span data-domain-count></span></button>{% endfor %}
     </nav>
     <div class="technology-goal" data-technology-graph-target="tools goalBar" hidden>
@@ -22,11 +22,11 @@
         <button type="button" class="secondary" data-action="technology-graph#showGoal" data-technology-graph-target="goalButton" hidden>Voir mon objectif</button>
         <button type="button" class="secondary" data-action="technology-graph#removeGoal" data-technology-graph-target="goalButton" hidden>Retirer l’objectif</button>
     </div>
-    <div class="technology-layout">
+    <div class="technology-layout d-grid align-items-start">
         <div class="technology-overview" data-technology-graph-target="overview">
             <output class="technology-count" data-technology-graph-target="count" aria-live="polite" hidden></output>
             <p class="empty-state" data-technology-graph-target="empty" hidden>Aucun élément ne correspond à ces filtres.</p>
-            <section class="technology-results" data-technology-graph-target="results" hidden><h2>Résultats dans tous les domaines</h2><div class="technology-cards" data-technology-graph-target="resultCards"></div></section>
+            <section class="technology-results" data-technology-graph-target="results" hidden><h2>Résultats dans tous les domaines</h2><div class="technology-cards d-grid align-items-stretch" data-technology-graph-target="resultCards"></div></section>
             {% for domain,domainLabel in domains %}
             {% set domainNodes = [] %}
             {% for nodes in technology_tree %}{% for node in nodes %}
@@ -35,7 +35,7 @@
             {% endfor %}{% endfor %}
             <section id="technology-domain-{{ domain }}" class="technology-domain" data-technology-graph-target="domain" data-domain="{{ domain }}" aria-labelledby="technology-heading-{{ domain }}">
                 <h2 id="technology-heading-{{ domain }}">{{ domainLabel }}</h2>
-                <div class="technology-cards">
+                <div class="technology-cards d-grid align-items-stretch">
                 {% for node in domainNodes|sort((a,b) => ((priority[a.slug] ?? 10) <=> (priority[b.slug] ?? 10)) ?: (a.definition.label <=> b.definition.label)) %}
                     {% set developed = node.group in ['buildings','technologies'] and node.level > 0 %}
                     {% set recommendedItem = node.recommendation.state == 'step' ? node.recommendation.requirement : null %}

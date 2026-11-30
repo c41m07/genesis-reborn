@@ -30,7 +30,7 @@
     {% set shipSpeed = (1 / c.multipliers.ship_build_time)|round(2) %}
     {% set travelSpeed = (1 / c.multipliers.travel_time)|round(2) %}
     <article class="panel universe-card {{ current ? 'universe-card--current' : '' }}" aria-labelledby="universe-{{ u.id }}-title">
-      <div class="entry-universe-status">
+      <div class="entry-universe-status d-flex align-items-center flex-wrap">
       {% if accessible %}
         <span class="entry-universe-state entry-universe-state--open">OUVERT</span>
       {% elseif opensLater %}

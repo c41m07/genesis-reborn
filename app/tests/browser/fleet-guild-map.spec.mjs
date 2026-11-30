@@ -48,6 +48,11 @@ test('Galaxie : filtre clavier des flottes de guilde et révocation sans recharg
         runIsolatedSql(project, `INSERT INTO fleet (player_universe_id,home_planet_id,destination_system_id,status,mission,speed_ratio,cargo,reserved_fuel,orbit_fuel,orbit_duration_seconds,travel_seconds,departure_at,arrival_at,dispatch_token)
             SELECT ${owner.member},id,solar_system_id,'traveling','guild_hall_convoy',1,'{}',0,0,0,3600,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 HOUR),UUID() FROM planet WHERE id=${owner.planet}`);
 
+        await ownerPage.goto('/flottes');
+        const ownConvoy = ownerPage.locator('[data-active-fleet][data-mission="guild_hall_convoy"]');
+        await expect(ownConvoy).toContainText('Convoi du Hall de guilde');
+        await expect(ownConvoy).not.toContainText('guild_hall_convoy');
+
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.addInitScript(() => {
             const clear = CanvasRenderingContext2D.prototype.clearRect;

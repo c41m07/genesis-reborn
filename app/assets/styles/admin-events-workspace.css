@@ -34,7 +34,6 @@ body.admin-console.admin-events-workspace :is(.admin-event-model-choices h3, .ad
 }
 
 body.admin-console.admin-events-workspace .admin-event-list-navigation {
-    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
     margin: 24px 0;

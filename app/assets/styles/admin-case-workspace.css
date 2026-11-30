@@ -8,8 +8,6 @@ body.admin-console.admin-case-workspace .page-heading > div {
 }
 
 body.admin-console.admin-case-workspace .admin-case-back {
-    display: inline-flex;
-    align-items: center;
     min-height: 46px;
     margin-bottom: 24px;
 }
@@ -46,9 +44,7 @@ body.admin-console.admin-case-workspace .admin-case-results {
 }
 
 body.admin-console.admin-case-workspace .admin-case-list {
-    display: grid;
     gap: 18px;
-    padding: 0;
     margin: 20px 0;
 }
 
@@ -85,14 +81,12 @@ body.admin-console.admin-case-workspace .admin-case-list a > span {
 }
 
 body.admin-console.admin-case-workspace .admin-case-detail-layout {
-    display: grid;
     grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
     align-items: start;
     gap: 20px;
 }
 
 body.admin-console.admin-case-workspace .admin-case-main {
-    display: grid;
     min-width: 0;
     gap: 20px;
 }
@@ -140,7 +134,6 @@ body.admin-console.admin-case-workspace .admin-case-form {
 }
 
 body.admin-console.admin-case-workspace .admin-case-field {
-    display: grid;
     min-width: 0;
     gap: 8px;
 }

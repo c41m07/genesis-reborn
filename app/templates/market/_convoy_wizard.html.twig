@@ -1,7 +1,7 @@
 {% import 'ui/macros.html.twig' as ui %}
 {% set selected = draft.composition|default(draft.rank is defined ? {(draft.rank): draft.cargos} : {}) %}
 {% if colonies|length > 1 %}
-    <form method="get" class="market-choose-origin" data-market-wizard-target="origin">
+    <form method="get" class="market-choose-origin flex-wrap align-items-center gap-2 mb-3" data-market-wizard-target="origin">
         <input type="hidden" name="operation" value="{{ mode }}">
         <input type="hidden" name="resource" value="{{ draft.pay|default('metal') }}">
         <label for="market-origin">Colonie de départ</label>

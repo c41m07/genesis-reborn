@@ -14,7 +14,7 @@
 {% set other = other|sort((left, right) => left.deadline|date('U') <=> right.deadline|date('U'))|slice(0, 2) %}
 <div data-live-region="overview-deadlines">
     {% if hostile or other %}
-        <ol class="core-empire-deadlines">
+        <ol class="core-empire-deadlines d-grid p-0">
             {% if hostile %}
                 <li class="core-empire-deadline is-hostile" data-empire-watch-kind="hostile">
                     <div><strong>Attaque entrante</strong><a href="#incoming-attacks-heading">{{ hostile.destinationName }}</a></div>

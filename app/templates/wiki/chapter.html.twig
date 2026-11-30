@@ -16,7 +16,7 @@
   {% endfor %}
   <a class="wiki-back" href="#wiki-summary">Retour au sommaire</a>
 </section>
-<nav class="wiki-chapter-pagination" aria-label="Parcours du manuel">
+<nav class="wiki-chapter-pagination d-grid" aria-label="Parcours du manuel">
   {% if previousChapter %}<a class="secondary" rel="prev" href="{{ path('app_wiki_chapter',{chapter:previousChapter.id}) }}">Précédent : {{ previousChapter.title }}</a>{% endif %}
   {% if nextChapter %}<a class="primary" rel="next" href="{{ path('app_wiki_chapter',{chapter:nextChapter.id}) }}">Suivant : {{ nextChapter.title }}</a>{% endif %}
 </nav>

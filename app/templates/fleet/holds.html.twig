@@ -8,7 +8,7 @@
                 {% endfor %}
             </ul>
             <p>Le fret reste à bord jusqu’au déchargement. Les vaisseaux restant à quai doivent pouvoir porter les stocks conservés.</p>
-            <div class="fleet-hold-actions">
+            <div class="fleet-hold-actions d-flex flex-wrap">
                 <form method="post" action="{{ path('app_fleet_unload',{planet:fleet.homePlanet.id}) }}">
                     <input type="hidden" name="_token" value="{{ csrf_token('fleet_unload_'~fleet.homePlanet.id) }}">
                     <input type="hidden" name="request_key" value="{{ request_key() }}">

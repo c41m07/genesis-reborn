@@ -10,10 +10,6 @@ body.admin-console.admin-patchnotes-workspace :is(.admin-patchnote-list, .admin-
     max-width: none;
 }
 
-body.admin-console.admin-patchnotes-workspace .admin-patchnote-list {
-    padding: 0;
-    list-style: none;
-}
 
 body.admin-console.admin-patchnotes-workspace .panel {
     min-width: 0;
@@ -32,7 +28,6 @@ body.admin-console.admin-patchnotes-workspace .panel h2 {
 }
 
 body.admin-console.admin-patchnotes-workspace .admin-patchnote-field {
-    display: grid;
     min-width: 0;
     gap: 8px;
     margin-bottom: 22px;

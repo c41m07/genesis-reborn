@@ -417,7 +417,7 @@ Après l’initialisation : `make start`. Utiliser `make status`, `make logs`, `
 | `make console CMD=about` | Console Symfony dans l’application ; remplacer `about` par la commande voulue. |
 | `make shell` | Terminal dans le conteneur applicatif. |
 | `make assets` / `cd app && npm run build` | Compilation de production dans `app/public/build/` ; Make reste lancé à la racine. |
-| Bootstrap 5.3.9 | Feuille de style locale compilée par Encore avec Sass. Utilisée par la navigation des joueurs connectés et par les écrans migrés selon le [plan Bootstrap](docs/ui-ux/PLAN_BOOTSTRAP.md). |
+| Bootstrap 5.3.9 | Feuille de style locale compilée par Encore avec Sass. La navigation, le compte, l’aide, les interfaces économiques et sociales, Galaxie, Flottes, les rapports de mission et la console d’administration utilisent ses composants et utilitaires. Les écrans couverts figurent dans le [plan Bootstrap](docs/ui-ux/PLAN_BOOTSTRAP.md). |
 | `make watch` / `cd app && npm run watch` | Recompilation de développement ; actualiser ensuite le navigateur. |
 | `cd app && npm run dev` | Compilation de développement ponctuelle ; `npm run` liste les scripts déclarés. |
 
@@ -429,7 +429,7 @@ docker compose --env-file .env.local restart worker simulation-worker relay noti
 
 Chaque consommateur publie son propre témoin de santé. Docker vérifie séparément celui des missions et celui des simulations de combat.
 
-Compiler avant les tests navigateur : la compilation remplace les fichiers de `app/public/build/`. Les dépendances et résultats générés (`app/vendor/`, `app/node_modules/`, `app/var/`, `app/public/build/`, `app/test-results/`, `app/playwright-report/`, `output/` et les rapports de couverture) sont ignorés par Git. Les captures conservées comme documentation restent dans `docs/ui-ux/captures/`.
+Relancer `make watch` après un changement de configuration Encore pour prendre en compte les nouvelles entrées. Compiler avant les tests navigateur : la compilation remplace les fichiers de `app/public/build/`. Les dépendances et résultats générés (`app/vendor/`, `app/node_modules/`, `app/var/`, `app/public/build/`, `app/test-results/`, `app/playwright-report/`, `output/` et les rapports de couverture) sont ignorés par Git. Les captures conservées comme documentation restent dans `docs/ui-ux/captures/`.
 
 ## Base de données et données de développement
 

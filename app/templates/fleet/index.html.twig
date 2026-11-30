@@ -16,11 +16,11 @@
     </aside>
 </div>
 {% elseif fleet_page=='missions' %}
-<div id="active-missions" class="core-fleet-tracking">
+<div id="active-missions" class="core-fleet-tracking d-grid">
     <div class="core-fleet-tracking-list">
         {% include 'fleet/_pagination.html.twig' %}
         {% include 'ui/flights.html.twig' %}
-        <a class="primary core-fleet-prepare-shortcut" href="{{ path('app_fleet_prepare') }}">Nouvelle mission</a>
+        <a class="primary core-fleet-prepare-shortcut d-inline-flex align-items-center" href="{{ path('app_fleet_prepare') }}">Nouvelle mission</a>
     </div>
     <aside class="core-fleet-incoming" aria-label="Arrivées et informations de composition autorisées">
         {% include 'ui/incoming_attacks.html.twig' %}

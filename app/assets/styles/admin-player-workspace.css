@@ -9,8 +9,6 @@ body.admin-workspace .admin-player-profile .page-heading {
 }
 
 body.admin-workspace .admin-player-profile .admin-player-back {
-    display: inline-flex;
-    align-items: center;
     min-height: 46px;
 }
 
@@ -38,7 +36,6 @@ body.admin-workspace .admin-player-profile .admin-player-membership > h3 {
 }
 
 body.admin-workspace .admin-player-profile .admin-player-activity {
-    display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
     margin: 22px 0 28px;
@@ -74,11 +71,8 @@ body.admin-workspace .admin-player-profile .admin-player-activity dd {
 }
 
 body.admin-workspace .admin-player-profile .admin-player-colonies {
-    display: grid;
     gap: 16px;
     margin: 20px 0;
-    padding: 0;
-    list-style: none;
 }
 
 body.admin-workspace .admin-player-profile .admin-player-colonies > li {
@@ -126,13 +120,11 @@ body.admin-workspace .admin-player-profile .admin-intervention-form {
 }
 
 body.admin-workspace .admin-player-profile .admin-intervention-field {
-    display: grid;
     gap: 8px;
     min-width: 0;
 }
 
 body.admin-workspace .admin-player-profile .admin-intervention-resources {
-    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px 16px;
 }
@@ -174,7 +166,6 @@ body.admin-workspace .admin-player-profile .admin-intervention-confirm input {
 }
 
 body.admin-workspace .admin-player-profile .admin-player-links {
-    display: grid;
     gap: 12px;
 }
 

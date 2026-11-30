@@ -1,7 +1,7 @@
 <div class="core-construction-quantity">
     {% set quantityId = 'quantity-' ~ slug ~ '-' ~ card.tier %}
     <label for="{{ quantityId }}">Quantité</label>
-    <div class="quantity-input">
+    <div class="quantity-input d-flex align-items-center flex-nowrap">
         {% if inactive %}
             <input id="{{ quantityId }}" type="number" min="1" value="1" disabled>
             <button type="button" class="secondary quantity-max" disabled aria-label="Max : quantité maximale de {{ d.label }}">Max</button>

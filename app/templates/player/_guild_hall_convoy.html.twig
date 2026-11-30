@@ -107,7 +107,7 @@
                         <div class="hall-resource-fields">
                             {% for slug, label in convoy.materials %}
                                 <label>{{ label }}
-                                    <input type="number" inputmode="numeric" name="cargo[{{ slug }}]" min="0" max="100000000" step="1" value="0">
+                                    <input class="w-100" type="number" inputmode="numeric" name="cargo[{{ slug }}]" min="0" max="100000000" step="1" value="0">
                                 </label>
                             {% endfor %}
                         </div>

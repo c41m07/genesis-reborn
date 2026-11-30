@@ -318,6 +318,7 @@ test('L7E A : tableaux complets, protection au clavier et colonnes des guildes s
             await plain.getByRole('link', { name: peer.name, exact: true }).click();
             await expect(plain.locator('.sidebar nav a.active')).toContainText('Classements');
             await expect(plain.locator('.social-profile-scores > div')).toHaveCount(5);
+            await plain.waitForLoadState('load');
             expect(await plain.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
             await plain.screenshot({ path: info.outputPath('profil-sans-javascript-390.png'), fullPage: true });
         } finally {

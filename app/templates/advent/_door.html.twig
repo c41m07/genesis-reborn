@@ -20,7 +20,7 @@
     {% elseif actionable %}
         <details{% if milestone %} open{% endif %}>
             <summary>{{ claim ? 'Reprendre le versement' : 'Choisir mon cadeau' }}<span class="visually-hidden">, porte {{ day }}</span></summary>
-            <form method="post" action="{{ path('app_advent_open', {id: edition.id, door: day}) }}" class="advent-door-form">
+            <form method="post" action="{{ path('app_advent_open', {id: edition.id, door: day}) }}" class="advent-door-form d-grid">
                 <input type="hidden" name="_token" value="{{ csrf_token('advent_' ~ edition.id ~ '_' ~ membership.id ~ '_' ~ day) }}">
                 {% if claim %}
                     {% if claim.award.kind|default('') == 'ship_pack' %}

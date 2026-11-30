@@ -10,18 +10,18 @@
 <p>Lecture seule. Aucun changement de membre, direction, traité ou projet. Les messages privés et coordonnées de compte ne sont pas affichés.</p></div>
 <p class="admin-design-badge">Consultation</p></div>
 {% if guild %}
-<dl class="admin-design-facts" aria-label="Contexte de la guilde">
+<dl class="admin-design-facts d-grid" aria-label="Contexte de la guilde">
     <div><dt>Univers</dt><dd>{{ guild.universe_name }}</dd></div>
     <div><dt>Direction</dt><dd>{{ guild.leader_name|default('Empire oublié', true) }}</dd></div>
     <div><dt>Participation</dt><dd>n° {{ guild.leader_id }}</dd></div>
 </dl>
 <p><a href="{{ path('app_admin_guild_directory', {universe:guild.universe_id}) }}">Retour aux guildes de cet univers</a></p>
-<nav class="admin-page-navigation" aria-label="Consultation de la guilde">{% for key,label in sectionLabels %}<a href="{{ path('app_admin_guild_detail', {universeId:guild.universe_id,id:guild.id,section:key}) }}"{% if section == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+<nav class="admin-page-navigation flex-wrap" aria-label="Consultation de la guilde">{% for key,label in sectionLabels %}<a href="{{ path('app_admin_guild_detail', {universeId:guild.universe_id,id:guild.id,section:key}) }}"{% if section == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
 <h2>{{ sectionLabels[section] }}</h2>
 {% set pageRoute = 'app_admin_guild_detail' %}
 {% set pageParams = {universeId:guild.universe_id,id:guild.id,section:section} %}
 {% else %}
-<form method="get" class="admin-page-search">
+<form method="get" class="admin-page-search flex-wrap">
 <label for="guild-universe">Univers</label><select id="guild-universe" name="universe"><option value="0">Tous les univers</option>{% for universe in universes %}<option value="{{ universe.id }}"{% if selectedUniverse == universe.id %} selected{% endif %}>{{ universe.name }}</option>{% endfor %}</select>
 <label for="guild-search">Nom ou tag</label><input id="guild-search" name="q" type="search" maxlength="100" value="{{ query }}"><button class="primary">Rechercher</button>
 </form>

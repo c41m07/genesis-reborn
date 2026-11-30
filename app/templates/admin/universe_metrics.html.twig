@@ -9,7 +9,7 @@
 <p><a class="secondary" href="{{ path('app_admin_universe_observatory', {id: universe.id}) }}">Ouvrir l’Observatoire</a></p>
 <p>Observation en lecture seule. Ces mesures n’appliquent aucun changement d’équilibrage. Elles représentent les données encore conservées, pas un historique complet.</p>
 {% if metrics.closed %}<p role="status"><strong>Univers fermé.</strong> Les stocks conservés sont affichés sans simuler une production après fermeture. Les files restantes ne constituent pas un incident d’exploitation.</p>{% endif %}
-<nav class="admin-page-navigation" aria-label="Mesures de l’univers"><a href="#metrics-progression">Progression</a> <a href="#metrics-wait">Attentes</a> <a href="#metrics-pirates">Campagne pirate</a> <a href="#metrics-resources">Ressources</a> <a href="#metrics-recovery">Après les pertes</a></nav>
+<nav class="admin-page-navigation flex-wrap" aria-label="Mesures de l’univers"><a href="#metrics-progression">Progression</a> <a href="#metrics-wait">Attentes</a> <a href="#metrics-pirates">Campagne pirate</a> <a href="#metrics-resources">Ressources</a> <a href="#metrics-recovery">Après les pertes</a></nav>
 
 <div class="admin-observation-comparison">
 <section class="panel" id="metrics-progression" aria-labelledby="progression-title">

@@ -1,8 +1,11 @@
 // Les composants sont limités au contenu migré. La navigation commune charge
 // uniquement les utilitaires dont ses gabarits ont besoin.
 @use "sass:map";
+@use "sass:meta";
 @import "bootstrap/scss/functions";
 $enable-shadows: true;
+// La racine du jeu varie selon l’écran. Conserver la taille physique des champs.
+$rfs-unit: px;
 $card-spacer-y: 24px;
 $card-spacer-x: 24px;
 $card-box-shadow: var(--bs-box-shadow-sm);
@@ -13,12 +16,28 @@ $card-box-shadow: var(--bs-box-shadow-sm);
 @import "bootstrap/scss/mixins";
 @import "bootstrap/scss/utilities";
 
-// Un seul jeu de classes de placement pour les fragments du menu, y compris
-// après leur remplacement par Stimulus. Les seuils de repli sont ceux du jeu.
-:where(.bootstrap-navigation) {
-  @each $key in "display", "align-items", "justify-content", "flex-direction", "flex-wrap",
-      "flex-shrink", "position", "top", "width", "height", "padding", "border", "rounded", "overflow" {
-    @include generate-utility(map.get($utilities, $key));
+// Limiter les variantes émises à celles utilisées par les gabarits migrés.
+$layout-utilities: (
+  "display": (block, flex, inline-flex, grid), "align-items": (start, end, center, baseline, stretch),
+  "justify-content": (center, between), "flex-direction": column, "flex-wrap": (wrap, nowrap),
+  "flex-shrink": 0, "position": (relative, absolute), "top": 0, "width": 100,
+  "height": 100, "padding": 0, "border": 0, "rounded": circle, "overflow": hidden,
+  "margin-start": auto, "margin": 0, "margin-bottom": 3, "gap": (2, 3), "object-fit": cover,
+  "text-align": (center, end), "text-decoration": none
+);
+
+:where(main, .bootstrap-navigation, .entry-public-header) {
+  .list-unstyled { @include list-unstyled(); }
+
+  @each $name, $keys in $layout-utilities {
+    $utility: map.get($utilities, $name);
+    $values: map.get($utility, "values");
+    $selected: ();
+    @each $key in $keys {
+      $value: if(meta.type-of($values) == "map", map.get($values, $key), $key);
+      $selected: map.set($selected, $key, $value);
+    }
+    @include generate-utility(map.merge($utility, (values: $selected)));
   }
 }
 
@@ -39,6 +58,19 @@ $utilities: (
   "max-width": map.get($utilities, "max-width")
 );
 
+.admin-module-grid {
+  --bs-body-color: var(--text);
+  --bs-body-bg: var(--panel);
+  --bs-border-color-translucent: var(--line);
+  --bs-border-width: 1px;
+  --bs-border-radius: 8px;
+  --bs-box-shadow-sm: none;
+}
+
+:is(.genesis-bootstrap, .admin-module-grid) {
+  @import "bootstrap/scss/card";
+}
+
 .genesis-bootstrap {
   --bs-gradient: linear-gradient(125deg, #152233, #101a29);
   --bs-box-shadow-sm: none;
@@ -57,6 +89,61 @@ $utilities: (
     --bs-border-radius: 5px;
   }
 
-  @import "bootstrap/scss/card";
   @import "bootstrap/scss/utilities/api";
+}
+
+// Les champs partagent les mêmes variables dans les formulaires Symfony et la connexion.
+.entry-access-panel .auth-form {
+  $input-padding-y: 12px;
+  $input-padding-x: 12px;
+  $input-font-size: 16px;
+  $input-line-height: 1.25;
+  $input-color: var(--text);
+  $input-bg: var(--bg);
+  $input-border-width: 1px;
+  $input-border-color: var(--line);
+  $input-border-radius: 5px;
+  $input-focus-color: var(--text);
+  $input-focus-bg: var(--bg);
+  $input-focus-border-color: var(--line);
+  $input-focus-box-shadow: none;
+  $input-box-shadow: none;
+  $input-transition: none;
+  @import "bootstrap/scss/forms/form-control";
+
+  .form-control {
+    line-height: normal;
+    background-clip: border-box;
+  }
+
+  .form-control:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+}
+
+:is(.entry-access-panel, .account-redesign) {
+  $alert-padding-x: 16px;
+  $alert-padding-y: 16px;
+  $alert-margin-bottom: 20px;
+  $alert-border-width: 1px;
+  $alert-border-radius: 5px;
+  @import "bootstrap/scss/alert";
+}
+
+.account-redesign .form-error {
+  --bs-alert-color: var(--account-danger);
+  --bs-alert-border-color: var(--account-danger);
+}
+
+.entry-access-panel .auth-field-errors {
+  --bs-alert-padding-y: 10px;
+  --bs-alert-padding-x: 14px;
+  --bs-alert-margin-bottom: 12px;
+  --bs-alert-color: var(--text);
+  --bs-alert-bg: color-mix(in srgb, var(--gold) 6%, var(--panel));
+  --bs-alert-border: 0;
+  --bs-alert-border-radius: 0;
+  margin-top: 12px;
+  border-left: 3px solid var(--gold);
 }

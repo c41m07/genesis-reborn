@@ -47,7 +47,6 @@ body.authenticated .fleet-compositions .panel h2 {
 .fleet-compositions .composition-card {
     display: grid;
     gap: 24px;
-    margin: 0;
 }
 
 body.authenticated .fleet-compositions .composition-card h3 {
@@ -67,7 +66,6 @@ body.authenticated .fleet-compositions .composition-card h3 {
 }
 
 .fleet-compositions .composition-actions {
-    display: grid;
     gap: 10px;
     align-content: start;
 }
@@ -137,7 +135,6 @@ body.authenticated .fleet-compositions #composition-name-hint {
 }
 
 body.authenticated .fleet-compositions .composition-table {
-    width: 100%;
     min-width: 0;
     table-layout: fixed;
 }
@@ -191,7 +188,6 @@ body.authenticated .fleet-compositions .composition-editor-note {
 }
 
 .fleet-compositions .composition-load-layout {
-    display: grid;
     gap: 20px;
     align-items: start;
 }
@@ -211,10 +207,7 @@ body.authenticated .fleet-compositions .composition-missing {
 }
 
 .fleet-compositions .composition-load-action {
-    display: flex;
-    justify-content: center;
     margin-top: 24px;
-    text-align: center;
 }
 
 @media (min-width: 701px) {
@@ -300,9 +293,6 @@ body.authenticated .fleet-compositions .composition-missing {
 }
 
 .fleet-compositions .composition-management {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
     gap: 8px;
     padding-inline-start: 12px;
     border-inline-start: 1px solid var(--line);
