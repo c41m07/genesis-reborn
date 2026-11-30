@@ -149,7 +149,7 @@
                                 {% set field = resource_fields[resource] %}
                                 <div>
                                     <label for="hall-{{ resource }}">{{ field.label }}</label>
-                                    <input id="hall-{{ resource }}" name="resources[{{ resource }}]" type="number" inputmode="numeric" min="0" step="1" placeholder="0" max="{{ field.maximum }}">
+                                    <input class="w-100" id="hall-{{ resource }}" name="resources[{{ resource }}]" type="number" inputmode="numeric" min="0" step="1" placeholder="0" max="{{ field.maximum }}">
                                 </div>
                             {% endfor %}
                         </fieldset>

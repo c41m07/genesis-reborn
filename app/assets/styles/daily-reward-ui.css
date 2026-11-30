@@ -28,21 +28,17 @@
 .daily-reward-heading h2 { margin: 2px 0 6px; font-size: clamp(24px, 4vw, 34px); }
 .daily-reward-heading p, .daily-reward-footer p { margin: 0; color: var(--muted); }
 .daily-reward-heading .daily-reward-eyebrow { letter-spacing: .12em; color: var(--accent); font-size: .75rem; font-weight: 700; }
-.daily-reward-close { width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; }
+.daily-reward-close { width: 44px; height: 44px; flex: 0 0 44px; place-items: center; }
 
 .daily-reward-track {
-    display: grid;
     grid-template-columns: repeat(7,minmax(0,1fr));
     gap: 9px;
     list-style: none;
-    padding: 0;
     margin: 28px 0 24px;
 }
 
 .daily-reward-card {
     min-width: 0;
-    display: flex;
-    flex-direction: column;
     justify-content: flex-start;
     padding: 12px 9px 10px;
     border: 1px solid var(--line);
@@ -58,8 +54,6 @@
 }
 .daily-reward-card .daily-reward-step { color: var(--text); font-weight: 700; font-size: .95rem; }
 .daily-reward-card .daily-reward-state {
-    display: flex;
-    align-items: center;
     min-height: 24px;
     gap: 3px;
     margin-bottom: 6px;
@@ -81,13 +75,8 @@
 .daily-reward-actions form { margin: 0; }
 
 .has-daily-reward-shortcuts .daily-reward-shortcut {
-    position: relative;
-    flex-shrink: 0;
     width: 44px;
     height: 44px;
-    display: grid;
-    place-items: center;
-    padding: 0;
 }
 .daily-reward-shortcut[hidden] { display: none !important; }
 .daily-reward-shortcut > span[hidden] { display: none !important; }
@@ -145,13 +134,13 @@
     .has-daily-reward-shortcuts .header-account { gap: 5px; }
 }
 @media (max-width: 420px) {
-    .has-daily-reward-shortcuts .daily-reward-shortcut { width: 40px; }
+    .has-daily-reward-shortcuts .daily-reward-shortcut { width: clamp(28px, calc(12vw - 10px), 38px); }
     .has-daily-reward-shortcuts .daily-reward-shortcut > svg { width: 18px; height: 18px; }
 }
 
 @media (max-width: 360px) {
     .topbar:has(.has-daily-reward-shortcuts) { gap: 5px; padding-inline: 9px; }
-    .has-daily-reward-shortcuts .daily-reward-shortcut { width: 36px; }
+    .has-daily-reward-shortcuts { gap: 3px !important; }
 }
 
 .daily-reward-resource-lines { max-width: 32rem; margin-block: 16px; }
@@ -174,6 +163,3 @@
 .daily-reward-player-board .daily-board-kpis dd { margin:.35rem 0 0; color:var(--text); font-weight:750; font-size:1.3rem; }
 
 /* P18 : choisir la destination ne déclenche pas le retrait. */
-.daily-board-destination { display:flex; align-items:end; gap:.6rem; flex-wrap:wrap; margin-block:.7rem; }
-.daily-board-destination > div { display:grid; gap:.25rem; min-inline-size:0; }
-.daily-board-destination select { inline-size:100%; }

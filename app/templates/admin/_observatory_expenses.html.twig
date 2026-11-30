@@ -27,15 +27,15 @@
   {% if expenses.selected and not expenses.valuesAvailable %}
     <p>Aucun historique collecté sur cette période.</p>
   {% elseif expenses.valuesAvailable %}
-    <div class="observatory-kpis observatory-expense-kpis">
+    <div class="observatory-kpis d-grid observatory-expense-kpis">
       {% for key, label in metrics %}
         <div class="panel"><span>{{ key == 'net' ? 'Dépenses nettes' : label }}</span><strong>{{ expenses.weighted[key]|quantity(2) }}</strong><p>Valeur matériaux · éq. H</p></div>
       {% endfor %}
     </div>
-    <div class="observatory-expense-grid">
+    <div class="observatory-expense-grid d-grid gap-3">
       <section aria-labelledby="observatory-expenses-chart">
         <h3 id="observatory-expenses-chart">Dépenses nettes par catégorie</h3>
-        <ul class="observatory-expense-bars">
+        <ul class="observatory-expense-bars d-grid p-0">
           {% for category, label in categoryLabels %}
             {% if expenses.rows[category] is defined %}
               {% set net = expenses.rows[category].material_net %}

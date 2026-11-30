@@ -67,11 +67,7 @@ body[data-theme=light] :is(.entry-workspace,.entry-public-header) {
 }
 
 .entry-public-navigation {
-    display: flex;
-    align-items: center;
     gap: 12px;
-    flex-shrink: 0;
-    margin-left: auto;
 }
 
 .entry-public-navigation .entry-public-login {
@@ -87,7 +83,6 @@ body[data-theme=light] .entry-public-navigation .entry-public-login {
 .entry-hero {
     display: grid;
     grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr);
-    align-items: center;
     gap: 64px;
 }
 
@@ -267,7 +262,6 @@ body.ui-refined[data-ui-page="accueil-public"] .entry-home .public-previews .ent
 }
 
 .entry-access-panel .auth-form {
-    display: grid;
     gap: 10px;
     margin: 24px 0 0;
     min-width: 0;
@@ -289,18 +283,11 @@ body.ui-refined[data-ui-page="accueil-public"] .entry-home .public-previews .ent
 }
 
 .entry-access-panel .auth-form input:not([type=hidden],[type=checkbox]) {
-    width: 100%;
     max-width: 100%;
     min-width: 0;
     min-height: 48px;
     box-sizing: border-box;
     margin: 0;
-    padding: 12px;
-    font-size: 16px;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: 5px;
 }
 
 .entry-access-panel .auth-form .password-field {
@@ -366,7 +353,6 @@ body.ui-refined[data-ui-page="accueil-public"] .entry-home .public-previews .ent
 }
 
 .entry-access-panel .auth-field-errors ul {
-    margin: 0;
     padding-left: 20px;
 }
 
@@ -376,7 +362,6 @@ body.ui-refined[data-ui-page="accueil-public"] .entry-home .public-previews .ent
 }
 
 .entry-access-links {
-    display: grid;
     gap: 6px;
     margin-top: 12px;
 }
@@ -435,9 +420,6 @@ body.ui-refined[data-ui-page="accueil-public"] .entry-home .public-previews .ent
 }
 
 .entry-universe-status {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
     gap: 10px;
     margin: 12px 0 20px;
 }
@@ -504,27 +486,6 @@ body.ui-refined[data-ui-page="accueil-public"] .entry-home .public-previews .ent
 
 .entry-universes .universe-opening-timer span {
     font-size: 11px;
-}
-
-.entry-first-universe {
-    padding: 18px;
-    margin-bottom: 24px;
-    border: 1px solid var(--line);
-    border-left: 3px solid var(--accent);
-    border-radius: 5px;
-    background: var(--panel);
-}
-
-.entry-first-universe h2 {
-    margin: 0 0 8px;
-    font-size: 18px;
-}
-
-.entry-first-universe p {
-    margin: 0;
-    color: var(--muted);
-    font-size: 13px;
-    line-height: 1.6;
 }
 
 .entry-universes .empty-state {
@@ -812,7 +773,6 @@ body.ui-refined[data-ui-page="accueil-public"] .entry-home--audit .public-hero-p
 }
 
 .entry-home--audit .entry-home-panels {
-    display: grid;
     grid-template-columns: minmax(0, .72fr) minmax(0, 1fr);
     gap: 22px;
     margin-top: 26px;

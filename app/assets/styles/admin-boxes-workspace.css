@@ -4,7 +4,6 @@ body.admin-console.admin-boxes-workspace .admin-content {
 }
 
 body.admin-console.admin-boxes-workspace .admin-box-sections {
-    display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
     margin: 24px 0;
@@ -17,7 +16,6 @@ body.admin-console.admin-boxes-workspace .admin-box-sections a {
 }
 
 body.admin-console.admin-boxes-workspace .resource-box-settings {
-    display: grid;
     max-width: none;
     gap: 20px;
 }
@@ -55,7 +53,6 @@ body.admin-console.admin-boxes-workspace .admin-box-caps {
 }
 
 body.admin-console.admin-boxes-workspace .admin-box-templates {
-    display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: start;
     gap: 20px;
@@ -63,7 +60,6 @@ body.admin-console.admin-boxes-workspace .admin-box-templates {
 }
 
 body.admin-console.admin-boxes-workspace .admin-box-field {
-    display: grid;
     min-width: 0;
     gap: 8px;
 }

@@ -81,6 +81,7 @@ test('Inventaire : état vide, capacité pleine, attente et effet configuré', a
   await expect(page.locator('.boost-pending')).toContainText('2 bonus en attente');
   await page.getByRole('navigation',{name:'Navigation de l’inventaire'}).getByRole('link',{name:/^Boosts/}).click();
   await expect(page.getByRole('progressbar')).toHaveAttribute('value', String(capacity));
+  await page.waitForLoadState('load');
   for (const width of [1920, 1440, 1280, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

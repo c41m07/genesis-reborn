@@ -6,7 +6,7 @@
 {% include 'ui/account_navigation.html.twig' %}
 <div id="vacances-info" tabindex="-1">
 {% if vacation_state and (vacation_state.enabled or vacation_state.active) %}
-    <section id="vacances" class="account-workspace{% if not vacation_state.active %} vacation-workspace--inactive{% endif %}" aria-labelledby="vacation-heading" tabindex="-1">
+    <section id="vacances" class="account-workspace d-grid align-items-start{% if not vacation_state.active %} vacation-workspace--inactive{% endif %}" aria-labelledby="vacation-heading" tabindex="-1">
         <div class="panel account-panel vacation-information">
             <h2 id="vacation-heading">Vacances dans cet univers</h2>
             {% if not vacation_state.active %}
@@ -21,7 +21,7 @@
             {% endif %}
             {% if vacation_state.active %}
                 <p class="badge">Vacances actives</p>
-                <dl class="account-grid">
+                <dl class="account-grid d-grid">
                     <div><dt>Début</dt><dd><time datetime="{{ vacation_state.active.startedAt|date('c') }}">{{ vacation_state.active.startedAt|date('d/m/Y à H:i',preferences.timezone) }}</time></dd></div>
                     <div><dt>Fin automatique</dt><dd><time datetime="{{ vacation_state.active.scheduledEndAt|date('c') }}">{{ vacation_state.active.scheduledEndAt|date('d/m/Y à H:i',preferences.timezone) }}</time></dd></div>
                 </dl>

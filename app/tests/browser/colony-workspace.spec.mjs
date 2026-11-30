@@ -256,6 +256,7 @@ test('L7A A : clavier, toucher, historique et formulaires sans JavaScript', asyn
     await expect(plain.getByRole('alert')).toContainText('au moins une planète');
     await expect(plain.locator('.abandon-confirmation')).toHaveCount(0);
     // Axe injecte du JavaScript ; ce parcours de repli vérifie les formulaires et libellés natifs.
+    await plain.waitForLoadState('load');
     await capture(plain, info, 'derniere-colonie-sans-script', 'dark', 390, false);
     await plain.getByRole('link', { name: 'Retour aux planètes', exact: true }).tap();
     await expect(plain).toHaveURL(/\/planetes$/);

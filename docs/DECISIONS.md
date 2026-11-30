@@ -1,5 +1,9 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Hauts faits et AlphaTesteur — 29 novembre 2026
+
+Le propriétaire valide huit catégories de quatre paliers, un titre spécial réservé au nom exact AlphaTest et une coupe avec compteur près du Wiki. La page dédiée présente tous les objectifs et la progression de l’univers actif. Les titres s’équipent au choix du joueur. [Seuils et conditions](REGLES.md#hauts-faits-de-commandant).
+
 ## Calibrage du Hall Alpha
 
 Pour une guilde de référence de 14 joueurs, le propriétaire valide les valeurs de la révision `74af6f6c`. Le [barème Alpha](BAREME_ALPHA_HALL.json) applique le facteur dix aux matériaux et aux capacités, et le facteur trois aux chantiers et à l’instabilité des Jump Points. Son activation sur le serveur est distincte.

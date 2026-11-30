@@ -23,7 +23,7 @@
             <li>
                 <h3>{{ alert.type }} · {{ alert.title }}</h3>
                 <p>{{ alert.description }}</p>
-                <div class="admin-surveillance-links">
+                <div class="admin-surveillance-links d-grid">
                     {% if alert.fleet %}<a href="{{ path('app_admin_mission', {id: alert.fleet.id}) }}">Inspecter la flotte</a>{% endif %}
                     {% if alert.membership.player|default(null) %}<a href="{{ path('app_admin_player', {id: alert.membership.player.id}) }}">Fiche joueur</a>{% endif %}
                     {% if dossier %}
@@ -46,17 +46,17 @@
         <h2>Modifier les seuils de cet univers</h2>
         <form method="post" action="{{ path('app_admin_surveillance_thresholds', {id: universe.id}) }}" class="admin-intervention-form admin-surveillance-form">
             <input type="hidden" name="_token" value="{{ csrf_token('admin_surveillance_' ~ universe.id) }}">
-            <div class="admin-surveillance-field">
+            <div class="admin-surveillance-field d-grid">
                 <label for="late-minutes">Retard de mission supérieur à (minutes)</label>
                 <input id="late-minutes" type="number" name="late_minutes" min="1" max="10080" value="{{ thresholds.late_minutes }}" required aria-describedby="late-minutes-help">
                 <small id="late-minutes-help">1 à 10 080 minutes</small>
             </div>
-            <div class="admin-surveillance-field">
+            <div class="admin-surveillance-field d-grid">
                 <label for="transfer-count">Transports entre deux joueurs en 24 h</label>
                 <input id="transfer-count" type="number" name="transport_count" min="1" max="100000" value="{{ thresholds.transport_count }}" required aria-describedby="transfer-count-help">
                 <small id="transfer-count-help">1 à 100 000</small>
             </div>
-            <div class="admin-surveillance-field">
+            <div class="admin-surveillance-field d-grid">
                 <label for="attack-count">Attaques contre un joueur en 24 h</label>
                 <input id="attack-count" type="number" name="attack_count" min="1" max="100000" value="{{ thresholds.attack_count }}" required aria-describedby="attack-count-help">
                 <small id="attack-count-help">1 à 100 000</small>

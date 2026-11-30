@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 {% block title %}Rapport de transport · Genesis Reborn{% endblock %}
 {% block body %}
-<div class="mission-report report-workspace player-report-detail player-transport-detail">
+<div class="mission-report d-grid report-workspace player-report-detail player-transport-detail">
 {% include 'ui/report_back_link.html.twig' %}
 <header class="report-heading core-transport-heading">
     <p class="report-eyebrow">ÉCONOMIE · N° {{ report.id }}</p>
@@ -17,7 +17,7 @@
 {% endif %}
 <section class="transport-board-summary" aria-labelledby="transport-board-summary-title">
     <h2 id="transport-board-summary-title" class="visually-hidden">Résumé du transport</h2>
-    <dl class="report-metrics transport-board-metrics">
+    <dl class="report-metrics d-grid transport-board-metrics">
         <div><dt>Départ</dt><dd><time datetime="{{ report.createdAt|date('c') }}">{{ report.createdAt|date('d/m/Y à H:i', preferences.timezone) }}</time></dd><dd>{{ report.snapshot.origin }}</dd></div>
         <div><dt>{{ report.status == 'refused' ? 'Refus' : 'Arrivée' }}</dt><dd>{% if report.resolvedAt %}<time datetime="{{ report.resolvedAt|date('c') }}">{{ report.resolvedAt|date('d/m/Y à H:i', preferences.timezone) }}</time>{% else %}Pas encore confirmée{% endif %}</dd><dd>{{ report.snapshot.destination }}</dd></div>
         {# Les ressources encore en route ne sont jamais comptées dans le fret livré. #}

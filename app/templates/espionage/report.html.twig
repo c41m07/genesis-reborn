@@ -3,7 +3,7 @@
 {% block title %}Rapport d’espionnage · Genesis Reborn{% endblock %}
 {% block body %}
 {% set playerBoard = not monitoring_context|default(null) %}
-<div class="mission-report report-workspace{{ playerBoard ? ' player-report-detail' : '' }}">
+<div class="mission-report d-grid report-workspace{{ playerBoard ? ' player-report-detail' : '' }}">
 {% if monitoring_context|default(null) %}<p class="admin-monitor-note">{{ monitoring_context }}</p>{% endif %}
 {% include 'ui/report_back_link.html.twig' %}
 {% block intel_heading %}
@@ -37,7 +37,7 @@
     {% if report.snapshot[category] is not defined %}{% set unknown_categories = unknown_categories|merge([title]) %}{% endif %}
 {% endfor %}
 {% if playerBoard %}
-    <nav class="ui-tabs report-section-nav" aria-label="Sections du rapport">
+    <nav class="ui-tabs report-section-nav flex-wrap" aria-label="Sections du rapport">
         <a href="#intel-details">Renseignements détaillés</a>
         {% if unknown_categories %}<a href="#intel-missing">Catégories non obtenues</a>{% endif %}
     </nav>
@@ -48,13 +48,13 @@
     {# Cette synthèse ne lit que ce que la sonde a effectivement révélé ; le cas détecté ne passe pas ici. #}
     {% set snapshotSummary = report.snapshot.resources|filter((item, slug) => slug in ['metal','nano','electricity'] and item.stock is defined) %}
     {% if snapshotSummary %}
-        <dl class="report-metrics intel-board-summary">{% for slug,item in snapshotSummary %}<div><dt>{{ item.label ?? slug }} observé</dt><dd>{{ item.stock|quantity(0) }}</dd></div>{% endfor %}</dl>
+        <dl class="report-metrics d-grid intel-board-summary">{% for slug,item in snapshotSummary %}<div><dt>{{ item.label ?? slug }} observé</dt><dd>{{ item.stock|quantity(0) }}</dd></div>{% endfor %}</dl>
     {% endif %}
 {% endif %}
 {% for category, title in {resources:'Ressources et production', buildings:'Bâtiments', research:'Recherches', fleets:'Flottes', defenses:'Défenses fixes'} %}
 {% if report.snapshot[category] is defined %}
 <details class="intel-section" open><summary><h3>{{ title }}</h3></summary>{% set items = report.snapshot[category] %}
-{% if items %}<div class="report-intel-grid">
+{% if items %}<div class="report-intel-grid d-grid">
 {% for slug, item in items %}
     {% set variants = category in ['buildings', 'research'] and item.level is not defined ? item : {single: item} %}
     {% for tier, variant in variants %}

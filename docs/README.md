@@ -14,6 +14,7 @@ une seule référence par sujet ; les anciens bilans ne décrivent pas l’état
 | Consulter les guildes depuis l’administration | [Consultation des guildes](ADMIN_GUILDES_CONSULTATION.md) |
 | Consulter les huit lots de navigation intégrés et leur recette finale | [Navigation et lots](NAVIGATION_PAGES_DEDIEES.md) |
 | Choisir les propositions Figcraft et suivre la nouvelle refonte visuelle | [Refonte visuelle des interfaces](REFONTE_VISUELLE_INTERFACES.md) |
+| Planifier la migration CSS écran par écran | [Plan Bootstrap par lots](ui-ux/PLAN_BOOTSTRAP.md) |
 | Retrouver toutes les routes, gabarits, interactions et variantes à examiner | [Inventaire des interfaces](INVENTAIRE_INTERFACES.md) |
 | Suivre le nettoyage progressif et reprendre le chantier | [Rework V1](REWORK_V1.md) |
 | Consulter les mesures de refactorisation et reprendre le prochain lot | [Audit et mesures](AUDIT_REFACTORISATION.md) · [Suivi de reprise](SUIVI_REFACTORISATION.md) |

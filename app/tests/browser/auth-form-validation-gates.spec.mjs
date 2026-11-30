@@ -9,6 +9,10 @@ async function layout(page, testInfo, name) {
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth), name).toBeLessThanOrEqual(width);
+    // Les champs de saisie gardent leur taille quand la racine du jeu change d’un écran à l’autre.
+    for (const field of await page.locator('.auth-form input:is([type=email], [type=text], [type=password])').all()) {
+      await expect(field).toHaveCSS('font-size', '16px');
+    }
     for (const control of await page.locator('main input:not([type=hidden]), main button, .auth-back a, .auth-note a').all()) {
       const box = await control.boundingBox();
       expect(box.height, await control.getAttribute('name')).toBeGreaterThanOrEqual(44);

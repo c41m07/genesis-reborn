@@ -109,11 +109,8 @@ body.admin-console.admin-ops-workspace .admin-audit-details {
 }
 
 body.admin-console.admin-ops-workspace .admin-legal-preview nav ul {
-    display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
-    padding: 0;
-    list-style: none;
 }
 
 body.admin-console.admin-ops-workspace .admin-legal-preview nav a {

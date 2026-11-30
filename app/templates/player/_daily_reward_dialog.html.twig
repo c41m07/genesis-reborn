@@ -8,18 +8,18 @@
             <h2 id="daily-reward-title">Récompense quotidienne</h2>
             <p>Jour {{ status.slot }} sur 7{% if available %} · Votre lot est disponible{% elseif status.claimed %} · Lot déjà récupéré{% endif %}</p>
         </div>
-        <button type="button" aria-label="Fermer la fenêtre de récompense" class="quiet-button daily-reward-close"
+        <button type="button" aria-label="Fermer la fenêtre de récompense" class="quiet-button daily-reward-close d-grid"
                 data-action="daily-reward-ui#close" autofocus>{{ ui.icon('close') }}</button>
     </header>
 
-    <ol class="daily-reward-track" aria-label="Progression des sept jours">
+    <ol class="daily-reward-track d-grid p-0" aria-label="Progression des sept jours">
         {% for reward in schedule %}
             {% set slot = loop.index %}
             {% set received = slot < status.slot or slot == status.slot and status.claimed %}
             {% set active = slot == status.slot %}
-            <li class="daily-reward-card{{ active ? ' is-current' : '' }}{{ received ? ' is-received' : '' }}" {% if active %}aria-current="step"{% endif %}>
+            <li class="daily-reward-card d-flex flex-column{{ active ? ' is-current' : '' }}{{ received ? ' is-received' : '' }}" {% if active %}aria-current="step"{% endif %}>
                 <span class="daily-reward-step">Jour {{ slot }}</span>
-                <span class="daily-reward-state">
+                <span class="daily-reward-state d-flex align-items-center">
                     {% if received %}{{ ui.icon('check') }} Récupéré
                     {% elseif active and available %}Disponible
                     {% elseif active %}En cours

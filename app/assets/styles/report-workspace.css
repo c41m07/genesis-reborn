@@ -4,12 +4,12 @@
 .report-workspace .report-summary { border-left:3px solid var(--green); border-radius:6px; }
 .report-workspace .report-summary--defeat,
 .report-workspace .report-summary--detected { border-left-color:#f4a6a6; }
-.report-workspace .report-section-nav { flex-wrap:wrap; gap:4px 24px; }
+.report-workspace .report-section-nav { gap:4px 24px; }
 .report-workspace .report-section-nav a { min-height:44px; display:inline-flex; align-items:center; }
 .report-workspace [id^=combat-],
 .report-workspace [id^=round-] { scroll-margin-top:180px; }
 .report-workspace [role=region]:focus-visible { outline:2px solid var(--accent); outline-offset:5px; }
-.report-workspace .report-totals { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0; }
+.report-workspace .report-totals { grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
 .report-workspace .report-totals > div { display:block; min-width:0; padding:0; border:0; }
 .report-workspace .report-totals dt { color:var(--muted); font-size:12px; }
 .report-workspace .report-totals dd { margin:8px 0 0; font-size:24px; font-weight:700; font-variant-numeric:tabular-nums; }
@@ -65,11 +65,10 @@
 .reports-workspace .report-search { display:grid; grid-template-columns:1.3fr 1.1fr .8fr .8fr auto; align-items:end; gap:12px; margin:20px 18px 12px; padding:0; background:transparent; border:0; }
 .reports-workspace .report-search label { min-width:0; margin:0; display:grid; gap:6px; font-size:12px; }
 .reports-workspace .report-search input { width:100%; min-width:0; min-height:44px; }
-.reports-workspace .report-search-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.reports-workspace .report-search-actions { gap:8px; }
 .reports-workspace .report-search-actions a,
 .reports-workspace .report-search-actions button { min-height:44px; font-size:13px; }
-.reports-workspace .report-search-help { padding:0 18px 14px; font-size:12px; }
-.reports-workspace .report-selection { display:flex; align-items:center; flex-wrap:wrap; gap:10px 20px; padding:14px 18px; }
+.reports-workspace .report-selection { gap:10px 20px; padding:14px 18px; }
 .reports-workspace .report-selection label { display:flex; align-items:center; min-height:44px; gap:10px; margin:0; font-size:13px; }
 .reports-workspace .report-selection [hidden] { display:none; }
 .reports-workspace .report-selection p { margin:0; color:var(--muted); font-size:12px; }
@@ -138,7 +137,7 @@
     .reports-workspace .report-row > .badge { margin-left:46px; }
 }
 
-.report-notice-form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.report-notice-form { display: flex; }
 .sidebar nav .report-unread-count { margin-inline-start: auto; flex-shrink: 0; }
 .mobile-bottom-nav button:has(.report-mobile-indicator), .topbar .mobile-menu:has(.report-mobile-indicator) { position: relative; }
 .report-mobile-indicator { position: absolute; inset-block-end: .35rem; inset-inline-end: .45rem; width: .45rem; height: .45rem; border: 1px solid var(--accent); background: var(--panel); transform: rotate(45deg); }
@@ -148,9 +147,7 @@
 .reports-workspace .core-report-scope { margin-bottom:8px; border-bottom-color:var(--line); }
 .reports-workspace .core-report-scope a { font-size:14px; font-weight:800; }
 .reports-workspace .core-report-types a { font-size:12px; }
-.reports-workspace .core-report-selection { align-items:center; }
 .reports-workspace .core-report-selection > strong { flex-basis:100%; color:var(--text); }
-.reports-workspace .core-report-selection-count { margin:0; }
 .reports-workspace .report-row time,.report-workspace .report-summary,.report-workspace table { font-variant-numeric:tabular-nums; }
 .core-report-state.is-success { color:#83d1ac; border-color:color-mix(in srgb,var(--green) 50%,var(--line)); }
 .core-report-state.is-risk { color:#ffb4ac; border-color:color-mix(in srgb,var(--danger,#ff9d9d) 50%,var(--line)); }
@@ -183,7 +180,7 @@ body[data-theme=light] .core-report-state.is-risk { color:#92283a; }
 .player-report-board .report-list { padding:0 1.1rem 1rem; }
 .player-report-list-heading,.player-report-board .report-row { --report-columns:minmax(0,1.52fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.88fr); }
 .player-report-list-heading { display:grid; grid-template-columns:var(--report-columns) minmax(5rem, max-content); margin:0 1.1rem; padding:.65rem .6rem .65rem 2.4rem; border:1px solid var(--line); border-radius:5px; background:color-mix(in srgb,var(--accent) 6%,var(--panel)); color:var(--text); font-size:.68rem; font-weight:750; letter-spacing:.06em; text-transform:uppercase; }
-.player-report-board .report-archive-entry { display:grid; grid-template-columns:2rem minmax(0,1fr) minmax(5rem,max-content); gap:0; padding:0 .4rem; min-width:0; border-bottom:1px solid var(--line); }
+.player-report-board .report-archive-entry { grid-template-columns:2rem minmax(0,1fr) minmax(5rem,max-content); gap:0; padding:0 .4rem; min-width:0; border-bottom:1px solid var(--line); }
 .player-report-board .report-archive-entry:nth-child(even) { background:color-mix(in srgb,var(--accent) 3%,var(--panel)); }
 .player-report-board .report-row { display:grid; grid-template-columns:var(--report-columns); gap:.45rem; align-items:center; min-width:0; min-height:3rem; padding:.4rem .5rem; border:0; border-radius:0; background:transparent; color:var(--text); }
 .player-report-board .report-row:hover { background:color-mix(in srgb,var(--accent) 12%,var(--panel)); }
@@ -192,7 +189,7 @@ body[data-theme=light] .core-report-state.is-risk { color:#92283a; }
 .player-report-board .report-row :is(.report-copy,.badge,.player-report-location,time) { min-width:0; white-space:normal; overflow-wrap:anywhere; }
 .player-report-board .report-row :is(.player-report-location,time) { color:var(--muted); font-size:.8rem; }
 .player-report-board .report-select { min-width:0; width:100%; }
-.player-report-board .report-archive-actions { display:flex; flex-wrap:wrap; gap:.3rem; align-items:center; justify-content:flex-end; }
+.player-report-board .report-archive-actions { gap:.3rem; justify-content:flex-end; }
 .player-report-board .report-archive-action { min-width:0; }
 @media (max-width:1200px) {
     .player-report-layout { grid-template-columns:minmax(0,1.9fr) minmax(14rem,1fr); }
@@ -220,7 +217,7 @@ body[data-theme=light] .core-report-state.is-risk { color:#92283a; }
 .player-report-detail :is(.player-combat-core,.player-transport-core,.player-intel-core,.player-intel-aside,#combat-rounds) { min-width:0; padding:1.3rem; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
 .player-report-detail .player-combat-core > .panel,
 .player-report-detail .player-transport-core > .panel { padding-inline:0; border:0; box-shadow:none; background:none; }
-.player-report-detail .combat-board-heading { display:flex; align-items:start; justify-content:space-between; gap:.55rem 1rem; flex-wrap:wrap; margin-block-end:.8rem; }
+.player-report-detail .combat-board-heading { align-items:start; gap:.55rem 1rem; margin-block-end:.8rem; }
 .player-report-detail .combat-board-heading :is(h2, p) { margin:0; }
 .player-report-detail .combat-board-heading h2 { margin-block-end:.3rem; }
 .player-report-detail .combat-board-verdict { flex:0 1 auto; padding:.35rem .7rem; border:1px solid var(--line); border-inline-start:3px solid var(--green); border-radius:5px; color:var(--text); background:color-mix(in srgb,var(--green) 12%,var(--panel)); font-weight:700; }
@@ -253,7 +250,7 @@ html[data-theme="light"] .player-report-detail {
 }
 
 /* Le joueur lit d’abord le bilan ; les coordonnées et participants restent visibles. */
-.player-transport-detail .transport-board-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; margin:0 0 1rem; }
+.player-transport-detail .transport-board-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; margin:0 0 1rem; }
 .player-transport-detail .transport-board-metrics > div { display:block; min-width:0; border:1px solid var(--line); padding:.85rem; border-radius:6px; background:color-mix(in srgb,var(--accent) 8%,var(--panel)); }
 .player-transport-detail .transport-board-metrics dd { margin:.35rem 0 0; color:var(--text); font-size:clamp(1rem,1.55vw,1.45rem); overflow-wrap:anywhere; }
 .player-transport-detail .transport-board-metrics dd + dd { color:var(--muted); font-size:.86rem; }

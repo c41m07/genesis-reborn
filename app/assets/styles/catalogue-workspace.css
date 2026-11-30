@@ -216,11 +216,8 @@ body[data-theme=light] .catalog-workspace :is(.card-benefits,.catalog-prerequisi
     background:var(--panel);
 }
 .core-catalogue-header .core-catalogue-header-art {
-    position:absolute;
     inset:0 0 0 auto;
     width:66%;
-    height:100%;
-    object-fit:cover;
     object-position:center 52%;
     opacity:.7;
     z-index:-2;
@@ -250,12 +247,10 @@ body[data-theme=light] .catalog-workspace :is(.card-benefits,.catalog-prerequisi
 
 .catalog-workspace .core-catalogue-title { margin:0 auto 0 0; font-size:clamp(17px,1.2vw,22px); }
 .catalog-workspace :is(.card--buildings,.card--technologies) .catalog-card-art { aspect-ratio:5/2; }
-.core-catalogue-effects { display:grid; gap:6px; min-width:0; margin-bottom:8px; }
+.core-catalogue-effects { gap:6px; min-width:0; margin-bottom:8px; }
 .catalog-workspace .core-catalogue-effects .card-benefits { margin:0; }
 .core-catalogue-gain {
-    display:grid;
     grid-template-columns:minmax(0,1fr) auto;
-    align-items:baseline;
     gap:4px 8px;
     padding:8px 10px;
     border:1px solid color-mix(in srgb,var(--accent) 42%,var(--line));
@@ -312,7 +307,6 @@ body[data-theme=light] .catalog-workspace .catalog-build-action.primary:not(:dis
 .core-construction-cost { min-width:0; margin-bottom:10px; }
 .core-construction-quantity { min-width:0; }
 .core-construction-quantity label { display:block; margin:0 0 6px; font-size:11px; font-weight:700; color:var(--muted); }
-.core-construction-quantity .quantity-input { flex-wrap:nowrap; }
 /* Garder la saisie numérique et réserver les chiffres au lot, même quand Max remplit le champ. */
 .core-construction-quantity input[type="number"] {
     appearance: textfield;
@@ -391,11 +385,8 @@ body[data-ui-page="catalogues"] .catalog-workspace .catalog-operations-rail {
     background: linear-gradient(104deg, color-mix(in srgb, var(--accent) 8%, var(--panel)), var(--panel));
 }
 .catalog-workspace .catalog-queue-ribbon > .catalog-queue-caption {
-    display: flex;
     grid-column: auto;
-    align-items: center;
     gap: 8px;
-    margin: 0;
     padding: 0 12px 0 4px;
     color: var(--text);
     font-size: 13px;
@@ -455,16 +446,11 @@ body[data-ui-page="catalogues"] .catalog-workspace .catalog-operations-rail {
     .catalog-workspace section:not(.catalog-condensed) .building-rank > .card-body { grid-row: 3; }
 }
 .catalog-workspace .building-card .catalogue-card-visual {
-    position: relative;
     aspect-ratio: 2.48;
 }
 .catalog-workspace .building-card .catalogue-card-visual img { object-position: center; }
 .catalog-workspace .catalogue-family-mark {
-    position: absolute;
     inset: 9px auto auto 9px;
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
     gap: 4px 7px;
     max-width: calc(100% - 18px);
     padding: 4px 8px;
@@ -573,7 +559,6 @@ body[data-ui-page="catalogues"] .catalog-workspace .catalog-operations-rail {
 .core-catalogue-header--technologies .core-catalogue-kicker { color: color-mix(in srgb, var(--accent) 60%, #91a9f4); }
 body[data-theme="light"] .core-catalogue-header--technologies .core-catalogue-kicker { color: var(--text); }
 .catalog-workspace .building-card .catalogue-no-quote {
-    display: grid;
     gap: 4px;
     margin: 8px 0;
     color: var(--muted);
@@ -599,7 +584,7 @@ body[data-theme="light"] .core-catalogue-header--technologies .core-catalogue-ki
     background: var(--panel);
 }
 .catalogue-ships-empty p { margin: 0 0 9px; }
-.catalogue-empty-actions, .catalogue-cancel-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.catalogue-empty-actions, .catalogue-cancel-actions { gap: 8px; }
 .catalogue-empty-actions > a, .catalogue-cancel-actions :is(a, button), .catalogue-empty-queue-link { min-height: 44px; }
 /* Le bouton actif d’annulation utilise le même code d’alerte que son bilan. */
 .catalogue-cancel { max-width: 55rem; --catalogue-decision-danger: #f68b83; }
@@ -620,7 +605,6 @@ body[data-theme="light"] .catalogue-cancel { --catalogue-decision-danger: #a92f4
     outline-offset: 3px;
 }
 .catalogue-cancel-item {
-    display: grid;
     gap: 4px;
     padding: 12px 14px;
     border: 1px solid var(--line);
@@ -637,10 +621,7 @@ body[data-theme="light"] .catalogue-cancel { --catalogue-decision-danger: #a92f4
 }
 .catalogue-cancel-refunds dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .catalogue-cancel-warning {
-    display: flex;
     gap: 6px;
-    flex-wrap: wrap;
-    align-items: center;
     margin-block: 14px;
     padding: 12px 14px;
     border: 1px solid color-mix(in srgb, var(--danger, #ff9b9b) 64%, var(--line));

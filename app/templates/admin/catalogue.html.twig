@@ -9,26 +9,26 @@
         <p>Les valeurs s’appliquent uniquement à cet univers. Les opérations déjà en file conservent leurs coûts et durées enregistrés.</p>
     </div>
     {% if editing %}
-        <div class="admin-catalogue-history-link">
+        <div class="admin-catalogue-history-link d-flex flex-wrap">
             <a class="secondary" href="#catalogue-publication">Aller à la validation</a>
             <a class="secondary" href="{{ path('app_admin_catalogue_history', {id: universe.id, group: group, slug: item.slug}) }}">Consulter l’historique et comparer les versions</a>
             <a class="secondary" href="{{ path('app_admin_catalogue_group', {id: universe.id, group: group}) }}">Retour aux {{ groupLabels[group]|lower }}</a>
         </div>
     {% endif %}
 </div>
-<nav class="admin-page-navigation" aria-label="Familles de catalogues">{% for key,label in groupLabels %}<a href="{{ path('app_admin_catalogue_group',{id:universe.id,group:key}) }}"{% if key==group and not query %} aria-current="{{ editing ? 'location' : 'page' }}"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+<nav class="admin-page-navigation flex-wrap" aria-label="Familles de catalogues">{% for key,label in groupLabels %}<a href="{{ path('app_admin_catalogue_group',{id:universe.id,group:key}) }}"{% if key==group and not query %} aria-current="{{ editing ? 'location' : 'page' }}"{% endif %}>{{ label }}</a>{% endfor %}</nav>
 {% if editing %}<section class="panel admin-catalogue-entry"><h2>Valeurs de {{ item.label }}</h2><p>La production est matérialisée puis recalculée à l’enregistrement. Les références peuvent être restaurées pour cette entrée.</p>{% include 'admin/_catalogue_form.html.twig' %}</section>
 {% else %}
-<form method="get" action="{{ path('app_admin_catalogue',{id:universe.id}) }}" class="admin-page-search" role="search"><label for="catalogue-query">Rechercher dans toutes les familles</label><input id="catalogue-query" name="q" type="search" maxlength="150" value="{{ query }}" placeholder="Nom, identifiant ou rang"><button class="primary">Rechercher</button>{% if query %}<a href="{{ path('app_admin_catalogue_group',{id:universe.id,group:group}) }}">Effacer la recherche</a>{% endif %}</form>
+<form method="get" action="{{ path('app_admin_catalogue',{id:universe.id}) }}" class="admin-page-search flex-wrap" role="search"><label for="catalogue-query">Rechercher dans toutes les familles</label><input id="catalogue-query" name="q" type="search" maxlength="150" value="{{ query }}" placeholder="Nom, identifiant ou rang"><button class="primary">Rechercher</button>{% if query %}<a href="{{ path('app_admin_catalogue_group',{id:universe.id,group:group}) }}">Effacer la recherche</a>{% endif %}</form>
 {% set rankLabels = {'basic':'Basique','intermediate':'Intermédiaire','superior':'Supérieur'} %}
 {% set resultCount = 0 %}
 {% for items in catalogues %}{% set resultCount = resultCount + items|length %}{% endfor %}
 {% set catalogueLink = {id: universe.id, group: group}|merge(query is not empty ? {q: query} : {}) %}
-<div class="admin-catalogue-composition{{ selection ? ' admin-catalogue-composition--with-selection' : '' }}">
+<div class="admin-catalogue-composition d-grid{{ selection ? ' admin-catalogue-composition--with-selection' : '' }}">
 <section class="panel admin-catalogue-list" aria-labelledby="admin-catalogue-list-title">
     <h2 id="admin-catalogue-list-title">Fiches du catalogue</h2>
     {% if resultCount > 0 %}
-    <table class="admin-design-table" role="table" aria-labelledby="admin-catalogue-list-title">
+    <table class="admin-design-table w-100" role="table" aria-labelledby="admin-catalogue-list-title">
         <thead role="rowgroup">
             <tr role="row">
                 <th scope="col" role="columnheader">Fiche</th>
@@ -48,10 +48,10 @@
                     </th>
                     <td role="cell" data-label="Famille">{{ groupLabels[family] }}</td>
                     <td role="cell" data-label="Rangs disponibles">
-                        <ul class="admin-design-ranks">{% for rank, label in entry.tier_labels %}<li><strong>{{ rankLabels[rank]|default(rank) }}</strong> : {{ label }}</li>{% endfor %}</ul>
+                        <ul class="list-unstyled admin-design-ranks flex-wrap p-0">{% for rank, label in entry.tier_labels %}<li><strong>{{ rankLabels[rank]|default(rank) }}</strong> : {{ label }}</li>{% endfor %}</ul>
                     </td>
                     <td role="cell" class="admin-design-table-action">
-                        <a class="admin-design-row-link" href="{{ path('app_admin_catalogue_edit', {id: universe.id, group: family, slug: entry.slug}) }}">Modifier {{ entry.label }}</a>
+                        <a class="admin-design-row-link d-inline-flex align-items-center" href="{{ path('app_admin_catalogue_edit', {id: universe.id, group: family, slug: entry.slug}) }}">Modifier {{ entry.label }}</a>
                     </td>
                 </tr>
             {% endfor %}
@@ -67,7 +67,7 @@
         <p class="eyebrow">Fiche mise en avant · lecture seule</p>
         <h2 id="catalogue-selection-title">{{ selection.entry.label }}</h2>
         <p>{{ universe.name }} · {{ groupLabels[selection.family] }}</p>
-        <ul class="admin-design-ranks">
+        <ul class="list-unstyled admin-design-ranks flex-wrap p-0">
             {% for rank, label in selection.entry.tier_labels %}
                 <li><strong>{{ rankLabels[rank]|default(rank) }}</strong> : {{ label }}</li>
             {% endfor %}

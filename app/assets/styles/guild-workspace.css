@@ -177,8 +177,6 @@ body.authenticated .guild-workspace .guild-channel-link {
 }
 
 .guild-workspace .guild-member-identity {
-    display: flex;
-    align-items: center;
     gap: 12px;
     min-width: 0;
 }

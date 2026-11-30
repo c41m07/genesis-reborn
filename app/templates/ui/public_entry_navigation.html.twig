@@ -1,4 +1,4 @@
-<nav class="entry-public-navigation" aria-label="Accès au compte">
+<nav class="entry-public-navigation d-flex align-items-center flex-shrink-0 ms-auto" aria-label="Accès au compte">
     {% if route != 'app_access_denied' %}
         <a class="entry-public-login {{ route == 'app_register' ? 'entry-mobile-action' : '' }}" href="{{ path('app_login') }}"{% if route == 'app_login' %} aria-current="page"{% endif %}>Se connecter</a>
     {% endif %}

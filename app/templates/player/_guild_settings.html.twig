@@ -1,6 +1,6 @@
 <section id="guild-management" aria-labelledby="guild-management-title">
     <h2 id="guild-management-title" class="visually-hidden">Gestion de la guilde</h2>
-    <div class="guild-management-layout{{ own.leader.id == membership.id ? '' : ' guild-management-layout--member' }}">
+    <div class="guild-management-layout d-grid{{ own.leader.id == membership.id ? '' : ' guild-management-layout--member' }}">
     {% if own.leader.id==membership.id %}
         {% include 'player/_guild_management.html.twig' %}
         <section class="panel guild-management-sensitive" aria-labelledby="guild-management-sensitive-title">

@@ -10,15 +10,15 @@
     <label for="mission-status">Statut<select id="mission-status" name="status"><option value="active" {{ filters.status == 'active' ? 'selected' : '' }}>Missions en cours</option><option value="" {{ filters.status == '' ? 'selected' : '' }}>Tous, historique compris</option>{% for value,label in statuses %}<option value="{{ value }}" {{ filters.status == value ? 'selected' : '' }}>{{ label }}</option>{% endfor %}</select></label>
     <button class="primary">Filtrer les missions</button><a href="{{ path('app_admin_missions') }}">Effacer les filtres</a>
 </form>
-<div class="admin-monitor-toolbar"><p>Actualisation toutes les 20 secondes, suspendue pendant la consultation au clavier.</p><button type="button" class="secondary" data-action="admin-mission-monitor#refresh">Actualiser le suivi</button></div><p role="status" data-admin-mission-monitor-target="status"></p>
+<div class="admin-monitor-toolbar d-flex justify-content-between"><p>Actualisation toutes les 20 secondes, suspendue pendant la consultation au clavier.</p><button type="button" class="secondary" data-action="admin-mission-monitor#refresh">Actualiser le suivi</button></div><p role="status" data-admin-mission-monitor-target="status"></p>
 <div data-admin-mission-monitor-target="results">
 <p id="mission-counter-scope" class="admin-counter-scope">Compteurs des missions correspondant aux filtres ci-dessus.</p>
-<section class="admin-metrics" aria-labelledby="mission-counter-scope">{% for key,label in {active:'En cours',combat:'Engagées au combat',returning:'En retour',waiting:'Accord attendu'} %}<article class="admin-metric"><span>{{ label }}</span><strong>{{ summary[key] }}</strong></article>{% endfor %}</section>
+<section class="admin-metrics d-grid" aria-labelledby="mission-counter-scope">{% for key,label in {active:'En cours',combat:'Engagées au combat',returning:'En retour',waiting:'Accord attendu'} %}<article class="admin-metric d-grid"><span>{{ label }}</span><strong>{{ summary[key] }}</strong></article>{% endfor %}</section>
 <p>{{ total }} mission{{ total == 1 ? '' : 's' }} trouvée{{ total == 1 ? '' : 's' }} · Relevé <time datetime="{{ captured_at|date('c') }}">{{ captured_at|date('d/m/Y H:i:s', preferences.timezone) }}</time>.</p>
 {% if fleets %}
     {# Les huit colonnes restent dans le HTML, y compris dans les fiches sur écran étroit. #}
     <div class="admin-mission-table" tabindex="0" role="region" aria-label="Historique des missions">
-        <table class="data-table admin-missions-table" role="table">
+        <table class="data-table admin-missions-table w-100" role="table">
             <caption class="visually-hidden">Historique des missions des flottes</caption>
             <thead role="rowgroup"><tr role="row">
                 {% for heading in ['Mission', 'Univers', 'Commandant origine', 'Origine → destination', 'Commandant destination', 'Statut', 'Dernier départ', 'Échéance'] %}
@@ -63,6 +63,6 @@
         </table>
     </div>
 {% else %}<p>Aucune mission ne correspond aux filtres.</p>{% endif %}
-<nav class="admin-mission-pages" aria-label="Pages des missions">{% if page > 1 %}<a class="secondary" href="{{ path('app_admin_missions', filters|merge({page:page-1})) }}">Page précédente</a>{% endif %}<span>Page {{ page }} / {{ pages }}</span>{% if page < pages %}<a class="secondary" href="{{ path('app_admin_missions', filters|merge({page:page+1})) }}">Page suivante</a>{% endif %}</nav>
+<nav class="admin-mission-pages d-flex align-items-center justify-content-between" aria-label="Pages des missions">{% if page > 1 %}<a class="secondary" href="{{ path('app_admin_missions', filters|merge({page:page-1})) }}">Page précédente</a>{% endif %}<span>Page {{ page }} / {{ pages }}</span>{% if page < pages %}<a class="secondary" href="{{ path('app_admin_missions', filters|merge({page:page+1})) }}">Page suivante</a>{% endif %}</nav>
 </div></section>
 {% endblock %}

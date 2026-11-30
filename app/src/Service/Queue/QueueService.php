@@ -43,6 +43,7 @@ final class QueueService
         private FirstSteps $firstSteps,
         private AdventQueueCredits $adventCredits,
         private QueueExpenseRecorder $expenses,
+        private \App\Service\Player\Achievements $achievements,
         private TimedBoostEffects $timedBoosts,
     )
     {
@@ -604,6 +605,7 @@ final class QueueService
             $technology->playerUniverse = $membership;
             $technology->slug = $item->itemSlug;
             $technology->tier = $item->tier;
+            $this->achievements->record($membership, 'research', max(0, $item->itemLevel - $technology->level));
             $technology->level = $item->itemLevel;
             $this->manager->save($technology);
         } elseif (isset($this->catalog->all('defenses')[$item->itemSlug])) {

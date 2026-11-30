@@ -28,7 +28,7 @@
 <div class="progress-times"><span>{{ hostile ? 'Impact dans' : 'Arrivée dans' }} <time datetime="{{ fleet.arrivalAt }}" data-incoming-impact="{{ fleet.arrivalAt }}" data-incoming-kind="{{ hostile ? 'attack' : 'arrival' }}" aria-live="off">{{ fleet.arrivalAt|date('d/m/Y H:i:s',preferences.timezone|default(app.user.preferences.timezone|default('Europe/Paris'))) }}</time></span></div>
 </div>
 {% endif %}
-<div class="incoming-fleet-actions"><a class="inline-link" href="{{ path('app_colony',{id:fleet.destinationPlanetId}) }}">Ouvrir la colonie {{ fleet.destinationName }} {{ ui.icon('arrow') }}</a>
+<div class="incoming-fleet-actions d-flex flex-wrap"><a class="inline-link" href="{{ path('app_colony',{id:fleet.destinationPlanetId}) }}">Ouvrir la colonie {{ fleet.destinationName }} {{ ui.icon('arrow') }}</a>
 {% if fleet.transportReportId is defined %}
 <a class="inline-link" href="{{ path('app_transport_report', {id: fleet.transportReportId}) }}">Consulter le récapitulatif du transport {{ ui.icon('arrow') }}</a>
 {% endif %}

@@ -189,7 +189,6 @@ body.authenticated .project-redesign details > summary {
 }
 
 .project-redesign .project-donation-panel .form-grid {
-    display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
 }

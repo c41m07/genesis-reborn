@@ -28,7 +28,7 @@
     <a class="quiet-button" href="{{ path('app_first_steps') }}">Retour aux Premiers pas</a>
 </div>
 
-<div class="first-steps-exercise-layout{{ report ? ' has-report' : '' }}">
+<div class="first-steps-exercise-layout d-grid gap-3{{ report ? ' has-report' : '' }}">
 {% if report is not null %}
     <section class="panel account-panel" aria-labelledby="training-report-title">
         <header class="first-steps-exercise-report-heading">
@@ -44,7 +44,7 @@
         {% endif %}
         <p>Le jalon d’apprentissage est validé quel que soit le résultat : l’objectif est de savoir lire le rapport.</p>
         <h3>Comparer les survivants et les pertes</h3>
-        <dl class="first-steps-exercise-metrics">
+        <dl class="first-steps-exercise-metrics d-grid">
             <div class="first-steps-exercise-metric first-steps-exercise-metric--escort">
                 <dt>Escorte</dt><dd>{{ report.escortSurvivors }} / 2</dd>
                 <dd class="first-steps-exercise-metric-caption">Survivants / engagés</dd>

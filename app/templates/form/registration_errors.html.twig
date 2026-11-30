@@ -1,5 +1,11 @@
-{% use 'form_div_layout.html.twig' with form_start as base_form_start %}
+{% use 'form_div_layout.html.twig' with form_start as base_form_start, form_widget_simple as base_widget_simple %}
 {% use 'form/password_visibility.html.twig' %}
+{% block form_widget_simple %}
+    {% if type|default('text') in ['email', 'text', 'password'] %}
+        {% set attr = attr|merge({class: (attr.class|default('') ~ ' form-control')|trim}) %}
+    {% endif %}
+    {{ block('base_widget_simple') }}
+{% endblock %}
 {% block form_start %}
     {% if form.vars.submitted and not form.vars.valid %}
         {% set attr = attr|merge({autofocus: true, tabindex: '-1', 'aria-label': 'Formulaire à corriger'}) %}
@@ -8,7 +14,7 @@
 {% endblock form_start %}
 {% block form_errors %}
     {% if errors|length > 0 %}
-        <div class="auth-field-errors" id="{{ id }}_errors" role="alert"><ul>
+        <div class="alert auth-field-errors" id="{{ id }}_errors" role="alert"><ul class="m-0">
             {% for error in errors %}
                 <li id="{{ id ~ '_error' ~ loop.index }}">{{ error.message }}</li>
             {% endfor %}

@@ -71,13 +71,13 @@
             <div id="item-{{ slug }}-{{ card.tier }}" class="building-rank {{ card.failures and not card.maximum ? 'is-locked' : '' }}" data-building-catalog-target="panel" data-tier="{{ card.tier }}"{% if not leveled and not card.failures and not vacation %} data-controller="construction-quantity" data-construction-quantity-url-value="{{ path('app_construction_maximum', {id: planet.id}) }}"{% endif %} {% if card.failures and not card.maximum and not show_locked_items %}hidden{% endif %}>
                 {% set imagePath = 'images/catalog/'~group~'/'~slug~'__'~card.tier %}
                 {% set imageVariant = d.artwork|default('') is empty and card.tier == 'basic' and slug in (cardVariants[group]|default([])) %}
-                <div class="catalog-card-art catalogue-card-visual" data-catalogue-state="{{ cardState }}">
+                <div class="catalog-card-art catalogue-card-visual position-relative" data-catalogue-state="{{ cardState }}">
                     <img src="{{ asset(d.artwork|default(imagePath~'.webp')) }}"
                          {% if imageVariant %}srcset="{{ asset(imagePath~'-768.webp') }} 768w, {{ asset(imagePath~'.webp') }} 1448w"
                          sizes="auto, (max-width: 640px) calc(100vw - 34px), 360px" width="1448" height="1086"{% endif %}
                          alt="{{ d.label }}" loading="lazy" decoding="async">
                     {% if familyLabel or cardState in ['queued', 'maximum', 'locked', 'paused', 'shortage'] %}
-                        <span class="catalogue-family-mark">
+                        <span class="catalogue-family-mark position-absolute d-inline-flex flex-wrap align-items-center">
                             {{ ui.icon(familyIcon) }}
                             {% if familyLabel %}<span>{{ familyLabel }}</span>{% endif %}
                             {% if cardState in ['queued', 'maximum', 'locked', 'paused', 'shortage'] %}<strong>{{ {
@@ -132,7 +132,7 @@
                     {% endset %}
                     {% if leveled %}{{ costsOverview }}{% endif %}
                     {% elseif card.maximum %}
-                        <dl class="catalogue-no-quote" aria-label="Aucune nouvelle commande à payer">
+                        <dl class="catalogue-no-quote d-grid" aria-label="Aucune nouvelle commande à payer">
                             <div><dt>Durée</dt><dd>—</dd></div>
                             <div><dt>Coût du niveau</dt><dd>—</dd></div>
                         </dl>

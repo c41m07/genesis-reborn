@@ -84,7 +84,6 @@ body.admin-console.admin-projects-workspace .admin-project-field textarea {
 }
 
 body.admin-console.admin-projects-workspace .admin-project-resources {
-    display: grid;
     clear: both;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     min-width: 0;
@@ -125,11 +124,9 @@ body.admin-console.admin-projects-workspace .admin-project-resources .admin-proj
 }
 
 body.admin-console.admin-projects-workspace .admin-project-availability {
-    display: flex;
     align-items: start;
     min-height: 44px;
     gap: 10px;
-    margin: 0;
     font-size: 14px;
 }
 

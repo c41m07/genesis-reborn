@@ -26,6 +26,7 @@ final readonly class GuildHallConvoyWorker
         private FleetDispatch $dispatch,
         private FleetNavigation $navigation,
         private FleetFuelExpenseRecorder $fuelExpenses,
+        private \App\Service\Player\Achievements $achievements,
         private NotificationService $notifications,
     ) {
     }
@@ -106,6 +107,11 @@ final readonly class GuildHallConvoyWorker
             $receipt->settle($token, $now, []);
         } elseif (!$this->arrival->settleLocked($receipt, $token, $now, $hall, $schedule)) {
             throw new \LogicException('Impossible d’acquitter le convoi courant.');
+        }
+
+        if (array_sum($receipt->delivered) > 0) {
+            $day = $now->setTimezone(new \DateTimeZone('Europe/Paris'))->format('Y-m-d');
+            $this->achievements->record($fleet->playerUniverse, 'hall', distinct: $day);
         }
 
         $fleet->status = 'returning';

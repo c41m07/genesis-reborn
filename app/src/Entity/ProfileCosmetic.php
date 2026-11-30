@@ -22,6 +22,9 @@ class ProfileCosmetic
     #[ORM\Column]
     public \DateTimeImmutable $awardedAt;
 
+    #[ORM\Column(options: ['default' => false])]
+    public bool $achievementUnread = false;
+
     #[ORM\Column]
     public bool $equipped = false;
 }

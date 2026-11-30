@@ -12,7 +12,7 @@
         </div>
         {# Une seule série de champs : les trois rangs restent réunis par vaisseau sur mobile. #}
         <div class="composition-table-container">
-            <table class="data-table composition-table composition-editor" role="table">
+            <table class="data-table composition-table w-100 composition-editor" role="table">
                 <caption class="visually-hidden">Types, rangs et quantités souhaités</caption>
                 <colgroup><col><col span="3" class="composition-quantity-column"></colgroup>
                 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Vaisseau</th>{% for tier,label in {basic:'Basique',intermediate:'Intermédiaire',superior:'Supérieur'} %}<th scope="col" role="columnheader">{{ label }}</th>{% endfor %}</tr></thead>

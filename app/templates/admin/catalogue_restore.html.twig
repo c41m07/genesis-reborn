@@ -8,7 +8,7 @@
     <h1>Restaurer les valeurs de la trace #{{ source }}</h1>
     <p>Seuls les champs modifiables seront réappliqués. Règles, prérequis, stocks, files déjà payées et niveaux des joueurs ne sont pas restaurés.</p></div>
 </div>
-<nav class="admin-design-mode" aria-label="Présentation de la restauration">
+<nav class="admin-design-mode d-flex flex-wrap" aria-label="Présentation de la restauration">
     <a class="secondary" href="{{ path('app_admin_catalogue_restore', restoreLink) }}"{% if not linear %} aria-current="true"{% endif %}>Vue côte à côte</a>
     <a class="secondary" href="{{ path('app_admin_catalogue_restore', restoreLink|merge({presentation: 'lineaire'})) }}"{% if linear %} aria-current="true"{% endif %}>Vue linéaire</a>
 </nav>

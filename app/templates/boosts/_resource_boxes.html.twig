@@ -1,6 +1,6 @@
 {% import 'boosts/_box_timer.html.twig' as timer %}
 {% for group in resource_boxes %}{% set item=group.item %}
-<article class="panel mission-card resource-box-card" data-box-id="{{ item.id }}" {{ timer.attributes(item, inventory_now) }}><div class="resource-box-description"><h3>{{ item.payload.label|default('Boîte de ressources') }}</h3>{% if group.unread %}<span class="inventory-new-label">{{ group.unread > 1 ? group.unread ~ ' nouveaux' : 'Nouveau' }}</span>{% endif %}<p>Quantité : {{ group.quantity|quantity }} · Contenu fixé lors de l’attribution.</p>
+<article class="panel mission-card resource-box-card d-grid" data-box-id="{{ item.id }}" {{ timer.attributes(item, inventory_now) }}><div class="resource-box-description"><h3>{{ item.payload.label|default('Boîte de ressources') }}</h3>{% if group.unread %}<span class="inventory-new-label">{{ group.unread > 1 ? group.unread ~ ' nouveaux' : 'Nouveau' }}</span>{% endif %}<p>Quantité : {{ group.quantity|quantity }} · Contenu fixé lors de l’attribution.</p>
 {{ timer.deadline(item, inventory_now, preferences.timezone) }}
 <dl class="report-facts">{% for slug,amount in item.payload.resources|default({}) %}<div><dt>{{ box_resources[slug]|default(slug) }}</dt><dd>{{ amount|quantity(2) }}</dd></div>{% endfor %}</dl>
 </div><div class="resource-box-use">

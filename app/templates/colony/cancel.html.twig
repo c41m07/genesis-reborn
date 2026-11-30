@@ -7,7 +7,7 @@
 <h2 id="catalogue-cancel-title">Commandes concernées</h2>
 {% set selected = rows|filter(row => row.item.id == item.id)|first %}
 {% if selected %}
-    <div class="catalogue-cancel-item">
+    <div class="catalogue-cancel-item d-grid">
         <small>{{ item.startedAt ? 'Commande démarrée' : 'Commande en file' }}</small>
         <strong>{{ selected.label }} · {{ item.itemLevel ? 'niveau ' ~ item.itemLevel : 'quantité ' ~ item.quantity }}</strong>
         <span>{{ selected.item.planet.name }}</span>
@@ -37,11 +37,11 @@
 <summary>Détail des commandes</summary>
 <ul>{% for row in rows %}<li><strong>{{ row.label }}</strong> · {{ row.item.planet.name }} · {{ row.item.itemLevel ? 'Niveau '~row.item.itemLevel : 'Quantité '~row.item.quantity }}{% if row.item.id != item.id %} · Dépendance annulée{% endif %}<ul>{% for slug,amount in row.refund|filter(amount => amount > 0) %}<li>{{ resource_labels[slug] }} : {{ amount|quantity(2) }} remboursés</li>{% else %}<li>Aucun remboursement.</li>{% endfor %}</ul></li>{% endfor %}</ul>
 </details>
-<p class="catalogue-cancel-warning" id="catalogue-cancel-warning">
+<p class="catalogue-cancel-warning d-flex flex-wrap align-items-center" id="catalogue-cancel-warning">
     {{ ui.icon('notifications') }} <strong>Les commandes concernées seront arrêtées.</strong>
     Vérifiez les conséquences et la colonie avant de confirmer.
 </p>
-<form class="catalogue-cancel-actions" method="post" action="{{ path('app_queue_cancel',{id:planet.id,itemId:item.id}) }}">
+<form class="catalogue-cancel-actions d-flex flex-wrap" method="post" action="{{ path('app_queue_cancel',{id:planet.id,itemId:item.id}) }}">
     <input type="hidden" name="_token" value="{{ csrf_token('cancel'~item.id) }}">
     <input type="hidden" name="request_key" value="{{ request_key() }}">
     <input type="hidden" name="section" value="{{ section }}">

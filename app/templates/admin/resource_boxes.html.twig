@@ -5,18 +5,18 @@
 <p><a class="secondary" href="{{ path('app_admin_universes') }}">← Retour aux univers</a></p>
 <div class="page-heading"><div><h1>Boîtes de ressources</h1><p>{{ universe.name }} · Modèles et plafonds par boîte.</p></div></div>
 <p class="admin-monitor-note admin-design-notice">Le contenu d’une boîte attribuée est figé. Ces changements concernent les futures définitions de récompense ; les boîtes déjà gagnées et les récompenses déjà annoncées gardent leur contenu. Les quantités ci-dessous ne sont jamais aléatoires.</p>
-<nav class="admin-box-sections" aria-label="Réglages des boîtes de ressources">
+<nav class="admin-box-sections d-grid" aria-label="Réglages des boîtes de ressources">
     <a class="secondary" href="#box-caps">Plafonds</a>
     <a class="secondary" href="#box-templates">Modèles</a>
     <a class="secondary" href="#box-confirmation">Motif et confirmation</a>
 </nav>
-<form method="post" class="resource-box-settings">
+<form method="post" class="resource-box-settings d-grid">
     <input type="hidden" name="_token" value="{{ csrf_token('admin_boxes_' ~ universe.id) }}">
     <fieldset class="panel" id="box-caps">
         <legend>Plafonds par boîte dans cet univers</legend>
         <div class="admin-box-caps">
             {% for slug in resourceOrder %}
-                <div class="admin-box-field">
+                <div class="admin-box-field d-grid">
                     <label for="box-cap-{{ slug }}">{{ resources[slug] }}</label>
                     <input id="box-cap-{{ slug }}" type="number" name="caps[{{ slug }}]" min="0" max="1000000000" step="0.01" value="{{ draft.caps[slug]|default(settings.caps[slug]) }}" aria-describedby="box-amount-help" required>
                 </div>
@@ -24,13 +24,13 @@
         </div>
         <p id="box-amount-help">Quantités fixes : de 0 à 1 000 000 000, avec deux décimales au maximum. Chaque modèle doit respecter les plafonds et contenir au moins une ressource.</p>
     </fieldset>
-    <div class="admin-box-templates" id="box-templates">
+    <div class="admin-box-templates d-grid" id="box-templates">
         {% for format, label in formats %}
             <fieldset class="panel">
                 <legend>{{ label }}</legend>
                 <div class="admin-box-fields">
                     {% for slug in resourceOrder %}
-                        <div class="admin-box-field">
+                        <div class="admin-box-field d-grid">
                             <label for="box-{{ format }}-{{ slug }}">{{ resources[slug] }}</label>
                             <input id="box-{{ format }}-{{ slug }}" type="number" name="templates[{{ format }}][{{ slug }}]" min="0" max="1000000000" step="0.01" value="{{ draft.templates[format][slug]|default(settings.templates[format][slug]) }}" aria-describedby="box-amount-help" required>
                         </div>
@@ -42,7 +42,7 @@
     <fieldset class="panel" id="box-confirmation">
         <legend>Motif et confirmation</legend>
         <div class="admin-box-fields">
-            <div class="admin-box-field">
+            <div class="admin-box-field d-grid">
                 <label for="box-settings-reason">Motif du changement</label>
                 <textarea id="box-settings-reason" name="reason" maxlength="1000" placeholder="Précisez le motif…" aria-describedby="box-reason-help" required>{{ draft.reason|default('') }}</textarea>
                 <small id="box-reason-help">Obligatoire · 1 000 caractères maximum</small>

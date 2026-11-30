@@ -18,12 +18,12 @@
 {% if not guideEnabled %}
     <p class="first-steps-paused">Le panneau d’aide est désactivé. <a href="{{ path('app_preferences') }}">Le réactiver dans Préférences</a>. Le guide et les remboursements restent disponibles ici.</p>
 {% endif %}
-<nav class="first-steps-board-nav" aria-label="Sections des premiers pas">
+<nav class="first-steps-board-nav d-flex flex-wrap" aria-label="Sections des premiers pas">
     <a href="#first-steps-heading">Parcours</a>
     {% if colony and trainingRewards is not empty %}<a href="#training-reward-title">Remboursements</a>{% endif %}
     <a href="{{ path('app_first_steps_exercise') }}">Exercice pirate</a>
 </nav>
-<div class="first-steps-board-layout">
+<div class="first-steps-board-layout d-grid gap-3">
 <section class="panel account-panel first-steps" aria-labelledby="first-steps-heading">
     <h2 id="first-steps-heading">Développer sa colonie et explorer</h2>
     <p><strong>{{ training.completed|length }} sur {{ training.hints|length }}</strong> étapes terminées dans <strong>{{ trainingMembership.universe.name }}</strong>.</p>
@@ -31,9 +31,9 @@
     {% if not colony %}<p>Vous n’avez pas de colonie active. Vous pouvez tout de même consulter le guide.</p>{% endif %}
     {% set nextAction = training.next is not null and (colony or training.next == 'pirate_exercise') %}
     {% if nextAction %}
-        <section class="first-steps-next" aria-labelledby="first-steps-next-title">
+        <section class="first-steps-next overflow-hidden" aria-labelledby="first-steps-next-title">
             {% set nextExample = training.examples[training.next] %}
-            <img class="first-steps-next-art" src="{{ asset(nextExample[0]) }}" alt="" decoding="async">
+            <img class="first-steps-next-art w-100 object-fit-cover" src="{{ asset(nextExample[0]) }}" alt="" decoding="async">
             <div>
                 <h3 id="first-steps-next-title">Prochaine étape conseillée</h3>
                 <p><strong>{{ training.hints[training.next].title }}</strong> · {{ training.hints[training.next].action }}</p>
@@ -45,12 +45,12 @@
         <p>N’attendez pas le Dépôt de minerais pour poursuivre le guide.</p>
         {% include 'player/_first_steps_action.html.twig' with {step: training.parallel, guide: training.hints[training.parallel], colony: colony} only %}
     {% endif %}
-    <ol class="first-steps-list first-steps-grid" role="list">
+    <ol class="first-steps-list first-steps-grid d-grid align-items-stretch" role="list">
         {% for step, guide in training.hints %}
             {% set done = training.completed[step]|default(false) %}
             <li class="first-step{{ step == training.next ? ' first-step--next' : '' }}">
                 {% set example = training.examples[step] %}
-                <img class="first-steps-card-art" src="{{ asset(example[0]) }}" alt="" loading="lazy" decoding="async">
+                <img class="first-steps-card-art w-100 object-fit-cover" src="{{ asset(example[0]) }}" alt="" loading="lazy" decoding="async">
                 <span class="first-steps-card-index">Étape {{ loop.index }}</span>
                 <h3>{{ guide.title }}</h3>
                 <p class="first-step-status"><strong>{{ training.existing[step]|default(false) ? 'Déjà en place' : (done ? 'Terminé' : (step == training.next ? 'Prochaine étape conseillée' : 'À faire')) }}</strong></p>
@@ -93,7 +93,7 @@
         <h3 id="training-reward-title">Remboursements disponibles</h3>
         <p id="training-refund-destination">Destination : <strong>{{ rewardPlanet.name }}</strong>. Si les stocks sont pleins, les remboursements restent en attente.</p>
         {% if rewardPlanets|length > 1 %}
-        <form method="get" action="{{ path('app_first_steps', {_fragment:'training-reward-title'}) }}" class="first-steps-refund-destination">
+        <form method="get" action="{{ path('app_first_steps', {_fragment:'training-reward-title'}) }}" class="first-steps-refund-destination d-grid gap-2">
             <label for="first-steps-reward-planet">Colonie bénéficiaire</label>
             <select id="first-steps-reward-planet" name="reward_planet">
                 {% for destination in rewardPlanets %}<option value="{{ destination.id }}"{{ destination.id == rewardPlanet.id ? ' selected' }}>{{ destination.name }} · {{ destination.coordinates() }}</option>{% endfor %}

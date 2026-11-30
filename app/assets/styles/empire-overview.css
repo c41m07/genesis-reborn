@@ -62,10 +62,6 @@ body.ui-refined[data-ui-page="vue-generale"] .overview-page .hero-content {
 }
 
 .overview-colony-heading {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    align-items: flex-start;
     gap: 22px;
 }
 
@@ -184,11 +180,8 @@ body.ui-refined[data-ui-page="vue-generale"] .overview-page .overview-heading .o
 }
 
 .overview-page .overview-summary {
-    position: relative;
     z-index: 2;
-    display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
     margin: 0 24px 16px;
     border: 1px solid #4b6278;
     border-radius: 5px;
@@ -196,15 +189,10 @@ body.ui-refined[data-ui-page="vue-generale"] .overview-page .overview-heading .o
 }
 
 body.ui-refined[data-ui-page="vue-generale"] .overview-page .dashboard-metrics {
-    display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     align-self: stretch;
     gap: 0;
-    width: 100%;
     min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
     background: transparent;
 }
 
@@ -300,13 +288,11 @@ body.ui-refined[data-ui-page="vue-generale"] .overview-page .metric-card :is(sma
 }
 
 body.ui-refined[data-ui-page="vue-generale"] .overview-page .dashboard-layout {
-    display: grid;
     grid-template-columns: minmax(0, .97fr) minmax(0, 1.03fr);
     gap: 14px;
 }
 
 body.ui-refined[data-ui-page="vue-generale"] .overview-page .dashboard-secondary {
-    display: grid;
     gap: 20px;
 }
 

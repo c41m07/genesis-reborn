@@ -1,6 +1,6 @@
 {% macro field(field, group, slug, label) %}
     {% set fieldId = group ~ '-' ~ slug ~ '-' ~ field.path|replace({'.': '-'}) %}
-    <div class="admin-balance-field">
+    <div class="admin-balance-field d-grid">
         <label for="{{ fieldId }}">{{ label }}</label>
         <input id="{{ fieldId }}" type="number" name="values[{{ field.path|split('.')|join('][') }}]" value="{{ field.value }}" min="{{ field.min }}" max="{{ field.max }}" step="{{ field.integer ? '1' : '0.01' }}" aria-describedby="{{ fieldId }}-range" required>
         <small>{{ field.overridden ? 'Surcharge de cet univers' : 'Catalogue de référence' }} · Référence : {{ field.reference }}</small>
@@ -23,7 +23,7 @@
         {% if group in ['buildings', 'technologies'] %}
             <p>En Intermédiaire et Supérieur, ces quantités fixent la répartition entre matériaux. Le budget de départ dépend du niveau des prérequis. L’aperçu donne le prix du devis.</p>
         {% endif %}
-        <div class="admin-catalogue-costs">
+        <div class="admin-catalogue-costs d-grid">
             {% for tier, label in tierLabels %}
                 {% set tierFields = costFields|filter(field => field.path starts with 'cost_profiles.' ~ tier ~ '.') %}
                 {% if tierFields %}
@@ -75,7 +75,7 @@
             <p>{{ tierLabels[item.preview.tier] }} · niveau {{ item.preview.level }} · quantité {{ item.preview.quantity }}. Le devis est indicatif et sera périmé si le catalogue change.</p>
             <p>Coefficient de durée de l’univers : × {{ item.preview.time_multiplier }}</p>
             <div class="table-scroll" role="region" tabindex="0" aria-labelledby="preview-heading">
-                <table class="admin-ops-table admin-design-comparison">
+                <table class="admin-ops-table admin-design-comparison w-100">
                     <caption>Durée et coûts indicatifs</caption>
                     <thead><tr><th scope="col">Élément</th><th scope="col">Actuel</th><th scope="col">Proposé</th></tr></thead>
                     <tbody>

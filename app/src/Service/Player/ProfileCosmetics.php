@@ -40,23 +40,27 @@ final readonly class ProfileCosmetics
 
     private function forCodes(array $codes): array
     {
-        return array_diff($codes,array_keys(self::DEFINITIONS)) ? $this->definitions() : self::DEFINITIONS;
+        $automatic = AchievementCatalog::titles();
+        $builtIn = self::DEFINITIONS + $automatic;
+        return array_diff($codes, array_keys($builtIn)) ? $automatic + $this->definitions() : $builtIn;
     }
 
     /** @param list<string> $codes Le compte est déjà verrouillé par l’appelant. */
     public function grantLocked(Player $player, array $codes, \DateTimeImmutable $at): void
     {
         $definitions = $this->forCodes($codes);
+        $automatic = AchievementCatalog::titles();
         foreach (array_unique($codes) as $code) {
-            if (!isset($definitions[$code])) {
+            if (!isset($definitions[$code]) || isset($automatic[$code])) {
                 throw new \DomainException('Cosmétique inconnu.');
             }
             // Même verrou compte que la sélection et l’effacement : une autre
             // édition ne doit pas renouveler le droit ni modifier l’équipement.
             $this->em->getConnection()->executeStatement(
-                'INSERT INTO profile_cosmetic (player_id, code, awarded_at, equipped) VALUES (?, ?, ?, 0)
+                'INSERT INTO profile_cosmetic (player_id, code, awarded_at, equipped, achievement_unread) VALUES (?, ?, ?, 0, ?)
                  ON DUPLICATE KEY UPDATE code = VALUES(code)',
-                [$player->id, $code, $at->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s')],
+                [$player->id, $code, $at->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'),
+                    (int) in_array($code, [self::PIRATE_HUNTER_TITLE, self::CONFIRMED_PIRATE_HUNTER_TITLE, self::SENIOR_PIRATE_HUNTER_TITLE], true)],
             );
         }
     }
@@ -126,6 +130,7 @@ final readonly class ProfileCosmetics
             if (!$item) continue;
             if ($item['slot'] === 'title') {
                 if (isset($item['color'])) $result['colors'][count($result['titles'] ?? [])] = $item['color'];
+                if (isset($item['description'])) $result['descriptions'][count($result['titles'] ?? [])] = $item['description'];
                 $result['titles'][] = $item['label'];
             } else {
                 $result['banner'] = $item['label'];

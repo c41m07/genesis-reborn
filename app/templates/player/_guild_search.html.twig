@@ -1,6 +1,6 @@
 {% set discoverySearch = discoverySearch|default(false) %}
 {% if discoverySearch %}
-<section class="panel guild-discovery-search" id="guild-search" aria-labelledby="guild-search-title">
+<section class="panel guild-discovery-search d-grid" id="guild-search" aria-labelledby="guild-search-title">
 <h2 id="guild-search-title">Rejoignez une guilde</h2>
 {% endif %}
 <form id="guild-search-form" method="get" action="{{ path(own ? 'app_diplomacy' : 'app_guilds') }}" class="relation-search" role="search" aria-label="Recherche de guildes">
@@ -9,7 +9,7 @@
 <button class="secondary">Rechercher</button>
 </form>
 {% if discoverySearch %}
-    <a class="primary guild-create-shortcut" href="{{ path('app_guild_create') }}">Créer une guilde</a>
+    <a class="primary guild-create-shortcut d-inline-flex align-items-center justify-content-center text-center" href="{{ path('app_guild_create') }}">Créer une guilde</a>
 </section>
 {% endif %}
 {% if showGuildSearchResults is not defined or showGuildSearchResults %}

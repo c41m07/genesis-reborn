@@ -1,11 +1,11 @@
 <section class="guild-ranks-page" aria-labelledby="guild-ranks-title">
     <h2 id="guild-ranks-title" class="visually-hidden">Grades et permissions</h2>
     {% set canManageRanks = own.leader.id == membership.id %}
-    <div class="guild-rank-layout">
+    <div class="guild-rank-layout d-grid">
         <section class="panel guild-rank-directory" aria-labelledby="guild-rank-directory-title">
             <h3 id="guild-rank-directory-title">Grades de la guilde</h3>
             <p class="guild-control-context">{{ canManageRanks ? 'Sélectionnez un grade ou créez-en un.' : 'Sélectionnez un grade pour consulter ses permissions.' }}</p>
-            <nav class="guild-rank-navigation" aria-labelledby="guild-rank-directory-title">
+            <nav class="guild-rank-navigation d-grid" aria-labelledby="guild-rank-directory-title">
                 {% if canManageRanks %}
                     <a class="primary" href="{{ path('app_guild_ranks',{rank:0}) }}"{% if not selectedRank %} aria-current="page"{% endif %}>Créer un grade</a>
                 {% endif %}

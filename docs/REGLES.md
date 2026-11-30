@@ -1,5 +1,22 @@
 # Synthèse de conception
 
+## Hauts faits de commandant
+
+Les résultats sont cumulés par compte dans un même univers. Chaque palier accorde définitivement un titre au compte, équipable depuis Profil → Apparence du profil dans la limite commune de deux titres. Les gains sont cosmétiques. La coupe près du Wiki ouvre la progression et les nouveautés. Consulter cette page acquitte uniquement les gains affichés.
+
+| Catégorie | Unité retenue | Seuils successifs |
+| --- | --- | --- |
+| Cartographie | Nouveau système découvert par exploration | 1, 5, 15, 30 |
+| Colonisation | Planète distincte effectivement fondée | 1, 2, 3, 5 |
+| Recherche | Niveau de technologie achevé | 5, 20, 50, 100 |
+| Logistique | Unité de fret effectivement déposée entre deux colonies personnelles | 10 000, 100 000, 1 million, 10 millions |
+| Commerce | Compte acheteur distinct sur le marché des joueurs | 1, 3, 5, 10 |
+| Espionnage | Planète espionnée sans détection | 1, 5, 15, 30 |
+| Défense alliée | Combat gagné avec des vaisseaux engagés pour défendre la colonie d’un autre joueur | 1, 3, 7, 15 |
+| Ravitaillement de guilde | Jour civil (Europe/Paris) avec livraison positive de matériaux au Hall | 1, 7, 15, 30 |
+
+AlphaTesteur est attribué à l’entrée dans un univers nommé exactement `AlphaTest`. L’attribution reste acquise après sa fermeture ou son renommage. Les titres pirates, éditoriaux et événementiels gardent leurs conditions propres.
+
 ## Opérations avancées du Hall
 
 Avec le [barème Alpha validé](BAREME_ALPHA_HALL.json), chaque installation se paie en matériaux et les capacités de l’Entrepôt sont fixées par ressource. Une liaison requiert deux Jump Points. Le financement initial de la pose relève de son propre réglage. Le [guide des guildes](GUIDE_GUILDES_ALLIANCES.md#barème-alpha-validé-pour-14-joueurs) détaille les hypothèses de collecte.

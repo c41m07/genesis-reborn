@@ -8,7 +8,7 @@
     {% if savedSpeed < 0.01 or savedSpeed > 40 %}{% set outsideSpeeds = outsideSpeeds|merge([label ~ ' ×' ~ savedSpeed]) %}{% endif %}
 {% endfor %}
 {% set showRangeNotice = outsideSpeeds|length > 0 and universe.status != 'closed' %}
-<form class="admin-settings-form" method="post" action="{{ path('app_admin_universe_settings', {id: universe.id}) }}" {% if draftSettings %}aria-describedby="settings-error-{{ universe.id }}"{% endif %}>
+<form class="admin-settings-form d-grid" method="post" action="{{ path('app_admin_universe_settings', {id: universe.id}) }}" {% if draftSettings %}aria-describedby="settings-error-{{ universe.id }}"{% endif %}>
     <input type="hidden" name="_token" value="{{ csrf_token('admin_settings_' ~ universe.id) }}">
     <h3>Règles de jeu</h3>
     {% if draftSettings %}<p class="admin-draft-notice" id="settings-error-{{ universe.id }}">{{ universeSettingsDraft.error }} Vos saisies sont conservées; elles ne sont pas encore enregistrées.</p>{% endif %}
