@@ -29,7 +29,7 @@
                 {% for composition in compositions %}
                     {% set total = 0 %}
                     {% for ranks in composition.ships %}{% for count in ranks %}{% set total = total + count %}{% endfor %}{% endfor %}
-                    <tr class="composition-card" data-composition="{{ composition.id }}">
+                    <tr class="composition-card m-0" data-composition="{{ composition.id }}">
                         <th scope="row" class="composition-description">
                             <h3>{{ composition.name }}</h3>
                             <details class="composition-quantities">
@@ -44,9 +44,9 @@
                             </details>
                         </th>
                         <td class="composition-library-total">{{ total|quantity(0) }} {{ total == 1 ? 'unité' : 'unités' }}</td>
-                        <td><div class="composition-actions">
+                        <td><div class="composition-actions d-grid">
                             <a class="primary" href="{{ path('app_fleet_composition_load',{id:composition.id}) }}">Vérifier et charger</a>
-                            <div class="composition-management" role="group" aria-label="Gérer {{ composition.name }}">
+                            <div class="composition-management d-flex flex-wrap align-items-start" role="group" aria-label="Gérer {{ composition.name }}">
                                 <a class="secondary" href="{{ path('app_fleet_composition_edit',{id:composition.id}) }}" aria-label="Modifier {{ composition.name }}">Modifier</a>
                                 <details>
                                     <summary>Supprimer<span class="visually-hidden"> {{ composition.name }}</span></summary>

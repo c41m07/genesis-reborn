@@ -5,9 +5,9 @@
     </summary>
     <div class="report-round-content">
         <div class="table-scroll" role="region" tabindex="0" aria-label="Round {{ round.number }}, comparaison des camps">
-            <div class="combat-versus">
+            <div class="combat-versus d-grid">
             {% for side, sideLabel in {own:'Votre camp', enemy:'Camp adverse'} %}
-                {% if side == 'enemy' %}<span class="combat-vs" aria-hidden="true">VS</span>{% endif %}
+                {% if side == 'enemy' %}<span class="combat-vs text-center" aria-hidden="true">VS</span>{% endif %}
                 <section class="combat-side combat-side--{{ side }}">
                     <h4>{{ sideLabel }}</h4>
                     <table class="data-table round-table" role="table">

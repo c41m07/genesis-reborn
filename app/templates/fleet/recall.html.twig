@@ -28,7 +28,7 @@
         {% if quote %}
             <section class="panel fleet-decision-quote" aria-labelledby="recall-quote-title">
                 <h2 id="recall-quote-title">{{ ui.icon('clock') }} Retour estimé</h2>
-                <dl class="fleet-decision-facts">
+                <dl class="fleet-decision-facts d-grid">
                     <div><dt>Colonie de retour</dt><dd>{{ quote.return_planet.name }} · {{ quote.return_planet.coordinates() }}</dd></div>
                     <div><dt>Durée estimée du retour</dt><dd>{{ duration_label(quote.seconds) }}</dd></div>
                     <div><dt>Arrivée estimée</dt><dd>{{ quote.arrival_at|date('d/m/Y H:i:s',preferences.timezone) }}</dd></div>
@@ -37,7 +37,7 @@
                     <div><dt>Carburant perdu à quai</dt><dd>{{ quote.unused_fuel|quantity(2) }} hydrogène</dd></div>
                 </dl>
                 <h3>Fret conservé</h3>
-                <ul class="fleet-decision-freight">{% for slug,amount in quote.freight|filter(amount => amount > 0) %}<li>{{ resources[slug] }} : {{ amount|quantity(2) }}</li>{% else %}<li>Aucun fret.</li>{% endfor %}</ul>
+                <ul class="fleet-decision-freight d-flex flex-wrap p-0">{% for slug,amount in quote.freight|filter(amount => amount > 0) %}<li>{{ resources[slug] }} : {{ amount|quantity(2) }}</li>{% else %}<li>Aucun fret.</li>{% endfor %}</ul>
                 <p id="fleet-recall-consequence" class="fleet-decision-note fleet-decision-note--warning"><strong>Mission interrompue :</strong> les vaisseaux reviennent sans accomplir la mission prévue. Le calcul est actualisé lors de la confirmation. Le dépôt reste soumis aux capacités de stockage habituelles.</p>
                 <form method="post" class="fleet-decision-confirm">
                     <input type="hidden" name="_token" value="{{ csrf_token('fleet_recall_'~fleet.id) }}">
@@ -49,6 +49,6 @@
             </section>
         {% endif %}
     </div>
-    <a class="fleet-decision-back" href="{{ path('app_fleets') }}"><span aria-hidden="true">←</span> Revenir aux flottes</a>
+    <a class="fleet-decision-back d-inline-flex align-items-center" href="{{ path('app_fleets') }}"><span aria-hidden="true">←</span> Revenir aux flottes</a>
 </div>
 {% endblock %}

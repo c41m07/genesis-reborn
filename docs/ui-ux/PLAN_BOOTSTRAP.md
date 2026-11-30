@@ -4,7 +4,7 @@
 
 Un joueur retrouve les mêmes commandes et la même identité visuelle sur ordinateur et mobile, avec des formulaires, tableaux et panneaux cohérents dans les deux thèmes. Bootstrap devient la base de présentation de toutes les pages web du jeu et de l’administration. Le thème Genesis porte les couleurs, les illustrations, les icônes et les éléments de jeu spécifiques.
 
-**État au 30 novembre 2026** — lots 0 à 6 réalisés sur `dev`, 7 lots sur 10. Les trois lots restants couvrent Galaxie et les flottes, l’administration, puis la revue finale du CSS. L’inventaire initial comptait 73 fichiers CSS et 303 gabarits HTML Twig, fragments compris. Encore compile les assets et Stimulus pilote les interactions.
+**État au 30 novembre 2026** — lots 0 à 7 réalisés sur `dev`, 8 lots sur 10. Il reste le lot 8 pour l’administration et le lot 9 pour le retrait du CSS redondant et la recette finale. L’inventaire initial comptait 73 fichiers CSS et 303 gabarits HTML Twig, fragments compris. Encore compile les assets et Stimulus pilote les interactions.
 
 | Lot | Résultat et travail prévu | Critère de fin |
 | --- | --- | --- |
@@ -91,3 +91,11 @@ Les captures de Ma guilde, Membres et Relations ont été comparées à 390 et 1
 Le convoi de matériaux du Hall conserve un reçu interne. Le test du trajet réel contrôle le crédit du Hall, le retour du surplus et le rejeu de chaque étape (43 assertions). Le rapport consultable appartient au transport entre colonies. Un second test envoie ce transport et marque son rapport comme lu par le destinataire, puis vérifie que le compteur de l’expéditeur reste à un (20 assertions).
 
 Les quatorze scénarios navigateur ciblés sont passés sur bases isolées, dont le Hall avec financement activé. Une première mesure du profil sans JavaScript a signalé un débordement à 390 px. Le contrôle attend désormais le chargement complet avant de mesurer la largeur du document. Il est passé deux fois de suite avec la configuration initiale. Compilation de production et lint statique réussis.
+
+**Lot 7 — Galaxie, flottes et combats.** Bootstrap prend en charge la disposition des commandes de carte, les listes de planètes et de vaisseaux, les compositions, le suivi des missions, le rappel et les rapports. Le simulateur réutilise les mêmes utilitaires pour les sources, les actions et le bilan des camps. Les tracés de trajectoires, les orbites et les coordonnées gardent leur rendu dans le canevas. Les deux rapports de mission consultables depuis la surveillance administrative chargent la même feuille que leurs gabarits joueur.
+
+Ces changements retirent 125 déclarations de douze feuilles CSS. Les 19 tests serveur de visibilité des flottes passent en base isolée (436 assertions). Ils couvrent notamment la sortie de guilde, les systèmes inconnus, l’isolation des univers et les informations de flotte privées.
+
+Les 52 captures avant/après de Flottes ont les mêmes dimensions. Sur la composition, aucun pixel des zones comparées ne dépasse 3 niveaux RVB dans les deux thèmes (captures pleine page, bureau de x = 300 à 1904 et y = 750 à 1050 ; mobile de x = 16 à 374 et y = 1300 à 1800). Les noms des colonies, les coordonnées et les temps de trajet dépendent de la partie synthétique. Sur la composition sombre à 390 px, le bord supérieur du menu se situe à y = 286 dans les deux captures pleine page. Les captures du viewport présentent un écart de défilement de 7 px.
+
+Les douze scénarios navigateur ont réussi en base isolée. Le propriétaire voit « Convoi du Hall de guilde » dans Flottes en vol. Un autre membre le voit sur Galaxie et dans le système, peut le masquer au clavier et en perd la visibilité après sa sortie de guilde. La recette couvre aussi les gestes tactiles, la conservation des saisies, l’envoi et le rappel, les rapports et leurs archives, et dix simulations de combat reproductibles. Compilation de production et lint statique réussis.

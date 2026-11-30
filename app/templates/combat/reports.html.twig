@@ -18,15 +18,15 @@
 <section class="panel report-center" aria-labelledby="report-center-title">
 <div class="report-center-heading"><h2 id="report-center-title">Centre de rapports</h2><span class="badge">{{ report_count }} disponible{{ report_count == 1 ? '' : 's' }}</span></div>
 <p class="player-report-subtitle">Les rapports les plus récents s’affichent en premier.</p>
-<form method="get" class="panel search-filters report-search" role="search"><input type="hidden" name="type" value="{{ filter }}"><input type="hidden" name="view" value="{{ view }}"><label for="report-planet">Nom de planète<input id="report-planet" name="planet" maxlength="80" value="{{ criteria.planet|default('') }}"></label><label for="report-person">Nom du participant<input id="report-person" name="participant" maxlength="80" value="{{ criteria.participant|default('') }}"></label><label for="report-from">Du<input id="report-from" name="from" type="date" value="{{ criteria.from|default('') }}"></label><label for="report-until">Au<input id="report-until" name="until" type="date" value="{{ criteria.until|default('') }}"></label><div class="report-search-actions"><button class="primary">Rechercher les rapports</button><a class="secondary" href="{{ path('app_combat_reports',{type:filter,view:view}) }}">Réinitialiser les filtres</a></div></form>
+<form method="get" class="panel search-filters report-search" role="search"><input type="hidden" name="type" value="{{ filter }}"><input type="hidden" name="view" value="{{ view }}"><label for="report-planet">Nom de planète<input id="report-planet" name="planet" maxlength="80" value="{{ criteria.planet|default('') }}"></label><label for="report-person">Nom du participant<input id="report-person" name="participant" maxlength="80" value="{{ criteria.participant|default('') }}"></label><label for="report-from">Du<input id="report-from" name="from" type="date" value="{{ criteria.from|default('') }}"></label><label for="report-until">Au<input id="report-until" name="until" type="date" value="{{ criteria.until|default('') }}"></label><div class="report-search-actions d-flex flex-wrap align-items-center"><button class="primary">Rechercher les rapports</button><a class="secondary" href="{{ path('app_combat_reports',{type:filter,view:view}) }}">Réinitialiser les filtres</a></div></form>
 {% if entries is not empty %}
 <form method="post" action="{{ path('app_report_archive_change') }}" aria-label="{{ archived ? 'Gérer mes archives' : 'Archiver des rapports' }}" data-controller="report-selection">
 <input type="hidden" name="_token" value="{{ csrf_token('report_archive') }}"><input type="hidden" name="operation" value="{{ archived ? 'restore' : 'archive' }}">
 <input type="hidden" name="type" value="{{ filter }}"><input type="hidden" name="view" value="{{ view }}"><input type="hidden" name="page" value="{{ page }}">
 {% for key,value in search_filters %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
-<div class="report-selection core-report-selection"><strong>{{ archived ? 'Gérer mes archives' : 'Archiver des rapports' }}</strong>
+<div class="report-selection d-flex align-items-center flex-wrap core-report-selection"><strong>{{ archived ? 'Gérer mes archives' : 'Archiver des rapports' }}</strong>
     <label hidden data-report-selection-target="allLabel"><input type="checkbox" data-report-selection-target="all" data-action="change->report-selection#toggleAll">Tout sélectionner sur cette page</label>
-    <p class="core-report-selection-count" role="status" data-report-selection-target="count"></p>
+    <p class="core-report-selection-count m-0" role="status" data-report-selection-target="count"></p>
     <button type="submit" class="secondary" data-report-selection-target="submit">{{ archived ? 'Restaurer la sélection' : 'Archiver la sélection' }}</button>
     <button type="submit" class="secondary" name="read" value="selection" data-report-selection-target="submit">Marquer la sélection comme lue</button>
     {% if archived %}
@@ -39,8 +39,8 @@
 <div class="player-report-list-heading" aria-hidden="true"><span>Rapport</span><span>Type / état</span><span>Origine ou cible</span><span>Reçu</span><span></span></div>
 <div class="report-list">
 {% for entry in entries %}{% set report = entry.report %}
-<div class="report-archive-entry">
-<label class="report-select" for="report-select-{{ entry.key }}"><input type="checkbox" id="report-select-{{ entry.key }}" name="selected[]" data-report-selection-target="item" data-action="change->report-selection#update" value="{{ entry.key }}"><span class="visually-hidden">Sélectionner le rapport {{ reportKinds[entry.kind]|default(reportFilters[entry.kind]) }} n° {{ report.id }}</span></label>
+<div class="report-archive-entry d-grid align-items-center">
+<label class="report-select d-flex align-items-center justify-content-center m-0" for="report-select-{{ entry.key }}"><input type="checkbox" id="report-select-{{ entry.key }}" name="selected[]" data-report-selection-target="item" data-action="change->report-selection#update" value="{{ entry.key }}"><span class="visually-hidden">Sélectionner le rapport {{ reportKinds[entry.kind]|default(reportFilters[entry.kind]) }} n° {{ report.id }}</span></label>
 {% set entryNew = unread_report_keys[entry.key]|default(false) %}
 {% if entry.route == 'app_pirate_mission_report' %}
     {% set routeName = entry.route %}
@@ -92,7 +92,7 @@
     <span class="player-report-location">{{ location }}</span>
     <time datetime="{{ occurredAt|date('c') }}">{{ occurredAt|date('d/m/Y H:i', preferences.timezone) }}</time>
 </a>
-<div class="report-archive-actions">
+<div class="report-archive-actions d-flex flex-wrap align-items-center">
 <button type="submit" class="secondary report-archive-action" name="single" value="{{ entry.key }}" aria-label="{{ archived ? 'Restaurer' : 'Archiver' }} le rapport {{ reportKinds[entry.kind]|default(reportFilters[entry.kind]) }} n° {{ report.id }}">{{ archived ? 'Restaurer' : 'Archiver' }}</button>
 {% if archived %}
     <button type="submit" class="secondary report-archive-action report-remove-action" name="remove" value="{{ entry.key }}"
@@ -108,7 +108,7 @@
 {% else %}
 <div class="report-empty"><span class="report-kind">{{ ui.icon(filter == 'economy' ? 'storage' : 'clock') }}</span><div><h3>{% if archived %}Aucun rapport archivé dans cette catégorie{% elseif filter == 'economy' %}Aucun rapport économique{% else %}Aucun rapport dans cette catégorie{% endif %}</h3><p>{% if archived %}Les rapports que vous archivez apparaîtront ici et pourront être restaurés.{% elseif filter == 'economy' %}Les comptes rendus de transport et de production seront présentés ici.{% else %}Les rapports apparaîtront ici après la résolution de vos missions et combats.{% endif %}</p></div></div>
 {% endif %}
-{% if pages > 1 %}<nav class="report-pagination" aria-label="Pagination des rapports">{% if page > 1 %}<a href="{{ path('app_combat_reports',search_filters|merge({type:filter,view:view,page:page-1})) }}">Page précédente</a>{% endif %}<span>Page {{ page }} / {{ pages }}</span>{% if page < pages %}<a href="{{ path('app_combat_reports',search_filters|merge({type:filter,view:view,page:page+1})) }}">Page suivante</a>{% endif %}</nav>{% endif %}
+{% if pages > 1 %}<nav class="report-pagination d-flex justify-content-between align-items-center flex-wrap" aria-label="Pagination des rapports">{% if page > 1 %}<a href="{{ path('app_combat_reports',search_filters|merge({type:filter,view:view,page:page-1})) }}">Page précédente</a>{% endif %}<span>Page {{ page }} / {{ pages }}</span>{% if page < pages %}<a href="{{ path('app_combat_reports',search_filters|merge({type:filter,view:view,page:page+1})) }}">Page suivante</a>{% endif %}</nav>{% endif %}
 </section>
 <aside class="panel player-report-help" aria-labelledby="player-report-help-title">
     <h2 id="player-report-help-title">{{ ui.icon('overview') }} Portée des filtres</h2>

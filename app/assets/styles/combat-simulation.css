@@ -2,9 +2,9 @@
 .simulation-workspace .simulation-form>.strategic-grid>section { min-width:0; padding:16px; border:1px solid var(--line); border-radius:6px; background:var(--bg); }
 .simulation-workspace .simulation-trial { margin-top:12px; border:1px solid var(--line); border-radius:6px; padding:0 16px 16px; }
 .simulation-workspace .simulation-trial>summary { min-height:48px; padding-block:12px; }
-.simulation-workspace .simulation-versus { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:16px 0; }
+.simulation-workspace .simulation-versus { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:16px 0; }
 .simulation-workspace .simulation-camp { min-width:0; padding:16px; border:1px solid var(--line); border-radius:6px; background:var(--bg); }
-.simulation-workspace .simulation-losses { width:100%; table-layout:fixed; font-variant-numeric:tabular-nums; }
+.simulation-workspace .simulation-losses { table-layout:fixed; font-variant-numeric:tabular-nums; }
 .simulation-workspace .simulation-losses th:first-child { width:43%; }
 .simulation-workspace .simulation-losses th { overflow-wrap:anywhere; }
 .simulation-workspace .simulation-losses small { display:block; color:var(--muted); font-size:12px; font-weight:400; }
@@ -31,7 +31,7 @@ body[data-theme=light] .simulation-workspace .simulation-survivors { color:#1767
 .simulation-board-nav a:first-child { border-color:var(--accent); box-shadow:inset 0 -2px var(--accent); }
 .player-simulation-board .strategic-grid > section { min-width:0; border:1px solid var(--line); border-radius:8px; padding:1rem; background:color-mix(in srgb,var(--accent) 4%,var(--panel)); }
 .player-simulation-board .strategic-grid h2 { margin-top:0; }
-.simulation-board-options { display:grid; grid-template-columns:minmax(13rem,.65fr) minmax(0,1fr); gap:1rem; align-items:start; margin:1rem 0; }
+.simulation-board-options { grid-template-columns:minmax(13rem,.65fr) minmax(0,1fr); gap:1rem; align-items:start; margin:1rem 0; }
 .simulation-board-assumptions { min-width:0; padding:.85rem; border:1px solid var(--line); border-radius:6px; background:color-mix(in srgb,var(--accent) 8%,var(--panel)); }
 .player-simulation-board :is(#simulation-scenario,#simulation-result) { scroll-margin-top:180px; }
 .player-simulation-board .simulation-outcomes > div { padding:1rem; border:1px solid var(--line); border-radius:6px; background:color-mix(in srgb,var(--accent) 8%,var(--panel)); }
@@ -145,7 +145,7 @@ body[data-theme=light] .player-simulation-board .simulation-outcome--defender_wi
 .player-simulation-board .simulation-trial-summary tbody tr > * { border-bottom:1px solid var(--line); }
 .player-simulation-board .simulation-trial-summary tbody tr:nth-child(even) { background:color-mix(in srgb,var(--accent) 3%,var(--panel)); }
 .player-simulation-board .simulation-trial-summary :is(th,td):nth-child(n+3) { text-align:end; }
-.player-simulation-board .simulation-result-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.8rem; }
+.player-simulation-board .simulation-result-actions { gap:.8rem; }
 .player-simulation-board .simulation-result-actions + h3 { margin-top:1.5rem; }
 
 /* Garder le résultat inspectable même si le guide se déplie automatiquement. */
@@ -224,10 +224,7 @@ body[data-theme=light] .player-simulation-board .simulation-outcome--defender_wi
     font-size: .83rem;
 }
 .simulation-wizard-source-actions {
-    display: flex;
     gap: .4rem;
-    flex-wrap: wrap;
-    align-items: center;
 }
 .simulation-wizard-source-actions select {
     width: auto;
@@ -253,10 +250,8 @@ body[data-theme=light] .player-simulation-board .simulation-outcome--defender_wi
 .simulation-wizard-heading .simulation-swap {
     display: inline-grid;
     place-items: center;
-    justify-content: center;
     width: 44px;
     height: 44px;
-    padding: 0;
     border-radius: 50%;
     scroll-margin-block-start: 195px;
 }
@@ -320,10 +315,7 @@ body[data-theme=light] .player-simulation-board .simulation-outcome--defender_wi
     display: none;
 }
 .simulation-wizard-arrival {
-    display: flex;
     gap: .65rem;
-    flex-wrap: wrap;
-    align-items: center;
     margin-top: .65rem;
 }
 .player-simulation-board .simulation-wizard-arrival input[type="number"] {
@@ -351,9 +343,7 @@ body[data-theme=light] .player-simulation-board .simulation-outcome--defender_wi
     padding-block: .5rem;
 }
 .simulation-wizard-actions {
-    display: flex;
     justify-content: flex-end;
-    flex-wrap: wrap;
     gap: .6rem;
     margin-block-start: .75rem;
 }

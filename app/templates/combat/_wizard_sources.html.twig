@@ -32,7 +32,7 @@
                 {% if camp == own_camp %}
                     {% if planets %}
                         <label for="simulation-own">{{ own_camp == 'defender' ? 'Colonie à défendre' : 'Colonie de départ du scénario' }}</label>
-                        <div class="simulation-wizard-source-actions">
+                        <div class="simulation-wizard-source-actions d-flex flex-wrap align-items-center">
                             <select id="simulation-own" name="own_planet">
                                 {% for planet in planets %}
                                     <option value="{{ planet.id }}" {% if planet.id == (own_source ?: active_planet) %}selected{% endif %}>{{ planet.name }}{% if planet.id == active_planet %} · active{% endif %}</option>
@@ -57,7 +57,7 @@
                     {% endif %}
                     {% if report_options or intel %}
                         <label for="simulation-intel">Choisir un rapport d’espionnage</label>
-                        <div class="simulation-wizard-source-actions">
+                        <div class="simulation-wizard-source-actions d-flex flex-wrap align-items-center">
                             <select id="simulation-intel" name="report_choice">
                                 {% if not intel %}<option value="">Choisir un rapport</option>{% endif %}
                                 {% if intel and intel.id not in report_options|map(option => option.id) %}

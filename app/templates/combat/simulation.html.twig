@@ -50,7 +50,7 @@
                     </div>
                     {% if key == step and not pirate_intel %}
                         {% set swapLabel = 'Inverser l’attaquant et le défenseur' %}
-                        <button type="submit" id="simulation-swap" class="secondary simulation-swap" name="wizard_action" value="swap"
+                        <button type="submit" id="simulation-swap" class="secondary simulation-swap justify-content-center p-0" name="wizard_action" value="swap"
                                 aria-label="{{ swapLabel }}" title="{{ swapLabel }}" data-simulation-wizard-target="swap"
                                 formnovalidate formaction="{{ path('app_combat_simulation', {_fragment: 'simulation-swap'}) }}">
                             {{ icon('swap-camps') }}
@@ -86,7 +86,7 @@
                                 {% if key == 'ships' and pirate_intel %}
                                     <p>L’escorte entre au round 1, sans renfort.</p>
                                 {% elseif key == 'ships' %}
-                                    <div class="simulation-wizard-arrival">
+                                    <div class="simulation-wizard-arrival d-flex flex-wrap align-items-center">
                                         <label for="arrival-{{ camp }}">Arrivée des vaisseaux au round</label>
                                         <input id="arrival-{{ camp }}" name="forces[{{ camp }}][arrival]" type="number" min="1" max="10" value="{{ forces[camp].arrival|default(1) }}" required>
                                     </div>
@@ -122,7 +122,7 @@
                             {% endfor %}
                         </div>
                     </section>
-                    <div class="simulation-board-options simulation-wizard-options">
+                    <div class="simulation-board-options d-grid simulation-wizard-options">
                         <div>
                             <label for="simulation-seed">Graine de départ reproductible</label>
                             <input id="simulation-seed" name="seed" type="number" min="0" max="4294967295" value="{{ seed }}" required aria-describedby="simulation-seed-help">
@@ -134,7 +134,7 @@
                         <p class="simulation-board-note">Une flotte par camp, jusqu’à {{ fleet_limit|quantity(0) }} vaisseaux chacune dans cet univers. Les défenses fixes sont comptées à part. Les gros calculs passent en arrière-plan, avec un bilan exact groupé par type et rang. Les pertes sont fictives.</p>
                     </div>
                 {% endif %}
-                <div class="simulation-wizard-actions">
+                <div class="simulation-wizard-actions d-flex flex-wrap">
                     {% if not loop.first %}
                         {% set previous = keys[loop.index0 - 1] %}
                         <a class="secondary" href="#simulation-{{ previous }}" data-step="{{ previous }}" data-action="simulation-wizard#go">Précédent : {{ steps[previous].title|lower }}</a>
@@ -178,7 +178,7 @@
     <p>Configuration conservée à l’écran après le calcul.</p>
 </header>
 <p><strong>Victoires de l’attaquant : {{ result.win_percent }} %</strong> ({{ result.outcomes.attacker_wins }} sur {{ result.count }}).</p>
-<dl class="simulation-outcomes">
+<dl class="simulation-outcomes d-grid">
 {% for outcome,label in {attacker_wins:'Victoires de l’attaquant',draw:'Égalités',defender_wins:'Défaites de l’attaquant',ongoing:'Combats non terminés'} %}
     <div class="simulation-outcome simulation-outcome--{{ outcome }}">
         <dt>{{ label }}</dt>
@@ -190,7 +190,7 @@
 <p>Cette estimation porte sur dix combats : 7 victoires donnent 70 %, sans garantir cette probabilité réelle. Le butin, la reconstruction, les voyages et l’évolution ultérieure des forces ne sont pas simulés.</p>
 <p>Dépliez chaque combat pour consulter ses pertes fictives, ses survivants et ses rounds. Les pertes moyennes ne sont pas calculées.</p>
 <h3>Issue et effectifs de l’attaquant</h3>
-<div class="simulation-result-actions">
+<div class="simulation-result-actions d-flex align-items-center flex-wrap">
     <a class="secondary" href="#simulation-trial-1">Voir le détail des combats</a>
     <a href="#simulation-scenario" data-action="simulation-wizard#returnToScenario">Revenir au scénario</a>
 </div>

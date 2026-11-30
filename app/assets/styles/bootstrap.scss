@@ -27,6 +27,8 @@ $layout-utilities: (
 );
 
 :where(main, .bootstrap-navigation, .entry-public-header) {
+  .list-unstyled { @include list-unstyled(); }
+
   @each $name, $keys in $layout-utilities {
     $utility: map.get($utilities, $name);
     $values: map.get($utility, "values");
