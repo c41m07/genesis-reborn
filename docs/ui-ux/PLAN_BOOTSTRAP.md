@@ -122,3 +122,5 @@ Les volets de colonie, de ressources et de flotte utilisent les utilitaires Boot
 | Pages d’incident et courriels | Les liens de secours doivent fonctionner en cas de panne des assets. Les clients de messagerie interprètent leurs propres styles embarqués. |
 
 La recette finale associe les audits axe et contraste à la navigation joueur, guilde et administration, aux pages publiques, aux erreurs autonomes, aux Hauts faits et aux volets de colonie et de flotte. Le workflow `Genesis Reborn CI` permet de rejouer la suite complète sur la révision à intégrer.
+
+Le contrôle en CI a également repéré une mesure prise pendant le chargement des feuilles après navigation. Les icônes communes annoncent leur taille de base de 20 px dans le HTML pour éviter le cadre SVG par défaut de 300 px. Les deux scénarios Inventaire et Colonie attendent le chargement de la page avant de mesurer sa largeur. Le seuil de débordement reste la largeur complète du viewport.
