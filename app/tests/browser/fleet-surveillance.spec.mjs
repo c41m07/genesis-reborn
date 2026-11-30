@@ -76,7 +76,7 @@ test('Le poste de commandement suit deux recherches et une attaque vers une autr
   await expect(watch.locator('li').last()).toContainText(data.target);
   await expect(watch).not.toContainText('Signature');
   await expect(watch).not.toContainText('Attaque entrante');
-  await page.getByRole('heading',{name:'Vue générale',exact:true}).focus();
+  await page.getByRole('link',{name:/Explorer la galaxie/}).focus();
   runIsolatedSql(project,`UPDATE fleet SET arrival_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 29 MINUTE) WHERE id=${data.fleet}`);
   await expect(watch.locator('li').first()).toContainText('Attaque entrante',{timeout:15000});
   await expect(watch.locator('li').first()).toContainText('Balcon de Nérée');
@@ -197,7 +197,7 @@ test('Flottes entrantes : transport neutre, propre retour séparé et demande d�
   runIsolatedSql(data.project,"INSERT INTO fleet_ship(fleet_id,slug,tier,quantity) VALUES("+own+",'transport','basic',1)");
   await page.setViewportSize({width:1440,height:1000});
   for(const [label,url,container] of [
-    ['vue-generale','/planetes/'+data.defender.planetId,'.dashboard-secondary'],
+    ['vue-generale','/planetes/'+data.defender.planetId,'.pont-local'],
     ['flottes','/flottes','#active-missions'],
   ]) {
     await page.goto(url);
@@ -297,7 +297,7 @@ test('Flottes entrantes : transport neutre, propre retour séparé et demande d�
     && getComputedStyle(element).outlineStyle === 'solid')).toBeTruthy();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp('/rapports/transport/'+reportId+'$'));
-  await expect(page.getByRole('heading', {name: 'Rapport de transport', exact: true})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'Transport en route', exact: true})).toBeVisible();
   await expect(page.getByRole('table', {name: 'Quantités envoyées, livrées et retournées'})).toContainText('123,00');
   await page.goBack();
   await expect(reportLink).toBeVisible();

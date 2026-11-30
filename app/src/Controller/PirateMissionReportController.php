@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Service\Report\ReportShare;
+
 use App\Repository\PirateReportRepository;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Combat\CombatReportPresenter;
@@ -15,8 +17,8 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class PirateMissionReportController extends AbstractController
 {
-    #[Route('/rapports/campagne/{id}', name: 'app_pirate_mission_report', requirements: ['id' => '[1-9][0-9]{0,9}'], methods: ['GET'])]
-    public function show(int $id, UniverseContext $context, PirateReportRepository $reports, PirateReconReportReader $scouts,
+    #[Route('/rapports/campagne/{id}', name: 'app_pirate_mission_report', requirements: ['id' => '[1-9][0-9]{0,9}'], methods: ['GET', 'POST'])]
+    public function show(int $id, ReportShare $shares, UniverseContext $context, PirateReportRepository $reports, PirateReconReportReader $scouts,
         CombatReportPresenter $combats, GameCatalog $catalog): Response
     {
         $member = $context->membership();
@@ -40,7 +42,10 @@ final class PirateMissionReportController extends AbstractController
                 $view['report'] = ['id' => $id, 'outcome' => $report->status, 'resolvedAt' => $report->resolvedAt,
                     'snapshot' => $report->snapshot, 'rounds' => $rounds];
                 $view['campaign_location'] = $report->location;
+                $view['campaign_scout_id'] = $report->reconnaissance->id;
+                $view['campaign_target'] = $scouts->read($member, $report->reconnaissance->id)['targetName'] ?? null;
                 $view['loot_rows'] = [];
+                $view['resources'] = $catalog->rules()['resources'];
                 $template = 'combat/report.html.twig';
                 break;
             case 'economy':
@@ -51,6 +56,6 @@ final class PirateMissionReportController extends AbstractController
                 throw $this->createNotFoundException();
         }
 
-        return $this->render($template, $view, new Response(headers: ['Cache-Control' => 'private, no-store']));
+        return $shares->respond($member, $template, $view);
     }
 }

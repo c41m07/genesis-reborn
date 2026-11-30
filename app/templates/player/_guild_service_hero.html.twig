@@ -1,0 +1,12 @@
+{% set visuals={
+    warehouse:['images/catalog/buildings/storage_metal__basic.webp','Stock commun et capacité de l’entrepôt'],
+    depot:['images/catalog/ships/transport__basic.webp','Préparer un convoi de matériaux vers la station'],
+    atelier:['images/catalog/technologies/naval_engineering__basic-768.webp','Fabrication et livraison des vaisseaux de guilde'],
+    dock:['images/catalog/buildings/shipyard__basic.webp','Modernisation des vaisseaux à quai'],
+    relay:['images/catalog/technologies/tactical_intelligence__basic-768.webp','Surveillance du trafic dans le système du Hall'],
+    command:['art/genesis-acces-commandement-864.webp','Stationnement des flottes privées et préparation des sorties']
+} %}
+<header class="page-heading pont-service hall-service-hero">
+    <img src="{{ asset(visuals[service][0]) }}" alt="">
+    <div><p class="eyebrow">{{ guild.name }} · Hall de guilde</p><h1>{{ title }}</h1><p>{{ visuals[service][1] }}</p></div>
+</header>

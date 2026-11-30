@@ -457,8 +457,8 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         $this->client->request('GET','/planetes/'.$target->id);self::assertSelectorTextContains('#incoming-attacks-heading','Flottes entrantes 3');
         self::assertSelectorCount(1,'.incoming-attack-panel');
         // La vue générale validée place les arrivées avant les vols propres.
-        self::assertSelectorExists('.dashboard-secondary > .incoming-attacks .panel.flight-operations');
-        self::assertSelectorExists('.dashboard-secondary > .incoming-attacks + [data-live-region="active-flights"]');
+        self::assertSelectorExists('.pont-local > .incoming-attacks .panel.flight-operations');
+        self::assertSelectorExists('.pont-local > .incoming-attacks + [data-live-region="active-flights"]');
     }
 
     public function testOnlyProvenCurrentRecipientsCanSeeTheExplicitDepartureCompositionAndFreight(): void

@@ -417,7 +417,9 @@ test('Premiers pas : panneau non modal, images à la demande et reprise par Pré
     await expect(summary).toHaveAttribute('aria-label', 'Ouvrir Premiers pas');
     await expect(summary).toHaveAttribute('aria-expanded', 'false');
     const tabBox = await summary.boundingBox();
-    expect(tabBox.x + tabBox.width).toBeCloseTo(1440, 0);
+    const rightMargin = 1440 - tabBox.x - tabBox.width;
+    expect(rightMargin).toBeCloseTo(1440 * .0225, 0);
+    expect(tabBox.y).toBeGreaterThan(900 * .7);
     if (captures) await page.screenshot({ path: captures + '/GENESIS_PREMIERS_PAS_LANGUETTE_PC.png', animations: 'disabled' });
     await page.reload();
     await expect(popup).not.toHaveAttribute('open', '');

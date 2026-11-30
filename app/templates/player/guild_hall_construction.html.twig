@@ -1,0 +1,10 @@
+{% extends 'base.html.twig' %}
+{% set name = service == 'warehouse' ? 'Entrepôt de guilde' : (warehouse.structures|filter(s => s.slug == service)|first).name %}
+{% block title %}Chantier · {{ name }} · Genesis Reborn{% endblock %}
+{% block body %}
+<div class="page-refinement social-board hall-service-page" data-page-sections="disabled">
+    <a href="{{ path('app_guild_hall',{_fragment:'hall-constructions'}) }}">← Constructions du Hall</a>
+    {% include 'player/_guild_service_hero.html.twig' with {service:service,title:name,guild:guild} only %}
+    {% include 'player/_guild_hall_structures.html.twig' with {selected:service,hall:hall,guild:guild,warehouse:warehouse,may_build:may_build,zone:preferences.timezone} only %}
+</div>
+{% endblock %}

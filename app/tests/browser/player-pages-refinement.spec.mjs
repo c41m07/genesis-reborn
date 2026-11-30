@@ -20,7 +20,7 @@ test('Pages validées : diplomatie, profil et inventaire, thèmes, clavier et é
   await expect(page).toHaveURL(/planetes\/\d+$/);
   for (const theme of ['dark', 'light']) {
     runIsolatedSql(process.env.BROWSER_ROUTER, `UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE email='${email}'`);
-    for (const [route, heading, name] of [['/guildes/creer','Créer une guilde','creation-guilde'],['/diplomatie','Relations entre commandants','diplomatie'],['/profil','Mes identifiants','profil'],['/boosts','Boosts','inventaire']]) {
+    for (const [route, heading, name] of [['/guildes/creer','Créer une guilde','creation-guilde'],['/diplomatie','Relations entre commandants','diplomatie'],['/profil','Mes identifiants','profil'],['/boosts','Boosts de durée','inventaire']]) {
       await page.goto(route);
       await expect(page.getByRole('heading',{level:1,name:heading,exact:true})).toBeVisible();
       await expect(page.locator('body')).toHaveAttribute('data-theme',theme);
@@ -72,7 +72,7 @@ test('Pages validées : diplomatie, profil et inventaire, thèmes, clavier et é
 
   const navigation=page.getByRole('navigation',{name:'Navigation de guilde'});
   const hallAvailable = await page.getByRole('link', { name: 'Ouvrir le Hall' }).count() > 0;
-  const guildTabs = ['Vue générale', 'Membres', 'Grades et permissions', 'Projets collectifs'];
+  const guildTabs = ['Vue générale', /Candidatures\s*0/, 'Membres', 'Grades et permissions', 'Projets collectifs'];
   if (hallAvailable) guildTabs.push('Hall de guilde');
   guildTabs.push('Personnalisation', 'Gestion');
   await expect(navigation.getByRole('link')).toHaveText(guildTabs);

@@ -1,0 +1,34 @@
+{% extends 'base.html.twig' %}
+{% set titles={warehouse:'Entrepôt de guilde',atelier:'Atelier d’assemblage',dock:'Dock de modernisation',relay:'Relais de surveillance',command:'Centre de commandement',depot:'Dépôt de ressources','jump-points':'Jump Points'} %}
+{% block title %}{{ titles[service] }} · Hall de guilde · Genesis Reborn{% endblock %}
+{% block body %}
+<div class="page-refinement social-board social-board--guild-hall hall-service-page{{ service == 'atelier' ? ' hall-atelier-page' }}" data-page-sections="disabled">
+    <a class="guild-design-inline" href="{{ path('app_guild_hall',{_fragment:'hall-directory-title'}) }}">← Installations du Hall</a>
+    {% if service != 'jump-points' %}{% include 'player/_guild_service_hero.html.twig' with {title:titles[service],guild:guild,service:service} only %}{% else %}<header class="page-heading"><div><p class="eyebrow">{{ guild.name }} · Hall de guilde</p><h1>{{ titles[service] }}</h1></div></header>{% endif %}
+    {% include 'ui/guild_navigation.html.twig' with {compactNavigation:true} %}
+    {% if service == 'command' and warehouse.command_built %}<nav class="hall-task-links" aria-label="Commandement">{% if convoy %}<a href="#hall-convoy-title">Stationner ma flotte</a>{% endif %}<a class="primary" href="{{ path('app_guild_hall_command') }}">Ouvrir les plans de guerre</a></nav>{% endif %}
+    {% if service == 'warehouse' %}{% include 'player/_guild_hall_warehouse.html.twig' with {warehouse:warehouse} only %}{% endif %}
+    {% if service == 'atelier' and (atelier_manufacturing or convoy or atelier_delivery) %}
+        <nav class="hall-task-links" aria-label="Opérations de l’Atelier">
+            {% if convoy %}<a href="#hall-convoy-title">Donner</a>{% endif %}
+            {% if atelier_delivery %}<a href="#hall-atelier-delivery">Livrer</a>{% endif %}
+            {% if atelier_manufacturing %}<a href="#hall-atelier-manufacturing">Fabriquer</a>{% endif %}
+        </nav>
+    {% endif %}
+    {% if service in ['depot','atelier','command'] and convoy %}
+        {% include 'player/_guild_hall_convoy.html.twig' with {hall:hall,guild:guild,convoy:convoy,service:service} only %}
+    {% elseif service == 'depot' %}<p class="panel">Le dépôt est indisponible pendant les vacances.</p>{% endif %}
+    {% if service == 'atelier' %}
+        {% if atelier_delivery %}{% include 'player/_guild_atelier_delivery.html.twig' with {hall:hall,guild:guild,delivery:atelier_delivery} only %}{% endif %}
+        {% if atelier_manufacturing %}
+            {% include 'player/_guild_atelier_manufacturing.html.twig' with {hall:hall,guild:guild,manufacturing:atelier_manufacturing} only %}
+        {% endif %}
+        {% include 'player/_guild_received_donations.html.twig' %}
+    {% elseif service == 'dock' and dock %}{% include 'player/_guild_dock.html.twig' with {hall:hall,guild:guild,dock:dock} only %}
+    {% elseif service == 'relay' and relay %}{% include 'player/_guild_hall_relay.html.twig' with {hall:hall,relay:relay} only %}
+    {% elseif service == 'jump-points' %}{% include 'player/_guild_jump_points.html.twig' with {hall:hall,guild:guild,jumps:jumps} only %}{% endif %}
+    {% if service in ['dock','relay'] %}
+        {% include 'player/_guild_hall_structures.html.twig' with {selected:service,hall:hall,guild:guild,warehouse:warehouse,may_build:may_build_at_hall,zone:preferences.timezone} only %}
+    {% endif %}
+</div>
+{% endblock %}

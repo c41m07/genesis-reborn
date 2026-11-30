@@ -1,7 +1,7 @@
 {% set ranks = {basic: 'Basique', intermediate: 'Intermédiaire', superior: 'Supérieur'} %}
 {% set submit = path('app_guild_hall_atelier_delivery') %}
 {% set scope = 'guild_hall_atelier_delivery_' ~ guild.id ~ '_' ~ hall.id %}
-<section class="panel" aria-labelledby="hall-atelier-delivery">
+<section id="hall-atelier-delivery-panel" class="panel" aria-labelledby="hall-atelier-delivery">
     <h2 id="hall-atelier-delivery">Livrer des vaisseaux de l’Atelier</h2>
     <p>Le stock commun fournit les vaisseaux et l’hydrogène du trajet. Si la colonie ne peut plus recevoir le lot à l’arrivée, les vaisseaux repartent vers le Hall.</p>
     {% if delivery.review is defined %}
@@ -24,7 +24,7 @@
             <input type="hidden" name="_token" value="{{ csrf_token(scope) }}">
             <input type="hidden" name="request_key" value="{{ review.key }}">
             <button type="submit" name="confirm" value="1" class="primary">Confirmer et envoyer la livraison</button>
-            <a href="{{ path('app_guild_hall') }}#hall-atelier-delivery">Revenir au formulaire</a>
+            <a href="{{ path('app_guild_hall_service',{service:'atelier'}) }}#hall-atelier-delivery">Revenir au formulaire</a>
         </form>
     {% elseif delivery.destinations is empty or delivery.ships is empty %}
         {% if delivery.destinations is empty %}<p>Aucune colonie d’un autre membre ne peut être sélectionnée.</p>{% endif %}

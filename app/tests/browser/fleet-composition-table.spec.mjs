@@ -41,10 +41,17 @@ test('Flottes : les trois rangs restent alignés et arrivent ensemble au devis, 
     const prepare = '/flottes/preparer?mission=station';
     await page.goto(prepare);
     const form = page.locator('.fleet-form form');
-    const table = form.getByRole('table', { name: 'Composez votre flotte', exact: true });
-    await expect(table.getByRole('columnheader')).toHaveText(['Élément', 'Basique', 'Intermédiaire', 'Supérieur']);
+    const table = form.locator('.fleet-ship-group');
+    for (const group of await table.all()) {
+        await expect(group.getByRole('columnheader')).toHaveText(['Élément', 'Basique', 'Intermédiaire', 'Supérieur']);
+    }
     await expect(table.locator('th[scope=row]')).toHaveCount(2);
-    await expect(table.locator('th[scope=rowgroup]')).toHaveText(['Légers', 'Espionnage']);
+    await expect(table.locator('summary strong')).toHaveText(['Légers', 'Espionnage']);
+    const lightShips = table.filter({ hasText: 'Légers' });
+    await lightShips.locator('summary').press('Enter');
+    await expect(lightShips.getByRole('table')).toBeHidden();
+    await lightShips.locator('summary').press('Enter');
+    await expect(lightShips.getByRole('table')).toBeVisible();
     const background = locator => locator.evaluate(el => getComputedStyle(el).backgroundColor);
     for (const theme of ['light', 'dark']) {
         runIsolatedSql(project, `UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE email='${email}'`);
@@ -69,10 +76,11 @@ test('Flottes : les trois rangs restent alignés et arrivent ensemble au devis, 
     await expect(absent.getByRole('button', { name: /Intermédiaire/ })).toBeDisabled();
     for (const width of [1440, 390, 360]) {
         await page.setViewportSize({ width, height: 900 });
-        const probeIcon = table.getByRole('rowheader', { name: /Sonde/ }).locator('svg');
-        await expect(probeIcon).toBeVisible();
-        await expect(probeIcon.locator('use')).toHaveAttribute('href', /#probe$/);
-        await expect(table.getByRole('rowheader', { name: /Chasseur de patrouille/ }).locator('use')).toHaveAttribute('href', /#fleet$/);
+        for (const [family, image] of [[/Sonde/, /probe__basic.webp$/], [/Chasseur de patrouille/, /fighter__basic.webp$/]]) {
+            const art = table.getByRole('rowheader', { name: family }).locator('img');
+            await expect(art).toBeVisible();
+            await expect(art).toHaveAttribute('src', image);
+        }
         const sizes = await table.locator('.fleet-composition-control').evaluateAll(controls => controls.map(control => {
             const field = control.querySelector('input').getBoundingClientRect();
             const arrow = control.querySelector('button').getBoundingClientRect();
@@ -154,7 +162,7 @@ test('Flottes : les trois rangs restent alignés et arrivent ensemble au devis, 
         async function nativeQuote(superior) {
             await plain.goto(prepare);
             const nativeForm = plain.locator('.fleet-form form');
-            const nativeTable = nativeForm.getByRole('table', { name: 'Composez votre flotte', exact: true });
+            const nativeTable = nativeForm.getByRole('table', { name: /Légers/ });
             for (const [tier, quantity] of [['basic', '2'], ['intermediate', '2'], ['superior', superior]]) {
                 await ship(nativeTable, tier).fill(quantity);
             }

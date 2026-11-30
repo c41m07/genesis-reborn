@@ -24,7 +24,7 @@ test('Planches joueur : rails de décision sur grand écran et flux mobile sans 
         ['/profil', 'P06', '.account-profile-form', '.account-board-rail'],
         ['/profil/preferences', 'P07', '.account-board-settings', '.account-board-rail'],
         ['/premiers-pas', 'P08', '.first-steps-board-layout > .first-steps', '.first-steps-board-rail'],
-        ['/boosts', 'P11', '.inventory-board-stock', '.inventory-boost-use'],
+        ['/boosts', 'P11', '.inventory-boost-use', '.inventory-board-stock'],
         ['/wiki', 'P15', '.wiki-chapters', '.wiki-navigation'],
 
     ];
@@ -54,7 +54,7 @@ test('Planches joueur : rails de décision sur grand écran et flux mobile sans 
     const additional = [
         ['/classement', 'P14', '.ranking-board-main'],
         ['/evenements/campagne-pirate', 'P05', '.player-campaign-board'],
-        ['/planetes', 'P10', '.planet-board-hero'],
+        ['/planetes', 'P10', '.registre-hero'],
         ['/technologies', 'P12', '.player-technology-board'],
         ['/simulateur', 'P13', '#simulation-ships'],
         ['/profil/supprimer', 'P17', '.account-delete-form'],
@@ -97,7 +97,7 @@ test('Planches joueur : rails de décision sur grand écran et flux mobile sans 
                         await details.scrollIntoViewIfNeeded();
                     }
                     await page.screenshot({ path: info.outputPath('P12-selection-' + width + 'x' + height + '.png'), scale: 'css', animations: 'disabled' });
-                    await details.getByRole('button', { name: 'Fermer les détails' }).click();
+                    await details.getByRole('button', { name: /Retour au guide/ }).click();
                     await expect(details).toBeHidden();
                     await expect(item).toBeFocused();
                 }

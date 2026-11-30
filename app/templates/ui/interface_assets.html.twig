@@ -1,0 +1,15 @@
+{% set entries = ['game-interface'] %}
+{% if route == 'app_colony' %}{% set entries = entries|merge(['catalog-interface']) %}
+{% elseif route == 'app_technology_tree' %}{% set entries = entries|merge(['guide-interface']) %}
+{% elseif route == 'app_fleet_prepare' %}{% set entries = entries|merge(['fleet-interface']) %}
+{% elseif route in ['app_market','app_player_market'] %}{% set entries = entries|merge(['market-interface']) %}
+{% elseif campaignPage %}{% set entries = entries|merge(['campaign-interface']) %}
+{% elseif route in ['app_guilds','app_guild_applications','app_guild_hall','app_guild_hall_service','app_guild_hall_command'] %}{% set entries = entries|merge(['guild-interface']) %}
+{% endif %}
+{% if route in ['app_boosts','app_inventory_boxes','app_inventory_pending','app_combat_reports','app_combat_report','app_transport_report','app_diplomatic_report','app_espionage_report','app_pirate_mission_report','app_pirate_recon_report'] %}
+    {% set entries = entries|merge(['inventory-interface','report-interface']) %}
+{% endif %}
+{% for entry in entries %}
+    {{ encore_entry_link_tags(entry) }}
+    {{ encore_entry_script_tags(entry, attributes={defer:true}) }}
+{% endfor %}

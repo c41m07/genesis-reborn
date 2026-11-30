@@ -88,8 +88,8 @@ test('Les membres financent deux paliers et le traitement attribue les boosts un
     await other.goto('/diplomatie?tab=diplomacy&q=' + encodeURIComponent(guildName));
     await other.getByRole('button', { name: 'Demander à rejoindre' }).click();
     await expect(other.getByText('Candidature envoyée. Elle doit être acceptée par la guilde.', { exact: true })).toBeVisible();
-    await page.goto('/guildes');
-    await page.getByRole('button', { name: 'Accepter la candidature', exact: true }).click();
+    await page.goto('/guildes/candidatures');
+    await page.getByRole('button', { name: /Accepter la candidature de/ }).click();
     await expect(page.getByText('Demande acceptée : l’adhésion est enregistrée.', { exact: true })).toBeVisible();
     await other.goto('/guildes');
     const project = process.env.BROWSER_ROUTER;
@@ -174,8 +174,8 @@ test('Les membres financent deux paliers et le traitement attribue les boosts un
     await expect(card).toContainText('Vous avez rempli les conditions à la clôture');
     await card.getByText('Contributions des membres', { exact: true }).click();
     await expect(card).toContainText('ProjMember-' + id);
-    await expect.poll(async () => { await other.goto('/boosts');return other.getByRole('heading', { name: 'Boost de réduction de durée', exact: true }).count(); }, { timeout: 20000 }).toBe(1);
-    await expect(other.locator('.mission-card').filter({ has: other.getByRole('heading', { name: 'Boost de réduction de durée', exact: true }) }).locator('.badge')).toHaveText('Quantité : 1');
+    await expect.poll(async () => { await other.goto('/boosts');return other.getByRole('heading', { name: 'Boosts disponibles', exact: true }).count(); }, { timeout: 20000 }).toBe(1);
+    await expect(other.locator('.mission-card').filter({ has: other.getByRole('heading', { name: 'Boosts disponibles', exact: true }) }).locator('.badge')).toHaveText('Quantité : 1');
     await page.goto('/guildes/projets');
     await expect(page.getByRole('button', { name: 'Lancer ' + projectName, exact: true })).toHaveCount(0);
     await expect(page.locator('.guild-project')).toHaveCount(0);

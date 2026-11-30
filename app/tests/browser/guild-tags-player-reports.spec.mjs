@@ -55,7 +55,7 @@ test('Tag obligatoire, choix du commandant et préfixe limité au classement', a
   await page.goto('/classement');
   await expect(page.getByRole('row').filter({hasText:author.username}).locator('th')).toContainText('[BETA] '+author.username);
   await page.setViewportSize({width:390,height:844});
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
   await page.screenshot({path:testInfo.outputPath('classement-tag-mobile.png'),fullPage:true,animations:'disabled'});
   await peerPage.close();
 });
@@ -89,7 +89,7 @@ test('Signalement joueur : contexte serveur, saisie préservée, modération pri
   await page.getByLabel('Commentaire (facultatif)',{exact:true}).fill('Informations à examiner');
   const body=await page.locator('.player-report-form form').evaluate(form=>Object.fromEntries(new FormData(form)));
   await page.setViewportSize({width:390,height:844});
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
   const violations=(await new AxeBuilder({page}).include('.player-report-form').analyze()).violations.filter(v=>['serious','critical'].includes(v.impact));
   expect(violations).toEqual([]);
   await page.screenshot({path:testInfo.outputPath('signalement-mobile.png'),fullPage:true,animations:'disabled'});

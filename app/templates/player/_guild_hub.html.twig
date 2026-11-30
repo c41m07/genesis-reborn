@@ -13,6 +13,15 @@
 </div>
 <a class="primary guild-channel-link" href="{{ path('app_messages',{channel:'guild'}) }}">Ouvrir le canal de guilde {{ ui.icon('arrow') }}</a>
 </section>
+<section class="panel" aria-labelledby="guild-presentation-title">
+    <h2 id="guild-presentation-title">Présentation</h2>
+    {% if profile.description %}<p class="guild-public-description">{{ profile.description|nl2br }}</p>{% else %}<p>Votre guilde n’a pas encore ajouté de présentation.</p>{% endif %}
+    <div class="d-flex flex-wrap gap-3">
+        <a class="guild-design-inline" href="{{ path('app_guild_public_profile',{id:own.id}) }}">Profil public</a>
+        <a class="guild-design-inline" href="{{ path('app_map_v2') }}">Galaxie</a>
+        <a class="guild-design-inline" href="{{ path('app_leaderboard',{tab:'guilds'}) }}">Classement</a>
+    </div>
+</section>
 <div class="guild-overview-layout guild-overview-approved">
 <div class="guild-overview-stream">
 <section class="panel guild-overview-conversation"><div class="section-heading"><h2>Derniers échanges</h2></div><p class="muted">Aperçu du canal · ouvrez le canal pour répondre.</p>
@@ -52,14 +61,6 @@
 {% endif %}
 <div class="guild-hub-actions"><a class="secondary" href="{{ path('app_guild_projects') }}">Consulter les projets</a></div>
 </section>
-<section class="panel" aria-labelledby="guild-presentation-title">
-    <h2 id="guild-presentation-title">Présentation</h2>
-    {% if profile.description %}<p class="guild-public-description">{{ profile.description|nl2br }}</p>{% else %}<p>Votre guilde n’a pas encore ajouté de présentation.</p>{% endif %}
-    <div class="d-flex flex-wrap gap-3">
-        <a class="guild-design-inline" href="{{ path('app_guild_public_profile',{id:own.id}) }}">Profil public</a>
-        <a class="guild-design-inline" href="{{ path('app_map_v2') }}">Galaxie</a>
-        <a class="guild-design-inline" href="{{ path('app_leaderboard',{tab:'guilds'}) }}">Classement</a>
-    </div>
-</section>
+
 </div>
 </div>

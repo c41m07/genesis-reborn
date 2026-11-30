@@ -33,12 +33,12 @@
             <input type="hidden" name="_token" value="{{ csrf_token(scope) }}">
             <input type="hidden" name="request_key" value="{{ review.key }}">
             <button type="submit" name="confirm" value="1" class="primary">Confirmer et moderniser</button>
-            <a href="{{ path('app_guild_hall', {dock_origin: dock.origin.id}) }}#hall-dock">Revenir au formulaire</a>
+            <a href="{{ path('app_guild_hall_service', {service:'dock',dock_origin: dock.origin.id}) }}#hall-dock">Revenir au formulaire</a>
         </form>
     {% elseif dock.origin is null %}
         <p>Aucune colonie disponible.</p>
     {% else %}
-        <form method="get" action="{{ path('app_guild_hall') }}#hall-dock">
+        <form method="get" action="{{ path('app_guild_hall_service',{service:'dock'}) }}#hall-dock">
             <label for="dock-origin">Colonie</label>
             <select id="dock-origin" name="dock_origin">
                 {% for colony in dock.colonies %}<option value="{{ colony.id }}"{% if colony.id == dock.origin.id %} selected{% endif %}>{{ colony.name }}</option>{% endfor %}

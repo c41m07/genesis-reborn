@@ -1,0 +1,19 @@
+{% macro family(unit, round, known) %}
+<div class="rr-unit">
+    <strong>{{ unit.label }}</strong>
+    <div class="rr-ranks">{% for tier,label in {basic:'Basique',intermediate:'Intermédiaire',superior:'Supérieur'} %}
+        {% if unit.ranks[tier].count|default(0) %}<button type="button" class="rr-rank" disabled aria-pressed="false" aria-label="{{ unit.label }} · {{ label }} · {{ unit.ranks[tier].count }}" data-rank="{{ tier }}">{{ round ? '' : '✓ ' }}{{ unit.ranks[tier].count|number_format(0, ',', ' ') }}</button>{% else %}<span title="{{ label }} · aucun engagé">—</span>{% endif %}
+    {% endfor %}</div>
+    {% for tier,stat in {all:unit.all}|merge(unit.ranks) %}
+    <dl class="rr-stats" data-stats="{{ tier }}" {{ tier != 'all' ? 'hidden' }}>
+        <div><dt>Tirs</dt><dd>{{ known ? stat.shots|number_format(0, ',', ' ') : '—' }}</dd></div>
+        <div><dt>Touchés</dt><dd>{{ known ? stat.hits|number_format(0, ',', ' ') : '—' }}</dd></div>
+        <div><dt>Précision</dt><dd>{{ known and stat.shots ? ((100 * stat.hits / stat.shots)|round) ~ ' %' : '—' }}</dd></div>
+        <div><dt>{{ round ? 'Pertes' : 'Perdus' }}</dt><dd class="{{ stat.lost ? 'rr-negative' }}">{{ stat.lost ? '−' : '' }}{{ stat.lost|number_format(0, ',', ' ') }}</dd></div>
+        {% if not round %}<div><dt>Survivants</dt><dd>{{ (stat.count - stat.lost)|number_format(0, ',', ' ') }}</dd></div><div><dt>Ratés</dt><dd>{{ known ? (stat.shots - stat.hits)|number_format(0, ',', ' ') : '—' }}</dd></div><div><dt>Attribués</dt><dd title="Destructions attribuées non consignées">—</dd></div>{% endif %}
+    </dl>{% endfor %}
+</div>
+{% endmacro %}
+<div class="rr-column-head" aria-hidden="true"><span>Unité</span><span>{{ round ? 'T1' : 'Basique' }}</span><span>{{ round ? 'T2' : 'Interm.' }}</span><span>{{ round ? 'T3' : 'Sup.' }}</span><span>Statistiques de combat</span></div>
+{% for unit in families|slice(0, round ? 4 : families|length) %}{{ _self.family(unit, round, known) }}{% else %}<p>Aucune unité engagée.</p>{% endfor %}
+{% if round and families|length > 4 %}<details><summary>Autres unités ({{ families|length - 4 }})</summary>{% for unit in families|slice(4) %}{{ _self.family(unit, true, known) }}{% endfor %}</details>{% endif %}

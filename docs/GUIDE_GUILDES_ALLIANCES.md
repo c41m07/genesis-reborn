@@ -1,5 +1,11 @@
 # Guide des guildes, alliances et projets collectifs
 
+## Accès aux candidatures et aux installations
+
+Depuis **Ma guilde**, l’onglet **Candidatures** regroupe les demandes en attente pour les grades habilités. Les invitations reçues par un joueur sans guilde restent accessibles depuis sa vue de guilde.
+
+Depuis le Hall, choisir **Consulter** sur l’installation pour ouvrir son service. L’entrepôt présente les stocks. Le dépôt prépare les convois. À l’Atelier, le don et la livraison précèdent la fabrication. Les droits du grade et l’état de construction déterminent les opérations disponibles.
+
 ## État de livraison
 
 La [PR #36](https://github.com/c41m07/genesis-reborn/pull/36) est fusionnée dans `dev` le 11 novembre 2026 au commit `50e7f33b96fa2e03cfa5e5114e9b6b99f04efbb7`. Elle livre les grades personnalisés, les relations entre joueurs, les trois traités entre guildes et les projets collectifs.

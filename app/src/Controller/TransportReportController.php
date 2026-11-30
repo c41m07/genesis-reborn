@@ -1,6 +1,8 @@
 <?php
 namespace App\Controller;
 
+use App\Service\Report\ReportShare;
+
 use App\Entity\TransportReport;
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
@@ -12,8 +14,8 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 final class TransportReportController extends AbstractController
 {
-    #[Route('/rapports/transport/{id}', name: 'app_transport_report', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function show(int $id, UniverseContext $context, GameRepository $repo, GameCatalog $catalog): Response
+    #[Route('/rapports/transport/{id}', name: 'app_transport_report', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    public function show(int $id, ReportShare $shares, UniverseContext $context, GameRepository $repo, GameCatalog $catalog): Response
     {
         $member = $context->membership();
         $report = $repo->find(TransportReport::class, $id);
@@ -21,7 +23,7 @@ final class TransportReportController extends AbstractController
             || $repo->isReportRemoved($member, 'economy', $id)) {
             throw $this->createNotFoundException();
         }
-        return $this->render('transport/report.html.twig', ['report' => $report, 'resources' => $catalog->rules()['resources']], new Response(headers: ['Cache-Control' => 'private, no-store']));
+        return $shares->respond($member, 'transport/report.html.twig', ['report' => $report, 'resources' => $catalog->rules()['resources']]);
     }
 
     #[IsGranted('ROLE_ADMIN')]

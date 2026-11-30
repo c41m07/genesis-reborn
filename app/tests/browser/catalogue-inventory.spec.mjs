@@ -111,7 +111,7 @@ test('Inventaire : accélérer une file sans proposer la flotte en cours', async
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await page.screenshot({ path: testInfo.outputPath('boost-use-390.png'), fullPage: true });
-  await page.getByLabel('Opération à accélérer').selectOption('queue-' + queueId);
+  await page.getByRole('combobox', {name:'Opération à accélérer'}).selectOption('queue-' + queueId);
   const queueForm = page.locator(`form[action$="/queue/${queueId}"]`);
   await expect(queueForm.getByRole('button')).toBeVisible();
   await queueForm.locator('input[name="_token"]').evaluate(input => { input.value = 'invalid'; });
@@ -122,7 +122,7 @@ test('Inventaire : accélérer une file sans proposer la flotte en cours', async
   await expect(page.getByRole('heading', { name: 'Accès refusé' })).toBeVisible();
   expect(queryIsolatedSql(project, `SELECT status FROM player_boost WHERE source_key='use-queue'`)).toBe('available');
   await page.goto('/boosts');
-  await page.getByLabel('Opération à accélérer').selectOption('queue-' + queueId);
+  await page.getByRole('combobox', {name:'Opération à accélérer'}).selectOption('queue-' + queueId);
   await queueForm.getByRole('button').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('25,00 %');
@@ -156,7 +156,7 @@ test('Inventaire : pages directes, navigation, attente paginée et anciens fragm
   const email=await enter(page), project=process.env.BROWSER_ROUTER;
   const member=Number(queryIsolatedSql(project,`SELECT current_player_universe_id FROM player WHERE email='${email}'`));
   runIsolatedSql(project, `INSERT INTO player_boost (player_universe_id,source_type,source_key,status,earned_at) VALUES ${Array.from({length:28},(_,i)=>`(${member},'event','pending-${member}-${i}','pending',DATE_ADD(UTC_TIMESTAMP(),INTERVAL ${i} SECOND))`).join(',')}`);
-  const routes=[['/boosts','Boosts'],['/inventaire/boites','Boîtes'],['/inventaire/recompenses','Récompenses en attente']];
+  const routes=[['/boosts','Boosts de durée'],['/inventaire/boites','Boîtes'],['/inventaire/recompenses','Récompenses en attente']];
   for (const theme of ['dark','light']) {
     runIsolatedSql(project,`UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE email='${email}'`);
     for (const width of [1440,390,320]) {
@@ -185,7 +185,7 @@ test('Inventaire : pages directes, navigation, attente paginée et anciens fragm
     const plain=await context.newPage();await plain.goto('/inventaire/recompenses?page=2');
     await expect(plain.locator('[data-pending-item]')).toHaveCount(3);
     const nav=plain.getByRole('navigation',{name:'Navigation de l’inventaire'});
-    await nav.getByRole('link',{name:/^Boosts/}).click();await expect(plain.locator('h1')).toHaveText('Boosts');
+    await nav.getByRole('link',{name:/^Boosts/}).click();await expect(plain.locator('h1')).toHaveText('Boosts de durée');
     await nav.getByRole('link',{name:/^Boîtes/}).click();await expect(plain.locator('h1')).toHaveText('Boîtes');
     await nav.getByRole('link',{name:/Récompenses en attente/}).click();await expect(plain.locator('[data-pending-item]')).toHaveCount(25);
   } finally {await context.close();}

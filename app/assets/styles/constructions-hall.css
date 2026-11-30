@@ -1,0 +1,105 @@
+#main .hall-construction-catalog {display:grid;gap:14px;margin-block:24px}
+.hall-construction-catalog,.hall-building {scroll-margin-top:calc(var(--topbar-height,68px) + var(--resource-stack-height,86px) + 12px)}
+#main .hall-building-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;align-items:stretch}
+#main .hall-building {display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);background:var(--pont-surface,#111f30);border-radius:8px;overflow:hidden}
+.hall-building-art {position:relative;background:#102035;border-bottom:3px solid #65cadb}.hall-building-art img {width:100%;aspect-ratio:2.4;display:block;object-fit:cover}
+.hall-building-art span {position:absolute;top:10px;left:10px;background:#102335;color:#d9f8ff;border:1px solid #35556a;border-radius:4px;padding:4px 8px}
+#main .hall-building-body {display:flex;flex:1;flex-direction:column;gap:10px;padding:14px}
+#main .hall-building-body :is(p,h3,dl,dd) {margin:0}
+.hall-building-body>header,.hall-building-quote {display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hall-building-body>header span {color:var(--accent);border:1px solid var(--line);border-radius:4px;padding:2px 6px}
+.hall-building-quote {border-top:1px solid var(--line);padding-top:10px}
+.hall-building dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.hall-building dl>div {display:grid}
+#main .hall-building form {margin-top:auto;display:grid;gap:10px}.hall-building form label {display:flex;align-items:center;gap:6px}
+#main .hall-building-status {margin-top:auto;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+#main .hall-building form label {display:flex;align-items:flex-start;justify-content:flex-start;gap:8px;line-height:1.4}
+#main .hall-building form input[type=checkbox] {flex:0 0 18px;width:18px;height:18px;min-width:18px;min-height:18px;margin:0;padding:0}
+#main #guild-recruitment .guild-application-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+#main .guild-application-row > a {min-width:0;overflow-wrap:anywhere}
+#main .guild-application-row .guild-result-actions {display:flex;flex-flow:row nowrap;gap:5px;align-items:center;margin:0}
+#main .guild-application-row form {display:block;margin:0}
+#main .guild-application-row button {width:auto;min-height:40px;white-space:nowrap;padding-inline:clamp(6px,1vw,14px)}
+#main .hall-overview-flow {display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:16px}
+#main .social-board--guild-hall {container: guild-hall / inline-size}
+#main .hall-overview-flow > * {min-width:0}
+@container guild-hall (min-width: 850px) {
+    #main .hall-overview-flow {
+        grid-template-columns: minmax(0, 968px) minmax(360px, 1fr);
+    }
+    #main .hall-overview-flow > :is(.guild-hall-directory, .hall-construction-catalog):not([data-hall-span="one"]),
+    #main .hall-overview-flow > [data-hall-span="full"] {
+        grid-column: 1 / -1;
+    }
+    #main .hall-overview-flow > .guild-hall-station {align-self:stretch}
+    #main .hall-overview-flow > [data-hall-span="full"] {width:100%}
+}
+#main .hall-overview-flow > .guild-hall-warehouse {width:min(968px,100%);min-width:0;box-sizing:border-box}
+@media(min-width:1250px){#main .hall-overview-flow > .guild-hall-station {min-height:260px}
+#main .hall-overview-flow>.guild-hall-warehouse {min-height:422px;display:flex;flex-direction:column;align-items:stretch}
+#main .hall-overview-flow>.guild-hall-warehouse .guild-hall-stocks {flex:1;grid-template-columns:repeat(2,minmax(0,1fr));align-content:stretch}
+#main .hall-overview-flow>.guild-hall-warehouse .guild-hall-stocks>div {display:grid;align-content:center}}
+#main .hall-service-page {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+#main .hall-service-page>.primary {justify-self:start}
+#main .hall-service-page .hall-building-grid {grid-template-columns:minmax(0,min(100%,520px))}
+#main .guild-application-row > a {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+#hall-directory-overview {
+    container: hall-directory / inline-size;
+    justify-self: stretch;
+    align-self: start;
+    width: 100%;
+    box-sizing: border-box;
+}
+#hall-directory-overview ul {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(min(100%, 176px), 1fr);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: inline proximity;
+    padding-bottom: 6px;
+    gap: 10px;
+}
+#hall-directory-overview li {
+    margin: 0;
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--pont-surface, var(--panel));
+}
+#hall-directory-overview li h3 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+    line-height: 1.3;
+}
+#hall-directory-overview li p {
+    margin: 0;
+    color: var(--muted);
+}
+#hall-directory-overview .guild-hall-directory-action {
+    margin-top: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding-top: 4px;
+    border-top: 1px solid var(--line);
+}
+#hall-directory-overview .guild-design-inline {
+    display: inline-flex;
+    align-items: center;
+    margin-inline-start: auto;
+    min-height: 40px;
+}
+#hall-directory-overview .guild-design-symbol {
+    width: 26px;
+    height: 26px;
+}
+@container hall-directory (max-width: 479px) {
+    #hall-directory-overview ul {grid-auto-columns: 86%}
+}

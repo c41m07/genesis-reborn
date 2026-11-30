@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta property="og:title" content="Rapport partagé · Genesis Reborn">
+<meta property="og:description" content="Consultez le rapport de mission partagé par un commandant de Genesis Reborn.">
+<meta property="og:image" content="{{ absolute_url(asset('art/genesis-reborn-emblem.webp')) }}">
+<title>Rapport partagé · Genesis Reborn</title>{{ encore_entry_link_tags('report-interface') }}{{ encore_entry_script_tags('report-interface',attributes={defer:true}) }}</head>
+<body class="rr-public"><header class="rr-public-brand">Genesis Reborn <span>Rapport partagé</span></header>
+{# Le fragment est exclusivement rendu par Twig sur le serveur depuis une fiche autorisée. #}
+<main id="main">{{ report_content|raw }}</main></body></html>

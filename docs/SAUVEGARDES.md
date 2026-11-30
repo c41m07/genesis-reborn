@@ -1,5 +1,9 @@
 # Sauvegardes et restauration isolée
 
+## Instantanés publics des rapports
+
+Le volume Compose de production `shared_reports` conserve les fiches explicitement partagées dans `/app/var/rapports-partages/prod`. Pour maintenir les liens lors d’une restauration, sauvegarder ce volume séparément du dump SQL et préserver les noms de fichier ainsi que les droits de l’utilisateur web. La clé secrète de l’application permet de retrouver le même lien depuis la fiche privée. Les instantanés de test résident dans un répertoire distinct.
+
 ## Périmètre et état vérifié
 
 Les scripts sauvegardent la base MariaDB de l’application : comptes, mots de passe hachés, appartenances aux univers, ressources, niveaux, flottes, files et données sociales. Ils ne sauvegardent ni les fichiers de configuration privée, ni les images applicatives, ni les volumes RabbitMQ/Mercure. Conserver séparément la version du code ou le digest d’image et les secrets nécessaires, hors du dépôt.

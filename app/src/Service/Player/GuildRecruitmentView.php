@@ -43,6 +43,13 @@ final class GuildRecruitmentView
         ];
     }
 
+    public function canReview(PlayerUniverse $viewer, ?GuildMember $member = null): bool
+    {
+        $member ??= $this->member($viewer);
+        return $member !== null && $member->guild->archivedAt === null
+            && $this->enabled($viewer) && $this->access->allows($member, DiplomacyAccessPolicy::RECRUIT);
+    }
+
     public function unread(PlayerUniverse $viewer, ?GuildMember $member): int
     {
         // Aucun comptage ni trace d’une candidature pour les membres sans autorisation.

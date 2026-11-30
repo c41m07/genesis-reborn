@@ -19,7 +19,7 @@ test('Parcours : comparaison, économie, rubriques et aperçus réels', async ({
   await expect(page).toHaveURL(/planetes\/\d+$/);
   const home=page.url(), accessResults=[];
   await page.locator('.overview-score-detail summary').press('Enter');
-  await expect(page.locator('.empire-banner .empire-points')).toBeVisible();
+  await expect(page.locator('.overview-score-detail .empire-points')).toBeVisible();
   await page.goto(home+'?section=buildings');
   await expect(page.locator('.catalog-operations-rail')).toBeVisible();
   await expect(page.locator('.catalog-operations-rail')).toHaveCSS('position','sticky');
@@ -27,8 +27,8 @@ test('Parcours : comparaison, économie, rubriques et aperçus réels', async ({
   await expect(page.locator('.catalog-operations-rail')).toHaveCSS('display','grid');
   await expect(page.locator('.catalog-operations-rail')).toHaveCSS('position','sticky');
   const mobileQueues = page.locator('.catalog-queue-ribbon');
-  await expect(mobileQueues).toBeHidden();
-  await page.getByRole('button', { name: /afficher ou masquer les détails et les files de la colonie/ }).press('Enter');
+  await expect(mobileQueues).toBeVisible();
+  await page.getByRole('button', { name: /afficher ou masquer les détails/ }).press('Enter');
   await expect(mobileQueues).toBeVisible();
   await expect(page.locator('.catalog-operations-rail [data-catalog-disclosure]')).toHaveCount(5);
   await page.setViewportSize({width:1440,height:900});
@@ -63,7 +63,7 @@ test('Parcours : comparaison, économie, rubriques et aperçus réels', async ({
   setMetalStock(5000);
   await page.goto(home);
   await expect(page.locator('.economy-balance,.dashboard-colonies')).toHaveCount(0);
-  await expect(page.locator('.dashboard-metrics a[href="/planetes"]')).toBeVisible();
+  await expect(page.locator('.pont-indicateurs a[href="/planetes"]')).toBeVisible();
   const metalEconomy=page.getByRole('region',{name:'Bilan économique : Métal',exact:true});
   await page.getByRole('button',{name:'Détails économiques : Métal',exact:true}).focus();
   await expect(metalEconomy,pageErrors.join(' ; ')).toBeVisible();
@@ -99,8 +99,8 @@ test('Parcours : comparaison, économie, rubriques et aperçus réels', async ({
   await expect(queue.locator('.queue-extra')).toHaveText('+1');
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto(home+'?section=buildings');
-  await expect(mobileQueues).toBeHidden();
-  const resourcesToggle = page.getByRole('button', { name: /afficher ou masquer les détails et les files de la colonie/ });
+  await expect(mobileQueues).toBeVisible();
+  const resourcesToggle = page.getByRole('button', { name: /afficher ou masquer les détails/ });
   await resourcesToggle.press('Enter');
   await expect(resourcesToggle).toHaveAttribute('aria-expanded', 'true');
   const summary = queue.locator(':scope > summary');

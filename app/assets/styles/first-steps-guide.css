@@ -30,10 +30,12 @@
 }
 .first-steps-popup > summary::-webkit-details-marker { display: none; }
 .first-steps-popup-enhanced {
+    --guide-right: max(env(safe-area-inset-right), clamp(8px, 2.25vw, 44px));
+    --guide-bottom: max(calc(76px + env(safe-area-inset-bottom)), calc(15dvh - 22px));
     position: fixed;
-    bottom: 16px;
-    right: 0;
-    width: min(488px, calc(100vw - 10px));
+    bottom: var(--guide-bottom);
+    right: var(--guide-right);
+    width: min(488px, calc(100vw - var(--guide-right) - 8px));
     min-height: 44px;
     z-index: 24;
     margin: 0;
@@ -131,7 +133,7 @@
     .first-steps .first-steps-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media(max-width: 740px) {
-    .first-steps-popup-enhanced { bottom: calc(78px + env(safe-area-inset-bottom)); width: min(468px, calc(100vw - 8px)); }
+    .first-steps-popup-enhanced { width: min(468px, calc(100vw - var(--guide-right) - 8px)); }
     .first-steps-popup-panel { max-height: 62dvh; padding: 12px; }
     .first-steps-gesture-frame:not(.first-steps-gesture-frame--expanded) { width: min(72%, var(--guide-mobile-fit-width), calc(var(--guide-native-width) * .8)); }
     .first-steps-popup-actions a { font-size: .87rem; }
@@ -152,7 +154,7 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 
 /* Pendant la préparation, garder le guide ouvert à la suite du formulaire
    pour laisser le récapitulatif et les champs accessibles au défilement. */
-.app-frame:has(> .shell #prepare-mission .fleet-wizard-ready) > .first-steps-popup-enhanced {
+.app-frame:has(> .shell #prepare-mission .fleet-wizard-ready) > .first-steps-popup-enhanced[open] {
     position: relative;
     inset: auto;
     margin: 0 0 8px auto;
@@ -161,7 +163,7 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 
 /* Sur Boosts uniquement, sortir le guide de l’aperçu quand une opération
    peut être accélérée. Ne pas fermer l’aide ni modifier les autres onglets. */
-.app-frame:has(> .shell .inventory-boost-use form button) > .first-steps-popup-enhanced {
+.app-frame:has(> .shell .inventory-boost-use form button) > .first-steps-popup-enhanced[open] {
     position: relative;
     inset: auto;
     margin: 0 0 8px auto;
@@ -170,7 +172,7 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 
 /* Ne pas masquer le nom à ressaisir ni une des deux décisions d’abandon.
    L’aide reste ouverte dans le flux et les pages sans formulaire gardent leur disposition. */
-.app-frame:has(> .shell .colony-abandon-confirmation .abandon-confirmation) > .first-steps-popup-enhanced {
+.app-frame:has(> .shell .colony-abandon-confirmation .abandon-confirmation) > .first-steps-popup-enhanced[open] {
     position: relative;
     inset: auto;
     margin: 0 0 8px auto;
@@ -200,7 +202,7 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 /* Le panneau de l’objectif n’est pas modal sur grand écran. L’aide reste
    dépliée sous la page de détail, sans recouvrir l’action ni les prérequis. */
 @media (min-width: 901px) {
-    .app-frame:has(> .shell #technology-detail:not([hidden])) > .first-steps-popup-enhanced {
+    .app-frame:has(> .shell #technology-detail:not([hidden])) > .first-steps-popup-enhanced[open] {
         position: relative;
         inset: auto;
         margin: 0 0 8px auto;
@@ -209,7 +211,7 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 }
 
 /* Garder l’aide sous le tableau de suivi et ses accès rapides. */
-.app-frame:has(> .shell .player-planets-board .colony-comparison) > .first-steps-popup-enhanced {
+.app-frame:has(> .shell .player-planets-board .colony-comparison) > .first-steps-popup-enhanced[open] {
     position: relative;
     inset: auto;
     margin: 0 0 8px auto;
@@ -220,7 +222,7 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
    générale et la file Recherche ouverte ; un suivi vide garde l’aide à portée. */
 @media (max-width: 740px) {
     .app-frame:has(> .shell .overview-page .core-empire-watch a[href]) > .first-steps-popup-enhanced,
-    .app-frame:has(> .shell #panel-technologies):has(> .shell .catalog-queue-ribbon [data-queue-type="research"][data-queue-occupied="false"][open]) > .first-steps-popup-enhanced {
+    .app-frame:has(> .shell #panel-technologies):has(> .catalog-operations-rail .catalog-queue-ribbon [data-queue-type="research"][data-queue-occupied="false"][open]) > .first-steps-popup-enhanced[open] {
         position: relative;
         inset: auto;
         margin: 0 0 8px auto;
@@ -229,7 +231,7 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 }
 
 /* Carte, composeur et choix de cadeau gardent leur espace : l’aide reste au-dessus dans le flux. */
-:is(.shell--galaxy-v2, .shell--messaging, .shell--advent, .shell--fleet-decision) > .first-steps-popup-enhanced {
+:is(.shell--galaxy-v2, .shell--messaging, .shell--advent, .shell--fleet-decision) > .first-steps-popup-enhanced[open] {
     position: relative;
     inset: auto;
     margin: 0 0 8px auto;
@@ -247,7 +249,7 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 
 /* Le tableau horizontal des guildes doit rester lisible sous l’aide ouverte sur téléphone. */
 @media (max-width: 740px) {
-    body[data-ui-page="classements"] .shell > .first-steps-popup-enhanced {
+    body[data-ui-page="classements"] .shell > .first-steps-popup-enhanced[open] {
         position: relative;
         inset: auto;
         margin: 0 0 8px auto;

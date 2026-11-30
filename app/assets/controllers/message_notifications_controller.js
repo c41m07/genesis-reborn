@@ -1,7 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 
 export default class extends Controller {
-    static targets = ['achievementCount', 'achievementDescription', 'badge', 'messageDescription', 'conversations', 'guildRecruitment', 'guildRecruitmentDescription', 'inventoryGift', 'inventoryGiftDescription', 'inventoryGiftIndicator', 'inventoryTab', 'orbitCount', 'orbitDescription', 'fleetLink'];
+    static targets = ['achievementCount', 'achievementDescription', 'badge', 'messageDescription', 'conversations', 'guildRecruitment', 'guildRecruitmentDescription', 'inventoryGift', 'inventoryGiftDescription', 'inventoryGiftIndicator', 'inventoryTab', 'orbitCount', 'orbitDescription'];
     static values = { url: String };
 
     connect() {
@@ -65,11 +65,6 @@ export default class extends Controller {
                 }
                 const orbits = data.orbitDecisions;
                 if (orbits && this.renderCount(this.orbitCountTargets, orbits.count)) {
-                    for (const link of this.fleetLinkTargets) {
-                        const url = new URL(orbits.count ? link.dataset.orbitsUrl : link.dataset.missionsUrl, window.location.origin);
-                        if (orbits.count) url.searchParams.set('colony', orbits.colony);
-                        link.href = url.pathname + url.search + url.hash;
-                    }
                     for (const description of this.orbitDescriptionTargets) {
                         description.textContent = orbits.count ? orbits.count + (orbits.count === 1 ? ' demande d’orbite à traiter' : ' demandes d’orbite à traiter') : '';
                     }

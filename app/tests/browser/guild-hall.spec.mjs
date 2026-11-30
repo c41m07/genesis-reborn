@@ -198,11 +198,14 @@ test('Pilote Hall : don natif, confirmation du commandant et présentation depui
         await expect(directory).toBeVisible();
         const atelier = directory.getByRole('link', { name: 'Consulter : Atelier d’assemblage' });
         await atelier.press('Enter');
-        await expect(screen).toHaveURL(/#hall-structure-atelier$/);
-        await expect(screen.locator('#hall-structure-atelier')).toBeVisible();
+        await expect(screen).toHaveURL(/\/guildes\/hall\/installations\/atelier$/);
+        await expect(screen.getByRole('heading', { name: 'Atelier d’assemblage', level: 1 })).toBeVisible();
+        await screen.getByRole('link', { name: '← Installations du Hall' }).press('Enter');
         const deposit = screen.getByRole('link', { name: 'Préparer un dépôt' });
         await deposit.press('Enter');
-        await expect(screen).toHaveURL(/#hall-convoy-title$/);
+        await expect(screen).toHaveURL(/\/guildes\/hall\/installations\/depot$/);
+        await expect(screen.getByRole('heading', { name: 'Dépôt de ressources', level: 1 })).toBeVisible();
+        await screen.getByRole('link', { name: '← Installations du Hall' }).press('Enter');
         await expect(screen.getByRole('region', { name: 'Placer le Hall' })).toHaveCount(0);
         await expect(screen.getByRole('button', { name: 'Installer le Hall' })).toHaveCount(0);
         await expect(screen.getByRole('button', { name: 'Donner ces ressources' })).toHaveCount(0);

@@ -1,5 +1,9 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## 30 novembre 2026 — Lecture publique sur partage explicite
+
+Kévin autorise le partage par lien de chaque type de rapport. La publication volontaire fige le contenu accessible au participant au moment du premier partage. Les archives, listes et formulaires du jeu conservent leurs contrôles de participation et d’univers. Les détails de chaque round commencent repliés.
+
 ## Hauts faits et AlphaTesteur — 29 novembre 2026
 
 Le propriétaire valide huit catégories de quatre paliers, un titre spécial réservé au nom exact AlphaTest et une coupe avec compteur près du Wiki. La page dédiée présente tous les objectifs et la progression de l’univers actif. Les titres s’équipent au choix du joueur. [Seuils et conditions](REGLES.md#hauts-faits-de-commandant).

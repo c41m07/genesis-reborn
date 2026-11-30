@@ -18,12 +18,12 @@
             <button type="submit" class="{{ primary ? 'primary' : 'secondary' }}">Voir le trajet</button>
         </form>
     {% else %}
-        <p>Colonie : <strong>{{ choice.target }}</strong>. Durée prévue : {{ choice.seconds }} s.</p>
+        <dl class="pirate-route-facts"><div><dt>Destination</dt><dd>{{ choice.target }}</dd></div><div><dt>Durée du trajet</dt><dd>{{ duration_label(choice.seconds) }}</dd></div></dl>
         {% if survivors %}
-            <p>Hydrogène prélevé sur la réserve embarquée : {{ choice.hydrogen }}. Reliquat perdu à quai : {{ choice.remaining }}.</p>
+            <dl class="pirate-route-facts"><div><dt>Consommé en vol</dt><dd>{{ choice.hydrogen }} H</dd></div><div><dt>Perdu à quai</dt><dd>{{ choice.remaining }} H</dd></div></dl>
             <p>Les vaisseaux et leur réserve restante ne sont rendus qu’après l’arrivée dans un hangar admissible.</p>
         {% else %}
-            <p>Le convoi ne déposera le lot entier qu’à son arrivée, si la colonie vous appartient toujours et dispose de la place nécessaire.</p>
+            <p>La confirmation lance le trajet protégé. La récompense est traitée à l’arrivée.</p>
         {% endif %}
         <form method="post" action="{{ path(confirm, {missionNumber: mission}) }}">
             <input type="hidden" name="_token" value="{{ choice.token }}">

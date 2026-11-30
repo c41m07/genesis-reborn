@@ -135,8 +135,8 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
         expect(title.x).toBeGreaterThanOrEqual(illustration.x);
         expect(title.x + title.width).toBeLessThanOrEqual(illustration.x + illustration.width);
         if (width <= 600) {
-            expect(illustration.y).toBeGreaterThanOrEqual(title.y + title.height);
-            expect(illustration.width / illustration.height).toBeCloseTo(3, 1);
+            expect(title.y).toBeGreaterThanOrEqual(illustration.y);
+            expect(title.y + title.height).toBeLessThanOrEqual(illustration.y + illustration.height + 1);
         }
         expect(illustration.x + illustration.width).toBeLessThanOrEqual(width);
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -157,6 +157,7 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
     try {
         const native = await withoutScripts.newPage();
         await native.goto('/bourse?operation=deposit');
+        await native.locator('.market-history > summary').click();
         await native.getByRole('radio', {name:'30 jours'}).check();
         await expect(native.locator('.market-chart:visible')).toHaveAttribute('data-days', '30');
         await native.getByRole('spinbutton', {name:/Basique/}).fill('1');
@@ -168,14 +169,16 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
     } finally {
         await withoutScripts.close();
     }
-    const table = page.getByRole('table', { name: 'Composez votre convoi' });
+    const table = page.getByRole('group', { name: 'Composez votre convoi', exact: true }).getByRole('table', { name: /Transport/ });
     const recap = page.getByRole('complementary', { name: 'Récapitulatif du convoi' });
     const basic = table.getByRole('spinbutton', { name: /Basique/ });
     for (const theme of ['light', 'dark']) {
         runIsolatedSql(project, `UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE email='${email}'`);
         await page.goto('/bourse?operation=barter');
         await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
-        const history = page.getByRole('region', {name:'Évolution des cours'});
+        const history = page.locator('details.market-history');
+        await expect(history).not.toHaveAttribute('open', '');
+        await history.locator('summary').first().press('Enter');
         const week = history.getByRole('radio', {name:'7 jours'});
         await expect(week).toBeChecked();
         await expect(page.locator('.market-trend[data-direction="1"] strong')).toHaveText('↗');

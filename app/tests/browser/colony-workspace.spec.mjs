@@ -37,7 +37,7 @@ async function assertGuideBelowAction(page, control) {
 
 async function capture(page, info, key, theme, width, audit = true) {
   await expect(page.locator('.page-contents')).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   for (const panel of await page.locator('.colony-redesign .panel:visible').all()) {
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${key} ${theme} ${width} ${await panel.getAttribute('class')}`).toBe(true);
   }
@@ -75,26 +75,19 @@ test('L7A A : colonies, renommage, stocks et bilan complets sur quatre formats',
       const card = page.locator('#planet-' + user.planet);
       await expect(card.getByRole('link', { name: 'Bâtiments', exact: true })).toHaveAttribute('href', `/planetes/${user.planet}?section=buildings`);
       await expect(card.getByRole('link', { name: 'Chantier', exact: true })).toHaveAttribute('href', `/planetes/${user.planet}?section=ships`);
-      await expect(card.getByRole('link', { name: 'Flotte', exact: true })).toHaveAttribute('href', `/flottes?origin=${user.planet}`);
+      await expect(card.getByRole('link', { name: 'Flotte', exact: true })).toHaveAttribute('href', `/flottes/preparer?origin=${user.planet}`);
       await expect(page.locator('#planet-' + other.id)).toContainText('Ancienneté approximative');
-      const [hero, art, body, actions] = await Promise.all([
-        card.locator('.planet-board-hero').boundingBox(),
-        card.locator('.planet-index-art').boundingBox(),
-        card.locator('.planet-index-body').boundingBox(),
-        card.locator('.planet-index-actions').boundingBox(),
-      ]);
-      expect(art).toEqual(hero);
-      expect(body.y).toBeGreaterThan(hero.y + hero.height);
-      expect(actions.y).toBeGreaterThanOrEqual(body.y + body.height);
+      await expect(page.locator('.registre-hero h1')).toHaveText('Planètes');
+      await expect(card.locator('.registre-vignette')).toBeVisible();
+      const [identity, sector, actions] = await Promise.all(['.registre-identite', '.registre-secteur', '.registre-actions'].map(selector => card.locator(selector).boundingBox()));
+      expect(sector.x).toBeGreaterThanOrEqual(identity.x + identity.width - 1);
+      if (width > 800) expect(actions.x).toBeGreaterThanOrEqual(sector.x + sector.width - 1);
+      else expect(actions.y).toBeGreaterThanOrEqual(identity.y + identity.height - 1);
       const [first, second] = await Promise.all((await page.locator('.planet-index-card').all()).map(row => row.boundingBox()));
-      if (width === 1440) {
-        expect(second.x).toBeGreaterThan(first.x + first.width);
-        expect(Math.abs(second.y - first.y)).toBeLessThan(2);
-      } else {
-        expect(second.y).toBeGreaterThan(first.y + first.height);
-        expect(Math.abs(second.x - first.x)).toBeLessThan(2);
-      }
+      expect(second.y).toBeGreaterThan(first.y + first.height);
+      expect(Math.abs(second.x - first.x)).toBeLessThan(2);
       await capture(page, info, 'planetes', theme, width);
+      await card.locator('.registre-options > summary').click();
       await card.locator('.planet-rename summary').click();
       await expect(card.getByLabel('Nouveau nom')).toHaveValue('Horizon');
       await expect(card.getByLabel('Nouveau nom')).toHaveAttribute('maxlength', '80');
@@ -104,24 +97,9 @@ test('L7A A : colonies, renommage, stocks et bilan complets sur quatre formats',
       await expect(card.locator('.planet-production dl')).not.toBeEmpty();
       await page.goto('/planetes?view=table&resource=metal');
       await expect(page.locator('.colony-comparison tbody tr')).toHaveCount(2);
-      const shortcuts = page.locator('.colony-comparison-cards');
-      const horizon = shortcuts.getByRole('article', { name: 'Horizon' });
-      const orion = shortcuts.getByRole('article', { name: 'Orion' });
-      await expect(horizon).toContainText('Colonie active');
-      await expect(horizon).toContainText('Mine à ciel ouvert');
-      await expect(horizon).toContainText('Niveau 5');
-      await expect(horizon.locator('.planet-index-art img')).toHaveAttribute('src', /colony-overview\.webp/);
-      await expect(orion).toContainText('Aucune opération en cours');
-      await expect(orion.locator('.planet-index-art img')).toHaveAttribute('src', /planet-desert\.webp/);
-      await expect(orion.getByRole('link', { name: /Ouvrir cette colonie/ })).toHaveAttribute('href', '/planetes/' + other.id);
-      if (width >= 1440) {
-        const controls = horizon.locator('.colony-comparison-card-actions');
-        const open = controls.getByRole('link', { name: /Ouvrir cette colonie/ });
-        const manage = controls.getByRole('link', { name: /Renommer ou consulter ses bonus/ });
-        await open.focus();
-        await page.keyboard.press('Tab');
-        await expect(manage).toBeFocused();
-        await assertGuideBelowAction(page, manage);
+      await expect(page.locator('.colony-comparison-cards')).toHaveCount(0);
+      await expect(page.locator('.colony-comparison').getByRole('link', {name:'Orion',exact:true})).toHaveAttribute('href', '/planetes/' + other.id);
+      if (width === 1440) {
         await assertGuideBelowAction(page, page.locator('.colony-comparison tbody td[data-comparison-queue="shipyard"]').last());
       }
       await expect(page.locator('.colony-comparison tbody tr').first().locator('td[data-resource]:visible')).toHaveCount(5);
@@ -163,7 +141,7 @@ test('L7A A : colonies, renommage, stocks et bilan complets sur quatre formats',
   await page.goto(abandon);
   await capture(page, info, 'abandon-nom-long', 'light', 390);
   await page.goto('/planetes/' + user.planet);
-  await expect(page.locator('.dashboard-metrics')).toContainText('2/2');
+  await expect(page.locator('.pont-indicateurs')).toContainText('2/2');
   const deadline = page.locator('.core-empire-watch').getByRole('link', { name: /Mine à ciel ouvert/ });
   await deadline.focus();
   await expect(deadline).toBeFocused();
@@ -199,6 +177,7 @@ test('L7A A : clavier, toucher, historique et formulaires sans JavaScript', asyn
   await page.keyboard.press('Escape');
   await expect(details).toBeHidden();
   await expect(trigger).toBeFocused();
+  await card.locator('.registre-options > summary').press('Enter');
   const rename = card.locator('.planet-rename summary');
   await rename.focus();
   await page.keyboard.press('Enter');
@@ -233,6 +212,7 @@ test('L7A A : clavier, toucher, historique et formulaires sans JavaScript', asyn
     await touch.locator('.empire-name').tap();
     await expect(touch.getByRole('region', { name: /Vaisseaux et ressources de/ })).toBeVisible();
     await touch.keyboard.press('Escape');
+    await touch.locator('.registre-options > summary').tap();
     await touch.locator('.planet-production summary').tap();
     await expect(touch.locator('.planet-production dl')).toBeVisible();
   } finally {
@@ -248,10 +228,12 @@ test('L7A A : clavier, toucher, historique et formulaires sans JavaScript', asyn
     await expect(cards).toHaveAttribute('href', '/planetes');
     await cards.tap();
     await expect(cards).toHaveAttribute('aria-current', 'page');
+    await plain.locator('.registre-options > summary').tap();
     await plain.locator('.planet-rename summary').tap();
     await plain.getByLabel('Nouveau nom').fill('Horizon sans script');
     await plain.getByRole('button', { name: /Enregistrer le nom de/ }).tap();
-    await expect(plain.locator('.planet-index-title h2')).toHaveText('Horizon sans script');
+    await expect(plain.locator('.registre-identite h2')).toHaveText('Horizon sans script');
+    await plain.locator('.registre-options > summary').tap();
     await plain.getByRole('link', { name: /Préparer l’abandon de/ }).tap();
     await expect(plain.getByRole('alert')).toContainText('au moins une planète');
     await expect(plain.locator('.abandon-confirmation')).toHaveCount(0);
@@ -292,7 +274,7 @@ test('Stocks des colonies : remplissage, solde net et décompte au rythme actuel
       return lines.length === 1 && lines[0].left >= cell.left && lines[0].right <= cell.right;
     }));
     expect(fits).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   const initial = await timer.textContent();
   await expect(timer).not.toHaveText(initial);

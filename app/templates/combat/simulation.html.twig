@@ -13,9 +13,14 @@
 {% set camps = {attacker: 'Attaquant', defender: 'Défenseur'} %}
 <div class="strategic-page simulation-workspace player-simulation-board player-simulation-board--scenario"
      data-controller="simulation-wizard" data-simulation-wizard-step-value="{{ step }}">
-    <div class="page-heading"><div><p class="simulation-board-eyebrow">Opérations · outil stratégique</p><h1>Simulateur de combat</h1>
-        <p>Comparez deux camps avant de simuler. Aucun vaisseau envoyé, aucune ressource dépensée.</p></div>
-    </div>
+    <header class="page-heading registre-hero" aria-labelledby="combat-simulator-title">
+        <img class="registre-panorama" src="{{ asset('images/catalog/technologies/tactical_intelligence__intermediate.webp') }}" width="1448" height="1086" alt="" fetchpriority="high">
+        <div class="registre-titres">
+            <p>Opérations</p>
+            <h1 id="combat-simulator-title">Simulateur de combat</h1>
+            <p>Comparez deux camps avant de simuler. Aucun vaisseau envoyé, aucune ressource dépensée.</p>
+        </div>
+    </header>
     {% if result %}<p><a href="#simulation-result">Voir les résultats</a></p>{% endif %}
     {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
     <nav class="simulation-wizard-nav" aria-label="Étapes du simulateur">

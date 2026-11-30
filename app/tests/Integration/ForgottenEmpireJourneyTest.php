@@ -113,7 +113,7 @@ final class ForgottenEmpireJourneyTest extends WebTestCase
         $this->clock->sleep(600);static::getContainer()->get(CombatEventService::class)->resolve($event->id,$event->dispatchToken);
         $occupation=$this->em->getRepository(PlanetOccupation::class)->findOneBy(['planet'=>$this->planet]);self::assertNotNull($occupation);self::assertSame($former->id,$this->planet->owner->id);
         $log=$this->em->getRepository(CombatLog::class)->findOneBy(['combatEvent'=>$event]);$this->client->request('GET','/rapports/combat/'.$log->id);self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.mission-report','La planète n’est pas encore acquise');
+        self::assertSelectorTextContains('.rr-sheet','La planète n’est pas encore acquise');
         $entries=array_values(array_filter($log->snapshot['participants'],static fn(array $entry): bool=>($entry['player_universe_id']??null)===$former->id));
         self::assertSame(7,$entries[0]['technology_levels']['weapon_calibration']['basic']);
         // Un autre vaisseau au dépôt ne libère pas la place réservée par l'occupation.

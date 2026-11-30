@@ -166,7 +166,7 @@ test('Les pages Flottes gardent navigation, historique et saisies pendant les ac
         expect((await page.goto(url)).status()).toBe(200);
         await expect(page.locator('h1')).toHaveText(title);
         await expect(page.locator('body')).toHaveAttribute('data-theme',theme);
-        await expect(page.locator('.sidebar a[href="/flottes"]')).toHaveClass(/active/);
+        await expect(page.locator('.sidebar a[href="/flottes/preparer"]')).toHaveClass(/active/);
         await openFleetNavigation(page);
         const current=page.getByRole('navigation',{name:'Navigation des flottes'}).locator('[aria-current="page"]');
         await expect(current).toHaveCount(1);

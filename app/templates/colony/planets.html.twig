@@ -4,8 +4,12 @@
 {% block body %}
 {% set resourceOrder = constant('App\\Service\\Colony\\ResourceService::DISPLAY_ORDER') %}
 <div class="colony-redesign player-planets-board" data-page-sections="disabled">
-    <div class="page-heading">
-        <div><p class="planet-board-eyebrow">Commandement · {{ membership.universe.name }}</p><h1>Planètes</h1><p>Chaque monde, une nouvelle ambition. Gérez vos colonies et leurs opérations.</p></div>
+    <div class="page-heading registre-hero">
+        <img src="{{ asset('art/genesis-reborn-planet.webp') }}" alt="" class="registre-panorama">
+        <div class="registre-titres"><p>Commandement <span>/</span> {{ membership.universe.name }}</p>
+            <h1>Planètes</h1>
+            <p class="registre-situation">{{ planets|length }} {{ planets|length > 1 ? 'colonies' : 'colonie' }}{% if chrome.planet %} <span>·</span> Colonie active <strong>{{ chrome.planet.name }}</strong>{% endif %}</p>
+        </div>
         {% if chrome.planet %}<a class="quiet-button" href="{{ path('app_colony',{id:chrome.planet.id}) }}">{{ ui.icon('overview') }} Vue générale {{ ui.icon('arrow') }}</a>{% endif %}
     </div>
     {% include 'colony/_planets_navigation.html.twig' with {active: table_view ? 'comparison' : 'colonies'} only %}
@@ -72,63 +76,31 @@
             </table>
             </div>
         </div>
-        {% if planets is not empty %}
-        <section class="colony-comparison-quick" aria-labelledby="comparison-colonies-title">
-            <h2 id="comparison-colonies-title">Accès rapide à vos colonies</h2>
-            <div class="colony-comparison-cards d-grid gap-3">
-                {% for world in planets %}
-                {% set current_world = chrome.planet and chrome.planet.id == world.id %}
-                {% set local = comparison_activities.local[world.id]|default({}) %}
-                {% set research_here = comparison_activities.researchOrigin == world.id ? comparison_activities.research : null %}
-                {% set activity = local.building|default(local.shipyard|default(research_here)) %}
-                <article class="panel colony-comparison-card d-grid{{ current_world ? ' is-current' : '' }}" aria-labelledby="comparison-colony-{{ world.id }}">
-                    <div class="planet-board-hero">
-                        <div class="planet-index-art"><img src="{{ asset(current_world ? 'art/colony-overview.webp' : 'art/planet-desert.webp') }}" alt="" loading="lazy" decoding="async"></div>
-                        <div>
-                            <h3 id="comparison-colony-{{ world.id }}">{{ world.name }}</h3>
-                            <p>{{ world.coordinates() }}{% if current_world %} · Colonie active{% endif %}</p>
-                        </div>
-                    </div>
-                    <div class="colony-comparison-card-activity">
-                        {% if activity %}
-                            {% include 'colony/_comparison_activity.html.twig' with {activity: activity, timezone: preferences.timezone} only %}
-                        {% else %}
-                            <p>Aucune opération en cours</p>
-                        {% endif %}
-                    </div>
-                    <div class="colony-comparison-card-actions d-flex flex-wrap">
-                        <a class="{{ current_world ? 'secondary' : 'primary' }}" href="{{ path('app_colony',{id:world.id}) }}">Ouvrir cette colonie<span class="visually-hidden"> : {{ world.name }}</span></a>
-                        <a class="secondary" href="{{ path('app_planets',{_fragment:'planet-' ~ world.id}) }}">Renommer ou consulter ses bonus<span class="visually-hidden"> : {{ world.name }}</span></a>
-                    </div>
-                </article>
-                {% endfor %}
-            </div>
-        </section>
-        {% endif %}
+
     {% else %}
-        <div class="planet-index-grid">
+        <div class="planet-index-grid registre-liste">
             {% for world in planets %}
                 {% set detail_id='planet-details-'~world.id %}
                 {% set detail_label='Vaisseaux et ressources de '~world.name %}
                 <article data-controller="hover-details" data-action="focusout->hover-details#blur keydown->hover-details#escape" id="planet-{{ world.id }}" aria-labelledby="planet-title-{{ world.id }}" class="panel planet-index-card {{ chrome.planet and world.id==chrome.planet.id?'is-current':'' }}">
-                    <div class="planet-board-hero">
-                    <div class="planet-index-art"><picture><source type="image/webp" srcset="{{ asset('art/planet-desert.webp') }}"><img src="{{ asset('art/planet-desert.png') }}" alt="" aria-hidden="true"></picture></div>
-                        <div class="planet-index-title">
-                            <div>
-                                <h2 id="planet-title-{{ world.id }}" aria-label="{{ world.name }}">{% include 'ui/empire_details_trigger.html.twig' with {detail_name:world.name} %}</h2>
-                                <p>{{ world.coordinates() }}</p>
-                            </div>
-                            {% if chrome.planet and world.id==chrome.planet.id %}<span class="badge">Planète sélectionnée</span>{% endif %}
+                    <div class="registre-identite">
+                        <img class="registre-vignette" src="{{ asset('art/planet-desert.webp') }}" alt="" loading="lazy">
+                        <div><h2 id="planet-title-{{ world.id }}">{% include 'ui/empire_details_trigger.html.twig' with {detail_name:world.name} %}</h2>
+                        <p>{{ world.coordinates() }}</p>
+                        {% if chrome.planet and world.id==chrome.planet.id %}<strong class="registre-active">Colonie active</strong>{% endif %}</div>
+                    </div>
+                    <div class="registre-secteur"><small>Secteur</small><strong>{{ world.solarSystem.galaxy.name }} · {{ world.solarSystem.name }}</strong><span>Position orbitale {{ '%02d'|format(world.position) }} / 09</span></div>
+                    <div class="registre-actions">
+                        <a class="primary full" href="{{ path('app_colony',{id:world.id}) }}">{{ chrome.planet and world.id==chrome.planet.id?'Gérer cette planète':'Sélectionner cette planète' }} {{ ui.icon('arrow') }}</a>
+                        <div class="planet-index-shortcuts d-flex flex-wrap">
+                            <a href="{{ path('app_colony',{id:world.id,section:'buildings'}) }}">{{ ui.icon('buildings') }} Bâtiments</a>
+                            <a href="{{ path('app_colony',{id:world.id,section:'ships'}) }}">{{ ui.icon('fleet') }} Chantier</a>
+                            <a href="{{ path('app_fleet_prepare',{origin:world.id}) }}">{{ ui.icon('fleet') }} Flotte</a>
                         </div>
                     </div>
-                    <div class="planet-index-body">
-                        <dl>
-                            <div><dt>Position orbitale</dt><dd>{{ '%02d'|format(world.position) }} / 09</dd></div>
-                            <div><dt>Planète</dt><dd>{{ world.owner and world.owner.id==membership.id?'Colonie de votre empire':(world.npcPlanet?'Monde PNJ':'Planète colonisée') }}</dd></div>
-                            <div><dt>Secteur</dt><dd>{{ world.solarSystem.galaxy.name }} · {{ world.solarSystem.name }}</dd></div>
-                        </dl>
-                        <p class="muted">{% if world.acquiredAt %}Acquise le {{ world.acquiredAt|date('d/m/Y · H:i',preferences.timezone) }}{% else %}Ancienneté approximative{% endif %}</p>
-                        {% include 'ui/empire_details.html.twig' with {detail:planet_details[world.id],detail_label:detail_label,detail_id:detail_id} only %}
+                    {% include 'ui/empire_details.html.twig' with {detail:planet_details[world.id],detail_label:detail_label,detail_id:detail_id} only %}
+                    <details class="registre-options"><summary>Options de {{ world.name }}</summary><div class="registre-secondaire">
+                        <p>{{ world.owner and world.owner.id==membership.id?'Colonie de votre empire':(world.npcPlanet?'Monde PNJ':'Planète colonisée') }} · {% if world.acquiredAt %}Acquise le {{ world.acquiredAt|date('d/m/Y · H:i',preferences.timezone) }}{% else %}Ancienneté approximative{% endif %}</p>
                         <details class="planet-rename">
                             <summary aria-label="Renommer cette planète : {{ world.name }}">Renommer cette planète</summary>
                             <form method="post" action="{{ path('app_planet_rename',{id:world.id}) }}">
@@ -145,16 +117,9 @@
                                 <div><dt>{{ modifier.label }}</dt><dd>{% if modifier.percent > 0 %}Bonus +{{ modifier.percent|number_format(0, ',', ' ') }} %{% elseif modifier.percent < 0 %}Malus {{ modifier.percent|number_format(0, ',', ' ') }} %{% else %}Neutre (0 %){% endif %}</dd></div>
                             {% endfor %}</dl>
                         </details>
-                    </div>
-                    <div class="planet-index-actions">
-                        <a class="primary full" href="{{ path('app_colony',{id:world.id}) }}">{{ chrome.planet and world.id==chrome.planet.id?'Gérer cette planète':'Sélectionner cette planète' }} {{ ui.icon('arrow') }}</a>
-                        <div class="planet-index-shortcuts d-flex flex-wrap">
-                            <a href="{{ path('app_colony',{id:world.id,section:'buildings'}) }}">{{ ui.icon('buildings') }} Bâtiments</a>
-                            <a href="{{ path('app_colony',{id:world.id,section:'ships'}) }}">{{ ui.icon('fleet') }} Chantier</a>
-                            <a href="{{ path('app_fleets',{origin:world.id}) }}">{{ ui.icon('fleet') }} Flotte</a>
-                        </div>
+
                         <a class="planet-abandon-link" href="{{ path('app_planet_abandon',{id:world.id}) }}" aria-label="Préparer l’abandon de {{ world.name }}">Préparer l’abandon</a>
-                    </div>
+                    </div></details>
                 </article>
             {% else %}
                 <div class="panel empty-state"><h2>Aucune colonie dans cet univers</h2><p>Explorez la galaxie et envoyez un vaisseau colonie vers un monde libre pour commencer.</p><a class="primary" href="{{ path('app_map_v2') }}">Explorer la galaxie</a></div>

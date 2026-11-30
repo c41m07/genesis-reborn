@@ -20,6 +20,21 @@ final class CombatReportPresenterTest extends TestCase
         self::assertSame('hold',$presenter->present($snapshot,[],7)['viewer_verdict']);
         unset($snapshot['occupation_result']);self::assertNull($presenter->present($snapshot,[],7)['viewer_verdict']);
     }
+    public function testValuesUseTheRecordedPriceAndExcludeRebuiltDefenses(): void
+    {
+        $snapshot = [
+            'participants' => [['fleet_id' => 10, 'player_universe_id' => 7, 'role' => 'attacker',
+                'units' => [['slug' => 'fighter', 'quantity' => 3, 'replacement_cost' => ['metal' => 70]]]]],
+            'defenses' => [['id' => 12, 'slug' => 'laser', 'quantity' => 4, 'replacement_cost' => ['nano' => 80]]],
+            'losses' => ['10:fighter' => 2, 'planet:12:laser' => 3],
+            'defense_rebuilt' => ['laser:basic' => 1],
+        ];
+        $presenter = new CombatReportPresenter();
+        self::assertSame(['own' => ['metal' => 140], 'enemy' => ['nano' => 160]], $presenter->present($snapshot, [], 7)['replacement_values']);
+        unset($snapshot['participants'][0]['units'][0]['replacement_cost']);
+        self::assertNull($presenter->present($snapshot, [], 7)['replacement_values']['own']);
+    }
+
     public function testRoundsKeepTiersReinforcementsAndDestructionsSeparate(): void
     {
         $snapshot = ['participants' => [

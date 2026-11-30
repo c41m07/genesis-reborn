@@ -1,0 +1,114 @@
+body[data-console-interface] {
+    --console-panel: #111e30;
+    --console-border: #30445d;
+    --console-ink: #edf4ff;
+    --console-muted: #afc0d4;
+    --console-link: #8cdeef;
+    --console-fill: #192d41;
+    --console-floor: #0a1321;
+}
+body[data-console-interface][data-theme=light] {
+    --console-panel: #fff;
+    --console-border: #9bafbf;
+    --console-ink: #192a39;
+    --console-muted: #445868;
+    --console-link: #135e75;
+    --console-fill: #eaf2f8;
+    --console-floor: #f1f5f8;
+}
+[data-console-interface] .admin-shell {background:var(--console-floor)}
+[data-console-interface] :is(.admin-main,.admin-content,.admin-shell > *, .observatory-content) {min-width:0}
+[data-console-interface] .admin-content {
+    width:100%; max-width:1512px; margin-inline:auto;
+    padding:clamp(16px,2.6vw,46px); box-sizing:border-box;
+    color:var(--console-ink); font-variant-numeric:tabular-nums;
+}
+[data-console-interface] .admin-content :is(.panel,.admin-module-card,.admin-metric,.admin-home-audit) {
+    border:1px solid var(--console-border); background:var(--console-panel); color:var(--console-ink); border-radius:9px;
+}
+[data-console-interface] .admin-content .page-heading {
+    padding:clamp(18px,2vw,32px); border:1px solid var(--console-border);
+    border-inline-start:3px solid var(--console-link); background:var(--console-panel); border-radius:9px;
+}
+[data-console-interface] .admin-content .page-heading h1 {font-size:clamp(1.6rem,2.6vw,2.75rem);line-height:1.1;letter-spacing:-.035em;margin-block:.15em}
+[data-console-interface] .admin-overview .page-heading,
+[data-console-interface] .page-heading.console-advent-hero {
+    background:linear-gradient(90deg,#0e192a 10%,#102035ed 49%,#1020352b),url('/art/genesis-acces-commandement-864.webp') center 46%/cover;
+    color:#fff; min-height:155px;
+}
+[data-console-interface] .page-heading.console-advent-hero {background-image:linear-gradient(90deg,#101b2e 10%,#112036ed 52%,#10203538),url('/art/genesis-avent-panorama-720.webp')}
+[data-console-interface] :is(.admin-overview .page-heading,.page-heading.console-advent-hero) :is(p,h1,.eyebrow){color:#eff7ff}
+[data-console-interface] .admin-content :is(.table-wrap,.observatory-table){max-width:100%;overflow:auto}
+[data-console-interface] .admin-content :is(input:not([type=checkbox]),select,textarea) {max-width:100%}
+[data-console-interface] .admin-content :focus-visible {outline:3px solid var(--console-link);outline-offset:2px}
+[data-console-interface] [id]{scroll-margin-top:calc(12px)}
+[data-console-interface] .admin-sidebar [aria-current], [data-console-interface] .admin-section-navigation [aria-current] {
+    box-shadow:inset 3px 0 var(--console-link); background:var(--console-fill);color:var(--console-ink);
+}
+[data-console-interface] .admin-content .admin-module-grid {grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:14px}
+[data-console-interface] .admin-module-card {padding:20px;display:flex;flex-direction:column;align-items:stretch;gap:8px}
+[data-console-interface] .admin-module-card :last-child {margin-top:auto}
+[data-console-interface] .admin-home-grid {margin-block:18px;gap:16px}
+[data-console-interface] .admin-content .admin-metrics {gap:10px}
+[data-console-interface] .admin-content .admin-metric {border-block-start:2px solid var(--console-link);padding:16px;align-content:start}
+[data-console-interface] .admin-content .admin-metric strong {font-size:clamp(23px,2vw,36px);line-height:1.2}
+[data-console-interface] .admin-priority-list .requires-attention {border-inline-start:3px solid #d7a347;padding-inline-start:10px}
+[data-console-interface] .admin-overview :is(.console-directory,.console-universes,.admin-home-audit){margin-block:18px}
+.console-directory h2,.console-universes h2,.console-doors h2 {margin:0 0 12px}
+.console-group-links {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:10px}
+.console-group-links a,.console-universes li {display:flex;align-items:center;gap:12px}
+.console-group-links a {min-height:54px;background:var(--console-panel);border:1px solid var(--console-border);padding:12px;border-radius:6px;color:var(--console-ink);text-decoration:none}
+.console-group-links a span:last-child,.console-universes li strong {margin-inline-end:auto}
+.console-group-links a span:last-child {margin-inline:auto 0;color:var(--console-link)}
+.console-universes ul {list-style:none;padding:0;margin:0}
+.console-universes li {padding-block:6px;flex-wrap:wrap;border-top:1px solid var(--console-border)}
+.console-universes a {display:inline-flex;align-items:center;min-height:44px}
+.console-reading {margin:0 0 14px}
+.console-reading summary,.console-threshold-editor summary {cursor:pointer;color:var(--console-link);padding-block:10px}
+.console-watch,.console-advent {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+.console-watch > *, .console-advent > * {min-width:0}
+.console-watch h2 {margin:0 0 12px}
+.console-watch .console-threshold-link {display:none}
+.console-threshold-editor {margin:12px 0}
+.console-audit-diff {margin:8px 0}
+.console-audit-diff div {display:flex;justify-content:space-between;gap:10px}
+.console-audit-diff dd {margin:0;white-space:nowrap}
+.console-advent {grid-template-columns:minmax(196px,1fr) minmax(0,3fr)}
+.console-advent:has(.console-doors[hidden]) {display:block}
+.console-advent .console-doors {position:sticky;top:calc(12px)}
+.console-advent [hidden] {display:none!important}
+.console-days {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-block:12px}
+.console-days button {min-height:44px;padding:2px;color:var(--console-ink);background:var(--console-floor);border:1px solid var(--console-border);border-radius:4px}
+.console-doors button[aria-pressed=true] {background:var(--console-fill);border-color:var(--console-link);box-shadow:inset 0 -3px var(--console-link)}
+.console-advent .event-list {list-style:none;padding:0;margin:0;display:grid;gap:14px}
+.console-advent .advent-admin-brackets {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.console-advent .advent-admin-brackets section {border-top:3px solid var(--console-border);min-width:0;padding:10px;overflow-wrap:anywhere}
+.console-advent .advent-admin-brackets section:nth-child(2) {border-color:var(--console-link)}
+.console-advent .advent-admin-brackets section:nth-child(3) {border-color:#d7a347}
+@media(max-width:1100px){
+    .console-advent {grid-template-columns:1fr}
+    .console-advent .console-doors {position:static}
+    .console-days {grid-template-columns:repeat(8,minmax(0,1fr))}
+    .console-watch {grid-template-columns:1fr}
+    .console-watch .console-threshold-link {display:inline-flex;min-height:44px;align-items:center}
+}
+@media(max-width:760px){
+    [data-console-interface] .admin-content {padding:14px}
+    [data-console-interface] .admin-content .admin-metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    [data-console-interface] .admin-content .admin-metric {padding:12px}
+    .console-days {grid-template-columns:repeat(6,minmax(0,1fr))}
+    .console-advent .advent-admin-brackets {grid-template-columns:1fr}
+}
+[data-console-interface] .observatory-banner .ui-tabs ul {display:flex;flex-wrap:wrap;gap:4px;padding:0;margin:0;list-style:none}
+[data-console-interface] .observatory-banner .ui-tabs a {display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:4px 8px;text-decoration:none;border:1px solid var(--console-border);border-radius:5px}
+[data-console-interface] .observatory-banner .ui-tabs [aria-current] {background:var(--console-fill);border-color:var(--console-link);color:var(--console-ink)}
+[data-console-interface] .observatory-resources article {background:var(--console-panel);border-color:var(--console-border);color:var(--console-ink)}
+.console-advent h2[tabindex] {scroll-margin-top:calc(10px)}
+@media(max-width:600px){
+    [data-console-interface] .observatory-filters {display:grid;grid-template-columns:1fr;gap:8px}
+    [data-console-interface] .page-heading.console-advent-hero {background:var(--console-panel);color:var(--console-ink)}
+    [data-console-interface] .page-heading.console-advent-hero :is(h1,p) {color:var(--console-ink)}
+}
+
+.observatory-resources{display:none}
+@media(max-width:600px){.visite-table-ressources{display:none!important}.observatory-resources{display:grid;gap:.8rem}.observatory-resources dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.55rem;margin:0}.observatory-resources dd{text-align:right;margin:0;font-variant-numeric:tabular-nums}}

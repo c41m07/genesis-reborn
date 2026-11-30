@@ -1,8 +1,9 @@
 {% extends 'base.html.twig' %}
 {% block title %}Technologie · Genesis Reborn{% endblock %}
 {% block body %}
-<div class="player-technology-board">
-<div class="page-heading"><div><p class="technology-board-eyebrow">Développement · prérequis et objectif</p><h1>Guide technologique</h1><p>Déblocages de votre empire · infrastructure évaluée depuis {{ planet.name }}.</p></div>{% include 'ui/development_navigation.html.twig' %}</div>
+<div class="player-technology-board guide-objectifs" data-colony="{{ planet.name }}" data-page-sections="disabled">
+<div class="page-heading guide-entree">
+<img class="guide-panorama" src="{{ asset('images/catalog/buildings/lab__intermediate.webp') }}" alt="" fetchpriority="high"><div><p class="technology-board-eyebrow">Développement / {{ planet.name }}</p><h1>Guide technologique</h1><p>Choisissez un objectif pour voir les étapes à accomplir depuis {{ planet.name }}.</p></div></div>
 {% include 'ui/technology_tree.html.twig' with {tree_standalone:true} %}
 </div>
 {% endblock %}

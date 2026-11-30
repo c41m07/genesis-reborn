@@ -1,11 +1,16 @@
 {% extends 'admin/layout.html.twig' %}
 {% block title %}Aperçu de l’Avent · Administration{% endblock %}
 {% block body %}
-    <div class="page-heading"><div><h1>Aperçu : {{ draft.name }}</h1><p>{{ draft.universeName }} · Visible du {{ draft.from|replace({'T':' à '}) }} au {{ draft.until|replace({'T':' à '}) }}, heure de Paris. La page ferme à l’heure indiquée.</p></div><a class="secondary" href="{{ path('app_admin_game_event_advent', {edit: 1}) }}">Modifier avant publication</a></div>
+    <div class="page-heading console-advent-hero"><div><h1>Aperçu : {{ draft.name }}</h1><p>{{ draft.universeName }} · Visible du {{ draft.from|replace({'T':' à '}) }} au {{ draft.until|replace({'T':' à '}) }}, heure de Paris. La page ferme à l’heure indiquée.</p></div><a class="secondary" href="{{ path('app_admin_game_event_advent', {edit: 1}) }}">Modifier avant publication</a></div>
+    <div class="console-advent"><nav class="panel console-doors" aria-label="Choisir une porte" hidden>
+        <h2>Portes de l’Avent</h2>
+        <div class="console-days">{% for day in draft.doors|keys %}<button type="button" data-door="{{ day }}" aria-label="Porte {{ day }}" aria-pressed="{{ loop.first ? 'true' : 'false' }}">J{{ day }}</button>{% endfor %}</div>
+        <button class="secondary" type="button" id="console-continu" aria-pressed="false">Lecture continue</button>
+    </nav>
     <ol class="event-list">
         {% for day, door in draft.doors %}
-            <li class="panel">
-                <h2>Porte {{ day }} · {{ door.opens_at|date('d/m/Y', 'Europe/Paris') }}</h2>
+            <li class="panel" data-advent-day="{{ day }}">
+                <h2 tabindex="-1">Porte {{ day }} · {{ door.opens_at|date('d/m/Y', 'Europe/Paris') }}</h2>
                 <div class="advent-admin-brackets">
                     {% for bracket, offers in door.options %}
                         <section aria-label="{{ brackets[bracket] }}">
@@ -21,7 +26,7 @@
                 {% if door.cosmetics %}<p>Tous les joueurs qui ouvrent cette porte : <strong>Gardien des étoiles</strong> et <strong>Nuit polaire</strong>.</p>{% endif %}
             </li>
         {% endfor %}
-    </ol>
+    </ol></div>
     <section class="panel" aria-labelledby="advent-confirm">
         <h2 id="advent-confirm">Publier cette version</h2>
         <p>La confirmation programme cette période uniquement. Si la première porte est déjà ouverte, le relevé de progression manquant sera effectué à la date réelle de programmation.</p>

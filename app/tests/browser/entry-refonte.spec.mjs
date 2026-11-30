@@ -81,7 +81,7 @@ test('L8 A : accès directs, petits écrans et deux palettes', async ({ page }, 
           await expect(page.locator('.auth-form').getByRole('link', { name: 'Mot de passe oublié ?' })).toBeVisible();
           if (width === 1920) {
             const [form, illustration] = await Promise.all([page.locator('.entry-access-panel').boundingBox(), scene.boundingBox()]);
-            expect(form.x + form.width).toBeLessThan(illustration.x);
+            expect(illustration.x + illustration.width).toBeLessThan(form.x);
             const titles = await page.locator('#login-title,.entry-context-title').evaluateAll(nodes => nodes.map(node => parseFloat(getComputedStyle(node).fontSize)));
             expect(titles[0]).toBeGreaterThan(titles[1]);
           }

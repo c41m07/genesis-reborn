@@ -238,7 +238,8 @@ test('Hub de guilde : création, équipage et discussion commune', async ({ page
   await memberPage.locator('.guild-card').filter({ has: memberPage.getByRole('heading', { name: guildName, exact: true }) }).getByRole('button', { name: 'Demander à rejoindre' }).click();
   await expect(memberPage.getByText('Candidature envoyée. Elle doit être acceptée par la guilde.', { exact: true })).toBeVisible();
   await page.goto('/guildes');
-  await page.getByRole('button', { name: 'Accepter la candidature', exact: true }).click();
+  await page.goto('/guildes/candidatures');
+    await page.getByRole('button', { name: /Accepter la candidature de/ }).click();
   await expect(page.getByText('Demande acceptée : l’adhésion est enregistrée.', { exact: true })).toBeVisible();
   await memberPage.goto('/guildes');
   await memberPage.getByRole('navigation',{name:'Navigation de guilde'}).getByRole('link',{name:'Membres',exact:true}).click();

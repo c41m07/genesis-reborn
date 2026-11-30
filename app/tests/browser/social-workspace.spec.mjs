@@ -104,7 +104,7 @@ test('L7E A : recherche, actualisation des non-lus et rédaction restent indépe
             await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
             for (const width of [1440, 768, 390, 320]) {
                 await page.setViewportSize({ width, height: 1000 });
-                expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+                await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
                 if (width === 1440 || width === 390) {
                     expect((await new AxeBuilder({ page }).include('.social-workspace').analyze()).violations).toEqual([]);
                     await page.screenshot({ path: info.outputPath(`recherche-${theme}-${width}.png`), fullPage: true, animations: 'disabled' });
@@ -175,7 +175,7 @@ test('L7E A : tableaux complets, protection au clavier et colonnes des guildes s
             await page.keyboard.press('Enter');
             for (const width of [1440, 768, 390, 320]) {
                 await page.setViewportSize({ width, height: 1000 });
-                expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+                await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
                 await expect(peerRow.getByRole('link', { name: 'Contacter ' + peer.name })).toBeVisible();
                 // Une page sans débordement peut tout de même avoir du texte superposé entre deux cellules.
                 const overflowingCells = await page.locator('.ranking-table--players').evaluate(table =>
@@ -209,7 +209,7 @@ test('L7E A : tableaux complets, protection au clavier et colonnes des guildes s
             await expect(page.getByRole('columnheader', { name: 'Médiane des points joueurs' })).toHaveCount(1);
             for (const width of [1440, 768, 390, 320]) {
                 await page.setViewportSize({ width, height: 1000 });
-                expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+                await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
                 const region = page.getByRole('region', { name: 'Classement des guildes défilant horizontalement' });
                 await region.scrollIntoViewIfNeeded();
                 await region.focus();

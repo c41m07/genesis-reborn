@@ -1,0 +1,46 @@
+{% import 'ui/macros.html.twig' as ui %}
+{% set carriesMaterials = not station and not donation %}
+<form class="hall-mission fleet-redesign" method="post" action="{{ path(submit_route) }}" data-controller="fleet-quantity" data-fleet-quantity-limit-value="{{ convoy.fleet_limit }}">
+    <input type="hidden" name="hall_id" value="{{ hall.id }}">
+    <input type="hidden" name="origin" value="{{ convoy.origin.id }}">
+    <input type="hidden" name="_token" value="{{ csrf_token(token_scope ~ guild.id ~ '_' ~ hall.id) }}">
+    <div class="core-fleet-steps">
+        <ol class="hall-mission-steps" aria-label="Étapes de préparation">
+            <li aria-current="step">1 · Composition</li><li>2 · {{ carriesMaterials ? 'Fret et trajet' : 'Trajet' }}</li><li>3 · Confirmation</li>
+        </ol>
+        <p role="status" class="quantity-status" data-fleet-quantity-target="status"></p>
+        <section data-hall-step="0">
+            <h3 id="hall-compose" tabindex="-1">Composez votre flotte</h3>
+            {% include 'fleet/_ship_selection_table.html.twig' with {ships:convoy.selection,catalog:convoy.catalogue,foldGroups:true,rankedFields:true,headingId:'hall-compose',fleetId:'hall',fleetLimit:convoy.fleet_limit,progressiveMax:true,loaded:false} only %}
+            <button class="primary" type="button" data-hall-next hidden>{{ carriesMaterials ? 'Choisir le fret et le trajet' : 'Régler le trajet' }} →</button>
+        </section>
+        <section data-hall-step="1">
+            <h3 tabindex="-1">{{ station ? 'Trajet vers le Centre' : (donation ? 'Trajet vers l’Atelier' : 'Fret et trajet vers le dépôt') }}</h3>
+            {% if carriesMaterials %}
+                <fieldset><legend>Matériaux à livrer</legend><div class="hall-resource-fields">
+                    {% for slug, label in convoy.materials %}
+                        <label>{{ label }}<input type="number" name="cargo[{{ slug }}]" data-cargo-label="{{ label }}" min="0" max="100000000" step="1" inputmode="numeric" value="0"></label>
+                    {% endfor %}
+                </div></fieldset>
+            {% endif %}
+            <label for="hall-mission-speed">Allure de la flotte</label>
+            <select id="hall-mission-speed" name="speed">{% for speed in range(100,10,-10) %}<option value="{{ speed }}">{{ speed }} %</option>{% endfor %}</select>
+            <p>{{ carriesMaterials ? 'Le trajet aller-retour est payé en hydrogène, en plus du fret.' : 'Votre colonie réserve le carburant aller-retour dès le départ.' }}</p>
+            <button type="button" class="secondary" data-hall-back hidden>← Composition</button>
+            <button class="primary" type="submit">Vérifier le trajet et le carburant</button>
+        </section>
+    </div>
+    <aside class="panel core-fleet-recap">
+        <h3>{{ ui.icon('fleet') }} Récapitulatif de la mission</h3>
+        <p>{{ station ? 'Stationnement privé' : (donation ? 'Don de vaisseaux à la guilde' : 'Dépôt de ressources') }}</p>
+        <dl class="core-fleet-recap-facts">
+            <div><dt>Départ</dt><dd>{{ convoy.origin.name }} · {{ convoy.origin.coordinates() }}</dd></div>
+            <div><dt>Destination</dt><dd>{{ guild.name }} · {{ hall.solarSystem.galaxy.coordinateCode() }}:{{ hall.solarSystem.number() }}:0</dd></div>
+            <div><dt>Vaisseaux</dt><dd data-hall-total>0</dd></div>
+            <div><dt>Fret</dt><dd data-hall-cargo>{{ carriesMaterials ? 'Aucun' : 'Sans fret' }}</dd></div>
+            <div><dt>Allure</dt><dd data-hall-speed>100 %</dd></div>
+        </dl>
+        <ul class="hall-recap-ships" data-hall-ships></ul>
+        <p class="muted">Durée et carburant au devis.</p>
+    </aside>
+</form>

@@ -32,7 +32,7 @@ test('Les détails des colonies sont accessibles au survol, au clavier et au tou
   runIsolatedSql(project,`INSERT INTO fleet_ship(fleet_id,slug,tier,quantity) VALUES(${fleetId},'transport','basic',2)`);
   await page.goto('/planetes/'+planetId);
   await expect(page.locator('.dashboard-colony')).toHaveCount(0);
-  await page.locator('.dashboard-metrics a[href="/planetes"]').click();
+  await page.locator('.pont-indicateurs a[href="/planetes"]').click();
   await expect(page).toHaveURL(/\/planetes$/);
   const card=page.locator('.planet-index-card').first();
   const trigger=card.getByRole('button',{name:/Oreaiel — Vaisseaux et ressources/});
