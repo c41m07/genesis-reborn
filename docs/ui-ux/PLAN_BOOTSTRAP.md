@@ -4,7 +4,7 @@
 
 Un joueur retrouve les mêmes commandes et la même identité visuelle sur ordinateur et mobile, avec des formulaires, tableaux et panneaux cohérents dans les deux thèmes. Bootstrap devient la base de présentation de toutes les pages web du jeu et de l’administration. Le thème Genesis porte les couleurs, les illustrations, les icônes et les éléments de jeu spécifiques.
 
-**État au 30 novembre 2026** — lots 0 à 2 réalisés sur `dev`, 3 lots sur 10. Le pilote Hauts faits est prêt pour la validation visuelle prévue avant le lot 3 (navigation commune). L’inventaire initial comptait 73 fichiers CSS et 303 gabarits HTML Twig, fragments compris. Encore compile les assets et Stimulus pilote les interactions.
+**État au 30 novembre 2026** — lots 0 à 3 réalisés sur `dev`, 4 lots sur 10. Le lot 4 couvre les pages publiques, le compte et l’aide. L’inventaire initial comptait 73 fichiers CSS et 303 gabarits HTML Twig, fragments compris. Encore compile les assets et Stimulus pilote les interactions.
 
 | Lot | Résultat et travail prévu | Critère de fin |
 | --- | --- | --- |
@@ -65,3 +65,9 @@ Les gabarits de `templates/emails` sont destinés aux clients de messagerie. Une
 | Clair, 390 × 844 | [Avant](captures/bootstrap/reference/hauts-faits-light-390.webp) | [Après](captures/bootstrap/pilote/hauts-faits-light-390.webp) |
 
 Sur les PNG source, aucun pixel de la zone de contenu comparée ne dépasse 3 niveaux d’écart par canal RVB. Zone bureau de (300, 180) à (1920, 1080), zone mobile de (0, 163) à (390, 781). Les données dynamiques et barres de navigation entourant ces zones sont exclues de la mesure. La recette Playwright couvre aussi 320 et 1440 px, la consultation au clavier, la notification, les 32 paliers, une jauge de fret à 50 %, l’équipement du titre et le retrait du compteur. Compilation de production et lint statique réussis.
+
+**Lot 3 — Navigation commune.** Les utilitaires Bootstrap remplacent les déclarations de placement et de dimensionnement des liens de navigation, des raccourcis, du sélecteur de colonie et des jauges. Le jeu garde le dessin des jauges de stock protégé et ses seuils de repli, qui dépendent de la place disponible pour les ressources et les commandes. Les fragments actualisés utilisent les mêmes classes que le premier rendu.
+
+Les captures avant/après des menus ont été comparées dans les deux thèmes. Sur les liens latéraux (zone de 224 × 500 px, à partir de y = 280) aux largeurs de 320, 390, 768 et 1440 px et sur les 62 derniers pixels de la barre mobile à 320 et 390 px, aucun pixel ne dépasse la tolérance de 3 niveaux par canal RVB.
+
+Les 13 scénarios navigateur ciblés ont réussi en base isolée, dont le changement de colonie dans Bâtiments avec maintien de la rubrique et actualisation du libellé des ressources, les six raccourcis selon les droits, le focus au clavier, le compteur des Hauts faits et les jauges en cas de pénurie. Compilation de production et lint statique réussis.

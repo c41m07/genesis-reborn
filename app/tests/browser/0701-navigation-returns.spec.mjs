@@ -76,6 +76,12 @@ test('07-01 : contexte et retour d’une commande native', async ({page}, info) 
   await expect(strip).toHaveAttribute('aria-label','Ressources de Horizon témoin');
   await page.setViewportSize(fixed);
   await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Bâtiments',exact:true}).click();
+  for (const planet of [beta, alpha]) {
+    await chooser.selectOption(String(planet));
+    await expect(page).toHaveURL(url => url.pathname === '/planetes/' + planet && url.searchParams.get('section') === 'buildings');
+    await expect(chooser).toHaveValue(String(planet));
+    await expect(strip).toHaveAttribute('aria-label', 'Ressources de ' + (planet === beta ? 'Callisto témoin' : 'Horizon témoin'));
+  }
   const mine=page.locator('#item-mine_metal-basic');
   const order=mine.getByRole('button',{name:'Améliorer au niveau 1',exact:true});
   await expect(order).toBeEnabled();
