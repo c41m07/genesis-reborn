@@ -20,7 +20,7 @@
 <!DOCTYPE html><html lang="fr"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#090f1b"><meta name="robots" content="noindex">
 <title>{% block title %}Console d’administration · Genesis Reborn{% endblock %}</title>
-<link rel="icon" href="{{ asset('art/genesis-reborn-emblem.webp') }}" type="image/png">{{ encore_entry_link_tags('app') }}
+<link rel="icon" href="{{ asset('art/genesis-reborn-emblem.webp') }}" type="image/png">{% include 'ui/core_styles.html.twig' with {adminPage: true} only %}
 {% if app.user.preferences.theme|default('dark')=='light' %}<link rel="stylesheet" href="{{ asset('styles/wireframe-theme.css') }}">{% endif %}
 {{ encore_entry_link_tags('bootstrap-game') }}
 {{ encore_entry_script_tags('app',attributes={defer:true}) }}

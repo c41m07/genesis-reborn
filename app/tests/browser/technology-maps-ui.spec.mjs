@@ -22,9 +22,15 @@ async function enter(page) {
 
 test('Technologie et cartes : captures des trois interfaces', async ({ page }, testInfo) => {
   await enter(page);
+  const galaxyStyles = page.locator('link[rel="stylesheet"][href*="/galaxy-map."]');
+  const adminStyles = page.locator('link[rel="stylesheet"][href*="/admin-workspaces."]');
+  await expect(galaxyStyles).toHaveCount(0);
+  await expect(adminStyles).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const [route, name] of [['/technologies', 'technology'], ['/carte', 'map-classic'], ['/carte-v2', 'map-v2']]) {
     await page.goto(route);
+    await expect(galaxyStyles).toHaveCount(route === '/technologies' ? 0 : 1);
+    await expect(adminStyles).toHaveCount(0);
     await expect(page.locator(route === '/carte-v2' ? '.galaxy-v2' : 'main h1')).toBeVisible();
     for (const width of [1920, 1440, 1280, 768, 390]) {
       await page.setViewportSize({ width, height: 900 });

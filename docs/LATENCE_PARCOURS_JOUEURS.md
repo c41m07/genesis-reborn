@@ -89,14 +89,29 @@ La route conserve les stocks, les plafonds, les cadences et le gel en vacances, 
 À l’ouverture de la station, les quatre tendances sur 24 h sont identiques et le HTML non compressé passe de 149 015 à 79 607 octets. La requête passe de 62 à 60 SELECT et de 54,9 à 48,0 ms. Lorsque le joueur ouvre l’historique, le fragment supplémentaire représente 65 870 octets, 14 SELECT et 18,2 ms. Le lien sans JavaScript donne aussi accès aux graphiques.
 La comparaison alterne trois séries à chaud de chaque version depuis `120399be`, avec des cours et des ventes synthétiques. Les huit graphiques (7 et 30 jours), les 120 lignes horodatées et les états de tendance correspondent à la référence. Les tests incluent la borne exacte de 24 h, la fermeture du marché et le refus lorsque la participation change.
 
-## Revue transversale et mesures restantes
+## Lot 8 — Fichiers chargés par page
 
-La revue a recherché les lectures répétées en boucle, données chargées avant filtrage, calculs de score globaux et actualisations concurrentes dans les sources PHP, Twig et JavaScript. Les vérifications de bout en bout portent sur les parcours du tableau. Pour reprendre l’analyse au-delà de ces mesures :
+Sur un premier accès dans Chromium, les volumes suivants additionnent les corps compressés des fichiers JavaScript et CSS compilés. La référence est `2aca4014`. Chaque page ouvre un contexte neuf, avec les mêmes préférences et la même version du navigateur.
 
-| Parcours repéré | Contrôle à effectuer |
+| Écran | Octets avant | Octets après | Fichiers avant → après |
+| --- | ---: | ---: | ---: |
+| Bâtiments | 239 376 | 196 141 | 12 → 14 |
+| Classement | 237 022 | 193 787 | 10 → 12 |
+| Administration | 235 856 | 203 886 | 10 → 13 |
+| Observatoire | 235 856 | 203 886 | 10 → 13 |
+| Liste des systèmes | 237 022 | 203 173 | 10 → 13 |
+| Galaxie V2 | 237 022 | 225 281 | 10 → 14 |
+| Arbre technologique | 238 835 | 200 807 | 12 → 15 |
+
+Le navigateur demande quelques fichiers de plus et reçoit moins d’octets sur chacun des sept écrans. Lors d’un rechargement immédiat des deux cartes et de l’arbre, tous les fichiers compilés proviennent du cache navigateur pour les deux versions. Le temps d’affichage sur les appareils des joueurs reste non mesuré.
+Les 28 vues couvrent 390 et 1 440 px, thèmes clair et sombre. Les 16 452 valeurs CSS comparées sur les éléments de référence sont identiques et aucune vue ne déborde horizontalement. Les deux cartes et l’arbre fonctionnent aussi en limitant les scripts à la même origine dans la recette isolée. Les tests navigateur couvrent le clavier, les filtres et les parcours natifs.
+
+## Mesures restant à effectuer
+
+| Parcours | Contrôle d’exploitation |
 | --- | --- |
-| Actualisation des fragments de colonie (`ColonyController::liveRegions`) | Mesurer le temps de rendu de chaque région sur une réponse où une seule région change. Vérifier la fraîcheur des autres fragments avant de différer leur préparation. |
-| Vacances et listes de guildes | Comparer les lectures et la mémoire avec un historique court puis long, et avec plusieurs guildes. Contrôler les droits de visibilité sur les mêmes données. |
-| Clic Construire lent par intermittence sur le VPS | Sur un clic lent, relever dans l’onglet Réseau du navigateur les durées du POST et du GET de redirection, puis corréler l’heure avec l’attente PHP et les verrous MariaDB. Si le réseau se termine vite, mesurer le rendu et le traitement des fragments dans le navigateur. |
+| Pic intermittent de 2 à 3 secondes sur le VPS | Sur un clic lent, relever l’heure, l’action, le type d’appareil et les phases réseau du devis Max ou du POST Construire. Corréler le délai avant le premier octet avec le temps PHP et les attentes de verrou de session ou de base. Si la réponse est déjà reçue, mesurer le temps jusqu’à l’affichage du résultat dans le navigateur. |
+| Autres actualisations automatiques de colonie | Identifier le signal en cause et les régions effectivement mises à jour. Mesurer leur coût de préparation, le volume transféré et l’application dans le navigateur lorsqu’une seule région a changé. |
+| Publication du classement des guildes | Comparer la durée et les lectures du traitement de publication avec plusieurs volumes de guildes et de membres. Les mesures du lot 2 portent sur la consultation du classement publié. |
 
 Les cas de non-régression couvrent les destinations cachées ou hors univers, les refus d’attaque, l’évolution de la protection et l’occupation d’une seule colonie du commandant. Le test de recherche compare deux volumes et borne l’augmentation des lectures. Les suites de production couvrent aussi les doubles soumissions et les files concurrentes. Le retour arrière consiste à retirer le lot de code et à recompiler ses assets. Le schéma et les formats persistés restent compatibles.

@@ -2,6 +2,7 @@ import { ObjectiveView } from '../objective_view.js';
 import { Controller } from '@hotwired/stimulus';
 import { technologyGuideGoal, technologyGuideRecommendationText } from '../technology_guide.js';
 
+/* stimulusFetch: 'lazy' */
 export default class extends Controller {
     static values = { storageKey: String };
     static targets = ['node', 'tools', 'query', 'filter', 'count', 'empty', 'overview', 'panel', 'detail', 'goal', 'goalButton', 'domain', 'domainButton', 'clearButton', 'goalBar'];

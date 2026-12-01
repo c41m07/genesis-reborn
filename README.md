@@ -485,7 +485,7 @@ BROWSER_PERSISTENCE=1 make test-browser
 git diff --check
 ```
 
-- `make assets` compile les assets de production en lançant `npm run build` depuis `app/`.
+- `make assets` compile les assets de production en lançant `npm run build` depuis `app/`. Les layouts Twig chargent les styles de carte et d’administration dans leur rubrique. Stimulus charge les contrôleurs de la carte interactive et de l’arbre technologique à leur apparition.
 - `make validate` valide le Compose local et le Compose de production avec son modèle, sans afficher les secrets.
 - `make lint` contrôle PHP, Twig, YAML, le conteneur Symfony et le schéma Doctrine de la base configurée.
 - `make lint-static` reprend les contrôles de `make lint` sans la validation du schéma SQL ; il peut s’exécuter sans base via un conteneur ponctuel, comme dans la CI légère.
