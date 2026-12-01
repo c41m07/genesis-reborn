@@ -55,10 +55,7 @@ final readonly class NorthpolBattleSnapshot
                 return null;
             }
 
-            if ($raiders === [] || $rounds < 1 || $rounds > 100 || !is_finite($recharge) || $recharge < 0 || $recharge > 100
-                || !is_finite($minimumDamage) || $minimumDamage <= 0) {
-                throw new \DomainException('La configuration de la vague Northpol est invalide.');
-            }
+            self::validatePlan($raiders, $rounds, $recharge, $minimumDamage);
 
             $world = $wave->edition->universe;
             $levels = $defenders = [];
@@ -93,5 +90,14 @@ final readonly class NorthpolBattleSnapshot
 
             return $wave->battleInput;
         });
+    }
+
+    /** @param list<array<string,mixed>> $raiders */
+    public static function validatePlan(array $raiders, int $rounds, float $recharge, float $minimumDamage): void
+    {
+        if ($raiders === [] || $rounds < 1 || $rounds > 100 || !is_finite($recharge) || $recharge < 0 || $recharge > 100
+            || !is_finite($minimumDamage) || $minimumDamage <= 0) {
+            throw new \DomainException('La configuration de la vague Northpol est invalide.');
+        }
     }
 }

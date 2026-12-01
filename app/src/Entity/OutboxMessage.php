@@ -13,6 +13,7 @@ class OutboxMessage
         'fleet',
         self::HALL_FLEET,
         self::NORTHPOL_FLEET,
+        \App\Message\NorthpolWaveDue::KIND,
         'combat',
         'universe',
         'occupation',
@@ -34,6 +35,7 @@ class OutboxMessage
     public const HELD_UNTIL_DUE = [
         self::HALL_FLEET,
         self::NORTHPOL_FLEET,
+        \App\Message\NorthpolWaveDue::KIND,
         \App\Message\AdventCaptureDue::KIND,
         \App\Message\PlayerCombatSimulationDue::EXPIRY,
         \App\Message\GuildDockOrderDue::KIND,

@@ -23,6 +23,16 @@ class NorthpolWave
     #[ORM\Column(type: 'json', nullable: true)]
     public ?array $battleInput = null;
 
+    /** Barème et graine réservés au worker de cette vague. */
+    #[ORM\Column(type: 'json', nullable: true)]
+    public ?array $workPlan = null;
+
+    #[ORM\Column(length: 36, nullable: true)]
+    public ?string $workToken = null;
+
+    #[ORM\Column(options: ['default' => false])]
+    public bool $awaitingArrivals = false;
+
     public function __construct(
         #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
         public NorthpolEdition $edition,

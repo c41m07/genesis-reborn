@@ -20,6 +20,7 @@ final readonly class NorthpolArrival
         private GameRepository $repository,
         private ActionGuard $guard,
         private NorthpolFlights $flights,
+        private NorthpolWaveWork $waveWork,
         private FleetFuelExpenseRecorder $fuelExpenses,
         private ClockInterface $clock,
     ) {}
@@ -56,6 +57,7 @@ final readonly class NorthpolArrival
             $fleet->reservedFuel -= $oneWay;
             $fleet->status = self::WAITING;
             $fleet->arrivalAt = null;
+            $this->waveWork->wakeOnArrival($receipt->wave);
         });
     }
 }

@@ -6,12 +6,12 @@ namespace App\Tests\Integration;
 
 use App\Entity\{Fleet, FleetFuelExpense, FleetShip, Galaxy, NorthpolContribution, NorthpolEdition, NorthpolFlight, NorthpolWave, OutboxMessage, Planet, PlanetResource, Player, PlayerUniverse, SolarSystem, Universe};
 use App\Manager\GameManager;
-use App\Message\FleetArrived;
-use App\MessageHandler\FleetArrivedHandler;
+use App\Message\{FleetArrived, NorthpolWaveDue};
+use App\MessageHandler\{FleetArrivedHandler, NorthpolWaveDueHandler};
 use App\Service\Colony\ResourceService;
 use App\Service\Fleet\FleetRecallService;
 use App\Service\Notification\OutboxRelay;
-use App\Service\Northpol\{NorthpolArrival, NorthpolBattleSnapshot, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolSchedule, NorthpolWaveResolution};
+use App\Service\Northpol\{NorthpolArrival, NorthpolBattleSnapshot, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolSchedule, NorthpolWaveResolution, NorthpolWaveWork};
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -420,6 +420,66 @@ final class NorthpolLedgerTest extends KernelTestCase
         $this->em->clear();
         self::assertSame('completed', $this->em->find(Fleet::class, $fleetId)->status);
         self::assertSame(4, $this->em->find(FleetShip::class, $stockId)->quantity);
+    }
+
+    public function testTheScheduledWorkerWaitsForALateArrivalThenWakesOnlyOnce(): void
+    {
+        [$origin, $wave] = $this->prepareDeparture();
+        $container = self::getContainer();
+        $work = $container->get(NorthpolWaveWork::class);
+        $receipt = $container->get(NorthpolDeparture::class)->send(
+            $this->member, $origin, $wave, ['fighter' => ['basic' => 3]], 1, str_repeat('1', 32),
+        );
+        $waveId = $wave->id;
+        $fleetId = $receipt->fleetId;
+        self::assertTrue($work->schedule($wave, [$this->raider()], [], 1, 37, 5, 1));
+        self::assertFalse($work->schedule($wave, [$this->raider()], [], 2, 44, 5, 2));
+        $waveToken = $wave->workToken;
+        $relay = $container->get(OutboxRelay::class);
+        $async = $container->get('messenger.transport.async');
+        $relay->run();
+        self::assertSame([], $async->getSent());
+
+        $this->clock->modify('+20 minutes');
+        $relay->run();
+        $sent = array_map(static fn ($envelope) => $envelope->getMessage(), $async->getSent());
+        $waves = array_values(array_filter($sent, static fn ($message) => $message instanceof NorthpolWaveDue));
+        $flights = array_values(array_filter($sent, static fn ($message) => $message instanceof FleetArrived));
+        self::assertCount(1, $waves);
+        self::assertCount(1, $flights);
+        self::assertSame($waveToken, $waves[0]->token);
+
+        $handler = $container->get(NorthpolWaveDueHandler::class);
+        $handler(new NorthpolWaveDue($waveId, 'old-token'));
+        self::assertFalse($this->em->find(NorthpolWave::class, $waveId)->awaitingArrivals);
+        $handler($waves[0]);
+        $handler($waves[0]);
+        $waiting = $this->em->find(NorthpolWave::class, $waveId);
+        self::assertTrue($waiting->awaitingArrivals);
+        self::assertNull($waiting->resolvedAt);
+        self::assertSame(0, $this->em->getRepository(OutboxMessage::class)->count(['kind' => NorthpolWaveDue::KIND]));
+
+        $arrival = $container->get(FleetArrivedHandler::class);
+        $arrival($flights[0]);
+        $arrival($flights[0]);
+        self::assertFalse($waiting->awaitingArrivals);
+        self::assertNotSame($waveToken, $waiting->workToken);
+        self::assertSame(1, $this->em->getRepository(OutboxMessage::class)->count(['kind' => NorthpolWaveDue::KIND]));
+        $handler($waves[0]);
+        self::assertNull($waiting->resolvedAt);
+
+        $relay->run();
+        $sent = array_map(static fn ($envelope) => $envelope->getMessage(), $async->getSent());
+        $waves = array_values(array_filter($sent, static fn ($message) => $message instanceof NorthpolWaveDue));
+        self::assertCount(2, $waves);
+        $handler($waves[1]);
+        $handler($waves[1]);
+        $resolved = $this->em->find(NorthpolWave::class, $waveId);
+        self::assertNotNull($resolved->resolvedAt);
+        self::assertTrue($resolved->victory);
+        self::assertSame(37, $resolved->battleInput['seed']);
+        self::assertSame(1, $this->em->getRepository(NorthpolContribution::class)->count(['wave' => $resolved]));
+        self::assertSame(1, $this->em->getRepository(OutboxMessage::class)->count(['kind' => OutboxMessage::NORTHPOL_FLEET, 'targetId' => $fleetId]));
     }
 
     private function raider(): array
