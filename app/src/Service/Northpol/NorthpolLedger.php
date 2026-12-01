@@ -15,6 +15,7 @@ final readonly class NorthpolLedger
         private EntityManagerInterface $em,
         private GameManager $manager,
         private ClockInterface $clock,
+        private NorthpolOutcome $outcome,
     ) {}
 
     /** Prépare les douze créneaux ensemble. Ne publie pas l’événement et ne planifie aucun message. */
@@ -50,6 +51,40 @@ final readonly class NorthpolLedger
 
             return $edition;
         });
+    }
+
+    /** Lecture privée : un seul instantané SQL pour les résultats et les crédits du membre. */
+    public function rewardTierFor(NorthpolEdition $edition, PlayerUniverse $member): ?int
+    {
+        if ($edition->id === null || $member->id === null || $member->universe->id !== $edition->universe->id) {
+            return null;
+        }
+
+        $rows = $this->em->getConnection()->fetchAllAssociative(
+            'SELECT w.wave_number, w.victory, c.membership_id
+             FROM northpol_wave w
+             INNER JOIN northpol_edition e ON e.id = w.edition_id
+             INNER JOIN player_universe p ON p.universe_id = e.universe_id AND p.id = ?
+             LEFT JOIN northpol_contribution c ON c.wave_id = w.id AND c.membership_id = p.id
+             WHERE w.edition_id = ? AND w.resolved_at IS NOT NULL AND p.player_id IS NOT NULL AND p.forgotten_at IS NULL',
+            [$member->id, $edition->id],
+        );
+
+        $resolved = [];
+        $credits = [];
+        foreach ($rows as $row) {
+            // Les pilotes SQL ne remontent pas tous un TINYINT sous le même type.
+            if ($row['victory'] === null) {
+                continue;
+            }
+            $number = (int) $row['wave_number'];
+            $resolved[$number] = (bool) $row['victory'];
+            if ($row['membership_id'] !== null) {
+                $credits[] = $number;
+            }
+        }
+
+        return $this->outcome->rewardTier($resolved, $credits);
     }
 
     /**

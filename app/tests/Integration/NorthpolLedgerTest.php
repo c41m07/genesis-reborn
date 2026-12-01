@@ -6,7 +6,7 @@ namespace App\Tests\Integration;
 
 use App\Entity\{NorthpolContribution, NorthpolEdition, NorthpolWave, Player, PlayerUniverse, Universe};
 use App\Manager\GameManager;
-use App\Service\Northpol\{NorthpolLedger, NorthpolSchedule};
+use App\Service\Northpol\{NorthpolLedger, NorthpolOutcome, NorthpolSchedule};
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -37,7 +37,7 @@ final class NorthpolLedgerTest extends KernelTestCase
 
         $this->schedule = NorthpolSchedule::startingOn('2026-12-18', 600);
         $this->clock = new MockClock('2026-12-18T11:40:00Z');
-        $this->ledger = new NorthpolLedger($this->em, new GameManager($this->em), $this->clock);
+        $this->ledger = new NorthpolLedger($this->em, new GameManager($this->em), $this->clock, new NorthpolOutcome());
         $this->member = $this->createMembership('alpha');
         $this->otherMember = $this->createMembership('beta');
         $this->em->flush();
@@ -95,6 +95,23 @@ final class NorthpolLedgerTest extends KernelTestCase
         $this->expectExceptionMessage('avant la fin du combat');
 
         $this->ledger->record($wave, true, []);
+    }
+
+    public function testEligibilityRequiresTwelveResultsAndCanCountADefeatWithoutExposingOtherUniverses(): void
+    {
+        $edition = $this->ledger->prepare($this->member->universe, $this->schedule);
+        $waves = $this->em->getRepository(NorthpolWave::class)->findBy(['edition' => $edition], ['waveNumber' => 'ASC']);
+        $this->clock->modify('+7 days');
+        foreach ($waves as $wave) {
+            if ($wave->waveNumber === 12) {
+                self::assertNull($this->ledger->rewardTierFor($edition, $this->member));
+            }
+            $contributors = in_array($wave->waveNumber, [1, 10], true) ? [$this->member->id] : [];
+            $this->ledger->record($wave, $wave->waveNumber <= 9, $contributors);
+        }
+
+        self::assertSame(2, $this->ledger->rewardTierFor($edition, $this->member));
+        self::assertNull($this->ledger->rewardTierFor($edition, $this->otherMember));
     }
 
     private function wave(): NorthpolWave
