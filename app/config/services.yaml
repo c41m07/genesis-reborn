@@ -64,6 +64,9 @@ services:
 
 when@test:
     services:
+        App\Service\Northpol\NorthpolRewardLedger:
+            autowire: true
+            public: true
         App\Service\Northpol\NorthpolBattleSnapshot:
             autowire: true
             public: true

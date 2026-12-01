@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration;
 
-use App\Entity\{Fleet, FleetFuelExpense, FleetShip, Galaxy, NorthpolContribution, NorthpolEdition, NorthpolFlight, NorthpolWave, OutboxMessage, Planet, PlanetResource, Player, PlayerUniverse, SolarSystem, Universe};
+use App\Entity\{Fleet, FleetFuelExpense, FleetShip, Galaxy, NorthpolContribution, NorthpolEdition, NorthpolFlight, NorthpolReward, NorthpolWave, OutboxMessage, Planet, PlanetResource, Player, PlayerUniverse, SolarSystem, Universe};
 use App\Manager\GameManager;
 use App\Message\{FleetArrived, NorthpolWaveDue};
 use App\MessageHandler\{FleetArrivedHandler, NorthpolWaveDueHandler};
 use App\Service\Colony\ResourceService;
 use App\Service\Fleet\FleetRecallService;
 use App\Service\Notification\OutboxRelay;
-use App\Service\Northpol\{NorthpolArrival, NorthpolBattleSnapshot, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolSchedule, NorthpolWaveResolution, NorthpolWaveWork};
+use App\Service\Northpol\{NorthpolArrival, NorthpolBattleSnapshot, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolRewardLedger, NorthpolSchedule, NorthpolWaveResolution, NorthpolWaveWork};
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -480,6 +480,39 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame(37, $resolved->battleInput['seed']);
         self::assertSame(1, $this->em->getRepository(NorthpolContribution::class)->count(['wave' => $resolved]));
         self::assertSame(1, $this->em->getRepository(OutboxMessage::class)->count(['kind' => OutboxMessage::NORTHPOL_FLEET, 'targetId' => $fleetId]));
+    }
+
+    public function testTheLedgerReservesOnlyOneCargoForAnEligibleEmpireWithoutDeliveringIt(): void
+    {
+        $container = self::getContainer();
+        $container->set('clock', $this->clock);
+        $edition = $this->ledger->prepare($this->member->universe, $this->schedule);
+        $rewards = $container->get(NorthpolRewardLedger::class);
+        $packages = [2 => ['resources' => ['metal' => 80], 'ships' => ['fighter' => ['basic' => 3]]]];
+        $this->clock->modify('+7 days');
+        self::assertNull($rewards->reserve($edition, $this->member, $packages));
+        $waves = $this->em->getRepository(NorthpolWave::class)->findBy(['edition' => $edition], ['waveNumber' => 'ASC']);
+        foreach ($waves as $wave) {
+            $contributors = in_array($wave->waveNumber, [1, 10], true) ? [$this->member->id] : [];
+            $this->ledger->record($wave, $wave->waveNumber <= 9, $contributors);
+        }
+        self::assertNull($rewards->reserve($edition, $this->otherMember, $packages));
+        $first = $rewards->reserve($edition, $this->member, $packages);
+        self::assertInstanceOf(NorthpolReward::class, $first);
+        self::assertSame(2, $first->tier);
+        self::assertSame($packages[2], $first->cargo);
+        $editionId = $edition->id;
+        $memberId = $this->member->id;
+        $firstId = $first->id;
+        $this->em->clear();
+        $edition = $this->em->find(NorthpolEdition::class, $editionId);
+        $member = $this->em->find(PlayerUniverse::class, $memberId);
+        $retried = $rewards->reserve($edition, $member, [2 => ['resources' => ['metal' => 999]]]);
+        self::assertSame($firstId, $retried->id);
+        self::assertSame($first->cargo, $retried->cargo);
+        self::assertSame(1, $this->em->getRepository(NorthpolReward::class)->count());
+        self::assertSame(0, $this->em->getRepository(OutboxMessage::class)->count());
+        self::assertSame(0, $this->em->getRepository(PlanetResource::class)->count());
     }
 
     private function raider(): array
