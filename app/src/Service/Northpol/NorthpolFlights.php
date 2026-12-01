@@ -1,0 +1,163 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service\Northpol;
+
+use App\Entity\{Fleet, FleetShip, NorthpolFlight, NorthpolWave};
+use App\Manager\GameManager;
+use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\{EntityManagerInterface, Query};
+use Psr\Clock\ClockInterface;
+
+final readonly class NorthpolFlights
+{
+    public const string MISSION = 'northpol_defense';
+
+    public function __construct(
+        private EntityManagerInterface $em,
+        private GameManager $manager,
+        private ClockInterface $clock,
+    ) {}
+
+    /** Le futur départ appellera ce service dans sa transaction, avant de rendre son message visible. */
+    public function register(NorthpolWave $wave, Fleet $fleet): NorthpolFlight
+    {
+        if ($wave->id === null || $fleet->id === null) {
+            throw new \LogicException('Persistez le créneau et la flotte avant d’enregistrer le départ.');
+        }
+
+        return $this->manager->transaction(function () use ($wave, $fleet): NorthpolFlight {
+            $this->manager->lockCurrent($wave);
+            $this->manager->lockCurrent($fleet);
+            $existing = $this->receiptFor($fleet->id);
+            if ($existing instanceof NorthpolFlight) {
+                if ($existing->wave->id !== $wave->id || !hash_equals($existing->dispatchToken, $fleet->dispatchToken)) {
+                    throw new \DomainException('Ce départ est déjà lié à un autre engagement.');
+                }
+
+                return $existing;
+            }
+
+            $member = $fleet->playerUniverse;
+            $universeId = $wave->edition->universe->id;
+            $cutoff = self::storedUtc($wave->startsAt);
+            if ($member->universe->id !== $universeId || $member->player === null || $member->forgottenAt !== null
+                || $fleet->homePlanet->owner?->id !== $member->id
+                || $fleet->homePlanet->solarSystem->galaxy->universe->id !== $universeId
+                || $fleet->destinationSystem?->galaxy->universe->id !== $universeId
+                || $fleet->destination !== null || $fleet->mission !== self::MISSION || $fleet->status !== 'traveling'
+                || $fleet->dispatchToken === '' || $fleet->arrivalAt === null || $fleet->departureAt === null) {
+                throw new \DomainException('Ce départ ne permet pas de défendre Northpol dans cet univers.');
+            }
+
+            $dueAt = self::storedUtc($fleet->arrivalAt);
+            $departure = self::storedUtc($fleet->departureAt);
+            $now = $this->clock->now();
+            if ($wave->resolvedAt !== null || $now >= $cutoff || $dueAt > $cutoff
+                || $departure > $now || $dueAt <= $departure) {
+                throw new \DomainException('Cette flotte ne peut pas rejoindre Northpol avant la vague.');
+            }
+
+            $receipt = new NorthpolFlight($wave, $member, $fleet->id, $dueAt, $fleet->dispatchToken);
+            $this->manager->save($receipt);
+
+            return $receipt;
+        });
+    }
+
+    /** Lit les vaisseaux de la flotte réelle, jamais une composition fournie par le message. */
+    public function admit(NorthpolWave $wave, Fleet $fleet, string $token): bool
+    {
+        return $this->manager->transaction(function () use ($wave, $fleet, $token): bool {
+            // Le futur worker doit prendre le même verrou de vague avant de toucher la flotte.
+            $this->manager->lockCurrent($wave);
+            $this->manager->lockCurrent($fleet);
+            $receipt = $this->receiptFor($fleet->id);
+            if (!$receipt instanceof NorthpolFlight || $receipt->wave->id !== $wave->id
+                || !hash_equals($receipt->dispatchToken, $token) || !hash_equals($fleet->dispatchToken, $token)
+                || $receipt->membership->id !== $fleet->playerUniverse->id
+                || $fleet->mission !== self::MISSION || $fleet->status !== 'traveling'
+                || $wave->resolvedAt !== null || $fleet->arrivalAt === null) {
+                return false;
+            }
+
+            $dueAt = self::storedUtc($receipt->dueAt);
+            if ($receipt->composition !== null || $dueAt > self::storedUtc($wave->startsAt)
+                || $this->clock->now() < $dueAt || self::storedUtc($fleet->arrivalAt) != $dueAt) {
+                return false;
+            }
+
+            $ships = $this->em->createQuery('SELECT s FROM '.FleetShip::class.' s WHERE s.fleet = :fleet ORDER BY s.slug, s.tier')
+                ->setParameter('fleet', $fleet)
+                ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+                ->setHint(Query::HINT_REFRESH, true)
+                ->getResult();
+            $composition = [];
+            foreach ($ships as $ship) {
+                if ($ship->quantity > 0) {
+                    $composition[] = ['slug' => $ship->slug, 'tier' => $ship->tier, 'quantity' => $ship->quantity];
+                }
+            }
+
+            // Une flotte vide signale un incident de parcours, pas un résultat de combat.
+            if ($composition === []) {
+                return false;
+            }
+            $receipt->composition = $composition;
+
+            return true;
+        });
+    }
+
+    /**
+     * Renvoie null tant que le début n’est pas atteint ou qu’une arrivée n’est pas traitée.
+     * Une liste vide signifie au contraire qu’aucun vaisseau ne doit prendre part à la vague.
+     *
+     * @return list<array{fleetId: int, membershipId: int, composition: list<array{slug: string, tier: string, quantity: int}>}>|null
+     */
+    public function lineup(NorthpolWave $wave): ?array
+    {
+        return $this->manager->transaction(function () use ($wave): ?array {
+            $this->manager->lockCurrent($wave);
+            if ($this->clock->now() < self::storedUtc($wave->startsAt)) {
+                return null;
+            }
+
+            $receipts = $this->em->createQuery('SELECT f FROM '.NorthpolFlight::class.' f WHERE f.wave = :wave ORDER BY f.fleetId')
+                ->setParameter('wave', $wave)
+                ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+                ->setHint(Query::HINT_REFRESH, true)
+                ->getResult();
+            $lineup = [];
+            foreach ($receipts as $receipt) {
+                if ($receipt->composition === null) {
+                    // La date canonique fait foi, même si le worker d’arrivée a pris du retard.
+                    return null;
+                }
+                $lineup[] = [
+                    'fleetId' => $receipt->fleetId,
+                    'membershipId' => $receipt->membership->id,
+                    'composition' => $receipt->composition,
+                ];
+            }
+
+            return $lineup;
+        });
+    }
+
+    private function receiptFor(int $fleetId): ?NorthpolFlight
+    {
+        return $this->em->createQuery('SELECT f FROM '.NorthpolFlight::class.' f WHERE f.fleetId = :fleet')
+            ->setParameter('fleet', $fleetId)
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->setHint(Query::HINT_REFRESH, true)
+            ->getOneOrNullResult();
+    }
+
+    /** Les valeurs civiles sans fuseau persistent en UTC et à la seconde. */
+    private static function storedUtc(\DateTimeImmutable $date): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable($date->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+    }
+}

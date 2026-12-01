@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration;
 
-use App\Entity\{NorthpolContribution, NorthpolEdition, NorthpolWave, Player, PlayerUniverse, Universe};
+use App\Entity\{Fleet, FleetShip, Galaxy, NorthpolContribution, NorthpolEdition, NorthpolFlight, NorthpolWave, Planet, Player, PlayerUniverse, SolarSystem, Universe};
 use App\Manager\GameManager;
-use App\Service\Northpol\{NorthpolLedger, NorthpolOutcome, NorthpolSchedule};
+use App\Service\Northpol\{NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolSchedule};
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -112,6 +112,97 @@ final class NorthpolLedgerTest extends KernelTestCase
 
         self::assertSame(2, $this->ledger->rewardTierFor($edition, $this->member));
         self::assertNull($this->ledger->rewardTierFor($edition, $this->otherMember));
+    }
+
+    public function testAnArrivalAtTheCutoffWaitsForItsWorkerAndFreezesCompositionOnce(): void
+    {
+        $wave = $this->wave();
+        $this->clock->modify('-20 minutes');
+        $flights = new NorthpolFlights($this->em, new GameManager($this->em), $this->clock);
+        [$fleet, $ship] = $this->outboundFleet($this->member, '2026-12-18T11:30:00Z');
+        $receipt = $flights->register($wave, $fleet);
+        self::assertSame($receipt->id, $flights->register($wave, $fleet)->id);
+        self::assertNull($flights->lineup($wave));
+        self::assertFalse($flights->admit($wave, $fleet, $fleet->dispatchToken));
+
+        $this->clock->modify('+11 minutes');
+        self::assertNull($flights->lineup($wave));
+        self::assertFalse($flights->admit($wave, $fleet, 'old-token'));
+        self::assertTrue($flights->admit($wave, $fleet, $fleet->dispatchToken));
+        $ship->quantity = 2;
+        $this->em->flush();
+        self::assertFalse($flights->admit($wave, $fleet, $fleet->dispatchToken));
+
+        $waveId = $wave->id;
+        $this->em->clear();
+        $wave = $this->em->find(NorthpolWave::class, $waveId);
+        self::assertSame([[
+            'fleetId' => $fleet->id,
+            'membershipId' => $this->member->id,
+            'composition' => [['slug' => 'fighter', 'tier' => 'basic', 'quantity' => 5]],
+        ]], $flights->lineup($wave));
+        self::assertSame(1, $this->em->getRepository(NorthpolFlight::class)->count());
+    }
+
+    public function testAnArrivalAfterTheCutoffCannotBeRegistered(): void
+    {
+        $wave = $this->wave();
+        $this->clock->modify('-20 minutes');
+        $flights = new NorthpolFlights($this->em, new GameManager($this->em), $this->clock);
+        [$fleet] = $this->outboundFleet($this->member, '2026-12-18T11:30:01Z');
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('avant la vague');
+
+        $flights->register($wave, $fleet);
+    }
+
+    public function testAFlightFromAnotherUniverseCannotRegister(): void
+    {
+        $wave = $this->wave();
+        $this->clock->modify('-20 minutes');
+        $flights = new NorthpolFlights($this->em, new GameManager($this->em), $this->clock);
+        [$fleet] = $this->outboundFleet($this->otherMember, '2026-12-18T11:30:00Z');
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('dans cet univers');
+
+        $flights->register($wave, $fleet);
+    }
+
+    /** @return array{Fleet, FleetShip} */
+    private function outboundFleet(PlayerUniverse $member, string $arrival): array
+    {
+        $galaxy = new Galaxy();
+        $galaxy->name = 'A';
+        $galaxy->universe = $member->universe;
+        $system = new SolarSystem();
+        $system->galaxy = $galaxy;
+        $system->name = 'Système de recette';
+        $system->coordX = 0;
+        $system->coordY = 0;
+        $origin = new Planet();
+        $origin->solarSystem = $system;
+        $origin->owner = $member;
+        $origin->name = 'Colonie de recette';
+        $origin->position = 3;
+        $fleet = new Fleet();
+        $fleet->playerUniverse = $member;
+        $fleet->homePlanet = $origin;
+        $fleet->destinationSystem = $system;
+        $fleet->mission = NorthpolFlights::MISSION;
+        $fleet->status = 'traveling';
+        $fleet->departureAt = new \DateTimeImmutable('2026-12-18T11:19:00Z');
+        $fleet->arrivalAt = new \DateTimeImmutable($arrival);
+        $fleet->dispatchToken = 'outbound-1';
+        $ship = new FleetShip();
+        $ship->fleet = $fleet;
+        $ship->slug = 'fighter';
+        $ship->quantity = 5;
+        foreach ([$galaxy, $system, $origin, $fleet, $ship] as $entity) {
+            $this->em->persist($entity);
+        }
+        $this->em->flush();
+
+        return [$fleet, $ship];
     }
 
     private function wave(): NorthpolWave
