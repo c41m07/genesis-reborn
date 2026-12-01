@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration;
 
-use App\Entity\{Fleet, FleetShip, Galaxy, NorthpolContribution, NorthpolEdition, NorthpolFlight, NorthpolWave, Planet, Player, PlayerUniverse, SolarSystem, Universe};
+use App\Entity\{Fleet, FleetFuelExpense, FleetShip, Galaxy, NorthpolContribution, NorthpolEdition, NorthpolFlight, NorthpolWave, OutboxMessage, Planet, PlanetResource, Player, PlayerUniverse, SolarSystem, Universe};
 use App\Manager\GameManager;
-use App\Service\Northpol\{NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolSchedule};
+use App\Message\FleetArrived;
+use App\MessageHandler\FleetArrivedHandler;
+use App\Service\Colony\ResourceService;
+use App\Service\Notification\OutboxRelay;
+use App\Service\Northpol\{NorthpolArrival, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolSchedule};
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -187,6 +191,104 @@ final class NorthpolLedgerTest extends KernelTestCase
         $this->clock->modify('+11 minutes');
         self::assertFalse($flights->admit($wave, $fleet, $token));
         self::assertSame([], $flights->lineup($wave));
+    }
+
+    public function testRealDepartureAndWorkerReserveAndBurnFuelOnce(): void
+    {
+        $this->clock->modify('-20 minutes');
+        $container = self::getContainer();
+        $container->set('clock', $this->clock);
+        [$idle, $ship] = $this->outboundFleet($this->member, '2026-12-18T11:30:00Z');
+        $origin = $idle->homePlanet;
+        $origin->position = 9;
+        $system = $idle->destinationSystem;
+        $idle->mission = 'idle';
+        $idle->status = 'idle';
+        $idle->arrivalAt = null;
+        $idle->departureAt = null;
+        $idle->destinationSystem = null;
+        $idle->dispatchToken = '';
+        $container->get(ResourceService::class)->initialize($origin);
+        $this->em->flush();
+        $hydrogen = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $origin, 'resourceType' => 'hydrogen']);
+        $hydrogen->currentStock = 100;
+        $hydrogen->productionRate = 0;
+        $this->em->flush();
+
+        $edition = $this->ledger->prepare($this->member->universe, $this->schedule, $system);
+        $wave = $this->em->getRepository(NorthpolWave::class)->findOneBy(['edition' => $edition, 'waveNumber' => 1]);
+        $departure = $container->get(NorthpolDeparture::class);
+        $manifest = ['fighter' => ['basic' => 3]];
+        $request = str_repeat('a', 32);
+        $receipt = $departure->send($this->member, $origin, $wave, $manifest, 1, $request);
+
+        self::assertInstanceOf(NorthpolFlight::class, $receipt);
+        self::assertSame(2, $ship->quantity);
+        $fleet = $this->em->find(Fleet::class, $receipt->fleetId);
+        $reserved = $fleet->reservedFuel;
+        self::assertGreaterThan(0, $reserved);
+        self::assertEqualsWithDelta(100 - $reserved, $hydrogen->currentStock, 0.000001);
+        self::assertSame($receipt->dispatchToken, $fleet->dispatchToken);
+        self::assertNull($departure->send($this->member, $origin, $wave, $manifest, 1, $request));
+        self::assertSame(1, $this->em->getRepository(OutboxMessage::class)->count(['kind' => OutboxMessage::NORTHPOL_FLEET]));
+
+        $fleetId = $fleet->id;
+        $receiptId = $receipt->id;
+        $shipId = $ship->id;
+        $relay = $container->get(OutboxRelay::class);
+        $async = $container->get('messenger.transport.async');
+        $handler = $container->get(FleetArrivedHandler::class);
+        $relay->run();
+        self::assertSame([], $async->getSent());
+        $this->clock->sleep($fleet->travelSeconds + 1);
+        $relay->run();
+        $messages = array_map(static fn ($envelope) => $envelope->getMessage(), $async->getSent());
+        self::assertCount(1, $messages);
+        self::assertInstanceOf(FleetArrived::class, $messages[0]);
+        $handler(new FleetArrived($fleetId, 'outdated-token'));
+        self::assertSame('traveling', $this->em->find(Fleet::class, $fleetId)->status);
+        $handler($messages[0]);
+        $handler($messages[0]);
+
+        $this->em->clear();
+        $fleet = $this->em->find(Fleet::class, $fleetId);
+        $receipt = $this->em->find(NorthpolFlight::class, $receiptId);
+        self::assertSame(NorthpolArrival::WAITING, $fleet->status);
+        self::assertSame([['slug' => 'fighter', 'tier' => 'basic', 'quantity' => 3]], $receipt->composition);
+        self::assertEqualsWithDelta($reserved / 2, $fleet->reservedFuel, 0.000001);
+        self::assertSame(1, $this->em->getRepository(FleetFuelExpense::class)->count(['fleetId' => $fleet->id]));
+        self::assertSame(2, $this->em->find(FleetShip::class, $shipId)->quantity);
+    }
+
+    public function testDepartureWithInsufficientShipsDoesNotReserveAnOrder(): void
+    {
+        $this->clock->modify('-20 minutes');
+        $container = self::getContainer();
+        $container->set('clock', $this->clock);
+        [$idle, $ship] = $this->outboundFleet($this->member, '2026-12-18T11:30:00Z');
+        $origin = $idle->homePlanet;
+        $system = $idle->destinationSystem;
+        $idle->mission = 'idle';
+        $idle->status = 'idle';
+        $idle->arrivalAt = null;
+        $idle->departureAt = null;
+        $idle->destinationSystem = null;
+        $this->em->flush();
+        $edition = $this->ledger->prepare($this->member->universe, $this->schedule, $system);
+        $wave = $this->em->getRepository(NorthpolWave::class)->findOneBy(['edition' => $edition, 'waveNumber' => 1]);
+        $db = $this->em->getConnection();
+
+        try {
+            $container->get(NorthpolDeparture::class)->send($this->member, $origin, $wave, ['fighter' => ['basic' => 6]], 1, str_repeat('b', 32));
+            self::fail('Le départ doit refuser une quantité supérieure au stock.');
+        } catch (\DomainException $error) {
+            self::assertStringContainsString('Vaisseaux indisponibles', $error->getMessage());
+        }
+
+        self::assertSame(5, (int) $db->fetchOne('SELECT quantity FROM fleet_ship WHERE id = ?', [$ship->id]));
+        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM northpol_flight'));
+        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM action_receipt'));
+        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM outbox_message'));
     }
 
     public function testTheEditionCannotSwapItsDestinationAfterPreparation(): void

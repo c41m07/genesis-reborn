@@ -64,6 +64,9 @@ services:
 
 when@test:
     services:
+        App\Service\Northpol\NorthpolDeparture:
+            autowire: true
+            public: true
         App\Service\Guild\GuildHallService:
             autowire: true
             public: true

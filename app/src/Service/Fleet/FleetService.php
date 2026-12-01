@@ -16,11 +16,12 @@ use App\Service\Player\FirstStepRewardPolicy;
 use App\Service\Player\FirstSteps;
 use App\Service\Player\VacationCalendar;
 use App\Service\Boost\TimedBoostEffects;
+use App\Service\Northpol\{NorthpolArrival, NorthpolFlights};
 final class FleetService
 {
     public const QUICK_SPY_LIMIT = 100;
 
-    public function __construct(private GameRepository $repo,private GameManager $manager,private ActionGuard $guard,private ResourceService $resources,private GameCatalog $catalog,private MovementCalculator $calculator,private NotificationService $notifications,private ClockInterface $clock,private \App\Service\Queue\QueueService $queues,private \App\Service\Combat\CombatEventService $combats,private EspionageService $espionage,private BoostGrantService $boostGrants,private BoostEventService $boostEvents,private \App\Service\Universe\PlanetNameGenerator $planetNames,private \App\Service\Combat\TechnologyEffectCalculator $technologyEffects,private TransportService $transports,private VacationCalendar $vacations,private \App\Service\Combat\OccupationService $occupations, private \App\Service\Admin\FleetMissionTraceService $traces,private FleetNavigation $navigation,private OrbitPolicy $orbitPolicy,private OrbitRequestState $orbitRequests,private FleetRecallPlanner $recallPlanner,private \App\Service\Colony\ColonizationKitPolicy $colonizationKits,private FleetHold $hold,private FleetDispatch $dispatch,private FleetStationing $stationing,private \App\Service\Colony\EconomicUnitCapacity $economicUnits,private \App\Service\Colony\EconomicUnitDeployment $economicDeployment, private FirstSteps $firstSteps, private DiplomaticReportWriter $diplomaticReports, private FleetFuelExpenseRecorder $fuelExpenses, private TimedBoostEffects $timedBoosts, private GuildHallConvoyWorker $hallConvoys, private GuildJumpLink $jumps, private GuildCommandSortieArrival $sortieArrival, private GuildCommandSortieReturn $sortieReturn, private \App\Service\Player\Achievements $achievements) {}
+    public function __construct(private GameRepository $repo,private GameManager $manager,private ActionGuard $guard,private ResourceService $resources,private GameCatalog $catalog,private MovementCalculator $calculator,private NotificationService $notifications,private ClockInterface $clock,private \App\Service\Queue\QueueService $queues,private \App\Service\Combat\CombatEventService $combats,private EspionageService $espionage,private BoostGrantService $boostGrants,private BoostEventService $boostEvents,private \App\Service\Universe\PlanetNameGenerator $planetNames,private \App\Service\Combat\TechnologyEffectCalculator $technologyEffects,private TransportService $transports,private VacationCalendar $vacations,private \App\Service\Combat\OccupationService $occupations, private \App\Service\Admin\FleetMissionTraceService $traces,private FleetNavigation $navigation,private OrbitPolicy $orbitPolicy,private OrbitRequestState $orbitRequests,private FleetRecallPlanner $recallPlanner,private \App\Service\Colony\ColonizationKitPolicy $colonizationKits,private FleetHold $hold,private FleetDispatch $dispatch,private FleetStationing $stationing,private \App\Service\Colony\EconomicUnitCapacity $economicUnits,private \App\Service\Colony\EconomicUnitDeployment $economicDeployment, private FirstSteps $firstSteps, private DiplomaticReportWriter $diplomaticReports, private FleetFuelExpenseRecorder $fuelExpenses, private TimedBoostEffects $timedBoosts, private GuildHallConvoyWorker $hallConvoys, private GuildJumpLink $jumps, private GuildCommandSortieArrival $sortieArrival, private GuildCommandSortieReturn $sortieReturn, private \App\Service\Player\Achievements $achievements, private NorthpolArrival $northpolArrival) {}
     private function coords(SolarSystem $s,?int $position): array { return [$s->id,$s->galaxy->id,$s->coordX,$s->coordY,$position]; }
     public function quote(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo=[],float $orbitHours=0, bool $requireUnexplored = false, bool $jumpPoint = false): array
     {
@@ -213,6 +214,9 @@ final class FleetService
         if ($fleet->mission === GuildCommandSortieDeparture::MISSION) {
             throw new \DomainException('Le Centre gère le calendrier et le retour de cette sortie collective.');
         }
+        if ($fleet->mission === NorthpolFlights::MISSION) {
+            throw new \DomainException('L’échéance d’une flotte Northpol est liée à sa vague.');
+        }
         if (!in_array($fleet->status, ['traveling', 'returning', 'orbiting'], true) || !$fleet->arrivalAt) throw new \DomainException('Cette mission ne permet pas un changement d’échéance.');
         $this->navigation->reschedule($fleet,$this->clock->now());
         $fleet->arrivalAt = $arrival;
@@ -318,6 +322,11 @@ final class FleetService
     public function arrive(int $id,string $token): void
     {
         $candidate = $this->repo->find(Fleet::class, $id);
+        if ($candidate instanceof Fleet && $candidate->mission === NorthpolFlights::MISSION && $candidate->status === 'traveling') {
+            $this->northpolArrival->process($candidate, $token);
+
+            return;
+        }
         if ($candidate instanceof Fleet && $candidate->mission === GuildCommandSortieDeparture::MISSION) {
             // Aucun instantané de lecture avant le verrou d’univers. Après une
             // attente, une redélivrance doit voir le jeton et le reçu courants.

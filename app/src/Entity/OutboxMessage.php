@@ -7,10 +7,12 @@ class OutboxMessage
 {
     // Les trajets du Hall restent en base jusqu’à l’échéance, même s’ils sont très longs.
     public const HALL_FLEET = 'guild_hall_fleet';
+    public const NORTHPOL_FLEET = 'northpol_fleet';
     public const EVENT_KINDS = [
         'queue',
         'fleet',
         self::HALL_FLEET,
+        self::NORTHPOL_FLEET,
         'combat',
         'universe',
         'occupation',
@@ -31,6 +33,7 @@ class OutboxMessage
     ];
     public const HELD_UNTIL_DUE = [
         self::HALL_FLEET,
+        self::NORTHPOL_FLEET,
         \App\Message\AdventCaptureDue::KIND,
         \App\Message\PlayerCombatSimulationDue::EXPIRY,
         \App\Message\GuildDockOrderDue::KIND,

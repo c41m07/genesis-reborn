@@ -70,7 +70,7 @@ final class OutboxRelay
                             GuildAtelierShipmentDue::KIND => new GuildAtelierShipmentDue($outboxMessage->targetId, $outboxMessage->token),
                             GuildHallConstructionDue::KIND => new GuildHallConstructionDue($outboxMessage->targetId, $outboxMessage->token),
                             GuildAtelierManufacturingDue::KIND => new GuildAtelierManufacturingDue($outboxMessage->targetId, $outboxMessage->token),
-                            'fleet', OutboxMessage::HALL_FLEET => new FleetArrived($outboxMessage->targetId, $outboxMessage->token),
+                            'fleet', OutboxMessage::HALL_FLEET, OutboxMessage::NORTHPOL_FLEET => new FleetArrived($outboxMessage->targetId, $outboxMessage->token),
                             'combat' => new CombatEventDue($outboxMessage->targetId, $outboxMessage->token),
                             PlayerCombatSimulationDue::KIND => new PlayerCombatSimulationDue($outboxMessage->targetId, $outboxMessage->token),
                             PlayerCombatSimulationDue::EXPIRY => new PlayerCombatSimulationDue($outboxMessage->targetId, $outboxMessage->token, true),
