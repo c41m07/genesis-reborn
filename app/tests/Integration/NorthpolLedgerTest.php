@@ -605,6 +605,109 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame(404, $client->getResponse()->getStatusCode());
     }
 
+    public function testPublishedNorthpolFleetUsesAServerReviewThenSendsOnlyOnce(): void
+    {
+        [$origin, $wave, $stock, $hydrogen] = $this->prepareDeparture();
+        $container = self::getContainer();
+        $wave->edition->publishedAt = $this->clock->now();
+        $container->get(NorthpolWaveWork::class)->schedule($wave, [$this->raider()], [], 1, 37, 5, 1);
+        $later = $this->em->getRepository(NorthpolWave::class)->findOneBy(['edition' => $wave->edition, 'waveNumber' => 2]);
+        $container->get(NorthpolWaveWork::class)->schedule($later, [$this->raider()], [], 1, 39, 5, 1);
+        $stockId = $stock->id;
+        $originId = $origin->id;
+        $hydrogenId = $hydrogen->id;
+        $url = '/evenements/northpol/'.$wave->edition->id.'/flotte';
+
+        if ($this->em->getConnection()->getParams()['driver'] === 'pdo_sqlite') {
+            // Le shell partagé utilise du SQL MariaDB. Conserver le vrai
+            // gabarit du formulaire, le routeur, la session et les services.
+            $loader = $container->get('twig')->getLoader();
+            $container->get('twig')->setLoader(new \Twig\Loader\ChainLoader([
+                new \Twig\Loader\ArrayLoader(['base.html.twig' => '{% block title %}{% endblock %}<main>{% block body %}{% endblock %}</main>']),
+                $loader,
+            ]));
+        }
+        $client = new \Symfony\Bundle\FrameworkBundle\KernelBrowser(self::$kernel, ['HTTP_HOST' => 'genesis-reborn.localhost']);
+        $client->disableReboot();
+        $client->catchExceptions(false);
+        $client->loginUser($this->member->player);
+        $page = $client->request('GET', $url.'?wave='.$wave->id);
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+        self::assertStringContainsString('no-store', $client->getResponse()->headers->get('Cache-Control'));
+        self::assertSame('Préparer une flotte', $page->filter('main h1')->text());
+        $form = $page->selectButton('Vérifier le trajet')->form();
+        $form['ships[fighter][basic]'] = '3';
+        $form['speed'] = '100';
+        $review = $client->submit($form);
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+        self::assertStringContainsString('Dernier départ possible pour cette composition', $review->text());
+        $confirm = $review->selectButton('Envoyer la flotte')->form();
+        self::assertCount(1, $review->filter('input[name=quote]'));
+        self::assertCount(0, $review->filterXPath('//form[./input[@name="quote"]]/input[starts-with(@name,"ships")]'));
+        self::assertSame(5, $this->em->find(FleetShip::class, $stockId)->quantity);
+        self::assertSame(100.0, $this->em->find(PlanetResource::class, $hydrogenId)->currentStock);
+        self::assertSame(0, $this->em->getRepository(NorthpolFlight::class)->count());
+
+        $params = $confirm->getPhpValues();
+        $client->request('POST', $url, $params);
+        self::assertSame(303, $client->getResponse()->getStatusCode());
+        $client->request('POST', $url, $params);
+        self::assertSame(303, $client->getResponse()->getStatusCode());
+        $this->em->clear();
+        self::assertSame(2, $this->em->find(FleetShip::class, $stockId)->quantity);
+        self::assertLessThan(100.0, $this->em->find(PlanetResource::class, $hydrogenId)->currentStock);
+        self::assertSame(1, $this->em->getRepository(NorthpolFlight::class)->count());
+        self::assertSame(1, $this->em->getRepository(OutboxMessage::class)->count(['kind' => OutboxMessage::NORTHPOL_FLEET]));
+
+        // Le même devis de départ n'est jamais proposé s'il manque le créneau ;
+        // le tableau permet plutôt de choisir la prochaine vague atteignable.
+        $this->clock->modify('+9 minutes');
+        $page = $client->request('GET', $url.'?origin='.$originId.'&wave='.$wave->id);
+        $form = $page->selectButton('Vérifier le trajet')->form();
+        $form['ships[fighter][basic]'] = '2';
+        $late = $client->submit($form);
+        self::assertStringContainsString('arriverait après le début', $late->text());
+        self::assertStringContainsString('vous pouvez encore viser', $late->text());
+        self::assertSame((string) $later->id, $late->filter('#northpol-fleet-wave option[selected]')->attr('value'));
+        self::assertCount(0, $late->selectButton('Envoyer la flotte'));
+        self::assertSame(1, $this->em->getRepository(NorthpolFlight::class)->count());
+
+        $other = $this->em->find(PlayerUniverse::class, $this->otherMember->id);
+        $client->loginUser($other->player);
+        $client->catchExceptions(true);
+        $client->request('GET', $url);
+        self::assertSame(404, $client->getResponse()->getStatusCode());
+    }
+
+    public function testAConfirmationAfterTheLatestDepartureDoesNotReserveAnOrder(): void
+    {
+        [$origin, $wave, $stock, $hydrogen] = $this->prepareDeparture();
+        $container = self::getContainer();
+        $wave->edition->publishedAt = $this->clock->now();
+        $container->get(NorthpolWaveWork::class)->schedule($wave, [$this->raider()], [], 1, 37, 5, 1);
+        $departure = $container->get(NorthpolDeparture::class);
+        $composition = ['fighter' => ['basic' => 3]];
+        $review = $departure->preview($this->member, $origin, $wave, $composition, 1);
+        $this->clock->modify('+'.($review['latestDeparture']->getTimestamp() - $this->clock->now()->getTimestamp() + 1).' seconds');
+
+        $connection = $this->em->getConnection();
+        $key = str_repeat('c', 32);
+        try {
+            $departure->send($this->member, $origin, $wave, $composition, 1, $key, [
+                'seconds' => $review['movement']['seconds'], 'fuel' => $review['movement']['total_fuel'],
+            ]);
+            self::fail('Un devis valide au chargement ne doit pas survivre à sa date limite.');
+        } catch (\DomainException $failure) {
+            self::assertStringContainsString('après le début de la vague', $failure->getMessage());
+        }
+
+        self::assertSame(5, (int) $connection->fetchOne('SELECT quantity FROM fleet_ship WHERE id = ?', [$stock->id]));
+        self::assertSame(100.0, (float) $connection->fetchOne('SELECT current_stock FROM planet_resource WHERE id = ?', [$hydrogen->id]));
+        self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM northpol_flight'));
+        self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM action_receipt WHERE request_key = ?', [$key]));
+        self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM outbox_message WHERE kind = ?', [OutboxMessage::NORTHPOL_FLEET]));
+    }
+
     public function testTheLastCommittedWaveWakesOnlyEligiblePlayersAndReusesReservedRights(): void
     {
         [$colony, $first] = $this->prepareDeparture();

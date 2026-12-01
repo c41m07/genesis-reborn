@@ -39,6 +39,42 @@ final class NorthpolRouteTest extends TestCase
         $route->quote($wave, $planet, $this->ships(9), 1, 1, 'proportional', new \DateTimeImmutable('2026-12-18T11:29:00Z'));
     }
 
+    public function testTheSameFleetCanBarelyReachTheEveningWaveAfterAnEqualDurationReturn(): void
+    {
+        [$route, $noon, $planet] = $this->scenario();
+        $evening = new NorthpolWave($noon->edition, 2, $noon->startsAt->modify('+8 hours'), $noon->endsAt->modify('+8 hours'));
+        $oneWay = 3 * 3600 + 55 * 60;
+        $returnedAt = $noon->endsAt->modify('+'.$oneWay.' seconds');
+        $exact = $route->quote($evening, $planet, $this->ships(), 1, 235, 'proportional', $returnedAt);
+        self::assertSame($oneWay, $exact['movement']['seconds']);
+        self::assertEquals($evening->startsAt, $exact['arrival']);
+        self::assertEquals($returnedAt, $exact['latestDeparture']);
+
+        $slowerReturn = $noon->endsAt->modify('+4 hours');
+        $missed = $route->quote($evening, $planet, $this->ships(), 1, 240, 'proportional', $slowerReturn, enforceCutoff: false);
+        self::assertEquals($evening->startsAt->modify('+10 minutes'), $missed['arrival']);
+        $this->expectExceptionMessage('après le début de la vague');
+        $route->quote($evening, $planet, $this->ships(), 1, 240, 'proportional', $slowerReturn);
+    }
+
+    public function testASlowerUnitMovesTheLatestDepartureEarlierOnADistantRoute(): void
+    {
+        [$route, $wave, $planet] = $this->scenario();
+        $departingSystem = clone $planet->solarSystem;
+        $departingSystem->id = 32;
+        $departingSystem->coordX = 12;
+        $departingSystem->coordY = 9;
+        $planet->solarSystem = $departingSystem;
+        $fast = $this->ships(100000);
+        $heavy = array_replace($fast[0], ['slug' => 'capital', 'speed_system' => 80, 'speed_galaxy' => 300]);
+        $now = $wave->startsAt->modify('-2 days');
+        $light = $route->quote($wave, $planet, $fast, 1, 1, 'proportional', $now);
+        $mixed = $route->quote($wave, $planet, [...$fast, $heavy], 1, 1, 'proportional', $now);
+        self::assertGreaterThan(0, $light['movement']['hyper_distance']);
+        self::assertGreaterThan($light['movement']['seconds'], $mixed['movement']['seconds']);
+        self::assertLessThan($light['latestDeparture'], $mixed['latestDeparture']);
+    }
+
     /** @return array{NorthpolRoute, NorthpolWave, Planet} */
     private function scenario(): array
     {

@@ -43,6 +43,7 @@
                 {% if board.next %}
                     <p><strong><time datetime="{{ board.next.startsAt|date('c', 'UTC') }}">{{ board.next.startsAt|date('d/m à H:i', 'Europe/Paris') }}</time></strong> · heure de Paris</p>
                     <p>La flotte doit arriver au plus tard au début de la vague.</p>
+                    <a class="primary" href="{{ path('app_northpol_fleet', {id: board.id, wave: board.next.id}) }}">Préparer une flotte</a>
                 {% elseif board.pending %}
                     <p>Les résultats des vagues en cours de traitement ne sont pas encore confirmés.</p>
                 {% else %}

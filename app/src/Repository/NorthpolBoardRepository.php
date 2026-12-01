@@ -55,6 +55,7 @@ final readonly class NorthpolBoardRepository
         foreach ($w as &$wave) {
             $wave['startsAt'] = self::utc($wave['startsAt']);
             $deadline = $wave['startsAt'];
+            $wave['selectable'] = false;
             if ($wave['resolvedAt'] !== null && $wave['victory'] !== null) {
                 $result[$wave['waveNumber']] = $wave['victory'];
                 $wave['label'] = $wave['victory'] ? 'Victoire' : 'Défaite';
@@ -63,7 +64,8 @@ final readonly class NorthpolBoardRepository
                 $wave['label'] = 'Résultat en attente';
             } else {
                 $wave['label'] = 'À venir';
-                if ($next === null && $wave['workToken'] !== null) {
+                $wave['selectable'] = $wave['workToken'] !== null && $edition->destinationSystem !== null;
+                if ($next === null && $wave['selectable']) {
                     $next = ['id' => $wave['id'], 'number' => $wave['waveNumber'], 'startsAt' => $wave['startsAt']];
                 }
             }

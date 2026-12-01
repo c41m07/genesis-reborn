@@ -1,0 +1,105 @@
+{% extends 'base.html.twig' %}
+{% block title %}Préparer une flotte pour Northpol · Genesis Reborn{% endblock %}
+{% block body %}
+{% set zone = preferences.timezone|default('Europe/Paris') %}
+<div class="events-space event-redesign" data-page-sections="disabled">
+    <header class="page-heading">
+        <div>
+            <p class="badge">Défense de Northpol</p>
+            <h1>Préparer une flotte</h1>
+            <p>Choisissez vos vaisseaux et une vague. Aucun vaisseau ne part au moment du devis.</p>
+        </div>
+        <a class="secondary" href="{{ path('app_northpol', {id: board.id}) }}">Retour au tableau de défense</a>
+    </header>
+    {% if not waves %}
+        <section class="panel"><h2>Aucun départ ouvert</h2><p>Aucune prochaine vague ne peut recevoir de flotte pour l’instant.</p></section>
+    {% elseif not colonies %}
+        <section class="panel"><h2>Aucune colonie disponible</h2><p>Une colonie vous appartenant dans cet univers est requise.</p></section>
+    {% else %}
+        {% if review %}
+            <section class="panel mb-3" aria-labelledby="northpol-fleet-review">
+                <h2 id="northpol-fleet-review" tabindex="-1"{% if quoteKey %} autofocus{% endif %}>{{ quoteKey ? 'Confirmer le départ' : 'Estimation du trajet' }}</h2>
+                {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+                <p>{{ origin.name }} · {{ origin.coordinates }} → Northpol · Vague {{ waves[waveId].waveNumber }} · {{ speed }} %</p>
+                <dl>
+                    <dt>Arrivée estimée</dt><dd><time datetime="{{ review.arrival|date('c', 'UTC') }}">{{ review.arrival|date('d/m à H:i:s', zone) }}</time></dd>
+                    <dt>Dernier départ possible pour cette composition</dt><dd><time datetime="{{ review.latestDeparture|date('c', 'UTC') }}">{{ review.latestDeparture|date('d/m à H:i:s', zone) }}</time></dd>
+                    <dt>Carburant aller-retour</dt><dd>{{ review.movement.total_fuel|number_format(2, ',', ' ') }} H</dd>
+                </dl>
+                <p class="muted">Horaires affichés dans votre fuseau : {{ zone }}.</p>
+                {% if suggested %}
+                    <p>Avec ce trajet, vous pouvez encore viser la <strong>vague {{ suggested.waveNumber }}</strong>, le <time datetime="{{ suggested.startsAt|date('c', 'UTC') }}">{{ suggested.startsAt|date('d/m à H:i', zone) }}</time>. Vérifiez de nouveau avant de confirmer.</p>
+                {% endif %}
+                {% if quoteKey %}
+                    <h3>Vaisseaux engagés</h3>
+                    <ul>
+                        {% for slug, ranks in composition %}
+                            {% for rank, amount in ranks %}
+                                <li>{{ catalog[slug].tier_labels[rank]|default(catalog[slug].label) }} · {{ {basic:'Basique',intermediate:'Intermédiaire',superior:'Supérieur'}[rank] }} × {{ amount|number_format(0, ',', ' ') }}</li>
+                            {% endfor %}
+                        {% endfor %}
+                    </ul>
+                    <p>Les vaisseaux peuvent être perdus au combat ; les survivants reviendront sur leur colonie de départ.</p>
+                    <form method="post" action="{{ path('app_northpol_fleet', {id: board.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token(csrf) }}">
+                        <input type="hidden" name="quote" value="{{ quoteKey }}">
+                        <button class="primary" type="submit" name="confirm" value="1">Envoyer la flotte</button>
+                        <a class="secondary" href="#northpol-composition">Modifier la composition ou le trajet</a>
+                    </form>
+                {% endif %}
+            </section>
+        {% elseif error %}
+            <p class="panel" role="alert">{{ error }}</p>
+        {% endif %}
+
+        <section class="panel fleet-form" aria-labelledby="northpol-composition">
+            <h2 id="northpol-composition">Composition et destination</h2>
+            <form method="get" action="{{ path('app_northpol_fleet', {id: board.id}) }}" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+                <input type="hidden" name="wave" value="{{ waveId }}">
+                <div>
+                    <label for="northpol-fleet-origin">Colonie de départ</label>
+                    <select class="form-select" id="northpol-fleet-origin" name="origin" required>
+                        {% for colony in colonies %}
+                            <option value="{{ colony.id }}"{% if origin and origin.id == colony.id %} selected{% endif %}>{{ colony.name }} · {{ colony.coordinates }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button class="secondary" type="submit">Voir les vaisseaux de cette colonie</button>
+            </form>
+            {% if not available %}
+                <p>Aucun vaisseau compatible à quai sur cette colonie. Choisissez une autre colonie pour poursuivre.</p>
+            {% else %}
+                <form method="post" action="{{ path('app_northpol_fleet', {id: board.id}) }}" data-controller="fleet-quantity" data-fleet-quantity-limit-value="{{ fleetLimit }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token(csrf) }}">
+                    <input type="hidden" name="origin" value="{{ origin.id }}">
+                    <div class="fleet-destination-grid mb-3">
+                        <div>
+                            <label for="northpol-fleet-wave">Vague à défendre</label>
+                            <select class="form-select" id="northpol-fleet-wave" name="wave" required>
+                                {% for wave in waves %}
+                                    <option value="{{ wave.id }}"{% if (suggested and suggested.id == wave.id) or (not suggested and waveId == wave.id) %} selected{% endif %}>Vague {{ wave.waveNumber }} · {{ wave.startsAt|date('d/m à H:i', zone) }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label for="northpol-fleet-speed">Vitesse</label>
+                            <select class="form-select" id="northpol-fleet-speed" name="speed">
+                                {% for value in 1..10 %}<option value="{{ value * 10 }}"{% if speed == value * 10 %} selected{% endif %}>{{ value * 10 }} %</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <p role="status" data-fleet-quantity-target="status"></p>
+                    <div class="table-responsive" tabindex="0" role="region" aria-label="Vaisseaux disponibles">
+                        {% include 'fleet/_ship_selection_table.html.twig' with {
+                            foldGroups: true, rankedFields: true, progressiveMax: true, ships: available,
+                            catalog: catalog, fleetId: 'northpol-' ~ origin.id, fleetLimit: fleetLimit,
+                            headingId: 'northpol-composition', loaded: true, loadedComposition: composition
+                        } only %}
+                    </div>
+                    <button class="primary mt-3" type="submit">Vérifier le trajet</button>
+                </form>
+            {% endif %}
+        </section>
+    {% endif %}
+</div>
+{% endblock %}

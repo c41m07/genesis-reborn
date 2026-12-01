@@ -14,7 +14,7 @@ final readonly class NorthpolRoute
 
     /**
      * @param list<array<string,mixed>> $ships Composition et statistiques de déplacement validées côté serveur.
-     * @return array{movement: array<string,mixed>, navigation: array<string,mixed>, arrival: \DateTimeImmutable}
+     * @return array{movement: array<string,mixed>, navigation: array<string,mixed>, arrival: \DateTimeImmutable, latestDeparture: \DateTimeImmutable}
      */
     public function quote(
         NorthpolWave $wave,
@@ -24,6 +24,7 @@ final readonly class NorthpolRoute
         float $timeMultiplier,
         string $fuelPolicy,
         \DateTimeImmutable $now,
+        bool $enforceCutoff = true,
     ): array {
         $from = $origin->solarSystem;
         $destination = $wave->edition->destinationSystem;
@@ -42,7 +43,7 @@ final readonly class NorthpolRoute
         $arrival = $departure->modify('+'.$quote['seconds'].' seconds');
         // Une vague est persistée à la seconde, comme la date d’arrivée.
         $cutoff = new \DateTimeImmutable($wave->startsAt->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
-        if ($arrival > $cutoff || $wave->resolvedAt !== null) {
+        if (($enforceCutoff && $arrival > $cutoff) || $wave->resolvedAt !== null) {
             throw new \DomainException('La flotte arriverait après le début de la vague.');
         }
         if ($quote['total_fuel'] > $quote['capacity'] + 0.000001) {
@@ -53,6 +54,7 @@ final readonly class NorthpolRoute
             'movement' => $quote,
             'navigation' => $this->navigation->freeze($start, $end, $ships, $ratio, $fuelPolicy, $quote, $departure),
             'arrival' => $arrival,
+            'latestDeparture' => $cutoff->modify('-'.$quote['seconds'].' seconds'),
         ];
     }
 
