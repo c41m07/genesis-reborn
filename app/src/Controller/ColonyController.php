@@ -152,15 +152,11 @@ final class ColonyController extends AbstractController
                 'fleet_points' => 0,
                 'total_points' => 0,
             ];
-            $daily = $leaderboard->forUniverse($m);
-            $rank = null;
-            foreach ($daily['players'] as $row) {
-                if ($row['membership']->id === $m->id) {
-                    $rank = $row['ranks']['points'];
-                    $points = array_intersect_key($row, $points);
-                    $data['ranking_changes'] = $row;
-                    break;
-                }
+            $row = $leaderboard->forPlayer($m, $m)['player'];
+            $rank = $row['ranks']['points'] ?? null;
+            if ($row !== null) {
+                $points = array_intersect_key($row, $points);
+                $data['ranking_changes'] = $row;
             }
             $features = $catalog->forUniverse($m->universe)['features'] ?? [];
             $data['empire_points'] = $points;

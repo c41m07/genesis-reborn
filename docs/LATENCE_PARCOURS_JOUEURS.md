@@ -48,6 +48,11 @@ Le compteur InnoDB est resté stable pour chaque clic seul et chaque paire dans 
 
 Le parcours le plus long de cette série a duré 364 ms. Le réseau du joueur, le rendu JavaScript, la charge des autres joueurs, celle des workers et les pointes de 2 à 3 secondes sur le VPS restent à mesurer. La comparaison porte sur le chevauchement de requêtes à code identique. Pour le lot de production, le POST de construction et sa page de retour doivent être chronométrés séparément avec ce même scénario.
 
+## Lot 2 — Vue générale et classement
+
+Comparaison locale sur la même base synthétique restaurée avant chaque série, en environnement Symfony de test. Médianes de trois séries de cinq GET authentifiés à chaud. La vue générale passe de 131 à 113 SELECT (95,8 à 94,1 ms), le classement des joueurs de 134 à 80 (83,9 à 93,1 ms) et celui des guildes de 90 à 71 (69,9 à 54,7 ms). Le classement des joueurs effectue moins de lectures ; sa durée médiane locale a augmenté dans ces séries.
+Les points et le rang de la vue générale, les lignes du classement, les relations et les boucliers de protection correspondent à la référence, y compris après suppression des catégories de rang absentes des anciens instantanés.
+
 ## Revue transversale et mesures restantes
 
 La revue a recherché les lectures répétées en boucle, données chargées avant filtrage, calculs de score globaux et actualisations concurrentes dans les sources PHP, Twig et JavaScript. Les vérifications de bout en bout portent sur les parcours du tableau. Pour reprendre l’analyse au-delà de ces mesures :

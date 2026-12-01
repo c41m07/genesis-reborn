@@ -251,6 +251,28 @@ final class GameRepository
         return $this->em->getRepository($class)->count($criteria);
     }
 
+    /** @param list<PlayerUniverse> $members @return list<\App\Entity\VacationPeriod> */
+    public function vacationsForActivity(array $members, \DateTimeImmutable $at): array
+    {
+        if (!$members) return [];
+        return $this->em->createQueryBuilder()
+            ->select('v')->from(\App\Entity\VacationPeriod::class, 'v')->join('v.membership', 'm')
+            ->where('m IN (:members)')
+            ->andWhere('v.scheduledEndAt > :at OR v.scheduledEndAt > m.lastActivityAt')
+            ->orderBy('v.startedAt', 'ASC')->addOrderBy('v.id', 'ASC')
+            ->setParameter('members', $members)->setParameter('at', $at)
+            ->getQuery()->getResult();
+    }
+
+    /** @return array<int,string> Pseudos actuels pour les égalités des anciens relevés et l’API. */
+    public function leaderboardNames(Universe $universe): array
+    {
+        return $this->em->getConnection()->fetchAllKeyValue(
+            'SELECT m.id, p.username FROM player_universe m JOIN player p ON p.id = m.player_id
+             WHERE m.universe_id = ? AND m.forgotten_at IS NULL', [$universe->id],
+        );
+    }
+
     /** Identités complètes, y compris les anciens membres, limitées à l’univers demandé. */
     public function membershipIdentities(Universe $universe, ?array $ids = null): array
     {
@@ -264,15 +286,29 @@ final class GameRepository
         return $query->getQuery()->getResult();
     }
 
-    public function personalContracts(PlayerUniverse $viewer): array
+    public function personalContracts(PlayerUniverse $viewer, ?array $peers = null): array
     {
-        return $this->em->createQueryBuilder()->select('contract', 'a', 'b', 'playerA', 'playerB')->from(\App\Entity\AllianceContract::class, 'contract')->join('contract.playerA', 'a')->join('contract.playerB', 'b')->leftJoin('a.player', 'playerA')->leftJoin('b.player', 'playerB')->where('a = :viewer OR b = :viewer')->andWhere('a.universe = :universe AND b.universe = :universe')->setParameter('viewer', $viewer)->setParameter('universe', $viewer->universe)->orderBy('contract.id', 'ASC')->getQuery()->getResult();
+        if ($peers === []) {
+            return [];
+        }
+        $query = $this->em->createQueryBuilder()->select('contract', 'a', 'b', 'playerA', 'playerB')->from(\App\Entity\AllianceContract::class, 'contract')->join('contract.playerA', 'a')->join('contract.playerB', 'b')->leftJoin('a.player', 'playerA')->leftJoin('b.player', 'playerB')->where('a = :viewer OR b = :viewer')->andWhere('a.universe = :universe AND b.universe = :universe')->setParameter('viewer', $viewer)->setParameter('universe', $viewer->universe)->orderBy('contract.id', 'ASC');
+        if ($peers !== null) {
+            $query->andWhere('(a = :viewer AND b IN (:peers)) OR (b = :viewer AND a IN (:peers))')->setParameter('peers', $peers);
+        }
+        return $query->getQuery()->getResult();
     }
 
     /** @return array<int,\App\Entity\GuildRelation> */
-    public function guildRelations(\App\Entity\Guild $guild): array
+    public function guildRelations(\App\Entity\Guild $guild, ?array $peers = null): array
     {
-        $relations = $this->em->createQueryBuilder()->select('relation', 'a', 'b')->from(\App\Entity\GuildRelation::class, 'relation')->join('relation.guildA', 'a')->join('relation.guildB', 'b')->where('a = :guild OR b = :guild')->andWhere('a.universe = :universe AND b.universe = :universe')->setParameter('guild', $guild)->setParameter('universe', $guild->universe)->getQuery()->getResult();
+        if ($peers === []) {
+            return [];
+        }
+        $query = $this->em->createQueryBuilder()->select('relation', 'a', 'b')->from(\App\Entity\GuildRelation::class, 'relation')->join('relation.guildA', 'a')->join('relation.guildB', 'b')->where('a = :guild OR b = :guild')->andWhere('a.universe = :universe AND b.universe = :universe')->setParameter('guild', $guild)->setParameter('universe', $guild->universe);
+        if ($peers !== null) {
+            $query->andWhere('(a = :guild AND b IN (:peers)) OR (b = :guild AND a IN (:peers))')->setParameter('peers', $peers);
+        }
+        $relations = $query->getQuery()->getResult();
         $byPeer = [];
         foreach ($relations as $relation) {
             $byPeer[$relation->guildA->id === $guild->id ? $relation->guildB->id : $relation->guildA->id] = $relation;
@@ -793,11 +829,14 @@ final class GameRepository
             ->setMaxResults(1)->getQuery()->getOneOrNullResult();
     }
 
-    public function planets(Universe $u, ?PlayerUniverse $owner = null, bool $freeOnly = false): array
+    public function planets(Universe $u, ?PlayerUniverse $owner = null, bool $freeOnly = false, ?array $owners = null): array
     {
         $q = $this->em->createQueryBuilder()->select('p', 's', 'g')->from(Planet::class, 'p')->join('p.solarSystem', 's')->join('s.galaxy', 'g')->where('g.universe = :u')->setParameter('u', $u)->orderBy('p.id', 'ASC');
         if ($owner) {
             $q->andWhere('p.owner = :owner')->setParameter('owner', $owner)->orderBy('p.acquiredAt', 'ASC')->addOrderBy('p.id', 'ASC');
+        }
+        if ($owners !== null) {
+            $q->andWhere('p.owner IN (:owners)')->setParameter('owners', $owners);
         }
         if ($freeOnly) {
             $q->andWhere('p.owner IS NULL');

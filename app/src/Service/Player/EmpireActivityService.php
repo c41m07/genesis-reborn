@@ -46,11 +46,11 @@ final class EmpireActivityService
     }
 
     /** @return array{status: string, inactive_at: ?string, conversion_due_at: ?string, conversion_due: bool} */
-    public function snapshot(PlayerUniverse $membership, ?\DateTimeImmutable $at = null): array
+    public function snapshot(PlayerUniverse $membership, ?\DateTimeImmutable $at = null, ?array $periods = null): array
     {
         $now = $at ?? $this->clock->now();
         if($membership->isForgotten()) return ['status'=>'forgotten','inactive_at'=>null,'conversion_due_at'=>null,'conversion_due'=>false];
-        $periods = $this->vacations->periods($membership);
+        $periods ??= $this->vacations->periods($membership);
         $onVacation = $this->vacations->activeAt($periods, $now);
         if ($membership->lastActivityAt === null) {
             return ['status' => $onVacation ? 'vacation' : ($membership->manualInactiveAt ? 'inactive' : 'untracked'), 'inactive_at' => null, 'conversion_due_at' => null, 'conversion_due' => false];

@@ -35,8 +35,8 @@ final class PlayerReportController extends AbstractController
             } catch(\DomainException $exception) { $error=$exception->getMessage(); }
         }
         if(!$saved || $saved['reporter_id']!==$member->id || $saved['target_id']!==$id || $saved['universe_id']!==$member->universe->id) {
-            $snapshot=$daily->forUniverse($member);$row=null;
-            foreach($snapshot['players'] as $candidate) if($candidate['membership']->id===$id) { $row=$candidate;break; }
+            $snapshot = $daily->forPlayer($member, $target);
+            $row = $snapshot['player'];
             if(!$row) throw $this->createNotFoundException('Ce commandant ne figure pas dans ce classement.');
             $saved=['reporter_id'=>$member->id,'target_id'=>$id,'universe_id'=>$member->universe->id,'category'=>$category,
                 'rank'=>(int)$row['ranks'][$category],'leaderboard_at'=>$snapshot['updated_at']->format(DATE_ATOM),

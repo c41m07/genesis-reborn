@@ -15,11 +15,31 @@ final class VacationCalendar
         return $membership->id === null ? [] : $this->repo->all(VacationPeriod::class, ['membership' => $membership], ['startedAt' => 'ASC', 'id' => 'ASC']);
     }
 
+    /** @param list<PlayerUniverse> $members
+     * @return array<int,list<VacationPeriod>> Périodes utiles depuis la dernière activité ou pour la protection actuelle.
+     */
+    public function periodsForActivity(array $members, \DateTimeImmutable $now): array
+    {
+        $byMember = [];
+        foreach ($this->repo->vacationsForActivity($members, $now) as $period) {
+            $byMember[$period->membership->id][] = $period;
+        }
+        return $byMember;
+    }
+
+    /** @param iterable<VacationPeriod> $periods */
+    public function periodAt(iterable $periods, \DateTimeImmutable $at): ?VacationPeriod
+    {
+        foreach ($periods as $period) {
+            if ($period->isActiveAt($at)) return $period;
+        }
+        return null;
+    }
+
     /** @param iterable<VacationPeriod> $periods */
     public function activeAt(iterable $periods, \DateTimeImmutable $at): bool
     {
-        foreach ($periods as $period) if ($period->isActiveAt($at)) return true;
-        return false;
+        return $this->periodAt($periods, $at) !== null;
     }
 
     public function isActive(PlayerUniverse $membership, ?\DateTimeImmutable $at = null): bool
@@ -30,8 +50,7 @@ final class VacationCalendar
     public function currentPeriod(PlayerUniverse $membership, ?\DateTimeImmutable $at = null): ?VacationPeriod
     {
         $at ??= $this->clock->now();
-        foreach ($this->periods($membership) as $period) if ($period->isActiveAt($at)) return $period;
-        return null;
+        return $this->periodAt($this->periods($membership), $at);
     }
 
     public function assertCanSendFleet(PlayerUniverse $membership): void

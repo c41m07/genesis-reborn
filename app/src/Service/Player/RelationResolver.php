@@ -68,28 +68,60 @@ final class RelationResolver
         return $this->repo->one(GuildRelation::class, ['guildA' => $a, 'guildB' => $b])?->status ?? 'neutral';
     }
 
-    public function rankingGuildBadge(?Guild $own, ?Guild $other): ?string
+    /** @param list<Guild> $guilds @return array<int,string|null> */
+    public function rankingGuildBadges(?Guild $own, array $guilds): array
     {
-        return match ($this->guildStatus($own, $other)) {
-            'allies' => $own->id === $other->id ? 'guild' : 'allied-guild',
-            'enemies' => 'enemy',
-            'non_aggression' => 'non-aggression',
-            'defense' => 'defense',
-            default => null,
-        };
+        if ($own === null || $own->archivedAt !== null || !$guilds) {
+            return [];
+        }
+        $relations = $this->repo->guildRelations($own, $guilds);
+        $badges = [];
+        foreach ($guilds as $guild) {
+            if ($guild->archivedAt !== null || $guild->universe->id !== $own->universe->id) {
+                continue;
+            }
+            $badges[$guild->id] = $guild->id === $own->id ? 'guild' : match ($relations[$guild->id]->status ?? null) {
+                'allies' => 'allied-guild', 'enemies' => 'enemy', 'non_aggression' => 'non-aggression',
+                'defense' => 'defense', default => null,
+            };
+        }
+        return $badges;
+    }
+
+    /** @param list<PlayerUniverse> $peers */
+    public function rankingPlayerRelations(PlayerUniverse $viewer, ?Guild $own, array $peers): array
+    {
+        $guilds = [];
+        foreach ($this->repo->guildMemberships($peers, $viewer->universe) as $member) {
+            $guilds[$member->playerUniverse->id] = $member->guild;
+        }
+        $guildBadges = $this->rankingGuildBadges($own, array_values($guilds));
+        $contracts = [];
+        foreach ($this->repo->personalContracts($viewer, $peers) as $contract) {
+            $peer = $contract->playerA->id === $viewer->id ? $contract->playerB : $contract->playerA;
+            $contracts[$peer->id] = $contract->status;
+        }
+        $relations = [];
+        foreach ($peers as $peer) {
+            $guild = $guilds[$peer->id] ?? null;
+            $guildBadge = $guildBadges[$guild?->id] ?? null;
+            $self = $peer->id === $viewer->id;
+            $badges = $self ? [] : $this->rankingBadges($contracts[$peer->id] ?? null, $guildBadge);
+            $relations[$peer->id] = [
+                'guild_tag' => $guild?->tag,
+                'badges' => $badges,
+                'relation' => $self ? 'self' : ($badges[0] ?? 'neutral'),
+            ];
+        }
+        return $relations;
     }
 
     /** @return list<string> Un pacte de guilde peut coexister avec un lien personnel. */
-    public function rankingPlayerBadges(PlayerUniverse $viewer, PlayerUniverse $peer, ?string $guildBadge): array
+    private function rankingBadges(?string $status, ?string $guildBadge): array
     {
-        if ($viewer->id === $peer->id || !$peer->isPlayerControlled() || $viewer->universe->id !== $peer->universe->id) {
-            return [];
-        }
         if (in_array($guildBadge, ['guild', 'allied-guild', 'enemy'], true)) {
             return [$guildBadge];
         }
-
-        $status = $this->contract($viewer, $peer)?->status;
         $badges = [];
         if (in_array($status, AllianceContract::HOSTILE_STATUSES, true)) {
             $badges[] = 'enemy';
@@ -99,7 +131,6 @@ final class RelationResolver
         if ($guildBadge !== null) {
             $badges[] = $guildBadge;
         }
-
         return $badges;
     }
 

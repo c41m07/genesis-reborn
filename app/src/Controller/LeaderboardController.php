@@ -22,43 +22,25 @@ final class LeaderboardController extends AbstractController
         $membership = $context->membership();
         $tab = $request->query->getString('tab') === 'guilds' ? 'guilds' : 'players';
         $ownGuild = $relations->guild($membership);
-        $daily = $leaderboard->forUniverse($membership);
         $categories = PlayerReportService::CATEGORIES;
         $category = $request->query->getString('category', 'points');
         if (!isset($categories[$category])) {
             $category = 'points';
         }
         $direction = $request->query->getString('direction') === 'asc' ? 'asc' : 'desc';
-        $sortField = [
-            'points' => 'total_points',
-            'buildings' => 'building_points',
-            'research' => 'research_points',
-            'fleet' => 'fleet_points',
-            'planets' => 'planets',
-            'credits' => 'credit_cents',
-        ][$category];
-        $rows = $tab === 'players' ? $daily['players'] : [];
-        // Trier avant de paginer conserve les rangs globaux et le départage des égalités.
-        usort($rows, static fn(array $a, array $b): int => $direction === 'asc' ? $a[$sortField] <=> $b[$sortField] ?: $a['ranks'][$category] <=> $b['ranks'][$category] : $a['ranks'][$category] <=> $b['ranks'][$category]);
-        $pageSize = 50;
-        $pages = max(1, (int) ceil(count($rows) / $pageSize));
-        $page = max(1, min($pages, $request->query->getInt('page', 1)));
-        $rows = array_slice($rows, ($page - 1) * $pageSize, $pageSize);
+        $daily = $leaderboard->page($membership, $tab, $category, $direction, $request->query->getInt('page', 1));
+        $rows = $daily['players'];
         $appearance = $cosmetics->forLeaderboard($membership->universe, array_column($rows, 'membership_id'));
-        // Les relations restent actuelles ; seuls les joueurs de cette page ont besoin de cet enrichissement.
+        $playerRelations = $relations->rankingPlayerRelations($membership, $ownGuild, array_column($rows, 'membership'));
         foreach ($rows as &$row) {
-            $peer = $row['membership'];
-            $row['cosmetics'] = $appearance[$peer->id] ?? [];
-            $guild = $relations->guild($peer);
-            $row['guild_tag'] = $guild?->tag;
-            $guildBadge = $relations->rankingGuildBadge($ownGuild, $guild);
-            $row['badges'] = $relations->rankingPlayerBadges($membership, $peer, $guildBadge);
-            $row['relation'] = $peer->id === $membership->id ? 'self' : ($row['badges'][0] ?? 'neutral');
+            $row['cosmetics'] = $appearance[$row['membership_id']] ?? [];
+            $row += $playerRelations[$row['membership_id']];
         }
         unset($row);
-        $guildRows = $tab === 'guilds' ? $daily['guilds'] : [];
+        $guildRows = $daily['guilds'];
+        $guildBadges = $relations->rankingGuildBadges($ownGuild, array_column($guildRows, 'guild'));
         foreach ($guildRows as &$row) {
-            $row['relation'] = $relations->rankingGuildBadge($ownGuild, $row['guild']) ?? 'neutral';
+            $row['relation'] = $guildBadges[$row['guild_id']] ?? 'neutral';
         }
         unset($row);
         return $this->render('player/leaderboard.html.twig', [
@@ -66,8 +48,8 @@ final class LeaderboardController extends AbstractController
             'categories' => $categories,
             'category' => $category,
             'direction' => $direction,
-            'page' => $page,
-            'pages' => $pages,
+            'page' => $daily['page'],
+            'pages' => $daily['pages'],
             'membership' => $membership,
             'rows' => $rows,
             'tab' => $tab,
@@ -78,14 +60,15 @@ final class LeaderboardController extends AbstractController
     #[Route('/api/classement', name: 'api_leaderboard', methods: ['GET'])]
     public function api(UniverseContext $context, DailyLeaderboard $leaderboard): JsonResponse
     {
-        $daily = $leaderboard->forUniverse($context->membership());
+        $membership = $context->membership();
+        $daily = $leaderboard->publishedRanking($membership);
         $rows = array_map(static fn(array $row): array => [
             'rank' => $row['ranks']['points'],
             'ranks' => $row['ranks'],
             'score_changes' => $row['score_changes'],
             'rank_changes' => $row['rank_changes'],
             'credit_cents' => $row['credit_cents'],
-            'username' => $row['membership']->player->username,
+            'username' => $row['username'],
             'total_points' => $row['total_points'],
             'research_points' => $row['research_points'],
             'fleet_points' => $row['fleet_points'],
@@ -96,7 +79,7 @@ final class LeaderboardController extends AbstractController
             'planets' => $row['planets'],
         ], $daily['players']);
         return $this->json([
-            'universe' => $context->membership()->universe->slug,
+            'universe' => $membership->universe->slug,
             'players' => $rows,
             'updated_at' => $daily['updated_at']->format(DATE_ATOM),
             'comparison_at' => $daily['comparison_at']?->format(DATE_ATOM),

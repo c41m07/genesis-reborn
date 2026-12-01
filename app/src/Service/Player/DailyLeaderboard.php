@@ -12,6 +12,12 @@ use Psr\Clock\ClockInterface;
 final class DailyLeaderboard
 {
     public const TIMEZONE = 'Europe/Paris';
+    private const PAGE_SIZE = 50;
+    private const SCORE_FIELDS = [
+        'points' => 'total_points', 'buildings' => 'building_points', 'research' => 'research_points',
+        'fleet' => 'fleet_points', 'planets' => 'planets', 'credits' => 'credit_cents',
+    ];
+
     public function __construct(
         private GameRepository $repo,
         private GameManager $manager,
@@ -49,16 +55,48 @@ final class DailyLeaderboard
     public function forUniverse(PlayerUniverse $viewer): array
     {
         $snapshot = $this->refresh($viewer->universe);
-        $players = [];
-        // Les identités et protections restent actuelles, seuls les scores et rangs sont figés.
-        $live = [];
-        foreach ($this->scores->playerScores($viewer) as $row) {
-            $live[$row['membership']->id] = $row;
+        return $this->dates($snapshot) + [
+            'players' => $this->withProtections($viewer, $this->playerRows($snapshot)),
+            'guilds' => $this->guildRows($snapshot),
+        ];
+    }
+
+    /** L’API publie les rangs du relevé et les pseudos actuels. */
+    public function publishedRanking(PlayerUniverse $viewer): array
+    {
+        $snapshot = $this->refresh($viewer->universe);
+        return $this->dates($snapshot) + ['players' => array_values($this->playerRows($snapshot))];
+    }
+
+    public function page(PlayerUniverse $viewer, string $tab, string $category, string $direction, int $page): array
+    {
+        $snapshot = $this->refresh($viewer->universe);
+        $dates = $this->dates($snapshot);
+        if ($tab === 'guilds') {
+            return $dates + ['players' => [], 'guilds' => $this->guildRows($snapshot), 'ownRow' => null, 'page' => 1, 'pages' => 1];
         }
-        foreach ($this->publishedPlayers($snapshot, $this->excludedMemberships($viewer->universe)) as $row) {
-            $current = $live[$row['membership_id']] ?? null;
-            if ($current !== null) {
-                $players[] = $row + ['credit_cents' => 0, 'membership' => $current['membership'], 'protection' => $current['protection']];
+        $rows = $this->playerRows($snapshot);
+        $own = $rows[$viewer->id] ?? null;
+        $field = self::SCORE_FIELDS[$category];
+        // Conserver le rang global et le départage d’origine avant de lire les protections de la page.
+        usort($rows, static fn(array $a, array $b): int => $direction === 'asc'
+            ? $a[$field] <=> $b[$field] ?: $a['ranks'][$category] <=> $b['ranks'][$category]
+            : $a['ranks'][$category] <=> $b['ranks'][$category]);
+        $pages = max(1, (int) ceil(count($rows) / self::PAGE_SIZE));
+        $page = max(1, min($pages, $page));
+        $rows = array_slice($rows, ($page - 1) * self::PAGE_SIZE, self::PAGE_SIZE);
+        return $dates + ['players' => $this->withProtections($viewer, $rows), 'guilds' => [], 'ownRow' => $own, 'page' => $page, 'pages' => $pages];
+    }
+
+    /** @return array<int,array> Lignes publiées indexées par participation. */
+    private function playerRows(LeaderboardSnapshot $snapshot): array
+    {
+        $players = [];
+        $names = $this->repo->leaderboardNames($snapshot->universe);
+        foreach ($this->publishedPlayers($snapshot, $this->excludedMemberships($snapshot->universe)) as $row) {
+            $id = $row['membership_id'];
+            if (isset($names[$id])) {
+                $players[$id] = $row + ['credit_cents' => 0, 'username' => $names[$id]];
             }
         }
         foreach (['buildings' => 'building_points', 'research' => 'research_points', 'credits' => 'credit_cents'] as $category => $field) {
@@ -66,7 +104,7 @@ final class DailyLeaderboard
                 continue;
             }
             $sorted = $players;
-            usort($sorted, static fn(array $a, array $b): int => $b[$field] <=> $a[$field] ?: strcasecmp($a['membership']->player->username, $b['membership']->player->username));
+            usort($sorted, static fn(array $a, array $b): int => $b[$field] <=> $a[$field] ?: strcasecmp($a['username'], $b['username']));
             $ranks = array_flip(array_column($sorted, 'membership_id'));
             foreach ($players as &$player) {
                 $player['ranks'][$category] ??= $ranks[$player['membership_id']] + 1;
@@ -75,9 +113,32 @@ final class DailyLeaderboard
             }
             unset($player);
         }
+        return $players;
+    }
+
+    private function withProtections(PlayerUniverse $viewer, array $rows): array
+    {
+        $scores = $this->scores->scoresForMembers($viewer, array_column($rows, 'membership_id'));
+        $current = [];
+        foreach ($scores as $score) {
+            $current[$score['membership']->id] = $score;
+        }
+        $players = [];
+        foreach ($rows as $row) {
+            $score = $current[$row['membership_id']] ?? null;
+            if ($score !== null) {
+                unset($row['username']);
+                $players[] = $row + ['membership' => $score['membership'], 'protection' => $score['protection']];
+            }
+        }
+        return $players;
+    }
+
+    private function guildRows(LeaderboardSnapshot $snapshot): array
+    {
         $guilds = [];
         $currentGuilds = [];
-        foreach ($this->repo->all(Guild::class, ['universe' => $viewer->universe, 'archivedAt' => null]) as $guild) {
+        foreach ($this->repo->all(Guild::class, ['universe' => $snapshot->universe, 'archivedAt' => null]) as $guild) {
             $currentGuilds[$guild->id] = $guild;
         }
         foreach ($snapshot->guilds as $row) {
@@ -85,9 +146,12 @@ final class DailyLeaderboard
                 $guilds[] = $row + ['guild' => $currentGuilds[$row['guild_id']]];
             }
         }
+        return $guilds;
+    }
+
+    private function dates(LeaderboardSnapshot $snapshot): array
+    {
         return [
-            'players' => $players,
-            'guilds' => $guilds,
             'updated_at' => $snapshot->updatedAt,
             'comparison_at' => $snapshot->comparisonAt,
             'next_update' => self::periodStart($this->clock->now())->modify('+12 hours'),
@@ -111,11 +175,8 @@ final class DailyLeaderboard
             }
             if (!isset($row['ranks']['buildings'], $row['ranks']['research'], $row['ranks']['credits'])) {
                 // Les anciens snapshots complètent ces rangs avec le départage actuel par pseudo.
-                foreach ($this->forUniverse($viewer)['players'] as $legacyRow) {
-                    if ($legacyRow['membership_id'] === $target->id) {
-                        return ['player' => $legacyRow, 'updated_at' => $snapshot->updatedAt];
-                    }
-                }
+                $legacy = $this->playerRows($snapshot)[$target->id] ?? null;
+                $row = $legacy === null ? null : ($this->withProtections($viewer, [$legacy])[0] ?? null);
             }
             return ['player' => $row, 'updated_at' => $snapshot->updatedAt];
         }
@@ -184,14 +245,7 @@ final class DailyLeaderboard
                 $row['ranks']['credits'] = $wealthRanks[$id];
                 unset($row['membership'], $row['protection']);
                 $old = $previousPlayers[$id] ?? null;
-                foreach ([
-                    'points' => 'total_points',
-                    'buildings' => 'building_points',
-                    'research' => 'research_points',
-                    'fleet' => 'fleet_points',
-                    'planets' => 'planets',
-                    'credits' => 'credit_cents',
-                ] as $sort => $field) {
+                foreach (self::SCORE_FIELDS as $sort => $field) {
                     $row['score_changes'][$sort] = !isset($old[$field]) ? null : $row[$field] - $old[$field];
                     $row['rank_changes'][$sort] = !isset($old['ranks'][$sort]) ? null : $old['ranks'][$sort] - $row['ranks'][$sort];
                 }

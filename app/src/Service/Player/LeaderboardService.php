@@ -30,14 +30,22 @@ final class LeaderboardService
         if (!$membership->isPlayerControlled()) {
             return null;
         }
-        return $this->scoreRows($membership, singlePlayer: true)[0] ?? null;
+        return $this->scoreRows($membership, [$membership])[0] ?? null;
     }
 
-    private function scoreRows(PlayerUniverse $context, bool $singlePlayer = false): array
+    /** @param list<int> $ids Participations visibles sur la page du classement. */
+    public function scoresForMembers(PlayerUniverse $viewer, array $ids): array
+    {
+        $members = $this->repo->membershipIdentities($viewer->universe, $ids);
+        return $members === [] ? [] : $this->scoreRows($viewer, $members);
+    }
+
+    /** @param list<PlayerUniverse>|null $selected */
+    private function scoreRows(PlayerUniverse $context, ?array $selected = null): array
     {
         $universe = $context->universe;
-        $memberships = $singlePlayer ? [$context] : $this->repo->all(PlayerUniverse::class, ['universe' => $universe]);
-        $planets = $this->repo->planets($universe, $singlePlayer ? $context : null);
+        $memberships = $selected ?? $this->repo->all(PlayerUniverse::class, ['universe' => $universe]);
+        $planets = $this->repo->planets($universe, owners: $selected);
         $fleets = $this->repo->all(Fleet::class, ['playerUniverse' => $memberships]);
         $rows = [];
         foreach ($memberships as $membership) {
@@ -82,8 +90,8 @@ final class LeaderboardService
         $tradeCriteria = [
             'universe' => $universe, 'status' => ['outbound', 'returning', 'awaiting_colony'],
         ];
-        if ($singlePlayer) {
-            $tradeCriteria['membershipId'] = $context->id;
+        if ($selected !== null) {
+            $tradeCriteria['membershipId'] = array_column($selected, 'id');
         }
         foreach ($this->repo->all(MarketTrade::class, $tradeCriteria) as $trade) {
             if (!isset($rows[$trade->membershipId])) {
@@ -117,10 +125,16 @@ final class LeaderboardService
             $row['research_points'] = intdiv($row['research_resources'], self::MATERIALS_PER_POINT);
             $row['fleet_points'] = intdiv($row['fleet_resources'], self::MATERIALS_PER_POINT);
             $row['total_points'] = $row['building_points'] + $row['research_points'] + $row['fleet_points'];
-            $row['protection'] = $this->protection->status($row['membership'], $row['total_points']);
             $result[] = $row;
         }
 
+        if ($selected !== null && count($result) > 1) {
+            return $this->protection->forLeaderboardRows($result);
+        }
+        foreach ($result as &$entry) {
+            $entry['protection'] = $this->protection->status($entry['membership'], $entry['total_points']);
+        }
+        unset($entry);
         return $result;
     }
 
