@@ -21,9 +21,14 @@ final readonly class NorthpolSchedule
 
     public static function startingOn(
         string $firstDay,
+        int $combatWindowSeconds,
         ?\DateTimeImmutable $dispatchAt = null,
         ?\DateTimeImmutable $deliveryAt = null,
     ): self {
+        if ($combatWindowSeconds < 1) {
+            throw new \DomainException('La fenêtre de combat doit être strictement positive.');
+        }
+
         $paris = new \DateTimeZone(self::TIMEZONE);
         $utc = new \DateTimeZone('UTC');
         $day = self::parseDay($firstDay, $paris);
@@ -40,8 +45,11 @@ final readonly class NorthpolSchedule
 
         $dispatchAt ??= $day->modify('+6 days')->setTime(9, 0);
         $deliveryAt ??= $day->modify('+7 days')->setTime(0, 0);
-        if ($dispatchAt <= $waves[self::WAVE_COUNT] || $deliveryAt <= $dispatchAt) {
-            throw new \DomainException('Le convoi doit partir après la dernière vague et arriver après son départ.');
+        // Le dernier round et le départ ne doivent pas être dus au même instant :
+        // les traitements différés peuvent être exécutés dans un ordre différent.
+        $lastWaveEndsAt = $waves[self::WAVE_COUNT]->add(new \DateInterval('PT'.$combatWindowSeconds.'S'));
+        if ($dispatchAt <= $lastWaveEndsAt || $deliveryAt <= $dispatchAt) {
+            throw new \DomainException('Le convoi doit partir après la fin de la dernière vague et arriver après son départ.');
         }
 
         return new self($waves, $dispatchAt->setTimezone($utc), $deliveryAt->setTimezone($utc));

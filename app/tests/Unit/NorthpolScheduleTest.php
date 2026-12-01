@@ -11,7 +11,7 @@ final class NorthpolScheduleTest extends TestCase
 {
     public function testDecemberScheduleStoresTwelveParisWavesAndConvoyInUtc(): void
     {
-        $schedule = NorthpolSchedule::startingOn('2026-12-18');
+        $schedule = NorthpolSchedule::startingOn('2026-12-18', 600);
 
         self::assertSame(range(1, 12), array_keys($schedule->waves));
         self::assertSame([
@@ -26,6 +26,7 @@ final class NorthpolScheduleTest extends TestCase
     {
         $schedule = NorthpolSchedule::startingOn(
             '2026-03-26',
+            600,
             new \DateTimeImmutable('2026-04-04T10:00:00+02:00'),
             new \DateTimeImmutable('2026-04-05T00:00:00+02:00'),
         );
@@ -39,19 +40,45 @@ final class NorthpolScheduleTest extends TestCase
     public function testInvalidCivilDateIsRejected(): void
     {
         $this->expectException(\DomainException::class);
-        NorthpolSchedule::startingOn('2026-02-30');
+        NorthpolSchedule::startingOn('2026-02-30', 600);
     }
 
     public function testDispatchAtTheLastWaveIsRejected(): void
     {
         $this->expectException(\DomainException::class);
-        NorthpolSchedule::startingOn('2026-12-18', new \DateTimeImmutable('2026-12-23T19:30:00Z'));
+        NorthpolSchedule::startingOn('2026-12-18', 600, new \DateTimeImmutable('2026-12-23T19:30:00Z'));
+    }
+
+    public function testDispatchDuringTheLastCombatIsRejected(): void
+    {
+        $this->expectException(\DomainException::class);
+        NorthpolSchedule::startingOn('2026-12-18', 600, new \DateTimeImmutable('2026-12-23T19:31:00Z'));
+    }
+
+    public function testDispatchAtTheLastRoundOfTheConfiguredWindowIsRejected(): void
+    {
+        $this->expectException(\DomainException::class);
+        NorthpolSchedule::startingOn('2026-12-18', 900, new \DateTimeImmutable('2026-12-23T19:45:00Z'));
+    }
+
+    public function testDispatchImmediatelyAfterLastRoundIsAccepted(): void
+    {
+        $departure = new \DateTimeImmutable('2026-12-23T19:45:01Z');
+        $schedule = NorthpolSchedule::startingOn('2026-12-18', 900, $departure);
+
+        self::assertSame($departure->getTimestamp(), $schedule->dispatchAt->getTimestamp());
+    }
+
+    public function testEmptyCombatWindowIsRejected(): void
+    {
+        $this->expectException(\DomainException::class);
+        NorthpolSchedule::startingOn('2026-12-18', 0);
     }
 
     public function testDeliveryAtTheDepartureIsRejected(): void
     {
         $this->expectException(\DomainException::class);
         $sameInstant = new \DateTimeImmutable('2026-12-24T08:00:00Z');
-        NorthpolSchedule::startingOn('2026-12-18', $sameInstant, $sameInstant);
+        NorthpolSchedule::startingOn('2026-12-18', 600, $sameInstant, $sameInstant);
     }
 }
