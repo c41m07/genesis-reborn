@@ -13,6 +13,22 @@ class NorthpolReward
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public ?int $id = null;
 
+    // La suppression de la colonie n'efface pas un droit déjà acquis.
+    #[ORM\Column(nullable: true)]
+    public ?int $targetPlanetId = null;
+
+    #[ORM\Column(length: 36, nullable: true)]
+    public ?string $convoyToken = null;
+
+    #[ORM\Column(nullable: true)]
+    public ?\DateTimeImmutable $dispatchedAt = null;
+
+    #[ORM\Column(nullable: true)]
+    public ?\DateTimeImmutable $deliveredAt = null;
+
+    #[ORM\Column(length: 24, nullable: true)]
+    public ?string $deliveryBlock = null;
+
     public function __construct(
         #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
         public NorthpolEdition $edition,

@@ -6,12 +6,12 @@ namespace App\Tests\Integration;
 
 use App\Entity\{Fleet, FleetFuelExpense, FleetShip, Galaxy, NorthpolContribution, NorthpolEdition, NorthpolFlight, NorthpolReward, NorthpolWave, OutboxMessage, Planet, PlanetResource, Player, PlayerUniverse, SolarSystem, Universe};
 use App\Manager\GameManager;
-use App\Message\{FleetArrived, NorthpolWaveDue};
-use App\MessageHandler\{FleetArrivedHandler, NorthpolWaveDueHandler};
+use App\Message\{FleetArrived, NorthpolConvoyDue, NorthpolWaveDue};
+use App\MessageHandler\{FleetArrivedHandler, NorthpolConvoyDueHandler, NorthpolWaveDueHandler};
 use App\Service\Colony\ResourceService;
 use App\Service\Fleet\FleetRecallService;
 use App\Service\Notification\OutboxRelay;
-use App\Service\Northpol\{NorthpolArrival, NorthpolBattleSnapshot, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolRewardLedger, NorthpolSchedule, NorthpolWaveResolution, NorthpolWaveWork};
+use App\Service\Northpol\{NorthpolArrival, NorthpolBattleSnapshot, NorthpolConvoyWork, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolRewardLedger, NorthpolSchedule, NorthpolWaveResolution, NorthpolWaveWork};
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -513,6 +513,194 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame(1, $this->em->getRepository(NorthpolReward::class)->count());
         self::assertSame(0, $this->em->getRepository(OutboxMessage::class)->count());
         self::assertSame(0, $this->em->getRepository(PlanetResource::class)->count());
+    }
+
+    public function testTheConvoyLeavesAtNineAndDeliversAtMidnightWithoutASessionOrDuplicateCredit(): void
+    {
+        [$colony, $ship, $reward] = $this->prepareConvoy();
+        $container = self::getContainer();
+        $work = $container->get(NorthpolConvoyWork::class);
+        $relay = $container->get(OutboxRelay::class);
+        $handler = $container->get(NorthpolConvoyDueHandler::class);
+        $rewardId = $reward->id;
+        $colonyId = $colony->id;
+        $shipId = $ship->id;
+
+        [$foreignFleet] = $this->outboundFleet($this->otherMember, '2026-12-18T11:30:00Z');
+        self::assertFalse($work->schedule($reward, $foreignFleet->homePlanet));
+        self::assertTrue($work->schedule($reward, $colony));
+        self::assertFalse($work->schedule($reward, $colony));
+        $departure = new NorthpolConvoyDue($rewardId, $reward->convoyToken, NorthpolConvoyDue::DEPARTURE);
+        $handler($departure);
+        self::assertNull($reward->dispatchedAt);
+        $relay->run();
+        self::assertSame([], $this->convoyMessages());
+
+        $this->clock->modify('+12 hours +20 minutes');
+        $relay->run();
+        [$departMessage] = $this->convoyMessages();
+        self::assertEquals($departure, $departMessage);
+        $handler($departMessage);
+        $handler($departMessage);
+        $dispatched = $this->em->find(NorthpolReward::class, $rewardId);
+        self::assertSame('2026-12-24 08:00:00', $dispatched->dispatchedAt?->format('Y-m-d H:i:s'));
+        $delivery = new NorthpolConvoyDue($rewardId, $dispatched->convoyToken, NorthpolConvoyDue::DELIVERY);
+        $handler($delivery);
+        self::assertNull($dispatched->deliveredAt);
+
+        $this->clock->modify('+14 hours +59 minutes +59 seconds');
+        $relay->run();
+        self::assertCount(1, $this->convoyMessages());
+        $this->clock->modify('+1 second');
+        $relay->run();
+        self::assertCount(2, $this->convoyMessages());
+        self::assertEquals($delivery, $this->convoyMessages()[1]);
+        // Un stock alimenté pendant plusieurs jours peut être plein à minuit.
+        // On laisse ici explicitement de la place pour la cargaison de recette.
+        $this->metalAtClock($colonyId);
+        $metal = $this->em->getRepository(PlanetResource::class)->findOneBy([
+            'planet' => $this->em->find(Planet::class, $colonyId), 'resourceType' => 'metal',
+        ]);
+        $metal->currentStock = 100.0;
+        $this->em->flush();
+        $before = $this->metalAtClock($colonyId);
+        $handler(new NorthpolConvoyDue($rewardId, 'previous-token', NorthpolConvoyDue::DELIVERY));
+        self::assertNull($this->em->find(NorthpolReward::class, $rewardId)->deliveredAt);
+        $handler($delivery);
+        $handler($delivery);
+        $this->em->clear();
+        $settled = $this->em->find(NorthpolReward::class, $rewardId);
+        self::assertSame('2026-12-24 23:00:00', $settled->deliveredAt?->format('Y-m-d H:i:s'));
+        self::assertNull($settled->deliveryBlock);
+        self::assertSame($before + 80.0, $this->metalAtClock($colonyId));
+        self::assertSame(8, $this->em->find(FleetShip::class, $shipId)->quantity);
+        self::assertSame(0, $this->em->getRepository(OutboxMessage::class)->count());
+    }
+
+    public function testLateQualificationCatchesUpAndKeepsTheWholeCargoWhenTheDestinationIsFull(): void
+    {
+        [$colony, $ship, $reward] = $this->prepareConvoy(2_000_000_000, qualifyLate: true);
+        $container = self::getContainer();
+        $work = $container->get(NorthpolConvoyWork::class);
+        $relay = $container->get(OutboxRelay::class);
+        $handler = $container->get(NorthpolConvoyDueHandler::class);
+        self::assertTrue($work->schedule($reward, $colony));
+        $colonyId = $colony->id;
+        $rewardId = $reward->id;
+        $shipId = $ship->id;
+        $relay->run();
+        $handler($this->convoyMessages()[0]);
+        $relay->run();
+        self::assertCount(2, $this->convoyMessages());
+        $before = $this->metalAtClock($colonyId);
+        $handler($this->convoyMessages()[1]);
+        $handler($this->convoyMessages()[1]);
+        $this->em->clear();
+
+        $held = $this->em->find(NorthpolReward::class, $rewardId);
+        self::assertNotNull($held->dispatchedAt);
+        self::assertNull($held->deliveredAt);
+        self::assertSame('cargo', $held->deliveryBlock);
+        self::assertSame(2_000_000_000, $held->cargo['resources']['metal']);
+        self::assertSame(['fighter' => ['basic' => 3]], $held->cargo['ships']);
+        self::assertSame(5, $this->em->find(FleetShip::class, $shipId)->quantity);
+        self::assertSame($before, $this->metalAtClock($colonyId));
+    }
+
+    public function testAConvoyNeverCreditsTheNewOwnerOfItsDestination(): void
+    {
+        [$colony, $ship, $reward] = $this->prepareConvoy();
+        $container = self::getContainer();
+        $work = $container->get(NorthpolConvoyWork::class);
+        $relay = $container->get(OutboxRelay::class);
+        $handler = $container->get(NorthpolConvoyDueHandler::class);
+        self::assertTrue($work->schedule($reward, $colony));
+        $colonyId = $colony->id;
+        $rewardId = $reward->id;
+        $shipId = $ship->id;
+        $replacement = new PlayerUniverse();
+        $replacement->universe = $this->member->universe;
+        $replacement->player = $this->otherMember->player;
+        $replacement->joinedAt = $this->clock->now();
+        $this->em->persist($replacement);
+        $this->clock->modify('+2 days');
+        $colony->owner = $replacement;
+        $this->em->flush();
+        $before = $this->metalAtClock($colonyId);
+        $relay->run();
+        $handler($this->convoyMessages()[0]);
+        $relay->run();
+        $handler($this->convoyMessages()[1]);
+        $this->em->clear();
+
+        $held = $this->em->find(NorthpolReward::class, $rewardId);
+        self::assertNull($held->deliveredAt);
+        self::assertSame('destination', $held->deliveryBlock);
+        self::assertSame(5, $this->em->find(FleetShip::class, $shipId)->quantity);
+        self::assertSame($before, $this->metalAtClock($colonyId));
+    }
+
+    public function testTheConvoyDoesNotCreditResourcesWhenShipsCannotBeInstalled(): void
+    {
+        [$colony, $ship, $reward] = $this->prepareConvoy(80, qualifyLate: true);
+        $container = self::getContainer();
+        $ship->quantity = 2_147_483_647;
+        $this->em->flush();
+        $colonyId = $colony->id;
+        $rewardId = $reward->id;
+        $shipId = $ship->id;
+        $work = $container->get(NorthpolConvoyWork::class);
+        $relay = $container->get(OutboxRelay::class);
+        $handler = $container->get(NorthpolConvoyDueHandler::class);
+        self::assertTrue($work->schedule($reward, $colony));
+        $relay->run();
+        $handler($this->convoyMessages()[0]);
+        $relay->run();
+        $before = $this->metalAtClock($colonyId);
+        $handler($this->convoyMessages()[1]);
+        $this->em->clear();
+
+        $held = $this->em->find(NorthpolReward::class, $rewardId);
+        self::assertNull($held->deliveredAt);
+        self::assertSame('cargo', $held->deliveryBlock);
+        self::assertSame($before, $this->metalAtClock($colonyId));
+        self::assertSame(2_147_483_647, $this->em->find(FleetShip::class, $shipId)->quantity);
+    }
+
+    /** @return array{Planet, FleetShip, NorthpolReward} */
+    private function prepareConvoy(int $metal = 80, bool $qualifyLate = false): array
+    {
+        [$colony, $wave, $ship] = $this->prepareDeparture();
+        $this->clock->modify($qualifyLate ? '+7 days' : '+5 days +8 hours +20 minutes');
+        $edition = $wave->edition;
+        $waves = $this->em->getRepository(NorthpolWave::class)->findBy(['edition' => $edition], ['waveNumber' => 'ASC']);
+        foreach ($waves as $item) {
+            $contributors = in_array($item->waveNumber, [1, 10], true) ? [$this->member->id] : [];
+            $this->ledger->record($item, $item->waveNumber <= 9, $contributors);
+        }
+        $reward = self::getContainer()->get(NorthpolRewardLedger::class)->reserve($edition, $this->member, [
+            2 => ['resources' => ['metal' => $metal], 'ships' => ['fighter' => ['basic' => 3]]],
+        ]);
+        self::assertInstanceOf(NorthpolReward::class, $reward);
+
+        return [$colony, $ship, $reward];
+    }
+
+    private function metalAtClock(int $colonyId): float
+    {
+        $manager = new GameManager($this->em);
+        $resources = self::getContainer()->get(ResourceService::class);
+
+        return $manager->transaction(fn (): float => $resources->materialize($this->em->find(Planet::class, $colonyId))['metal']->currentStock);
+    }
+
+    /** @return list<NorthpolConvoyDue> */
+    private function convoyMessages(): array
+    {
+        $sent = self::getContainer()->get('messenger.transport.async')->getSent();
+        $messages = array_map(static fn ($envelope) => $envelope->getMessage(), $sent);
+
+        return array_values(array_filter($messages, static fn ($message) => $message instanceof NorthpolConvoyDue));
     }
 
     private function raider(): array

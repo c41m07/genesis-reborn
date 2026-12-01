@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service\Northpol;
+
+use App\Entity\{NorthpolReward, OutboxMessage, Planet, PlayerUniverse};
+use App\Manager\GameManager;
+use App\Message\NorthpolConvoyDue;
+use App\Repository\GameRepository;
+use App\Service\Colony\ResourceService;
+use App\Service\Combat\LocalGarrison;
+use App\Service\PirateCampaign\PirateRecoveryHangar;
+use Psr\Clock\ClockInterface;
+use Symfony\Component\Uid\Uuid;
+
+/** Convoi hors PvP : le droit et l'outbox portent le trajet, sans flotte à intercepter. */
+final readonly class NorthpolConvoyWork
+{
+    public function __construct(
+        private GameManager $manager,
+        private GameRepository $repository,
+        private ResourceService $resources,
+        private PirateRecoveryHangar $hangar,
+        private LocalGarrison $garrison,
+        private ClockInterface $clock,
+    ) {}
+
+    /** Le futur parcours de l'édition doit fournir une colonie, sans choix implicite du worker. */
+    public function schedule(NorthpolReward $reward, Planet $target): bool
+    {
+        if ($reward->id === null || $target->id === null) {
+            return false;
+        }
+
+        return $this->manager->transaction(function () use ($reward, $target): bool {
+            $member = $reward->membership;
+            $this->lockContext($member, $target, $reward);
+            if ($reward->targetPlanetId !== null || !$member->isPlayerControlled() || !$this->owns($member, $target)
+                || $reward->edition->universe->id !== $member->universe->id
+                || !$member->universe->isAccessible($this->clock->now())) {
+                return false;
+            }
+
+            $reward->targetPlanetId = $target->id;
+            $this->publish($reward, NorthpolConvoyDue::DEPARTURE, self::storedUtc($reward->edition->dispatchAt));
+
+            return true;
+        });
+    }
+
+    public function process(NorthpolConvoyDue $message): void
+    {
+        $this->manager->transaction(function () use ($message): void {
+            $reward = $this->repository->find(NorthpolReward::class, $message->rewardId);
+            if (!$reward instanceof NorthpolReward || $reward->targetPlanetId === null) {
+                return;
+            }
+
+            $member = $reward->membership;
+            $target = $message->phase === NorthpolConvoyDue::DELIVERY
+                ? $this->repository->find(Planet::class, $reward->targetPlanetId)
+                : null;
+            $this->lockContext($member, $target, $reward);
+            if ($reward->convoyToken === null || !hash_equals($reward->convoyToken, $message->token)
+                || $reward->deliveredAt !== null || $reward->deliveryBlock !== null) {
+                return;
+            }
+
+            $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
+            if ($message->phase === NorthpolConvoyDue::DEPARTURE && $reward->dispatchedAt === null
+                && $now >= self::storedUtc($reward->edition->dispatchAt)) {
+                $reward->dispatchedAt = $now;
+                // Une clôture tardive garde les heures nominales ; le relais
+                // transmet une échéance déjà passée à sa prochaine passe.
+                $this->publish($reward, NorthpolConvoyDue::DELIVERY, self::storedUtc($reward->edition->deliveryAt));
+
+                return;
+            }
+            if ($message->phase !== NorthpolConvoyDue::DELIVERY || $reward->dispatchedAt === null
+                || $now < self::storedUtc($reward->edition->deliveryAt)) {
+                return;
+            }
+
+            if (!$member->universe->isAccessible($now) || $reward->edition->universe->id !== $member->universe->id
+                || !$target instanceof Planet || $target->id !== $reward->targetPlanetId || !$this->owns($member, $target)) {
+                $reward->deliveryBlock = 'destination';
+
+                return;
+            }
+
+            $ships = $reward->cargo['ships'];
+            $install = fn (): bool => $ships === [] || $this->hangar->install($member, $target, $ships, 0.0);
+            $credited = $reward->cargo['resources'] === []
+                ? $install()
+                : $this->resources->depositTogether($target, $reward->cargo['resources'], $install);
+            if (!$credited) {
+                // Aucun débordement, délai d'expiration ou déplacement automatique.
+                $reward->deliveryBlock = 'cargo';
+
+                return;
+            }
+
+            $reward->deliveredAt = $now;
+            if ($ships !== []) {
+                $this->manager->flush();
+                $this->garrison->enlist($target, $now);
+            }
+        });
+    }
+
+    private function lockContext(PlayerUniverse $member, ?Planet $target, NorthpolReward $reward): void
+    {
+        // Même ordre que les écritures normales sur la colonie ; l'acquittement
+        // et les stocks partagent la transaction même si le worker est rejoué.
+        $this->manager->lockCurrent($member);
+        $this->manager->lockCurrent($member->universe);
+        if ($target !== null) {
+            $this->manager->lockCurrent($target);
+        }
+        $this->manager->lockCurrent($reward);
+    }
+
+    private function owns(PlayerUniverse $member, Planet $target): bool
+    {
+        return $target->owner?->id === $member->id
+            && $target->solarSystem->galaxy->universe->id === $member->universe->id;
+    }
+
+    private function publish(NorthpolReward $reward, string $phase, \DateTimeImmutable $at): void
+    {
+        $reward->convoyToken = Uuid::v4()->toRfc4122();
+        $outbox = new OutboxMessage();
+        $outbox->kind = $phase;
+        $outbox->targetId = $reward->id;
+        $outbox->token = $reward->convoyToken;
+        $outbox->dueAt = $at;
+        $this->manager->save($outbox);
+    }
+
+    private static function storedUtc(\DateTimeImmutable $date): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable($date->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+    }
+}
