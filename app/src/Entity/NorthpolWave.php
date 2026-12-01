@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Entity;
+
+use Doctrine\ORM\Mapping as ORM;
+
+#[ORM\Entity]
+#[ORM\UniqueConstraint(name: 'northpol_wave_edition_number', columns: ['edition_id', 'wave_number'])]
+class NorthpolWave
+{
+    #[ORM\Id, ORM\GeneratedValue, ORM\Column]
+    public ?int $id = null;
+
+    #[ORM\Column(nullable: true)]
+    public ?bool $victory = null;
+
+    #[ORM\Column(nullable: true)]
+    public ?\DateTimeImmutable $resolvedAt = null;
+
+    public function __construct(
+        #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+        public NorthpolEdition $edition,
+        #[ORM\Column]
+        public int $waveNumber,
+        #[ORM\Column]
+        public \DateTimeImmutable $startsAt,
+        #[ORM\Column]
+        public \DateTimeImmutable $endsAt,
+    ) {}
+}

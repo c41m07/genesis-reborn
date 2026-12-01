@@ -17,6 +17,7 @@ final readonly class NorthpolSchedule
         public array $waves,
         public \DateTimeImmutable $dispatchAt,
         public \DateTimeImmutable $deliveryAt,
+        public int $combatWindowSeconds,
     ) {}
 
     public static function startingOn(
@@ -52,7 +53,7 @@ final readonly class NorthpolSchedule
             throw new \DomainException('Le convoi doit partir après la fin de la dernière vague et arriver après son départ.');
         }
 
-        return new self($waves, $dispatchAt->setTimezone($utc), $deliveryAt->setTimezone($utc));
+        return new self($waves, $dispatchAt->setTimezone($utc), $deliveryAt->setTimezone($utc), $combatWindowSeconds);
     }
 
     private static function parseDay(string $date, \DateTimeZone $timezone): \DateTimeImmutable
