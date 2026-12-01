@@ -965,3 +965,4 @@ Dans **Univers → Mesures → Ouvrir l’Observatoire**, quatre rubriques de co
 - Relevé des dépenses de catalogue (chantier en cours) : le journal conserve les montants réellement débités et crédités après la fin des commandes. [Périmètre et limites](docs/OBSERVATOIRE_DEPENSES.md).
 - Comparaison des mises à jour : repère de publication, fenêtres de durée égale et nouvelle période de suivi sans suppression de données.
 - Observatoire Performance : mesures échantillonnées de chargement et de traitements, activables uniquement sur décision d’exploitation. [Tests, périmètre et limites](docs/OBSERVATOIRE_PERFORMANCE.md).
+- Flottes et production · [mesures de la recherche de destinations, du bouton Max et de la construction](docs/LATENCE_PARCOURS_JOUEURS.md).

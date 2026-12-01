@@ -18,6 +18,7 @@ une seule référence par sujet ; les anciens bilans ne décrivent pas l’état
 | Retrouver toutes les routes, gabarits, interactions et variantes à examiner | [Inventaire des interfaces](INVENTAIRE_INTERFACES.md) |
 | Suivre le nettoyage progressif et reprendre le chantier | [Rework V1](REWORK_V1.md) |
 | Consulter les mesures de refactorisation et reprendre le prochain lot | [Audit et mesures](AUDIT_REFACTORISATION.md) · [Suivi de reprise](SUIVI_REFACTORISATION.md) |
+| Analyser une attente après un clic dans Flottes ou en production | [Mesures, protections et pistes de diagnostic](LATENCE_PARCOURS_JOUEURS.md) |
 | Utiliser les crédits, le dépôt et les offres entre joueurs | [Bourse de ressources](BOURSE_DE_RESSOURCES.md) |
 | Comprendre les règles actuelles | [REGLES](REGLES.md) |
 | Comprendre la détection des sondes et les essais Alpha | [Espionnage](REGLES.md#espionnage) |
