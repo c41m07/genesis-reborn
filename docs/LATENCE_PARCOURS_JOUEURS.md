@@ -74,6 +74,11 @@ Le clic seul demande deux requêtes HTTP en mode classique et une en mode ciblé
 
 Le parcours HTTP vérifie la protection CSRF, le refus après dépense du stock et le rejeu du jeton. Des ordres simultanés ne produisent qu’un débit par achat accepté. Chromium a vérifié le double clic, deux achats successifs, le formulaire sans JavaScript, le filtre du catalogue, le focus et la saisie d’une autre quantité, ainsi que l’abandon d’une confirmation arrivée après un changement de rubrique.
 
+## Lot 5 — Trafic affiché sur le radar
+
+Le radar d’une galaxie affichait les mêmes 12 trajectoires avant et après le changement. À partir du lot 4, sans flotte extérieure, la route passe de 33 à 22 SELECT et de 38,0 à 30,7 ms. Avec 256 flottes privées supplémentaires d’un autre commandant circulant dans une autre galaxie du même univers, elle passe de 33 à 22 SELECT et de 84,2 à 38,6 ms. Les lignes envoyées par MariaDB passent de 334 à 78 dans ce second cas et restent à 78 dans le premier. Elles incluent les lectures communes à la requête.
+Les mesures portent sur le GET authentifié `/flottes/surveillance`, avec la même galaxie et la même horloge sur une base isolée. Les temps sont les médianes de trois séries de cinq passages à chaud. Les règles de visibilité et les trajets spéciaux dont les coordonnées sont archivées sont vérifiés sur la route réelle.
+
 ## Revue transversale et mesures restantes
 
 La revue a recherché les lectures répétées en boucle, données chargées avant filtrage, calculs de score globaux et actualisations concurrentes dans les sources PHP, Twig et JavaScript. Les vérifications de bout en bout portent sur les parcours du tableau. Pour reprendre l’analyse au-delà de ces mesures :

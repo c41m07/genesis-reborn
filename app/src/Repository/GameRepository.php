@@ -999,9 +999,9 @@ final class GameRepository
         return $row ? ['count' => (int) $row['total'], 'colony' => (int) $row['colony']] : ['count' => 0, 'colony' => null];
     }
 
-    public function activeFleetsInUniverse(Universe $universe): array
+    public function activeFleetsInUniverse(Universe $universe, ?Galaxy $galaxy = null): array
     {
-        return $this->em->createQueryBuilder()->select(
+        $query = $this->em->createQueryBuilder()->select(
             'f',
             'pu',
             'fleetOwner',
@@ -1022,7 +1022,15 @@ final class GameRepository
             'orbit_pending',
             'occupying',
             'station_waiting',
-        ])->orderBy('f.arrivalAt', 'ASC')->getQuery()->getResult();
+        ]);
+        if ($galaxy !== null) {
+            // Les stationnements et les sorties du Centre peuvent partir d’un système enregistré dans la navigation.
+            // FleetVisibility résout leurs véritables extrémités, y compris les anciens formats.
+            $query->andWhere('(homeGalaxy = :galaxy OR destinationGalaxy = :galaxy OR directGalaxy = :galaxy OR f.mission IN (:specialMissions))')
+                ->setParameter('galaxy', $galaxy)
+                ->setParameter('specialMissions', ['station', \App\Service\Guild\GuildCommandSortieDeparture::MISSION]);
+        }
+        return $query->orderBy('f.arrivalAt', 'ASC')->addOrderBy('f.id', 'ASC')->getQuery()->getResult();
     }
 
     /** @return array<int,\App\Entity\CombatEvent> */

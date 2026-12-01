@@ -1,7 +1,7 @@
 <?php
 namespace App\Tests\Controller;
 
-use App\Entity\{AllianceContract,Fleet,FleetShip,Guild,GuildMember,Planet,PlanetDefense,Player,Universe};
+use App\Entity\{AllianceContract,Fleet,FleetShip,Galaxy,Guild,GuildMember,Planet,PlanetDefense,Player,SolarSystem,Universe};
 use App\Service\Player\{LeaderboardService,RegistrationService};
 use App\Service\Universe\{UniverseImporter,UniverseService};
 use App\Validator\DTO\RegistrationData;
@@ -277,6 +277,56 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         $this->client->request('GET','/carte-v2?galaxy='.$otherHome->solarSystem->galaxy->id);
         self::assertResponseStatusCodeSame(404);
     }
+    public function testRadarIncludesArchivedSpecialRoutesAndSkipsTrafficBetweenOtherSystems(): void
+    {
+        [$viewer, $home] = $this->player('RadarPilot');
+        $galaxy = new Galaxy();
+        $galaxy->universe = $home->solarSystem->galaxy->universe;
+        $galaxy->name = 'Galaxie du radar';
+        $system = new SolarSystem();
+        $system->galaxy = $galaxy;
+        $system->name = 'Relais radar';
+        $system->coordX = 0;
+        $system->coordY = 0;
+        $outside = new Planet();
+        $outside->solarSystem = $system;
+        $outside->name = 'Quai de départ';
+        $outside->position = 1;
+        foreach ([$galaxy, $system, $outside] as $entity) {
+            $this->em->persist($entity);
+        }
+        $this->em->flush();
+        $localGalaxyId = $home->solarSystem->galaxy->id;
+
+        // Le Centre et le stationnement parcourent la galaxie locale malgré des colonnes de départ et d’arrivée extérieures.
+        $station = $this->fleet($viewer, $outside, $outside, 'station', 'station_waiting');
+        $station->navigation = ['station' => ['position_planet_id' => $home->id]];
+        $sortie = $this->fleet($viewer, $outside, $outside, 'hall_command');
+        $sortie->navigation = ['origin' => [$home->solarSystem->id], 'target' => [$system->id]];
+        $outbound = $this->fleet($viewer, $home, $outside, 'explore');
+        $outsideIds = [];
+        for ($i = 0; $i < 16; ++$i) {
+            $outsideIds[] = $this->fleet($viewer, $outside, $outside, 'transport', 'idle')->id;
+        }
+        $db = $this->em->getConnection();
+        $read = function () use ($db, $viewer, $localGalaxyId): array {
+            $before = (int) $db->fetchNumeric("SHOW SESSION STATUS LIKE 'Rows_sent'")[1];
+            $map = $this->surveillance($viewer, $localGalaxyId);
+            return [array_column($map['flights'], 'id'), (int) $db->fetchNumeric("SHOW SESSION STATUS LIKE 'Rows_sent'")[1] - $before];
+        };
+        $read();
+        [$ids, $before] = $read();
+        self::assertContains($station->id, $ids);
+        self::assertContains($sortie->id, $ids);
+        self::assertContains($outbound->id, $ids);
+
+        $db->executeStatement("UPDATE fleet SET status = 'traveling' WHERE id IN (?)", [$outsideIds], [\Doctrine\DBAL\ArrayParameterType::INTEGER]);
+        [$current, $after] = $read();
+        self::assertSame($ids, $current);
+        // Une petite marge tolère une lecture accessoire, tout en détectant l’hydratation des 16 vols extérieurs.
+        self::assertLessThanOrEqual($before + 4, $after);
+    }
+
     public function testUnknownFallbackColonyIsNeverExposedByARecalledFleet(): void
     {
         [$viewer,$target]=$this->player('RecallViewer');[$owner,$home]=$this->player('RecallOwner');
