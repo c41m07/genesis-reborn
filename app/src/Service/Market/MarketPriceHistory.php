@@ -14,6 +14,34 @@ final readonly class MarketPriceHistory
 
     public function __construct(private MarketHistoryRepository $repo, private ClockInterface $clock) {}
 
+    /** La tendance visible utilise les mouvements physiques des dernières 24 heures. */
+    public function trends(ResourceMarket $market, array $currentRows): array
+    {
+        $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
+        $from = $now->modify('-1 day')->format('Y-m-d H:i:s');
+        $settings = $this->repo->settingsAt($market->universe, $from);
+        if (!($settings['enabled'] ?? false)) {
+            return array_fill_keys(array_keys($currentRows), null);
+        }
+        $stock = $market->stock;
+        $changes = $this->repo->stockChanges($market->universe, $from, $now->format('Y-m-d H:i:s'));
+        foreach ($changes[0] ?? [] as $resource => $quantity) {
+            $stock[$resource] = ($stock[$resource] ?? 0) - $quantity;
+        }
+        $trends = [];
+        $targets = $settings['targets'] ?? [];
+        foreach (MarketPricing::scarcity($targets, $stock) as $resource => $demand) {
+            $previous = MarketPricing::index($resource, $demand, $targets[$resource] ?? 0) / MarketPricing::SCALE;
+            $trends[$resource] = $this->trend($currentRows[$resource]['index'], $previous);
+        }
+        return $trends;
+    }
+
+    private function trend(float $current, ?float $previous): ?float
+    {
+        return $previous === null ? null : 100 * ($current - $previous) / $previous;
+    }
+
     public function forMarket(ResourceMarket $market): array
     {
         $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
@@ -53,7 +81,7 @@ final readonly class MarketPriceHistory
             $previous = $series[1]['station'];
             $rows = array_reverse($series);
             $history[$resource] = [
-                'trend' => $previous !== null ? 100 * ($series[0]['station'] - $previous) / $previous : null,
+                'trend' => $this->trend($series[0]['station'], $previous),
                 'rows' => $rows,
                 'charts' => [7 => $this->chart(array_slice($rows, -7)), 30 => $this->chart($rows)],
             ];

@@ -23,6 +23,23 @@ final class MarketController extends AbstractController
     ): Response {
         $member = $context->membership();
         $universe = $member->universe;
+        $showHistory = $request->isMethod('GET') && $request->query->getBoolean('historique');
+        if ($showHistory && $request->query->getInt('participation') !== $member->id) {
+            throw $this->createNotFoundException('Comptoir inaccessible.');
+        }
+        if ($showHistory && $request->headers->get('X-Genesis-History') === '1') {
+            $history = $presentation->history($universe);
+            if ($history === null) {
+                throw $this->createNotFoundException('Comptoir inaccessible.');
+            }
+            return $this->render('market/_price_history.html.twig', [
+                'history' => $history, 'labels' => MarketPresentation::LABELS,
+                'zone' => $member->player->preferences['timezone'] ?? 'Europe/Paris',
+            ], new Response(headers: [
+                'Cache-Control' => 'private, no-store', 'Vary' => 'X-Genesis-History',
+                'X-Genesis-Membership' => (string) $member->id,
+            ]));
+        }
         $session = $request->getSession();
         $sessionKey = 'market_quote_'.$member->id;
         $draftKey = 'market_draft_'.$member->id;
@@ -129,7 +146,7 @@ final class MarketController extends AbstractController
         }
         $planet = $byId[$request->query->getInt('planet', $quote['details']['planet'] ?? $draft['planet'] ?? 0)] ?? ($colonies[0] ?? null);
         $ships = [];
-        $overview = $presentation->overview($universe);
+        $overview = $presentation->overview($universe, $showHistory);
         if ($overview['market']?->enabled && $planet && !$quote) {
             $stock = $terms->cargos($member, $planet);
             foreach (GameCatalog::TIERS as $tier) {
@@ -137,6 +154,7 @@ final class MarketController extends AbstractController
             }
         }
         return $this->render('market/index.html.twig', $overview + [
+            'historyParameters' => array_intersect_key($request->query->all(), array_flip(['operation', 'resource', 'planet'])) + ['historique' => 1, 'participation' => $member->id, '_fragment' => 'market-history-title'],
             'banner' => $presentation->banner($universe, 'station'),
             'account' => $players->account($member), 'operations' => $operations, 'draft' => $draft, 'member' => $member,
             'colonies' => $member->orderedColonies($colonies), 'planet' => $planet, 'trades' => $markets->trades($universe, $member->id),
@@ -145,6 +163,6 @@ final class MarketController extends AbstractController
             'fleetLimit' => $ships ? $catalog->forUniverse($universe)['limits']['max_fleet_size'] : 0, 'fee' => MarketPricing::FEE_PERCENT,
             'labels' => MarketPresentation::LABELS, 'ranks' => array_combine(GameCatalog::TIERS, ['Basique', 'Intermédiaire', 'Supérieur']),
             'maxLot' => MarketPricing::MAX_LOT, 'utcNow' => $clock->now(),
-        ]);
+        ], new Response(headers: ['Cache-Control' => 'private, no-store', 'Vary' => 'X-Genesis-History']));
     }
 }

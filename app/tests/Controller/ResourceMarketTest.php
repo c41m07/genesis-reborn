@@ -222,9 +222,10 @@ final class ResourceMarketTest extends WebTestCase
         self::assertSame(1, $this->em->find(FleetShip::class, $advanced->id)->quantity);
 
         $this->clock->sleep(23 * 3600);
-        $this->client->request('GET', '/bourse');
+        $page = $this->client->request('GET', '/bourse');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.market-trend[data-direction="-1"]', 'Baisse de 2,0 %');
+        $this->client->click($page->selectLink('Afficher les cours détaillés')->link());
         self::assertSelectorTextSame('.market-series[data-resource="nano"] tbody tr:nth-child(2) td', '4,0000');
     }
 
@@ -780,6 +781,20 @@ final class ResourceMarketTest extends WebTestCase
         self::assertStringContainsString('↘ Baisse de 5,0 %', $trends->eq(2)->text());
         self::assertStringContainsString('= Stable 0,0 %', $trends->eq(3)->text());
 
+        self::assertCount(0, $page->filter('.market-series'));
+        $url = $page->selectLink('Afficher les cours détaillés')->link()->getUri();
+        $page = $this->client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+        self::assertCount(1, $page->filter('details.market-history[open]'));
+        self::assertSame($trends->each(static fn ($cell) => $cell->text()), $page->filter('.market-trend')->each(static fn ($cell) => $cell->text()));
+        $fragment = $this->client->request('GET', $url, server: ['HTTP_X_GENESIS_HISTORY' => '1']);
+        self::assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('X-Genesis-Membership', (string) $admin->currentPlayerUniverse->id);
+        self::assertCount(0, $fragment->filter('#market-prices'));
+        self::assertCount(8, $fragment->filter('svg'));
+        self::assertSame($page->filter('.market-series')->each(static fn ($row) => $row->html()), $fragment->filter('.market-series')->each(static fn ($row) => $row->html()));
+        $this->client->request('GET', '/bourse?historique=1&participation=0', server: ['HTTP_X_GENESIS_HISTORY' => '1']);
+        self::assertResponseStatusCodeSame(404);
         $metal = $page->filter('.market-series[data-resource="metal"]');
         $rows = $metal->filter('tbody tr');
         self::assertCount(30, $rows);
@@ -791,6 +806,36 @@ final class ResourceMarketTest extends WebTestCase
         self::assertSame('Aucune vente enregistrée', $rows->eq(29)->filter('td')->eq(1)->text());
         self::assertStringContainsString('19:40', $rows->first()->filter('time')->text());
         self::assertStringContainsString('20:40', $rows->last()->filter('time')->text());
+
+        $admin = $this->em->find(Player::class, $admin->id);
+        $world = $this->em->find(Universe::class, $world->id);
+        $station->configure($admin, $world, false, $targets);
+        $this->client->request('GET', $url, server: ['HTTP_X_GENESIS_HISTORY' => '1']);
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testHistoryTreatsTheExact24HourBoundaryLikeThePublishedCharts(): void
+    {
+        [$player] = $this->fixture('HistoryBoundary', true);
+        $member = $player->currentPlayerUniverse;
+        $station = self::getContainer()->get(WeeklyMerchantDelivery::class);
+        $targets = $this->targets();
+        $station->configure($player, $member->universe, true, $targets);
+        $this->clock->sleep(86400);
+        $station->configure($player, $member->universe, false, $targets);
+        $this->clock->sleep(1);
+        $station->configure($player, $member->universe, true, $targets);
+        $this->clock->sleep(86399);
+        $this->client->loginUser($player);
+        foreach (['—', '='] as $label) {
+            $page = $this->client->request('GET', '/bourse');
+            $compact = $page->filter('.market-trend')->each(static fn ($cell) => $cell->text());
+            self::assertCount(4, $compact);
+            self::assertStringContainsString($label, $compact[0]);
+            $details = $this->client->click($page->selectLink('Afficher les cours détaillés')->link());
+            self::assertSame($compact, $details->filter('.market-trend')->each(static fn ($cell) => $cell->text()));
+            $this->clock->sleep(1);
+        }
     }
 
     public function testInsufficientListingCreditsLeaveGoodsAndOrdersIntact(): void

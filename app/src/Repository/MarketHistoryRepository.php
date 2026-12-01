@@ -44,14 +44,20 @@ final readonly class MarketHistoryRepository
         return $changes;
     }
 
+    public function settingsAt(Universe $world, string $at): ?array
+    {
+        $json = $this->db->fetchOne(
+            "SELECT details FROM admin_audit_log WHERE action = 'market_settings' AND target_type = 'universe'
+             AND target_id = ? AND created_at <= ? ORDER BY created_at DESC, id DESC LIMIT 1",
+            [$world->id, $at],
+        );
+        return $json === false ? null : json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+    }
+
     /** Seuls les réglages effectifs en fin de tranche sont nécessaires, y compris le dernier antérieur à la fenêtre. */
     public function settings(Universe $world, string $from, string $now, int $days): array
     {
         $scope = "action = 'market_settings' AND target_type = 'universe' AND target_id = ?";
-        $previous = $this->db->fetchOne(
-            "SELECT details FROM admin_audit_log WHERE $scope AND created_at <= ? ORDER BY created_at DESC, id DESC LIMIT 1",
-            [$world->id, $from],
-        );
         $rows = $this->db->fetchAllKeyValue(
             "SELECT bucket, details FROM (
                 SELECT TIMESTAMPDIFF(SECOND, created_at, ?) DIV 86400 AS bucket, details,
@@ -61,10 +67,12 @@ final readonly class MarketHistoryRepository
              ) AS settings WHERE position_in_bucket = 1",
             [$now, $now, $world->id, $from, $now],
         );
-        if ($previous !== false) {
-            $rows[$days] = $previous;
+        $settings = array_map(static fn (string $json): array => json_decode($json, true, flags: JSON_THROW_ON_ERROR), $rows);
+        $previous = $this->settingsAt($world, $from);
+        if ($previous !== null) {
+            $settings[$days] = $previous;
         }
-        return array_map(static fn (string $json): array => json_decode($json, true, flags: JSON_THROW_ON_ERROR), $rows);
+        return $settings;
     }
 
     /** Prix payé par unité en crédits, pondéré par les quantités effectivement achetées. */
