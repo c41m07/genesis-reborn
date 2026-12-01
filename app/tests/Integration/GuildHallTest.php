@@ -838,6 +838,15 @@ final class GuildHallTest extends KernelTestCase
         [$owner, $origin, $guild] = $this->guild('SortieLeader', 'SLD');
         [$enemy, $target, $enemyGuild] = $this->guild('SortieTarget', 'STG');
         if ($wartime) {
+            // Les deux colonies de départ peuvent partager le même système déjà découvert.
+            $system = $this->unknownSystem($owner);
+            $target = $this->em->getRepository(Planet::class)->findOneBy(
+                ['solarSystem' => $system, 'owner' => null, 'npcPlanet' => false],
+                ['position' => 'ASC'],
+            );
+            self::assertInstanceOf(Planet::class, $target);
+            $target->acquireBy($enemy, $clock->now());
+            $this->discover($enemy, $system);
             $owner->joinedAt = $enemy->joinedAt = $clock->now()->modify('-30 days');
             foreach ([$origin, $target] as $colony) {
                 $mine = $this->em->getRepository(PlanetBuilding::class)->findOneBy([
