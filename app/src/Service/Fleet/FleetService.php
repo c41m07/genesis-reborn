@@ -348,7 +348,11 @@ final class FleetService
         $this->manager->transaction(function()use($id,$token){
             $f=$this->repo->find(Fleet::class,$id);if(!$f) return;
             $m=$f->playerUniverse;$this->guard->lockMembershipForProcessing($m);$this->manager->lock($f);
-            if(!in_array($f->status,['traveling','returning','defending','orbiting'],true) || !hash_equals($f->dispatchToken,$token) || !$f->arrivalAt || $f->arrivalAt>$this->clock->now()) return;
+            $arrival = $f->arrivalAt;
+            if ($f->mission === NorthpolFlights::MISSION && $arrival !== null) {
+                $arrival = new \DateTimeImmutable($arrival->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+            }
+            if(!in_array($f->status,['traveling','returning','defending','orbiting'],true) || !hash_equals($f->dispatchToken,$token) || !$arrival || $arrival>$this->clock->now()) return;
             if ($f->mission === GuildCommandSortieDeparture::MISSION) {
                 return;
             }

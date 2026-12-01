@@ -9,6 +9,7 @@ use App\Manager\GameManager;
 use App\Message\FleetArrived;
 use App\MessageHandler\FleetArrivedHandler;
 use App\Service\Colony\ResourceService;
+use App\Service\Fleet\FleetRecallService;
 use App\Service\Notification\OutboxRelay;
 use App\Service\Northpol\{NorthpolArrival, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolSchedule};
 use Doctrine\ORM\EntityManagerInterface;
@@ -195,28 +196,8 @@ final class NorthpolLedgerTest extends KernelTestCase
 
     public function testRealDepartureAndWorkerReserveAndBurnFuelOnce(): void
     {
-        $this->clock->modify('-20 minutes');
+        [$origin, $wave, $ship, $hydrogen] = $this->prepareDeparture();
         $container = self::getContainer();
-        $container->set('clock', $this->clock);
-        [$idle, $ship] = $this->outboundFleet($this->member, '2026-12-18T11:30:00Z');
-        $origin = $idle->homePlanet;
-        $origin->position = 9;
-        $system = $idle->destinationSystem;
-        $idle->mission = 'idle';
-        $idle->status = 'idle';
-        $idle->arrivalAt = null;
-        $idle->departureAt = null;
-        $idle->destinationSystem = null;
-        $idle->dispatchToken = '';
-        $container->get(ResourceService::class)->initialize($origin);
-        $this->em->flush();
-        $hydrogen = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $origin, 'resourceType' => 'hydrogen']);
-        $hydrogen->currentStock = 100;
-        $hydrogen->productionRate = 0;
-        $this->em->flush();
-
-        $edition = $this->ledger->prepare($this->member->universe, $this->schedule, $system);
-        $wave = $this->em->getRepository(NorthpolWave::class)->findOneBy(['edition' => $edition, 'waveNumber' => 1]);
         $departure = $container->get(NorthpolDeparture::class);
         $manifest = ['fighter' => ['basic' => 3]];
         $request = str_repeat('a', 32);
@@ -258,6 +239,84 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertEqualsWithDelta($reserved / 2, $fleet->reservedFuel, 0.000001);
         self::assertSame(1, $this->em->getRepository(FleetFuelExpense::class)->count(['fleetId' => $fleet->id]));
         self::assertSame(2, $this->em->find(FleetShip::class, $shipId)->quantity);
+    }
+
+    public function testRealRecallReturnsOnceAndNeverAdmitsTheFleet(): void
+    {
+        [$origin, $wave, $ship] = $this->prepareDeparture();
+        $container = self::getContainer();
+        $receipt = $container->get(NorthpolDeparture::class)->send(
+            $this->member, $origin, $wave, ['fighter' => ['basic' => 3]], 1, str_repeat('c', 32),
+        );
+        $fleetId = $receipt->fleetId;
+        $firstId = $receipt->id;
+        $shipId = $ship->id;
+        $waveId = $wave->id;
+        $outboundToken = $receipt->dispatchToken;
+        $fleet = $this->em->find(Fleet::class, $fleetId);
+        $this->clock->sleep(15);
+        $recall = $container->get(FleetRecallService::class);
+        $quote = $recall->preview($this->member, $fleet);
+        self::assertTrue($recall->recall($this->member, $fleetId, null, $quote['version'], str_repeat('d', 32)));
+        self::assertNotNull($receipt->withdrawnAt);
+        $returnToken = $fleet->dispatchToken;
+        self::assertNotSame($outboundToken, $returnToken);
+        $handler = $container->get(FleetArrivedHandler::class);
+        $handler(new FleetArrived($fleetId, $returnToken));
+        self::assertSame('returning', $fleet->status);
+
+        $this->clock->modify('+20 minutes');
+        $relay = $container->get(OutboxRelay::class);
+        $relay->run();
+        $seen = [];
+        foreach ($container->get('messenger.transport.async')->getSent() as $envelope) {
+            $message = $envelope->getMessage();
+            if ($message instanceof FleetArrived && $message->fleetId === $fleetId) {
+                $seen[$message->dispatchToken] = $message;
+            }
+        }
+        self::assertCount(2, $seen);
+        $handler = $container->get(FleetArrivedHandler::class);
+        $handler($seen[$outboundToken]);
+        $handler($seen[$returnToken]);
+        $handler($seen[$returnToken]);
+
+        $this->em->clear();
+        $fleet = $this->em->find(Fleet::class, $fleetId);
+        $receipt = $this->em->find(NorthpolFlight::class, $firstId);
+        self::assertSame('completed', $fleet->status);
+        self::assertNull($receipt->composition);
+        self::assertSame(5, $this->em->find(FleetShip::class, $shipId)->quantity);
+        self::assertSame([], $container->get(NorthpolFlights::class)->lineup($this->em->find(NorthpolWave::class, $waveId)));
+    }
+
+    /** @return array{Planet, NorthpolWave, FleetShip, PlanetResource} */
+    private function prepareDeparture(): array
+    {
+        $this->clock->modify('-20 minutes');
+        $container = self::getContainer();
+        $container->set('clock', $this->clock);
+        [$idle, $ship] = $this->outboundFleet($this->member, '2026-12-18T11:30:00Z');
+        $origin = $idle->homePlanet;
+        $origin->position = 9;
+        $system = $idle->destinationSystem;
+        $idle->mission = 'idle';
+        $idle->status = 'idle';
+        $idle->arrivalAt = null;
+        $idle->departureAt = null;
+        $idle->destinationSystem = null;
+        $idle->dispatchToken = '';
+        $container->get(ResourceService::class)->initialize($origin);
+        $this->em->flush();
+        $hydrogen = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $origin, 'resourceType' => 'hydrogen']);
+        $hydrogen->currentStock = 100;
+        $hydrogen->productionRate = 0;
+        $this->em->flush();
+
+        $edition = $this->ledger->prepare($this->member->universe, $this->schedule, $system);
+        $wave = $this->em->getRepository(NorthpolWave::class)->findOneBy(['edition' => $edition, 'waveNumber' => 1]);
+
+        return [$origin, $wave, $ship, $hydrogen];
     }
 
     public function testDepartureWithInsufficientShipsDoesNotReserveAnOrder(): void

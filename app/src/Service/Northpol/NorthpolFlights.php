@@ -179,6 +179,14 @@ final readonly class NorthpolFlights
         });
     }
 
+    /** Le rappel a déjà verrouillé la participation, la colonie et la flotte. */
+    public function withdrawForRecall(Fleet $fleet): bool
+    {
+        $receipt = $this->em->getRepository(NorthpolFlight::class)->findOneBy(['fleetId' => $fleet->id]);
+
+        return $receipt instanceof NorthpolFlight && $this->withdraw($receipt->wave, $fleet, $fleet->dispatchToken);
+    }
+
     private function receiptFor(int $fleetId): ?NorthpolFlight
     {
         return $this->em->createQuery('SELECT f FROM '.NorthpolFlight::class.' f WHERE f.fleetId = :fleet')
