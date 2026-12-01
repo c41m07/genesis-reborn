@@ -38,13 +38,18 @@
         {% if head and head.item.startedAt %}{{ queueProgress }}{% endif %}
     </summary>
     <div class="catalog-follow-panel">
-{% elseif section == 'overview' and type != 'research' %}<details class="scene-operation colony-queue-fold" data-queue-type="{{ type }}" data-catalog-disclosure="colony-{{ type }}"><summary><span class="pont-queue-icone">{{ ui.icon(type == 'building' ? 'buildings' : 'shipyard') }}</span><span class="pont-queue-nom"><b>{{ type == 'building' ? 'Bâtiment' : 'Vaisseaux et défenses' }}</b><small>{{ head ? head.label : 'File disponible' }}{% if head %} · {{ head.item.itemLevel ? 'Niveau ' ~ head.item.itemLevel : '× ' ~ head.item.quantity }}{% endif %}</small></span>{% if head %}<time datetime="{{ head.finish|date('c') }}">{{ head.finish|date('H:i', preferences.timezone) }}</time>{% endif %}<span class="pont-plus" aria-hidden="true"></span></summary><div class="colony-queue-fold-body">{% else %}<div class="scene-operation" data-queue-type="{{ type }}">{% endif %}
+{% else %}
+    <div class="scene-operation" data-queue-type="{{ type }}">
+{% endif %}
 <div class="operation-heading"><span class="operation-type">{{ ui.icon(type=='building'?'buildings':(type=='research'?'research':'fleet')) }}{{ label }}</span>{% if catalogue and head %}<span class="queue-capacity">{{ items|length }}/{{ orderLimit }} commandes</span>{% endif %}{% if items|length>1 %}<span class="queue-extra" title="{{ items|length-1 }} {{ type=='research' ? 'autres recherches dans la file commune' : 'commandes supplémentaires en attente' }}">+{{ items|length-1 }}</span>{% endif %}</div>
 {% if catalogue and items|length > orderLimit %}<p class="muted">Les commandes déjà lancées sont conservées. Attendez qu’il reste moins de {{ orderLimit }} commandes pour en ajouter.</p>{% endif %}
 {% if type=='research' %}<p class="muted">File commune à vos colonies de cet univers.{% if head %} Recherche en cours depuis {{ head.item.planet.name }}.{% endif %}</p>{% if research_parallel_count|default(0)>1 %}<p role="status">Les recherches déjà commencées se terminent. Les suivantes attendent dans la file commune.</p>{% endif %}{% endif %}
 {% if head %}<div class="operation-name"><strong>{{ head.label }}</strong><small>{% if head.item.itemLevel %}Niveau {{ head.item.itemLevel }}{% else %}× {{ head.item.quantity|quantity }}{% endif %}</small></div>
 {{ queueProgress }}
-<details class="queue-details"{% if catalogue %} open{% endif %}><summary>{{ vacation?'Consulter':'Gérer' }} la file <span>({{ items|length }})</span></summary><div class="queue-detail-list">{% for row in items %}{% set q=row.item %}<div class="queue-detail-item"><span><strong>{{ row.label }}</strong><small>{% if q.itemLevel %}Niveau {{ q.itemLevel }}{% else %}× {{ q.quantity|quantity }}{% endif %} · {{ q.startedAt?(vacation?'En pause':'En cours'):'En attente' }}{% if not q.startedAt %} · {{ duration_label(row.duration) }} estimé{% endif %}{% if type=='research' %} · {{ q.planet.name }}{% endif %}</small></span>{% if not vacation %}<a class="text-button" href="{{ path('app_queue_cancel_preview',{id:planet.id,itemId:q.id,section:section}) }}" aria-label="Préparer l’annulation de {{ row.label }} et ses dépendances">Préparer l’annulation</a>{% endif %}</div>{% endfor %}<p>{{ vacation?'Les annulations et accélérations sont indisponibles pendant les vacances.':'Les annulations suppriment les niveaux dépendants, avec remboursement de 25 % des ressources de chaque commande annulée, dans la limite du stockage.' }}</p></div></details>
+{% if section == 'overview' and head.item.startedAt and not vacation %}
+<p class="muted">Fin prévue à <time datetime="{{ head.finish|date('c') }}">{{ head.finish|date('H:i', preferences.timezone) }}</time></p>
+{% endif %}
+<details class="queue-details"{% if catalogue %} open{% elseif section == 'overview' %} data-catalog-disclosure="colony-{{ type }}"{% endif %}><summary>{{ vacation?'Consulter':'Gérer' }} la file <span>({{ items|length }})</span></summary><div class="queue-detail-list">{% for row in items %}{% set q=row.item %}<div class="queue-detail-item"><span><strong>{{ row.label }}</strong><small>{% if q.itemLevel %}Niveau {{ q.itemLevel }}{% else %}× {{ q.quantity|quantity }}{% endif %} · {{ q.startedAt?(vacation?'En pause':'En cours'):'En attente' }}{% if not q.startedAt %} · {{ duration_label(row.duration) }} estimé{% endif %}{% if type=='research' %} · {{ q.planet.name }}{% endif %}</small></span>{% if not vacation %}<a class="text-button" href="{{ path('app_queue_cancel_preview',{id:planet.id,itemId:q.id,section:section}) }}" aria-label="Préparer l’annulation de {{ row.label }} et ses dépendances">Préparer l’annulation</a>{% endif %}</div>{% endfor %}<p>{{ vacation?'Les annulations et accélérations sont indisponibles pendant les vacances.':'Les annulations suppriment les niveaux dépendants, avec remboursement de 25 % des ressources de chaque commande annulée, dans la limite du stockage.' }}</p></div></details>
 {% else %}
     <p class="operation-idle">{{ catalogue and type == 'research' ? 'Aucune recherche en cours' : 'Aucune commande en cours' }}</p>
     <div class="progress-track empty-track" aria-hidden="true"></div>
@@ -64,5 +69,5 @@
         {% endif %}
     </div>
 {% endif %}
-{% if catalogue or (section == 'overview' and type != 'research') %}</div></details>{% else %}</div>{% endif %}{% endfor %}
+{% if catalogue %}</div></details>{% else %}</div>{% endif %}{% endfor %}
 </div>
