@@ -64,6 +64,12 @@ services:
 
 when@test:
     services:
+        App\Service\Northpol\NorthpolBattleSnapshot:
+            autowire: true
+            public: true
+        App\Service\Northpol\NorthpolWaveResolution:
+            autowire: true
+            public: true
         App\Service\Northpol\NorthpolDeparture:
             autowire: true
             public: true

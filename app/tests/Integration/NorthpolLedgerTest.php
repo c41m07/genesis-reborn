@@ -11,7 +11,7 @@ use App\MessageHandler\FleetArrivedHandler;
 use App\Service\Colony\ResourceService;
 use App\Service\Fleet\FleetRecallService;
 use App\Service\Notification\OutboxRelay;
-use App\Service\Northpol\{NorthpolArrival, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolSchedule};
+use App\Service\Northpol\{NorthpolArrival, NorthpolBattleSnapshot, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolSchedule, NorthpolWaveResolution};
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -348,6 +348,88 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM northpol_flight'));
         self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM action_receipt'));
         self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM outbox_message'));
+    }
+
+    public function testFrozenBattleWaitsForLateArrivalAndReusesOriginalProfilesOnReplay(): void
+    {
+        [$origin, $wave] = $this->prepareDeparture();
+        $container = self::getContainer();
+        $receipt = $container->get(NorthpolDeparture::class)->send(
+            $this->member, $origin, $wave, ['fighter' => ['basic' => 3]], 1, str_repeat('e', 32),
+        );
+        $snapshots = $container->get(NorthpolBattleSnapshot::class);
+        $raiders = [$this->raider()];
+        self::assertNull($snapshots->freeze($wave, $raiders, [], 5, 37, 5, 1));
+        $this->clock->modify('+20 minutes');
+        self::assertNull($snapshots->freeze($wave, $raiders, [], 5, 37, 5, 1));
+        $container->get(FleetArrivedHandler::class)(new FleetArrived($receipt->fleetId, $receipt->dispatchToken));
+        $first = $snapshots->freeze($wave, $raiders, [], 5, 37, 5, 1);
+
+        self::assertSame($raiders, $first['raiders']);
+        self::assertSame(37, $first['seed']);
+        self::assertSame($receipt->fleetId, $first['defenders'][0]['fleetId']);
+        self::assertSame($this->member->id, $first['defenders'][0]['membershipId']);
+        self::assertSame(3, $first['defenders'][0]['units'][0]['quantity']);
+        self::assertArrayHasKey('base_attack', $first['defenders'][0]['units'][0]);
+        $waveId = $wave->id;
+        $this->em->clear();
+        $wave = $this->em->find(NorthpolWave::class, $waveId);
+        self::assertSame($first, $snapshots->freeze($wave, [['slug' => 'other', 'quantity' => 1]], [], 1, 44, 1, 600));
+        self::assertNull($wave->resolvedAt);
+    }
+
+    public function testBattleAppliesItsLossesCreditsAndSurvivorsReturnOnlyOnce(): void
+    {
+        [$origin, $wave, $stock] = $this->prepareDeparture();
+        $container = self::getContainer();
+        $receipt = $container->get(NorthpolDeparture::class)->send(
+            $this->member, $origin, $wave, ['fighter' => ['basic' => 3]], 1, str_repeat('f', 32),
+        );
+        $fleetId = $receipt->fleetId;
+        $stockId = $stock->id;
+        $handler = $container->get(FleetArrivedHandler::class);
+        $this->clock->modify('+20 minutes');
+        $handler(new FleetArrived($fleetId, $receipt->dispatchToken));
+        $resolution = $container->get(NorthpolWaveResolution::class);
+        self::assertFalse($resolution->close($wave));
+        $snapshots = $container->get(NorthpolBattleSnapshot::class);
+        $snapshots->freeze($wave, [$this->raider()], [], 1, 37, 5, 1);
+        self::assertTrue($resolution->close($wave));
+        self::assertFalse($resolution->close($wave));
+        self::assertTrue($wave->victory);
+        self::assertSame(1, $this->em->getRepository(NorthpolContribution::class)->count(['wave' => $wave]));
+        $fleet = $this->em->find(Fleet::class, $fleetId);
+        $survivors = $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $fleet, 'slug' => 'fighter']);
+        self::assertSame(2, $survivors->quantity);
+        self::assertSame('returning', $fleet->status);
+
+        $this->clock->modify('+30 minutes');
+        $token = $fleet->dispatchToken;
+        $relay = $container->get(OutboxRelay::class);
+        $relay->run();
+        $returns = [];
+        foreach ($container->get('messenger.transport.async')->getSent() as $envelope) {
+            $message = $envelope->getMessage();
+            if ($message instanceof FleetArrived && $message->fleetId === $fleetId && $message->dispatchToken === $token) {
+                $returns[] = $message;
+            }
+        }
+        self::assertCount(1, $returns);
+        $handler($returns[0]);
+        $handler($returns[0]);
+        $this->em->clear();
+        self::assertSame('completed', $this->em->find(Fleet::class, $fleetId)->status);
+        self::assertSame(4, $this->em->find(FleetShip::class, $stockId)->quantity);
+    }
+
+    private function raider(): array
+    {
+        return [
+            'slug' => 'raider', 'tier' => 'basic', 'quantity' => 1,
+            'hp' => 5000, 'shield' => 0, 'base_attack' => 500,
+            'precision' => 100, 'tracking' => 500, 'evasion' => 0, 'signature' => 100,
+            'shots_min' => 1, 'shots_max' => 1,
+        ];
     }
 
     public function testTheEditionCannotSwapItsDestinationAfterPreparation(): void

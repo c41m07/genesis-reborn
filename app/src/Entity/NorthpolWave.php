@@ -19,6 +19,10 @@ class NorthpolWave
     #[ORM\Column(nullable: true)]
     public ?\DateTimeImmutable $resolvedAt = null;
 
+    /** Entrée du moteur figée avant le calcul, jamais fournie par un joueur. */
+    #[ORM\Column(type: 'json', nullable: true)]
+    public ?array $battleInput = null;
+
     public function __construct(
         #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
         public NorthpolEdition $edition,
