@@ -320,7 +320,7 @@ test('Flotte de l’empire : effectifs cumulés par famille et par rang en lectu
             cells.filter(cell => cell.scrollWidth > cell.clientWidth + 1).map(cell => cell.textContent.trim())
         );
         expect(clipped, `Cellules trop étroites à ${width} px`).toEqual([]);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth), `Largeur de la page à ${width} px`).toBeLessThanOrEqual(width);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), `Largeur de la page à ${width} px`).toBeLessThanOrEqual(width);
     }
     await page.reload();
     await expect(page.getByText('36 unités au total')).toBeVisible();

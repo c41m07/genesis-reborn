@@ -303,7 +303,7 @@ la confirmation par mot de passe actuel. L’avis de déconnexion précède ces 
 panneaux. Les cosmétiques acquis disposent d’un aperçu avant enregistrement.
 Dans Préférences, Affichage et horloge puis Confort de lecture occupent toute la
 largeur. Les raccourcis et la réception des transports se partagent la rangée
-intermédiaire sur ordinateur. Le bouton enregistre les quatre groupes.
+intermédiaire sur ordinateur. Le bouton enregistre les quatre groupes. Après sauvegarde, la page revient au message de confirmation sous le bouton.
 L’ordre des colonies, le guide et les vacances restent accessibles sous ces réglages. Portées distinctes visibles : réglages communs au
 compte, vacances de l’univers sélectionné, suppression dans tous les univers.
 Actions irréversibles identifiables, labels/focus/erreurs conservés ; styles

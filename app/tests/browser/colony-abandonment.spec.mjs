@@ -106,7 +106,8 @@ for(const touch of [false,true]) test('Abandon confirmé : pertes, trace et cont
         await expect(confirm).toBeInViewport();
         await confirm.tap();
       } else {
-        await page.keyboard.press('Enter');
+        // L’ouverture du guide a déplacé le focus sur sa flèche.
+        await confirm.press('Enter');
       }
       await page.waitForURL(new RegExp('/planetes#planet-' + user.other.id + '$'), { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('status').filter({ hasText: 'Colonie abandonnée.' })).toBeVisible();

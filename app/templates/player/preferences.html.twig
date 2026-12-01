@@ -39,7 +39,7 @@
     </section>
     <button class="primary account-preferences-save">Enregistrer les paramètres</button>
     {% if settingsSuccess in preferenceFlashes.success|default([]) %}
-        <p class="flash success account-preferences-confirmation" role="status" tabindex="-1" autofocus>{{ settingsSuccess }}</p>
+        <p id="preferences-enregistrees" class="flash success account-preferences-confirmation" role="status" tabindex="-1">{{ settingsSuccess }}</p>
     {% endif %}
 {{ form_end(form) }}
 <aside class="account-board-rail d-grid gap-3" aria-label="Colonies, guide et mode vacances">
