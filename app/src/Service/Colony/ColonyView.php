@@ -34,6 +34,7 @@ final class ColonyView
         Planet $planet,
         bool $revealLockedItems = false,
         string $section = 'overview',
+        bool $productionOnly = false,
     ): array
     {
         // La synchronisation peut terminer des commandes : lire les niveaux seulement après.
@@ -254,15 +255,6 @@ final class ColonyView
                 }
             }
         }
-        $activeFleets = $this->repo->all(Fleet::class, ['playerUniverse' => $membership, 'status' => [
-            'traveling',
-            'returning',
-            'attacking',
-            'defending',
-            'occupying',
-            'station_waiting',
-        ]], ['arrivalAt' => 'ASC']);
-        $combatEvents = $this->repo->fleetCombatEvents($membership, $activeFleets);
         $observedAt = $this->clock->now();
         $resourceSnapshot = $this->resources->snapshot($planet, true, $observedAt);
         // Un seul relevé cohérent pour les montants manquants et les délais de toutes les cartes.
@@ -274,17 +266,12 @@ final class ColonyView
             }
         }
 
-        return [
-            'fleet_details' => $this->empireDetails->fleets($membership, $activeFleets),
+        $data = [
             'catalog_filter_options' => $filterOptions,
             'show_locked_items' => $showLockedItems,
-            'combat_events' => $combatEvents,
             'defense_quantities' => $defenseQuantities,
-            'active_fleets' => $activeFleets,
-            'market_flights' => $this->marketTraffic->forViewer($membership),
             'membership' => $membership,
             'planet' => $planet,
-            'planets' => $this->repo->colonyChoices($membership),
             'resources' => $resourceSnapshot,
             'building_levels' => $buildings,
             'technology_levels' => $technologies,
@@ -295,6 +282,25 @@ final class ColonyView
             'defenses' => $defenses,
             'defense_catalog' => $definitions['defenses'],
             'ship_catalog' => $definitions['ships'],
+        ];
+        if ($productionOnly) {
+            return $data;
+        }
+        $activeFleets = $this->repo->all(Fleet::class, ['playerUniverse' => $membership, 'status' => [
+            'traveling',
+            'returning',
+            'attacking',
+            'defending',
+            'occupying',
+            'station_waiting',
+        ]], ['arrivalAt' => 'ASC']);
+        $combatEvents = $this->repo->fleetCombatEvents($membership, $activeFleets);
+        return $data + [
+            'fleet_details' => $this->empireDetails->fleets($membership, $activeFleets),
+            'combat_events' => $combatEvents,
+            'active_fleets' => $activeFleets,
+            'market_flights' => $this->marketTraffic->forViewer($membership),
+            'planets' => $this->repo->colonyChoices($membership),
         ];
     }
 }

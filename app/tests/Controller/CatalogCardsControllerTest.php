@@ -65,5 +65,28 @@ final class CatalogCardsControllerTest extends WebTestCase
         self::assertSelectorTextContains($payment.' > button.catalog-build-action', 'Améliorer au niveau 1');
         self::assertSelectorNotExists($payment.' > button.catalog-build-action[disabled]');
         self::assertSelectorNotExists($payment.' .catalog-wait:not([hidden])');
+
+        $crawler = $client->getCrawler();
+        $order = $crawler->filter('#item-mine_metal-basic form[action$="/construire"]')->form();
+        $headers = ['HTTP_ACCEPT' => 'application/json', 'HTTP_X_GENESIS_LIVE' => '1'];
+        $client->submit($order, [], $headers);
+        self::assertResponseIsSuccessful();
+        $result = json_decode($client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame($planetId, $result['planet']);
+        self::assertSame('buildings', $result['section']);
+        self::assertSame(['resources', 'queues', 'catalog'], array_keys($result['regions']));
+        self::assertStringContainsString('Commande enregistrée', $result['message']);
+        self::assertStringContainsString('data-live-region="queues"', $result['regions']['queues']);
+        self::assertStringContainsString('id="item-mine_metal-basic"', $result['regions']['catalog']);
+        self::assertTrue($client->getResponse()->headers->hasCacheControlDirective('no-store'));
+        $client->submit($order, [], $headers);
+        self::assertResponseIsSuccessful();
+        self::assertSame(1, (int) $em->getConnection()->fetchOne('SELECT COUNT(*) FROM queue_item WHERE planet_id=?', [$planetId]));
+        $fields = $order->getPhpValues();
+        $client->request('POST', $order->getUri(), array_replace($fields, ['quantity' => '0', 'request_key' => bin2hex(random_bytes(16))]), [], $headers);
+        self::assertResponseStatusCodeSame(422);
+        self::assertArrayHasKey('message', json_decode($client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR));
+        $client->request('POST', $order->getUri(), array_replace($fields, ['_token' => 'invalide']), [], $headers);
+        self::assertResponseStatusCodeSame(403);
     }
 }

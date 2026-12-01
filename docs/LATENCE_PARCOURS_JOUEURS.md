@@ -58,6 +58,22 @@ Les points et le rang de la vue générale, les lignes du classement, les relati
 Sur la fixture du lot 2, le menu d’un joueur ayant 10 contacts et 100 messages passe de 10 058 à 216 octets de JSON non compressé et de 15 à 11 SELECT (13,9 à 8,8 ms). Le mode détaillé de la messagerie conserve les 10 058 octets, ses contacts et ses 15 lectures. Les compteurs, le texte du tiroir et les rangs des défis restent identiques.
 Avec un puis six défis actifs, la vue générale passe de 101 puis 113 SELECT à 100 dans les deux cas. Ses médianes locales sont respectivement de 79,8 à 90,7 ms et de 93,6 à 78,4 ms. Les requêtes groupées stabilisent le nombre de lectures quand les défis se multiplient. Référence `30dac4ec`, même protocole à chaud que pour le lot 2.
 
+## Lot 4 — Confirmation de construction dans le catalogue
+
+Avec JavaScript, l’ordre du catalogue envoie le formulaire existant et reçoit dans la même réponse la confirmation, les files, les ressources et les cartes recalculées. Le serveur lit ces fragments après la transaction. La réponse évite de préparer les vols, la messagerie et le reste du menu. Les formulaires guidés et le parcours sans JavaScript conservent leur redirection. Une nouvelle activation pendant la requête en cours n’envoie pas de deuxième ordre. En cas de perte de réponse, l’interface propose de relire la page. Les contrôles applicables à la soumission et le reçu transactionnel restent communs aux deux parcours.
+
+Mesure du 1er décembre 2026 avec la fixture et le protocole HTTP du lot 1. Deux instances distinctes ont servi au témoin du lot 1 (`db93a4dc`) et au candidat. Le candidat intègre aussi les travaux des lots 2 et 3. Les deux colonnes ci-dessous comparent les modes sur le même code candidat. Le client alterne leur ordre, restaure la même base avant chaque clic et vérifie une seule commande après la confirmation. Médianes de sept séries après chauffe, en millisecondes du départ du POST à la fin de la réception des données. La charge du poste a varié entre les lots.
+
+| Construire une mine de métal Basique | Formulaire classique avec page de retour | Formulaire avec réponse ciblée |
+| --- | ---: | ---: |
+| Clic seul | 438 | 263 |
+| Bandeau simultané, même session | 440 | 251 |
+| Bandeau simultané, autre session du même joueur | 415 | 234 |
+
+Le clic seul demande deux requêtes HTTP en mode classique et une en mode ciblé. Trois paires supplémentaires avec compression HTTP ont transféré en médiane 38,0 ko et 31,5 ko de corps de réponse, redirection comprise. Après décompression, le client reçoit respectivement environ 602 ko et 592 ko. Les cartes sont recalculées ensemble pour que chaque quantité constructible, disponibilité et coût tienne compte de la dépense. Le temps de mise à jour visuelle sur l’appareil du joueur et les pointes du VPS restent non mesurés.
+
+Le parcours HTTP vérifie la protection CSRF, le refus après dépense du stock et le rejeu du jeton. Des ordres simultanés ne produisent qu’un débit par achat accepté. Chromium a vérifié le double clic, deux achats successifs, le formulaire sans JavaScript, le filtre du catalogue, le focus et la saisie d’une autre quantité, ainsi que l’abandon d’une confirmation arrivée après un changement de rubrique.
+
 ## Revue transversale et mesures restantes
 
 La revue a recherché les lectures répétées en boucle, données chargées avant filtrage, calculs de score globaux et actualisations concurrentes dans les sources PHP, Twig et JavaScript. Les vérifications de bout en bout portent sur les parcours du tableau. Pour reprendre l’analyse au-delà de ces mesures :

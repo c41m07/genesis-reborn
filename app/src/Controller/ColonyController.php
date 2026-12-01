@@ -336,19 +336,23 @@ final class ColonyController extends AbstractController
         }
     }
     #[Route('/planetes/{id}/construire', name: 'app_queue_add', methods: ['POST'], requirements: ['id' => '\d+'])]
-    public function add(int $id, Request $request, QueueService $service): Response
+    public function add(int $id, Request $request, QueueService $service, ColonyView $view): Response
     {
         $p = $this->owned($id);
         if (!$this->isCsrfTokenValid('build' . $id, $request->request->get('_token'))) {
             throw $this->createAccessDeniedException('Formulaire expiré.');
         }
+        $section = $this->section($request->request->getString('section', 'overview'));
+        $fragment = $section !== 'overview' && !$request->request->getBoolean('guided_first_step')
+            && $request->headers->get('X-Genesis-Live') === '1' && $request->getPreferredFormat() === 'json';
+        $membership = $this->context->membership();
         $quantity = filter_var($request->request->get('quantity', 1), FILTER_VALIDATE_INT);
         try {
             if ($quantity === false) {
                 throw new \DomainException('Quantité invalide.');
             }
             $actualQuantity = $service->add(
-                $this->context->membership(),
+                $membership,
                 $p,
                 (string) $request->request->get('group'),
                 (string) $request->request->get('slug'),
@@ -357,11 +361,31 @@ final class ColonyController extends AbstractController
                 (string) $request->request->get('tier', 'basic'),
                 guided: $request->request->getBoolean('guided_first_step'),
             );
-            $this->addFlash('success', 'Commande enregistrée dans la file.' . ($actualQuantity > 0 && $actualQuantity < $quantity ? ' Quantité ajustée au maximum constructible : ' . $actualQuantity . '.' : ''));
+            $type = 'success';
+            $message = 'Commande enregistrée dans la file.' . ($actualQuantity > 0 && $actualQuantity < $quantity ? ' Quantité ajustée au maximum constructible : ' . $actualQuantity . '.' : '');
         } catch (\DomainException $e) {
-            $this->addFlash('error', $e->getMessage());
+            if ($fragment) {
+                return $this->json(['message' => $e->getMessage()], 422, ['Cache-Control' => 'private, no-store']);
+            }
+            $type = 'error';
+            $message = $e->getMessage();
         }
-        $section = $this->section($request->request->getString('section', 'overview'));
+        if ($fragment) {
+            $showLocked = $request->request->getBoolean('showLockedItems');
+            $data = $view->data($membership, $p, $showLocked, $section, productionOnly: true);
+            if ($request->request->has('showLockedItems')) {
+                $data['show_locked_items'] = $showLocked;
+            }
+            $data['section'] = $section;
+            $data['preferences'] = array_replace(PreferencesService::DEFAULTS, $this->getUser()->preferences);
+            $data['chrome'] = $this->shell->resourceStrip($membership, $p, $data['resources']);
+            return $this->liveResponses->create($request, [
+                'resources' => $this->renderView('ui/resource_strip.html.twig', $data),
+                'queues' => $this->renderView('ui/colony_queues.html.twig', $data),
+                'catalog' => $this->renderView('colony/_catalog.html.twig', $data),
+            ], ['membership' => $membership->id, 'planet' => $p->id, 'section' => $section, 'message' => $message]);
+        }
+        $this->addFlash($type, $message);
         $slug = $request->request->getString('slug');
         $tier = $request->request->getString('tier', 'basic');
         $return = ['id' => $id, 'section' => $section, '_fragment' => 'item-'.$slug.'-'.$tier];
