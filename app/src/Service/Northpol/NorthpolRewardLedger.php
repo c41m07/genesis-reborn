@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Northpol;
 
-use App\Entity\{NorthpolEdition, NorthpolReward, PlayerUniverse};
+use App\Entity\{NorthpolEdition, NorthpolReward, PlayerUniverse, Universe};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
@@ -51,7 +51,7 @@ final readonly class NorthpolRewardLedger
             if ($tier === null) {
                 return null;
             }
-            $cargo = $this->cargo($member, $packages[$tier] ?? []);
+            $cargo = $this->cargo($member->universe, $packages[$tier] ?? []);
             $created = new NorthpolReward($edition, $member, $tier, $cargo, $this->clock->now()->setTimezone(new \DateTimeZone('UTC')));
             $this->manager->save($created);
 
@@ -59,14 +59,28 @@ final readonly class NorthpolRewardLedger
         });
     }
 
-    private function cargo(PlayerUniverse $member, array $package): array
+    /**
+     * @param array<int,array{resources?:array<string,int>,ships?:array<string,array<string,int>>}> $packages
+     * @return array<int,array{resources:array<string,int>,ships:array<string,array<string,int>>}>
+     */
+    public function validatePackages(Universe $universe, array $packages): array
+    {
+        $validated = [];
+        foreach ([NorthpolOutcome::FIRST_TIER, 3, 4] as $tier) {
+            $validated[$tier] = $this->cargo($universe, $packages[$tier] ?? []);
+        }
+
+        return $validated;
+    }
+
+    private function cargo(Universe $universe, array $package): array
     {
         $resources = $package['resources'] ?? [];
         $ships = $package['ships'] ?? [];
         if (!is_array($resources) || !is_array($ships)) {
             throw new \DomainException('Cargaison Northpol invalide.');
         }
-        $availableShips = $this->catalog->forUniverse($member->universe)['catalog']['ships'];
+        $availableShips = $this->catalog->forUniverse($universe)['catalog']['ships'];
         foreach ($resources as $slug => $quantity) {
             if (!array_key_exists($slug, $this->catalog->rules()['resources']) || !is_int($quantity) || $quantity < 1) {
                 throw new \DomainException('Ressource de convoi Northpol invalide.');

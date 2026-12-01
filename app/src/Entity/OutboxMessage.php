@@ -13,6 +13,7 @@ class OutboxMessage
         'fleet',
         self::HALL_FLEET,
         self::NORTHPOL_FLEET,
+        \App\Message\NorthpolRewardsDue::KIND,
         \App\Message\NorthpolWaveDue::KIND,
         \App\Message\NorthpolConvoyDue::DEPARTURE,
         \App\Message\NorthpolConvoyDue::DELIVERY,

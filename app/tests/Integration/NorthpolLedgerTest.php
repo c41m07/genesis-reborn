@@ -6,12 +6,12 @@ namespace App\Tests\Integration;
 
 use App\Entity\{Fleet, FleetFuelExpense, FleetShip, Galaxy, NorthpolContribution, NorthpolEdition, NorthpolFlight, NorthpolReward, NorthpolWave, OutboxMessage, Planet, PlanetResource, Player, PlayerUniverse, SolarSystem, Universe};
 use App\Manager\GameManager;
-use App\Message\{FleetArrived, NorthpolConvoyDue, NorthpolWaveDue};
-use App\MessageHandler\{FleetArrivedHandler, NorthpolConvoyDueHandler, NorthpolWaveDueHandler};
+use App\Message\{FleetArrived, NorthpolConvoyDue, NorthpolRewardsDue, NorthpolWaveDue};
+use App\MessageHandler\{FleetArrivedHandler, NorthpolConvoyDueHandler, NorthpolRewardsDueHandler, NorthpolWaveDueHandler};
 use App\Service\Colony\ResourceService;
 use App\Service\Fleet\FleetRecallService;
 use App\Service\Notification\OutboxRelay;
-use App\Service\Northpol\{NorthpolArrival, NorthpolBattleSnapshot, NorthpolConvoyWork, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolRewardLedger, NorthpolSchedule, NorthpolWaveResolution, NorthpolWaveWork};
+use App\Service\Northpol\{NorthpolArrival, NorthpolBattleSnapshot, NorthpolConvoyWork, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolRewardLedger, NorthpolRewardsWork, NorthpolSchedule, NorthpolWaveResolution, NorthpolWaveWork};
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -515,6 +515,155 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame(0, $this->em->getRepository(PlanetResource::class)->count());
     }
 
+    public function testTheLastCommittedWaveWakesOnlyEligiblePlayersAndReusesReservedRights(): void
+    {
+        [$colony, $first] = $this->prepareDeparture();
+        $container = self::getContainer();
+        $edition = $first->edition;
+        $editionId = $edition->id;
+        $memberId = $this->member->id;
+        $colonyId = $colony->id;
+        $candidate = new PlayerUniverse();
+        $candidate->universe = $this->member->universe;
+        $candidate->player = $this->otherMember->player;
+        $candidate->joinedAt = $this->clock->now();
+        $this->em->persist($candidate);
+        $oneWave = $this->createMembership('gamma', $candidate->universe);
+        $this->em->flush();
+        $candidateId = $candidate->id;
+        $oneWaveId = $oneWave->id;
+
+        $worker = $container->get(NorthpolRewardsWork::class);
+        $handle = $container->get(NorthpolRewardsDueHandler::class);
+        $relay = $container->get(OutboxRelay::class);
+        $packages = $this->rewardPackages();
+        // La deuxième destination serait celle d'un autre joueur, dans le même univers.
+        self::assertTrue($worker->configure($edition, $packages, [$memberId => $colonyId, $candidateId => $colonyId]));
+        self::assertFalse($worker->configure($edition, $packages, []));
+        $relay->run();
+        self::assertCount(1, $this->rewardMessages());
+        $handle($this->rewardMessages()[0]);
+        self::assertSame(0, $this->em->getRepository(NorthpolReward::class)->count());
+
+        $this->clock->modify('+7 days');
+        $edition = $this->em->find(NorthpolEdition::class, $editionId);
+        $waves = $this->em->getRepository(NorthpolWave::class)->findBy(['edition' => $edition], ['waveNumber' => 'ASC']);
+        foreach ($waves as $wave) {
+            if ($wave->waveNumber === 10) {
+                continue; // Une vague plus ancienne se termine après la 12e.
+            }
+            $contributors = match ($wave->waveNumber) {
+                1 => [$memberId, $candidateId, $oneWaveId],
+                2, 3 => [$candidateId],
+                11 => [$memberId],
+                default => [],
+            };
+            $this->ledger->record($wave, $wave->waveNumber <= 9, $contributors);
+        }
+        $relay->run();
+        foreach ($this->rewardMessages() as $message) {
+            $handle($message);
+        }
+        self::assertSame(0, $this->em->getRepository(NorthpolReward::class)->count());
+        $edition = $this->em->find(NorthpolEdition::class, $editionId);
+        $last = $this->em->getRepository(NorthpolWave::class)->findOneBy(['edition' => $edition, 'waveNumber' => 10]);
+        self::assertTrue($this->ledger->record($last, false, []));
+        self::assertFalse($this->ledger->record($last, true, []));
+        $member = $this->em->find(PlayerUniverse::class, $memberId);
+        $reserved = $container->get(NorthpolRewardLedger::class)->reserve($edition, $member, $packages);
+        $reservedId = $reserved->id;
+        $relay->run();
+        $message = $this->rewardMessages()[array_key_last($this->rewardMessages())];
+        $handle(new NorthpolRewardsDue($editionId, 'ancien-jeton'));
+        self::assertSame(1, $this->em->getRepository(NorthpolReward::class)->count());
+        $handle($message);
+        $handle($message);
+        self::assertSame(2, $this->em->getRepository(NorthpolReward::class)->count());
+        self::assertNotNull($this->em->find(NorthpolEdition::class, $editionId)->rewardsPreparedAt);
+        self::assertSame(1, $this->em->getRepository(OutboxMessage::class)->count(['kind' => NorthpolConvoyDue::DEPARTURE]));
+        $paidLater = $this->em->find(NorthpolReward::class, $reservedId);
+        self::assertSame(2, $paidLater->tier);
+        self::assertSame($colonyId, $paidLater->targetPlanetId);
+        $held = $this->em->getRepository(NorthpolReward::class)->findOneBy(['membership' => $candidateId]);
+        self::assertSame(3, $held->tier);
+        self::assertSame(120, $held->cargo['resources']['metal']);
+        self::assertNull($held->targetPlanetId);
+        self::assertNull($this->em->getRepository(NorthpolReward::class)->findOneBy(['membership' => $oneWaveId]));
+
+        $this->metalAtClock($colonyId);
+        $metal = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $colonyId, 'resourceType' => 'metal']);
+        $metal->currentStock = 100.0;
+        $this->em->flush();
+        $convoyHandler = $container->get(NorthpolConvoyDueHandler::class);
+        $relay->run();
+        self::assertCount(1, $this->convoyMessages());
+        $convoyHandler($this->convoyMessages()[0]);
+        $relay->run();
+        self::assertCount(2, $this->convoyMessages());
+        $convoyHandler($this->convoyMessages()[1]);
+        $convoyHandler($this->convoyMessages()[1]);
+        self::assertNotNull($this->em->find(NorthpolReward::class, $reservedId)->deliveredAt);
+        self::assertSame(180.0, $this->metalAtClock($colonyId));
+    }
+
+    public function testLateConfigurationWakesACompletedEditionButDoesNotRewardALostEdition(): void
+    {
+        [$colony, $wave] = $this->prepareDeparture();
+        $colonyId = $colony->id;
+        $edition = $wave->edition;
+        $editionId = $edition->id;
+        $memberId = $this->member->id;
+        $otherEdition = $this->ledger->prepare($this->otherMember->universe, $this->schedule);
+        $otherEditionId = $otherEdition->id;
+        $otherId = $this->otherMember->id;
+        $this->clock->modify('+7 days');
+        foreach ([$edition, $otherEdition] as $entry) {
+            $winner = $entry->id === $editionId;
+            $waves = $this->em->getRepository(NorthpolWave::class)->findBy(['edition' => $entry]);
+            foreach ($waves as $item) {
+                $contributors = $item->waveNumber <= 4 ? [$winner ? $memberId : $otherId] : [];
+                $this->ledger->record($item, $item->waveNumber <= ($winner ? 9 : 8), $contributors);
+            }
+        }
+        $container = self::getContainer();
+        $worker = $container->get(NorthpolRewardsWork::class);
+        $relay = $container->get(OutboxRelay::class);
+        $handle = $container->get(NorthpolRewardsDueHandler::class);
+        self::assertSame(0, $relay->run());
+        $edition = $this->em->find(NorthpolEdition::class, $editionId);
+        $otherEdition = $this->em->find(NorthpolEdition::class, $otherEditionId);
+        self::assertTrue($worker->configure($edition, $this->rewardPackages(), [$memberId => $colonyId]));
+        self::assertTrue($worker->configure($otherEdition, $this->rewardPackages(), []));
+        $relay->run();
+        self::assertCount(2, $this->rewardMessages());
+        foreach ($this->rewardMessages() as $message) {
+            $handle($message);
+        }
+        self::assertSame(1, $this->em->getRepository(NorthpolReward::class)->count());
+        $right = $this->em->getRepository(NorthpolReward::class)->findOneBy(['membership' => $memberId]);
+        self::assertSame(4, $right->tier);
+        self::assertSame($colonyId, $right->targetPlanetId);
+        self::assertSame(180, $right->cargo['resources']['metal']);
+    }
+
+    private function rewardPackages(): array
+    {
+        return [
+            2 => ['resources' => ['metal' => 80], 'ships' => ['fighter' => ['basic' => 3]]],
+            3 => ['resources' => ['metal' => 120]],
+            4 => ['resources' => ['metal' => 180]],
+        ];
+    }
+
+    /** @return list<NorthpolRewardsDue> */
+    private function rewardMessages(): array
+    {
+        $sent = self::getContainer()->get('messenger.transport.async')->getSent();
+        $messages = array_map(static fn ($envelope) => $envelope->getMessage(), $sent);
+
+        return array_values(array_filter($messages, static fn ($message) => $message instanceof NorthpolRewardsDue));
+    }
+
     public function testTheConvoyLeavesAtNineAndDeliversAtMidnightWithoutASessionOrDuplicateCredit(): void
     {
         [$colony, $ship, $reward] = $this->prepareConvoy();
@@ -795,11 +944,14 @@ final class NorthpolLedgerTest extends KernelTestCase
         return $this->em->getRepository(NorthpolWave::class)->findOneBy(['edition' => $edition, 'waveNumber' => 1]);
     }
 
-    private function createMembership(string $slug): PlayerUniverse
+    private function createMembership(string $slug, ?Universe $world = null): PlayerUniverse
     {
-        $world = new Universe();
-        $world->slug = $slug;
-        $world->name = $slug;
+        if ($world === null) {
+            $world = new Universe();
+            $world->slug = $slug;
+            $world->name = $slug;
+            $this->em->persist($world);
+        }
         $player = new Player();
         $player->email = $slug.'@example.test';
         $player->username = $slug;
@@ -809,7 +961,6 @@ final class NorthpolLedgerTest extends KernelTestCase
         $membership->player = $player;
         $membership->joinedAt = new \DateTimeImmutable('2026-12-01T00:00:00Z');
 
-        $this->em->persist($world);
         $this->em->persist($player);
         $this->em->persist($membership);
 

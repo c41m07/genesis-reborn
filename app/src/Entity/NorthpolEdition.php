@@ -13,6 +13,20 @@ class NorthpolEdition
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public ?int $id = null;
 
+    /** @var array<int,array{resources:array<string,int>,ships:array<string,array<string,int>>}>|null */
+    #[ORM\Column(type: 'json', nullable: true)]
+    public ?array $rewardPackages = null;
+
+    /** @var array<int,int>|null Identifiants de destinations explicitement fournies au lancement. */
+    #[ORM\Column(type: 'json', nullable: true)]
+    public ?array $rewardDestinations = null;
+
+    #[ORM\Column(length: 36, nullable: true)]
+    public ?string $rewardToken = null;
+
+    #[ORM\Column(nullable: true)]
+    public ?\DateTimeImmutable $rewardsPreparedAt = null;
+
     public function __construct(
         #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
         public Universe $universe,

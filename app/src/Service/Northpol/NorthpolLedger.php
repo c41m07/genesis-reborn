@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Service\Northpol;
 
-use App\Entity\{NorthpolContribution, NorthpolEdition, NorthpolWave, PlayerUniverse, SolarSystem, Universe};
+use App\Entity\{NorthpolContribution, NorthpolEdition, NorthpolWave, OutboxMessage, PlayerUniverse, SolarSystem, Universe};
 use App\Manager\GameManager;
+use App\Message\NorthpolRewardsDue;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
@@ -97,6 +98,61 @@ final readonly class NorthpolLedger
         return $this->outcome->rewardTier($resolved, $credits);
     }
 
+    /** Une édition perdue ou incomplète ne peut réserver aucune cargaison. */
+    public function survived(NorthpolEdition $edition): bool
+    {
+        $rows = $this->em->getConnection()->fetchAllAssociative(
+            'SELECT wave_number, victory FROM northpol_wave WHERE edition_id = ? AND resolved_at IS NOT NULL AND victory IS NOT NULL',
+            [$edition->id],
+        );
+
+        $resolved = [];
+        foreach ($rows as $row) {
+            $resolved[(int) $row['wave_number']] = (bool) $row['victory'];
+        }
+
+        return $this->outcome->survived($resolved);
+    }
+
+    /**
+     * Parcours interne après succès collectif. La réservation revérifie le palier
+     * et le membre sous verrou, indépendamment de cette présélection bornée.
+     *
+     * @return list<int>
+     */
+    public function recipientIds(NorthpolEdition $edition, int $afterId): array
+    {
+        $ids = $this->em->getConnection()->fetchFirstColumn(
+            'SELECT c.membership_id
+             FROM northpol_contribution c
+             INNER JOIN northpol_wave w ON w.id = c.wave_id
+             INNER JOIN player_universe p ON p.id = c.membership_id AND p.universe_id = ?
+             WHERE w.edition_id = ? AND w.resolved_at IS NOT NULL AND w.victory IS NOT NULL
+               AND c.membership_id > ? AND p.player_id IS NOT NULL AND p.forgotten_at IS NULL
+             GROUP BY c.membership_id HAVING COUNT(*) >= ?
+             ORDER BY c.membership_id ASC LIMIT 100',
+            [$edition->universe->id, $edition->id, $afterId, NorthpolOutcome::FIRST_TIER],
+            [\Doctrine\DBAL\ParameterType::INTEGER, \Doctrine\DBAL\ParameterType::INTEGER, \Doctrine\DBAL\ParameterType::INTEGER, \Doctrine\DBAL\ParameterType::INTEGER],
+        );
+
+        return array_map('intval', $ids);
+    }
+
+    /** À appeler dans la transaction qui clôture une vague ou fige le barème. */
+    public function wakeRewards(NorthpolEdition $edition): void
+    {
+        if ($edition->rewardToken === null || $edition->rewardsPreparedAt !== null) {
+            return;
+        }
+
+        $outbox = new OutboxMessage();
+        $outbox->kind = NorthpolRewardsDue::KIND;
+        $outbox->targetId = $edition->id;
+        $outbox->token = $edition->rewardToken;
+        $outbox->dueAt = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
+        $this->manager->save($outbox);
+    }
+
     /**
      * Appel interne réservé au moteur après la résolution du combat.
      * @param list<int> $contributingMembershipIds Empires dont les dégâts contre les PNJ ont été vérifiés par le moteur.
@@ -137,6 +193,12 @@ final readonly class NorthpolLedger
 
             $wave->victory = $victory;
             $wave->resolvedAt = $now;
+
+            // Une lecture courante de l'édition voit un paramétrage concurrent.
+            // Le réveil reste dans la transaction du résultat. Il n'a pas besoin de
+            // deviner quelle vague, éventuellement retardée, est la dernière à finir.
+            $this->manager->lockCurrent($wave->edition);
+            $this->wakeRewards($wave->edition);
 
             return true;
         });

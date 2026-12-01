@@ -8,17 +8,16 @@ final readonly class NorthpolOutcome
 {
     public const VICTORIES_REQUIRED = 9;
 
-    /**
-     * @param array<int, bool> $resolvedWaves Résultat collectif par numéro de vague ; les vagues reportées sont absentes.
-     * @param list<int> $qualifyingWaves Vagues où ce joueur a réellement contribué aux combats, victoires ou défaites.
-     */
-    public function rewardTier(array $resolvedWaves, array $qualifyingWaves): ?int
+    public const FIRST_TIER = 2;
+
+    /** @param array<int,bool> $resolvedWaves */
+    public function survived(array $resolvedWaves): bool
     {
         $victories = 0;
         for ($wave = 1; $wave <= NorthpolSchedule::WAVE_COUNT; ++$wave) {
             if (!array_key_exists($wave, $resolvedWaves) || !is_bool($resolvedWaves[$wave])) {
                 // N’autoriser aucun départ tant que le dernier résultat valide ne peut pas être établi.
-                return null;
+                return false;
             }
 
             if ($resolvedWaves[$wave]) {
@@ -26,7 +25,16 @@ final readonly class NorthpolOutcome
             }
         }
 
-        if ($victories < self::VICTORIES_REQUIRED) {
+        return $victories >= self::VICTORIES_REQUIRED;
+    }
+
+    /**
+     * @param array<int,bool> $resolvedWaves Résultat collectif par numéro de vague ; les vagues reportées sont absentes.
+     * @param list<int> $qualifyingWaves Vagues où ce joueur a réellement contribué aux combats, victoires ou défaites.
+     */
+    public function rewardTier(array $resolvedWaves, array $qualifyingWaves): ?int
+    {
+        if (!$this->survived($resolvedWaves)) {
             return null;
         }
 
@@ -42,7 +50,7 @@ final readonly class NorthpolOutcome
         return match (true) {
             count($creditedWaves) >= 4 => 4,
             count($creditedWaves) === 3 => 3,
-            count($creditedWaves) === 2 => 2,
+            count($creditedWaves) === self::FIRST_TIER => self::FIRST_TIER,
             default => null,
         };
     }
