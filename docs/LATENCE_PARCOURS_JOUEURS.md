@@ -53,6 +53,11 @@ Le parcours le plus long de cette série a duré 364 ms. Le réseau du joueur, l
 Comparaison locale sur la même base synthétique restaurée avant chaque série, en environnement Symfony de test. Médianes de trois séries de cinq GET authentifiés à chaud. La vue générale passe de 131 à 113 SELECT (95,8 à 94,1 ms), le classement des joueurs de 134 à 80 (83,9 à 93,1 ms) et celui des guildes de 90 à 71 (69,9 à 54,7 ms). Le classement des joueurs effectue moins de lectures ; sa durée médiane locale a augmenté dans ces séries.
 Les points et le rang de la vue générale, les lignes du classement, les relations et les boucliers de protection correspondent à la référence, y compris après suppression des catégories de rang absentes des anciens instantanés.
 
+## Lot 3 — Compteurs du menu et défis
+
+Sur la fixture du lot 2, le menu d’un joueur ayant 10 contacts et 100 messages passe de 10 058 à 216 octets de JSON non compressé et de 15 à 11 SELECT (13,9 à 8,8 ms). Le mode détaillé de la messagerie conserve les 10 058 octets, ses contacts et ses 15 lectures. Les compteurs, le texte du tiroir et les rangs des défis restent identiques.
+Avec un puis six défis actifs, la vue générale passe de 101 puis 113 SELECT à 100 dans les deux cas. Ses médianes locales sont respectivement de 79,8 à 90,7 ms et de 93,6 à 78,4 ms. Les requêtes groupées stabilisent le nombre de lectures quand les défis se multiplient. Référence `30dac4ec`, même protocole à chaud que pour le lot 2.
+
 ## Revue transversale et mesures restantes
 
 La revue a recherché les lectures répétées en boucle, données chargées avant filtrage, calculs de score globaux et actualisations concurrentes dans les sources PHP, Twig et JavaScript. Les vérifications de bout en bout portent sur les parcours du tableau. Pour reprendre l’analyse au-delà de ces mesures :

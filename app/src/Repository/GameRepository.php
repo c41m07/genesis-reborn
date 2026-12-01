@@ -1315,6 +1315,52 @@ final class GameRepository
         return (float) $this->em->createQueryBuilder()->select('COALESCE(SUM(c.value), 0)')->from(BoostEventContribution::class, 'c')->where('c.event = :event')->andWhere('c.playerUniverse = :membership')->setParameter('event', $event)->setParameter('membership', $membership)->getQuery()->getSingleScalarResult();
     }
 
+    /**
+     * @param list<BoostEvent> $events Défis du panneau déjà filtrés pour ce joueur.
+     * @return array<int,array{score:float,rank:?int}>
+     */
+    public function panelChallengeStandings(PlayerUniverse $viewer, array $events): array
+    {
+        if ($events === [] || !$viewer->isPlayerControlled()) {
+            return [];
+        }
+        $db = $this->em->getConnection();
+        $scores = $db->fetchAllKeyValue(
+            'SELECT c.event_id, SUM(c.value)
+             FROM boost_event_contribution c JOIN boost_event e ON e.id = c.event_id
+             WHERE c.player_universe_id = :viewer AND e.universe_id = :universe AND e.id IN (:events)
+             GROUP BY c.event_id',
+            ['viewer' => $viewer->id, 'universe' => $viewer->universe->id, 'events' => array_column($events, 'id')],
+            ['events' => ArrayParameterType::INTEGER],
+        );
+        $standings = [];
+        $rankedIds = [];
+        foreach ($events as $event) {
+            $score = (float) ($scores[$event->id] ?? 0);
+            $standings[$event->id] = ['score' => $score, 'rank' => null];
+            if ($score > 0 && $event->rewardMode === 'top3') {
+                $rankedIds[] = $event->id;
+            }
+        }
+        if ($rankedIds !== []) {
+            // Le filtre du joueur intervient après RANK pour conserver les ex æquo et les places sautées.
+            $ranks = $db->fetchAllKeyValue(
+                'SELECT event_id, position FROM (
+                    SELECT event_id, player_universe_id,
+                           RANK() OVER (PARTITION BY event_id ORDER BY SUM(value) DESC) AS position
+                    FROM boost_event_contribution WHERE event_id IN (:events)
+                    GROUP BY event_id, player_universe_id
+                 ) ranked WHERE player_universe_id = :viewer',
+                ['events' => $rankedIds, 'viewer' => $viewer->id],
+                ['events' => ArrayParameterType::INTEGER],
+            );
+            foreach ($ranks as $id => $rank) {
+                $standings[$id]['rank'] = (int) $rank;
+            }
+        }
+        return $standings;
+    }
+
     public function boostEventContributions(BoostEvent $event): array
     {
         return $this->all(BoostEventContribution::class, ['event' => $event], ['id' => 'ASC']);

@@ -231,6 +231,44 @@ final class WeeklyRotationTest extends KernelTestCase
         self::assertTrue(self::getContainer()->get(ChallengeQueryService::class)->forPlayer($this->admin->currentPlayerUniverse)[0]['weekly']);
     }
 
+    public function testPanelReadsPersonalScoresTogetherAsTheNumberOfChallengesGrows(): void
+    {
+        self::getContainer()->get(BoostEventService::class)->tick();
+        $original = $this->current();
+        $member = $this->admin->currentPlayerUniverse;
+        $panel = self::getContainer()->get(EventPanelService::class);
+        $db = $this->em->getConnection();
+        $selects = static fn (): int => (int) $db->fetchNumeric("SHOW SESSION STATUS LIKE 'Com_select'")[1];
+        $reads = [];
+        foreach ([1, 7] as $volume) {
+            for ($i = 1; $i < $volume; ++$i) {
+                $event = clone $original;
+                $event->id = null;
+                $event->eventKey = 'weekly-panel-'.$i;
+                $this->em->persist($event);
+
+                $contribution = new BoostEventContribution();
+                $contribution->event = $event;
+                $contribution->playerUniverse = $member;
+                $contribution->value = $i;
+                $contribution->sourceKey = 'panel-'.$i;
+                $this->em->persist($contribution);
+            }
+            $this->em->flush();
+            $before = $selects();
+            $challenges = array_column($panel->forPlayer($member), 'challenge');
+            $reads[$volume] = $selects() - $before;
+            self::assertCount($volume, $challenges);
+            foreach ($challenges as $index => $challenge) {
+                self::assertEquals($index, $challenge['score']);
+                self::assertSame($index ? 1 : null, $challenge['rank']);
+                self::assertArrayNotHasKey('earned', $challenge);
+            }
+        }
+        // Le passage aux défis avec contribution ajoute la lecture groupée des rangs.
+        self::assertLessThanOrEqual($reads[1] + 1, $reads[7]);
+    }
+
     public function testScheduledRotationCanBeCancelledWithoutRecreation(): void
     {
         $events=self::getContainer()->get(BoostEventService::class);$events->tick();$event=$this->current();$event->status='scheduled';$event->startedAt=null;$event->endsAt=null;$this->em->flush();

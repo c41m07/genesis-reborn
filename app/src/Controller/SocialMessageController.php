@@ -11,6 +11,7 @@ use App\Service\Universe\UniverseContext;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\{Request,Response};
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Uid\Uuid;
 
 final class SocialMessageController extends AbstractController
@@ -19,13 +20,16 @@ final class SocialMessageController extends AbstractController
     public function unread(Request $request, UniverseContext $context, SocialMessageService $messages, GameRepository $repo, JournalService $journal, PreferencesService $preferences, GuildRecruitmentView $recruitment, InventoryGiftNotices $gifts, \App\Service\Player\Achievements $achievements, \Psr\Clock\ClockInterface $clock): Response
     {
         $membership = $context->membership();
+        $conversations = $request->query->getString('conversations', '1');
+        if (!in_array($conversations, ['0', '1'], true)) {
+            throw new BadRequestHttpException('Mode de lecture des conversations invalide.');
+        }
         $unreadGuild = $messages->unreadGuildCount($membership);
         $guildMember = $repo->one(GuildMember::class, ['playerUniverse' => $membership]);
-        $guild = $guildMember?->guild;
         // Cette actualisation existe déjà dans le menu. Le signal Mercure réveille la lecture,
         // mais ne prouve pas qu’un événement relayé tardivement reste non consulté.
         $giftSummary = $gifts->summary($membership);
-        return $this->json([
+        $summary = [
             'unread' => $messages->unreadPrivateCount($membership) + $unreadGuild,
             'achievementUnread' => $achievements->unread($membership->player),
             'guildRecruitmentCount' => $recruitment->unread($membership, $guildMember),
@@ -34,15 +38,19 @@ final class SocialMessageController extends AbstractController
             'orbitDecisions' => $repo->orbitDecisionsDue($membership, $clock->now()),
             'journalUnread' => $journal->unreadCount($membership) > 0,
             'membership' => $membership->id,
-            'conversations' => $this->renderView('player/_message_contacts.html.twig', [
+        ];
+        if ($conversations === '1') {
+            $guild = $guildMember?->guild;
+            $summary['conversations'] = $this->renderView('player/_message_contacts.html.twig', [
                 'contacts' => $repo->messageContacts($membership),
                 'preferences' => $preferences->for($membership->player),
                 'guild' => $guild?->archivedAt === null ? $guild : null,
                 'unreadGuild' => $unreadGuild,
                 'peer' => $repo->find(PlayerUniverse::class, $request->query->getInt('with')),
                 'activeChannel' => in_array($request->query->getString('channel'), ['global', 'guild'], true) ? $request->query->getString('channel') : 'private',
-            ]),
-        ], headers: ['Cache-Control' => 'private, no-store']);
+            ]);
+        }
+        return $this->json($summary, headers: ['Cache-Control' => 'private, no-store']);
     }
 
     #[Route('/messages', name: 'app_messages', methods: ['GET', 'POST'])]
