@@ -29,6 +29,10 @@ class NorthpolReward
     #[ORM\Column(length: 24, nullable: true)]
     public ?string $deliveryBlock = null;
 
+    /** @var array{destination:array{id:int,name:string,coordinates:string},cargo:array{resources:array<string,int>,ships:array<string,array<string,int>>}}|null */
+    #[ORM\Column(type: 'json', nullable: true)]
+    public ?array $deliverySnapshot = null;
+
     public function __construct(
         #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
         public NorthpolEdition $edition,

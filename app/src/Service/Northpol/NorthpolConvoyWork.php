@@ -168,6 +168,12 @@ final readonly class NorthpolConvoyWork
             return false;
         }
 
+        // La preuve privée est figée dans la transaction du dépôt, y compris
+        // pour un lot récupéré ailleurs. Un renommage ne change pas le rapport.
+        $reward->deliverySnapshot = [
+            'destination' => ['id' => $target->id, 'name' => $target->name, 'coordinates' => $target->coordinates()],
+            'cargo' => $reward->cargo,
+        ];
         $reward->deliveredAt = $now;
         if ($ships !== []) {
             $this->manager->flush();

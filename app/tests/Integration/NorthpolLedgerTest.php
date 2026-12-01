@@ -6,6 +6,7 @@ namespace App\Tests\Integration;
 
 use App\Entity\{Fleet, FleetFuelExpense, FleetShip, Galaxy, NorthpolContribution, NorthpolEdition, NorthpolFlight, NorthpolReward, NorthpolWave, OutboxMessage, Planet, PlanetResource, Player, PlayerUniverse, SolarSystem, Universe};
 use App\Manager\GameManager;
+use App\Repository\NorthpolReportRepository;
 use App\Message\{FleetArrived, NorthpolConvoyDue, NorthpolRewardsDue, NorthpolWaveDue};
 use App\MessageHandler\{FleetArrivedHandler, NorthpolConvoyDueHandler, NorthpolRewardsDueHandler, NorthpolWaveDueHandler};
 use App\Service\Colony\ResourceService;
@@ -697,8 +698,12 @@ final class NorthpolLedgerTest extends KernelTestCase
         $dispatched = $this->em->find(NorthpolReward::class, $rewardId);
         self::assertSame('2026-12-24 08:00:00', $dispatched->dispatchedAt?->format('Y-m-d H:i:s'));
         $delivery = new NorthpolConvoyDue($rewardId, $dispatched->convoyToken, NorthpolConvoyDue::DELIVERY);
+        $report = new NorthpolReportRepository($this->em, $this->clock);
         $handler($delivery);
         self::assertNull($dispatched->deliveredAt);
+        $member = $dispatched->membership;
+        self::assertSame('traveling', $report->progress($member, $rewardId)['stage']);
+        self::assertNull($report->delivery($member, $rewardId));
 
         $this->clock->modify('+14 hours +59 minutes +59 seconds');
         $relay->run();
@@ -716,8 +721,13 @@ final class NorthpolLedgerTest extends KernelTestCase
         $metal->currentStock = 100.0;
         $this->em->flush();
         $before = $this->metalAtClock($colonyId);
+        // Il est minuit mais le worker n'a pas encore traité ce message.
+        self::assertSame('processing', $report->progress($member, $rewardId)['stage']);
+        self::assertFalse($report->progress($member, $rewardId)['canRecover']);
+        self::assertNull($report->delivery($member, $rewardId));
         $handler(new NorthpolConvoyDue($rewardId, 'previous-token', NorthpolConvoyDue::DELIVERY));
         self::assertNull($this->em->find(NorthpolReward::class, $rewardId)->deliveredAt);
+        self::assertSame($before, $this->metalAtClock($colonyId));
         $handler($delivery);
         $handler($delivery);
         $this->em->clear();
@@ -727,6 +737,31 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame($before + 80.0, $this->metalAtClock($colonyId));
         self::assertSame(8, $this->em->find(FleetShip::class, $shipId)->quantity);
         self::assertSame(0, $this->em->getRepository(OutboxMessage::class)->count());
+
+        $member = $settled->membership;
+        $receipt = $report->delivery($member, $rewardId);
+        self::assertSame($rewardId, $receipt['id']);
+        self::assertSame('2026-12-24T23:00:00+00:00', $receipt['deliveredAt']->format(DATE_ATOM));
+        self::assertSame(['metal' => 80], $receipt['cargo']['resources']);
+        self::assertSame(['fighter' => ['basic' => 3]], $receipt['cargo']['ships']);
+        self::assertSame($colonyId, $receipt['destination']['id']);
+        self::assertSame('Colonie de recette', $receipt['destination']['name']);
+        self::assertSame('delivered', $report->progress($member, $rewardId)['stage']);
+
+        $intruder = $this->createMembership('another-reader', $member->universe);
+        $this->em->flush();
+        self::assertNull($report->delivery($intruder, $rewardId));
+        self::assertNull($report->progress($intruder, $rewardId));
+        self::assertNull($report->delivery($this->otherMember, $rewardId));
+        self::assertNull($report->progress($this->otherMember, $rewardId));
+        $arrivedAt = $this->em->find(Planet::class, $colonyId);
+        $arrivedAt->name = 'Colonie renommée';
+        $this->em->flush();
+        self::assertEquals($receipt, $report->delivery($member, $rewardId));
+
+        $member->player->currentPlayerUniverse = null;
+        $this->em->flush();
+        self::assertNull($report->delivery($member, $rewardId));
     }
 
     public function testLateQualificationCatchesUpAndKeepsTheWholeCargoWhenTheDestinationIsFull(): void
@@ -753,6 +788,12 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertNotNull($held->dispatchedAt);
         self::assertNull($held->deliveredAt);
         self::assertSame('cargo', $held->deliveryBlock);
+        $report = new NorthpolReportRepository($this->em, $this->clock);
+        $progress = $report->progress($held->membership, $held->id);
+        self::assertSame('recoverable', $progress['stage']);
+        self::assertSame('cargo', $progress['reason']);
+        self::assertTrue($progress['canRecover']);
+        self::assertNull($report->delivery($held->membership, $held->id));
         self::assertSame(2_000_000_000, $held->cargo['resources']['metal']);
         self::assertSame(['fighter' => ['basic' => 3]], $held->cargo['ships']);
         self::assertSame(5, $this->em->find(FleetShip::class, $shipId)->quantity);
@@ -852,6 +893,8 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertNotNull($delivered->deliveredAt);
         self::assertNull($delivered->deliveryBlock);
         self::assertSame($targetId, $delivered->targetPlanetId);
+        $report = new NorthpolReportRepository($this->em, $this->clock);
+        self::assertSame($targetId, $report->delivery($delivered->membership, $rewardId)['destination']['id']);
         self::assertSame($before + 80.0, $this->metalAtClock($targetId));
         $fleet = $this->em->getRepository(Fleet::class)->findOneBy(['homePlanet' => $targetId, 'status' => 'idle']);
         $newShip = $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $fleet, 'slug' => 'fighter']);
@@ -1044,6 +1087,7 @@ final class NorthpolLedgerTest extends KernelTestCase
         $membership->universe = $world;
         $membership->player = $player;
         $membership->joinedAt = new \DateTimeImmutable('2026-12-01T00:00:00Z');
+        $player->currentPlayerUniverse = $membership;
 
         $this->em->persist($player);
         $this->em->persist($membership);
