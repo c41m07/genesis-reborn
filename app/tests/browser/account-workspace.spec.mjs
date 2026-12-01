@@ -18,7 +18,7 @@ async function verifyView(page, info, key, theme, width) {
 }
 
 async function verifyColumns(page, width) {
-  const workspace = page.locator('.account-workspace');
+  const workspace = page.locator('.account-workspace:has(> .account-confirmation)');
   if (!await workspace.count()) return;
   const information = await workspace.locator(':scope > .panel').first().boundingBox();
   const confirmation = await workspace.locator(':scope > .account-confirmation').boundingBox();
@@ -74,24 +74,21 @@ test('L4 A : compte structuré, confirmations et états sensibles sur ordinateur
           await expect(profile).toHaveCount(1);
           await expect(sensitiveRail).toBeVisible();
           const [form, rail] = await Promise.all([profile.boundingBox(), sensitiveRail.boundingBox()]);
-          if (width === 1440) {
-            expect(rail.x).toBeGreaterThanOrEqual(form.x + form.width);
-            expect(Math.abs(rail.y - form.y)).toBeLessThanOrEqual(1);
-          } else {
-            expect(rail.y).toBeGreaterThanOrEqual(form.y + form.height);
-          }
+          expect(rail.y).toBeGreaterThanOrEqual(form.y + form.height);
           await expect(page.locator('.profile-password')).not.toHaveAttribute('open');
         }
         if (key === 'preferences') {
           await expect(page.locator('.account-preferences-form')).toHaveCount(1);
           await expect(page.locator('.account-preferences-form button[type="submit"], .account-preferences-save')).toHaveCount(1);
+          const cards = page.locator('.account-preferences-form .account-panel');
+          await expect(cards).toHaveCount(4);
+          const [clock, shortcuts, transports, comfort] = await Promise.all((await cards.all()).map(card => card.boundingBox()));
+          expect(Math.abs(comfort.width - clock.width)).toBeLessThan(1);
           if (width === 1440) {
-            const shortcuts = page.getByRole('group', { name: 'Raccourcis de la galaxie' });
-            const transports = page.getByRole('group', { name: 'Réception des transports' });
-            await expect(shortcuts).toBeVisible();
-            await expect(transports).toBeVisible();
-            const [left, right] = await Promise.all([shortcuts.boundingBox(), transports.boundingBox()]);
-            expect(right.x).toBeGreaterThanOrEqual(left.x + left.width);
+            expect(transports.x).toBeGreaterThan(shortcuts.x + shortcuts.width);
+            expect(Math.abs(transports.y - shortcuts.y)).toBeLessThanOrEqual(1);
+          } else {
+            expect(transports.y).toBeGreaterThanOrEqual(shortcuts.y + shortcuts.height);
           }
         }
         if (key === 'vacation') {
@@ -211,10 +208,8 @@ test('P07 : réglages enregistrés et vacances inactives', async ({ page, browse
         expect((await new AxeBuilder({page}).include('.account-preferences-confirmation').include('.account-vacation-summary').analyze()).violations).toEqual([]);
       }
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+      await expect(confirmation).toBeInViewport({ ratio:1 });
       await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-      if (viewport.width === 1920) {
-        await expect(confirmation).toBeInViewport({ ratio:1 });
-      }
       await page.screenshot({path:info.outputPath(`P07-preferences-${theme}-${viewport.width}.png`),animations:'disabled',scale:'css'});
       if (viewport.width===390) {
         await confirmation.evaluate(element=>element.scrollIntoView({block:'center',behavior:'instant'}));
@@ -267,6 +262,27 @@ test('P06 : mes identifiants et refus sans modification du compte', async ({ pag
   const project = process.env.BROWSER_ROUTER;
   const accountName = () => queryIsolatedSql(project,`SELECT username FROM player WHERE email='${email}'`);
   expect(accountName()).toBe(name);
+  // L’aperçu utilise seulement les cosmétiques acquis par ce compte synthétique.
+  const ownerId = Number(queryIsolatedSql(project, `SELECT id FROM player WHERE email='${email}'`));
+  for (const code of ['guardian_of_stars', 'amateur_pirate_hunter', 'confirmed_pirate_hunter', 'polar_night']) {
+    runIsolatedSql(project, `INSERT INTO profile_cosmetic (player_id,code,awarded_at,equipped) VALUES (${ownerId},'${code}',UTC_TIMESTAMP(),0)`);
+  }
+  await page.goto('/profil#profile-cosmetics');
+  const appearance = page.locator('.profile-cosmetics');
+  const preview = appearance.getByRole('complementary', {name:'Aperçu du profil'});
+  const choices = appearance.getByRole('checkbox');
+  await expect(preview).toContainText('Aucun titre');
+  for (const checkbox of await choices.all()) await checkbox.check();
+  await expect(preview).toContainText('Choisissez au maximum');
+  expect(await appearance.locator('form').evaluate(form => form.checkValidity())).toBe(false);
+  await appearance.locator('input[value="confirmed_pirate_hunter"]').uncheck();
+  await expect(preview.locator('.profile-polar-night')).toBeVisible();
+  const equipped = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/profil/cosmetiques');
+  await appearance.getByRole('button', {name:'Enregistrer l’apparence'}).click();
+  expect((await equipped).status()).toBe(303);
+  await expect(page).toHaveURL(/#profile-cosmetics$/);
+  await expect(preview).toContainText('Gardien des étoiles');
+  await expect(preview).toContainText('Nuit polaire');
   for (const theme of ['dark','light']) {
     runIsolatedSql(project,`UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE email='${email}'`);
     for (const viewport of [{width:1920,height:1080},{width:390,height:844}]) {
@@ -282,7 +298,7 @@ test('P06 : mes identifiants et refus sans modification du compte', async ({ pag
       const save = form.getByRole('button',{name:'Enregistrer mes identifiants'});
       const saveBounds = await save.boundingBox();
       const noticeBounds = await validation.boundingBox();
-      expect(noticeBounds.y).toBeGreaterThanOrEqual(saveBounds.y+saveBounds.height);
+      expect(noticeBounds.y + noticeBounds.height).toBeLessThanOrEqual(saveBounds.y);
       const scope = rail.locator('.profile-scope-card').locator('dl > div').first();
       const scopeTerm = await scope.locator('dt').boundingBox();
       const scopeDescription = await scope.locator('dd').boundingBox();

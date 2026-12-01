@@ -1,0 +1,37 @@
+{% set maxTitles = constant('App\\Service\\Player\\ProfileCosmetics::MAX_TITLES') %}
+<section class="profile-cosmetics" aria-labelledby="profile-cosmetics" data-controller="profile-appearance" data-profile-appearance-limit-value="{{ maxTitles }}">
+    <h2 id="profile-cosmetics" tabindex="-1">Apparence du profil</h2>
+    <div class="account-workspace d-grid align-items-start">
+        <form class="panel account-panel" method="post" action="{{ path('app_profile_cosmetics') }}" data-action="change->profile-appearance#refresh">
+            <input type="hidden" name="_token" value="{{ csrf_token('profile_cosmetics') }}">
+            <fieldset class="account-section">
+                <legend>Éléments équipés</legend>
+                <p>Choisissez jusqu’à {{ maxTitles }} titres et une bannière.</p>
+                {% for code, cosmetic in cosmetics %}
+                    <label class="cosmetic-choice">
+                        <input type="checkbox" name="equipped[]" value="{{ code }}" data-profile-appearance-target="choice" data-slot="{{ cosmetic.slot }}" data-label="{{ cosmetic.label }}"{{ cosmetic.equipped ? ' checked' }}>
+                        <span>{{ cosmetic.slot == 'title' ? 'Titre' : 'Bannière' }} : {{ cosmetic.label }}
+                            {% if cosmetic.description|default('') %}<small>{{ cosmetic.description }}</small>{% endif %}
+                            {% if cosmetic.art is defined %}<img class="editorial-preview" src="{{ asset(cosmetic.art) }}" alt="">{% endif %}
+                        </span>
+                    </label>
+                {% endfor %}
+            </fieldset>
+            <button class="primary" type="submit">Enregistrer l’apparence</button>
+        </form>
+        <aside class="panel account-panel" aria-label="Aperçu du profil" data-profile-appearance-target="preview" hidden>
+            <h3>Aperçu du profil</h3>
+            <strong>{{ commander }}</strong>
+            <p aria-live="polite" data-profile-appearance-target="selection"></p>
+            {% for code, cosmetic in cosmetics %}
+                {% if cosmetic.slot == 'banner' %}
+                    {% if cosmetic.art is defined %}
+                        <img class="editorial-preview" src="{{ asset(cosmetic.art) }}" alt="" data-profile-appearance-target="art" data-code="{{ code }}" hidden>
+                    {% elseif code == 'polar_night' %}
+                        <div class="profile-polar-night" aria-hidden="true" data-profile-appearance-target="art" data-code="{{ code }}" hidden></div>
+                    {% endif %}
+                {% endif %}
+            {% endfor %}
+        </aside>
+    </div>
+</section>

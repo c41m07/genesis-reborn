@@ -21,8 +21,8 @@ test('Planches joueur : rails de décision sur grand écran et flux mobile sans 
 
     const screens = [
         ['/evenements', 'P04', '.player-event-period--current', '.player-event-period--upcoming'],
-        ['/profil', 'P06', '.account-profile-form', '.account-board-rail'],
-        ['/profil/preferences', 'P07', '.account-board-settings', '.account-board-rail'],
+        ['/profil', 'P06', '.account-identifiers', '.account-confirmation'],
+        ['/profil/preferences', 'P07', '.account-preference-columns > section:first-child', '.account-preference-columns > section:last-child'],
         ['/premiers-pas', 'P08', '.first-steps-board-layout > .first-steps', '.first-steps-board-rail'],
         ['/boosts', 'P11', '.inventory-boost-use', '.inventory-board-stock'],
         ['/wiki', 'P15', '.wiki-chapters', '.wiki-navigation'],
@@ -40,7 +40,8 @@ test('Planches joueur : rails de décision sur grand écran et flux mobile sans 
         await expect(second).toBeVisible();
         const [a, b] = await Promise.all([first.boundingBox(), second.boundingBox()]);
         expect(model === 'P15' ? b.x + b.width : a.x + a.width, model).toBeLessThan(model === 'P15' ? a.x : b.x);
-        expect(a.width, model).toBeGreaterThan(b.width);
+        if (model === 'P07') expect(Math.abs(a.width - b.width), model).toBeLessThanOrEqual(1);
+        else expect(a.width, model).toBeGreaterThan(b.width);
         expect(await page.evaluate(() => [window.innerWidth, window.innerHeight]), model).toEqual([1920, 1080]);
         await page.screenshot({ path: info.outputPath(model + '-1920x1080.png'), scale: 'css', animations: 'disabled' });
 

@@ -145,13 +145,6 @@
 /* Un état expiré ou la zone remplacée restent réellement absents de l’affichage. */
 .first-steps-popup[hidden], .first-steps-popup-mount > [hidden] { display: none; }
 
-/* L’aide dépliée par défaut ne prend pas les clics de la page en dehors de ses commandes. */
-.first-steps-popup--preview .first-steps-popup-mount { pointer-events: none; }
-.first-steps-preview button { align-self: flex-start; pointer-events: auto; }
-.first-steps-preview p:not(.first-steps-popup-eyebrow) { margin-bottom: 8px; }
-.first-steps-preview h2 { overflow-wrap: anywhere; }
-body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: hidden; }
-
 /* Pendant la préparation, garder le guide ouvert à la suite du formulaire
    pour laisser le récapitulatif et les champs accessibles au défilement. */
 .app-frame:has(> .shell #prepare-mission .fleet-wizard-ready) > .first-steps-popup-enhanced[open] {
@@ -221,7 +214,11 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 /* Sur téléphone, dégager les liens réellement présents dans le suivi de la Vue
    générale et la file Recherche ouverte ; un suivi vide garde l’aide à portée. */
 @media (max-width: 740px) {
-    .app-frame:has(> .shell .overview-page .core-empire-watch a[href]) > .first-steps-popup-enhanced,
+    /* La file dépliée au clavier reste utilisable quand le guide est ouvert. */
+    .app-frame:has(> .catalog-operations-rail [data-catalog-disclosure][open]) > .first-steps-popup-enhanced[open] {
+        z-index: 20;
+    }
+    .app-frame:has(> .shell .overview-page .core-empire-watch a[href]) > .first-steps-popup-enhanced[open],
     .app-frame:has(> .shell #panel-technologies):has(> .catalog-operations-rail .catalog-queue-ribbon [data-queue-type="research"][data-queue-occupied="false"][open]) > .first-steps-popup-enhanced[open] {
         position: relative;
         inset: auto;

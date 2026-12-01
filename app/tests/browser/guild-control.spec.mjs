@@ -1,3 +1,4 @@
+import { openFirstStepsGuide } from './support/first-steps-guide.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { queryIsolatedSql, runIsolatedSql } from './support/game-fixtures.mjs';
 import AxeBuilder from '@axe-core/playwright';
@@ -156,7 +157,7 @@ test('L1C A : rôles, formulaires, traités et confirmations natives de gestion'
               };
             })).toEqual({ belowName: true, fitsCard: true, textLines: 1 });
             if (width === 1920 || width === 390) {
-              const guide = page.locator('.first-steps-popup');
+              const guide = await openFirstStepsGuide(page);
               await expect(guide).toHaveAttribute('open', '');
               await expect(guide.locator('.first-steps-popup-mount')).toBeVisible();
               await expect(guide.locator('summary[aria-label="Fermer Premiers pas"]')).toBeVisible();

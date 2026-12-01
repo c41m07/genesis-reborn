@@ -73,7 +73,6 @@
     {% include 'colony/_overview_attention.html.twig' %}
 </aside>
 <section class="pont-files" aria-label="Activité de la colonie">{% include 'ui/colony_queues.html.twig' %}</section>
-{% if firstStepsPreview %}<section class="pont-premiers"><div><p>Premiers pas · {{ planet.name }}</p><h2>{{ firstStepsPreview.guide.title }}</h2><p>{{ firstStepsPreview.guide.action }}</p></div><a href="{{ path('app_first_steps') }}">Voir l’étape →</a></section>{% endif %}
 </div></div>
 {% include 'colony/_journal.html.twig' %}
 {% else %}

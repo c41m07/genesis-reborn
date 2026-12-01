@@ -252,8 +252,7 @@ test('Le récapitulatif suit la composition sous la barre de ressources', async 
     await page.setViewportSize({ width: 1920, height: 915 });
     runIsolatedSql(project, `INSERT INTO fleet_ship (fleet_id,slug,tier,quantity) VALUES (${fleet},'transport','basic',5)`);
     await page.goto('/flottes/preparer');
-    const guide = page.locator('.first-steps-popup-enhanced[open] > summary');
-    await guide.click();
+    await expect(page.locator('.first-steps-popup-enhanced > summary')).toHaveAttribute('aria-expanded', 'false');
     const recap = page.getByRole('complementary', { name: 'Récapitulatif de mission' });
     const gap = () => recap.evaluate(panel => panel.getBoundingClientRect().top
         - document.querySelector('.resource-event-stack').getBoundingClientRect().bottom);
@@ -321,7 +320,7 @@ test('Flotte de l’empire : effectifs cumulés par famille et par rang en lectu
             cells.filter(cell => cell.scrollWidth > cell.clientWidth + 1).map(cell => cell.textContent.trim())
         );
         expect(clipped, `Cellules trop étroites à ${width} px`).toEqual([]);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth), `Largeur de la page à ${width} px`).toBeLessThanOrEqual(width);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), `Largeur de la page à ${width} px`).toBeLessThanOrEqual(width);
     }
     await page.reload();
     await expect(page.getByText('36 unités au total')).toBeVisible();

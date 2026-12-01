@@ -1,3 +1,4 @@
+import { openFirstStepsGuide } from './support/first-steps-guide.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { prepareOwnedColony } from './support/game-fixtures.mjs';
 async function enter(page) {
@@ -45,11 +46,11 @@ test('La file Recherche vide garde le lien du Guide accessible sans masquer Prem
   const queue = page.locator('.catalog-queue-ribbon [data-queue-type="research"]');
   const resources = page.getByRole('button', { name: /afficher ou masquer les détails/ });
   await expect(queue).toBeVisible();
+  const helper = await openFirstStepsGuide(page);
   await resources.press('Enter');
   await expect(queue).toHaveAttribute('data-queue-occupied', 'false');
   await queue.locator(':scope > summary').press('Enter');
   await expect(queue.getByText('Aucune recherche en cours', { exact: true })).toBeVisible();
-  const helper = page.locator('.app-frame > .first-steps-popup-enhanced[open]');
   await expect(helper.locator('.first-steps-popup-mount')).toBeVisible();
   const guide = queue.getByRole('link', { name: 'Voir le guide technologique', exact: true });
   await guide.scrollIntoViewIfNeeded();

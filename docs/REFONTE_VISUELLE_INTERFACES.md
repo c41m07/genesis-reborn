@@ -6,12 +6,13 @@ Kévin a donné son accord pour intégrer la Proposition à la branche de dével
 
 | Entrée de recette | Résultat à vérifier |
 | --- | --- |
-| Vue générale, puis Planètes | Panorama de la colonie, files locales dépliables séparément, recherche commune identifiable. Une ligne par colonie dans le registre. |
+| Vue générale, puis Planètes | Panorama de la colonie, files locales dépliables séparément, recherche commune identifiable. Une ligne par colonie dans le registre. « Premiers pas » s’ouvre depuis la flèche. La Vue générale et les autres pages démarrent avec le guide replié. |
 | Bâtiments, Recherche, Chantier spatial, Défenses | Ruban des files sous les ressources, catalogue condensé et images par rang. |
 | Guide technologique | Tous les éléments du domaine et du rang sélectionnés. Ouvrir un objectif, ses étapes, une dépendance puis la fiche du catalogue. |
 | Flottes, Campagne pirate, Bourse | Ouvrir la préparation, composer une escorte selon le hangar de départ, sélectionner une ressource dans l’offre. |
 | Rapports, Inventaire | Lire une fiche, ouvrir un round, comparer les rangs, partager la fiche dans un navigateur déconnecté. |
 | Ma guilde, Hall | Les officiers habilités traitent les candidatures dans leur onglet. Le Hall regroupe ses installations sur une rangée et ouvre chaque service sur sa propre page. |
+| Mon compte, Préférences | Vérifier les panneaux du lot L4 A, la confirmation des identifiants, les quatre groupes de réglages et l’aperçu des titres et bannières acquis. |
 | Administration | Parcourir les quatre rubriques avec un rôle habilité, consulter la surveillance, les fiches par ressource dans l’Observatoire mobile et l’Avent par porte ou en lecture continue. |
 
 Les [illustrations](ILLUSTRATIONS.md) décrivent les nouveaux panoramas. Les suites du dépôt distinguent la recette de l’application et les preuves de conception antérieures.

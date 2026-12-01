@@ -1,3 +1,4 @@
+import { openFirstStepsGuide } from './support/first-steps-guide.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { grantSecondColony, queryIsolatedSql, revealVirginPlanet, runIsolatedSql } from './support/game-fixtures.mjs';
 import AxeBuilder from '@axe-core/playwright';
@@ -135,8 +136,8 @@ test('L3 A : inventaire guidé, confirmations, états vides et vacances dans les
         if (key === 'boosts' || key === 'boxes') {
           const launcher = key === 'boosts' ? page.locator(`form[action$="/queue/${queue}"]`).getByRole('button') : page.locator('.resource-box-form').first().getByRole('button');
           if (key === 'boosts' && [1440, 1920, 390].includes(width)) {
-            // Le guide d’un nouveau membre reste ouvert sans recouvrir l’action.
-            const guide = page.locator('.first-steps-popup-enhanced[open] .first-steps-popup-panel:visible');
+            // Le guide ouvert à la demande reste visible sans recouvrir l’action.
+            const guide = (await openFirstStepsGuide(page)).locator('[data-first-steps-guide-fragment]');
             await expect(guide).toBeVisible();
             await page.getByRole('combobox', {name:'Opération à accélérer', exact:true}).focus();
             await page.keyboard.press('Tab');

@@ -1,3 +1,4 @@
+import { openFirstStepsGuide } from './support/first-steps-guide.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { prepareOwnedColony, revealVirginPlanet, queryIsolatedSql, runIsolatedSql } from './support/game-fixtures.mjs';
 import AxeBuilder from '@axe-core/playwright';
@@ -24,7 +25,7 @@ async function enter(page) {
 }
 
 async function assertGuideBelowAction(page, control) {
-  const guide = page.locator('.app-frame > .first-steps-popup-enhanced');
+  const guide = await openFirstStepsGuide(page);
   await expect(guide.locator('.first-steps-popup-mount')).toBeVisible();
   await control.scrollIntoViewIfNeeded();
   const [action, help] = await Promise.all([control.boundingBox(), guide.boundingBox()]);

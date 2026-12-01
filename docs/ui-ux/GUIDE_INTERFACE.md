@@ -299,8 +299,12 @@ Navigation secondaire commune repliable sur mobile, ouverte sans JavaScript.
 Sur grand écran, le profil, les vacances et la suppression rapprochent les
 informations et leur confirmation ; une colonne sur tablette/mobile.
 Le profil garde un seul formulaire, son mot de passe facultatif dépliable et
-la confirmation par mot de passe actuel. Les préférences gardent un seul
-bouton d’enregistrement. Portées distinctes visibles : réglages communs au
+la confirmation par mot de passe actuel. L’avis de déconnexion précède ces deux
+panneaux. Les cosmétiques acquis disposent d’un aperçu avant enregistrement.
+Dans Préférences, Affichage et horloge puis Confort de lecture occupent toute la
+largeur. Les raccourcis et la réception des transports se partagent la rangée
+intermédiaire sur ordinateur. Le bouton enregistre les quatre groupes. Après sauvegarde, la page revient au message de confirmation sous le bouton.
+L’ordre des colonies, le guide et les vacances restent accessibles sous ces réglages. Portées distinctes visibles : réglages communs au
 compte, vacances de l’univers sélectionné, suppression dans tous les univers.
 Actions irréversibles identifiables, labels/focus/erreurs conservés ; styles
 isolés dans `account-workspace.css`. Résultats de recette et captures dans le
