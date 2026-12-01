@@ -332,7 +332,7 @@
     "title": "Messages et mise en forme",
     "paragraphs": [
       "Dans les messages privés, de guilde et du Global, Ctrl + Entrée envoie et Entrée ajoute une nouvelle ligne. Le bouton Envoyer fonctionne aussi sans JavaScript. Une soumission répétée du même formulaire ne crée pas de doublon.",
-      "Les nouveaux messages acceptent gras, italique, listes, citations, code et liens HTTP/HTTPS. Le HTML reste du texte et les images ne sont pas chargées. Les anciens messages conservent leur texte et leurs caractères Markdown. La limite reste de 2 000 caractères ; seuls les joueurs et canaux autorisés de votre univers sont accessibles."
+      "Sélectionnez du texte et utilisez les boutons de mise en forme pour le mettre en gras, en italique, en liste, en citation, en code ou en lien. Pour partager une capture, collez-la dans le champ ou utilisez Joindre une image (PNG, JPEG ou WebP, 2 Mio maximum). Vous pouvez envoyer une image seule. Les anciens messages conservent leur texte et leurs caractères Markdown. La limite reste de 2 000 caractères ; seuls les joueurs et canaux autorisés de votre univers sont accessibles."
     ]
   }
 ]

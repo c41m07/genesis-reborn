@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Retours des joueurs — 1er décembre 2026
+
+Le sélecteur d’escorte indique les contres propres à la formation pirate révélée. Les cartes de Mes colonies affichent les points de bâtiments de chaque planète au propriétaire. Dans les conversations, les boutons appliquent la mise en forme et les captures peuvent être collées ou jointes. La livraison des images sur une autre instance nécessite la migration documentée dans le [guide de la messagerie](MESSAGERIE_MARKDOWN.md).
+
 ## Transmissions du Centre de commandement — 1er décembre 2026
 
 Le lot ajoute une page dans Animation pour désigner le compte existant, relire une transmission ciblée ou collective et consulter son résultat. La mise en service nécessite l’application autorisée de la migration, puis la désignation du compte par un administrateur. [Procédure](MESSAGERIE_MARKDOWN.md#transmissions-du-centre-de-commandement).

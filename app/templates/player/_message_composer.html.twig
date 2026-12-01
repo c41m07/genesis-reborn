@@ -1,0 +1,33 @@
+{% import 'ui/macros.html.twig' as ui %}
+<div class="message-composer">
+    <form class="message-compose" method="post" enctype="multipart/form-data" data-controller="message-compose"
+          data-action="keydown->message-compose#keydown paste->message-compose#paste submit->message-compose#submit pageshow@window->message-compose#reset">
+        <input type="hidden" name="_token" value="{{ csrf_token(channel ~ '_message_' ~ membership.id) }}">
+        <input type="hidden" name="submission_id" value="{{ submissionId }}">
+        <input type="hidden" name="action" value="{{ channel }}">
+        {% if channel == 'private' %}<input type="hidden" name="recipient" value="{{ peer.id }}">{% endif %}
+        {% if channel == 'guild' %}<input type="hidden" name="guild_id" value="{{ guild.id }}">{% endif %}
+        <p class="message-compose-audience" id="{{ channel }}-compose-audience">{{ audience }}</p>
+        <div class="message-tools" role="group" aria-label="Mise en forme et image">
+            <span class="message-format-tools" hidden data-message-compose-target="tools">
+                {% for format, label in {bold:'Gras', italic:'Italique', list:'Liste', quote:'Citation', code:'Code', link:'Lien'} %}
+                    <button class="secondary" type="button" data-action="message-compose#format" data-message-compose-format-param="{{ format }}">{{ label }}</button>
+                {% endfor %}
+            </span>
+            <label class="message-image-picker secondary">Joindre une image
+                <input type="file" name="image" accept="image/png,image/jpeg,image/webp"
+                       aria-describedby="image-formats" data-message-compose-target="file" data-action="change->message-compose#updateImage">
+            </label>
+        </div>
+        <p id="image-formats" class="message-compose-help m-0 p-0">Vous pouvez aussi coller une capture dans le message. PNG, JPEG ou WebP · 2 Mio max.</p>
+        <div class="message-image-preview" hidden data-message-compose-target="preview">
+            <img alt="Aperçu de l’image à envoyer" data-message-compose-target="thumbnail">
+            <button type="button" class="secondary" data-action="message-compose#removeImage">Retirer l’image</button>
+        </div>
+        <label class="visually-hidden" for="{{ channel }}-content">{{ labelText }}</label>
+        <textarea id="{{ channel }}-content" name="content" rows="2" maxlength="2000" placeholder="{{ placeholder }}"
+                  aria-keyshortcuts="Control+Enter" aria-describedby="{{ channel }}-compose-audience {{ channel }}-compose-help" data-message-compose-target="text"></textarea>
+        <button type="submit" class="primary">Envoyer {{ ui.icon('arrow') }}</button>
+    </form>
+    <p id="{{ channel }}-compose-help" class="message-compose-help m-0">Ctrl + Entrée : envoyer · Entrée : nouvelle ligne.</p>
+</div>

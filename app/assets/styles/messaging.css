@@ -42,10 +42,6 @@ body.authenticated .message-content pre{max-width:100%;overflow:auto;white-space
 body.authenticated .message-content code{font-size:.95em}
 body.authenticated .message-content a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 body.authenticated .message-content a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
-body.authenticated .message-markdown-help{padding:0 14px 12px;font-size:12px}
-body.authenticated .message-markdown-help summary{cursor:pointer;min-height:24px}
-body.authenticated .message-markdown-help summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-body.authenticated .message-markdown-help p{margin:8px 0;overflow-wrap:anywhere}
 
 body.authenticated .message-content .message-plain{white-space:pre-wrap}
 body.authenticated .message-meta time{color:inherit}

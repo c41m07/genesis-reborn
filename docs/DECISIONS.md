@@ -2432,3 +2432,7 @@ Le propriétaire valide les dix outils de contenu, d’animation et d’interven
 ## 1er décembre 2026 — Points privés par colonie
 
 Dans **Planètes → Mes colonies**, le propriétaire voit les points des seuls bâtiments achevés sur chaque planète, selon les coûts de son univers.
+
+## 1er décembre 2026 — Captures en messagerie
+
+Les conversations privées, de guilde et du canal Global acceptent une image jointe ou collée et proposent des boutons de mise en forme. Les images externes en Markdown restent désactivées.

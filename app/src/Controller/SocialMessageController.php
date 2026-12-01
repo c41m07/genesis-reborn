@@ -1,6 +1,8 @@
 <?php
 namespace App\Controller;
 
+use App\Service\Media\WebpEncoder;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use App\Service\Boost\InventoryGiftNotices;
 use App\Service\Notification\JournalService;
 use App\Entity\{Guild,GuildMember,PlayerUniverse};
@@ -70,18 +72,24 @@ final class SocialMessageController extends AbstractController
                     $this->addFlash('success', 'Signalement transmis à la modération.');
                     return $this->redirectToRoute('app_messages', ['with' => (int) $request->request->get('with')]);
                 }
+                $file = $request->files->get('image');
+                if ($file !== null && !$file instanceof UploadedFile) {
+                    throw new \DomainException('Choisissez une seule image.');
+                }
+                $image = $file === null ? null : WebpEncoder::encode($file, 2 * 1024 * 1024, 9_000_000);
                 if ($action === 'private') {
                     $peerId = (int) $request->request->get('recipient');
-                    $messages->sendPrivate($membership, $peerId, (string) $request->request->get('content'), $request->request->getString('submission_id'));
+                    $messages->sendPrivate($membership, $peerId, (string) $request->request->get('content'), $request->request->getString('submission_id'), $image);
                     $this->addFlash('success', 'Message privé envoyé.');
                     return $this->redirectToRoute('app_messages', ['with' => $peerId]);
                 }
                 if ($action === 'global') {
-                    $messages->sendGlobal($membership, (string) $request->request->get('content'), $request->request->getString('submission_id'));
+                    $messages->sendGlobal($membership, (string) $request->request->get('content'), $request->request->getString('submission_id'), $image);
                     return $this->redirectToRoute('app_messages', ['channel' => 'global']);
                 }
                 if ($action === 'guild') {
-                    $messages->sendGuild($membership, (string) $request->request->get('content'), $request->request->getString('submission_id'));
+                    $expectedGuildId = $request->request->has('guild_id') || $image !== null ? $request->request->getInt('guild_id') : null;
+                    $messages->sendGuild($membership, (string) $request->request->get('content'), $request->request->getString('submission_id'), $image, $expectedGuildId);
                     $this->addFlash('success', 'Message envoyé à la guilde.');
                     return $this->redirectToRoute('app_messages', ['channel' => 'guild']);
                 } else {
@@ -91,7 +99,11 @@ final class SocialMessageController extends AbstractController
                 $this->addFlash('error', $exception->getMessage());
             }
 
-            return $this->redirectToRoute('app_messages', $action === 'global' ? ['channel' => 'global'] : []);
+            return $this->redirectToRoute('app_messages', match ($action) {
+                'global', 'guild' => ['channel' => $action],
+                'private' => ['with' => $request->request->getInt('recipient')],
+                default => [],
+            });
         }
 
         $activeChannel = in_array($request->query->getString('channel'), ['global', 'guild'], true) ? $request->query->getString('channel') : 'private';
