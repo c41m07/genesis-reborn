@@ -498,6 +498,8 @@ Les recherches historiquement actives en parallèle terminent leur travail sans 
 
 ## Classements quotidiens — 10 novembre 2026
 
+Le compte désigné comme Centre de commandement est hors classement individuel dans chaque univers. Les six catégories et les profils utilisent les rangs consécutifs des autres commandants. Un relevé antérieur à la désignation garde son heure et ses valeurs. Les calculs de protection et les totaux de guilde portent toujours sur les empires concernés. Les transmissions du Centre arrivent dans la conversation privée habituelle, à raison d’un MP par compte destinataire joignable.
+
 Dans **Profil → Apparence du profil**, le joueur peut équiper jusqu’à deux titres acquis et une bannière. Les titres équipés s’affichent sous son pseudo dans le classement et sur sa fiche publique dès l’enregistrement. La bannière équipée, par exemple « Nuit polaire », apparaît en fond de ligne et dans l’en-tête de la fiche publique, derrière le pseudo et les titres.
 
 Le classement distingue les membres de la même guilde, les guildes alliées, les pactes actifs et les liens personnels. Un pacte peut être affiché avec une alliance ou une rivalité personnelle. Le badge « En vacances » donne accès à l’échéance. Quand le suivi des empires oubliés est activé, « Inactif » signale 14 jours sans visite dans cet univers, hors vacances. Pendant l’inactivité, un adversaire peut attaquer quel que soit son score. Les règles diplomatiques, le stock protégé et les conditions de conquête continuent de s’appliquer. Le statut disparaît à la reprise d’activité et la limite de 5:1 s’applique de nouveau.

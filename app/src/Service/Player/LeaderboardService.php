@@ -15,6 +15,12 @@ final class LeaderboardService
 
     public function forUniverse(PlayerUniverse $context): array
     {
+        return $this->rankPlayers($this->playerScores($context));
+    }
+
+    /** Les protections et les totaux de guilde portent sur tous les empires contrôlés. */
+    public function playerScores(PlayerUniverse $context): array
+    {
         $universe = $context->universe;
         $memberships = $this->repo->all(PlayerUniverse::class, ['universe' => $universe]);
         $planets = $this->repo->planets($universe);
@@ -84,7 +90,10 @@ final class LeaderboardService
 
         $result = [];
         foreach ($rows as $row) {
-            if(!$row['membership']->isPlayerControlled()) continue;
+            $membership = $row['membership'];
+            if (!$membership->isPlayerControlled()) {
+                continue;
+            }
             $row['fleet_units'] = $row['ship_units'] + $row['defense_units'];
             $row['building_points'] = intdiv($row['building_resources'], self::MATERIALS_PER_POINT);
             $row['research_points'] = intdiv($row['research_resources'], self::MATERIALS_PER_POINT);
@@ -94,6 +103,11 @@ final class LeaderboardService
             $result[] = $row;
         }
 
+        return $result;
+    }
+
+    public function rankPlayers(array $result): array
+    {
         foreach ([
             'points' => 'total_points',
             'buildings' => 'building_points',

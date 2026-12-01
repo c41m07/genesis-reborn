@@ -60,6 +60,10 @@ final class SocialProfileView
             ] : null,
         ];
 
+        if ($daily['unranked'] ?? false) {
+            $profile['unranked'] = true;
+        }
+
         // Étendre la liste publique uniquement si le commandant montre un élément.
         $equipped = $this->cosmetics->display($target->player);
         if ($equipped !== []) {

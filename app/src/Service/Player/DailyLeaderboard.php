@@ -2,7 +2,7 @@
 
 namespace App\Service\Player;
 
-use App\Entity\{Guild, LeaderboardSnapshot, PlayerUniverse, Universe};
+use App\Entity\{CommandCentre, Guild, LeaderboardSnapshot, PlayerUniverse, Universe};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
 use App\Service\Queue\QueueService;
@@ -52,10 +52,10 @@ final class DailyLeaderboard
         $players = [];
         // Les identités et protections restent actuelles, seuls les scores et rangs sont figés.
         $live = [];
-        foreach ($this->scores->forUniverse($viewer) as $row) {
+        foreach ($this->scores->playerScores($viewer) as $row) {
             $live[$row['membership']->id] = $row;
         }
-        foreach ($snapshot->players as $row) {
+        foreach ($this->publishedPlayers($snapshot, $this->excludedMemberships($viewer->universe)) as $row) {
             $current = $live[$row['membership_id']] ?? null;
             if ($current !== null) {
                 $players[] = $row + ['credit_cents' => 0, 'membership' => $current['membership'], 'protection' => $current['protection']];
@@ -101,7 +101,11 @@ final class DailyLeaderboard
             throw new \DomainException('Commandant inaccessible dans cet univers.');
         }
         $snapshot = $this->refresh($viewer->universe);
-        foreach ($snapshot->players as $row) {
+        $excluded = $this->excludedMemberships($viewer->universe);
+        if (isset($excluded[$target->id])) {
+            return ['player' => null, 'updated_at' => $snapshot->updatedAt, 'unranked' => true];
+        }
+        foreach ($this->publishedPlayers($snapshot, $excluded) as $row) {
             if ($row['membership_id'] !== $target->id) {
                 continue;
             }
@@ -143,7 +147,8 @@ final class DailyLeaderboard
                 return $snapshot;
             }
             // En Alpha, le premier recalcul pondéré se compare aussi au dernier relevé brut.
-            $previousPlayers = $snapshot === null ? [] : array_column($snapshot->players, null, 'membership_id');
+            $excluded = $this->excludedMemberships($universe);
+            $previousPlayers = $snapshot === null ? [] : array_column($this->publishedPlayers($snapshot, $excluded), null, 'membership_id');
             $previousGuilds = $snapshot === null ? [] : array_column($snapshot->guilds, null, 'guild_id');
             $viewer = null;
             foreach ($this->repo->all(PlayerUniverse::class, ['universe' => $universe]) as $membership) {
@@ -152,8 +157,10 @@ final class DailyLeaderboard
                     break;
                 }
             }
-            $rows = $viewer === null ? [] : $this->scores->forUniverse($viewer);
-            $guildRows = $viewer === null ? [] : $this->scores->guildsForUniverse($viewer, $rows);
+            $allScores = $viewer === null ? [] : $this->scores->playerScores($viewer);
+            $guildRows = $viewer === null ? [] : $this->scores->guildsForUniverse($viewer, $allScores);
+            $eligible = array_filter($allScores, static fn (array $row): bool => !isset($excluded[$row['membership']->id]));
+            $rows = $this->scores->rankPlayers($eligible);
             // Les crédits sont relevés avec le classement, sous le même verrou que les échanges.
             $credits = $this->em->getConnection()->fetchAllKeyValue(
                 'SELECT a.membership_id, a.cents FROM market_account a
@@ -209,6 +216,60 @@ final class DailyLeaderboard
             $this->manager->save($snapshot);
             return $snapshot;
         });
+    }
+
+    /** @return array<int,true> Participations hors classement dans cet univers. */
+    private function excludedMemberships(Universe $universe): array
+    {
+        $ids = $this->em->getConnection()->fetchFirstColumn(
+            'SELECT m.id FROM player_universe m WHERE m.universe_id = ?
+             AND (m.player_id IS NULL OR m.forgotten_at IS NOT NULL OR m.player_id =
+                  (SELECT c.player_id FROM command_centre c WHERE c.id = ?))',
+            [$universe->id, CommandCentre::ID],
+        );
+        return array_fill_keys($ids, true);
+    }
+
+    /** Un relevé antérieur conserve ses valeurs, ses départages et son heure de calcul. */
+    private function publishedPlayers(LeaderboardSnapshot $snapshot, array $excludedIds): array
+    {
+        if (!$excludedIds) {
+            return $snapshot->players;
+        }
+        $rows = array_column($snapshot->players, null, 'membership_id');
+        $excluded = array_intersect_key($rows, $excludedIds);
+        if (!$excluded) {
+            return $snapshot->players;
+        }
+        $rows = array_diff_key($rows, $excludedIds);
+        foreach (['points', 'buildings', 'research', 'fleet', 'planets', 'credits'] as $category) {
+            // Les rangs archivés gardent l’ordre exact des égalités lors du relevé.
+            $order = [];
+            foreach ($rows as $id => $row) {
+                if (isset($row['ranks'][$category])) {
+                    $order[$id] = $row['ranks'][$category];
+                }
+            }
+            asort($order, SORT_NUMERIC);
+            $previousExcluded = [];
+            foreach ($excluded as $row) {
+                if (isset($row['ranks'][$category], $row['rank_changes'][$category])) {
+                    $previousExcluded[] = $row['ranks'][$category] + $row['rank_changes'][$category];
+                }
+            }
+            $rank = 0;
+            foreach ($order as $id => $recordedRank) {
+                $rows[$id]['ranks'][$category] = ++$rank;
+                $change = $rows[$id]['rank_changes'][$category] ?? null;
+                $rows[$id]['rank_changes'][$category] = null;
+                if ($change !== null && count($previousExcluded) === count($excluded)) {
+                    $previous = $recordedRank + $change;
+                    $removedBefore = count(array_filter($previousExcluded, static fn (int $position): bool => $position < $previous));
+                    $rows[$id]['rank_changes'][$category] = $previous - $removedBefore - $rank;
+                }
+            }
+        }
+        return array_values($rows);
     }
 
     private function isCurrent(?LeaderboardSnapshot $snapshot, \DateTimeImmutable $periodStart): bool

@@ -35,6 +35,14 @@ final class SocialMessageService
             if ($this->alreadySubmitted($sender, $submissionId, $content, $recipient, null)) return;
             $this->consumeRateLimit($sender);
 
+            $this->recordPrivateMessages($sender, [$recipient], $content, $submissionId);
+        });
+    }
+
+    /** @param list<PlayerUniverse> $recipients Participations du même univers vérifiées dans la transaction en cours. */
+    public function recordPrivateMessages(PlayerUniverse $sender, array $recipients, string $content, ?string $submissionId = null): void
+    {
+        foreach ($recipients as $recipient) {
             $message = new SocialMessage();
             $message->sender = $sender;
             $message->recipient = $recipient;
@@ -43,8 +51,8 @@ final class SocialMessageService
             $message->submissionId = $submissionId;
             $message->createdAt = $this->clock->now();
             $this->manager->save($message);
-            $this->notifications->enqueue($recipient, 'Nouveau message privé de ' . $sender->player->username . '.');
-        });
+        }
+        $this->notifications->enqueueMany($recipients, 'Nouveau message privé de ' . $sender->player->username . '.');
     }
 
     public function sendGlobal(PlayerUniverse $sender, string $content, ?string $submissionId = null): void
@@ -169,7 +177,7 @@ final class SocialMessageService
         }
     }
 
-    private function validateContent(string $content): string
+    public function validateContent(string $content): string
     {
         if (!mb_check_encoding($content, 'UTF-8')) throw new \DomainException('Le message contient des caractères invalides.');
         $content = trim($content);
