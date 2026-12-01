@@ -129,11 +129,11 @@ final class QueueService
             if ($adventCreditId !== null && $group === 'ships') {
                 // Le bon porte sur une coque. Contrôler la place et la borne
                 // du stock sans exiger le prix entier avant la remise.
-                if ($quantity !== 1 || $this->unitCapacity($membership, $planet, $group, $slug, $tier, $definition, $buildings) < 1) {
+                if ($quantity !== 1 || $this->unitCapacity($membership, $planet, $group, $slug, $tier, $definition, $buildings, $queue) < 1) {
                     throw new \DomainException('Cette commande ne peut pas accueillir une coque avec le bon de l’Avent.');
                 }
             } elseif (in_array($group, ['ships', 'defenses'], true)) {
-                $maximum = $this->unitMaximum($membership, $planet, $group, $slug, $tier, $definition, $buildings, $config, $technologies);
+                $maximum = $this->unitMaximum($membership, $planet, $group, $slug, $tier, $definition, $buildings, $config, $technologies, $queue);
                 if ($maximum < 1) {
                     if ($this->economicUnits->constructionLimit($planet, $definition, $buildings) === 0) {
                         throw new \DomainException('Aucune place de satellite disponible dans la centrale de ce rang.');
@@ -236,6 +236,12 @@ final class QueueService
         string $tier,
     ): int
     {
+        return $this->constructionState($membership, $planet, $group, $slug, $tier)['maximum'];
+    }
+
+    /** Les valeurs nécessaires à l’aperçu proviennent de la même lecture sous verrou, après les fins échues. */
+    private function constructionState(PlayerUniverse $membership, Planet $planet, string $group, string $slug, string $tier): array
+    {
         return $this->manager->transaction(function () use ($membership, $planet, $group, $slug, $tier) {
             $this->guard->lock($membership, $planet);
             $this->vacations->assertCanManageQueues($membership);
@@ -243,23 +249,29 @@ final class QueueService
             if (!in_array($group, ['ships', 'defenses'], true) || !in_array($tier, GameCatalog::TIERS, true) || !isset($this->catalog->all($group)[$slug])) {
                 throw new \DomainException('Construction indisponible.');
             }
-            $definition = $this->catalog->getTierForUniverse($membership->universe, $group, $slug, $tier);
+            $config = $this->catalog->forUniverse($membership->universe);
+            $definition = $this->catalog->withTier($config['catalog'][$group][$slug], $tier);
             $buildings = $this->repo->levelsByTier(PlanetBuilding::class, ['planet' => $planet]);
             $technologies = $this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $membership]);
-            if (count($this->repo->queue($planet, 'shipyard')) >= self::MAX_ORDERS || $this->access->failures($membership, $planet, $group, $definition, $tier, $buildings, $technologies)) {
-                return 0;
+            $queue = $this->repo->queue($planet, 'shipyard');
+            $reason = '';
+            $maximum = 0;
+            $stocks = [];
+            $observedAt = $this->clock->now();
+            if (count($queue) >= self::MAX_ORDERS) {
+                $reason = self::FULL_MESSAGE;
+            } elseif ($failures = $this->access->failures($membership, $planet, $group, $definition, $tier, $buildings, $technologies)) {
+                $reason = 'Prérequis manquants : ' . implode(', ', $failures) . '.';
+            } else {
+                $limit = $this->unitCapacity($membership, $planet, $group, $slug, $tier, $definition, $buildings, $queue);
+                if ($limit === 0 && $this->economicUnits->constructionLimit($planet, $definition, $buildings) === 0) {
+                    $reason = 'Aucune place de satellite disponible dans la centrale de ce rang.';
+                } else {
+                    $stocks = $this->resources->snapshot($planet, observedAt: $observedAt);
+                    $maximum = $this->calculator->maximum($definition, $group, $stocks, $buildings, $config, $technologies, $limit);
+                }
             }
-            return $this->unitMaximum(
-                $membership,
-                $planet,
-                $group,
-                $slug,
-                $tier,
-                $definition,
-                $buildings,
-                $this->catalog->forUniverse($membership->universe),
-                $technologies
-            );
+            return compact('maximum', 'reason', 'stocks', 'observedAt', 'config', 'definition', 'buildings', 'technologies');
         });
     }
 
@@ -272,40 +284,32 @@ final class QueueService
         int $requested,
     ): array
     {
-        $maximum = $this->maximum($membership, $planet, $group, $slug, $tier);
+        $state = $this->constructionState($membership, $planet, $group, $slug, $tier);
+        $maximum = $state['maximum'];
         $quantity = min(max(1, $requested), $maximum);
-        $config = $this->catalog->forUniverse($membership->universe);
-        $definition = $this->catalog->getTierForUniverse($membership->universe, $group, $slug, $tier);
-        $buildings = $this->repo->levelsByTier(PlanetBuilding::class, ['planet' => $planet]);
-        $technologies = $this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $membership]);
-        $plan = $this->calculator->calculate($definition, $group, 1, max(1, $quantity), $buildings, $config, $technologies);
-        $reason = '';
+        $plan = $this->calculator->calculate($state['definition'], $group, 1, max(1, $quantity), $state['buildings'], $state['config'], $state['technologies']);
+        $reason = $state['reason'];
         $missing = [];
         $missingResources = [];
         $paymentWait = null;
         $paymentEstimate = null;
-        if ($maximum === 0) {
-            $failures = $this->access->failures($membership, $planet, $group, $definition, $tier, $buildings, $technologies);
-            if (count($this->repo->queue($planet, 'shipyard')) >= self::MAX_ORDERS) {
-                $reason = self::FULL_MESSAGE;
-            } elseif ($failures) {
-                $reason = 'Prérequis manquants : ' . implode(', ', $failures) . '.';
-            } elseif ($this->economicUnits->constructionLimit($planet, $definition, $buildings) === 0) {
-                $reason = 'Aucune place de satellite disponible dans la centrale de ce rang.';
-            } else {
-                $observedAt = $this->clock->now();
-                $payment = ResourceWaitEstimate::forCosts($plan['costs'], $this->resources->snapshot($planet, observedAt: $observedAt), $observedAt);
-                $missingResources = $payment['missing'];
-                $paymentWait = $payment['paymentWait'];
-                $paymentEstimate = $payment['paymentEstimate'];
-                foreach ($missingResources as $resource) {
-                    $missing[] = number_format($resource['amount'], 0, ',', ' ') . ' ' . $resource['label'];
-                }
-                $reason = $missing ? 'Ressources manquantes : ' . implode(', ', $missing) . '.' : 'Limite de quantité atteinte.';
+        if ($maximum === 0 && $reason === '') {
+            $payment = ResourceWaitEstimate::forCosts($plan['costs'], $state['stocks'], $state['observedAt']);
+            $missingResources = $payment['missing'];
+            $paymentWait = $payment['paymentWait'];
+            $paymentEstimate = $payment['paymentEstimate'];
+            foreach ($missingResources as $resource) {
+                $missing[] = number_format($resource['amount'], 0, ',', ' ') . ' ' . $resource['label'];
             }
+            $reason = $missing ? 'Ressources manquantes : ' . implode(', ', $missing) . '.' : 'Limite de quantité atteinte.';
         }
+        // Si Max est choisi pendant ce devis, le navigateur peut appliquer le lot maximal de ce même instant.
+        $maximumPlan = $quantity < $maximum
+            ? $this->calculator->calculate($state['definition'], $group, 1, $maximum, $state['buildings'], $state['config'], $state['technologies'])
+            : null;
         return [
             'maximum' => $maximum,
+            'maximumPlan' => $maximumPlan,
             'quantity' => $quantity,
             'costs' => $quantity > 0 ? $plan['costs'] : [],
             'duration' => $quantity > 0 ? $plan['duration'] : 0,
@@ -354,7 +358,7 @@ final class QueueService
                     throw new \DomainException('Attendez la fin des recherches déjà inscrites pour ce niveau.');
                 }
             }
-        } elseif ($this->unitCapacity($membership, $planet, $group, $slug, $tier, $definition, $buildings) < 1) {
+        } elseif ($this->unitCapacity($membership, $planet, $group, $slug, $tier, $definition, $buildings, $queue) < 1) {
             throw new \DomainException('Cette colonie ne peut pas accueillir cette coque dans sa file.');
         }
         $failures = $this->access->failures($membership, $planet, $group, $definition, $tier, $buildings, $technologies);
@@ -379,18 +383,19 @@ final class QueueService
         array $buildings,
         array $config,
         array $technologies,
+        array $queue,
     ): int
     {
-        $limit = $this->unitCapacity($membership, $planet, $group, $slug, $tier, $definition, $buildings);
+        $limit = $this->unitCapacity($membership, $planet, $group, $slug, $tier, $definition, $buildings, $queue);
 
         return $this->calculator->maximum($definition, $group, $this->resources->snapshot($planet), $buildings, $config, $technologies, $limit);
     }
 
-    private function unitCapacity(PlayerUniverse $membership, Planet $planet, string $group, string $slug, string $tier, array $definition, array $buildings): int
+    private function unitCapacity(PlayerUniverse $membership, Planet $planet, string $group, string $slug, string $tier, array $definition, array $buildings, array $queue): int
     {
         $owned = $group === 'defenses' ? $this->repo->one(PlanetDefense::class, ['planet' => $planet, 'slug' => $slug, 'tier' => $tier])?->quantity ?? 0 : $this->repo->one(FleetShip::class, ['fleet' => $this->repo->one(Fleet::class, ['homePlanet' => $planet, 'playerUniverse' => $membership, 'status' => 'idle']), 'slug' => $slug, 'tier' => $tier])?->quantity ?? 0;
         $limit = 2147483647 - $owned;
-        foreach ($this->repo->queue($planet, 'shipyard') as $item) {
+        foreach ($queue as $item) {
             if ($item->itemSlug === $slug && $item->tier === $tier) {
                 $limit -= $item->quantity;
             }
@@ -509,6 +514,7 @@ final class QueueService
     private function settleMembershipLocked(PlayerUniverse $membership, ?\DateTimeImmutable $until = null): void
     {
         $this->access->captureLocked($membership);
+        $completed = false;
         $planets = [];
         foreach ($this->repo->planets($membership->universe, $membership) as $planet) {
             $this->manager->lock($planet);
@@ -551,12 +557,16 @@ final class QueueService
                 $id = $item->id;
                 $finish = $item->finishAt();
                 $this->applyCompletion($item);
+                $completed = true;
                 unset($items[$id]);
                 // Les fins dues au même instant ne sont pas repoussées par un bonus.
                 $this->applyEarnedSpeed($item, $finish, $items);
             }
         }
-        $this->access->captureLocked($membership);
+        // Seule une fin appliquée peut changer les niveaux depuis la capture initiale sous verrou.
+        if ($completed) {
+            $this->access->captureLocked($membership);
+        }
     }
 
     private function startNextResearch(PlayerUniverse $membership, \DateTimeImmutable $at): void

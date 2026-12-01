@@ -23,6 +23,8 @@ export default class extends Controller {
     }
 
     schedule(event) {
+        // La saisie du pseudo ne change pas le trajet. Le sélecteur signale déjà un changement de coordonnées.
+        if (event?.target.matches('[data-fleet-destination-target~="search"]')) return;
         clearTimeout(this.timer);
         // Un changement de vitesse ou de destination invalide les horaires dès la saisie.
         this.abort?.abort();

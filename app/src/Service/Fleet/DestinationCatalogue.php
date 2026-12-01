@@ -73,11 +73,11 @@ final class DestinationCatalogue
         if ($query !== null && mb_strlen($query) < 2) {
             return $result;
         }
-        $known = [];
-        foreach ($this->repo->all(PlayerDiscovery::class, ['playerUniverse' => $viewer]) as $discovery) {
-            $known[$discovery->solarSystem->id] = true;
-        }
         if ($mission === 'explore') {
+            $known = [];
+            foreach ($this->repo->all(PlayerDiscovery::class, ['playerUniverse' => $viewer]) as $discovery) {
+                $known[$discovery->solarSystem->id] = true;
+            }
             foreach ($this->repo->systems($viewer->universe) as $system) {
                 if (isset($known[$system->id])) {
                     continue;
@@ -105,12 +105,32 @@ final class DestinationCatalogue
             return $result;
         }
         // Filtrer les mondes connus côté serveur avant toute suggestion ; le filtre du navigateur ne suffit pas.
-        $owned = $this->repo->colonyChoices($viewer);
-        $others = $mission === 'station' ? [] : array_filter($this->repo->discoveredPlanets($viewer), static fn(Planet $p): bool => $p->owner?->id !== $viewer->id);
-        foreach ([...$owned, ...array_values($others)] as $planet) {
-            if (!isset($known[$planet->solarSystem->id])) {
-                continue;
+        $ownerIds = null;
+        if ($mission === 'station') {
+            $ownerIds = [$viewer->id];
+        }
+        if ($query !== null && !$tutorialSpy && $mission !== 'station') {
+            // Le même filtre Unicode sert aux identités historiques, indépendamment de la collation SQL.
+            $ownerIds = [];
+            foreach ($this->repo->discoveredCommanders($viewer) as $commander) {
+                if (mb_stripos($commander['username'], $query) !== false) {
+                    $ownerIds[] = (int) $commander['id'];
+                }
             }
+        }
+        $owned = [];
+        $others = [];
+        foreach ($this->repo->discoveredPlanets($viewer, ownerIds: $ownerIds) as $planet) {
+            if ($planet->owner?->id === $viewer->id) {
+                $owned[] = $planet;
+            } else {
+                $others[] = $planet;
+            }
+        }
+        $candidates = [...$viewer->orderedColonies($owned), ...$others];
+        $allows = $this->destinationFilter($viewer, $mission, false, $candidates);
+        $categories = [];
+        foreach ($candidates as $planet) {
             if ($tutorialSpy && !FirstStepRewardPolicy::isNativeNpc($planet)) {
                 continue;
             }
@@ -122,10 +142,9 @@ final class DestinationCatalogue
                     continue;
                 }
             }
-            if (!$this->allows($viewer, $planet, $mission, false)) {
+            if (!$allows($planet)) {
                 continue;
             }
-            $category = $this->category($viewer, $planet, $mission);
             $owner = $planet->owner?->getDisplayName() ?? ($planet->npcPlanet ? 'PNJ' : 'Inhabitée');
             $row = [
                 'id' => $planet->id,
@@ -141,8 +160,13 @@ final class DestinationCatalogue
                 if (count($result['suggestions']) === 20) {
                     break;
                 }
-            } elseif (in_array($category, $modes, true)) {
-                $result['groups'][$category][] = $row;
+            } else {
+                $category = $planet->owner === null
+                    ? $this->category($viewer, $planet, $mission)
+                    : ($categories[$planet->owner->id] ??= $this->category($viewer, $planet, $mission));
+                if (in_array($category, $modes, true)) {
+                    $result['groups'][$category][] = $row;
+                }
             }
         }
         return $result;
@@ -176,25 +200,34 @@ final class DestinationCatalogue
         bool $checkDiscovery = true,
     ): bool
     {
+        return $this->prefillFilter($viewer, $mission, $checkDiscovery)($planet);
+    }
+
+    /** @return \Closure(Planet): bool */
+    private function prefillFilter(PlayerUniverse $viewer, string $mission, bool $checkDiscovery, array $candidates = []): \Closure
+    {
         $this->assertMission($mission);
-        if (!$viewer->isPlayerControlled() || $planet->solarSystem->galaxy->universe->id !== $viewer->universe->id) {
-            return false;
-        }
-        if ($planet->owner !== null && $planet->owner->universe->id !== $viewer->universe->id) {
-            return false;
-        }
-        if ($checkDiscovery && !$this->repo->one(PlayerDiscovery::class, ['playerUniverse' => $viewer, 'solarSystem' => $planet->solarSystem])) {
-            return false;
-        }
-        return match ($mission) {
-            'explore', 'transport' => true,
-            'colonize' => $planet->owner === null && !$planet->npcPlanet,
-            'attack' => $this->combats->canAttack($viewer, $planet),
-            'conquer' => $this->combats->canConquer($viewer, $planet),
-            'defend' => $this->combats->canDefend($viewer, $planet),
-            'orbit' => $this->orbitPolicy->canRequest($viewer, $planet),
-            'spy' => $planet->owner?->id !== $viewer->id,
-            'station' => $planet->owner?->id === $viewer->id,
+        $attackFilter = $mission === 'attack' ? $this->combats->attackFilter($viewer, candidates: $candidates) : null;
+        return function (Planet $planet) use ($viewer, $mission, $checkDiscovery, $attackFilter): bool {
+            if (!$viewer->isPlayerControlled() || $planet->solarSystem->galaxy->universe->id !== $viewer->universe->id) {
+                return false;
+            }
+            if ($planet->owner !== null && $planet->owner->universe->id !== $viewer->universe->id) {
+                return false;
+            }
+            if ($checkDiscovery && !$this->repo->one(PlayerDiscovery::class, ['playerUniverse' => $viewer, 'solarSystem' => $planet->solarSystem])) {
+                return false;
+            }
+            return match ($mission) {
+                'explore', 'transport' => true,
+                'colonize' => $planet->owner === null && !$planet->npcPlanet,
+                'attack' => $attackFilter($planet),
+                'conquer' => $this->combats->canConquer($viewer, $planet),
+                'defend' => $this->combats->canDefend($viewer, $planet),
+                'orbit' => $this->orbitPolicy->canRequest($viewer, $planet),
+                'spy' => $planet->owner?->id !== $viewer->id,
+                'station' => $planet->owner?->id === $viewer->id,
+            };
         };
     }
 
@@ -205,13 +238,24 @@ final class DestinationCatalogue
         bool $checkDiscovery = true,
     ): bool
     {
-        if (!$this->canPrefill($viewer, $planet, $mission, $checkDiscovery)) {
-            return false;
-        }
-        if ($this->vacations->isActive($viewer) || $planet->owner && $this->vacations->isActive($planet->owner)) {
-            return false;
-        }
-        return $mission !== 'transport' || $this->transports->canReceive($viewer, $planet);
+        return $this->destinationFilter($viewer, $mission, $checkDiscovery)($planet);
+    }
+
+    /** @return \Closure(Planet): bool */
+    private function destinationFilter(PlayerUniverse $viewer, string $mission, bool $checkDiscovery, array $candidates = []): \Closure
+    {
+        $prefill = $this->prefillFilter($viewer, $mission, $checkDiscovery, $candidates);
+        $vacations = [];
+        return function (Planet $planet) use ($viewer, $mission, $prefill, &$vacations): bool {
+            if (!$prefill($planet) || ($vacations[$viewer->id] ??= $this->vacations->isActive($viewer))) {
+                return false;
+            }
+            $owner = $planet->owner;
+            if ($owner !== null && ($vacations[$owner->id] ??= $this->vacations->isActive($owner))) {
+                return false;
+            }
+            return $mission !== 'transport' || $this->transports->canReceive($viewer, $planet);
+        };
     }
 
     public function resolve(

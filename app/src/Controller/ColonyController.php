@@ -170,6 +170,13 @@ final class ColonyController extends AbstractController
         } elseif ($request->query->has('tutorial')) {
             $data['training_hint'] = $firstSteps->catalogHint($request->query->getString('tutorial'), $section, $p, $data['building_levels'], $data['resources']);
         }
+        // Le catalogue et le bandeau affichent le même relevé de la colonie autorisée.
+        $data['chrome'] = $this->shell->get(
+            $this->getUser(),
+            $p,
+            rememberSelection: !$isLiveJson,
+            resourceSnapshot: $section === 'overview' ? null : $data['resources'],
+        );
         if ($isLiveJson) {
             return $this->liveRegions($request, $data + ['section' => $section]);
         }
@@ -179,7 +186,6 @@ final class ColonyController extends AbstractController
 
     private function liveRegions(Request $request, array $data): JsonResponse
     {
-        $data['chrome'] = $this->shell->get($this->getUser(), $data['planet'], rememberSelection: false);
         $data['preferences'] = array_replace(PreferencesService::DEFAULTS, $this->getUser()->preferences);
         $templates = [
             'colony-selector' => 'ui/colony_selector.html.twig',
@@ -309,7 +315,10 @@ final class ColonyController extends AbstractController
         $planet=$this->owned($id);$this->queueService->synchronize($this->context->membership());
         $snapshot=$resources->snapshot($planet,true);
         $snapshot['_vacation']=$vacations->isActive($this->context->membership());
-        foreach($leaderboard->forUniverse($this->context->membership()) as $row) if($row['membership']->id===$planet->owner->id) {$snapshot['_protection']=$row['protection'];break;}
+        $score = $leaderboard->scoreFor($this->context->membership());
+        if ($score !== null) {
+            $snapshot['_protection'] = $score['protection'];
+        }
         return $this->json($snapshot,200,['Cache-Control'=>'private, no-store']);
     }
     #[Route('/planetes/{id}/construction-maximum', name: 'app_construction_maximum', methods: ['GET'], requirements: ['id' => '\d+'])]

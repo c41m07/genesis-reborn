@@ -73,6 +73,37 @@ test('Les quantités du Chantier et des Défenses restent lisibles au clavier', 
     }
 });
 
+test('Max réutilise le devis en cours quand la quantité vient de changer', async ({ page }) => {
+    const { planet, project } = await enter(page);
+    runIsolatedSql(project, `INSERT INTO planet_building (planet_id,slug,tier,level) VALUES (${planet},'shipyard','basic',1)`);
+    await page.goto(`/planetes/${planet}?section=ships`);
+    const panel = page.locator('#item-probe-basic');
+    const input = panel.getByRole('spinbutton');
+    let requests = 0;
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    await page.route('**/construction-maximum?**', async route => {
+        requests++;
+        await pending;
+        await route.continue();
+    });
+    await input.fill('291');
+    await input.press('Tab');
+    await expect.poll(() => requests).toBe(1);
+    const response = page.waitForResponse(r => r.url().includes('/construction-maximum'));
+    try {
+        await panel.getByRole('button', { name: /^Max :/ }).click();
+    } finally {
+        release();
+    }
+    const quote = await (await response).json();
+    expect(quote.maximum).toBeGreaterThan(291);
+    await expect(input).toHaveValue(String(quote.maximum));
+    const metal = panel.locator('[data-construction-quantity-target="cost"][data-resource="metal"]');
+    expect((await metal.getAttribute('title')).replace(/\D/g, '')).toBe(String(quote.maximumPlan.costs.metal));
+    expect(requests).toBe(1);
+});
+
 test('Construction : Max dépasse 100, ajuste la saisie et refuse un achat lorsque le maximum devient nul', async ({ page, browser }, info) => {
     test.setTimeout(120000);
     const { email, planet, project } = await enter(page);

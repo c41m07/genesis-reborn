@@ -57,8 +57,13 @@ final class CatalogAccess
         }
         $definitions=$this->catalog->forUniverse($membership->universe)['catalog'];
         $tech=$this->repo->levelsByTier(PlayerTechnology::class,['playerUniverse'=>$membership]);
-        foreach($this->repo->planets($membership->universe,$membership) as $planet){
-            $buildings=$this->repo->levelsByTier(PlanetBuilding::class,['planet'=>$planet]);
+        $planets = $this->repo->planets($membership->universe, $membership);
+        $levels = [];
+        foreach ($this->repo->all(PlanetBuilding::class, ['planet' => $planets]) as $building) {
+            $levels[$building->planet->id][$building->slug][$building->tier] = $building->level;
+        }
+        foreach ($planets as $planet) {
+            $buildings = $levels[$planet->id] ?? [];
             foreach ($definitions as $group => $entries) {
                 foreach ($entries as $slug => $definition) {
                     foreach (GameCatalog::TIERS as $tier) {

@@ -41,6 +41,7 @@ async function prepare(page) {
 
 test('Les catégories de destination et les suggestions fonctionnent au clavier et au toucher', async ({ page }, testInfo) => {
   const { id, own, npc } = await prepare(page);
+  await page.clock.install();
   await page.goto('/flottes/preparer');
   const form = page.locator('.fleet-form form').first();
   await expect(form.locator('[name="coordinates"]')).toBeDisabled();
@@ -61,12 +62,21 @@ test('Les catégories de destination et les suggestions fonctionnent au clavier 
   await form.getByLabel('Destination personnalisée', { exact: true }).check();
   await form.locator('[name="mission"]').selectOption('transport');
   const search = form.getByRole('combobox', { name: 'Pseudonyme du commandant' });
+  await page.clock.runFor(600);
+  const quotes = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/flottes/estimer') quotes.push(request);
+  });
   await search.fill('Destination-' + id);
+  await page.clock.runFor(600);
   await expect(search).toHaveAttribute('aria-expanded', 'true');
+  expect(quotes).toHaveLength(0);
   await search.press('ArrowDown');
   await expect(search).toHaveAttribute('aria-activedescendant', /destination-results/);
   await search.press('Enter');
   await expect(form.locator('[name="coordinates"]')).toHaveValue(own.coordinates);
+  await page.clock.runFor(600);
+  await expect.poll(() => quotes.length).toBeGreaterThan(0);
   await expect(search).toHaveAttribute('aria-expanded', 'false');
   await form.locator('[name="mission"]').selectOption('attack');
   await search.press('ArrowDown');

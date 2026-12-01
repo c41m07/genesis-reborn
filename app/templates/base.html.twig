@@ -1,5 +1,5 @@
 {% import 'ui/macros.html.twig' as ui %}
-{% set chrome = game_shell(app.user, planet|default(null)) %}
+{% set chrome = chrome ?? game_shell(app.user, planet|default(null)) %}
 {% set route = app.request.attributes.get('_route') %}
 {# La consultation de la campagne n'arme ni la présence ni les requêtes de fond du shell. #}
 {% set campaignPage = route|default('') starts with 'app_pirate_campaign' %}

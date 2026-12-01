@@ -687,6 +687,74 @@ final class FleetDestinationTest extends WebTestCase
         $this->client->request('GET','/flottes/destinations',['mission'=>'explore','q'=>'D']);self::assertSame([],json_decode($this->client->getResponse()->getContent(),true)['suggestions']);
     }
 
+    public function testSearchingOneCommanderScalesWithHisPlanetsWithoutReusingAnActionDecision(): void
+    {
+        $member = $this->player->currentPlayerUniverse;
+        $enemy = $this->enemy->owner;
+        $connection = $this->em->getConnection();
+        $search = function (string $mission, int $expected) use ($connection): int {
+            $countReads = static fn (): int => (int) $connection->fetchNumeric("SHOW SESSION STATUS LIKE 'Com_select'")[1];
+            $before = $countReads();
+            $this->client->request('GET', '/flottes/destinations?mission='.$mission.'&q=DestEnemy');
+            self::assertResponseIsSuccessful();
+            $rows = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            self::assertCount($expected, $rows['suggestions']);
+            return $countReads() - $before;
+        };
+        $search('attack', 0);
+        $oneAttack = $search('attack', 0);
+        $oneSpy = $search('spy', 1);
+
+        // Le client HTTP a détaché les objets de la préparation.
+        $this->player = $this->em->find(Player::class, $this->player->id);
+        $member = $this->player->currentPlayerUniverse;
+        $enemy = $this->em->find(PlayerUniverse::class, $enemy->id);
+        $extra = 0;
+        foreach (self::getContainer()->get(GameRepository::class)->planets($member->universe, null, true) as $planet) {
+            if ($planet->npcPlanet) {
+                continue;
+            }
+            $planet->acquireBy($enemy, new \DateTimeImmutable());
+            $this->discover($planet);
+            if (++$extra === 10) {
+                break;
+            }
+        }
+        $this->em->flush();
+        self::assertSame(10, $extra);
+        // Les occupations sont lues en lot. Trois lectures de marge couvrent le contexte HTTP.
+        self::assertLessThanOrEqual($oneAttack + 3, $search('attack', 0));
+        self::assertLessThanOrEqual($oneSpy + 3, $search('spy', 11));
+        $connection->executeStatement(
+            'UPDATE player_universe SET manual_inactive_at = joined_at WHERE id = ?', [$enemy->id]
+        );
+        $search('attack', 11);
+
+        // Une occupation peut interdire une seule des colonies du même commandant.
+        $planet = $this->em->find(Planet::class, $this->enemy->id);
+        $launch = $this->em->find(Fleet::class, $this->idle->id);
+        $now = new \DateTimeImmutable();
+        $combat = new \App\Entity\CombatEvent();
+        $combat->planet = $planet;
+        $combat->startedAt = $combat->resolveAt = $now;
+        $combat->seed = 42;
+        $combat->status = 'resolved';
+        $this->em->persist($combat);
+        $occupation = new \App\Entity\PlanetOccupation();
+        $occupation->planet = $planet;
+        $occupation->occupant = $launch->playerUniverse;
+        $occupation->fleet = $launch;
+        $occupation->originCombat = $combat;
+        $occupation->startedAt = $now;
+        $occupation->captureAt = $now->modify('+1 day');
+        $occupation->dispatchToken = 'occupied-destination';
+        $this->em->persist($occupation);
+        $this->em->flush();
+        $search('attack', 10);
+        $rows = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertNotContains($planet->id, array_column($rows['suggestions'], 'id'));
+    }
+
     public function testModesAreRevalidatedServerSideAndCustomExplorationRemainsPossible(): void
     {
         $member=$this->player->currentPlayerUniverse;$catalogue=static::getContainer()->get(DestinationCatalogue::class);

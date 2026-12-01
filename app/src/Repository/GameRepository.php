@@ -240,6 +240,12 @@ final class GameRepository
         return $this->em->getRepository($class)->findBy($criteria, $order);
     }
 
+    /** Les cinq notifications affichées dans le bandeau privé de cette participation. */
+    public function latestNotifications(PlayerUniverse $recipient): array
+    {
+        return $this->em->getRepository(\App\Entity\Notification::class)->findBy(['recipient' => $recipient], ['id' => 'DESC'], 5);
+    }
+
     public function count(string $class, array $criteria = []): int
     {
         return $this->em->getRepository($class)->count($criteria);
@@ -810,17 +816,34 @@ final class GameRepository
         return $this->em->createQueryBuilder()->select('s', 'g')->from(SolarSystem::class, 's')->join('s.galaxy', 'g')->where('g.universe = :u')->setParameter('u', $u)->orderBy('s.id', 'ASC')->getQuery()->getResult();
     }
 
+    /** Identités des seuls commandants dont au moins une colonie est découverte dans cet univers. */
+    public function discoveredCommanders(PlayerUniverse $viewer): array
+    {
+        return $this->em->createQueryBuilder()
+            ->select('DISTINCT owner.id AS id', 'player.username AS username')
+            ->from(Planet::class, 'p')->join('p.owner', 'owner')->join('owner.player', 'player')
+            ->join('p.solarSystem', 's')->join('s.galaxy', 'g')
+            ->join(PlayerDiscovery::class, 'd', 'WITH', 'd.solarSystem = s AND d.playerUniverse = :viewer')
+            ->where('g.universe = :universe')->andWhere('owner.universe = :universe')
+            ->setParameter('universe', $viewer->universe)->setParameter('viewer', $viewer)
+            ->getQuery()->getArrayResult();
+    }
+
     /**
      * @param list<int>|null $systemIds
+     * @param list<int>|null $ownerIds
      * @return list<Planet>
      */
-    public function discoveredPlanets(PlayerUniverse $membership, ?array $systemIds = null): array
+    public function discoveredPlanets(PlayerUniverse $membership, ?array $systemIds = null, ?array $ownerIds = null): array
     {
-        if ($systemIds === []) {
+        if ($systemIds === [] || $ownerIds === []) {
             return [];
         }
         // La découverte et l’univers sont filtrés en base, avant toute sérialisation.
         $query = $this->em->createQueryBuilder()->select('p', 's', 'g', 'owner', 'player', 'former')->from(Planet::class, 'p')->join('p.solarSystem', 's')->join('s.galaxy', 'g')->leftJoin('p.owner', 'owner')->leftJoin('owner.player', 'player')->leftJoin('owner.formerPlayer', 'former')->join(PlayerDiscovery::class, 'd', 'WITH', 'd.solarSystem = s AND d.playerUniverse = :membership')->where('g.universe = :universe')->setParameter('membership', $membership)->setParameter('universe', $membership->universe);
+        if ($ownerIds !== null) {
+            $query->andWhere('owner.id IN (:owners)')->andWhere('owner.universe = :universe')->setParameter('owners', $ownerIds);
+        }
         if ($systemIds !== null) {
             $query->andWhere('s.id IN (:systems)')->setParameter('systems', $systemIds);
         }

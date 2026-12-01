@@ -15,9 +15,44 @@ final class LeaderboardService
 
     public function forUniverse(PlayerUniverse $context): array
     {
+        $result = $this->scoreRows($context);
+        foreach ([
+            'points' => 'total_points',
+            'buildings' => 'building_points',
+            'research' => 'research_points',
+            'fleet' => 'fleet_points',
+            'planets' => 'planets',
+        ] as $sort => $field) {
+            $sorted = $result;
+            uasort($sorted, static fn (array $a, array $b): int =>
+                ($b[$field] <=> $a[$field])
+                ?: strcasecmp($a['membership']->player->username, $b['membership']->player->username)
+            );
+            $rank = 1;
+            foreach ($sorted as $resultIndex => $row) {
+                $result[$resultIndex]['ranks'][$sort] = $rank++;
+            }
+        }
+
+        usort($result, static fn (array $a, array $b): int => $a['ranks']['points'] <=> $b['ranks']['points']);
+
+        return $result;
+    }
+
+    /** Score courant utilisé par les protections, y compris les cargos du couloir commercial. */
+    public function scoreFor(PlayerUniverse $membership): ?array
+    {
+        if (!$membership->isPlayerControlled()) {
+            return null;
+        }
+        return $this->scoreRows($membership, singlePlayer: true)[0] ?? null;
+    }
+
+    private function scoreRows(PlayerUniverse $context, bool $singlePlayer = false): array
+    {
         $universe = $context->universe;
-        $memberships = $this->repo->all(PlayerUniverse::class, ['universe' => $universe]);
-        $planets = $this->repo->planets($universe);
+        $memberships = $singlePlayer ? [$context] : $this->repo->all(PlayerUniverse::class, ['universe' => $universe]);
+        $planets = $this->repo->planets($universe, $singlePlayer ? $context : null);
         $fleets = $this->repo->all(Fleet::class, ['playerUniverse' => $memberships]);
         $rows = [];
         foreach ($memberships as $membership) {
@@ -59,9 +94,13 @@ final class LeaderboardService
         }
         // Le couloir protège ces cargos en les séparant des flottes de combat,
         // sans retirer leur valeur du classement ni de la protection du joueur.
-        foreach ($this->repo->all(MarketTrade::class, [
+        $tradeCriteria = [
             'universe' => $universe, 'status' => ['outbound', 'returning', 'awaiting_colony'],
-        ]) as $trade) {
+        ];
+        if ($singlePlayer) {
+            $tradeCriteria['membershipId'] = $context->id;
+        }
+        foreach ($this->repo->all(MarketTrade::class, $tradeCriteria) as $trade) {
             if (!isset($rows[$trade->membershipId])) {
                 continue;
             }
@@ -93,26 +132,6 @@ final class LeaderboardService
             $row['protection'] = $this->protection->status($row['membership'], $row['total_points']);
             $result[] = $row;
         }
-
-        foreach ([
-            'points' => 'total_points',
-            'buildings' => 'building_points',
-            'research' => 'research_points',
-            'fleet' => 'fleet_points',
-            'planets' => 'planets',
-        ] as $sort => $field) {
-            $sorted = $result;
-            uasort($sorted, static fn (array $a, array $b): int =>
-                ($b[$field] <=> $a[$field])
-                ?: strcasecmp($a['membership']->player->username, $b['membership']->player->username)
-            );
-            $rank = 1;
-            foreach ($sorted as $resultIndex => $row) {
-                $result[$resultIndex]['ranks'][$sort] = $rank++;
-            }
-        }
-
-        usort($result, static fn (array $a, array $b): int => $a['ranks']['points'] <=> $b['ranks']['points']);
 
         return $result;
     }
