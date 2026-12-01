@@ -50,6 +50,35 @@ final class VacationEconomyTest extends KernelTestCase
         $this->queues = self::getContainer()->get(QueueService::class);
     }
 
+    public function testCurrentPeriodIncludesPendingChangesAndPreservesLegacyOverlapOrder(): void
+    {
+        $calendar = self::getContainer()->get(\App\Service\Player\VacationCalendar::class);
+        $member = $this->player->currentPlayerUniverse;
+        $now = $this->clock->now();
+        $first = new VacationPeriod();
+        $first->membership = $member;
+        $first->startedAt = $now->modify('-2 days');
+        $first->scheduledEndAt = $now;
+        $second = new VacationPeriod();
+        $second->membership = $member;
+        $second->startedAt = $now;
+        $second->scheduledEndAt = $now->modify('+1 day');
+        $this->em->persist($first);
+        $this->em->persist($second);
+        self::assertSame($second, $calendar->currentPeriod($member, $now));
+        $this->em->flush();
+        self::assertSame($second, $calendar->currentPeriod($member, $now));
+
+        // Le SQL voit encore l’ancienne échéance. En mémoire, les deux fenêtres se chevauchent.
+        $first->scheduledEndAt = $now->modify('+2 days');
+        self::assertSame($first, $calendar->currentPeriod($member, $now));
+        $first->endedAt = $now;
+        self::assertSame($second, $calendar->currentPeriod($member, $now));
+        self::assertNull($calendar->currentPeriod($member, $second->scheduledEndAt));
+        $this->em->remove($second);
+        self::assertNull($calendar->currentPeriod($member, $now));
+    }
+
     public function testStocksFreezeAndQueuesResumeWithExactlyTheirRemainingWork(): void
     {
         $this->clock->sleep(600);

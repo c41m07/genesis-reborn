@@ -79,6 +79,11 @@ Le parcours HTTP vérifie la protection CSRF, le refus après dépense du stock 
 Le radar d’une galaxie affichait les mêmes 12 trajectoires avant et après le changement. À partir du lot 4, sans flotte extérieure, la route passe de 33 à 22 SELECT et de 38,0 à 30,7 ms. Avec 256 flottes privées supplémentaires d’un autre commandant circulant dans une autre galaxie du même univers, elle passe de 33 à 22 SELECT et de 84,2 à 38,6 ms. Les lignes envoyées par MariaDB passent de 334 à 78 dans ce second cas et restent à 78 dans le premier. Elles incluent les lectures communes à la requête.
 Les mesures portent sur le GET authentifié `/flottes/surveillance`, avec la même galaxie et la même horloge sur une base isolée. Les temps sont les médianes de trois séries de cinq passages à chaud. Les règles de visibilité et les trajets spéciaux dont les coordonnées sont archivées sont vérifiés sur la route réelle.
 
+## Lot 6 — Tableau et détails des planètes
+
+Sur le tableau de l’empire, une colonie passe de 68 à 63 SELECT (42,5 à 43,5 ms), huit de 127 à 62 (78,8 à 55,3 ms) et seize de 197 à 60 (109,9 à 57,3 ms). Ces médianes proviennent de trois paires de séries alternées de cinq passages à chaud sur la même base. La référence est `d24d1b0e`. Le gain de temps apparaît sur les empires de plusieurs planètes.
+La route conserve les stocks, les plafonds, les cadences et le gel en vacances, y compris avec 120 périodes historiques. Les tests contrôlent les détails privés, les écritures de vacances avant validation de la transaction et les événements de production. Chromium a exercé les détails au clavier, au survol et au toucher.
+
 ## Revue transversale et mesures restantes
 
 La revue a recherché les lectures répétées en boucle, données chargées avant filtrage, calculs de score globaux et actualisations concurrentes dans les sources PHP, Twig et JavaScript. Les vérifications de bout en bout portent sur les parcours du tableau. Pour reprendre l’analyse au-delà de ces mesures :

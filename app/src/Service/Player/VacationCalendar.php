@@ -50,7 +50,7 @@ final class VacationCalendar
     public function currentPeriod(PlayerUniverse $membership, ?\DateTimeImmutable $at = null): ?VacationPeriod
     {
         $at ??= $this->clock->now();
-        return $this->periodAt($this->periods($membership), $at);
+        return $membership->id === null ? null : ($this->repo->vacationPeriodsAt($membership, $at)[0] ?? null);
     }
 
     public function assertCanSendFleet(PlayerUniverse $membership): void

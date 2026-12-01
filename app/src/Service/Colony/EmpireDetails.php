@@ -12,17 +12,19 @@ final class EmpireDetails
     {
     }
 
-    public function planets(PlayerUniverse $membership): array
+    /** @param list<\App\Entity\Planet>|null $planets */
+    public function planets(PlayerUniverse $membership, ?array $planets = null): array
     {
         $details = [];
         $shipsByPlanet = [];
-        $planets = $this->repo->planets($membership->universe, $membership);
+        $planets ??= $this->repo->planets($membership->universe, $membership);
+        $snapshots = $this->resources->empireSnapshots($membership, $planets);
         $fleets = $planets === [] ? [] : $this->repo->all(Fleet::class, ['playerUniverse' => $membership, 'homePlanet' => $planets, 'status' => 'idle']);
         foreach ($fleets === [] ? [] : $this->repo->all(FleetShip::class, ['fleet' => $fleets]) as $ship) {
             $shipsByPlanet[$ship->fleet->homePlanet->id][] = $ship;
         }
         foreach ($planets as $planet) {
-            $details[$planet->id] = ['ships' => $this->ships($membership, $shipsByPlanet[$planet->id] ?? []), 'resources' => $this->resources->snapshot($planet)];
+            $details[$planet->id] = ['ships' => $this->ships($membership, $shipsByPlanet[$planet->id] ?? []), 'resources' => $snapshots[$planet->id]];
         }
         return $details;
     }

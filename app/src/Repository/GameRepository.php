@@ -111,17 +111,17 @@ final class GameRepository
     }
 
     /** @return list<FleetShip> Stocks civils locaux et flottes de stationnement entrantes uniquement. */
-    public function economicUnitStocks(Planet $planet, array $slugs): array
+    public function economicUnitStocks(PlayerUniverse $owner, array $planets, array $slugs): array
     {
-        if ($planet->owner === null || $slugs === []) return [];
+        if (!$planets || !$slugs) return [];
         return $this->em->createQueryBuilder()->select('ship', 'fleet')->from(FleetShip::class, 'ship')
             ->join('ship.fleet', 'fleet')->where('ship.slug IN (:slugs)')->andWhere('ship.quantity > 0')
             ->andWhere('fleet.playerUniverse = :owner')
-            ->andWhere('((fleet.homePlanet = :planet AND fleet.status IN (:local)) OR '
-                .'(fleet.mission = :station AND ((fleet.status = :outbound AND fleet.destination = :planet) OR '
-                .'(fleet.status = :returning AND (fleet.returnPlanet = :planet OR '
-                .'(fleet.returnPlanet IS NULL AND fleet.homePlanet = :planet))))))')
-            ->setParameter('slugs', $slugs)->setParameter('owner', $planet->owner)->setParameter('planet', $planet)
+            ->andWhere('((fleet.homePlanet IN (:planets) AND fleet.status IN (:local)) OR '
+                .'(fleet.mission = :station AND ((fleet.status = :outbound AND fleet.destination IN (:planets)) OR '
+                .'(fleet.status = :returning AND (fleet.returnPlanet IN (:planets) OR '
+                .'(fleet.returnPlanet IS NULL AND fleet.homePlanet IN (:planets)))))))')
+            ->setParameter('slugs', $slugs)->setParameter('owner', $owner)->setParameter('planets', $planets)
             ->setParameter('local', ['idle', 'defending'])->setParameter('station', 'station')
             ->setParameter('outbound', 'traveling')->setParameter('returning', 'returning')
             ->orderBy('fleet.id', 'ASC')->getQuery()->getResult();
@@ -262,6 +262,55 @@ final class GameRepository
             ->orderBy('v.startedAt', 'ASC')->addOrderBy('v.id', 'ASC')
             ->setParameter('members', $members)->setParameter('at', $at)
             ->getQuery()->getResult();
+    }
+
+    /** @return list<\App\Entity\VacationPeriod> */
+    public function vacationPeriodsAt(PlayerUniverse $member, \DateTimeImmutable $at): array
+    {
+        $at = $at->setTimezone(new \DateTimeZone('UTC'));
+        $class = \App\Entity\VacationPeriod::class;
+        $work = $this->em->getUnitOfWork();
+        $query = $this->em->createQueryBuilder()->select('v')->from($class, 'v')
+            ->where('v.membership = :member AND v.startedAt <= :at AND v.scheduledEndAt > :at')
+            ->andWhere('v.endedAt IS NULL OR v.endedAt > :at')
+            ->setParameter('member', $member)->setParameter('at', $at, Types::DATETIME_IMMUTABLE)
+            ->orderBy('v.startedAt', 'ASC')->addOrderBy('v.id', 'ASC');
+        // Une suppression détache déjà l'objet. Ne pas le réhydrater avant sa suppression SQL.
+        $removed = [];
+        foreach ($work->getScheduledEntityDeletions() as $period) {
+            if ($period instanceof \App\Entity\VacationPeriod && $period->membership->id === $member->id) {
+                $removed[] = $period->id;
+            }
+        }
+        if ($removed) {
+            $query->andWhere('v.id NOT IN (:removed)')->setParameter('removed', $removed);
+        }
+
+        // Une période peut être déplacée, écourtée ou créée dans la transaction avant son flush.
+        // Réconcilier les candidats SQL avec ces seules modifications locales, y compris les chevauchements historiques.
+        $candidates = [];
+        foreach ($query->getQuery()->getResult() as $period) {
+            $candidates[spl_object_id($period)] = $period;
+        }
+        foreach ($work->getIdentityMap()[$class] ?? [] as $period) {
+            if (isset($candidates[spl_object_id($period)]) || $work->isUninitializedObject($period) || $period->membership->id !== $member->id) {
+                continue;
+            }
+            $original = $work->getOriginalEntityData($period);
+            if ($original && ($original['startedAt'] !== $period->startedAt || $original['scheduledEndAt'] !== $period->scheduledEndAt
+                || $original['endedAt'] !== $period->endedAt || $original['membership'] !== $period->membership)) {
+                $candidates[spl_object_id($period)] = $period;
+            }
+        }
+        foreach ($work->getScheduledEntityInsertions() as $period) {
+            if ($period instanceof \App\Entity\VacationPeriod && $period->membership->id === $member->id) {
+                $candidates[spl_object_id($period)] = $period;
+            }
+        }
+        $active = array_filter($candidates, static fn ($period): bool =>
+            $period->membership->id === $member->id && !$work->isScheduledForDelete($period) && $period->isActiveAt($at));
+        usort($active, static fn ($a, $b): int => ($a->startedAt <=> $b->startedAt) ?: (($a->id ?? PHP_INT_MAX) <=> ($b->id ?? PHP_INT_MAX)));
+        return $active;
     }
 
     /** @return array<int,string> Pseudos actuels pour les égalités des anciens relevés et l’API. */
