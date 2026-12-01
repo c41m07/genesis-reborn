@@ -27,6 +27,10 @@ class NorthpolEdition
     #[ORM\Column(nullable: true)]
     public ?\DateTimeImmutable $rewardsPreparedAt = null;
 
+    /** La préparation et la publication sont deux décisions séparées. */
+    #[ORM\Column(nullable: true)]
+    public ?\DateTimeImmutable $publishedAt = null;
+
     public function __construct(
         #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
         public Universe $universe,

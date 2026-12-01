@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Repository;
+
+use App\Entity\{NorthpolContribution, NorthpolEdition, NorthpolWave, PlayerUniverse};
+use App\Service\Northpol\NorthpolOutcome;
+use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
+
+final readonly class NorthpolBoardRepository
+{
+    public function __construct(private EntityManagerInterface $em, private ClockInterface $clock, private NorthpolOutcome $outcome) {}
+
+    public function published(PlayerUniverse $member, ?int $id = null): ?NorthpolEdition
+    {
+        if (!$member->isPlayerControlled() || !$member->universe->isAccessible($this->clock->now())) {
+            return null;
+        }
+        $query = $this->em->createQueryBuilder()
+            ->select('e')->from(NorthpolEdition::class, 'e')
+            ->where('e.universe = :universe AND e.publishedAt IS NOT NULL AND e.publishedAt <= :now')
+            ->setParameter('universe', $member->universe->id)
+            ->setParameter('now', $this->clock->now()->setTimezone(new \DateTimeZone('UTC')))
+            ->orderBy('e.startsAt', 'DESC')->addOrderBy('e.id', 'DESC')->setMaxResults(1);
+        if ($id !== null) {
+            $query->andWhere('e.id = :id')->setParameter('id', $id);
+        }
+
+        return $query->getQuery()->getOneOrNullResult();
+    }
+
+    /** Aucun profil de combat ni crédit des autres joueurs n’entre dans cette projection. */
+    public function board(PlayerUniverse $member, int $id): ?array
+    {
+        $edition = $this->published($member, $id);
+        if ($edition === null) {
+            return null;
+        }
+        $w = $this->em->createQueryBuilder()
+            ->select('w.id, w.waveNumber, w.startsAt, w.victory, w.resolvedAt, w.workToken')
+            ->from(NorthpolWave::class, 'w')->where('w.edition = :edition')
+            ->setParameter('edition', $edition)->orderBy('w.waveNumber', 'ASC')->getQuery()->getArrayResult();
+        $creditRows = $this->em->createQueryBuilder()
+            ->select('w.waveNumber')->from(NorthpolContribution::class, 'c')->join('c.wave', 'w')
+            ->where('w.edition = :edition AND c.membership = :member AND w.resolvedAt IS NOT NULL AND w.victory IS NOT NULL')
+            ->setParameter('edition', $edition)->setParameter('member', $member)->getQuery()->getScalarResult();
+        $credits = array_map('intval', array_column($creditRows, 'waveNumber'));
+        $now = $this->clock->now();
+        $result = [];
+        $next = null;
+        $pending = 0;
+        $deadline = null;
+        foreach ($w as &$wave) {
+            $wave['startsAt'] = self::utc($wave['startsAt']);
+            $deadline = $wave['startsAt'];
+            if ($wave['resolvedAt'] !== null && $wave['victory'] !== null) {
+                $result[$wave['waveNumber']] = $wave['victory'];
+                $wave['label'] = $wave['victory'] ? 'Victoire' : 'Défaite';
+            } elseif ($wave['startsAt'] <= $now) {
+                ++$pending;
+                $wave['label'] = 'Résultat en attente';
+            } else {
+                $wave['label'] = 'À venir';
+                if ($next === null && $wave['workToken'] !== null) {
+                    $next = ['id' => $wave['id'], 'number' => $wave['waveNumber'], 'startsAt' => $wave['startsAt']];
+                }
+            }
+            unset($wave['workToken'], $wave['resolvedAt'], $wave['victory']);
+        }
+        unset($wave);
+        // Un résultat peut être validé entre les deux lectures. Le badge personnel
+        // ne doit pas compter une vague que la grille montre encore en attente.
+        $credits = array_values(array_intersect($credits, array_keys($result)));
+
+        return [
+            'id' => $edition->id, 'start' => self::utc($edition->startsAt), 'last' => $deadline,
+            'dispatch' => self::utc($edition->dispatchAt), 'arrival' => self::utc($edition->deliveryAt),
+            'now' => $now, 'waves' => $w, 'next' => $next, 'pending' => $pending,
+            'resolved' => count($result), 'wins' => count(array_filter($result)), 'credits' => count($credits),
+            'goal' => NorthpolOutcome::VICTORIES_REQUIRED, 'tier' => $this->outcome->rewardTier($result, $credits),
+            'success' => $this->outcome->survived($result),
+        ];
+    }
+
+    private static function utc(\DateTimeImmutable $date): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable($date->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+    }
+}

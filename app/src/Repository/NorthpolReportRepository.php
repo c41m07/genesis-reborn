@@ -23,6 +23,7 @@ final readonly class NorthpolReportRepository
 
         return [
             'id' => $id,
+            'editionId' => $right['editionId'],
             'tier' => $right['tier'],
             'deliveredAt' => self::storedUtc($right['deliveredAt']),
             ...$right['deliverySnapshot'],
@@ -72,7 +73,7 @@ final readonly class NorthpolReportRepository
         // Les données proviennent d'une lecture scalaire, jamais d'un objet
         // détaché capturé avant le commit du worker ou un changement d'univers.
         return $this->em->createQueryBuilder()
-            ->select('r.tier, r.cargo, r.deliveredAt, r.deliverySnapshot, r.dispatchedAt, r.targetPlanetId, r.deliveryBlock, e.dispatchAt, e.deliveryAt')
+            ->select('r.tier, r.cargo, r.deliveredAt, r.deliverySnapshot, r.dispatchedAt, r.targetPlanetId, r.deliveryBlock, e.id AS editionId, e.dispatchAt, e.deliveryAt')
             ->from(NorthpolReward::class, 'r')
             ->join('r.edition', 'e')
             ->join('r.membership', 'm')

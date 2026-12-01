@@ -6,7 +6,7 @@ namespace App\Tests\Integration;
 
 use App\Entity\{Fleet, FleetFuelExpense, FleetShip, Galaxy, NorthpolContribution, NorthpolEdition, NorthpolFlight, NorthpolReward, NorthpolWave, OutboxMessage, Planet, PlanetResource, Player, PlayerUniverse, SolarSystem, Universe};
 use App\Manager\GameManager;
-use App\Repository\NorthpolReportRepository;
+use App\Repository\{NorthpolBoardRepository, NorthpolReportRepository};
 use App\Message\{FleetArrived, NorthpolConvoyDue, NorthpolRewardsDue, NorthpolWaveDue};
 use App\MessageHandler\{FleetArrivedHandler, NorthpolConvoyDueHandler, NorthpolRewardsDueHandler, NorthpolWaveDueHandler};
 use App\Service\Colony\ResourceService;
@@ -514,6 +514,95 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame(1, $this->em->getRepository(NorthpolReward::class)->count());
         self::assertSame(0, $this->em->getRepository(OutboxMessage::class)->count());
         self::assertSame(0, $this->em->getRepository(PlanetResource::class)->count());
+    }
+
+    public function testTheBoardOnlyShowsPublishedEditionsAndPersonalCommittedProgress(): void
+    {
+        [$colony, $first] = $this->prepareDeparture();
+        $container = self::getContainer();
+        $edition = $first->edition;
+        $board = new NorthpolBoardRepository($this->em, $this->clock, new NorthpolOutcome());
+        self::assertNull($board->published($this->member));
+        self::assertNull($board->board($this->member, $edition->id));
+        $edition->publishedAt = $this->clock->now()->modify('+1 second');
+        $this->em->flush();
+        self::assertNull($board->board($this->member, $edition->id));
+        $this->clock->modify('+1 second');
+        self::assertNull($board->board($this->otherMember, $edition->id));
+        self::assertSame($edition->id, $board->published($this->member)->id);
+        $container->get(NorthpolWaveWork::class)->schedule($first, [$this->raider()], [], 1, 37, 5, 1);
+        $view = $board->board($this->member, $edition->id);
+        self::assertCount(12, $view['waves']);
+        self::assertSame(1, $view['next']['number']);
+        self::assertSame(0, $view['wins']);
+        self::assertArrayNotHasKey('workToken', $view['waves'][0]);
+
+        $this->clock->modify('+30 minutes');
+        $view = $board->board($this->member, $edition->id);
+        self::assertSame('Résultat en attente', $view['waves'][0]['label']);
+        self::assertSame(1, $view['pending']);
+        self::assertNull($view['tier']);
+        $this->ledger->record($first, true, [$this->member->id]);
+        $view = $board->board($this->member, $edition->id);
+        self::assertSame(1, $view['wins']);
+        self::assertSame(1, $view['credits']);
+        self::assertSame(0, $view['pending']);
+
+        $twig = $container->get('twig');
+        foreach (['northpol/board.html.twig', 'northpol/report.html.twig', 'player/events.html.twig'] as $template) {
+            $source = $twig->getLoader()->getSourceContext($template);
+            self::assertInstanceOf(\Twig\Node\ModuleNode::class, $twig->parse($twig->tokenize($source)));
+        }
+
+        // Rend la vue A avec des données synthétiques sans dépendre du SQL
+        // MariaDB du shell global pour les assertions de contenu et d'actions.
+        $fixtureTwig = new \Twig\Environment(new \Twig\Loader\ChainLoader([
+            new \Twig\Loader\ArrayLoader(['base.html.twig' => '{% block title %}{% endblock %}<main>{% block body %}{% endblock %}</main>']),
+            $twig->getLoader(),
+        ]), ['strict_variables' => true]);
+        $fixtureTwig->addFunction(new \Twig\TwigFunction('path', static fn (string $route, array $params = []): string => '/'.$route.($params ? '?'.http_build_query($params) : '')));
+        $fixtureTwig->addFunction(new \Twig\TwigFunction('asset', static fn (string $name): string => '/'.$name));
+        $fixtureTwig->addFunction(new \Twig\TwigFunction('csrf_token', static fn (string $id): string => $id));
+        $fixtureTwig->addFilter(new \Twig\TwigFilter('quantity', 'strval'));
+        $render = fn (?array $convoy): string => $fixtureTwig->render('northpol/board.html.twig', [
+            'board' => $view, 'colonies' => [$colony], 'destination' => $colony, 'member' => $this->member, 'convoy' => $convoy,
+        ]);
+        $pending = $render(['id' => 17, 'stage' => 'processing']);
+        self::assertStringContainsString('Traitement en cours', $pending);
+        self::assertStringNotContainsString('Ouvrir le rapport privé', $pending);
+        $recovery = $render(['id' => 17, 'stage' => 'recoverable', 'reason' => 'destination', 'canRecover' => true]);
+        self::assertStringContainsString('Récupérer le lot entier', $recovery);
+        self::assertStringContainsString('La destination n’est plus disponible', $recovery);
+        self::assertStringNotContainsString('Ouvrir le rapport privé', $recovery);
+        self::assertStringContainsString('Ouvrir le rapport privé', $render(['id' => 17, 'stage' => 'delivered']));
+        $receipt = $fixtureTwig->render('northpol/report.html.twig', [
+            'receipt' => ['deliveredAt' => $this->clock->now(), 'destination' => ['name' => $colony->name, 'coordinates' => $colony->coordinates()],
+                'tier' => 3, 'cargo' => ['resources' => ['metal' => 80000], 'ships' => ['fighter' => ['basic' => 3]]]],
+            'preferences' => ['timezone' => 'Europe/Paris'], 'resources' => ['metal' => 'Métal'], 'ships' => ['fighter' => ['label' => 'Chasseur']],
+        ]);
+        self::assertStringContainsString('Livraison confirmée', $receipt);
+        self::assertStringContainsString('Chasseur · Basique', $receipt);
+        self::assertStringContainsString('80000', $receipt);
+
+        $client = new \Symfony\Bundle\FrameworkBundle\KernelBrowser(self::$kernel, ['HTTP_HOST' => 'genesis-reborn.localhost']);
+        $client->disableReboot();
+        $client->catchExceptions(false);
+        $url = '/evenements/northpol/'.$edition->id;
+        // Le shell de jeu emploie les fonctions et la syntaxe JSON de MariaDB.
+        // L'essai SQLite local peut encore tester l'accès refusé sans rendre ce shell.
+        if ($this->em->getConnection()->getParams()['driver'] !== 'pdo_sqlite') {
+            $client->loginUser($this->member->player);
+            $crawler = $client->request('GET', $url);
+            self::assertSame(200, $client->getResponse()->getStatusCode());
+            self::assertStringContainsString('no-store', $client->getResponse()->headers->get('Cache-Control'));
+            self::assertSame('Défense de Northpol', $crawler->filter('main h1')->text());
+            self::assertCount(12, $crawler->filter('[aria-label="Résultat des vagues"] li'));
+            self::assertCount(0, $crawler->filter('#northpol-convoi form'));
+        }
+        $client->loginUser($this->otherMember->player);
+        $client->catchExceptions(true);
+        $client->request('GET', $url);
+        self::assertSame(404, $client->getResponse()->getStatusCode());
     }
 
     public function testTheLastCommittedWaveWakesOnlyEligiblePlayersAndReusesReservedRights(): void

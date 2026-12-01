@@ -4,6 +4,15 @@
 <div class="page-refinement events-space event-redesign player-event-board" data-page-sections="disabled">
 <div class="page-heading"><div><p class="event-board-eyebrow">Opérations · {{ membership.universe.name }}</p><h1>Événements et bonus</h1><p>Les rendez-vous en cours et à venir dans votre univers. Horaires : {{ preferences.timezone }}.</p></div></div>
 {% include 'ui/event_navigation.html.twig' %}
+{% if northpol|default(null) %}
+<section class="panel event-card" aria-labelledby="events-northpol">
+    <div class="event-description-column">
+        <h2 id="events-northpol">Défense de Northpol</h2>
+        <p>Défendez le système avec votre univers.</p>
+        <a class="secondary" href="{{ path('app_northpol', {id: northpol.id}) }}">Ouvrir le tableau de défense</a>
+    </div>
+</section>
+{% endif %}
 {% set typeLabels = {'production_bonus':'Bonus de production','construction_speed':'Vitesse de construction','research_speed':'Vitesse de recherche','fleet_speed':'Vitesse des flottes','special':'Événement spécial','reward':'Récompense','announcement':'Annonce'} %}
 <p class="core-event-context">Annonces et bonus applicables à votre empire dans <strong>{{ membership.universe.name }}</strong>.</p>
 <nav class="event-board-periods" aria-label="Périodes de programmation">
