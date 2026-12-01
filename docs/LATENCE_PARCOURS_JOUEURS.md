@@ -27,6 +27,27 @@ Le compteur de session MariaDB mesure les SELECT. Pour Construire, la mesure com
 - La production groupe les niveaux de bâtiment utiles aux prérequis, réutilise la file déjà lue dans l’opération et recalcule les prérequis lorsqu’une échéance modifie les niveaux. Une soumission vérifie sous les verrous existants la propriété, les ressources et la capacité disponibles. Le jeton de requête protège le rejeu.
 - Si le joueur appuie sur Max pendant le devis de la quantité saisie, ce devis fournit aussi le coût et la durée du maximum. Le test navigateur compte les appels et vérifie que le formulaire affiche le maximum obtenu. Un clic sur Construire recharge toujours la page de production après confirmation.
 
+## Lot 1 — Concurrence entre le bandeau et le clic
+
+Le 1er décembre 2026, sur la révision `db93a4dc`, le rafraîchissement du bandeau a ajouté environ 80 ms au devis Max et 91 ms au parcours Construire quand les deux requêtes utilisaient la même session du joueur.
+
+| Scénario HTTP | Max (ms) | Construire, POST (ms) | Construire, POST et page de retour (ms) |
+| --- | ---: | ---: | ---: |
+| Clic seul | 84 | 84 | 241 |
+| Bandeau simultané, même session | 164 | 156 | 332 |
+| Bandeau simultané, autre session du même joueur | 90 | 96 | 284 |
+
+### Protocole reproductible
+
+1. Sur une instance Compose de test isolée, importer les univers dans une base MariaDB neuve. Démarrer l’application sous Apache avec plusieurs processus, `APP_ENV=prod`, `APP_DEBUG=0`, des sessions PHP sur fichiers et le transport de courriel neutralisé. Garder les consommateurs asynchrones arrêtés pendant les mesures pour isoler les deux requêtes. Le poste de mesure accède à Apache par HTTP sur l’interface de boucle locale.
+2. Préparer un compte synthétique confirmé avec une colonie, le chantier spatial Basique niveau 1 et des ressources. Ouvrir deux sessions par le formulaire de connexion et vérifier qu’elles sélectionnent la même colonie. Conserver un instantané de cette base de mesure.
+3. Pour Max, demander `/planetes/{id}/construction-maximum?group=ships&slug=probe&tier=basic&quantity=2147483647` et vérifier une réponse 200 avec un maximum positif. Pour Construire, repartir de l’instantané, charger Bâtiments, soumettre le formulaire de la mine de métal Basique avec son jeton et sa clé, suivre la redirection puis vérifier la confirmation et la présence d’une seule commande.
+4. Comparer les trois scénarios en tournant leur ordre à chaque série. Pour les deux essais simultanés, utiliser des connexions HTTP distinctes et envoyer le clic 2 ms après l’envoi de `GET /planetes/{id}/ressources`. Vérifier le succès des deux requêtes et le chevauchement effectif. Écarter une première série de chauffe et retenir la médiane des sept suivantes. Relever `SHOW GLOBAL STATUS LIKE 'Innodb_row_lock_waits'` sur la base isolée avant et après chaque essai.
+
+Le compteur InnoDB est resté stable pour chaque clic seul et chaque paire dans une même session. Avec deux sessions du même compte, il a augmenté dans six essais sur sept pour chacune des actions. Comme témoin indépendant, le banc a maintenu le verrou du fichier de la première session pendant 150 ms sur cinq paires supplémentaires. Le devis Max a alors pris 228 ms en médiane avec cette session et 82 ms avec la seconde. Ces observations établissent une sérialisation des requêtes d’une même session sur cette configuration et montrent que deux sessions distinctes peuvent aussi se disputer un verrou de données du même empire. Le temps de chaque verrou MariaDB reste non mesuré.
+
+Le parcours le plus long de cette série a duré 364 ms. Le réseau du joueur, le rendu JavaScript, la charge des autres joueurs, celle des workers et les pointes de 2 à 3 secondes sur le VPS restent à mesurer. La comparaison porte sur le chevauchement de requêtes à code identique. Pour le lot de production, le POST de construction et sa page de retour doivent être chronométrés séparément avec ce même scénario.
+
 ## Revue transversale et mesures restantes
 
 La revue a recherché les lectures répétées en boucle, données chargées avant filtrage, calculs de score globaux et actualisations concurrentes dans les sources PHP, Twig et JavaScript. Les vérifications de bout en bout portent sur les parcours du tableau. Pour reprendre l’analyse au-delà de ces mesures :
