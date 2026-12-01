@@ -26,7 +26,7 @@ final readonly class NorthpolConvoyWork
         private ClockInterface $clock,
     ) {}
 
-    /** Le futur parcours de l'édition doit fournir une colonie, sans choix implicite du worker. */
+    /** Première programmation depuis le worker des droits. */
     public function schedule(NorthpolReward $reward, Planet $target): bool
     {
         if ($reward->id === null || $target->id === null) {
@@ -44,6 +44,67 @@ final readonly class NorthpolConvoyWork
 
             $reward->targetPlanetId = $target->id;
             $this->publish($reward, NorthpolConvoyDue::DEPARTURE, self::storedUtc($reward->edition->dispatchAt));
+
+            return true;
+        });
+    }
+
+    /** Un bénéficiaire peut modifier sa destination avant l'heure nominale de départ. */
+    public function chooseDestination(PlayerUniverse $member, int $rewardId, Planet $target): bool
+    {
+        return $this->changeDelivery($member, $rewardId, $target, recover: false);
+    }
+
+    /** Après échéance, seul le bénéficiaire peut réclamer un lot tenu en attente. */
+    public function recover(PlayerUniverse $member, int $rewardId, Planet $target): bool
+    {
+        return $this->changeDelivery($member, $rewardId, $target, recover: true);
+    }
+
+    private function changeDelivery(PlayerUniverse $member, int $rewardId, Planet $target, bool $recover): bool
+    {
+        if ($member->id === null || $target->id === null) {
+            return false;
+        }
+
+        return $this->manager->transaction(function () use ($member, $rewardId, $target, $recover): bool {
+            $reward = $this->repository->find(NorthpolReward::class, $rewardId);
+            if (!$reward instanceof NorthpolReward || $reward->membership->id !== $member->id) {
+                return false;
+            }
+
+            $this->lockContext($member, $target, $reward);
+            $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
+            if ($reward->membership->id !== $member->id || !$member->isPlayerControlled() || !$this->owns($member, $target)
+                || $reward->edition->universe->id !== $member->universe->id
+                || !$member->universe->isAccessible($now) || $reward->deliveredAt !== null) {
+                return false;
+            }
+
+            if (!$recover) {
+                // Seule la date nominale fait foi, pas le retard du worker.
+                $dispatchAt = self::storedUtc($reward->edition->dispatchAt);
+                if ($reward->dispatchedAt !== null || $now >= $dispatchAt) {
+                    return false;
+                }
+
+                $reward->targetPlanetId = $target->id;
+                if ($reward->convoyToken === null) {
+                    $this->publish($reward, NorthpolConvoyDue::DEPARTURE, $dispatchAt);
+                }
+
+                return true;
+            }
+
+            if ($now < self::storedUtc($reward->edition->deliveryAt)
+                || ($reward->deliveryBlock === null && $reward->targetPlanetId !== null)) {
+                return false;
+            }
+            if (!$this->settle($reward, $member, $target, $now)) {
+                return false;
+            }
+            $reward->targetPlanetId = $target->id;
+            $reward->deliveryBlock = null;
 
             return true;
         });
@@ -89,24 +150,31 @@ final readonly class NorthpolConvoyWork
                 return;
             }
 
-            $ships = $reward->cargo['ships'];
-            $install = fn (): bool => $ships === [] || $this->hangar->install($member, $target, $ships, 0.0);
-            $credited = $reward->cargo['resources'] === []
-                ? $install()
-                : $this->resources->depositTogether($target, $reward->cargo['resources'], $install);
-            if (!$credited) {
+            if (!$this->settle($reward, $member, $target, $now)) {
                 // Aucun débordement, délai d'expiration ou déplacement automatique.
                 $reward->deliveryBlock = 'cargo';
-
-                return;
-            }
-
-            $reward->deliveredAt = $now;
-            if ($ships !== []) {
-                $this->manager->flush();
-                $this->garrison->enlist($target, $now);
             }
         });
+    }
+
+    private function settle(NorthpolReward $reward, PlayerUniverse $member, Planet $target, \DateTimeImmutable $now): bool
+    {
+        $ships = $reward->cargo['ships'];
+        $install = fn (): bool => $ships === [] || $this->hangar->install($member, $target, $ships, 0.0);
+        $credited = $reward->cargo['resources'] === []
+            ? $install()
+            : $this->resources->depositTogether($target, $reward->cargo['resources'], $install);
+        if (!$credited) {
+            return false;
+        }
+
+        $reward->deliveredAt = $now;
+        if ($ships !== []) {
+            $this->manager->flush();
+            $this->garrison->enlist($target, $now);
+        }
+
+        return true;
     }
 
     private function lockContext(PlayerUniverse $member, ?Planet $target, NorthpolReward $reward): void

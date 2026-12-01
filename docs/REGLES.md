@@ -1017,6 +1017,10 @@ de séjour, transfert ou perte automatique. Notification unique ; une reprise
 manuelle après devis utilise seulement la réserve existante et une colonie
 possédée et découverte. Sans solution, l’attente persiste.
 
+## Défense de Northpol (en préparation)
+
+Le bénéficiaire reçoit son convoi sur sa colonie principale, la plus ancienne encore possédée au moment de la programmation, sauf s’il a choisi une autre de ses colonies avant l’heure prévue du départ. Le convoi ne nécessite pas de connexion. Si la cargaison entière ne peut être livrée ou si la destination n’appartient plus au bénéficiaire, il peut récupérer le lot entier après l’heure d’arrivée sur une colonie à lui disposant de la place nécessaire. Aucun versement partiel ni envoi automatique vers une autre colonie. Voir le [suivi de l’événement](DEFENSE_NORTHPOL.md).
+
 ## Calendrier de l’Avent
 
 L’administration choisit la période de visibilité dans chaque univers. Les portes du 1er au 24 décembre s’ouvrent à minuit à Paris. Chaque compte peut rattraper les jours passés pendant la période et obtenir un lot par porte pour toute la saison. À l’heure de fermeture, la page et les portes ferment. Les nouveaux lots de matériaux et de vaisseaux deviennent des boîtes à ouvrir depuis l’inventaire, jusqu’au 31 décembre inclus en heure de Paris. Les matériaux d’une boîte de l’Avent peuvent dépasser la capacité des entrepôts ; les dépôts habituels restent plafonnés. Les anciens lots déjà réservés conservent leur retrait sans cette nouvelle échéance. [Détail du calendrier et des réservations](CALENDRIER_AVENT.md).

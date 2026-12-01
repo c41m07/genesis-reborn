@@ -632,7 +632,10 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame(0, $relay->run());
         $edition = $this->em->find(NorthpolEdition::class, $editionId);
         $otherEdition = $this->em->find(NorthpolEdition::class, $otherEditionId);
-        self::assertTrue($worker->configure($edition, $this->rewardPackages(), [$memberId => $colonyId]));
+        // Aucune préférence explicite : la plus ancienne colonie contrôlée
+        // reste le choix du jeu, même s'il existe une seconde colonie.
+        $this->anotherColony($this->em->find(Planet::class, $colonyId));
+        self::assertTrue($worker->configure($edition, $this->rewardPackages(), []));
         self::assertTrue($worker->configure($otherEdition, $this->rewardPackages(), []));
         $relay->run();
         self::assertCount(2, $this->rewardMessages());
@@ -787,6 +790,87 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame('destination', $held->deliveryBlock);
         self::assertSame(5, $this->em->find(FleetShip::class, $shipId)->quantity);
         self::assertSame($before, $this->metalAtClock($colonyId));
+    }
+
+    public function testABeneficiaryCanChooseAColonyUntilTheNominalDepartureEvenWithAnInactiveWorker(): void
+    {
+        [$colony, , $reward] = $this->prepareConvoy();
+        $target = $this->anotherColony($colony);
+        [$otherFleet] = $this->outboundFleet($this->otherMember, '2026-12-18T11:30:00Z');
+        $work = self::getContainer()->get(NorthpolConvoyWork::class);
+
+        self::assertTrue($work->schedule($reward, $colony));
+        self::assertFalse($work->chooseDestination($this->otherMember, $reward->id, $otherFleet->homePlanet));
+        self::assertFalse($work->chooseDestination($this->member, $reward->id, $otherFleet->homePlanet));
+        self::assertFalse($work->recover($this->member, $reward->id, $target));
+        self::assertTrue($work->chooseDestination($this->member, $reward->id, $target));
+        self::assertSame($target->id, $reward->targetPlanetId);
+        self::assertSame(1, $this->em->getRepository(OutboxMessage::class)->count(['kind' => NorthpolConvoyDue::DEPARTURE]));
+        $this->clock->modify('+12 hours +20 minutes');
+        self::assertNull($reward->dispatchedAt);
+        self::assertFalse($work->chooseDestination($this->member, $reward->id, $colony));
+        self::assertSame($target->id, $reward->targetPlanetId);
+    }
+
+    public function testTheOwnerCanRecoverAnIntactBlockedLotOnAnotherColonyOnlyOnce(): void
+    {
+        [$colony, $ship, $reward] = $this->prepareConvoy(80, qualifyLate: true);
+        $container = self::getContainer();
+        $target = $this->anotherColony($colony);
+        $colonyId = $colony->id;
+        $rewardId = $reward->id;
+        $targetId = $target->id;
+        $memberId = $this->member->id;
+        $otherId = $this->otherMember->id;
+        $shipId = $ship->id;
+        $work = $container->get(NorthpolConvoyWork::class);
+        $relay = $container->get(OutboxRelay::class);
+        $handler = $container->get(NorthpolConvoyDueHandler::class);
+        self::assertTrue($work->schedule($reward, $colony));
+        self::assertFalse($work->recover($this->member, $rewardId, $target));
+        $colony->owner = null;
+        $this->em->flush();
+        $relay->run();
+        $handler($this->convoyMessages()[0]);
+        $relay->run();
+        $arrival = $this->convoyMessages()[1];
+        $handler($arrival);
+        $pending = $this->em->find(NorthpolReward::class, $rewardId);
+        self::assertSame('destination', $pending->deliveryBlock);
+        self::assertSame($colonyId, $pending->targetPlanetId);
+
+        $target = $this->em->find(Planet::class, $targetId);
+        $before = $this->metalAtClock($targetId);
+        self::assertFalse($work->recover($this->em->find(PlayerUniverse::class, $otherId), $rewardId, $target));
+        $owner = $this->em->find(PlayerUniverse::class, $memberId);
+        self::assertTrue($work->recover($owner, $rewardId, $target));
+        self::assertFalse($work->recover($owner, $rewardId, $target));
+        $handler($arrival);
+        $this->em->clear();
+
+        $delivered = $this->em->find(NorthpolReward::class, $rewardId);
+        self::assertNotNull($delivered->deliveredAt);
+        self::assertNull($delivered->deliveryBlock);
+        self::assertSame($targetId, $delivered->targetPlanetId);
+        self::assertSame($before + 80.0, $this->metalAtClock($targetId));
+        $fleet = $this->em->getRepository(Fleet::class)->findOneBy(['homePlanet' => $targetId, 'status' => 'idle']);
+        $newShip = $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $fleet, 'slug' => 'fighter']);
+        self::assertSame(3, $newShip->quantity);
+        self::assertSame(5, $this->em->find(FleetShip::class, $shipId)->quantity);
+    }
+
+    private function anotherColony(Planet $first): Planet
+    {
+        $other = new Planet();
+        $other->solarSystem = $first->solarSystem;
+        $other->name = 'Seconde colonie de recette';
+        $other->position = 8;
+        $other->acquireBy($first->owner, $this->clock->now());
+        $this->em->persist($other);
+        self::getContainer()->get(ResourceService::class)->initialize($other, colony: true);
+        $this->em->flush();
+
+        return $other;
     }
 
     public function testTheConvoyDoesNotCreditResourcesWhenShipsCannotBeInstalled(): void

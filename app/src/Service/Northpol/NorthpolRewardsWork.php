@@ -78,10 +78,14 @@ final readonly class NorthpolRewardsWork
                 // réservation, le rejeu retrouve le droit original et programme son convoi.
                 $reward = $this->rewards->reserve($edition, $member, $edition->rewardPackages);
                 $targetId = $edition->rewardDestinations[$membershipId] ?? null;
-                if ($reward === null || $reward->targetPlanetId !== null || $targetId === null) {
+                if ($reward === null || $reward->targetPlanetId !== null) {
                     continue;
                 }
-                $target = $this->repository->find(Planet::class, $targetId);
+                // Sans choix explicite, retenir la première colonie possédée
+                // par date d'acquisition, pas la dernière ouverte par le joueur.
+                $target = $targetId === null
+                    ? ($this->repository->planets($member->universe, $member)[0] ?? null)
+                    : $this->repository->find(Planet::class, $targetId);
                 if ($target instanceof Planet) {
                     $this->convoys->schedule($reward, $target);
                 }
