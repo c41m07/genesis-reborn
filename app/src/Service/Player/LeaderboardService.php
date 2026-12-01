@@ -15,28 +15,13 @@ final class LeaderboardService
 
     public function forUniverse(PlayerUniverse $context): array
     {
-        $result = $this->scoreRows($context);
-        foreach ([
-            'points' => 'total_points',
-            'buildings' => 'building_points',
-            'research' => 'research_points',
-            'fleet' => 'fleet_points',
-            'planets' => 'planets',
-        ] as $sort => $field) {
-            $sorted = $result;
-            uasort($sorted, static fn (array $a, array $b): int =>
-                ($b[$field] <=> $a[$field])
-                ?: strcasecmp($a['membership']->player->username, $b['membership']->player->username)
-            );
-            $rank = 1;
-            foreach ($sorted as $resultIndex => $row) {
-                $result[$resultIndex]['ranks'][$sort] = $rank++;
-            }
-        }
+        return $this->rankPlayers($this->playerScores($context));
+    }
 
-        usort($result, static fn (array $a, array $b): int => $a['ranks']['points'] <=> $b['ranks']['points']);
-
-        return $result;
+    /** Les protections et les totaux de guilde portent sur tous les empires contrôlés. */
+    public function playerScores(PlayerUniverse $context): array
+    {
+        return $this->scoreRows($context);
     }
 
     /** Score courant utilisé par les protections, y compris les cargos du couloir commercial. */
@@ -123,7 +108,10 @@ final class LeaderboardService
 
         $result = [];
         foreach ($rows as $row) {
-            if(!$row['membership']->isPlayerControlled()) continue;
+            $membership = $row['membership'];
+            if (!$membership->isPlayerControlled()) {
+                continue;
+            }
             $row['fleet_units'] = $row['ship_units'] + $row['defense_units'];
             $row['building_points'] = intdiv($row['building_resources'], self::MATERIALS_PER_POINT);
             $row['research_points'] = intdiv($row['research_resources'], self::MATERIALS_PER_POINT);
@@ -132,6 +120,31 @@ final class LeaderboardService
             $row['protection'] = $this->protection->status($row['membership'], $row['total_points']);
             $result[] = $row;
         }
+
+        return $result;
+    }
+
+    public function rankPlayers(array $result): array
+    {
+        foreach ([
+            'points' => 'total_points',
+            'buildings' => 'building_points',
+            'research' => 'research_points',
+            'fleet' => 'fleet_points',
+            'planets' => 'planets',
+        ] as $sort => $field) {
+            $sorted = $result;
+            uasort($sorted, static fn (array $a, array $b): int =>
+                ($b[$field] <=> $a[$field])
+                ?: strcasecmp($a['membership']->player->username, $b['membership']->player->username)
+            );
+            $rank = 1;
+            foreach ($sorted as $resultIndex => $row) {
+                $result[$resultIndex]['ranks'][$sort] = $rank++;
+            }
+        }
+
+        usort($result, static fn (array $a, array $b): int => $a['ranks']['points'] <=> $b['ranks']['points']);
 
         return $result;
     }

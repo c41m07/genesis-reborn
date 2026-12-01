@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Transmissions du Centre de commandement — 1er décembre 2026
+
+Le lot ajoute une page dans Animation pour désigner le compte existant, relire une transmission ciblée ou collective et consulter son résultat. La mise en service nécessite l’application autorisée de la migration, puis la désignation du compte par un administrateur. [Procédure](MESSAGERIE_MARKDOWN.md#transmissions-du-centre-de-commandement).
+
 ## Phase 12 — intégration de l’interface Horizon
 
 Accord du propriétaire le 30 novembre 2026 après la revue des pages joueur et du panel admin. Les parcours et critères de vérification figurent dans le [suivi de la refonte](REFONTE_VISUELLE_INTERFACES.md). Les futurs items nécessitent une définition pour lancer la création de leurs illustrations.

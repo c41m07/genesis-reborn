@@ -14,6 +14,8 @@ class AdminAuditLog
     public ?Player $actor = null;
     #[ORM\Column(length: 80)]
     public string $action;
+    #[ORM\Column(length: 32, nullable: true, unique: true)]
+    public ?string $operationKey = null;
     #[ORM\Column(length: 80)]
     public string $targetType;
     #[ORM\Column]

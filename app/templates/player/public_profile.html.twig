@@ -38,6 +38,9 @@
     <div class="commander-profile-details d-grid align-items-start">
         <section class="panel" aria-labelledby="player-public-scores">
             <h2 id="player-public-scores">{{ ui.icon('overview') }} Classement quotidien</h2>
+            {% if profile.unranked|default(false) %}
+            <p>Compte officiel du Centre de commandement · Hors classement.</p>
+            {% else %}
             <p>Valeurs du <time datetime="{{ profile.updated_at|date('c') }}">{{ profile.updated_at|date('d/m/Y à H:i', preferences.timezone) }}</time>. Les points de flotte incluent les défenses fixes.</p>
             <dl class="social-profile-scores">
                 {% for score in profile.scores %}
@@ -54,6 +57,7 @@
                     </div>
                 {% endfor %}
             </dl>
+            {% endif %}
         </section>
 
         <section class="panel" aria-labelledby="player-public-guild">

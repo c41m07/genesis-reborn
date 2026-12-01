@@ -1,5 +1,24 @@
 # Messagerie : raccourci et Markdown
 
+## Transmissions du Centre de commandement
+
+### Associer le compte de production après livraison
+
+1. Faire vérifier la sauvegarde et obtenir l’autorisation d’appliquer la migration `Version20261201160000` sur la base de production. Elle prépare une association vide et une clé unique pour les reçus du journal administratif.
+2. Avec un compte administrateur actif, ouvrir **Administration → Animation → Transmissions du Centre de commandement** (`/admin/transmissions`).
+3. Choisir **Désigner le compte officiel**, rechercher le pseudo du compte qui a déjà envoyé les MP et vérifier son numéro de compte dans les résultats. Le numéro correspond à celui de la fiche **Administration → Joueurs et modération → Joueurs**. Sélectionner la ligne voulue puis **Désigner ce compte**. Le pseudo peut changer ensuite, l’association utilise le numéro du compte.
+4. Vérifier le compte affiché en haut de la page, puis le classement dans un univers où le Centre participe. La désignation suffit pour retirer ses rangs. Les fils privés restent accessibles depuis la messagerie et le profil. Une nouvelle désignation remplace la précédente. Un ancien Centre absent du dernier relevé retrouve ses rangs au prochain relevé.
+
+### Préparer et confirmer un envoi
+
+La page dédiée regroupe le choix des destinataires, le texte libre (2 000 caractères) et la désignation du compte. Pour un envoi ciblé, ouvrir **Un joueur précis**, rechercher son pseudo et sélectionner explicitement le compte. Pour une diffusion collective, choisir **Tous les joueurs**. Rédiger le MP, ouvrir **Voir l’aperçu** et vérifier l’expéditeur, la portée, le texte et les effectifs. **Modifier le message** conserve la saisie. Dans une même session, le dernier aperçu préparé remplace le brouillon précédent.
+
+Un compte actif reçoit un seul MP. Sa participation courante a priorité dans un univers accessible où le Centre et le joueur contrôlent chacun un empire. Le repli utilise la participation éligible de plus petit identifiant. Le Centre est exclu des destinataires. Un compte suspendu ou sans boîte éligible compte parmi les injoignables. L’aperçu d’un joueur injoignable explique le résultat et seul un aperçu comportant un destinataire joignable propose **Confirmer l’envoi**.
+
+La confirmation revérifie les droits, le Centre et les boîtes. Si leur sélection a changé, revenir à l’aperçu avec le texte conservé. L’envoi est synchrone. Les MP, les notifications, l’outbox et le reçu sont validés ensemble. Recharger le résultat ou rejouer sa confirmation retrouve le même reçu. En cas d’interruption, rouvrir l’URL de l’aperçu avec le même administrateur pour retrouver le résultat d’un envoi validé. Préparer un nouveau message constitue un nouvel envoi.
+
+Dans **Administration → Exploitation → Journal des actions**, `command_centre_designated` trace la désignation. `command_transmission_sent` indique l’auteur, la date, le compte expéditeur, la portée, le numéro du destinataire ciblé et les effectifs envoyés et injoignables. Le texte privé se lit dans la conversation des participants.
+
 ## État du lot — 14 novembre 2026
 
 Lot 4 sur feature/messagerie-markdown, depuis dev 2170607 après fusion autorisée

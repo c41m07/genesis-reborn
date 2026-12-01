@@ -18,7 +18,7 @@ final readonly class EditorialActions
         }
     }
 
-    public function log(Player $actor, string $action, string $type, int $id, array $details): void
+    public function log(Player $actor, string $action, string $type, int $id, array $details, ?string $operationKey = null): void
     {
         $entry = new AdminAuditLog();
         $entry->actor = $actor;
@@ -26,6 +26,7 @@ final readonly class EditorialActions
         $entry->targetType = $type;
         $entry->targetId = $id;
         $entry->details = $details;
+        $entry->operationKey = $operationKey;
         $entry->createdAt = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
         $this->manager->save($entry);
     }
