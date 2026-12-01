@@ -214,6 +214,10 @@
 /* Sur téléphone, dégager les liens réellement présents dans le suivi de la Vue
    générale et la file Recherche ouverte ; un suivi vide garde l’aide à portée. */
 @media (max-width: 740px) {
+    /* La file dépliée au clavier reste utilisable quand le guide est ouvert. */
+    .app-frame:has(> .catalog-operations-rail [data-catalog-disclosure][open]) > .first-steps-popup-enhanced[open] {
+        z-index: 20;
+    }
     .app-frame:has(> .shell .overview-page .core-empire-watch a[href]) > .first-steps-popup-enhanced[open],
     .app-frame:has(> .shell #panel-technologies):has(> .catalog-operations-rail .catalog-queue-ribbon [data-queue-type="research"][data-queue-occupied="false"][open]) > .first-steps-popup-enhanced[open] {
         position: relative;
