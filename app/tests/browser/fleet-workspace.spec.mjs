@@ -1,3 +1,4 @@
+import { openFirstStepsGuide } from './support/first-steps-guide.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { prepareOwnedColony, revealVirginPlanet, runIsolatedSql, queryIsolatedSql } from './support/game-fixtures.mjs';
 import AxeBuilder from '@axe-core/playwright';
@@ -142,8 +143,8 @@ test('L2A A : missions en lignes, trois étapes, devis et rappel sur ordinateur 
       await checkLayout(page, width);
       await capture(page, testInfo, 'confirmation', theme, width);
       if ([1920, 390].includes(width)) {
-        // Le guide d’un nouveau joueur reste ouvert et la confirmation reste atteignable.
-        const guide = page.locator('.first-steps-popup-enhanced[open]');
+        // Le guide est ouvert à la demande et la confirmation reste atteignable.
+        const guide = await openFirstStepsGuide(page);
         const send = form.getByRole('button', { name: /Envoyer la flotte/ });
         await expect(guide.locator('.first-steps-popup-panel:visible')).toBeVisible();
         await form.getByRole('button', { name: 'Estimer le trajet', exact: true }).focus();

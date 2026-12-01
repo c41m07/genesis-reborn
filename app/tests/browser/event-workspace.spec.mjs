@@ -1,3 +1,4 @@
+import { openFirstStepsGuide } from './support/first-steps-guide.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { queryIsolatedSql, runIsolatedSql } from './support/game-fixtures.mjs';
 import AxeBuilder from '@axe-core/playwright';
@@ -15,16 +16,14 @@ async function capture(page, info, key, theme, width) {
   }
 }
 
-// Contrôler l’empilement visuel même si l’aperçu laisse passer certains clics.
+// Contrôler l’empilement visuel après ouverture du guide.
 async function expectEventBoardClear(page, challenge) {
-  const guide = page.locator('.first-steps-popup-enhanced[open]');
-  const preview = guide.getByRole('button', { name: /Voir l[’']étape illustrée/ });
+  const guide = await openFirstStepsGuide(page);
   const upcoming = page.getByRole('region', { name: 'À venir', exact: true });
   const action = challenge.getByRole('link', { name: /^Voir le défi/ });
-  await expect(preview).toBeVisible();
   await expect(upcoming.getByRole('heading', { name: 'Semaine des bâtisseurs' })).toBeVisible();
 
-  const guideTop = (await guide.locator('.first-steps-preview').boundingBox()).y;
+  const guideTop = (await guide.locator('[data-first-steps-guide-fragment]').boundingBox()).y;
   for (const element of [upcoming.locator('time').first(), action]) {
     const rect = await element.boundingBox();
     expect(rect).not.toBeNull();

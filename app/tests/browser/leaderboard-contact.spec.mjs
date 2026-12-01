@@ -1,3 +1,4 @@
+import { openFirstStepsGuide } from './support/first-steps-guide.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { runIsolatedSql, queryIsolatedSql } from './support/game-fixtures.mjs';
 
@@ -348,6 +349,7 @@ test('Classement quotidien : points figés, gains, pertes et signe égal accessi
     await page.setViewportSize({ width, height: width === 1920 ? 1080 : width === 390 ? 844 : 900 });
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width === 1920 || width === 390) await openFirstStepsGuide(page);
     const mainBox = await page.locator('.ranking-board-main').boundingBox();
     const helpBox = await help.boundingBox();
     expect(helpBox.y + helpBox.height).toBeLessThanOrEqual(mainBox.y);
@@ -355,9 +357,7 @@ test('Classement quotidien : points figés, gains, pertes et signe égal accessi
       const label = await ownPosition.locator('dt').boundingBox();
       const ordinal = await ownPosition.locator('dd').boundingBox();
       expect(ordinal.x - label.x - label.width).toBeLessThan(24);
-      const guide = page.locator('.first-steps-popup-enhanced[open]');
-      await expect(guide).toBeVisible();
-      const guideBox = await guide.boundingBox();
+      const guideBox = await page.locator('.first-steps-popup[open]').boundingBox();
       // La disposition mobile place déjà l’aide du guide avant le contenu.
       const disjoint = guideBox.y + guideBox.height <= helpBox.y || guideBox.y >= helpBox.y + helpBox.height;
       expect(disjoint).toBe(true);

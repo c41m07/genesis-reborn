@@ -6,7 +6,7 @@ Kévin a donné son accord pour intégrer la Proposition à la branche de dével
 
 | Entrée de recette | Résultat à vérifier |
 | --- | --- |
-| Vue générale, puis Planètes | Panorama de la colonie, files locales dépliables séparément, recherche commune identifiable. Une ligne par colonie dans le registre. |
+| Vue générale, puis Planètes | Panorama de la colonie, files locales dépliables séparément, recherche commune identifiable. Une ligne par colonie dans le registre. « Premiers pas » s’ouvre depuis la flèche. La Vue générale et les autres pages démarrent avec le guide replié. |
 | Bâtiments, Recherche, Chantier spatial, Défenses | Ruban des files sous les ressources, catalogue condensé et images par rang. |
 | Guide technologique | Tous les éléments du domaine et du rang sélectionnés. Ouvrir un objectif, ses étapes, une dépendance puis la fiche du catalogue. |
 | Flottes, Campagne pirate, Bourse | Ouvrir la préparation, composer une escorte selon le hangar de départ, sélectionner une ressource dans l’offre. |

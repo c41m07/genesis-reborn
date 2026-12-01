@@ -1,3 +1,4 @@
+import { openFirstStepsGuide } from './support/first-steps-guide.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { queryIsolatedSql, runIsolatedSql } from './support/game-fixtures.mjs';
 import AxeBuilder from '@axe-core/playwright';
@@ -226,9 +227,9 @@ test('L7E A : tableaux complets, protection au clavier et colonnes des guildes s
                 const lastCell = region.locator('tbody tr').first().locator('td').last();
                 await expect(lastCell).toBeInViewport({ ratio: 0.99 });
                 if (width <= 390) {
-                    const guide = page.locator('.first-steps-popup-enhanced');
+                    const guide = await openFirstStepsGuide(page);
                     await expect(guide).toHaveAttribute('open', '');
-                    await expect(guide.getByRole('button', { name: 'Voir l’étape illustrée' })).toBeEnabled();
+                    await expect(guide.getByRole('button', { name: 'Fermer', exact: true })).toBeEnabled();
                     await expect.poll(async () => {
                         const [help, cell] = await Promise.all([guide.boundingBox(), lastCell.boundingBox()]);
                         return help.y + help.height - cell.y;

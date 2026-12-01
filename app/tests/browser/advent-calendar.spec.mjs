@@ -1,3 +1,4 @@
+import { openFirstStepsGuide } from './support/first-steps-guide.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { queryIsolatedSql, runIsolatedSql } from './support/game-fixtures.mjs';
 
@@ -229,11 +230,11 @@ test('Avent consolidé : tranche avant choix, élection et versement clavier en 
         expect(Number(queryIsolatedSql(project, 'SELECT COUNT(*) FROM advent_binding WHERE advent_edition_id=' + edition))).toBe(1);
         expect(Number(queryIsolatedSql(project, 'SELECT COUNT(*) FROM advent_claim WHERE delivered_at IS NOT NULL AND advent_edition_id=' + edition))).toBe(1);
 
-        // L’aide est ouverte par défaut pour un nouveau joueur, sans recouvrir le cadeau.
+        // Le joueur peut ouvrir le guide et confirmer son cadeau.
         for (const [width, height] of [[1920, 1080], [390, 844]]) {
             await page.setViewportSize({ width, height });
             await openAdventDocument(page, '/evenements/avent/' + edition + '#advent-door-6');
-            const help = page.locator('main.shell--advent .first-steps-popup[open] .first-steps-preview');
+            const help = (await openFirstStepsGuide(page)).locator('[data-first-steps-guide-fragment]');
             const action = page.locator('#advent-door-6').getByRole('button', { name: 'Confirmer le cadeau' });
             await expect(help).toBeVisible();
             await action.click({ trial: true });

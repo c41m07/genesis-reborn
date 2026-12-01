@@ -156,19 +156,19 @@
     {# Galaxie v2 partage sa page avec les vues locales : seule la carte d’ensemble masque l’aide. #}
     {% if firstStepsPreview and firstStepsInFlow and not fleetDecisionPage %}
         {% if route == 'app_map_v2' %}
-            {% include 'player/_first_steps_popup.html.twig' with {planet: chrome.planet, preview: firstStepsPreview, localMap: true} only %}
+            {% include 'player/_first_steps_popup.html.twig' with {planet: chrome.planet, localMap: true} only %}
         {% else %}
-            {% include 'player/_first_steps_popup.html.twig' with {planet: chrome.planet, preview: firstStepsPreview} only %}
+            {% include 'player/_first_steps_popup.html.twig' with {planet: chrome.planet} only %}
         {% endif %}
     {% endif %}
     {% block body %}{% endblock %}
     {# Ne pas masquer les champs de calcul ni la confirmation d'une décision de flotte. #}
     {% if firstStepsPreview and fleetDecisionPage %}
-        {% include 'player/_first_steps_popup.html.twig' with {planet: chrome.planet, preview: firstStepsPreview} only %}
+        {% include 'player/_first_steps_popup.html.twig' with {planet: chrome.planet} only %}
     {% endif %}
 </main>
 {% if firstStepsPreview and not firstStepsInFlow %}
-    {% include 'player/_first_steps_popup.html.twig' with {planet: chrome.planet, preview: firstStepsPreview} only %}
+    {% include 'player/_first_steps_popup.html.twig' with {planet: chrome.planet} only %}
 {% endif %}
 <footer class="footer {{ route=='app_map_v2'?'footer--galaxy-v2':'' }}"><span>GENESIS REBORN</span><span>Explorez. Développez. Écrivez votre histoire.</span>{% include 'legal/_navigation.html.twig' %}</footer>
 {% if app.user %}<nav class="mobile-bottom-nav bootstrap-navigation" aria-label="Navigation mobile"><a href="{{ chrome.planet ? path('app_colony',{id:chrome.planet.id}) : path('app_home') }}" class="d-flex flex-column align-items-center justify-content-center {{ route=='app_colony' or route=='app_home' ? 'active' : '' }}" {{ route=='app_colony' or route=='app_home' ? 'aria-current="page"' : '' }}>{{ ui.icon('overview') }}<span>Accueil</span></a><a href="{{ path('app_planets') }}" class="d-flex flex-column align-items-center justify-content-center {{ planetsPage?'active':'' }}" {% if planetsPage %}aria-current="page"{% endif %}>{{ ui.icon('planet') }}<span>Planètes</span></a><a href="{{ path('app_map_v2') }}" class="d-flex flex-column align-items-center justify-content-center {{ route in ['app_map','app_map_v2'] ? 'active' : '' }}" {{ route in ['app_map','app_map_v2'] ? 'aria-current="page"' : '' }}>{{ ui.icon('galaxy') }}<span>Galaxie</span></a><a href="{{ fleetMenuUrl }}" aria-label="Flottes" aria-describedby="orbit-menu-description" class="d-flex flex-column align-items-center justify-content-center {{ (route=='app_fleets' or route starts with 'app_fleet_') ? 'active' : '' }}" {{ (route=='app_fleets' or route starts with 'app_fleet_') ? 'aria-current="page"' : '' }}>{{ ui.icon('fleet') }}<span>Flottes</span>{% include 'ui/orbit_menu_badge.html.twig' %}</a><button class="d-flex flex-column align-items-center justify-content-center" type="button" data-navigation-target="toggle" data-action="navigation#toggle" aria-controls="command-navigation" aria-expanded="false"{% if chrome.membership %} aria-describedby="report-unread-description guild-recruitment-description inventory-gift-description"{% endif %}>{{ ui.icon('menu') }}<span class="menu-unread-dot" data-menu-notifications-target="badge" role="img" aria-label="Notifications à consulter dans le menu" {% if not chrome.unreadMessages|default(0) and not unreadPatchNote and not chrome.journal.unreadCount|default(0) %}hidden{% endif %}></span>{% if chrome.membership %}{% include 'ui/menu_special_notices.html.twig' with {pendingRecruitment: pendingRecruitment, giftCount: giftNotices.count, unreadReports: unreadReports} only %}{% endif %}<span>Plus</span></button></nav>{% endif %}
