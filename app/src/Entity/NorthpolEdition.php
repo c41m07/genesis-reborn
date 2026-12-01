@@ -22,5 +22,7 @@ class NorthpolEdition
         public \DateTimeImmutable $dispatchAt,
         #[ORM\Column]
         public \DateTimeImmutable $deliveryAt,
+        #[ORM\ManyToOne, ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+        public ?SolarSystem $destinationSystem = null,
     ) {}
 }

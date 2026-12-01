@@ -120,6 +120,7 @@ final class NorthpolLedgerTest extends KernelTestCase
         $this->clock->modify('-20 minutes');
         $flights = new NorthpolFlights($this->em, new GameManager($this->em), $this->clock);
         [$fleet, $ship] = $this->outboundFleet($this->member, '2026-12-18T11:30:00Z');
+        $this->ledger->prepare($this->member->universe, $this->schedule, $fleet->destinationSystem);
         $receipt = $flights->register($wave, $fleet);
         self::assertSame($receipt->id, $flights->register($wave, $fleet)->id);
         self::assertNull($flights->lineup($wave));
@@ -150,6 +151,7 @@ final class NorthpolLedgerTest extends KernelTestCase
         $this->clock->modify('-20 minutes');
         $flights = new NorthpolFlights($this->em, new GameManager($this->em), $this->clock);
         [$fleet] = $this->outboundFleet($this->member, '2026-12-18T11:30:01Z');
+        $this->ledger->prepare($this->member->universe, $this->schedule, $fleet->destinationSystem);
         $this->expectException(\DomainException::class);
         $this->expectExceptionMessage('avant la vague');
 
@@ -166,6 +168,44 @@ final class NorthpolLedgerTest extends KernelTestCase
         $this->expectExceptionMessage('dans cet univers');
 
         $flights->register($wave, $fleet);
+    }
+
+    public function testTheEditionCannotSwapItsDestinationAfterPreparation(): void
+    {
+        $this->clock->modify('-20 minutes');
+        [$fleet] = $this->outboundFleet($this->member, '2026-12-18T11:30:00Z');
+        $edition = $this->ledger->prepare($this->member->universe, $this->schedule, $fleet->destinationSystem);
+        $same = $this->ledger->prepare($this->member->universe, $this->schedule, $fleet->destinationSystem);
+        self::assertSame($edition->id, $same->id);
+        self::assertSame($fleet->destinationSystem->id, $same->destinationSystem->id);
+        $alternative = $this->alternativeSystem($fleet->destinationSystem);
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('ne peut plus être modifiée');
+        $this->ledger->prepare($this->member->universe, $this->schedule, $alternative);
+    }
+
+    public function testAFlightToAnotherSystemInTheSameUniverseIsRejected(): void
+    {
+        $wave = $this->wave();
+        $this->clock->modify('-20 minutes');
+        [$fleet] = $this->outboundFleet($this->member, '2026-12-18T11:30:00Z');
+        $this->ledger->prepare($this->member->universe, $this->schedule, $this->alternativeSystem($fleet->destinationSystem));
+        $flights = new NorthpolFlights($this->em, new GameManager($this->em), $this->clock);
+        $this->expectException(\DomainException::class);
+        $flights->register($wave, $fleet);
+    }
+
+    private function alternativeSystem(SolarSystem $origin): SolarSystem
+    {
+        $system = new SolarSystem();
+        $system->galaxy = $origin->galaxy;
+        $system->name = 'Autre système de recette';
+        $system->coordX = 3;
+        $system->coordY = 0;
+        $this->em->persist($system);
+        $this->em->flush();
+
+        return $system;
     }
 
     /** @return array{Fleet, FleetShip} */

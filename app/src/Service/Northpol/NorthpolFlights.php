@@ -40,12 +40,16 @@ final readonly class NorthpolFlights
             }
 
             $member = $fleet->playerUniverse;
-            $universeId = $wave->edition->universe->id;
+            $edition = $wave->edition;
+            $this->em->refresh($edition);
+            $universeId = $edition->universe->id;
             $cutoff = self::storedUtc($wave->startsAt);
             if ($member->universe->id !== $universeId || $member->player === null || $member->forgottenAt !== null
                 || $fleet->homePlanet->owner?->id !== $member->id
                 || $fleet->homePlanet->solarSystem->galaxy->universe->id !== $universeId
-                || $fleet->destinationSystem?->galaxy->universe->id !== $universeId
+                || $edition->destinationSystem === null
+                || $fleet->destinationSystem?->id !== $edition->destinationSystem->id
+                || $fleet->destinationSystem->galaxy->universe->id !== $universeId
                 || $fleet->destination !== null || $fleet->mission !== self::MISSION || $fleet->status !== 'traveling'
                 || $fleet->dispatchToken === '' || $fleet->arrivalAt === null || $fleet->departureAt === null) {
                 throw new \DomainException('Ce départ ne permet pas de défendre Northpol dans cet univers.');

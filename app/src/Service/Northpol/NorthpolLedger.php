@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Northpol;
 
-use App\Entity\{NorthpolContribution, NorthpolEdition, NorthpolWave, PlayerUniverse, Universe};
+use App\Entity\{NorthpolContribution, NorthpolEdition, NorthpolWave, PlayerUniverse, SolarSystem, Universe};
 use App\Manager\GameManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
@@ -19,10 +19,13 @@ final readonly class NorthpolLedger
     ) {}
 
     /** Prépare les douze créneaux ensemble. Ne publie pas l’événement et ne planifie aucun message. */
-    public function prepare(Universe $universe, NorthpolSchedule $schedule): NorthpolEdition
+    public function prepare(Universe $universe, NorthpolSchedule $schedule, ?SolarSystem $destination = null): NorthpolEdition
     {
-        return $this->manager->transaction(function () use ($universe, $schedule): NorthpolEdition {
+        return $this->manager->transaction(function () use ($universe, $schedule, $destination): NorthpolEdition {
             $this->manager->lockCurrent($universe);
+            if ($destination !== null && ($destination->id === null || $destination->galaxy->universe->id !== $universe->id)) {
+                throw new \DomainException('La destination Northpol doit appartenir à cet univers.');
+            }
             $start = $schedule->waves[1];
             $previous = $this->em->getRepository(NorthpolEdition::class)->findOneBy([
                 'universe' => $universe,
@@ -40,10 +43,17 @@ final readonly class NorthpolLedger
                     throw new \DomainException('Une édition existe déjà à cette date avec un calendrier différent.');
                 }
 
+                if ($destination !== null && $previous->destinationSystem?->id !== $destination->id) {
+                    if ($previous->destinationSystem !== null || $this->clock->now() >= $start) {
+                        throw new \DomainException('La destination Northpol ne peut plus être modifiée.');
+                    }
+                    $previous->destinationSystem = $destination;
+                }
+
                 return $previous;
             }
 
-            $edition = new NorthpolEdition($universe, $start, $schedule->dispatchAt, $schedule->deliveryAt);
+            $edition = new NorthpolEdition($universe, $start, $schedule->dispatchAt, $schedule->deliveryAt, $destination);
             $this->manager->save($edition);
             foreach ($schedule->waves as $number => $startsAt) {
                 $this->manager->save(new NorthpolWave($edition, $number, $startsAt, $startsAt->add($window)));
