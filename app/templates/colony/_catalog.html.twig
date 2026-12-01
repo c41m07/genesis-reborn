@@ -1,7 +1,7 @@
 {# Le même catalogue HTML sert à la page complète et aux fragments ; ses clés data-live-region restent communes à colony-live. #}{% import 'ui/macros.html.twig' as ui %}
 <div class="workspace colony-catalog" data-live-region="catalog" aria-label="Catalogue et opérations de la colonie" data-controller="catalog-filter">
 {% for group,items in cards %}{% if group==section %}
-<section id="panel-{{ group }}" data-controller="building-catalog" data-building-catalog-show-locked-value="{{ show_locked_items ? 'true' : 'false' }}" data-action="hashchange@window->building-catalog#followHash click->building-catalog#rememberFilter" aria-label="{{ {buildings:'Bâtiments',technologies:'Recherche',ships:'Chantier spatial',defenses:'Défenses'}[group] }}">
+<section id="panel-{{ group }}" data-controller="building-catalog" data-building-catalog-show-locked-value="{{ show_locked_items ? 'true' : 'false' }}" data-action="colony-live:confirmed->building-catalog#rememberOrderAnchor hashchange@window->building-catalog#followHash click->building-catalog#rememberFilter" aria-label="{{ {buildings:'Bâtiments',technologies:'Recherche',ships:'Chantier spatial',defenses:'Défenses'}[group] }}">
     <div class="catalog-section-title">
         <h2 class="core-catalogue-title">{{ {buildings:'Installations', technologies:'Catalogue des recherches', ships:'Catalogue des vaisseaux', defenses:'Catalogue des défenses'}[group] }}</h2>
         <div class="building-visibility"><button type="button" role="switch" aria-checked="false" data-building-catalog-target="compactSwitch" data-action="building-catalog#toggleCompact" hidden><span>Vue condensée</span><span class="building-switch-track" aria-hidden="true"></span></button></div>

@@ -1,7 +1,7 @@
 import { test, expect } from './support/isolated-test.mjs';
 import { revealVirginPlanet, queryIsolatedSql, runIsolatedSql } from './support/game-fixtures.mjs';
 
-test('07-01 : contexte et retour d’une commande native', async ({page}, info) => {
+test('07-01 : contexte et retour d’une commande du catalogue', async ({page}, info) => {
   test.setTimeout(120000);
   const id=crypto.randomUUID().slice(0,8);
   const email='board0701-'+id+'@example.test';
@@ -97,8 +97,12 @@ test('07-01 : contexte et retour d’une commande native', async ({page}, info) 
     page.waitForResponse(r=>new URL(r.url()).pathname==='/planetes/'+alpha+'/construire' && r.request().method()==='POST'),
     order.click(),
   ]);
+  expect(response.status()).toBe(200);
+  expect(response.request().isNavigationRequest()).toBe(false);
+  expect(response.request().headers()['x-genesis-live']).toBe('1');
+  expect((await response.json()).planet).toBe(alpha);
+  await expect(page).toHaveURL(url => url.pathname === '/planetes/' + alpha && url.searchParams.get('section') === 'buildings' && url.hash === '#item-mine_metal-basic');
   await page.setViewportSize(mobile);
-  expect(response.status()).toBe(302);
   await expect(page.getByText('Commande enregistrée dans la file.',{exact:true})).toBeVisible();
   await expect.poll(entries).toBe(1);
   expect(price()).toBeLessThan(costBefore);

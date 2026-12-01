@@ -80,21 +80,19 @@ test('Inscription, connexion, menus, ressources fixes et rendu responsive', asyn
 test('Construction réelle, notification privée et actualisation sans rechargement', async ({ page }) => {
   const { email } = await enter(page, 'Live');
   prepareOwnedColony(process.env.BROWSER_ROUTER, email);
-  await page.getByRole('link', { name: 'Bâtiments', exact: true }).click();
-
-  const mine = page.locator('#item-mine_metal-basic');
-  // La commande redirige vers un nouveau document, qui ouvre son propre flux privé.
-  // Une fin de chantier accélérée avant cet abonnement peut passer inaperçue.
-  const streamAfterNavigation = page.waitForEvent('framenavigated', frame => frame === page.mainFrame())
-    .then(() => page.waitForResponse(response =>
-      new URL(response.url()).pathname === '/.well-known/mercure' && response.status() === 200
-    ));
+  // L’abonnement privé de la page Bâtiments reçoit aussi la fin de la commande ciblée.
   await Promise.all([
-    streamAfterNavigation,
+    page.waitForResponse(response => new URL(response.url()).pathname === '/.well-known/mercure' && response.status() === 200),
+    page.getByRole('link', { name: 'Bâtiments', exact: true }).click(),
+  ]);
+  const mine = page.locator('#item-mine_metal-basic');
+  const documentStart = await page.evaluate(() => performance.timeOrigin);
+  const [submitted] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/construire')),
     mine.getByRole('button', { name: /Améliorer .* niveau 1/ }).click(),
   ]);
-
-  const documentStart = await page.evaluate(() => performance.timeOrigin);
+  expect(submitted.status()).toBe(200);
+  expect(submitted.request().isNavigationRequest()).toBe(false);
   accelerateQueuedItem(process.env.BROWSER_ROUTER, email, 'building', 'mine_metal');
   await expect(page.locator('.event-toast').filter({ hasText: 'Mine à ciel ouvert' })).toBeVisible({ timeout: 20000 });
   await expect(mine.locator('.catalogue-level-badge')).toHaveText('Niv. 1', { timeout: 15000 });

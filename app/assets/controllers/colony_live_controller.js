@@ -70,6 +70,10 @@ export default class extends Controller {
             const panelId = form.closest('.building-rank')?.id;
             // Une saisie poursuivie pendant la requête appartient à la prochaine commande.
             if (form.elements.quantity?.value === body.get('quantity') || !form.elements.quantity) delete form.dataset.dirty;
+            // Le retour classique peut être repris à cette carte sans déplacer un joueur déjà passé ailleurs.
+            if (restoreSubmit && panelId && location.hash === url.hash) {
+                this.dispatch('confirmed', { target: form, detail: { panelId } });
+            }
             const html = Object.values(data.regions).join('\n');
             this.applyRegions(html, form, restoreSubmit);
             this.announce(data.message);
@@ -139,65 +143,97 @@ export default class extends Controller {
     applyRegions(html, submitted = null, restoreSubmit = false) {
         const doc = new DOMParser().parseFromString(html, 'text/html');
         let deferred = false;
+        this.pendingRefresh = false;
         // Préserver les formulaires modifiés et différer les zones portant le focus pour ne pas interrompre la saisie.
         for (const region of document.querySelectorAll('[data-live-region]')) {
             // Garder les événements affichés lisibles pendant cette visite, même après leur acquittement.
             if (region.dataset.liveRegion === 'journal' && region.dataset.journalConsultation) continue;
             const catalogOrder = submitted && region.dataset.liveRegion === 'catalog';
             if (!catalogOrder && region.querySelector('form[data-dirty="true"]')) continue;
-            if (region.contains(document.activeElement) && !(catalogOrder && (restoreSubmit || document.activeElement.name === 'quantity'))) {
+            const next = doc.querySelector(`[data-live-region="${region.dataset.liveRegion}"]`);
+            if (!next) continue;
+            const active = document.activeElement;
+            const focusTarget = region.contains(active) ? this.replacementControl(region, next, active) : null;
+            if (region.contains(active) && !focusTarget && !(catalogOrder && (restoreSubmit || active.name === 'quantity'))) {
                 if (catalogOrder) this.renewReceipt(doc, submitted);
                 deferred = true;
                 continue;
             }
-            const next = doc.querySelector(`[data-live-region="${region.dataset.liveRegion}"]`);
-            if (next) {
-                // Conserver les détails de ressources ouverts lors du remplacement du fragment.
-                if (region.dataset.liveRegion === 'resources' && region.classList.contains('resource-strip--expanded')
-                    && next.querySelector('[aria-controls~="resource-details"]')) {
-                    next.classList.add('resource-strip--expanded');
-                }
-                // Les panneaux du suivi restent ouverts après la mise à jour de leur contenu.
-                const panelScrolls = [];
-                for (const disclosure of region.querySelectorAll('details[data-catalog-disclosure][open]')) {
-                    const key = disclosure.dataset.catalogDisclosure;
-                    const replacement = [...next.querySelectorAll('details[data-catalog-disclosure]')]
-                        .find(candidate => candidate.dataset.catalogDisclosure === key);
-                    if (replacement) {
-                        replacement.open = true;
-                        const oldPanel = disclosure.querySelector('.catalog-follow-panel');
-                        const newPanel = replacement.querySelector('.catalog-follow-panel');
-                        if (oldPanel && newPanel) panelScrolls.push([newPanel, oldPanel.scrollTop]);
-                    }
-                }
-                // Les autres quantités saisies restent éditables avec le nouveau stock et leurs nouveaux jetons.
-                const drafts = [];
-                if (catalogOrder) {
-                    for (const draft of region.querySelectorAll('form[data-dirty="true"]')) {
-                        const field = draft.elements.quantity;
-                        const replacement = field?.id ? next.querySelector('#' + CSS.escape(field.id)) : null;
-                        if (!replacement) continue;
-                        replacement.value = field.value;
-                        const hadFocus = field === document.activeElement;
-                        drafts.push({ replacement, hadFocus });
-                    }
-                }
-                const left = region.scrollLeft;
-                region.replaceWith(next);
-                next.scrollLeft = left;
-                if (drafts.length) requestAnimationFrame(() => {
-                    for (const { replacement, hadFocus } of drafts) {
-                        if (!replacement.isConnected) continue;
-                        replacement.dispatchEvent(new Event('input', { bubbles: true }));
-                        if (hadFocus && document.activeElement === document.body) replacement.focus({ preventScroll: true });
-                        if (replacement.validity.valid) replacement.dispatchEvent(new Event('change', { bubbles: true }));
-                    }
-                });
-                // Le défilement ne peut être restauré qu’une fois le panneau remis dans la page.
-                panelScrolls.forEach(([panel, top]) => { panel.scrollTop = top; });
+            // Conserver les détails de ressources ouverts lors du remplacement du fragment.
+            if (region.dataset.liveRegion === 'resources' && region.classList.contains('resource-strip--expanded')
+                && next.querySelector('[aria-controls~="resource-details"]')) {
+                next.classList.add('resource-strip--expanded');
             }
+            // Les panneaux du suivi restent ouverts après la mise à jour de leur contenu.
+            const panelScrolls = [];
+            for (const disclosure of region.querySelectorAll('details[data-catalog-disclosure][open]')) {
+                const key = disclosure.dataset.catalogDisclosure;
+                const replacement = [...next.querySelectorAll('details[data-catalog-disclosure]')]
+                    .find(candidate => candidate.dataset.catalogDisclosure === key);
+                if (replacement) {
+                    replacement.open = true;
+                    const oldPanel = disclosure.querySelector('.catalog-follow-panel');
+                    const newPanel = replacement.querySelector('.catalog-follow-panel');
+                    if (oldPanel && newPanel) panelScrolls.push([newPanel, oldPanel.scrollTop]);
+                }
+            }
+            // Les autres quantités saisies restent éditables avec le nouveau stock et leurs nouveaux jetons.
+            const drafts = [];
+            if (catalogOrder) {
+                for (const draft of region.querySelectorAll('form[data-dirty="true"]')) {
+                    const field = draft.elements.quantity;
+                    const replacement = field?.id ? next.querySelector('#' + CSS.escape(field.id)) : null;
+                    if (!replacement) continue;
+                    replacement.value = field.value;
+                    const hadFocus = field === document.activeElement;
+                    drafts.push({ replacement, hadFocus });
+                }
+            }
+            const left = region.scrollLeft;
+            region.replaceWith(next);
+            next.scrollLeft = left;
+            if (focusTarget && document.activeElement === document.body) {
+                focusTarget.focus({ preventScroll: true });
+            }
+            if (drafts.length) requestAnimationFrame(() => {
+                for (const { replacement, hadFocus } of drafts) {
+                    if (!replacement.isConnected) continue;
+                    replacement.dispatchEvent(new Event('input', { bubbles: true }));
+                    if (hadFocus && document.activeElement === document.body) replacement.focus({ preventScroll: true });
+                    if (replacement.validity.valid) replacement.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            });
+            // Le défilement ne peut être restauré qu’une fois le panneau remis dans la page.
+            panelScrolls.forEach(([panel, top]) => { panel.scrollTop = top; });
         }
         this.pendingRefresh = deferred;
+    }
+
+    replacementControl(region, next, active) {
+        if (region.dataset.liveRegion === 'queues') {
+            const queue = active.closest('details[data-queue-type]');
+            if (!queue) return null;
+            const sameQueue = next.querySelector(`details[data-queue-type="${CSS.escape(queue.dataset.queueType)}"]`);
+            if (!sameQueue) return null;
+            const summary = sameQueue.querySelector(':scope > summary');
+            if (active.matches('summary')) {
+                return active.parentElement === queue ? summary : sameQueue.querySelector('.queue-details > summary') ?? summary;
+            }
+            if (active.matches('a[href]')) {
+                return [...sameQueue.querySelectorAll('a[href]')].find(link => link.getAttribute('href') === active.getAttribute('href')) ?? summary;
+            }
+        }
+        // Un bouton consulté ne doit pas figer le niveau après l’échéance. Les champs en cours de saisie gardent la priorité.
+        if (region.dataset.liveRegion === 'catalog' && active.matches('a.building-rank-tab[id]')) {
+            return next.querySelector('#' + CSS.escape(active.id));
+        }
+        if (region.dataset.liveRegion === 'catalog' && active.matches('button.catalog-build-action')) {
+            const panel = active.closest('.building-rank');
+            const samePanel = panel?.id ? next.querySelector('#' + CSS.escape(panel.id)) : null;
+            return samePanel?.querySelector('button.catalog-build-action:not(:disabled)')
+                ?? (samePanel ? next.querySelector('a[href="#' + CSS.escape(panel.id) + '"]') : null);
+        }
+        return null;
     }
 
     renewReceipt(doc, form) {

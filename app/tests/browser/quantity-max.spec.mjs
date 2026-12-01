@@ -181,7 +181,17 @@ test('Construction : Max dépasse 100, ajuste la saisie et refuse un achat lorsq
     await nativePage.goto(`/planetes/${planet}?section=ships`);
     const nativePanel = nativePage.locator('#item-probe-basic');
     await nativePanel.getByLabel('Quantité', { exact: true }).fill('999999');
-    await nativePanel.getByRole('button', { name: /Construire/ }).click();
+    const [submission] = await Promise.all([
+        nativePage.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === `/planetes/${planet}/construire`),
+        nativePanel.getByRole('button', { name: /Construire/ }).click(),
+    ]);
+    expect(submission.status()).toBe(302);
+    expect(submission.request().isNavigationRequest()).toBe(true);
+    const target = new URL(submission.headers().location, submission.url());
+    expect(target.pathname).toBe(`/planetes/${planet}`);
+    expect(target.searchParams.get('section')).toBe('ships');
+    expect(target.hash).toBe('#item-probe-basic');
+    await expect(nativePage).toHaveURL(target.href);
     await expect(nativePage.locator('.flash.success')).toContainText('Quantité ajustée au maximum constructible');
     await expect.poll(() => Number(queryIsolatedSql(project, `SELECT COALESCE(MAX(quantity),0) FROM queue_item WHERE planet_id=${planet} AND item_slug='probe'`))).toBeGreaterThan(100);
     expect(queryIsolatedSql(project, `SELECT COUNT(*) FROM planet_resource WHERE planet_id=${planet} AND current_stock<0`)).toBe('0');
@@ -369,6 +379,7 @@ test('Construire actualise la file une seule fois et préserve la saisie des aut
 test('Construire conserve le filtre et écarte une confirmation arrivée après un changement de rubrique', async ({ page }) => {
     const { planet, project } = await enter(page);
     runIsolatedSql(project, `INSERT INTO planet_building (planet_id,slug,tier,level) VALUES (${planet},'shipyard','basic',1)`);
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/planetes/${planet}?section=ships`);
     const panel = page.locator('#item-probe-basic');
     const order = panel.locator('.catalog-build-action');
@@ -376,12 +387,18 @@ test('Construire conserve le filtre et écarte une confirmation arrivée après 
     const filter = page.locator('.catalog-filters button[data-category="' + category + '"]');
     await filter.click();
     await expect(filter).toHaveAttribute('aria-pressed', 'true');
+    await order.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await order.focus();
+    const buttonTop = await order.evaluate(button => button.getBoundingClientRect().top);
     await page.keyboard.press('Enter');
     const notice = page.locator('[data-colony-live-target="notice"]');
     await expect(notice).toHaveText('Commande enregistrée dans la file.');
     await expect(filter).toHaveAttribute('aria-pressed', 'true');
     await expect(order).toBeFocused();
+    await expect(page).toHaveURL(url => url.hash === '#item-probe-basic');
+    // La confirmation laisse le bouton sous le doigt, à moins d’une hauteur de contrôle de sa position.
+    const position = await order.boundingBox();
+    expect(Math.abs(position.y - buttonTop)).toBeLessThan(position.height);
 
     // Le navigateur change de rubrique pendant que le POST suivant attend sa réponse.
     let release;
