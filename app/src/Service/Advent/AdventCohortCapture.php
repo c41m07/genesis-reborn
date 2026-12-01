@@ -135,7 +135,7 @@ final readonly class AdventCohortCapture
         $catalogues = [];
         $cursor = $unknown = $total = 0;
         do {
-            $members = $db->fetchAllAssociative('SELECT m.id, m.player_id, m.universe_id, m.catalog_unlocks, u.slug, u.game_settings
+            $members = $db->fetchAllAssociative('SELECT m.id, m.player_id, m.universe_id, m.catalog_unlocks, u.slug, u.name, u.game_settings
                 FROM player_universe m JOIN player p ON p.id = m.player_id JOIN universe u ON u.id = m.universe_id
                 WHERE m.id > ? AND m.joined_at < ? AND m.forgotten_at IS NULL AND p.locked_at IS NULL
                     AND u.status = ? AND (u.starts_at IS NULL OR u.starts_at <= ?) AND (u.ends_at IS NULL OR u.ends_at > ?)
@@ -172,6 +172,7 @@ final readonly class AdventCohortCapture
                     $universe = new Universe();
                     $universe->id = $universeId;
                     $universe->slug = $row['slug'];
+                    $universe->name = $row['name'];
                     $universe->gameSettings = json_decode($row['game_settings'] ?? '[]', true, 512, JSON_THROW_ON_ERROR) ?? [];
                     $catalogues[$universeId] = $this->catalog->forUniverse($universe)['catalog'];
                 }

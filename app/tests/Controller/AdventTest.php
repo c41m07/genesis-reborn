@@ -928,9 +928,10 @@ final class AdventTest extends WebTestCase
 
     public function testLateCaptureNeverPretendsToBeMidnight(): void
     {
-        $this->player('AdventLateCohort');
+        $member = $this->player('AdventLateCohort');
         $admin = $this->player('AdventLateCohortAdmin', admin: true);
         $id = $this->publishConsolidated($admin);
+        $this->em->getConnection()->update('universe', ['slug' => 'avent-personnalise'], ['id' => $admin->currentPlayerUniverse->universe->id]);
         $this->clock->sleep(8 * 3600 + 121);
         $capture = static::getContainer()->get(AdventCohortCapture::class);
         try {
@@ -946,6 +947,10 @@ final class AdventTest extends WebTestCase
         self::assertSame('late', $result['state']);
         self::assertSame('2026-11-30 23:02:01', $result['observed_at']);
         self::assertSame(['late_cohort'], array_unique($db->fetchFirstColumn('SELECT origin FROM advent_progression')));
+        $this->client->loginUser($member);
+        $this->client->request('GET', '/evenements/avent');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.advent-universe button', 'Confirmer');
     }
 
     /** Anciennes fixtures de retenue : les montants synthétiques ne transitent plus par l’admin. */
