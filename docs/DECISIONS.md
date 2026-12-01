@@ -1,5 +1,9 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Défense de Northpol — lancement du chantier le 1er décembre 2026
+
+L’événement coopératif se programme par univers depuis l’administration. Une édition compte douze vagues et exige neuf victoires pour expédier les récompenses. Seuls les joueurs ayant effectivement contribué à deux, trois ou quatre vagues reçoivent un convoi, y compris si certaines de leurs contributions ont eu lieu dans une défaite. Une édition incomplète ne déclenche pas de convoi. Voir [le contrat et l’état du chantier](DEFENSE_NORTHPOL.md) pour les horaires de Paris et les choix d’équilibrage encore ouverts. Cette décision n’active pas l’événement.
+
 ## 30 novembre 2026 — Lecture publique sur partage explicite
 
 Kévin autorise le partage par lien de chaque type de rapport. La publication volontaire fige le contenu accessible au participant au moment du premier partage. Les archives, listes et formulaires du jeu conservent leurs contrôles de participation et d’univers. Les détails de chaque round commencent repliés.
