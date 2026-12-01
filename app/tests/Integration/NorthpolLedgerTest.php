@@ -574,7 +574,7 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertStringContainsString('Récupérer le lot entier', $recovery);
         self::assertStringContainsString('La destination n’est plus disponible', $recovery);
         self::assertStringNotContainsString('Ouvrir le rapport privé', $recovery);
-        self::assertStringContainsString('Ouvrir le rapport privé', $render(['id' => 17, 'stage' => 'delivered']));
+        self::assertStringContainsString('Ouvrir le rapport privé', $render(['id' => 17, 'stage' => 'delivered', 'reportAvailable' => true]));
         $receipt = $fixtureTwig->render('northpol/report.html.twig', [
             'receipt' => ['deliveredAt' => $this->clock->now(), 'destination' => ['name' => $colony->name, 'coordinates' => $colony->coordinates()],
                 'tier' => 3, 'cargo' => ['resources' => ['metal' => 80000], 'ships' => ['fighter' => ['basic' => 3]]]],
@@ -864,6 +864,8 @@ final class NorthpolLedgerTest extends KernelTestCase
     {
         [$colony, $ship, $reward] = $this->prepareConvoy();
         $container = self::getContainer();
+        $archive = $container->get(\App\Service\Combat\ReportArchiveService::class);
+        $notices = $container->get(\App\Repository\ReportNoticeRepository::class);
         $work = $container->get(NorthpolConvoyWork::class);
         $relay = $container->get(OutboxRelay::class);
         $handler = $container->get(NorthpolConvoyDueHandler::class);
@@ -917,6 +919,8 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame('processing', $report->progress($member, $rewardId)['stage']);
         self::assertFalse($report->progress($member, $rewardId)['canRecover']);
         self::assertNull($report->delivery($member, $rewardId));
+        self::assertSame([], $archive->page($member, 'economy', false, 1)['entries']);
+        self::assertSame(0, $notices->count($member));
         $handler(new NorthpolConvoyDue($rewardId, 'previous-token', NorthpolConvoyDue::DELIVERY));
         self::assertNull($this->em->find(NorthpolReward::class, $rewardId)->deliveredAt);
         self::assertSame($before, $this->metalAtClock($colonyId));
@@ -946,14 +950,158 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertNull($report->progress($intruder, $rewardId));
         self::assertNull($report->delivery($this->otherMember, $rewardId));
         self::assertNull($report->progress($this->otherMember, $rewardId));
+        $key = 'northpol:'.$rewardId;
+        $expectedDate = ['from' => '2026-12-25', 'until' => '2026-12-25'];
+        $criteria = fn (array $values) => new \App\Service\Search\SearchCriteria($values, 'Europe/Paris');
+        foreach (['all', 'economy'] as $filter) {
+            $entries = $archive->page($member, $filter, false, 1, $criteria($expectedDate + ['planet' => 'Colonie de recette']))['entries'];
+            self::assertCount(1, $entries);
+            self::assertSame($key, $entries[0]['key']);
+            self::assertSame('app_northpol_report', $entries[0]['route']);
+            self::assertSame($rewardId, $entries[0]['report']['id']);
+            self::assertArrayNotHasKey('cargo', $entries[0]['report']);
+        }
+        foreach (['combat', 'espionage', 'diplomatic'] as $filter) {
+            self::assertSame([], $archive->page($member, $filter, false, 1)['entries']);
+        }
+        self::assertSame([], $archive->page($this->otherMember, 'all', false, 1)['entries']);
+        self::assertSame([], $archive->page($intruder, 'all', false, 1)['entries']);
+        self::assertSame([], $archive->page($member, 'economy', false, 1, $criteria(['planet' => 'autre']))['entries']);
+        self::assertSame([], $archive->page($member, 'economy', false, 1, $criteria(['until' => '2026-12-24']))['entries']);
+        self::assertSame([], $archive->page($member, 'economy', false, 1, $criteria(['participant' => 'another-reader']))['entries']);
+        self::assertCount(1, $archive->page($member, 'economy', false, 1, $criteria(['participant' => $member->player->username]))['entries']);
+        self::assertSame(1, $notices->count($member));
+        self::assertSame([$key => true], $notices->unreadKeys($member, [$key]));
+        self::assertSame([], $notices->unreadKeys($intruder, [$key]));
+        self::assertFalse($notices->consult($intruder, 'northpol', $rewardId, $this->clock->now()));
+        $settled->edition->publishedAt = $this->clock->now()->modify('+1 day');
+        $this->em->flush();
+        self::assertNull($report->delivery($member, $rewardId));
+        self::assertFalse($report->progress($member, $rewardId)['reportAvailable']);
+        self::assertSame([], $archive->page($member, 'all', false, 1)['entries']);
+        self::assertSame(0, $notices->count($member));
+        self::assertFalse($notices->consult($member, 'northpol', $rewardId, $this->clock->now()));
+        $settled->edition->publishedAt = $this->clock->now();
+        $this->em->flush();
+
         $arrivedAt = $this->em->find(Planet::class, $colonyId);
         $arrivedAt->name = 'Colonie renommée';
         $this->em->flush();
         self::assertEquals($receipt, $report->delivery($member, $rewardId));
 
+        $archive->change($member, [$key], true);
+        self::assertSame([], $archive->page($member, 'economy', false, 1)['entries']);
+        self::assertCount(1, $archive->page($member, 'economy', true, 1)['entries']);
+        self::assertEquals($receipt, $report->delivery($member, $rewardId));
+        self::assertSame(0, $notices->count($member));
+        self::assertSame([$key => true], $notices->unreadKeys($member, [$key]));
+        $archive->change($member, [$key], false);
+        self::assertSame(1, $notices->count($member));
+        $notices->consultSelection($member, [$key], $this->clock->now());
+        self::assertSame([], $notices->unreadKeys($member, [$key]));
+        self::assertSame(0, $notices->count($member));
+        self::assertTrue($notices->consult($member, 'northpol', $rewardId, $this->clock->now()));
+
         $member->player->currentPlayerUniverse = null;
         $this->em->flush();
         self::assertNull($report->delivery($member, $rewardId));
+        self::assertSame([], $archive->page($member, 'all', false, 1)['entries']);
+        $member->player->currentPlayerUniverse = $member;
+        $this->em->flush();
+        $archive->change($member, [$key], true);
+        $archive->removeFromArchives($member, [$key]);
+        self::assertSame([], $archive->page($member, 'economy', true, 1)['entries']);
+        self::assertNull($report->delivery($member, $rewardId));
+        self::assertFalse($report->progress($member, $rewardId)['reportAvailable']);
+        self::assertNotNull($this->em->find(NorthpolReward::class, $rewardId)->deliveredAt);
+    }
+
+    public function testReportsPageOpensThePrivateReceiptAndKeepsTheEconomyFilters(): void
+    {
+        [$colony, , $reward] = $this->prepareConvoy();
+        $container = self::getContainer();
+        $work = $container->get(NorthpolConvoyWork::class);
+        $handler = $container->get(NorthpolConvoyDueHandler::class);
+        self::assertTrue($work->schedule($reward, $colony));
+        $this->clock->modify('+27 hours +20 minutes');
+        $this->metalAtClock($colony->id);
+        $metal = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $colony, 'resourceType' => 'metal']);
+        $metal->currentStock = 100.0;
+        $this->em->flush();
+        $id = $reward->id;
+        $token = $reward->convoyToken;
+        $handler(new NorthpolConvoyDue($id, $token, NorthpolConvoyDue::DEPARTURE));
+        $deliveryToken = $this->em->find(NorthpolReward::class, $id)->convoyToken;
+        $handler(new NorthpolConvoyDue($id, $deliveryToken, NorthpolConvoyDue::DELIVERY));
+        $delivered = $this->em->find(NorthpolReward::class, $id);
+        self::assertNotNull($delivered->deliveredAt, $delivered->deliveryBlock ?? 'Aucune remise enregistrée.');
+        $owner = $delivered->membership;
+        if ($this->em->getConnection()->getParams()['driver'] === 'pdo_sqlite') {
+            $twig = $container->get('twig');
+            $twig->addGlobal('fixture_membership', $owner);
+            $twig->setLoader(new \Twig\Loader\ChainLoader([
+                new \Twig\Loader\ArrayLoader(['base.html.twig' => '{% set chrome = {membership: fixture_membership} %}{% set preferences = {timezone: "Europe/Paris"} %}{% block title %}{% endblock %}<main>{% block body %}{% endblock %}</main>']),
+                $twig->getLoader(),
+            ]));
+        }
+        $client = new \Symfony\Bundle\FrameworkBundle\KernelBrowser(self::$kernel, ['HTTP_HOST' => 'genesis-reborn.localhost']);
+        $client->disableReboot();
+        $client->catchExceptions(false);
+        $client->loginUser($owner->player);
+
+        $list = $client->request('GET', '/rapports?type=economy&planet=Colonie');
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+        $receiptLink = $list->filter('a.report-row')->reduce(static fn ($row) => str_contains($row->text(), 'Convoi de Northpol'));
+        self::assertCount(1, $receiptLink, $list->text());
+        self::assertStringContainsString('Nouveau', $receiptLink->text());
+        $page = $client->click($receiptLink->link());
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+        self::assertStringContainsString('no-store', $client->getResponse()->headers->get('Cache-Control'));
+        self::assertSame('Convoi de Northpol', $page->filter('main h1')->text());
+        self::assertStringContainsString('Cargaison remise', $page->text());
+        self::assertStringContainsString('planet=Colonie', $page->selectLink('Retour aux rapports')->link()->getUri());
+        $notice = $page->selectButton('Marquer ce rapport comme lu')->form();
+        $client->submit($notice);
+        self::assertSame(303, $client->getResponse()->getStatusCode());
+        $page = $client->followRedirect();
+        self::assertCount(0, $page->selectButton('Marquer ce rapport comme lu'));
+        $client->request('GET', '/rapports/non-lus');
+        self::assertSame(0, json_decode($client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['count']);
+
+        $client->loginUser($this->otherMember->player);
+        $client->catchExceptions(true);
+        $client->request('GET', '/rapports/northpol/'.$id);
+        self::assertSame(404, $client->getResponse()->getStatusCode());
+        $list = $client->request('GET', '/rapports?type=economy');
+        self::assertStringNotContainsString('Convoi de Northpol', $list->text());
+    }
+
+    public function testEconomyPaginationCountsOnlyVisibleReceipts(): void
+    {
+        self::getContainer()->set('clock', $this->clock);
+        $archive = self::getContainer()->get(\App\Service\Combat\ReportArchiveService::class);
+        $now = $this->clock->now();
+        $ids = [];
+        for ($i = 1; $i <= 52; ++$i) {
+            $date = $now->modify('-'.$i.' days');
+            $edition = new NorthpolEdition($this->member->universe, $date->modify('-6 days'), $date->modify('-1 day'), $date);
+            $edition->publishedAt = $i === 52 ? $now->modify('+1 day') : $date->modify('-6 days');
+            $cargo = ['resources' => ['metal' => 80], 'ships' => []];
+            $reward = new NorthpolReward($edition, $this->member, 2, $cargo, $date);
+            $reward->deliveredAt = $date;
+            $reward->deliverySnapshot = ['destination' => ['id' => 7, 'name' => 'Cible', 'coordinates' => 'A:11:8'], 'cargo' => $cargo];
+            $this->em->persist($edition);
+            $this->em->persist($reward);
+            $ids[] = $reward;
+        }
+        $this->em->flush();
+        $first = $archive->page($this->member, 'economy', false, 1);
+        $second = $archive->page($this->member, 'economy', false, 2);
+        self::assertSame(51, $first['report_count']);
+        self::assertSame(2, $first['pages']);
+        self::assertCount(50, $first['entries']);
+        self::assertSame('northpol:'.$ids[0]->id, $first['entries'][0]['key']);
+        self::assertSame(['northpol:'.$ids[50]->id], array_column($second['entries'], 'key'));
     }
 
     public function testLateQualificationCatchesUpAndKeepsTheWholeCargoWhenTheDestinationIsFull(): void
@@ -1141,6 +1289,8 @@ final class NorthpolLedgerTest extends KernelTestCase
         [$colony, $wave, $ship] = $this->prepareDeparture();
         $this->clock->modify($qualifyLate ? '+7 days' : '+5 days +8 hours +20 minutes');
         $edition = $wave->edition;
+        $edition->publishedAt = $this->clock->now();
+        $this->em->flush();
         $waves = $this->em->getRepository(NorthpolWave::class)->findBy(['edition' => $edition], ['waveNumber' => 'ASC']);
         foreach ($waves as $item) {
             $contributors = in_array($item->waveNumber, [1, 10], true) ? [$this->member->id] : [];

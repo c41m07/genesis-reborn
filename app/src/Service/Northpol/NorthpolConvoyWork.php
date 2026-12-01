@@ -11,6 +11,7 @@ use App\Repository\GameRepository;
 use App\Service\Colony\ResourceService;
 use App\Service\Combat\LocalGarrison;
 use App\Service\PirateCampaign\PirateRecoveryHangar;
+use App\Service\Report\ReportNoticeWriter;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -24,6 +25,7 @@ final readonly class NorthpolConvoyWork
         private PirateRecoveryHangar $hangar,
         private LocalGarrison $garrison,
         private ClockInterface $clock,
+        private ReportNoticeWriter $notices,
     ) {}
 
     /** Première programmation depuis le worker des droits. */
@@ -175,6 +177,7 @@ final readonly class NorthpolConvoyWork
             'cargo' => $reward->cargo,
         ];
         $reward->deliveredAt = $now;
+        $this->notices->northpolDelivered($reward);
         if ($ships !== []) {
             $this->manager->flush();
             $this->garrison->enlist($target, $now);

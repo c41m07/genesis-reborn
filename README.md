@@ -674,6 +674,8 @@ préparée pour ce stock, sans application à la base habituelle.
 
 ### Rapports personnels et attribution administrative
 
+En développement sur la branche Northpol : une remise confirmée donne un seul reçu privé dans Rapports → Économie ; voir le [suivi de la Défense de Northpol](docs/DEFENSE_NORTHPOL.md).
+
 Le centre de rapports mélange combats, renseignements et transports du plus récent
 au plus ancien, avant pagination (50 par page). Les filtres et le choix
 Rapports actifs / Archives personnelles restent conservés en navigation.

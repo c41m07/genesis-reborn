@@ -74,11 +74,11 @@ final class NorthpolController extends AbstractController
     }
 
     #[Route('/rapports/northpol/{id}', name: 'app_northpol_report', requirements: ['id' => '[1-9][0-9]{0,9}'], methods: ['GET'])]
-    public function report(int $id, UniverseContext $context, NorthpolReportRepository $reports, NorthpolBoardRepository $boards, GameCatalog $catalog): Response
+    public function report(int $id, UniverseContext $context, NorthpolReportRepository $reports, GameCatalog $catalog): Response
     {
         $member = $context->membership();
         $report = $reports->delivery($member, $id);
-        if ($report === null || $boards->published($member, $report['editionId']) === null) {
+        if ($report === null) {
             throw $this->createNotFoundException();
         }
 

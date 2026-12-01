@@ -8,11 +8,19 @@
         <p><strong>Livraison confirmée</strong> · <time datetime="{{ receipt.deliveredAt|date('c', 'UTC') }}">{{ receipt.deliveredAt|date('d/m/Y à H:i', preferences.timezone) }}</time></p>
         <p>Destination : {{ receipt.destination.name }} · {{ receipt.destination.coordinates }}</p>
     </header>
+    {% if chrome.membership|default(null) %}
+        {% include 'ui/report_notice_form.html.twig' with {report: receipt, report_notice_kind: 'northpol'} %}
+    {% endif %}
     <section class="rr-card" aria-labelledby="northpol-cargo">
         <h2 id="northpol-cargo">Cargaison remise</h2>
         {% include 'northpol/_cargo.html.twig' with {cargo: receipt.cargo} %}
         <p>Palier {{ receipt.tier }}</p>
     </section>
-    <a class="rr-action" href="{{ path('app_combat_reports', {type: 'economy'}) }}">Retour aux rapports</a>
+    {% set listParams = {type: 'economy'} %}
+    {% for key in ['type', 'view', 'page', 'planet', 'participant', 'from', 'until'] %}
+        {% set value = app.request is defined ? app.request.query.getString(key) : '' %}
+        {% if value %}{% set listParams = listParams|merge({(key):value}) %}{% endif %}
+    {% endfor %}
+    <a class="rr-action" href="{{ path('app_combat_reports', listParams) }}">Retour aux rapports</a>
 </article>
 {% endblock %}

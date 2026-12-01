@@ -30,6 +30,17 @@ final class Version20261201142000 extends AbstractMigration
         $this->addSql('ALTER TABLE northpol_flight ADD CONSTRAINT FK_E1FBC17D1FB354CD FOREIGN KEY (membership_id) REFERENCES player_universe (id) ON DELETE CASCADE');
         $this->addSql('ALTER TABLE northpol_reward ADD CONSTRAINT FK_6D7D552074281A5E FOREIGN KEY (edition_id) REFERENCES northpol_edition (id) ON DELETE CASCADE');
         $this->addSql('ALTER TABLE northpol_reward ADD CONSTRAINT FK_6D7D55201FB354CD FOREIGN KEY (membership_id) REFERENCES player_universe (id) ON DELETE CASCADE');
+        $this->addSql('ALTER TABLE report_notice
+            ADD northpol_reward_id INT DEFAULT NULL,
+            DROP CONSTRAINT report_notice_one_report,
+            ADD CONSTRAINT report_notice_one_report CHECK (
+                (combat_log_id IS NOT NULL) + (espionage_report_id IS NOT NULL)
+                + (transport_report_id IS NOT NULL) + (diplomatic_report_id IS NOT NULL)
+                + (pirate_mission_report_id IS NOT NULL) + (northpol_reward_id IS NOT NULL) = 1
+            ),
+            ADD INDEX report_notice_northpol_idx (northpol_reward_id),
+            ADD UNIQUE INDEX report_notice_northpol_unique (player_universe_id, northpol_reward_id),
+            ADD CONSTRAINT FK_61FE905DB774272D FOREIGN KEY (northpol_reward_id) REFERENCES northpol_reward (id) ON DELETE CASCADE');
     }
 
     public function down(Schema $schema): void

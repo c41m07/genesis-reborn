@@ -5,29 +5,87 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\{NorthpolReward, PlayerUniverse};
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
-/** Prépare les données privées pour Rapports et la future vue de convoi, sans acquitter un rapport. */
+/** Reçu privé et état de convoi distinct : le compte à rebours ne fait pas foi. */
 final readonly class NorthpolReportRepository
 {
+    // La même règle couvre le détail, la liste, les archives et le badge.
+    public const SOURCE = ' FROM northpol_reward r JOIN northpol_edition edition ON edition.id=r.edition_id
+        JOIN universe u ON u.id=edition.universe_id JOIN player_universe seat ON seat.id=r.membership_id
+        JOIN player account ON account.id=seat.player_id';
+    public const ACCESS = "seat.id=:member AND seat.universe_id=:universe AND edition.universe_id=:universe
+        AND seat.forgotten_at IS NULL AND account.current_player_universe_id=seat.id AND account.locked_at IS NULL
+        AND u.status='active' AND (u.starts_at IS NULL OR u.starts_at<=:northpolNow)
+        AND (u.ends_at IS NULL OR u.ends_at>:northpolNow) AND edition.published_at<=:northpolNow
+        AND r.delivered_at IS NOT NULL AND r.delivery_snapshot IS NOT NULL";
+    public const PLANET = "LOWER(JSON_UNQUOTE(JSON_EXTRACT(r.delivery_snapshot, '$.destination.name')))";
+    public const COORDINATES = "JSON_UNQUOTE(JSON_EXTRACT(r.delivery_snapshot, '$.destination.coordinates'))";
+
     public function __construct(private EntityManagerInterface $em, private ClockInterface $clock) {}
 
     /** Le droit fait aussi office d'identité du rapport : un convoi ne peut produire deux preuves. */
     public function delivery(PlayerUniverse $owner, int $id): ?array
     {
-        $right = $this->visibleRight($owner, $id);
-        if ($right === null || $right['deliveredAt'] === null || $right['deliverySnapshot'] === null) {
+        if (!$owner->isPlayerControlled() || $id <= 0) {
+            return null;
+        }
+        $row = $this->em->getConnection()->fetchAssociative(
+            'SELECT r.tier, r.delivered_at, r.delivery_snapshot'.self::SOURCE.' WHERE '.self::ACCESS
+                .' AND r.id=:id AND '.ReportArchiveRepository::notRemovedSql('r.id', 'northpol', 'seat.id'),
+            $this->parameters($owner) + ['id' => $id],
+        );
+        if ($row === false) {
             return null;
         }
 
         return [
             'id' => $id,
-            'editionId' => $right['editionId'],
-            'tier' => $right['tier'],
-            'deliveredAt' => self::storedUtc($right['deliveredAt']),
-            ...$right['deliverySnapshot'],
+            'tier' => (int) $row['tier'],
+            'deliveredAt' => new \DateTimeImmutable($row['delivered_at'], new \DateTimeZone('UTC')),
+            ...json_decode($row['delivery_snapshot'], true, flags: JSON_THROW_ON_ERROR),
         ];
+    }
+
+    /** @param list<int> $ids @return array<int, array> */
+    public function summaries(PlayerUniverse $owner, array $ids, string $now): array
+    {
+        if ($ids === [] || !$owner->isPlayerControlled()) {
+            return [];
+        }
+        // Ne pas remonter le fret d'une page entière pour afficher ses destinations.
+        $rows = $this->em->getConnection()->fetchAllAssociative(
+            "SELECT r.id, r.delivered_at,
+                JSON_UNQUOTE(JSON_EXTRACT(r.delivery_snapshot, '$.destination.name')) AS planet, "
+                .self::COORDINATES.' AS coordinates'.self::SOURCE.' WHERE '.self::ACCESS
+                .' AND r.id IN (:ids) AND '.ReportArchiveRepository::notRemovedSql('r.id', 'northpol', 'seat.id'),
+            ['member' => $owner->id, 'universe' => $owner->universe->id, 'northpolNow' => $now, 'ids' => $ids],
+            ['ids' => ArrayParameterType::INTEGER],
+        );
+
+        $summaries = [];
+        foreach ($rows as $row) {
+            $id = (int) $row['id'];
+            $summaries[$id] = [
+                'id' => $id,
+                'deliveredAt' => new \DateTimeImmutable($row['delivered_at'], new \DateTimeZone('UTC')),
+                'location' => $row['planet'].' · '.$row['coordinates'],
+            ];
+        }
+
+        return $summaries;
+    }
+
+    public static function utcParameter(\DateTimeImmutable $now): string
+    {
+        return $now->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+    }
+
+    private function parameters(PlayerUniverse $owner): array
+    {
+        return ['member' => $owner->id, 'universe' => $owner->universe->id, 'northpolNow' => self::utcParameter($this->clock->now())];
     }
 
     /** Le délai affiché seul ne transforme jamais le lot en livraison. */
@@ -61,6 +119,7 @@ final readonly class NorthpolReportRepository
             'deliveryAt' => $arrival,
             'canChooseDestination' => $stage === 'scheduled' && $now < $dispatch,
             'canRecover' => $stage === 'recoverable',
+            'reportAvailable' => $stage === 'delivered' && $this->delivery($owner, $id) !== null,
         ];
     }
 

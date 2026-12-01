@@ -67,7 +67,9 @@
                     <p class="northpol-state" data-state="recoverable"><strong>Lot à récupérer.</strong> {{ convoy.reason == 'destination' ? 'La destination n’est plus disponible.' : 'La colonie ne peut pas recevoir le lot entier.' }} La cargaison est conservée.</p>
                 {% elseif stage == 'delivered' %}
                     <p class="northpol-state" data-state="delivered"><strong>Livraison confirmée.</strong></p>
-                    <a class="secondary" href="{{ path('app_northpol_report', {id: convoy.id}) }}">Ouvrir le rapport privé</a>
+                    {% if convoy.reportAvailable %}
+                        <a class="secondary" href="{{ path('app_northpol_report', {id: convoy.id}) }}">Ouvrir le rapport privé</a>
+                    {% endif %}
                 {% elseif stage == 'traveling' %}
                     <p data-controller="pirate-countdown" data-pirate-countdown-deadline-value="{{ board.arrival|date('c', 'UTC') }}" data-pirate-countdown-server-value="{{ board.now|date('c', 'UTC') }}">
                         <strong>Convoi en route.</strong><span data-pirate-countdown-target="remaining" hidden></span>
