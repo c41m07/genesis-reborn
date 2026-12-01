@@ -11,10 +11,15 @@
         <div class="message-tools" role="group" aria-label="Mise en forme et image">
             <span class="message-format-tools" hidden data-message-compose-target="tools">
                 {% for format, label in {bold:'Gras', italic:'Italique', list:'Liste', quote:'Citation', code:'Code', link:'Lien'} %}
-                    <button class="secondary" type="button" data-action="message-compose#format" data-message-compose-format-param="{{ format }}">{{ label }}</button>
+                    <button type="button" class="message-tool" aria-label="{{ label }}" title="{{ label }}"
+                            data-action="message-compose#format" data-message-compose-format-param="{{ format }}">
+                        {{ ui.icon(format, '', 'art/message-tools.svg') }}
+                    </button>
                 {% endfor %}
             </span>
-            <label class="message-image-picker secondary">Joindre une image
+            <label class="message-tool message-image-picker" title="Joindre une image">
+                {{ ui.icon('image', '', 'art/message-tools.svg') }}
+                <span class="visually-hidden">Joindre une image</span>
                 <input type="file" name="image" accept="image/png,image/jpeg,image/webp"
                        aria-describedby="image-formats" data-message-compose-target="file" data-action="change->message-compose#updateImage">
             </label>

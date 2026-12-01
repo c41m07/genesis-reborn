@@ -131,6 +131,11 @@ for (const channel of ['private', 'guild', 'global']) {
                     await page.setViewportSize({ width, height: width === 1920 ? 1080 : 900 });
                     await page.locator('.message-pane').scrollIntoViewIfNeeded();
                     await page.evaluate(() => document.fonts.ready.then(() => undefined));
+                    const icons = form.locator('.message-tools .icon');
+                    await expect(icons).toHaveCount(7);
+                    await expect.poll(() => icons.evaluateAll(elements => elements.every(icon =>
+                        icon.getBoundingClientRect().width > 0 && icon.getBBox().width > 0
+                    ))).toBe(true);
                     // Au redimensionnement mobile, le fil peut encore faire défiler la page.
                     // Mesurer les trois éléments dans le même repère, au cours d'une seule lecture.
                     await expect.poll(() => page.evaluate(() => {
@@ -150,6 +155,9 @@ for (const channel of ['private', 'guild', 'global']) {
                     }), { message: `Disposition du canal ${channel}, ${theme}, ${width} px` }).toMatchObject({
                         ready: true, width, fitsViewport: true, composerBelowThread: true, composerAtBottom: true,
                     });
+                    if (channel === 'guild' && width === 390) {
+                        await form.screenshot({path: testInfo.outputPath(`redaction-guilde-mobile-${theme}.png`)});
+                    }
                     if (channel === 'private') {
                         await expect(page.locator('.inbox-item')).toHaveCount(14);
                         const picker = page.locator('.inbox-picker');

@@ -2,7 +2,7 @@
 
 ## Images et mise en forme dans les conversations
 
-Dans un MP, le canal de guilde ou le canal Global, sélectionnez du texte puis utilisez Gras, Italique, Liste, Citation, Code ou Lien. Pour un lien, remplacez l’adresse sélectionnée. Collez une capture dans le champ ou choisissez **Joindre une image**. L’aperçu peut être retiré avant l’envoi. Cliquer sur la miniature reçue ouvre l’image en grand.
+Dans un MP, le canal de guilde ou le canal Global, sélectionnez du texte puis choisissez une icône au-dessus du champ de rédaction. Survolez une icône pour lire son nom (Gras, Italique, Liste, Citation, Code ou Lien). Pour un lien, remplacez l’adresse sélectionnée. Collez une capture dans le champ ou utilisez l’icône de paysage **Joindre une image**. L’aperçu peut être retiré avant l’envoi. Cliquer sur la miniature reçue ouvre l’image en grand.
 
 Le serveur accepte une image PNG, JPEG ou WebP de 2 Mio et 9 millions de pixels maximum par message, seule ou accompagnée de texte. Il décode l’image puis conserve ses pixels en WebP dans la sauvegarde SQL. La migration `Version20261201213000` ajoute la table des pièces jointes et leur empreinte. Les fils chargent les images à la demande. Chaque lecture vérifie les droits du canal et le statut de modération. Une image reprise avec le même formulaire participe au contrôle des doubles envois.
 
