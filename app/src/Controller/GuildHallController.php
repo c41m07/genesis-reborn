@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\{Guild, GuildAtelierManufacturingOrder, GuildMember, GuildHallBuilding, PlayerUniverse};
-use App\Repository\{GameRepository, GuildHallRepository};
+use App\Repository\{GameRepository, GuildHallConvoyRepository, GuildHallRepository};
 use App\Service\Catalog\GameCatalog;
 use App\Service\Guild\{GuildAtelierDeliveryDeparture, GuildAtelierDeliveryPlanning, GuildAtelierDeliveryView, GuildAtelierManufacturing, GuildDockService, GuildDockView, GuildHallBuildingOrders, GuildHallConvoyDeparture, GuildHallConvoyView, GuildHallFunding, GuildHallService, GuildHallWarehouseView, GuildJumpConstruction, GuildJumpView, GuildRelayTraffic};
 use App\Service\Player\{DiplomacyAccessPolicy, RelationResolver, VacationCalendar};
@@ -30,6 +30,7 @@ final class GuildHallController extends AbstractController
     private const MANUFACTURING_REVIEW = 'guild_atelier_manufacturing_review';
     private const DELIVERY_REVIEW = 'guild_atelier_delivery_review';
 
+    #[Route('/guildes/hall/installations/{service}', name: 'app_guild_hall_service', requirements: ['service' => 'warehouse|atelier|dock|relay|command|depot|jump-points'], methods: ['GET'])]
     #[Route('/guildes/hall', name: 'app_guild_hall', methods: ['GET'])]
     public function show(
         Request $request,
@@ -44,6 +45,7 @@ final class GuildHallController extends AbstractController
         GuildJumpView $jumps,
         GuildRelayTraffic $relay,
         GameCatalog $catalog,
+        GuildHallConvoyRepository $convoyRepository,
     ): Response
     {
         [$actor, $guild, $target] = $this->contextForHall();
@@ -66,10 +68,38 @@ final class GuildHallController extends AbstractController
 
         $warehouseData = $hall?->placedAt !== null ? $warehouse->describe($hall) : null;
 
-        $purpose = $request->query->getString('convoy_purpose');
+        $service = $request->attributes->getString('service');
+        if ($service === '') {
+            $params = $request->query;
+            $oldService = match (true) {
+                $params->has('dock_review'), $params->has('dock_origin') => 'dock',
+                $params->has('manufacturing_review'), $params->has('delivery_review') => 'atelier',
+                $params->getString('convoy_purpose') === 'donation' => 'atelier',
+                $params->getString('convoy_purpose') === 'station' => 'command',
+                $params->has('convoy_origin'), $params->has('convoy_purpose'), $params->has('review') => 'depot',
+                default => null,
+            };
+            if ($oldService !== null) {
+                return $this->redirectToRoute('app_guild_hall_service', ['service' => $oldService] + $params->all());
+            }
+        }
+        if ($service !== '' && (!$warehouseData || !$warehouseData['enabled']
+            || !in_array($service, ['warehouse', 'depot', 'jump-points', ...array_column($warehouseData['structures'], 'slug')], true))) {
+            throw $this->createNotFoundException();
+        }
+        if (in_array($service, ['warehouse', 'atelier', 'command'], true) && $request->query->getString('view') === 'chantier') {
+            return $this->render('player/guild_hall_construction.html.twig', [
+                'service' => $service,
+                'guild' => $guild,
+                'hall' => $hall,
+                'warehouse' => $warehouseData,
+                'may_build' => $mayAct && $policy->canCommand($actor, $guild),
+            ]);
+        }
+        $purpose = match ($service) { 'atelier' => 'donation', 'command' => 'station', default => '' };
         $donation = ($warehouseData['atelier_built'] ?? false) && $purpose === 'donation';
         $station = ($warehouseData['command_built'] ?? false) && $purpose === 'station';
-        $convoyData = $mayAct && ($warehouseData['enabled'] ?? false)
+        $convoyData = ($service === 'depot' || $donation || $station) && $mayAct && ($warehouseData['enabled'] ?? false)
             ? $convoy->describe($actor, $request->query->getInt('convoy_origin'), $donation || $station) : null;
         if ($convoyData !== null) {
             $convoyData['donation_available'] = $warehouseData['atelier_built'];
@@ -88,7 +118,7 @@ final class GuildHallController extends AbstractController
 
         $deliveryData = null;
         $manufacturing = null;
-        if ($mayAct && ($warehouseData['enabled'] ?? false) && ($warehouseData['atelier_built'] ?? false)
+        if (($service === 'atelier') && $mayAct && ($warehouseData['enabled'] ?? false) && ($warehouseData['atelier_built'] ?? false)
             && $policy->allows($game->one(GuildMember::class, ['guild' => $guild, 'playerUniverse' => $actor]), DiplomacyAccessPolicy::ATELIER_DELIVERY)) {
             $deliveryData = $delivery->describe($actor, $hall);
             $manufacturing = [
@@ -103,6 +133,7 @@ final class GuildHallController extends AbstractController
                     $ship = $catalog->withTier($definition, $tier);
                     if (($ship['mobile'] ?? true) !== false && !isset($ship['economic_unit'])) {
                         $manufacturing['choices'][$slug.':'.$tier] = $ship['label'] ?? $slug;
+                        $manufacturing['families'][$slug][$tier] = $ship['label'] ?? $slug;
                     }
                 }
             }
@@ -121,7 +152,7 @@ final class GuildHallController extends AbstractController
         }
 
         $dockData = null;
-        if ($mayAct && ($warehouseData['enabled'] ?? false) && ($warehouseData['dock_built'] ?? false)) {
+        if (($service === 'dock') && $mayAct && ($warehouseData['enabled'] ?? false) && ($warehouseData['dock_built'] ?? false)) {
             $dockData = $dock->describe($actor, $request->query->getInt('dock_origin'));
             $saved = $request->getSession()->get(self::DOCK_REVIEW);
             if (is_array($saved) && $saved['actor'] === $actor->id && $saved['guild'] === $guild->id
@@ -134,17 +165,24 @@ final class GuildHallController extends AbstractController
 
         $mayBuild = $mayAct && $policy->canCommand($actor, $guild);
 
-        return $this->render('player/guild_hall.html.twig', [
+        $jumpData = $hall?->placedAt !== null && ($service === '' || $service === 'jump-points') ? $jumps->describe($hall, $mayBuild) : null;
+        if ($service === 'jump-points' && empty($jumpData['quote']) && empty($jumpData['points'])) {
+            throw $this->createNotFoundException();
+        }
+        return $this->render($service === '' ? 'player/guild_hall.html.twig' : 'player/guild_hall_service.html.twig', [
+            'service' => $service,
+
             'guild' => $guild,
             'warehouse' => $warehouseData,
             'convoy' => $convoyData,
+            'next_material_delivery' => $warehouseData && $service === '' ? $convoyRepository->nextMaterialDelivery($actor, $hall) : null,
             'atelier_delivery' => $deliveryData,
             'atelier_manufacturing' => $manufacturing,
             'dock' => $dockData,
-            'received_donations' => $hall?->placedAt !== null ? $convoy->receivedDonations($actor, $hall) : [],
+            'received_donations' => ($service === 'atelier') && $hall?->placedAt !== null ? $convoy->receivedDonations($actor, $hall) : [],
             'may_build_at_hall' => $mayBuild,
-            'jumps' => $hall?->placedAt !== null ? $jumps->describe($hall, $mayBuild) : null,
-            'relay' => $hall?->placedAt !== null ? $relay->observe($actor) : null,
+            'jumps' => $jumpData,
+            'relay' => ($service === 'relay') && $hall?->placedAt !== null ? $relay->observe($actor) : null,
             'hall' => $hall,
             'required' => $target,
             'remaining' => $remaining,
@@ -215,7 +253,7 @@ final class GuildHallController extends AbstractController
             $this->addFlash('error', $error->getMessage());
         }
 
-        return $this->redirectToRoute('app_guild_hall', status: Response::HTTP_SEE_OTHER);
+        return $this->returnToService('warehouse', ['view' => 'chantier']);
     }
 
     #[Route('/guildes/hall/installations/{slug}/construire', name: 'app_guild_hall_build_structure', requirements: ['slug' => 'atelier|dock|relay|command'], methods: ['POST'])]
@@ -236,7 +274,11 @@ final class GuildHallController extends AbstractController
             $this->addFlash('error', $error->getMessage());
         }
 
-        return $this->redirectToRoute('app_guild_hall', ['_fragment' => 'hall-structure-'.$slug], Response::HTTP_SEE_OTHER);
+        $params = ['_fragment' => 'hall-structure-'.$slug];
+        if (in_array($slug, ['atelier', 'command'], true)) {
+            $params['view'] = 'chantier';
+        }
+        return $this->returnToService($slug, $params);
     }
 
     #[Route('/guildes/hall/convoi', name: 'app_guild_hall_send_convoy', methods: ['POST'])]
@@ -309,7 +351,7 @@ final class GuildHallController extends AbstractController
             $this->addFlash('error', $error->getMessage());
         }
 
-        return $this->redirectToRoute('app_guild_hall', $redirect, Response::HTTP_SEE_OTHER);
+        return $this->returnToService($commandStation ? 'command' : ($shipDonation ? 'atelier' : 'depot'), $redirect);
     }
 
     #[Route('/guildes/hall/atelier/livraison', name: 'app_guild_hall_atelier_delivery', methods: ['POST'])]
@@ -371,7 +413,7 @@ final class GuildHallController extends AbstractController
             $this->addFlash('error', $error->getMessage());
         }
 
-        return $this->redirectToRoute('app_guild_hall', $redirect, Response::HTTP_SEE_OTHER);
+        return $this->returnToService('atelier', $redirect);
     }
 
     #[Route('/guildes/hall/atelier/fabriquer', name: 'app_guild_hall_atelier_manufacturing', methods: ['POST'])]
@@ -417,7 +459,7 @@ final class GuildHallController extends AbstractController
             $this->addFlash('error', $error->getMessage());
         }
 
-        return $this->redirectToRoute('app_guild_hall', $redirect, Response::HTTP_SEE_OTHER);
+        return $this->returnToService('atelier', $redirect);
     }
 
     #[Route('/guildes/hall/dock/moderniser', name: 'app_guild_hall_dock', methods: ['POST'])]
@@ -466,7 +508,7 @@ final class GuildHallController extends AbstractController
             $this->addFlash('error', $error->getMessage());
         }
 
-        return $this->redirectToRoute('app_guild_hall', $redirect, Response::HTTP_SEE_OTHER);
+        return $this->returnToService('dock', $redirect);
     }
 
     #[Route('/guildes/hall/jump-points/installer', name: 'app_guild_hall_install_jump', methods: ['POST'])]
@@ -489,7 +531,7 @@ final class GuildHallController extends AbstractController
             $this->addFlash('error', $error->getMessage());
         }
 
-        return $this->redirectToRoute('app_guild_hall', ['_fragment' => 'hall-jump-points'], Response::HTTP_SEE_OTHER);
+        return $this->returnToService('jump-points', ['_fragment' => 'hall-jump-points']);
     }
 
     /** Une saisie non entière ou hors bornes n’est jamais arrondie ni tronquée. */
@@ -517,4 +559,9 @@ final class GuildHallController extends AbstractController
 
         return [$actor, $guild, $target];
     }
+    private function returnToService(string $service, array $parameters = []): Response
+    {
+        return $this->redirectToRoute('app_guild_hall_service', ['service' => $service] + $parameters, Response::HTTP_SEE_OTHER);
+    }
+
 }

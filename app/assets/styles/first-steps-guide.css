@@ -1,9 +1,7 @@
 .first-steps.panel { max-width: none; }
 .first-steps .first-steps-grid {
-    display: grid;
     grid-template-columns: repeat(4,minmax(0,1fr));
     gap: 14px;
-    align-items: stretch;
     list-style: none;
     padding-inline: 0;
 }
@@ -13,9 +11,7 @@
 .first-steps-grid .first-step h3 { overflow-wrap: anywhere; }
 .first-steps-grid .first-steps-card-art {
     display: block;
-    width: 100%;
     aspect-ratio: 16 / 7;
-    object-fit: cover;
     border-radius: 7px;
     margin-bottom: 10px;
 }
@@ -34,10 +30,12 @@
 }
 .first-steps-popup > summary::-webkit-details-marker { display: none; }
 .first-steps-popup-enhanced {
+    --guide-right: max(env(safe-area-inset-right), clamp(8px, 2.25vw, 44px));
+    --guide-bottom: max(calc(76px + env(safe-area-inset-bottom)), calc(15dvh - 22px));
     position: fixed;
-    bottom: 16px;
-    right: 0;
-    width: min(488px, calc(100vw - 10px));
+    bottom: var(--guide-bottom);
+    right: var(--guide-right);
+    width: min(488px, calc(100vw - var(--guide-right) - 8px));
     min-height: 44px;
     z-index: 24;
     margin: 0;
@@ -135,7 +133,7 @@
     .first-steps .first-steps-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media(max-width: 740px) {
-    .first-steps-popup-enhanced { bottom: calc(78px + env(safe-area-inset-bottom)); width: min(468px, calc(100vw - 8px)); }
+    .first-steps-popup-enhanced { width: min(468px, calc(100vw - var(--guide-right) - 8px)); }
     .first-steps-popup-panel { max-height: 62dvh; padding: 12px; }
     .first-steps-gesture-frame:not(.first-steps-gesture-frame--expanded) { width: min(72%, var(--guide-mobile-fit-width), calc(var(--guide-native-width) * .8)); }
     .first-steps-popup-actions a { font-size: .87rem; }
@@ -147,16 +145,9 @@
 /* Un état expiré ou la zone remplacée restent réellement absents de l’affichage. */
 .first-steps-popup[hidden], .first-steps-popup-mount > [hidden] { display: none; }
 
-/* L’aide dépliée par défaut ne prend pas les clics de la page en dehors de ses commandes. */
-.first-steps-popup--preview .first-steps-popup-mount { pointer-events: none; }
-.first-steps-preview button { align-self: flex-start; pointer-events: auto; }
-.first-steps-preview p:not(.first-steps-popup-eyebrow) { margin-bottom: 8px; }
-.first-steps-preview h2 { overflow-wrap: anywhere; }
-body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: hidden; }
-
 /* Pendant la préparation, garder le guide ouvert à la suite du formulaire
    pour laisser le récapitulatif et les champs accessibles au défilement. */
-.app-frame:has(> .shell #prepare-mission .fleet-wizard-ready) > .first-steps-popup-enhanced {
+.app-frame:has(> .shell #prepare-mission .fleet-wizard-ready) > .first-steps-popup-enhanced[open] {
     position: relative;
     inset: auto;
     margin: 0 0 8px auto;
@@ -165,7 +156,7 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 
 /* Sur Boosts uniquement, sortir le guide de l’aperçu quand une opération
    peut être accélérée. Ne pas fermer l’aide ni modifier les autres onglets. */
-.app-frame:has(> .shell .inventory-boost-use form button) > .first-steps-popup-enhanced {
+.app-frame:has(> .shell .inventory-boost-use form button) > .first-steps-popup-enhanced[open] {
     position: relative;
     inset: auto;
     margin: 0 0 8px auto;
@@ -174,7 +165,7 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 
 /* Ne pas masquer le nom à ressaisir ni une des deux décisions d’abandon.
    L’aide reste ouverte dans le flux et les pages sans formulaire gardent leur disposition. */
-.app-frame:has(> .shell .colony-abandon-confirmation .abandon-confirmation) > .first-steps-popup-enhanced {
+.app-frame:has(> .shell .colony-abandon-confirmation .abandon-confirmation) > .first-steps-popup-enhanced[open] {
     position: relative;
     inset: auto;
     margin: 0 0 8px auto;
@@ -204,7 +195,7 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 /* Le panneau de l’objectif n’est pas modal sur grand écran. L’aide reste
    dépliée sous la page de détail, sans recouvrir l’action ni les prérequis. */
 @media (min-width: 901px) {
-    .app-frame:has(> .shell #technology-detail:not([hidden])) > .first-steps-popup-enhanced {
+    .app-frame:has(> .shell #technology-detail:not([hidden])) > .first-steps-popup-enhanced[open] {
         position: relative;
         inset: auto;
         margin: 0 0 8px auto;
@@ -213,7 +204,7 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 }
 
 /* Garder l’aide sous le tableau de suivi et ses accès rapides. */
-.app-frame:has(> .shell .player-planets-board .colony-comparison) > .first-steps-popup-enhanced {
+.app-frame:has(> .shell .player-planets-board .colony-comparison) > .first-steps-popup-enhanced[open] {
     position: relative;
     inset: auto;
     margin: 0 0 8px auto;
@@ -223,8 +214,12 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 /* Sur téléphone, dégager les liens réellement présents dans le suivi de la Vue
    générale et la file Recherche ouverte ; un suivi vide garde l’aide à portée. */
 @media (max-width: 740px) {
-    .app-frame:has(> .shell .overview-page .core-empire-watch a[href]) > .first-steps-popup-enhanced,
-    .app-frame:has(> .shell #panel-technologies):has(> .shell .catalog-queue-ribbon [data-queue-type="research"][data-queue-occupied="false"][open]) > .first-steps-popup-enhanced {
+    /* La file dépliée au clavier reste utilisable quand le guide est ouvert. */
+    .app-frame:has(> .catalog-operations-rail [data-catalog-disclosure][open]) > .first-steps-popup-enhanced[open] {
+        z-index: 20;
+    }
+    .app-frame:has(> .shell .overview-page .core-empire-watch a[href]) > .first-steps-popup-enhanced[open],
+    .app-frame:has(> .shell #panel-technologies):has(> .catalog-operations-rail .catalog-queue-ribbon [data-queue-type="research"][data-queue-occupied="false"][open]) > .first-steps-popup-enhanced[open] {
         position: relative;
         inset: auto;
         margin: 0 0 8px auto;
@@ -233,7 +228,7 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 }
 
 /* Carte, composeur et choix de cadeau gardent leur espace : l’aide reste au-dessus dans le flux. */
-:is(.shell--galaxy-v2, .shell--messaging, .shell--advent, .shell--fleet-decision) > .first-steps-popup-enhanced {
+:is(.shell--galaxy-v2, .shell--messaging, .shell--advent, .shell--fleet-decision) > .first-steps-popup-enhanced[open] {
     position: relative;
     inset: auto;
     margin: 0 0 8px auto;
@@ -251,7 +246,7 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 
 /* Le tableau horizontal des guildes doit rester lisible sous l’aide ouverte sur téléphone. */
 @media (max-width: 740px) {
-    body[data-ui-page="classements"] .shell > .first-steps-popup-enhanced {
+    body[data-ui-page="classements"] .shell > .first-steps-popup-enhanced[open] {
         position: relative;
         inset: auto;
         margin: 0 0 8px auto;
@@ -291,13 +286,13 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 /* P08/P09 : le guide et les remboursements restent deux actions, sans répétition des instructions. */
 .first-steps-player-board .first-steps-eyebrow { margin:0 0 .6rem; color:var(--accent); font-size:.72rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase; }
 .first-steps-player-board .page-heading h1 { font-size:clamp(2rem,3vw,2.55rem); }
-.first-steps-board-nav { display:flex; flex-wrap:wrap; gap:.45rem; margin-bottom:1.1rem; }
+.first-steps-board-nav { gap:.45rem; margin-bottom:1.1rem; }
 .first-steps-board-nav a { display:inline-flex; align-items:center; min-height:44px; padding:.4rem .9rem; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--text); text-decoration:none; }
 .first-steps-board-nav a:first-child { border-color:var(--accent); box-shadow:inset 0 -2px var(--accent); }
-.first-steps-board-layout { display:grid; align-items:start; grid-template-columns:minmax(0,1.97fr) minmax(16rem,1fr); gap:1rem; }
+.first-steps-board-layout { align-items:start; grid-template-columns:minmax(0,1.97fr) minmax(16rem,1fr); }
 .first-steps-board-layout .account-panel { width:100%; max-width:none; min-width:0; margin:0; }
-.first-steps-player-board .first-steps-next { position:relative; isolation:isolate; overflow:hidden; min-height:12rem; display:grid; grid-template-columns:minmax(0,1fr); align-content:end; justify-items:start; color:var(--text); }
-.first-steps-next-art { position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover; object-position:center; border-radius:inherit; }
+.first-steps-player-board .first-steps-next { position:relative; isolation:isolate; min-height:12rem; display:grid; grid-template-columns:minmax(0,1fr); align-content:end; justify-items:start; color:var(--text); }
+.first-steps-next-art { position:absolute; inset:0; z-index:-2; height:100%; object-position:center; border-radius:inherit; }
 .first-steps-player-board .first-steps-next::after { position:absolute; inset:0; z-index:-1; content:""; background:linear-gradient(90deg,var(--panel),color-mix(in srgb,var(--panel) 88%,transparent) 60%,color-mix(in srgb,var(--panel) 45%,transparent)); }
 /* Les jalons ne bloquent pas les suivants : titres, instructions et actions restent visibles. */
 .first-steps-player-board .first-step :is(a,button) { max-width:100%; min-width:0; overflow-wrap:anywhere; white-space:normal; }
@@ -310,16 +305,16 @@ body:has(#daily-reward-dialog[open]) .first-steps-popup--preview { visibility: h
 
 .first-steps-exercise-board .first-steps-eyebrow { margin:0 0 .6rem; color:var(--accent); font-size:.72rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase; }
 .first-steps-exercise-board .page-heading h1 { font-size:clamp(2rem,3vw,2.55rem); }
-.first-steps-exercise-layout { display:grid; gap:1rem; align-items:start; }
+.first-steps-exercise-layout { align-items:start; }
 .first-steps-exercise-layout.has-report { grid-template-columns:minmax(0,1.35fr) minmax(16rem,1fr); }
 .first-steps-exercise-layout .account-panel { width:100%; max-width:none; min-width:0; margin:0; }
-.first-steps-exercise-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
+.first-steps-exercise-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
 .first-steps-exercise-metrics > div { padding:.8rem; border:1px solid var(--line); border-radius:6px; background:color-mix(in srgb,var(--accent) 7%,var(--panel)); }
 .first-steps-exercise-metrics dd { margin:.3rem 0 0; color:var(--accent); font-size:1.4rem; font-weight:750; font-variant-numeric:tabular-nums; }
 @media(max-width:850px) {
     .first-steps-exercise-layout.has-report { grid-template-columns:minmax(0,1fr); }
 }
-.first-steps-board-rail .first-steps-refund-destination { display:grid; gap:.5rem; margin-block:.7rem; }
+.first-steps-board-rail .first-steps-refund-destination { margin-block:.7rem; }
 .first-steps-refund-destination :is(select,button) { min-height:44px; }
 
 

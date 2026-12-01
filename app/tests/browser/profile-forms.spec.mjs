@@ -26,7 +26,7 @@ test('Profil : erreur explicite, champs conservés, confirmation et reconnexion'
   await expect(page.getByRole('group', { name: 'Changer de mot de passe', exact: true })).toBeVisible();
   for (const width of [1920, 1440, 1280, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await page.screenshot({ path: testInfo.outputPath('profile-390.png'), fullPage: true, animations: 'disabled' });
   await page.getByLabel('Mot de passe actuel', { exact: true }).fill('Incorrect-password-2026!');
@@ -66,7 +66,7 @@ test('Compte : suppression confirmée, mot de passe, empires oubliés et session
   const form=page.locator('form[action="/profil/supprimer"]');
   for (const width of [1440,390]) {
     await page.setViewportSize({width,height:900});await expect(form.getByRole('button')).toBeVisible();
-    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
   }
   await page.screenshot({path:testInfo.outputPath('account-delete-390.png'),fullPage:true});
@@ -120,7 +120,7 @@ test('Compte : quatre pages, états actifs, thèmes, historique et anciens liens
         if (width <= 600) await page.locator('.account-redesign .space-navigation-menu > summary').click();
         const current=page.getByRole('navigation',{name:'Compte et préférences'}).locator('[aria-current="page"]');
         await expect(current).toHaveCount(1);await expect(current).toHaveAttribute('href',url);
-        expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         expect((await new AxeBuilder({page}).include('main').analyze()).violations).toEqual([]);
       }
       await page.screenshot({path:testInfo.outputPath(`account-delete-${theme}-${width}.png`),fullPage:true});

@@ -4,17 +4,17 @@
 {% set domains = {economy:'Économie',research:'Recherche',fleet:'Flotte',defense:'Défense'} %}
 {% set priority = {lab:0,engineering_foundations:1,naval_engineering:2,vector_propulsion:3} %}
 <section class="panel technology-tree" data-controller="technology-graph" data-technology-graph-storage-key-value="technology-goal:{{ membership.id }}:{{ planet.id }}" aria-label="Guide technologique">
-    <p>Choisissez un élément pour consulter ses prérequis et ses déblocages.</p>
+
     {% if nodeCount == 0 %}
         <div class="empty-state"><h2>Aucun élément affiché</h2><p>Aucun élément à afficher actuellement.</p></div>
     {% else %}
     <div class="catalogue-search" role="search" aria-label="Rechercher dans le guide technologique" data-technology-graph-target="tools" hidden>
-        <div><label for="technology-query">Rechercher un élément</label><input id="technology-query" type="search" placeholder="Nom ou identifiant · tous les domaines" data-technology-graph-target="query" data-action="input->technology-graph#filter"></div>
+        <div><label for="technology-query">Rechercher un élément</label><input id="technology-query" type="search" placeholder="Nom ou identifiant dans cette catégorie" data-technology-graph-target="query" data-action="input->technology-graph#filter"></div>
         <div><label for="technology-rank">Rang</label><select id="technology-rank" data-technology-graph-target="filter" data-filter-key="tier" data-action="change->technology-graph#filter">{% for tier,label in tierLabels %}<option value="{{ tier }}">{{ label }}</option>{% endfor %}<option value="">Tous les rangs</option></select></div>
         <div><label for="technology-state">État</label><select id="technology-state" data-technology-graph-target="filter" data-filter-key="state" data-action="change->technology-graph#filter"><option value="">Tous les états</option><option value="developed">Développé</option><option value="available">Accessible</option><option value="locked">Verrouillé</option></select></div>
         <button type="button" class="secondary" data-action="technology-graph#clear" data-technology-graph-target="clearButton" hidden>Effacer les filtres</button>
     </div>
-    <nav class="technology-navigation" aria-label="Domaines technologiques" data-technology-graph-target="tools" hidden>
+    <nav class="technology-navigation flex-wrap" aria-label="Domaines technologiques" data-technology-graph-target="tools" hidden>
         {% for domain,label in domains %}<button type="button" class="secondary" data-domain="{{ domain }}" aria-pressed="false" aria-controls="technology-domain-{{ domain }}" data-technology-graph-target="domainButton" data-action="technology-graph#chooseDomain">{{ label }} <span data-domain-count></span></button>{% endfor %}
     </nav>
     <div class="technology-goal" data-technology-graph-target="tools goalBar" hidden>
@@ -22,11 +22,10 @@
         <button type="button" class="secondary" data-action="technology-graph#showGoal" data-technology-graph-target="goalButton" hidden>Voir mon objectif</button>
         <button type="button" class="secondary" data-action="technology-graph#removeGoal" data-technology-graph-target="goalButton" hidden>Retirer l’objectif</button>
     </div>
-    <div class="technology-layout">
+    <div class="technology-layout d-grid align-items-start">
         <div class="technology-overview" data-technology-graph-target="overview">
             <output class="technology-count" data-technology-graph-target="count" aria-live="polite" hidden></output>
             <p class="empty-state" data-technology-graph-target="empty" hidden>Aucun élément ne correspond à ces filtres.</p>
-            <section class="technology-results" data-technology-graph-target="results" hidden><h2>Résultats dans tous les domaines</h2><div class="technology-cards" data-technology-graph-target="resultCards"></div></section>
             {% for domain,domainLabel in domains %}
             {% set domainNodes = [] %}
             {% for nodes in technology_tree %}{% for node in nodes %}
@@ -35,15 +34,17 @@
             {% endfor %}{% endfor %}
             <section id="technology-domain-{{ domain }}" class="technology-domain" data-technology-graph-target="domain" data-domain="{{ domain }}" aria-labelledby="technology-heading-{{ domain }}">
                 <h2 id="technology-heading-{{ domain }}">{{ domainLabel }}</h2>
-                <div class="technology-cards">
+                <div class="technology-cards d-grid align-items-stretch">
                 {% for node in domainNodes|sort((a,b) => ((priority[a.slug] ?? 10) <=> (priority[b.slug] ?? 10)) ?: (a.definition.label <=> b.definition.label)) %}
                     {% set developed = node.group in ['buildings','technologies'] and node.level > 0 %}
                     {% set recommendedItem = node.recommendation.state == 'step' ? node.recommendation.requirement : null %}
-                    <details{% if recommendedItem %} data-recommendation-url="{{ catalogue_item_url(planet.id, recommendedItem.group, recommendedItem.slug, recommendedItem.tier) }}"{% endif %} id="tech-{{ node.group == 'technologies' ? '' : node.group ~ '-' }}{{ node.slug }}-{{ node.tier }}" class="tech-node {{ node.available ? 'available' : 'locked' }}" data-technology-graph-target="node" data-node-key="{{ node.key }}" data-tier="{{ node.tier }}" data-tier-label="{{ tierLabels[node.tier] }}" data-domain="{{ domain }}" data-parents="{{ node.parents|json_encode|e('html_attr') }}" data-recommendation="{{ node.recommendation|json_encode|e('html_attr') }}" data-requirements="{{ node.prerequisites|json_encode|e('html_attr') }}" data-acquired="{{ node.acquired ? 'true' : 'false' }}" data-label="{{ node.definition.label }}" data-filter-state="{{ developed ? 'developed' : (node.available ? 'available' : 'locked') }}" data-search-text="{{ node.definition.label }} {{ node.slug }} {{ tierLabels[node.tier] }}">
+                    <details{% if recommendedItem %} data-recommendation-url="{{ catalogue_item_url(planet.id, recommendedItem.group, recommendedItem.slug, recommendedItem.tier) }}"{% endif %} id="tech-{{ node.group == 'technologies' ? '' : node.group ~ '-' }}{{ node.slug }}-{{ node.tier }}" class="tech-node {{ node.available ? 'available' : 'locked' }}" data-technology-graph-target="node" data-node-key="{{ node.key }}" data-guide-description="{{ node.definition.description|default('') }}" data-tier="{{ node.tier }}" data-tier-label="{{ tierLabels[node.tier] }}" data-domain="{{ domain }}" data-parents="{{ node.parents|json_encode|e('html_attr') }}" data-recommendation="{{ node.recommendation|json_encode|e('html_attr') }}" data-requirements="{{ node.prerequisites|json_encode|e('html_attr') }}" data-acquired="{{ node.acquired ? 'true' : 'false' }}" data-label="{{ node.definition.label }}" data-filter-state="{{ developed ? 'developed' : (node.available ? 'available' : 'locked') }}" data-search-text="{{ node.definition.label }} {{ node.slug }} {{ tierLabels[node.tier] }}">
                         <summary data-action="click->technology-graph#select" aria-controls="technology-detail">
+                            <img class="guide-node-art" alt="" loading="lazy" decoding="async" src="{{ asset(node.definition.artwork|default('images/catalog/' ~ node.group ~ '/' ~ node.slug ~ '__' ~ node.tier ~ '.webp')) }}">
                             <span class="tech-node-kind">{{ kindLabels[node.group] }} · {{ tierLabels[node.tier] }}</span>
                             <strong>{{ node.definition.label }}</strong>
                             <span class="tech-node-bottom">{% if node.group in ['buildings','technologies'] %}<span>Niveau {{ node.level }}{% if node.definition.max_level is defined %} / {{ node.definition.max_level }}{% endif %}</span>{% endif %}<small>{{ developed ? '✓ Développé' : (node.available ? '◇ Accessible' : '○ Verrouillé') }}</small></span>
+                            <span class="guide-steps-link">Consulter les étapes <span aria-hidden="true">→</span></span>
                         </summary>
                         <div class="tech-node-details">
                             <h3>Prérequis de déblocage</h3>
@@ -59,17 +60,9 @@
                 </div>
             </section>
             {% endfor %}
-            <button type="button" class="technology-more" data-technology-graph-target="more" data-action="technology-graph#showMore" hidden></button>
         </div>
-        {% if tree_standalone|default(false) %}
-        <aside class="technology-board-prompt" aria-labelledby="technology-board-prompt-title">
-            <h2 id="technology-board-prompt-title">Détail de l’objectif</h2>
-            <p>Sélectionnez un élément pour voir le niveau atteint, les conditions remplies et le prochain prérequis manquant.</p>
-            <p>Vous pourrez ensuite suivre cet objectif dans la barre haute.</p>
-        </aside>
-        {% endif %}
         <aside id="technology-detail" class="technology-detail" data-technology-graph-target="panel" aria-label="Détails de l’élément sélectionné" hidden>
-            <button type="button" class="secondary technology-detail-close" data-action="technology-graph#close">Fermer les détails</button>
+            <button type="button" class="secondary technology-detail-close" data-action="technology-graph#close">← Retour au guide</button>
             <div data-technology-graph-target="detail" aria-live="polite"></div>
         </aside>
     </div>

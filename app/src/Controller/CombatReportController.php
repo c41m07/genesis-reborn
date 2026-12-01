@@ -1,6 +1,8 @@
 <?php
 namespace App\Controller;
 
+use App\Service\Report\ReportShare;
+
 use App\Entity\CombatLog;
 use App\Repository\ReportNoticeRepository;
 use App\Service\Combat\CombatReportReader;
@@ -64,8 +66,8 @@ final class CombatReportController extends AbstractController
         return $this->redirectToRoute('app_combat_reports', $extra+['type'=>$filter, 'view'=>$view, 'page'=>max(1, $request->request->getInt('page', 1))]);
     }
 
-    #[Route('/rapports/combat/{id}', name: 'app_combat_report', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function show(int $id, UniverseContext $context, CombatReportReader $reader, GameCatalog $catalog, CombatReportPresenter $presenter, \App\Service\Combat\OccupationReportState $occupations): Response
+    #[Route('/rapports/combat/{id}', name: 'app_combat_report', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    public function show(int $id, ReportShare $shares, UniverseContext $context, CombatReportReader $reader, GameCatalog $catalog, CombatReportPresenter $presenter, \App\Service\Combat\OccupationReportState $occupations): Response
     {
         $membership = $context->membership();
         $log = $reader->findVisible($membership, $id);
@@ -90,6 +92,6 @@ final class CombatReportController extends AbstractController
             }
         }
 
-        return $this->render('combat/report.html.twig', ['report' => $log, 'loot_rows' => $lootRows, 'membership' => $membership, 'capture_state' => $occupations->forReport($log)] + $presentation, new Response(headers: ['Cache-Control' => 'private, no-store']));
+        return $shares->respond($membership, 'combat/report.html.twig', ['report' => $log, 'resources' => $catalog->rules()['resources'], 'loot_rows' => $lootRows, 'membership' => $membership, 'capture_state' => $occupations->forReport($log)] + $presentation);
     }
 }

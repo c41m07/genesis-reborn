@@ -6,6 +6,9 @@
         {route:'app_guild_ranks', label:'Grades et permissions'},
         {route:'app_guild_projects', label:'Projets collectifs'}
     ] %}
+    {% if chrome.canReviewRecruitment|default(false) %}
+        {% set destinations = destinations|slice(0,1)|merge([{route:'app_guild_applications',label:'Candidatures',count:chrome.guildRecruitmentUnread|default(0)}])|merge(destinations|slice(1)) %}
+    {% endif %}
     {% if guild_hall_available(chrome.membership.universe) %}
         {% set destinations = destinations|merge([{route:'app_guild_hall', label:'Hall de guilde'}]) %}
     {% endif %}
@@ -22,7 +25,7 @@
 {% set navigationItems = [] %}
 {% set currentLabel = 'Ma guilde' %}
 {% for destination in destinations %}
-    {% set active = route == destination.route or destination.route == 'app_guild_projects' and route in ['app_guild_project','app_guild_projects_available','app_guild_projects_history'] or destination.route == 'app_guild_hall' and route == 'app_guild_hall_command' %}
+    {% set active = route == destination.route or destination.route == 'app_guild_projects' and route in ['app_guild_project','app_guild_projects_available','app_guild_projects_history'] or destination.route == 'app_guild_hall' and route in ['app_guild_hall_command','app_guild_hall_service'] %}
     {% set navigationItems = navigationItems|merge([destination|merge({active: active})]) %}
     {% if active %}{% set currentLabel = destination.label %}{% endif %}
 {% endfor %}

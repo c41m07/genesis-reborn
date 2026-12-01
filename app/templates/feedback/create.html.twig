@@ -8,10 +8,10 @@
     {% set selectedPriority = app.request.request.get('priority', 'medium') %}
     {# Le focus natif peut laisser le résumé hors écran après un POST.
        La destination du formulaire donne au navigateur l’ancre à afficher, même sans JavaScript. #}
-    <form method="post" action="{{ path('app_feedback') }}#feedback-errors" enctype="multipart/form-data" class="feedback-form feedback-layout" data-controller="feedback-attachment" data-feedback-attachment-max-size-value="5242880">
+    <form method="post" action="{{ path('app_feedback') }}#feedback-errors" enctype="multipart/form-data" class="feedback-form feedback-layout d-grid align-items-start w-100" data-controller="feedback-attachment" data-feedback-attachment-max-size-value="5242880">
         <input type="hidden" name="_token" value="{{ csrf_token('create_feedback') }}">
         <fieldset class="account-section feedback-primary"><legend>Votre retour</legend><p>Le type, le titre et la description sont obligatoires.</p>
-            <div class="account-grid">
+            <div class="account-grid d-grid">
                 <div><label for="type">Type</label><select id="type" name="type" required><option value="">Choisir…</option>{% for value,label in {'bug':'Bug','suggestion':'Suggestion','improvement':'Amélioration','other':'Autre'} %}<option value="{{ value }}" {{ selectedType == value ? 'selected' : '' }}>{{ label }}</option>{% endfor %}</select></div>
                 <div><label for="priority">Priorité ressentie</label><select id="priority" name="priority">{% for value,label in {'low':'Faible','medium':'Moyenne','high':'Élevée'} %}<option value="{{ value }}" {{ selectedPriority == value ? 'selected' : '' }}>{{ label }}</option>{% endfor %}</select></div>
             </div>
@@ -29,7 +29,7 @@
             </div>
             <div class="feedback-actions"><p>Votre univers, si sélectionné, accompagne votre retour.</p><button class="primary" type="submit">Envoyer mon retour</button></div>
         </fieldset>
-        <div class="feedback-context">
+        <div class="feedback-context d-grid">
             <section class="account-section feedback-attachment-panel" aria-labelledby="feedback-attachment-heading">
                 <h2 id="feedback-attachment-heading">Aperçu de la capture</h2>
                 <p>Choisissez une image pour l’apercevoir avant d’envoyer votre retour. Seule l’équipe de modération pourra consulter votre capture.</p>
@@ -37,7 +37,7 @@
                     <img alt="Aperçu de la capture choisie" data-feedback-attachment-target="image">
                     <figcaption data-feedback-attachment-target="filename"></figcaption>
                 </figure>
-                <div class="feedback-preview-actions">
+                <div class="feedback-preview-actions d-flex flex-wrap">
                     <button class="secondary" type="button" data-feedback-attachment-target="zoom" data-action="feedback-attachment#open" hidden>Agrandir la capture</button>
                     <button class="secondary" type="button" data-feedback-attachment-target="remove" data-action="feedback-attachment#clear" hidden>Retirer la capture</button>
                 </div>

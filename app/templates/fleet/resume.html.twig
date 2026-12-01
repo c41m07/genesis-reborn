@@ -24,7 +24,7 @@
             <section class="panel fleet-decision-quote" aria-labelledby="station-quote-title">
                 <h2 id="station-quote-title">{{ ui.icon('clock') }} Devis de reprise</h2>
                 <p id="station-quote-destination">Destination du stationnement : <strong>{{ quote.target.name }}</strong>.</p>
-                <dl class="fleet-decision-facts">
+                <dl class="fleet-decision-facts d-grid">
                     <div><dt>Nouvelle base</dt><dd>{{ quote.target.name }} · {{ quote.target.coordinates() }}</dd></div>
                     <div><dt>Durée</dt><dd>{{ duration_label(quote.seconds) }}</dd></div>
                     <div><dt>Carburant consommé à l’arrivée</dt><dd>{{ quote.one_way_fuel|quantity(2) }} hydrogène</dd></div>
@@ -39,6 +39,6 @@
             </section>
         {% endif %}
     </div>
-    <a class="fleet-decision-back" href="{{ path('app_fleet_holds') }}"><span aria-hidden="true">←</span> Revenir aux flottes</a>
+    <a class="fleet-decision-back d-inline-flex align-items-center" href="{{ path('app_fleet_holds') }}"><span aria-hidden="true">←</span> Revenir aux flottes</a>
 </div>
 {% endblock %}

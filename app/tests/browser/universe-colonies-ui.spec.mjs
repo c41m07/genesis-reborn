@@ -165,15 +165,17 @@ test('Colonies : noms longs, renommage, sélection, raccourcis et état vide', a
   for (const width of [1920, 1440, 1280, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    for (const title of await page.locator('.planet-index-title h2').all()) expect(await title.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    for (const title of await page.locator('.registre-identite h2').all()) expect(await title.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   }
   await expect(page.locator('.planet-index-card.is-current')).toHaveCount(1);
+  await card.locator('.registre-options > summary').press('Enter');
   await card.locator('.planet-rename>summary').focus();
   await page.keyboard.press('Enter');
   await card.getByLabel('Nouveau nom').fill('');
   await card.locator('.planet-rename form').evaluate(form => { form.noValidate = true; });
   await card.getByRole('button', { name: /Enregistrer le nom/ }).click();
   await expect(page.locator('.flash.error')).toContainText('entre 1 et 80');
+  await card.locator('.registre-options > summary').click();
   await card.locator('.planet-rename>summary').click();
   await card.getByLabel('Nouveau nom').fill('Orion — colonie secondaire');
   await card.getByRole('button', { name: /Enregistrer le nom/ }).click();
@@ -188,7 +190,8 @@ test('Colonies : noms longs, renommage, sélection, raccourcis et état vide', a
   await expect(page).toHaveURL(new RegExp('/planetes/' + extra + '\\?section=buildings'));
   await page.goto('/planetes');
   await expect(card.getByRole('link', { name: 'Chantier', exact: true })).toHaveAttribute('href', new RegExp('/planetes/' + extra + '\\?section=ships'));
-  await expect(card.getByRole('link', { name: 'Flotte', exact: true })).toHaveAttribute('href', new RegExp('/flottes\\?origin=' + extra));
+  await expect(card.getByRole('link', { name: 'Flotte', exact: true })).toHaveAttribute('href', new RegExp('/flottes/preparer\\?origin=' + extra));
+  await card.locator('.registre-options > summary').click();
   await card.locator('.planet-production>summary').click();
   await expect(card.locator('.planet-production dl>div')).toHaveCount(5);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));

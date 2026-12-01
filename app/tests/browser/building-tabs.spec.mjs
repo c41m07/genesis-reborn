@@ -364,9 +364,13 @@ test('Recherche, chantier et défenses partagent les onglets et préservent leur
                 const sizes = await costValues.evaluateAll(values => values.map(value => ({
                     amount: value.getBoundingClientRect().width,
                     column: value.parentElement.getBoundingClientRect().width,
-                    top: Math.round(value.parentElement.getBoundingClientRect().top),
                 })));
-                expect(new Set(sizes.map(size => size.top)).size).toBe(1);
+                const costContainers = await costValues.evaluateAll(values => values.map(value => value.parentElement.getBoundingClientRect().toJSON()));
+                for (const [index, cell] of costContainers.entries()) {
+                    for (const other of costContainers.slice(index + 1)) {
+                        expect(cell.right <= other.left + 1 || cell.bottom <= other.top + 1).toBe(true);
+                    }
+                }
                 expect(sizes.every(size => size.amount <= size.column + 1), `Coûts longs sans chevauchement en vue condensée à ${width} px`).toBe(true);
             }
             await costValues.evaluateAll((values, amounts) => values.forEach((value, index) => { value.firstChild.textContent = amounts[index]; }), originalAmounts);

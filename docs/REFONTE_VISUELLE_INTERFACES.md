@@ -1,5 +1,22 @@
 # Refonte visuelle des interfaces — suivi de mission
 
+## Interface Horizon validée le 30 novembre 2026
+
+Kévin a donné son accord pour intégrer la Proposition à la branche de développement après la revue de la console. L’interface du jeu utilise les données de l’univers actif. Le comparateur, l’éditeur de blocs et les scénarios synthétiques appartiennent au prototype.
+
+| Entrée de recette | Résultat à vérifier |
+| --- | --- |
+| Vue générale, puis Planètes | Panorama de la colonie, files locales dépliables séparément, recherche commune identifiable. Une ligne par colonie dans le registre. « Premiers pas » s’ouvre depuis la flèche. La Vue générale et les autres pages démarrent avec le guide replié. |
+| Bâtiments, Recherche, Chantier spatial, Défenses | Ruban des files sous les ressources, catalogue condensé et images par rang. |
+| Guide technologique | Tous les éléments du domaine et du rang sélectionnés. Ouvrir un objectif, ses étapes, une dépendance puis la fiche du catalogue. |
+| Flottes, Campagne pirate, Bourse | Ouvrir la préparation, composer une escorte selon le hangar de départ, sélectionner une ressource dans l’offre. |
+| Rapports, Inventaire | Lire une fiche, ouvrir un round, comparer les rangs, partager la fiche dans un navigateur déconnecté. |
+| Ma guilde, Hall | Les officiers habilités traitent les candidatures dans leur onglet. Le Hall regroupe ses installations sur une rangée et ouvre chaque service sur sa propre page. |
+| Mon compte, Préférences | Vérifier les panneaux du lot L4 A, la confirmation des identifiants, les quatre groupes de réglages et l’aperçu des titres et bannières acquis. |
+| Administration | Parcourir les quatre rubriques avec un rôle habilité, consulter la surveillance, les fiches par ressource dans l’Observatoire mobile et l’Avent par porte ou en lecture continue. |
+
+Les [illustrations](ILLUSTRATIONS.md) décrivent les nouveaux panoramas. Les suites du dépôt distinguent la recette de l’application et les preuves de conception antérieures.
+
 ## État du 17 novembre 2026
 
 Départ depuis `dev` à `e7acc17`, après récupération GitHub autorisée ; arbre
@@ -4965,3 +4982,25 @@ tactile, le clavier, la conservation du cadre mesuré sur la mini-carte, les
 commandes +/− à 390 et 320 px, la légende, l’aller-retour Carte/Liste avec et
 sans JavaScript et le zoom/pincement de la planète. Les quatre largeurs 1440,
 768, 390 et 320 px ont été parcourues. CI GitHub et déploiement non exécutés.
+
+### Guilde : Vue générale A, Hall B et financement
+
+Références validées par Kévin le 29 novembre 2026 : `01 · Vue générale A`, `04 · Hall B` et
+`05 · Hall en financement` du document FigCraft **Genesis Reborn · Guilde et Hall**.
+Complexité : 3/5 (trois états, navigation existante et lecture limitée d’un convoi).
+
+- **Vue générale :** identité, canal et derniers échanges à gauche ; diplomatie,
+  projets et présentation à droite. La présentation réunit les liens Profil public, Galaxie et Classement. Le raccourci du Hall apparaît seulement si le
+  Hall est disponible dans l’univers, pour la guilde actuelle. Le nom de la page,
+  les commandes de recrutement et l’aperçu sans marquage de lecture restent en place.
+- **Hall installé :** station, opérations et entrepôt à gauche ; installations et
+  rappel de l’installation à droite. Le panneau d’opérations ne montre que le
+  prochain convoi de matériaux à l’aller du joueur vers son Hall. Les flottes
+  des autres membres n’y sont pas exposées. L’entrepôt affiche ses plafonds par
+  matériau, pas la capacité fictive partagée de la maquette.
+- **Financement :** progression et quorum séparés du formulaire de contribution.
+  Les limites, le mode vacances, les prérequis et le placement restent dans leurs
+  parcours existants. Les raccourcis du Hall ne lancent ni achat ni convoi ; ils
+  renvoient aux formulaires, sections et confirmations actuels.
+- **Mobile :** les colonnes s’empilent dans l’ordre de lecture, sans changer le
+  parcours natif. Aucun changement d’URL, permission ou règle du jeu.

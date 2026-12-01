@@ -1,0 +1,92 @@
+.market-review {
+    --desk-offset: calc(var(--topbar-height,68px) + var(--resource-stack-height, 86px) + 12px);
+    gap: clamp(12px, 1.3vw, 20px);
+}
+.market-review :is([id], legend, input, button, select) { scroll-margin-top: var(--desk-offset); }
+.market-review .panel:not(.market-hero) { background: var(--pont-surface); border: 1px solid var(--line); border-radius: 9px; padding: clamp(14px, 1.6vw, 26px); }
+.market-review .market-hero { align-content: end; min-height: clamp(160px, 13vw, 220px); border-radius: 10px; }
+.market-review .market-hero > div { width: 100%; padding: clamp(16px, 2vw, 34px); background: linear-gradient(90deg,#081322ed,#0a1727b0 56%,#07121c24); }
+.market-review .market-hero h1 { font-size: clamp(32px, 3.1vw, 54px); line-height: 1; margin: 0 0 .5rem; }
+.market-review .market-hero p { margin: 0 0 .45rem; }
+.market-review .market-hero li { background: #101c29c9; border-color: #647990; border-radius: 4px; }
+.desk-shortcuts { display: flex; flex-wrap: wrap; gap: 4px 18px; border-block-end: 1px solid var(--line); }
+.desk-shortcuts a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 650; }
+.market-review .market-choose-origin { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.market-review .market-choose-origin[hidden] {display:none;}
+.market-review .market-choose-origin select { flex: 0 1 auto; }
+.market-review .core-fleet-composition-layout { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(260px,1fr); align-items:start; gap:clamp(12px,1.5vw,24px); }
+.market-review .core-fleet-steps, .market-review .core-fleet-steps fieldset { min-width:0; }
+.market-review .core-fleet-recap { position:static; max-height:none; margin:0; }
+.market-review :is(.desk-empty,.desk-stock,.desk-quote-status) { border-inline-start:3px solid var(--gold); background:var(--bg); padding:9px 13px; color:var(--text); }
+.desk-empty { display:grid; gap:6px; }
+.market-review .desk-exchange { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:16px; align-items:start; }
+/* Les cinq colonnes restent alignées pour comparer les lots, même sur téléphone. */
+.desk-offer-scroll { overflow-x:auto; max-width:100%; }
+.desk-offer-table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.desk-offer-table :is(th,td) { padding:6px clamp(2px,.45vw,8px); text-align:right; vertical-align:middle; }
+.desk-offer-table thead th { font-weight:600; color:var(--muted); white-space:nowrap; }
+.desk-offer-table th small { font:inherit; }
+.desk-offer-table abbr { text-decoration:none; }
+.desk-offer-table tbody tr { border-top:1px solid var(--line); }
+.desk-offer-table tbody tr:focus-within { background:var(--bg); }
+.desk-offer-table th:first-child { text-align:left; }
+.desk-offer-table td:nth-child(4) { color:var(--gold); }
+.desk-offer-table form { display:flex; justify-content:flex-end; margin:0; }
+.market-review .desk-offer-table input { width:clamp(4.2rem,5.5vw,6.5rem); display:block; min-width:0; margin:0 0 0 auto; padding-inline:6px; text-align:right; }
+.market-review .desk-offer-table button { width:auto; margin:0; padding-inline:10px; }
+.desk-offer-scroll:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+@media(max-width:600px) {
+    .desk-offer-table :is(th,td) { padding-inline:2px; }
+    .desk-offer-table thead small { font-size:.85em; }
+    .market-review .desk-offer-table input { width:4.1rem; }
+    .market-review .desk-offer-table button { padding-inline:6px; }
+}
+.desk-exchange form.market-options { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap:10px; }
+.desk-exchange .market-options label { display:grid; gap:4px; min-width:0; }
+.desk-exchange .market-options :is(input,select) { width:100%; min-width:0; }
+.desk-exchange .market-options :is(p,button,label:has(select)) { grid-column:1 / -1; }
+.desk-exchange .market-options p { margin:0; }
+.desk-depot .market-data { display:grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap:12px; }
+@media(max-width:1100px) {
+    .market-review .core-fleet-composition-layout {grid-template-columns:minmax(0,1fr);}
+}
+@media(max-width:800px) {
+    .market-review .desk-exchange {grid-template-columns:minmax(0,1fr);}
+}
+@media(max-width:600px) {
+    .market-review .market-hero-art {position:absolute;height:100%;object-position:center var(--art-mobile,50%);}
+    .market-review .market-hero > div {background:linear-gradient(90deg,#081322ed,#081322b8);}
+    .market-review .fleet-composition-table {table-layout:fixed; width:100%; min-width:0;}
+    .market-review .fleet-composition-table :is(th,td){padding:3px 2px; overflow-wrap:anywhere;}
+    .market-review .fleet-composition-name {display:grid;}
+    .desk-exchange form.market-options {grid-template-columns:minmax(0,1fr);}
+    .market-review .market-timeline { grid-template-columns:minmax(0,1fr); }
+}
+.market-review .market-choose-origin:not([hidden]) {display:flex; flex-flow:row wrap;}
+.market-review .market-choose-origin > :is(label,select,button) {width:auto; margin:0;}
+.market-review .core-fleet-steps fieldset {border:0; padding:0; margin:0; align-content:start;}
+.market-review .core-fleet-steps legend {font-size:1.1rem; color:var(--text); margin-bottom:4px;}
+.market-review .core-fleet-steps fieldset > p {margin:0;}
+.market-review .fleet-wizard-steps {margin:12px 0;}
+@media(max-width:600px) {
+    .market-review .market-choose-origin > label {width:100%;}
+    .market-review .market-choose-origin > select {flex:1 1 130px; min-width:0;}
+}
+.market-review .market-history > summary {
+    display:list-item;
+    min-height:44px;
+    align-content:center;
+    padding:8px 4px;
+    cursor:pointer;
+    color:var(--accent);
+}
+.market-review .market-history > summary h3 { display:inline; font-size:1.1rem; margin:0; color:var(--text); }
+.market-review .market-history > summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.desk-resource-filter { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; margin-block:12px; }
+.desk-resource-filter select { width:auto; max-width:100%; }
+.market-review .desk-resource-filter [hidden] { display:none; }
+@media(max-width:360px) {
+    .desk-offer-table thead small { display:block; }
+    .market-review .desk-offer-table input { width:3.7rem; }
+    .desk-offer-scroll { margin-inline:-4px; max-width:none; }
+}

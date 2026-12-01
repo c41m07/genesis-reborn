@@ -15,10 +15,6 @@
 .catalog-info-access li{padding:10px 0;border-bottom:1px solid var(--line)}
 .catalog-info-access li>span{display:block;color:var(--gold);font-size:10px;margin-bottom:3px}
 .catalog-info-access .is-met>span{color:var(--green)}
-.catalog-info-unlocks{border:1px solid var(--line);border-radius:6px;padding:12px;margin-top:18px}
-.catalog-info-unlocks summary{cursor:pointer;color:var(--accent);font-weight:600}
-.catalog-info-unlocks small{display:block}
-.catalog-info-unlocks p{margin-top:12px}
 .catalog-info-content>header>form{margin:0}
 .catalog-info-close{min-width:32px;min-height:32px}
 body[data-theme="light"] .catalog-info-dialog{background:#fff;color:#31383d;border-color:#b7c5d0}
@@ -28,7 +24,7 @@ body[data-theme="light"] .catalog-info-content .catalog-info-stats>div,body[data
 body[data-theme="light"] .catalog-info-content .catalog-info-stats dt{color:#536675}
 body[data-theme="light"] .catalog-info-content .catalog-info-stats dd,body[data-theme="light"] .catalog-info-benefits strong,body[data-theme="light"] .catalog-info-costs strong{color:#263b4c}
 body[data-theme="light"] .catalog-info-access .is-met>span{color:#226344}
-body[data-theme="light"] .catalog-info-table td:last-child,body[data-theme="light"] .catalog-info-unlocks summary{color:#24627a}
+body[data-theme="light"] .catalog-info-table td:last-child{color:#24627a}
 body[data-theme="light"] .catalog-info-stock{background:#eaf6f0;color:#226344!important;border-color:#9bcbb5}
 body[data-theme="light"] .catalog-info-stock strong{color:#174b34}
 @media(max-width:480px){.catalog-info-content{padding:18px}.catalog-info-table{font-size:10px}.catalog-info-table th,.catalog-info-table td{padding:8px 5px}.catalog-info-dialog{width:calc(100vw - 20px)}}

@@ -10,7 +10,7 @@
     </div>
 </div>
 {% include 'ui/guild_navigation.html.twig' %}
-<section class="panel guild-public-hero">
+<section class="panel guild-public-hero overflow-hidden">
 {% if profile.has_banner %}<img class="guild-public-banner" src="{{ path('app_guild_media',{id:profile.id,kind:'banner'}) }}" alt="Bannière de la guilde {{ profile.name }}">{% endif %}
 <div class="guild-public-heading">
 {% if profile.has_logo %}
@@ -52,7 +52,7 @@
     <p>Commandement indisponible.</p>
 {% endif %}</section>
 </div>
-<nav class="guild-profile-links" aria-label="Liens de la présentation de guilde">
+<nav class="guild-profile-links d-flex flex-wrap" aria-label="Liens de la présentation de guilde">
     <a class="secondary" href="{{ path('app_guilds') }}">{{ chrome.guild|default(null) ? 'Ma guilde' : 'Trouver une guilde' }}</a>
     <a class="secondary" href="{{ path('app_leaderboard',{tab:'guilds'}) }}">Classement des guildes</a>
 </nav>

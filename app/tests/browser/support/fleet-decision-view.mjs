@@ -1,3 +1,4 @@
+import { openFirstStepsGuide } from './first-steps-guide.mjs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect } from './isolated-test.mjs';
 import { runIsolatedSql } from './game-fixtures.mjs';
@@ -28,7 +29,7 @@ export async function captureDecision(page, data, info, kind, url) {
           expect(redBorder).toBe(true);
         }
       }
-      const help = page.locator('.first-steps-popup-enhanced');
+      const help = await openFirstStepsGuide(page);
       await expect(help).toHaveAttribute('open', '');
       const bounds = await help.boundingBox();
       for (const action of [compute, confirm]) {

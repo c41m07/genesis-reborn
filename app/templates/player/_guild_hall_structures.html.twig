@@ -1,34 +1,33 @@
-<section class="panel" aria-labelledby="hall-structures-title">
-    <h2 id="hall-structures-title">Installations du Hall</h2>
-    <p>Ces chantiers utilisent les matériaux reçus dans l’entrepôt de guilde.</p>
-    {% for structure in structures %}
-        <section aria-labelledby="hall-structure-{{ structure.slug }}">
-            <h3 id="hall-structure-{{ structure.slug }}">{{ structure.name }}</h3>
-            {% if structure.level == 0 %}<p>Non construit.</p>{% else %}<p>Niveau {{ structure.level }}.</p>{% endif %}
+{% set stock = {slug:'warehouse',name:'Entrepôt de guilde',level:warehouse.level,finishes_at:warehouse.finishes_at,duration:warehouse.quote.duration|default(null),costs:warehouse.materials|filter(row => row.cost > 0),can_start:warehouse.can_pay} %}
+{% set visuals = {
+    warehouse:['buildings/storage_metal__basic','Stocker les matériaux reçus par la guilde.'],
+    atelier:['technologies/naval_engineering__basic','Fabriquer, donner ou livrer des vaisseaux.'],
+    dock:['buildings/shipyard__basic','Moderniser les vaisseaux à quai.'],
+    relay:['technologies/tactical_intelligence__basic','Suivre les arrivées et départs dans le système.'],
+    command:['buildings/fortress__basic','Coordonner les plans et les flottes engagées.']
+} %}
+<section class="hall-construction-catalog" id="hall-constructions" aria-labelledby="hall-structures-title">
+    {% if selected|default(null) %}<h2 id="hall-structures-title">Chantier</h2>{% else %}<header><p class="eyebrow">Station de guilde</p><h2 id="hall-structures-title">Constructions du Hall</h2><p>Les chantiers utilisent les matériaux de l’entrepôt de guilde.</p></header>{% endif %}
+    <div class="hall-building-grid">
+        {% for structure in [stock]|merge(warehouse.structures)|filter(row => not selected|default(null) or row.slug == selected) %}
+        {% set visual=visuals[structure.slug] %}
+        <article id="hall-structure-{{ structure.slug }}" class="hall-building" aria-labelledby="hall-name-{{ structure.slug }}">
+            <div class="hall-building-art"><img src="{{ asset('images/catalog/' ~ visual[0] ~ '.webp') }}" alt="" loading="lazy"><span>{{ structure.finishes_at ? 'En construction' : (structure.level ? 'En service' : 'À construire') }}</span></div>
+            <div class="hall-building-body"><header><h3 id="hall-name-{{ structure.slug }}">{{ structure.name }}</h3><span>Niv. {{ structure.level }}</span></header><p>{{ visual[1] }}</p>
             {% if structure.finishes_at %}
-                <p>Niveau {{ structure.level + 1 }} en construction.
-                    Fin prévue le <time datetime="{{ structure.finishes_at|date('c', 'UTC') }}">{{ structure.finishes_at|date('d/m/Y à H:i', 'UTC') }} UTC</time>.
-                </p>
+                <strong>Niveau {{ structure.level + 1 }} en construction</strong><p>Fin prévue le <time datetime="{{ structure.finishes_at|date('c','UTC') }}">{{ structure.finishes_at|date('d/m à H:i',zone) }}</time>.</p>
             {% elseif structure.duration is not null %}
-                <p>Coût du niveau {{ structure.level + 1 }} :</p>
-                <ul>{% for entry in structure.costs %}<li>{{ entry.label }} : {{ entry.cost|number_format(0, ',', ' ') }}</li>{% endfor %}</ul>
-                <p>Durée : {{ structure.duration|number_format(0, ',', ' ') }} s.</p>
-                {% if not may_build %}
-                    <p>Seul le commandant peut lancer ce chantier, hors mode vacances.</p>
-                {% elseif not structure.can_start %}
-                    <p>Le stock de guilde ne suffit pas pour lancer ce chantier.</p>
-                {% else %}
-                    <form method="post" action="{{ path('app_guild_hall_build_structure', {slug: structure.slug}) }}">
-                        <input type="hidden" name="hall_id" value="{{ hall.id }}">
-                        <input type="hidden" name="level" value="{{ structure.level }}">
-                        <input type="hidden" name="_token" value="{{ csrf_token('guild_hall_build_' ~ structure.slug ~ '_' ~ guild.id ~ '_' ~ hall.id) }}">
-                        <label><input type="checkbox" name="confirm" value="1" required> Confirmer la dépense du stock de guilde</label>
-                        <button type="submit" class="primary">Construire le niveau {{ structure.level + 1 }}</button>
-                    </form>
-                {% endif %}
-            {% else %}
-                <p>Niveau maximal atteint.</p>
-            {% endif %}
-        </section>
-    {% endfor %}
+                <div class="hall-building-quote"><strong>Niveau {{ structure.level + 1 }}</strong><span>Durée · {{ (structure.duration // 3600) ? (structure.duration // 3600) ~ ' h ' }}{{ (structure.duration % 3600 // 60) ? (structure.duration % 3600 // 60) ~ ' min ' }}{{ (structure.duration % 60 or structure.duration < 60) ? (structure.duration % 60) ~ ' s' }}</span></div>
+                <dl>{% for entry in structure.costs %}<div><dt>{{ entry.label }}</dt><dd>{{ entry.cost|number_format(0,',',' ') }}</dd></div>{% endfor %}</dl>
+                {% if not may_build %}<p class="hall-building-status">Construction réservée au commandant hors mode vacances.</p>
+                {% elseif not structure.can_start %}<p class="hall-building-status">Stock de guilde insuffisant.</p>
+                {% elseif selected|default(null) %}<form method="post" action="{{ structure.slug == 'warehouse' ? path('app_guild_hall_build_warehouse') : path('app_guild_hall_build_structure',{slug:structure.slug}) }}">
+                    <input type="hidden" name="hall_id" value="{{ hall.id }}"><input type="hidden" name="level" value="{{ structure.level }}"><input type="hidden" name="_token" value="{{ csrf_token('guild_hall_build_' ~ structure.slug ~ '_' ~ guild.id ~ '_' ~ hall.id) }}">
+                    <label><input type="checkbox" required name="confirm" value="1"> Confirmer la dépense du stock de guilde</label><button type="submit" class="primary">Construire le niveau {{ structure.level + 1 }}</button>
+                </form>{% endif %}
+            {% else %}<p class="hall-building-status">Niveau maximal atteint.</p>{% endif %}
+            {% if not selected|default(null) %}<a class="secondary" href="{{ path('app_guild_hall_service',structure.slug in ['warehouse','atelier','command'] ? {service:structure.slug,view:'chantier'} : {service:structure.slug}) }}" aria-label="Consulter {{ structure.name }}">Consulter →</a>{% endif %}
+            </div>
+        </article>{% endfor %}
+    </div>
 </section>

@@ -17,7 +17,13 @@
                         <td role="cell" data-label="Action">{{ entry.action }}</td>
                         <td role="cell" data-label="Cible">{{ entry.targetType }} #{{ entry.targetId }}</td>
                         <td role="cell" data-label="Détails" data-csv-value="{{ details|e('html_attr') }}">
-                            <details><summary>Déplier les détails</summary><p class="admin-audit-details">{{ details }}</p></details>
+                            {% if entry.action == 'admin_surveillance_settings' and entry.details.before is defined and entry.details.after is defined %}
+                            <details><summary>Comparer avant et après</summary>
+                                <dl class="console-audit-diff">{% for key,label in {late_minutes:'Retard de mission (min)',transport_count:'Transports sur 24 h',attack_count:'Attaques sur 24 h'} %}
+                                    <div><dt>{{ label }}</dt><dd><span class="visually-hidden">Avant </span>{{ entry.details.before[key] ?? '—' }} <span aria-hidden="true">→</span> <span class="visually-hidden">Après </span><strong>{{ entry.details.after[key] ?? '—' }}</strong></dd></div>
+                                {% endfor %}</dl>
+                            </details>
+                            {% else %}<details><summary>Déplier les détails</summary><p class="admin-audit-details">{{ details }}</p></details>{% endif %}
                         </td>
                     </tr>
                 {% endfor %}

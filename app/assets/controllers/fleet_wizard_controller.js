@@ -4,7 +4,7 @@ import { exactNumber } from '../quantity.js';
 const rankLabels = { basic: 'Basique', intermediate: 'Intermédiaire', superior: 'Supérieur' };
 
 export default class extends Controller {
-    static targets = ['step', 'indicator', 'counter', 'quantity', 'error', 'summary', 'recap', 'recapCount', 'recapRanks', 'recapShips', 'recapDestination', 'recapCargo', 'recapActions', 'recapNotice', 'stageActions', 'quotePanel', 'recapQuoteSlot', 'settlement', 'conquestWarning'];
+    static targets = ['step', 'indicator', 'counter', 'quantity', 'error', 'summary', 'recap', 'recapCount', 'recapRanks', 'recapMission', 'recapSpeed', 'recapShips', 'recapDestination', 'recapCargo', 'recapActions', 'recapNotice', 'stageActions', 'quotePanel', 'recapQuoteSlot', 'settlement', 'conquestWarning'];
 
     static values = { origin: String };
 
@@ -28,6 +28,8 @@ export default class extends Controller {
         if (this.currentStep === 1 && !this.hasComposition()) {
             this.showError('Choisissez au moins un vaisseau pour poursuivre.');
             const firstChoice = this.quantityTargets.find(input => !input.disabled);
+            const group = firstChoice?.closest('details.fleet-ship-group');
+            if (group) group.open = true;
             (firstChoice ?? this.stepTargets[0].querySelector('h3'))?.focus();
             return;
         }
@@ -129,29 +131,36 @@ export default class extends Controller {
             ranks[input.dataset.shipTier] += amount;
             ships += amount;
         }
+        for (const group of this.element.querySelectorAll('.fleet-ship-group')) {
+            const count = selected.reduce((total, input) => total + (group.contains(input) ? Number(input.value) : 0), 0);
+            const badge = group.querySelector('[data-group-selected]');
+            badge.textContent = count ? exactNumber(count) + (count > 1 ? ' sélectionnés' : ' sélectionné') : '';
+            badge.hidden = count === 0;
+        }
         this.recapCountTarget.textContent = exactNumber(ships);
         this.recapRanksTarget.textContent = Object.entries(rankLabels)
             .map(([rank, label]) => exactNumber(ranks[rank]) + ' ' + label).join(' · ');
         this.recapRanksTarget.hidden = ships === 0;
         this.recapShipsTarget.hidden = ships === 0;
-        const byType = new Map();
-        for (const input of selected) {
-            const type = input.dataset.shipType;
-            const old = byType.get(type) ?? { label: input.dataset.shipFamily, amount: 0 };
-            byType.set(type, { ...old, amount: old.amount + Number(input.value) });
-        }
-        this.recapShipsTarget.replaceChildren(...[...byType.values()].map(({ label, amount }) => {
+        this.recapShipsTarget.replaceChildren(...selected.map(input => {
             const item = document.createElement('li');
+            const image = document.createElement('img');
+            image.alt = '';
+            image.src = '/images/catalog/ships/' + input.dataset.shipType + '__' + input.dataset.shipTier + '.webp';
             const name = document.createElement('span');
+            const rank = document.createElement('small');
+            rank.textContent = rankLabels[input.dataset.shipTier];
+            name.append(input.dataset.shipLabel, rank);
             const total = document.createElement('strong');
-            name.textContent = label;
-            total.textContent = exactNumber(amount);
-            item.append(name, total);
+            total.textContent = '× ' + exactNumber(Number(input.value));
+            item.append(image, name, total);
             return item;
         }));
 
         const field = this.destinationField();
         const missionField = this.element.querySelector('[name="mission"]');
+        if (this.hasRecapMissionTarget) this.recapMissionTarget.textContent = missionField?.selectedOptions[0]?.textContent ?? 'À choisir';
+        if (this.hasRecapSpeedTarget) this.recapSpeedTarget.textContent = this.element.querySelector('[name="ratio"]')?.selectedOptions[0]?.textContent ?? '—';
         this.settlementTarget.hidden = missionField?.value !== 'colonize';
         if (this.hasConquestWarningTarget) this.conquestWarningTarget.hidden = missionField?.value !== 'conquer';
         const option = field?.selectedOptions?.[0];

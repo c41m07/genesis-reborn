@@ -46,7 +46,7 @@ test('Guide technologique : domaines, prérequis réels, filtres, objectif et ac
   const total = await nodes.count();
   expect(total).toBeGreaterThan(6);
   const navigation = page.getByRole('navigation', { name: 'Domaines technologiques' });
-  const query = page.getByRole('searchbox', { name: 'Rechercher un élément' });
+  const query = page.locator('#technology-query');
   const rank = page.getByLabel('Rang', { exact: true });
   const state = page.getByLabel('État', { exact: true });
   const panel = page.locator('#technology-detail');
@@ -54,28 +54,27 @@ test('Guide technologique : domaines, prérequis réels, filtres, objectif et ac
   await expect(page.getByRole('button', { name: 'Effacer les filtres' })).toBeHidden();
   await expect(page.locator('.technology-domain:visible')).toHaveCount(1);
   await expect(page.locator('.technology-domain:visible')).toHaveAttribute('data-domain', 'research');
-  await expect(page.locator('.tech-node:visible')).toHaveCount(6);
+  await expect(page.locator('.tech-node:visible')).toHaveCount(await nodes.locator('xpath=self::*[@data-domain="research" and @data-tier="basic"]').count());
   await expect(page.locator('.technology-tree svg')).toHaveCount(0);
   for (const domain of ['Économie', 'Recherche', 'Flotte', 'Défense']) await expect(navigation.getByRole('button', { name: new RegExp('^'+domain) })).toBeVisible();
   const researchTotal = await nodes.evaluateAll(rows => rows.filter(row => row.dataset.domain === 'research').length);
   await rank.selectOption('');
-  await page.getByRole('button', { name: /Voir les .* autres éléments/ }).click();
+  await expect(page.getByRole('button', {name:/Voir les .* autres éléments/})).toHaveCount(0);
   await expect(page.locator('.tech-node:visible')).toHaveCount(researchTotal);
   for (const tier of ['basic', 'intermediate', 'superior']) expect(await page.locator(`.tech-node[data-tier="${tier}"]:visible`).count()).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Effacer les filtres' }).click();
   await expect(query).toBeFocused();
   await expect(rank).toHaveValue('basic');
-  await expect(page.locator('.tech-node:visible')).toHaveCount(6);
+  await expect(page.locator('.tech-node:visible')).toHaveCount(await nodes.locator('xpath=self::*[@data-domain="research" and @data-tier="basic"]').count());
   for (const [label, key] of [['Économie','economy'],['Flotte','fleet'],['Défense','defense'],['Recherche','research']]) {
     await navigation.getByRole('button', { name: new RegExp('^'+label) }).click();
     await expect(page.locator('.technology-domain:visible')).toHaveCount(1);
     await expect(page.locator('.technology-domain:visible')).toHaveAttribute('data-domain', key);
-    expect(await page.locator('.tech-node:visible').count()).toBeLessThanOrEqual(6);
+    await expect(page.locator('.tech-node:visible')).toHaveCount(await page.locator(`.tech-node[data-tier=basic][data-domain="${key}"]`).count());
   }
-  // La recherche parcourt tous les domaines sans insérer les prérequis dans la grille.
+  // Les filtres se combinent avec le domaine sélectionné.
   await query.fill('vector_propulsion');
-  await expect(page.locator('.technology-domain:visible')).toHaveCount(0);
-  await expect(page.locator('.technology-results')).toBeVisible();
+  await expect(page.locator('.technology-domain:visible')).toHaveAttribute('data-domain','research');
   await expect(page.locator('.tech-node:visible')).toHaveCount(1);
   const research = page.locator('#tech-vector_propulsion-basic');
   const label = await research.getAttribute('data-label');
@@ -86,12 +85,12 @@ test('Guide technologique : domaines, prérequis réels, filtres, objectif et ac
   await expect(panel.getByRole('heading', { name: label, exact: true })).toBeFocused();
   await expect(query).toHaveValue('vector_propulsion');
   await expect(rank).toHaveValue('basic');
-  await expect(page.locator('.tech-node:visible')).toHaveCount(1);
-  const directList = panel.locator('.technology-requirements').first();
+  await expect(page.locator('.technology-overview')).toBeHidden();
+  const directList = panel.locator('.guide-rows').first();
   await expect(directList.locator('li')).toHaveCount(requirements.length);
   for (const requirement of requirements) {
     await expect(directList).toContainText(requirement.label);
-    if (requirement.level !== null) await expect(directList).toContainText(`Niveau ${requirement.current} / ${requirement.level} requis`);
+    if (requirement.level !== null) await expect(directList).toContainText(`Niveau ${requirement.current} sur ${requirement.level} requis`);
   }
   const firstRequirement = requirements[0];
   await directList.getByRole('button', { name: firstRequirement.label, exact: true }).click();
@@ -105,28 +104,30 @@ test('Guide technologique : domaines, prérequis réels, filtres, objectif et ac
     await page.keyboard.press('Tab');
   }
   await expect(follow).toBeFocused();
-  const guide = page.locator('.app-frame > .first-steps-popup-enhanced');
-  await expect(guide.locator('.first-steps-popup-mount')).toBeVisible();
-  const [cta, help] = await Promise.all([follow.boundingBox(), guide.boundingBox()]);
-  expect(help.y).toBeGreaterThanOrEqual(cta.y + cta.height);
+  await follow.scrollIntoViewIfNeeded();
   expect(await follow.evaluate(el => {
     const box = el.getBoundingClientRect();
     return [0.5, 0.85].every(x => el.contains(document.elementFromPoint(box.x + x * box.width, box.y + box.height / 2)));
   })).toBe(true);
   await page.keyboard.press('Enter');
   await page.reload();
+  await expect(panel.getByRole('heading',{name:label,exact:true})).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(page.locator('[data-technology-graph-target="goal"]')).toContainText(label);
+  await navigation.getByRole('button',{name:/^Flotte/}).click();
   await query.fill('fighter');
   const shipMatches = await page.locator('.tech-node:visible').count();
   const goalButton = page.getByRole('button', { name: 'Voir mon objectif' });
   await goalButton.click();
   await expect(panel.getByRole('heading', { name: label, exact: true })).toBeVisible();
   await expect(query).toHaveValue('fighter');
-  await expect(page.locator('.tech-node:visible')).toHaveCount(shipMatches);
+  await expect(page.locator('.technology-overview')).toBeHidden();
   await page.keyboard.press('Escape');
+  await expect(page.locator('.tech-node:visible')).toHaveCount(shipMatches);
   await expect(goalButton).toBeFocused();
   await page.locator('#tech-ships-fighter-basic summary').click();
-  const previous = panel.locator('.technology-previous');
+  await panel.getByRole('button',{name:'Voir les dépendances'}).click();
+  const previous = panel.locator('details').filter({has:page.locator('summary').filter({hasText:'Étapes précédentes'})});
   await expect(previous).toBeVisible();
   await expect(previous).not.toHaveAttribute('open', '');
   await previous.locator('summary').click();
@@ -134,20 +135,22 @@ test('Guide technologique : domaines, prérequis réels, filtres, objectif et ac
   expect(await previous.locator('li').count()).toBeGreaterThan(0);
   await page.keyboard.press('Escape');
   await rank.selectOption('');
-  const showMore = page.getByRole('button', { name: /Voir les .* autres éléments/ });
-  if (await showMore.isVisible()) await showMore.click();
+  await expect(page.getByRole('button',{name:/Voir les .* autres éléments/})).toHaveCount(0);
   await expect(page.locator('.tech-node[id^="tech-ships-fighter-"]:visible')).toHaveCount(3);
   await page.getByRole('button', { name: 'Effacer les filtres' }).click();
+  await navigation.getByRole('button',{name:/^Recherche/}).click();
   await query.fill('lab');
   const lab = page.locator('#tech-buildings-lab-basic');
   const labKey = await lab.getAttribute('data-node-key');
   const expectedUnlocks = await nodes.evaluateAll((rows, key) => rows.filter(row => JSON.parse(row.dataset.parents).includes(key)).map(row => row.dataset.label), labKey);
   await lab.locator('summary').click();
-  await expect(panel.locator('.technology-unlocks button')).toHaveCount(expectedUnlocks.length);
-  await expect(panel.locator('.technology-unlocks[open]')).toHaveCount(0);
+  await panel.getByRole('button',{name:'Voir les dépendances'}).click();
+  const unlocks = panel.locator('details').filter({has:page.locator('summary').filter({hasText:'Déblocages directs'})});
+  await expect(unlocks.locator('button')).toHaveCount(expectedUnlocks.length);
+  await expect(unlocks).not.toHaveAttribute('open','');
   for (const unlock of expectedUnlocks) await expect(panel).toContainText(unlock);
-  await panel.locator('.technology-unlocks').first().locator('summary').click();
-  await expect(panel.locator('.technology-unlocks').first()).toHaveAttribute('open', '');
+  await unlocks.locator('summary').click();
+  await expect(unlocks).toHaveAttribute('open', '');
   await page.keyboard.press('Escape');
   await query.fill('zz-technologie-inexistante');
   await expect(page.getByText('Aucun élément ne correspond à ces filtres.')).toBeVisible();
@@ -164,13 +167,11 @@ test('Guide technologique : domaines, prérequis réels, filtres, objectif et ac
     expect(await page.locator('.technology-overview').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   }
   await goalButton.click();
-  await expect(panel).toHaveAttribute('role', 'dialog');
-  await expect(panel).toHaveAttribute('aria-modal', 'true');
+  await expect(panel).toHaveAttribute('role', 'complementary');
   await expect(panel.getByRole('heading', { name: label, exact: true })).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  await expect(panel.locator('button:visible, a[href]:visible, summary:visible').last()).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(panel.getByRole('button', { name: 'Fermer les détails' })).toBeFocused();
+  await panel.getByRole('button', {name:'Voir les dépendances'}).press('Enter');
+  await expect(panel.getByRole('heading',{name:'Dépendances',exact:true})).toBeVisible();
+  await panel.getByRole('button', {name:'Voir les étapes'}).press('Enter');
   await panel.evaluate(el => { el.scrollTop=0; });
   await page.screenshot({ path: testInfo.outputPath('guide-detail-320.png'), animations:'disabled' });
   await page.keyboard.press('Escape');
@@ -181,7 +182,7 @@ test('Guide technologique : domaines, prérequis réels, filtres, objectif et ac
   await goalButton.click();
   await page.evaluate(() => window.scrollTo({top:0,behavior:'instant'}));
   await page.screenshot({ path:testInfo.outputPath('guide-domaine-1440.png'),fullPage:true,animations:'disabled' });
-  await panel.getByRole('link',{name:'Voir la fiche →',exact:true}).click();
+  await panel.getByRole('link',{name:/Ouvrir la fiche du catalogue|Fiche de l’objectif/}).click();
   const anchor=new URL(page.url()).hash.slice(1);
   expect(anchor).toMatch(/^item-/);
   await expect(page.locator(`[id="${anchor}"]`)).toBeVisible();
@@ -201,23 +202,23 @@ test('Guide technologique : domaines, prérequis réels, filtres, objectif et ac
   await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'Retirer l’objectif'}).click();
   await expect(query).toBeFocused();
-  await expect(page.locator('.technology-goal')).toBeHidden();
+  await expect(goalButton).toBeHidden();
   await page.reload();
   await expect(page.locator('[data-technology-graph-target="goal"]')).toContainText('Aucun objectif sélectionné');
   runIsolatedSql(process.env.BROWSER_ROUTER, `UPDATE player_universe pu JOIN player p ON p.id=pu.player_id SET pu.catalog_unlocks=JSON_SET(COALESCE(pu.catalog_unlocks,JSON_OBJECT()), '$."universe:technologies:vector_propulsion:basic"', true) WHERE p.email='${email}'`);
-  await page.reload();
+  await page.goto('/technologies');
   await query.fill('vector_propulsion');
   await research.locator('summary').click();
-  await expect(panel).not.toContainText('Objectif atteint : accès acquis définitivement.');
-  await expect(panel.locator('.technology-requirements li[data-state="historical"]')).toHaveCount(0);
+  await expect(panel).not.toContainText('Accès acquis définitivement');
+  await expect(panel.locator('.guide-rows li[data-state="historical"]')).toHaveCount(0);
   // Une ancienne clé ne suffit plus ; seule la clé issue de la nouvelle grille est acquise.
   runIsolatedSql(process.env.BROWSER_ROUTER, `UPDATE player_universe pu JOIN player p ON p.id=pu.player_id SET pu.catalog_unlocks=JSON_SET(pu.catalog_unlocks, '$."v2:universe:technologies:vector_propulsion:basic"', true) WHERE p.email='${email}'`);
-  await page.reload();
+  await page.goto('/technologies');
   await query.fill('vector_propulsion');
   await research.locator('summary').click();
-  await expect(panel).toContainText('Objectif atteint : accès acquis définitivement.');
-  expect(await panel.locator('.technology-requirements li').count()).toBeGreaterThan(0);
-  await expect(panel.locator('.technology-requirements li:not([data-state="historical"])')).toHaveCount(0);
+  await expect(panel).toContainText('Accès acquis définitivement');
+  expect(await panel.locator('.guide-rows li').count()).toBeGreaterThan(0);
+  await expect(panel.locator('.guide-rows li:not([data-state="historical"])')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

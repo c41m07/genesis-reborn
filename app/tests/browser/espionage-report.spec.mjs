@@ -65,12 +65,12 @@ test('Espionnage PNJ : envoyer une sonde et consulter le rapport privé', async 
   const reportTitle = (await reportLink.locator('.report-copy strong').textContent()).trim();
   const reportName = reportTitle.replace('Renseignements · ', '');
   await reportLink.click();
-  await expect(page.getByRole('heading', { name: 'Rapport d’espionnage', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Sondes détectées|Renseignements obtenus/ })).toBeVisible();
   await expect(page.locator('.report-heading')).toContainText(reportName);
   const risk=Number(queryIsolatedSql(process.env.BROWSER_ROUTER,`SELECT detection_chance FROM espionage_report WHERE id=${Number(new URL(page.url()).pathname.split('/').pop())}`));
   expect(risk).toBeGreaterThanOrEqual(5);expect(risk).toBeLessThanOrEqual(95);
-  await expect(page.locator('.report-summary')).toContainText(`Risque de détection estimé : ${risk} %`);
-  await expect(page.getByRole('status')).toContainText(/Sondes détectées|catégorie.*renseignements obtenue/);
+  await expect(page.getByText('Risque estimé',{exact:true}).locator('..').locator('dd')).toHaveText(`${risk} %`);
+  await expect(page.locator('.rr-result')).toContainText(/Sondes détectées|catégories sur 5/);
   await expect(page.getByRole('link', { name: 'Retour aux rapports' })).toBeVisible();
 
   const reportUrl = page.url();
@@ -84,7 +84,7 @@ test('Espionnage PNJ : envoyer une sonde et consulter le rapport privé', async 
   expect(map.selectedSystemId).toBe(Number(new URL(page.url()).searchParams.get('system')));
   await page.goBack();
   await expect(page).toHaveURL(reportUrl);
-  await page.getByRole('link', { name: 'Reprendre ces renseignements dans le simulateur' }).click();
+  await page.getByRole('link', { name: 'Ouvrir dans le simulateur' }).click();
   const source = page.locator('.simulation-wizard-sources summary');
   await expect(source).toContainText(reportTitle);
   if (await source.locator('..').getAttribute('open') === null) {

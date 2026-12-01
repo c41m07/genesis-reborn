@@ -1,5 +1,17 @@
 # Roadmap Genesis Reborn
 
+## Phase 12 — intégration de l’interface Horizon
+
+Accord du propriétaire le 30 novembre 2026 après la revue des pages joueur et du panel admin. Les parcours et critères de vérification figurent dans le [suivi de la refonte](REFONTE_VISUELLE_INTERFACES.md). Les futurs items nécessitent une définition pour lancer la création de leurs illustrations.
+
+## Migration Bootstrap — 30 novembre 2026
+
+Après le pilote Hauts faits, les menus, la barre supérieure et celle des ressources utilisent les utilitaires Bootstrap. Les champs d’accès, les alertes de validation et les mises en page du compte et de l’aide utilisent également Bootstrap. Les quatre catalogues, la vue générale, les colonies, le guide technologique et des fragments de la Bourse et de l’inventaire utilisent ses utilitaires. La migration des guildes, de la messagerie, du classement et des interfaces de progression couvre aussi les dons au Hall et les projets de guilde. Les commandes de Galaxie, la préparation et le rappel de flotte, le simulateur et les rapports utilisent aussi Bootstrap. La console d’administration utilise les cartes Bootstrap pour ses rubriques et les mêmes utilitaires pour sa navigation, ses formulaires, ses listes et ses fiches. Les volets de colonie, de ressources et de flotte partagent ces utilitaires. Le thème clair servi par le jeu et la console se trouve dans `app/public/styles/wireframe-theme.css`. [Plan et recette Bootstrap](ui-ux/PLAN_BOOTSTRAP.md).
+
+## Hauts faits de commandant — 29 novembre 2026
+
+La coupe près du Wiki ouvre une page dédiée aux objectifs et nouveautés, accessible directement sur ordinateur et mobile. La migration `Version20261129235500` prépare les compteurs et reprend les participations AlphaTest, découvertes hors système initial, premières colonisations attestées et identifiables, niveaux de recherche, rapports de fret et d’espionnage et reçus du Hall encore disponibles. Les ventes historiques anonymes et les défenses sans preuve du propriétaire au moment du combat ne sont pas extrapolées. Appliquer sur une base existante exige une sauvegarde vérifiée et une autorisation explicite. [Règles](REGLES.md#hauts-faits-de-commandant).
+
 ## Ordre personnel des colonies — 29 novembre 2026
 
 Le joueur règle l’ordre de ses colonies dans les préférences de l’univers actif. Le menu latéral, Planètes et les sélecteurs de destination partagent cet ordre. Le réglage reste à côté des préférences existantes pour garder le changement de colonie en un seul geste.

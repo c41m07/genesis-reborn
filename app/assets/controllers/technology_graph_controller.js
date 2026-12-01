@@ -1,15 +1,15 @@
+import { ObjectiveView } from '../objective_view.js';
 import { Controller } from '@hotwired/stimulus';
 import { technologyGuideGoal, technologyGuideRecommendationText } from '../technology_guide.js';
 
 export default class extends Controller {
     static values = { storageKey: String };
-    static targets = ['node', 'tools', 'query', 'filter', 'count', 'empty', 'overview', 'panel', 'detail', 'goal', 'goalButton', 'domain', 'domainButton', 'results', 'resultCards', 'more', 'clearButton', 'goalBar'];
+    static targets = ['node', 'tools', 'query', 'filter', 'count', 'empty', 'overview', 'panel', 'detail', 'goal', 'goalButton', 'domain', 'domainButton', 'clearButton', 'goalBar'];
 
     connect() {
         if (!this.hasOverviewTarget) return;
         this.nodes = [...this.nodeTargets];
         this.byKey = new Map(this.nodes.map(node => [node.dataset.nodeKey, node]));
-        this.homes = new Map(this.nodes.map(node => [node, node.parentElement]));
         this.parents = new Map(this.nodes.map(node => [node.dataset.nodeKey, JSON.parse(node.dataset.parents)]));
         this.requirements = new Map(this.nodes.map(node => [node.dataset.nodeKey, JSON.parse(node.dataset.requirements)]));
         this.activeDomain = 'research';
@@ -27,16 +27,21 @@ export default class extends Controller {
         document.addEventListener('keydown', this.handleKeys);
         this.filter();
         this.updateGoal();
+        const board = this.element.closest('.guide-objectifs');
+        if (board) {
+            this.objective = new ObjectiveView(this, board);
+            this.objective.restore();
+        }
     }
 
     disconnect() {
+        this.objective?.disconnect();
         this.mobile?.removeEventListener('change', this.handleMedia);
         document.removeEventListener('keydown', this.handleKeys);
     }
 
     filter() {
         this.close(false);
-        this.expanded = false;
         this.updateList();
     }
 
@@ -44,26 +49,21 @@ export default class extends Controller {
         const normalize = value => value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         const query = normalize(this.queryTarget.value.trim());
         const filtered = this.nodes.filter(node => this.filterTargets.every(select => !select.value || node.dataset[select.dataset.filterKey === 'tier' ? 'tier' : 'filterState'] === select.value));
-        const matches = filtered.filter(node => query ? normalize(node.dataset.searchText).includes(query) : node.dataset.domain === this.activeDomain);
-        const shown = this.expanded ? matches : matches.slice(0, 6);
+        const searched = query ? filtered.filter(node => normalize(node.dataset.searchText).includes(query)) : filtered;
+        const matches = new Set(searched.filter(node => node.dataset.domain === this.activeDomain));
         this.nodes.forEach(node => {
-            const destination = query ? this.resultCardsTarget : this.homes.get(node);
-            if (node.parentElement !== destination) destination.append(node);
-            node.hidden = !shown.includes(node);
+            node.hidden = !matches.has(node);
             node.classList.toggle('is-selected', node.dataset.nodeKey === this.selected);
             node.querySelector('summary').setAttribute('aria-expanded', String(node.dataset.nodeKey === this.selected && !this.panelTarget.hidden));
         });
-        this.domainTargets.forEach(domain => { domain.hidden = Boolean(query) || domain.dataset.domain !== this.activeDomain; });
+        this.domainTargets.forEach(domain => { domain.hidden = domain.dataset.domain !== this.activeDomain; });
         this.domainButtonTargets.forEach(button => {
-            button.setAttribute('aria-pressed', String(!query && button.dataset.domain === this.activeDomain));
-            button.querySelector('[data-domain-count]').textContent = filtered.filter(node => node.dataset.domain === button.dataset.domain).length;
+            button.setAttribute('aria-pressed', String(button.dataset.domain === this.activeDomain));
+            button.querySelector('[data-domain-count]').textContent = searched.filter(node => node.dataset.domain === button.dataset.domain).length;
         });
         this.clearButtonTarget.hidden = !query && this.filterTargets.every(select => select.value === (select.dataset.filterKey === 'tier' ? 'basic' : ''));
-        this.resultsTarget.hidden = !query;
-        this.countTarget.textContent = `${shown.length} / ${matches.length} ${matches.length === 1 ? 'élément' : 'éléments'}${query ? ' · recherche dans tous les domaines' : ''}`;
-        this.emptyTarget.hidden = matches.length !== 0;
-        this.moreTarget.hidden = shown.length === matches.length;
-        this.moreTarget.textContent = `Voir les ${matches.length - shown.length} autres éléments →`;
+        this.countTarget.textContent = matches.size + (matches.size === 1 ? ' élément' : ' éléments');
+        this.emptyTarget.hidden = matches.size !== 0;
     }
 
     clear() {
@@ -75,15 +75,7 @@ export default class extends Controller {
 
     chooseDomain(event) {
         this.activeDomain = event.currentTarget.dataset.domain;
-        this.queryTarget.value = '';
         this.filter();
-    }
-
-    showMore() {
-        const previous = new Set(this.nodes.filter(node => !node.hidden));
-        this.expanded = true;
-        this.updateList();
-        this.nodes.find(node => !node.hidden && !previous.has(node))?.querySelector('summary').focus();
     }
 
     select(event) {
@@ -94,6 +86,7 @@ export default class extends Controller {
 
     selectNode(key) {
         if (!this.byKey.has(key)) return;
+        if (this.objective) this.objective.begin(key);
         this.selected = key;
         this.renderDetail();
         this.panelTarget.hidden = false;
@@ -101,10 +94,12 @@ export default class extends Controller {
         this.element.classList.add('has-selection');
         this.updateList();
         this.updatePanelMode();
-        this.detailTarget.querySelector('h2').focus({ preventScroll: !this.mobile.matches });
+        this.detailTarget.querySelector('h2').focus({ preventScroll: true });
+        if (this.objective) this.panelTarget.scrollIntoView({block:'start',behavior:'instant'});
     }
 
     close(restoreFocus = true) {
+        if (this.selected) this.objective?.clear();
         this.selected = null;
         this.panelTarget.hidden = true;
         this.panelTarget.removeAttribute('aria-modal');
@@ -122,7 +117,7 @@ export default class extends Controller {
     }
 
     updatePanelMode() {
-        const modal = Boolean(this.selected && !this.panelTarget.hidden && this.mobile.matches);
+        const modal = !this.objective && Boolean(this.selected && !this.panelTarget.hidden && this.mobile.matches);
         this.panelTarget.setAttribute('role', modal ? 'dialog' : 'complementary');
         if (modal) this.panelTarget.setAttribute('aria-modal', 'true');
         else this.panelTarget.removeAttribute('aria-modal');
@@ -130,9 +125,9 @@ export default class extends Controller {
     }
 
     panelKeys(event) {
-        if (!this.selected || this.panelTarget.hidden) return;
+        if (!this.selected || this.panelTarget.hidden || document.querySelector('dialog:modal')) return;
         if (event.key === 'Escape') { event.preventDefault(); this.close(); return; }
-        if (!this.mobile.matches || event.key !== 'Tab') return;
+        if (this.objective || !this.mobile.matches || event.key !== 'Tab') return;
         const controls = [...this.panelTarget.querySelectorAll('button, a[href], summary')].filter(element => element.checkVisibility());
         const first = controls[0], last = controls.at(-1);
         if (event.shiftKey && (document.activeElement === first || document.activeElement === this.detailTarget.querySelector('h2'))) {
@@ -174,6 +169,7 @@ export default class extends Controller {
     }
 
     renderDetail() {
+        if (this.objective) { this.objective.render(); return; }
         const node = this.byKey.get(this.selected), detail = this.detailTarget;
         detail.replaceChildren();
         const title = this.appendText(detail, 'h2', node.dataset.label);
@@ -211,7 +207,14 @@ export default class extends Controller {
             detail.append(previous);
         }
         this.appendText(detail, 'p', 'Conditions du déblocage initial. Les conditions historiques des accès acquis ne sont pas à refaire.', 'technology-detail-meta');
-        this.appendText(detail, 'h3', 'Déblocages directs');
+        const dependencies = document.createElement('details');
+        dependencies.className = 'visite-dependances';
+        this.appendText(dependencies, 'summary', 'Voir les dépendances');
+        detail.append(dependencies);
+        this.appendText(dependencies, 'h3', 'Prérequis directs');
+        if (direct.length) this.appendRequirements(dependencies, direct);
+        else this.appendText(dependencies, 'p', 'Aucun prérequis direct.');
+        this.appendText(dependencies, 'h3', 'Déblocages directs');
         const children = this.nodes.filter(child => this.parents.get(child.dataset.nodeKey).includes(this.selected));
         for (const domain of this.domainTargets) {
             const members = children.filter(child => child.dataset.domain === domain.dataset.domain);
@@ -228,9 +231,9 @@ export default class extends Controller {
                 unlocks.append(item);
             }
             group.append(unlocks);
-            detail.append(group);
+            dependencies.append(group);
         }
-        this.appendText(detail, 'p', children.length ? 'Les autres prérequis de chaque élément restent nécessaires.' : 'Aucun déblocage direct.', 'technology-detail-meta');
+        this.appendText(dependencies, 'p', children.length ? 'Les autres prérequis de chaque élément restent nécessaires.' : 'Aucun déblocage direct.', 'technology-detail-meta');
     }
 
     requirementKey(requirement) {
@@ -268,7 +271,7 @@ export default class extends Controller {
     updateGoal() {
         const goal = technologyGuideGoal(this.byKey.get(this.goalKey));
         this.goalTarget.textContent = goal ? `${goal.label} · ${technologyGuideRecommendationText(goal.recommendation)}` : 'Aucun objectif sélectionné';
-        this.goalBarTarget.hidden = !goal;
+        this.goalBarTarget.hidden = !goal && !this.element.closest('.guide-objectifs');
         this.goalButtonTargets.forEach(button => { button.hidden = !goal; });
     }
 

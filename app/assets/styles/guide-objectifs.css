@@ -1,0 +1,53 @@
+#main .guide-objectifs {
+    .guide-entree { position:relative; isolation:isolate; overflow:hidden; padding:clamp(20px,3vw,46px); min-height:clamp(175px,18vw,270px); align-items:end; margin:0 0 16px; border:1px solid var(--line); border-radius:10px; background:#111c2c; }
+    .guide-panorama { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:70% 42%; z-index:-2; }
+    .guide-entree::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,#091220f7 6%,#0b172bdd 40%,#0b172b24 90%),linear-gradient(0deg,#0915259c,transparent 70%); }
+    .guide-entree h1 { color:white; font-size:clamp(34px,4.2vw,65px); line-height:1.06; letter-spacing:-.045em; }
+    .guide-entree p {color:#dcebf7; margin:7px 0 0; max-width:52ch;}
+    .guide-entree .technology-board-eyebrow,.guide-kicker { color:var(--accent); text-transform:uppercase; letter-spacing:.075em; font-size:11px; font-weight:700; }
+    .guide-entree .technology-board-eyebrow {color:#a4deed; margin:0 0 9px;}
+    .technology-tree {padding:0; border:0; background:transparent; box-shadow:none;}
+    .technology-layout, .technology-tree.has-selection .technology-layout { display:block!important; }
+    .technology-tree .technology-cards { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .tech-node>summary { display:grid; grid-template-columns:76px 1fr; grid-template-areas:"art kind" "art nom" "art etat" "art ouvrir"; align-content:center; gap:2px 12px; padding:10px; border-radius:7px; background:var(--pont-surface); }
+    .guide-node-art {grid-area:art;width:100%;height:78px;object-fit:cover;border-radius:4px;}
+    .tech-node-kind {grid-area:kind;color:var(--accent);}
+    .tech-node>summary>strong {grid-area:nom;font-size:17px;}
+    .tech-node-bottom {grid-area:etat;justify-content:start;}
+    :is(.guide-actions,.technology-navigation,.technology-goal) button.secondary,.guide-actions a.secondary,.technology-detail-close {background:var(--panel);border:1px solid var(--line);color:var(--text);}
+    .technology-navigation button[aria-pressed=true] {border-color:var(--accent);color:var(--accent);box-shadow:inset 0 -2px var(--accent);}
+    .guide-steps-link {grid-area:ouvrir;color:var(--accent);font-weight:600;}
+    .technology-domain h2,.technology-results h2,.guide-heading {font-size:clamp(19px,2.1vw,26px);margin:18px 0 12px;}
+    &:has(.has-selection) .guide-entree, .has-selection>:is(.catalogue-search,.technology-navigation,.technology-goal), .has-selection .technology-overview {display:none!important;}
+    #technology-detail:not([hidden]) {position:static;inset:auto;z-index:auto;height:auto;max-height:none;overflow:visible;border:0;background:transparent;padding:0;scroll-margin-top:calc(var(--topbar-height,68px) + var(--resource-stack-height,88px) + 10px);}
+    .technology-detail-close {position:static;margin:0 0 10px;}
+    .guide-hero {display:grid;grid-template-columns:1fr minmax(180px,27%);align-items:center;gap:14px;background:var(--pont-surface);border:1px solid var(--line);border-radius:8px;padding:clamp(12px,2vw,28px);}
+    .guide-hero .guide-node-art {grid-area:auto;height:clamp(96px,13vw,190px);}
+    .guide-hero h2 {font-size:clamp(26px,3vw,46px);line-height:1.1;padding:0;border:0;margin:8px 0 18px;}
+    .guide-meta,.guide-description {color:var(--muted);margin:4px 0;}
+    .guide-flow {display:grid;grid-template-columns:minmax(0,2fr) minmax(190px,1fr);align-items:start;gap:14px;}
+    .guide-rows {list-style:none;display:grid;gap:8px;padding:0;margin:0;}
+    .guide-row,.guide-scope,.guide-secondary {padding:13px;background:var(--pont-surface);border:1px solid var(--line);border-radius:7px;margin:0;}
+    .guide-row {display:flex;align-items:center;gap:12px;}
+    .guide-row .guide-node-art {width:62px;height:62px;}
+    .guide-row>div {display:grid;}
+    .guide-row .guide-name {padding:2px 0;border:0;background:none;text-align:left;color:var(--text);font-size:16px;font-weight:700;min-height:34px;white-space:normal;}
+    .guide-row .guide-name:hover {text-decoration:underline;}
+    .guide-row[data-state=missing] .guide-meta {color:var(--gold);}
+    .guide-scope>strong {display:block;font-size:20px;}
+    .guide-dependencies {grid-template-columns:1fr;}
+    .guide-dependencies .guide-rows {grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));}
+    .guide-secondary {margin:8px 0;}
+    .guide-secondary>summary {cursor:pointer;padding:6px 0;}
+    .guide-secondary .technology-jump {display:block;}
+    .guide-actions {display:flex;align-items:stretch;flex-wrap:wrap;gap:8px;margin:12px 0;}
+    .guide-actions>* {display:inline-flex;align-items:center;justify-content:center;margin:0;min-height:44px;padding:8px 14px;white-space:normal;}
+    .guide-next {margin:16px 0 0;color:var(--text);}
+    @media(max-width:700px){
+        .technology-tree .technology-cards,.guide-flow {grid-template-columns:1fr;}
+        .guide-hero {grid-template-columns:minmax(0,1fr) 76px;}
+        .guide-hero .guide-node-art {height:84px;}
+        .guide-hero h2 {font-size:23px;}
+        .guide-actions>* {flex:1 1 160px;}
+    }
+}

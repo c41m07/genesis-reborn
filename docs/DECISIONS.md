@@ -1,5 +1,17 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## 30 novembre 2026 — Lecture publique sur partage explicite
+
+Kévin autorise le partage par lien de chaque type de rapport. La publication volontaire fige le contenu accessible au participant au moment du premier partage. Les archives, listes et formulaires du jeu conservent leurs contrôles de participation et d’univers. Les détails de chaque round commencent repliés.
+
+## Hauts faits et AlphaTesteur — 29 novembre 2026
+
+Le propriétaire valide huit catégories de quatre paliers, un titre spécial réservé au nom exact AlphaTest et une coupe avec compteur près du Wiki. La page dédiée présente tous les objectifs et la progression de l’univers actif. Les titres s’équipent au choix du joueur. [Seuils et conditions](REGLES.md#hauts-faits-de-commandant).
+
+## Calibrage du Hall Alpha
+
+Pour une guilde de référence de 14 joueurs, le propriétaire valide les valeurs de la révision `74af6f6c`. Le [barème Alpha](BAREME_ALPHA_HALL.json) applique le facteur dix aux matériaux et aux capacités, et le facteur trois aux chantiers et à l’instabilité des Jump Points. Son activation sur le serveur est distincte.
+
 ## Renforts à l’échéance d’un round — 29 novembre 2026
 
 Le propriétaire confirme que l’heure d’arrivée prévue d’une flotte fait foi. Si le serveur contrôle les arrivées à +119 secondes puis termine son traitement à +121, il peut résoudre le premier round. Avant de résoudre le deuxième, il contrôle à nouveau les arrivées et laisse un renfort éligible prévu à +120 secondes rejoindre ce round. Cette priorité vaut également à +600 secondes pour le dernier round d’un combat encore ouvert. Un round déjà validé conserve son résultat. [Règles du combat](REGLES.md)

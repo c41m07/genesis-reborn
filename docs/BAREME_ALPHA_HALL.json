@@ -1,0 +1,94 @@
+{
+  "levels": {
+    "warehouse": {
+      "1": {
+        "cost": {
+          "metal": 1000000,
+          "nano": 400000,
+          "antimatter": 100000,
+          "hydrogen": 400000
+        },
+        "duration": 43200
+      },
+      "2": {
+        "cost": {
+          "metal": 4800000,
+          "nano": 2400000,
+          "antimatter": 720000,
+          "hydrogen": 3840000
+        },
+        "duration": 129600
+      }
+    },
+    "atelier": {
+      "1": {
+        "cost": {
+          "metal": 2000000,
+          "nano": 880000,
+          "antimatter": 160000,
+          "hydrogen": 800000
+        },
+        "duration": 86400
+      }
+    },
+    "dock": {
+      "1": {
+        "cost": {
+          "metal": 2560000,
+          "nano": 1040000,
+          "antimatter": 240000,
+          "hydrogen": 800000
+        },
+        "duration": 108000
+      }
+    },
+    "relay": {
+      "1": {
+        "cost": {
+          "metal": 1000000,
+          "nano": 800000,
+          "antimatter": 200000,
+          "hydrogen": 400000
+        },
+        "duration": 64800
+      }
+    },
+    "command": {
+      "1": {
+        "cost": {
+          "metal": 3520000,
+          "nano": 1520000,
+          "antimatter": 560000,
+          "hydrogen": 1600000
+        },
+        "duration": 172800
+      }
+    },
+    "jump_point": {
+      "1": {
+        "cost": {
+          "metal": 720000,
+          "nano": 720000,
+          "antimatter": 240000,
+          "hydrogen": 960000
+        },
+        "duration": 64800
+      }
+    }
+  },
+  "capacities": {
+    "1": {
+      "metal": 6000000,
+      "nano": 3000000,
+      "antimatter": 1200000,
+      "hydrogen": 4400000
+    },
+    "2": {
+      "metal": 24000000,
+      "nano": 12000000,
+      "antimatter": 4800000,
+      "hydrogen": 17600000
+    }
+  },
+  "jump_instability_seconds": 64800
+}

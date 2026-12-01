@@ -55,7 +55,7 @@ body[data-theme=light] .technology-tree{--tech-met:#376647;--tech-missing:#79562
 .technology-tree .catalogue-search>div:first-child{flex:2;min-width:180px}
 .technology-tree .catalogue-search>div:not(:first-child){flex:1;min-width:130px}
 .technology-tree button.secondary{font-size:12px;white-space:normal}
-.technology-navigation{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.technology-navigation{display:flex;gap:8px;margin-bottom:18px}
 .technology-navigation button[aria-pressed=true]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--panel));color:var(--text)}
 .technology-navigation [data-domain-count]{font-weight:400;color:inherit;margin-left:6px}
 .technology-goal{display:flex;flex-wrap:wrap;align-items:center;gap:12px;border-block:1px solid var(--line);padding:14px 0;margin:18px 0 22px}
@@ -63,13 +63,13 @@ body[data-theme=light] .technology-tree{--tech-met:#376647;--tech-missing:#79562
 .technology-goal span,.technology-goal strong{display:block;overflow-wrap:anywhere}
 .technology-goal span{font-size:12px;color:var(--muted)}
 .technology-goal strong{font-size:14px;margin-top:5px}
-.technology-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
+.technology-layout{grid-template-columns:minmax(0,1fr);gap:24px}
 .technology-tree.has-selection .technology-layout{grid-template-columns:minmax(0,1fr) 290px}
 .technology-overview{min-width:0}
 .technology-count{display:block;font-size:12px;color:var(--muted);margin-bottom:14px}
 .technology-domain>h2,.technology-results>h2{font-size:17px;margin:0 0 14px}
 .technology-domain{margin-bottom:0}
-.technology-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:stretch}
+.technology-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .technology-tree .tech-node{padding:0;margin:0;border:1px solid var(--line);border-radius:7px;background:var(--panel);min-width:0;scroll-margin-top:180px}
 .technology-tree .tech-node>summary{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-height:132px;height:100%;list-style:none;padding:14px;cursor:pointer;color:var(--text)}
 .technology-tree .tech-node>summary::-webkit-details-marker{display:none}

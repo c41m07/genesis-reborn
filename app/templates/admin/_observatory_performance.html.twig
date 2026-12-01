@@ -9,13 +9,13 @@
 {% if not report.enabled %}
   <p class="panel"><strong>Collecte désactivée.</strong> Les éventuels chiffres ci-dessous proviennent de mesures déjà enregistrées.</p>
 {% endif %}
-<div class="observatory-kpis">
+<div class="observatory-kpis d-grid">
   <section class="panel" id="performance-sample-count"><h2>Mesures exploitables</h2><strong>{{ report.overview.count }}</strong><p>Chargements avec LCP connu</p></section>
   <section class="panel"><h2>Affichage médian · LCP</h2><strong>{{ performance.timing(report.overview.median) }}</strong><p>La moitié des affichages est plus rapide</p></section>
   <section class="panel"><h2>Affichage lent · p95</h2><strong>{{ performance.timing(report.overview.p95) }}</strong><p>Environ 95 % des affichages sont plus rapides</p></section>
   <section class="panel"><h2>Pages à examiner</h2><strong>{{ report.flagged }}</strong><p>Sur {{ report.rows|length }} pages suivies</p></section>
 </div>
-<div class="observatory-performance-layout">
+<div class="observatory-performance-layout d-grid gap-3">
   <section class="panel">
     <h2>Pages à examiner</h2>
     <p>Sélectionne une page pour afficher son diagnostic. Les valeurs sont estimées à partir de tranches de durée.</p>
@@ -41,7 +41,7 @@
       html_transfer:'Transfert du document HTML',
       lcp:'Affichage du contenu principal (LCP)'
     } %}
-    <dl class="observatory-performance-detail">
+    <dl class="observatory-performance-detail d-grid">
       {% for key, label in labels %}
         <dt>{{ label }}</dt><dd>{{ performance.timing(report.detail[key].median) }} <small>({{ report.detail[key].count }} mesures)</small></dd>
       {% endfor %}
@@ -53,7 +53,7 @@
   <h2>Évolution des temps · {{ report.page.label }}</h2>
   <p>LCP par {{ report.hours == 24 ? 'heure' : 'jour' }} UTC. Les périodes trop peu mesurées ne sont pas reliées.</p>
   {% if report.trend.available or report.trend.markers is not empty %}
-    <svg class="observatory-chart" viewBox="0 0 770 197" aria-hidden="true">
+    <svg class="observatory-chart w-100" viewBox="0 0 770 197" aria-hidden="true">
       <path class="observatory-grid-line" d="M55 25H750 M55 97H750 M55 170H750"/>
       <text class="observatory-axis" x="49" y="29" text-anchor="end">{{ (report.trend.max / 1000)|number_format(1, ',', ' ') }} s</text>
       <text class="observatory-axis" x="49" y="173" text-anchor="end">0</text>
@@ -80,7 +80,7 @@
   {% if comparison.hours > 0 %}
     <p>{{ comparison.hours }} h complètes de chaque côté, jusqu’à 7 jours. {% if comparison.gap %}L’heure de publication est exclue des deux fenêtres.{% endif %}</p>
     {% if comparison.chart.points is not empty %}
-      <svg class="observatory-chart" viewBox="0 0 770 197" aria-hidden="true">
+      <svg class="observatory-chart w-100" viewBox="0 0 770 197" aria-hidden="true">
         <path class="observatory-grid-line" d="M55 25H750 M55 97H750 M55 170H750"/>
         <text class="observatory-axis" x="49" y="29" text-anchor="end">{{ (comparison.chart.max / 1000)|number_format(1, ',', ' ') }} s</text>
         <text class="observatory-axis" x="49" y="173" text-anchor="end">0</text>
@@ -94,7 +94,7 @@
     {% else %}
       <p>Pas assez de mesures par tranche pour tracer la comparaison.</p>
     {% endif %}
-    <div class="observatory-kpis">
+    <div class="observatory-kpis d-grid">
       {% for side, label in {before:'Avant', after:'Après'} %}
         <div><h3>{{ label }} · LCP p95</h3><strong>{{ performance.timing(comparison[side].p95) }}</strong><p>{{ comparison[side].count }} mesures · {{ comparison[side].from|date('d/m H:i', 'Europe/Paris') }} → {{ comparison[side].to|date('d/m H:i', 'Europe/Paris') }} (Paris)</p></div>
       {% endfor %}

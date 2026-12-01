@@ -150,7 +150,24 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         $known['spy']->cargo = ['hydrogen' => 987654321];
         $this->ship($known['spy'], 'probe', 'intermediate', 29);
 
+        $convoy = $this->fleet($owner, $home, $destination, 'guild_hall_convoy', 'returning');
+        $convoy->destination = null;
+        $unknownConvoy = $this->fleet($owner, $home, $hiddenTarget, 'guild_hall_convoy');
+        $unknownConvoy->destination = null;
+        $this->em->flush();
+        $this->client->loginUser($owner);
+        $this->client->request('GET', '/flottes');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('#fleet-'.$convoy->id, 'Convoi du Hall de guilde');
+
         $map = $this->map($viewer, $home);
+        self::assertNotContains($unknownConvoy->id, array_column($map['flights'], 'id'));
+        $contact = $this->row($map, $convoy);
+        self::assertTrue($contact['guildFlight']);
+        self::assertSame('Convoi du Hall de guilde', $contact['missionLabel']);
+        self::assertArrayNotHasKey('shipCount', $contact);
+        self::assertArrayNotHasKey('cargo', $contact);
+        self::assertSelectorTextContains('[data-flight-id="'.$convoy->id.'"]', 'Hall de guilde ('.$destination->solarSystem->name.') → '.$home->name);
         self::assertTrue($map['guildFilterAvailable']);
         foreach ([...array_values($known), $return] as $fleet) {
             $row = $this->row($map, $fleet);
@@ -192,6 +209,7 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         $this->em->flush();
         $live = $this->surveillance($viewer, $galaxyId);
         self::assertFalse($live['guildFilterAvailable']);
+        self::assertNotContains($convoy->id, array_column($live['flights'], 'id'));
         self::assertNotContains($known['spy']->id, array_column($live['flights'], 'id'));
         self::assertStringNotContainsString('data-guild-flight', $live['fleetLog']);
     }
@@ -439,8 +457,8 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         $this->client->request('GET','/planetes/'.$target->id);self::assertSelectorTextContains('#incoming-attacks-heading','Flottes entrantes 3');
         self::assertSelectorCount(1,'.incoming-attack-panel');
         // La vue générale validée place les arrivées avant les vols propres.
-        self::assertSelectorExists('.dashboard-secondary > .incoming-attacks .panel.flight-operations');
-        self::assertSelectorExists('.dashboard-secondary > .incoming-attacks + [data-live-region="active-flights"]');
+        self::assertSelectorExists('.pont-local > .incoming-attacks .panel.flight-operations');
+        self::assertSelectorExists('.pont-local > .incoming-attacks + [data-live-region="active-flights"]');
     }
 
     public function testOnlyProvenCurrentRecipientsCanSeeTheExplicitDepartureCompositionAndFreight(): void

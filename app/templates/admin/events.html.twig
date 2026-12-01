@@ -4,7 +4,7 @@
 {% set statusLabels = {'draft': 'Brouillon', 'planned': 'Planifié', 'active': 'En cours', 'finished': 'Terminé', 'cancelled': 'Annulé'} %}
 <section class="page-heading"><div><h1>Événements</h1><p>Planifiez des événements globaux ou associés à un univers.</p></div><div class="admin-event-actions admin-event-heading-actions"><a class="primary" href="{{ path('app_admin_event_wizard') }}">Créer un événement guidé</a><a class="secondary" href="{{ path('app_admin_game_event_new') }}">Création avancée</a><a class="secondary" href="{{ path('app_admin_challenges') }}">Suivre les défis et contributions</a></div></section>
 <p><a class="secondary" href="{{ path('app_admin_game_event_advent') }}">Préparer le calendrier de l’Avent</a></p>
-<nav class="admin-page-navigation admin-event-list-navigation" aria-label="Listes des événements"><a href="{{ path('app_admin_game_events') }}"{% if not archived %} aria-current="page"{% endif %}>Événements courants</a><a href="{{ path('app_admin_game_events',{archived:1}) }}"{% if archived %} aria-current="page"{% endif %}>Historique des retraits</a></nav>
+<nav class="admin-page-navigation flex-wrap admin-event-list-navigation d-grid" aria-label="Listes des événements"><a href="{{ path('app_admin_game_events') }}"{% if not archived %} aria-current="page"{% endif %}>Événements courants</a><a href="{{ path('app_admin_game_events',{archived:1}) }}"{% if archived %} aria-current="page"{% endif %}>Historique des retraits</a></nav>
 <h2>{{ archived ? 'Historique des retraits' : 'Événements enregistrés' }}</h2>
 <div class="admin-events-list">
 {% for event in events %}
@@ -33,5 +33,5 @@
     </article>
 {% else %}<p class="panel">Aucun événement pour le moment.</p>{% endfor %}
 </div>
-{% if pages > 1 %}<nav class="admin-mission-pages" aria-label="Pagination des événements">{% if page > 1 %}<a class="secondary" href="{{ path('app_admin_game_events',{archived:archived ? 1 : 0,page:page-1}) }}">Page précédente</a>{% endif %}<span>Page {{ page }} / {{ pages }}</span>{% if page < pages %}<a class="secondary" href="{{ path('app_admin_game_events',{archived:archived ? 1 : 0,page:page+1}) }}">Page suivante</a>{% endif %}</nav>{% endif %}
+{% if pages > 1 %}<nav class="admin-mission-pages d-flex align-items-center justify-content-between" aria-label="Pagination des événements">{% if page > 1 %}<a class="secondary" href="{{ path('app_admin_game_events',{archived:archived ? 1 : 0,page:page-1}) }}">Page précédente</a>{% endif %}<span>Page {{ page }} / {{ pages }}</span>{% if page < pages %}<a class="secondary" href="{{ path('app_admin_game_events',{archived:archived ? 1 : 0,page:page+1}) }}">Page suivante</a>{% endif %}</nav>{% endif %}
 {% endblock %}

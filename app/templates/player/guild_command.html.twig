@@ -5,13 +5,11 @@
 {% set post = path('app_guild_hall_command_apply') %}
 {% set token = csrf_token('guild_command_' ~ hall.id) %}
 <div class="page-refinement guild-project-space project-redesign social-board social-board--guild-hall" data-page-sections="disabled">
-    <div class="page-heading">
-        <div><h1>Centre de commandement</h1><p>Coordonnez les flottes privées de {{ guild.name }} pendant une guerre de guildes.</p></div>
-        <a class="secondary" href="{{ path('app_guild_hall') }}">Retour au Hall</a>
-    </div>
+    <a class="guild-design-inline" href="{{ path('app_guild_hall_service',{service:'command'}) }}">← Centre de commandement</a>
+    {% include 'player/_guild_service_hero.html.twig' with {service:'command',title:'Plans de guerre',guild:guild} only %}
     {% include 'ui/guild_navigation.html.twig' with {compactNavigation:true} %}
     {% if not may_act %}<p class="panel">Vous pouvez consulter les plans pendant les vacances, mais pas y participer ni les lancer.</p>{% endif %}
-    <section class="panel" aria-labelledby="command-open-plans">
+    <div class="hall-plan-workspace"><section class="panel" aria-labelledby="command-open-plans">
         <h2 id="command-open-plans">{{ ui.icon('fleet') }} Plans ouverts</h2>
         {% if plans is empty %}
             <p>Aucun plan en préparation.</p>
@@ -47,7 +45,7 @@
                         {% endif %}
                     </form>
                 {% else %}
-                    <p>Stationnez d’abord une flotte privée au Centre depuis <a href="{{ path('app_guild_hall', {convoy_purpose: 'station'}) }}">le Hall</a>.</p>
+                    <p>Stationnez d’abord une flotte privée au Centre depuis <a href="{{ path('app_guild_hall_service', {service:'command',_fragment:'hall-convoy-title'}) }}">le Hall</a>.</p>
                 {% endfor %}
             {% endif %}
             {% if may_lead and may_act and selected.target %}
@@ -112,5 +110,6 @@
             {% endif %}
         </section>
     {% endif %}
+    </div>
 </div>
 {% endblock %}

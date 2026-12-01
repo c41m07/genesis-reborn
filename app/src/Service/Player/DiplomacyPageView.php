@@ -3,8 +3,9 @@
 namespace App\Service\Player;
 
 use App\Entity\{Guild, GuildMember, GuildRank, PlayerUniverse};
-use App\Repository\GameRepository;
+use App\Repository\{GameRepository, GuildHallRepository};
 use App\Service\Catalog\GameCatalog;
+use App\Service\Guild\GuildHallFunding;
 
 /** Prépare uniquement les listes et formulaires de la destination demandée. */
 final class DiplomacyPageView
@@ -16,6 +17,8 @@ final class DiplomacyPageView
         private GuildPresence $presence,
         private SocialProfileView $profiles,
         private GameCatalog $catalog,
+        private GuildHallFunding $hallFunding,
+        private GuildHallRepository $halls,
     ) {
     }
 
@@ -103,6 +106,13 @@ final class DiplomacyPageView
             $data['guildRelationCounts'] = $this->repository->guildRelationCounts($own);
             $data['profile'] = $this->profiles->guild($membership, $own->id);
             $data['guildPreview'] = $this->repository->guildConversation($own, 3);
+            if ($this->hallFunding->availableIn($membership->universe)) {
+                $hall = $this->halls->forGuild($own);
+                $data['guildHallShortcut'] = [
+                    'system' => $hall?->solarSystem,
+                    'funded' => $hall !== null && $hall->strength >= $hall->requiredStrength,
+                ];
+            }
             // Le tableau de bord n’affiche que le dernier projet et son palier courant.
             $project = $this->repository->guildProjectsPage($own, false, 0, 1)[0] ?? null;
             $stageCosts = $project ? ($project->snapshot['stages'][$project->stageIndex]['costs'] ?? []) : [];

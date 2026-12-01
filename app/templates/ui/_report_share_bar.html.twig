@@ -1,0 +1,15 @@
+{% if not shared_report|default(false) %}
+<div class="rr-share-bar">
+    {% include 'ui/report_back_link.html.twig' %}
+    {% set route=app.request.attributes.get('_route') %}
+    {% set id=app.request.attributes.getInt('id') %}
+    <form action="{{ path(route,{id:id}) }}" method="post" data-share-report>
+        <input type="hidden" name="_token" value="{{ csrf_token('partage:' ~ chrome.membership.id ~ ':' ~ route ~ ':' ~ id) }}">
+        <button class="rr-action" type="submit">Partager le rapport</button>
+        <small>Toute personne ayant le lien pourra le lire sans compte.</small>
+        <div data-share-result hidden><label>Lien de lecture <input type="url" readonly></label>
+            <button type="button" data-share-copy>Copier le lien</button><a target="_blank" rel="noopener noreferrer" data-share-open>Ouvrir</a></div>
+        <span role="status" aria-live="polite"></span>
+    </form>
+</div>
+{% endif %}

@@ -32,10 +32,6 @@ body.admin-workspace .admin-home-actions small {
     font-weight: 400;
 }
 
-body.admin-workspace .admin-section-heading {
-    flex-wrap: wrap;
-}
-
 body.admin-workspace :is(.admin-section-heading a, .admin-home-audit summary, .admin-breadcrumbs a, .admin-secondary-nav a, .admin-sidebar-footer a, .admin-sidebar-footer button) {
     min-height: 44px;
     align-content: center;
@@ -69,7 +65,6 @@ body.admin-workspace #admin-players .admin-search :is(input, select, button) {
 
 body.admin-workspace .admin-players-table {
     table-layout: fixed;
-    width: 100%;
     min-width: 0;
     font-size: 12px;
 }
@@ -93,7 +88,6 @@ body.admin-workspace .admin-cell-value {
 }
 
 body.admin-workspace .admin-player-action-list {
-    display: grid;
     gap: 8px;
 }
 

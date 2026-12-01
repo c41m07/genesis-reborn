@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
-use App\Entity\{Guild, GuildHall, GuildHallConvoy, PlayerUniverse};
+use App\Entity\{Fleet, Guild, GuildHall, GuildHallConvoy, PlayerUniverse};
 use App\Service\Guild\GuildCommandBerth;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -12,6 +12,29 @@ final readonly class GuildHallConvoyRepository
 {
     public function __construct(private EntityManagerInterface $entityManager)
     {
+    }
+
+    /** Seule la prochaine livraison de matériaux du joueur est résumée dans son Hall. */
+    public function nextMaterialDelivery(PlayerUniverse $member, GuildHall $hall): ?Fleet
+    {
+        return $this->entityManager->createQueryBuilder()
+            ->select('fleet', 'origin')
+            ->from(Fleet::class, 'fleet')
+            ->join('fleet.homePlanet', 'origin')
+            ->join(GuildHallConvoy::class, 'receipt', 'WITH', 'receipt.fleet = fleet')
+            ->where('fleet.playerUniverse = :member AND fleet.status = :traveling AND fleet.mission = :mission')
+            ->andWhere('receipt.hallId = :hall AND receipt.guildId = :guild AND receipt.settledAt IS NULL')
+            ->andWhere('receipt.shipDonation = false AND receipt.commandStation = false')
+            ->andWhere('fleet.arrivalAt IS NOT NULL AND fleet.departureAt IS NOT NULL')
+            ->setParameter('member', $member)
+            ->setParameter('traveling', 'traveling')
+            ->setParameter('mission', GuildHallConvoy::MISSION)
+            ->setParameter('hall', $hall->id)
+            ->setParameter('guild', $hall->guild->id)
+            ->orderBy('fleet.arrivalAt', 'ASC')
+            ->addOrderBy('fleet.id', 'ASC')
+            ->setMaxResults(1)
+            ->getQuery()->getOneOrNullResult();
     }
 
     /** @return list<GuildHallConvoy> Les dix derniers dons reçus, visibles uniquement par leur donateur. */

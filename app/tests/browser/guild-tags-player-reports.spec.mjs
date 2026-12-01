@@ -1,3 +1,4 @@
+import { openFirstStepsGuide } from './support/first-steps-guide.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { execFileSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
@@ -55,7 +56,7 @@ test('Tag obligatoire, choix du commandant et préfixe limité au classement', a
   await page.goto('/classement');
   await expect(page.getByRole('row').filter({hasText:author.username}).locator('th')).toContainText('[BETA] '+author.username);
   await page.setViewportSize({width:390,height:844});
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
   await page.screenshot({path:testInfo.outputPath('classement-tag-mobile.png'),fullPage:true,animations:'disabled'});
   await peerPage.close();
 });
@@ -89,7 +90,7 @@ test('Signalement joueur : contexte serveur, saisie préservée, modération pri
   await page.getByLabel('Commentaire (facultatif)',{exact:true}).fill('Informations à examiner');
   const body=await page.locator('.player-report-form form').evaluate(form=>Object.fromEntries(new FormData(form)));
   await page.setViewportSize({width:390,height:844});
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
   const violations=(await new AxeBuilder({page}).include('.player-report-form').analyze()).violations.filter(v=>['serious','critical'].includes(v.impact));
   expect(violations).toEqual([]);
   await page.screenshot({path:testInfo.outputPath('signalement-mobile.png'),fullPage:true,animations:'disabled'});
@@ -154,16 +155,9 @@ test('S20 : signalement accessible avec le guide ouvert et retour sans soumissio
     const form = page.getByRole('region',{name:'Commandant signalé : '+target.username});
     await expect(form).toContainText('Nombre de planètes');
     await expect(page.getByRole('heading',{name:'Signaler un commandant',exact:true})).toBeVisible();
-    const guide = page.locator('details.first-steps-popup-enhanced');
-    const summary = guide.locator('summary');
-    await expect(summary).toHaveAttribute('aria-expanded', /^(true|false)$/);
-    if (await summary.getAttribute('aria-expanded') === 'false') {
-      await summary.press('Enter');
-    }
-    await expect(summary).toHaveAttribute('aria-expanded','true');
-    await expect(guide).toHaveAttribute('open','');
-    await expect(guide.locator('.first-steps-popup-mount')).toBeVisible();
-    await page.evaluate(()=>window.scrollTo(0,0));
+    const guide = await openFirstStepsGuide(page);
+    await expect(guide.locator('summary')).toHaveAttribute('aria-expanded', 'true');
+    await page.evaluate(() => window.scrollTo({top: 0, behavior: 'instant'}));
     await page.screenshot({path:info.outputPath('S20-'+width+'-depuis-entete.png'),animations:'disabled'});
     const reason = form.getByLabel('Motif du signalement',{exact:true});
     const comment = form.getByLabel('Commentaire (facultatif)',{exact:true});

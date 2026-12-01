@@ -45,6 +45,14 @@ test('Galaxie : filtre clavier des flottes de guilde et révocation sans recharg
         runIsolatedSql(project, `INSERT INTO fleet (player_universe_id,home_planet_id,destination_id,destination_system_id,status,mission,speed_ratio,cargo,reserved_fuel,orbit_fuel,orbit_duration_seconds,travel_seconds,departure_at,arrival_at,dispatch_token)
             SELECT ${owner.member},${owner.planet},id,solar_system_id,'traveling','spy',1,'{"hydrogen":987654321}',0,0,0,3600,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 HOUR),UUID() FROM planet WHERE id=${viewer.planet}`);
 
+        runIsolatedSql(project, `INSERT INTO fleet (player_universe_id,home_planet_id,destination_system_id,status,mission,speed_ratio,cargo,reserved_fuel,orbit_fuel,orbit_duration_seconds,travel_seconds,departure_at,arrival_at,dispatch_token)
+            SELECT ${owner.member},id,solar_system_id,'traveling','guild_hall_convoy',1,'{}',0,0,0,3600,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 HOUR),UUID() FROM planet WHERE id=${owner.planet}`);
+
+        await ownerPage.goto('/flottes');
+        const ownConvoy = ownerPage.locator('[data-active-fleet][data-mission="guild_hall_convoy"]');
+        await expect(ownConvoy).toContainText('Convoi du Hall de guilde');
+        await expect(ownConvoy).not.toContainText('guild_hall_convoy');
+
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.addInitScript(() => {
             const clear = CanvasRenderingContext2D.prototype.clearRect;
@@ -52,11 +60,18 @@ test('Galaxie : filtre clavier des flottes de guilde et révocation sans recharg
             window.guildScoutDrawn = false;
             CanvasRenderingContext2D.prototype.clearRect = function (...args) {
                 if (this.canvas.classList.contains('gv2-canvas--galaxy')) window.guildScoutDrawn = false;
+                if (this.canvas.classList.contains('gv2-canvas--galaxy')) window.guildConvoyDrawn = false;
                 return clear.apply(this, args);
             };
             CanvasRenderingContext2D.prototype.fill = function (...args) {
                 if (this.canvas.classList.contains('gv2-canvas--galaxy') && this.fillStyle === '#a78bfa') {
                     window.guildScoutDrawn = true;
+                }
+                if (this.canvas.classList.contains('gv2-canvas--galaxy') && this.fillStyle === '#69dcc0') {
+                    window.guildConvoyDrawn = true;
+                }
+                if (this.canvas.classList.contains('gv2-canvas--system') && this.fillStyle === '#69dcc0') {
+                    window.localConvoyDrawn = true;
                 }
                 return fill.apply(this, args);
             };
@@ -67,28 +82,43 @@ test('Galaxie : filtre clavier des flottes de guilde et révocation sans recharg
         await page.goto('/carte-v2');
         const openFilters = page.getByRole('button', { name: /Filtres/ });
         const checkbox = page.getByRole('checkbox', { name: 'Afficher les flottes de guilde' });
-        const row = page.locator('.gv2-flight-log [data-guild-flight]');
+        const contacts = page.locator('.gv2-flight-log [data-guild-flight]');
+        const row = contacts.filter({ hasText: 'Espionnage' });
+        const convoy = contacts.filter({ hasText: 'Convoi du Hall de guilde' });
+        await expect(convoy).toBeVisible();
         await expect(checkbox).toBeChecked();
         await expect(row).toBeVisible();
         await expect.poll(() => page.evaluate(() => window.guildScoutDrawn)).toBe(true);
+        await expect.poll(() => page.evaluate(() => window.guildConvoyDrawn)).toBe(true);
         await expect(row).toContainText('Espionnage');
         await expect(row).toContainText(owner.name);
         await expect(row.locator('time')).toHaveAttribute('datetime', /T/);
         expect(await page.content()).not.toContain('987654321');
-        const logged = JSON.parse(await page.locator('[data-galaxy-v2-map-value]').getAttribute('data-galaxy-v2-map-value')).flights.find(flight => flight.guildFlight);
+        const map = JSON.parse(await page.locator('[data-galaxy-v2-map-value]').getAttribute('data-galaxy-v2-map-value'));
+        const logged = map.flights.find(flight => flight.guildFlight && flight.mission === 'guild_hall_convoy');
         expect(logged).not.toHaveProperty('shipCount');
         expect(logged).not.toHaveProperty('ships');
+
+        const system = map.systems.find(system => system.id === logged.destinationSystemId);
+        await page.getByRole('searchbox', { name: 'Rechercher un système ou une planète connue' }).fill(system.name);
+        await page.locator('.gv2-search-results button').filter({ hasText: system.name }).first().click();
+        await page.getByRole('button', { name: 'Entrer dans le système', exact: true }).click();
+        await expect.poll(() => page.evaluate(() => window.localConvoyDrawn)).toBe(true);
+        await page.locator('[data-galaxy-v2-target="systemBack"]').click();
 
         await checkbox.focus();
         await page.keyboard.press('Space');
         await expect(row).toBeHidden();
+        await expect(convoy).toBeHidden();
         await expect.poll(() => page.evaluate(() => window.guildScoutDrawn)).toBe(false);
+        await expect.poll(() => page.evaluate(() => window.guildConvoyDrawn)).toBe(false);
         await expect(checkbox).toBeFocused();
 
         // Le rafraîchissement remplace le journal sans réinitialiser le filtre.
         const nextPoll = () => page.waitForResponse(response => /\/flottes\/surveillance\?.*galaxy=/.test(response.url()) && response.ok());
         await nextPoll();
         await expect(row).toBeHidden();
+        await expect(convoy).toBeHidden();
         await expect(checkbox).not.toBeChecked();
         await expect(checkbox).toBeFocused();
 
@@ -99,14 +129,17 @@ test('Galaxie : filtre clavier des flottes de guilde et révocation sans recharg
             expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         }
         await checkbox.check({ timeout: 7000 });
+        await expect(convoy).toBeVisible();
         await expect(row).toBeVisible();
 
         await checkbox.focus();
         runIsolatedSql(project, `DELETE FROM guild_member WHERE player_universe_id=${viewer.member}`);
         await nextPoll();
         await expect(row).toHaveCount(0);
+        await expect(convoy).toHaveCount(0);
         await expect(checkbox).toBeHidden();
         await expect.poll(() => page.evaluate(() => window.guildScoutDrawn)).toBe(false);
+        await expect.poll(() => page.evaluate(() => window.guildConvoyDrawn)).toBe(false);
         await expect(openFilters).toBeFocused();
         expect(errors).toEqual([]);
     } finally {

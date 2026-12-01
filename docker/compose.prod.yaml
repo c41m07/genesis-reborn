@@ -23,7 +23,7 @@ x-app: &app
 services:
   app:
     <<: *app
-    volumes: ["sessions:/app/var/sessions", "process_runtime:/app/var/run:ro", "operations_state:/app/var/operations", "guild_media:/app/var/guild-media"]
+    volumes: ["sessions:/app/var/sessions", "process_runtime:/app/var/run:ro", "operations_state:/app/var/operations", "guild_media:/app/var/guild-media", "shared_reports:/app/var/rapports-partages"]
     networks: [backend, traefik]
     depends_on:
       database: {condition: service_healthy}
@@ -158,6 +158,7 @@ services:
       retries: 20
 
 volumes:
+  shared_reports:
   guild_media:
   operations_state:
   process_runtime:

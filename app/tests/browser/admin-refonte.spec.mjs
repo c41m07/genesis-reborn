@@ -110,6 +110,15 @@ test('Console A : erreur de recherche lisible, saisie conservée et filtres sans
     await expect(nativePage.locator('tbody')).toContainText(email);
     expect(new URL(nativePage.url()).searchParams.get('role')).toBe('admin');
     expect(new URL(nativePage.url()).searchParams.get('status')).toBe('active');
+    const filteredUrl = nativePage.url();
+    const profile = nativePage.getByRole('rowheader').getByRole('link');
+    const username = await profile.innerText();
+    await profile.press('Enter');
+    await expect(nativePage.getByRole('heading', { level: 1 })).toHaveText(username);
+    await nativePage.goBack();
+    await expect(nativePage).toHaveURL(filteredUrl);
+    await expect(nativePage.locator('tbody tr')).toHaveCount(1);
+    await expect(nativePage.locator('tbody')).toContainText(email);
     await nativePage.reload();
     await expect(nativePage.getByRole('searchbox', { name: 'Rechercher', exact: true })).toHaveValue(email);
     await nativePage.getByRole('searchbox', { name: 'Rechercher', exact: true }).fill('aucun-compte-correspondant');

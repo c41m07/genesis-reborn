@@ -2,13 +2,16 @@
 {% set fleetDestinations = [] %}
 {% set currentLabel = 'Missions actives' %}
 {% for destination in [
-    {route:'app_fleets',label:'Missions actives'},
     {route:'app_fleet_prepare',label:'Préparer une mission'},
+    {route:'app_fleets',label:'Missions actives'},
     {route:'app_fleet_orbits',label:'Demandes d’orbite'},
     {route:'app_fleet_holds',label:'À quai et stationnements'},
     {route:'app_fleet_compositions',label:'Mes compositions'}
 ] %}
 {% set active = fleetRoute==destination.route or (destination.route=='app_fleet_compositions' and fleetRoute in ['app_fleet_composition_new','app_fleet_composition_edit','app_fleet_composition_load']) or (destination.route=='app_fleet_holds' and fleetRoute=='app_fleet_station_resume') or (destination.route=='app_fleets' and fleetRoute=='app_fleet_recall') %}
+{% if destination.route == 'app_fleet_orbits' and chrome.orbitDecisions.count|default(0) %}
+    {% set destination = destination|merge({parameters:{colony:chrome.orbitDecisions.colony}, count:chrome.orbitDecisions.count}) %}
+{% endif %}
 {% set fleetDestinations = fleetDestinations|merge([destination|merge({active:active})]) %}
 {% if active %}{% set currentLabel = destination.label %}{% endif %}
 {% endfor %}

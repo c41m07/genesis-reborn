@@ -8,6 +8,7 @@ final class CombatReportPresenter
      * @return array{
      *     rows: list<array<string, mixed>>,
      *     rows_by_side: array{own: list<array<string, mixed>>, enemy: list<array<string, mixed>>},
+     *     replacement_values: array<string, array<string, int|float>|null>,
      *     totals: array<string, array{initial: int, lost: int, remaining: int}>,
      *     round_details: list<array<string, mixed>>,
      *     reconstruction: list<array<string, mixed>>,
@@ -34,6 +35,7 @@ final class CombatReportPresenter
         }
         $groups = [];
         $units = [];
+        $prices = [];
         foreach ($snapshot['participants'] ?? [] as $participant) {
             $npc = (bool) ($participant['pve_npc'] ?? false);
             $owner = $participant['report_owner'] ?? ($npc ? 'npc:'.$participant['planet_id'] : (string) $participant['fleet_id']);
@@ -41,11 +43,11 @@ final class CombatReportPresenter
             $camp = $participant['camp'] ?? ($role === 'attacker' ? 'attackers' : 'defenders');
             $label = $npc ? 'Flotte PNJ' : ((int) ($participant['player_universe_id'] ?? 0) === $membershipId ? 'Votre flotte' : ($camp === $viewerCamp ? 'Flotte alliée' : 'Flotte adverse'));
             foreach ($participant['units'] ?? [] as $unit) {
-                $this->addGroup($groups, $units, $unit, $owner, $role, $camp === $viewerCamp ? 'own' : 'enemy', $label, (int) ($participant['arrival_round'] ?? 1), $snapshot);
+                $this->addGroup($groups, $units, $prices, $unit, $owner, $role, $camp === $viewerCamp ? 'own' : 'enemy', $label, (int) ($participant['arrival_round'] ?? 1), $snapshot);
             }
         }
         foreach ($snapshot['defenses'] ?? [] as $defense) {
-            $this->addGroup($groups, $units, $defense, 'planet:'.$defense['id'], 'static_defense', $viewerCamp === 'defenders' ? 'own' : 'enemy', 'Défense planétaire', 1, $snapshot);
+            $this->addGroup($groups, $units, $prices, $defense, 'planet:'.$defense['id'], 'static_defense', $viewerCamp === 'defenders' ? 'own' : 'enemy', 'Défense planétaire', 1, $snapshot);
         }
 
         $details = [];
@@ -119,7 +121,27 @@ final class CombatReportPresenter
         ];
         // Le bilan compte les unités avant reconstruction, selon les camps déjà déterminés.
         // Il inclut les renforts enregistrés, même s’ils arrivent après le premier round.
-        foreach ($groups as $group) {
+        $replacementValues = ['own' => [], 'enemy' => []];
+        $remainingRebuilds = $snapshot['defense_rebuilt'] ?? [];
+        foreach ($groups as $key => $group) {
+            $side = $group['side'];
+            $lost = $group['lost'];
+            if ($group['role'] === 'static_defense') {
+                $family = $group['slug'].':'.$group['tier'];
+                $rebuilt = min($lost, $remainingRebuilds[$family] ?? 0);
+                $remainingRebuilds[$family] = ($remainingRebuilds[$family] ?? 0) - $rebuilt;
+                $lost -= $rebuilt;
+            }
+            if ($lost > 0 && $replacementValues[$side] !== null) {
+                if ($prices[$key] === null) {
+                    // Un ancien relevé sans prix ne permet pas de reconstituer le panier de ce camp.
+                    $replacementValues[$side] = null;
+                } else {
+                    foreach ($prices[$key] as $resource => $price) {
+                        $replacementValues[$side][$resource] = ($replacementValues[$side][$resource] ?? 0) + $lost * $price;
+                    }
+                }
+            }
             $group['remaining'] = max(0, $group['initial'] - $group['lost']);
             $rowsBySide[$group['side']][] = $group;
             foreach (['initial', 'lost', 'remaining'] as $field) {
@@ -130,6 +152,7 @@ final class CombatReportPresenter
         return [
             'rows' => array_values($groups),
             'rows_by_side' => $rowsBySide,
+            'replacement_values' => $replacementValues,
             'totals' => $totals,
             'round_details' => $details,
             'reconstruction' => array_values($reconstruction),
@@ -138,12 +161,13 @@ final class CombatReportPresenter
         ];
     }
 
-    private function addGroup(array &$groups, array &$units, array $unit, string $owner, string $role, string $side, string $label, int $round, array $snapshot): void
+    private function addGroup(array &$groups, array &$units, array &$prices, array $unit, string $owner, string $role, string $side, string $label, int $round, array $snapshot): void
     {
         $tier = (string) ($unit['tier'] ?? 'basic');
         $suffix = $tier === 'basic' ? '' : ':'.$tier;
         $slug = (string) $unit['slug'];
         $key = $owner.':'.$slug.$suffix;
+        $prices[$key] = $unit['replacement_cost'] ?? null;
         $groups[$key] = ['unit' => (string) ($unit['label'] ?? $slug), 'slug' => $slug, 'tier' => $tier, 'label' => $label, 'role' => $role, 'side' => $side, 'round' => $round, 'initial' => (int) $unit['quantity'], 'lost' => (int) ($snapshot['losses'][$key] ?? 0)];
         // L'identifiant historique se termine par le rang de l'unité dans son groupe.
         // On indexe le préfixe une seule fois, y compris pour un rapport qui compte des millions d'unités.

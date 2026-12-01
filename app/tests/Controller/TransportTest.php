@@ -386,12 +386,12 @@ final class TransportTest extends WebTestCase
         $payload = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
         $panel = new \Symfony\Component\DomCrawler\Crawler($payload['html']);
         self::assertCount(1, $panel->filter($link));
-        self::assertCount(0, $panel->filter('.report-resource-table'));
+        self::assertCount(0, $panel->filter('.rr-card table, .report-resource-table'));
 
         $this->client->request('GET', $reportPath);
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.core-report-state', 'Transport en route');
-        $amounts = $this->client->getCrawler()->filter('.report-resource-table td[data-label="Envoyé"]')->each(
+        self::assertSelectorTextContains('.rr-result h1', 'Transport en route');
+        $amounts = $this->client->getCrawler()->filter('.rr-card details:first-of-type tbody tr td:first-of-type')->each(
             static fn (\Symfony\Component\DomCrawler\Crawler $amount): string => $amount->text(),
         );
         self::assertContains('123,00', $amounts);

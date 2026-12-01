@@ -28,7 +28,7 @@
 {% set cosmetics = consolidated ? edition.doors[24].cosmetics|default([]) : [] %}
 <div class="events-space event-redesign advent-board" data-page-sections="disabled">
     <div class="page-heading advent-board-heading">
-        <picture class="advent-heading-picture" aria-hidden="true">
+        <picture class="advent-heading-picture overflow-hidden" aria-hidden="true">
             <img src="{{ asset('art/genesis-avent-panorama-720.webp') }}"
                  srcset="{{ asset('art/genesis-avent-panorama-720.webp') }} 720w, {{ asset('art/genesis-avent-panorama-1536.webp') }} 1536w"
                  sizes="(max-width: 1020px) 100vw, calc(100vw - 260px)" alt="" width="1536" height="512" decoding="async">
@@ -72,16 +72,16 @@
             <h2 id="advent-calendar-title">Choisir une porte</h2>
             <p>Récupérez les portes ouvertes avant le {{ window.visibleUntil|date('d/m/Y', 'Europe/Paris') }} à {{ window.visibleUntil|date('H:i', 'Europe/Paris') }}, heure de Paris.</p>
             <p class="advent-destination">Dans <a href="{{ path('app_inventory_boxes') }}">Inventaire · Boîtes</a>, choisissez une colonie et ouvrez vos lots jusqu’au 31 décembre, heure de Paris.</p>
-            <ul class="advent-meta" aria-label="Contexte de l’édition">
+            <ul class="advent-meta p-0" aria-label="Contexte de l’édition">
                 {% if consolidated and binding %}<li class="badge">{{ bracketLabels[binding.bracket] }}</li>{% endif %}
                 <li class="badge">Univers actif : {{ membership.universe.name }}</li>
             </ul>
-            <ol class="advent-doors" aria-label="Les 24 portes de l’Avent">
+            <ol class="advent-doors d-grid p-0 m-0" aria-label="Les 24 portes de l’Avent">
                 {% for day, door in doors %}
                     {% set milestone = consolidated and milestoneTitles[day] is defined %}
                     {% set status = statuses['door-' ~ day] %}
                     <li>
-                        <a class="advent-day-tile" data-state="{{ status.key }}"{% if milestone %} data-milestone{% endif %}{% if day == defaultDay %} data-default{% endif %}
+                        <a class="advent-day-tile d-grid" data-state="{{ status.key }}"{% if milestone %} data-milestone{% endif %}{% if day == defaultDay %} data-default{% endif %}
                            href="#advent-door-{{ day }}" aria-label="Porte {{ day }}, {% if milestone %}cadeau, {% endif %}{{ status.label }}">
                             <span class="advent-day-number">{{ '%02d'|format(day) }}</span>
                             {% if milestone %}<span class="advent-milestone" aria-hidden="true"><span class="advent-milestone-word">Cadeau</span></span>{% endif %}

@@ -6,24 +6,79 @@
     <input type="hidden" name="action" value="{{ action }}">
 {% endmacro %}
 {% block body %}
-<div class="market-space">
+<div class="market-space market-review">
     {% include 'market/_banner.html.twig' with {destination:'exchange',world:member.universe,cents:account.cents|default(0),banner:banner} only %}
     {% include 'market/_navigation.html.twig' %}
     {% if not market or not market.enabled %}
         <p class="panel">La station est fermée dans cet univers.</p>
     {% else %}
-        <section class="panel">
-            <h2>Votre dépôt à la station</h2>
-            <dl class="market-data">{% for slug, label in labels %}<div><dt>{{ label }}</dt><dd>{{ account.goods[slug]|default(0)|quantity(0) }}</dd></div>{% endfor %}</dl>
-            <a href="{{ path('app_market', {operation:'deposit', resource:resource}) }}">Déposer des ressources par cargo</a> ·
-            <a href="{{ path('app_market', {operation:'collect', resource:resource}) }}">Rapatrier par cargo</a>
+        <nav class="desk-shortcuts" aria-label="Sections du marché"><a href="#market-offers">Offres disponibles</a><a href="#market-sale">Mettre en vente</a><a href="#market-depot">Mon dépôt</a></nav>
+        <div class="desk-exchange">
+        <section class="panel desk-book" id="market-offers"><p class="market-kicker">Acheter au dépôt</p><h2>Offres disponibles</h2>
+            <form method="get" action="{{ path('app_player_market') }}#market-offers" class="desk-resource-filter" data-offer-filter>
+                <input type="hidden" name="sale" value="{{ saleResource }}">
+                <label for="market-buy-resource">Ressource à acheter</label>
+                <select id="market-buy-resource" name="resource">
+                    {% for slug, label in labels %}<option value="{{ slug }}"{% if slug == resource %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+                <button class="secondary" type="submit">Afficher</button>
+            </form>
+            <div data-offer-results aria-label="Offres de {{ labels[resource]|lower }}">
+            {% if offers %}
+                <div class="desk-offer-scroll" tabindex="0" role="region" aria-label="Comparaison des offres de {{ labels[resource]|lower }}">
+                    <table class="desk-offer-table">
+                        <caption class="visually-hidden">Offres de {{ labels[resource]|lower }} par prix unitaire croissant, en crédits</caption>
+                        <thead><tr>
+                            <th scope="col">Prix/u. <small>(cr.)</small></th><th scope="col">Stock</th>
+                            <th scope="col"><abbr title="Quantité à acheter">Qté</abbr></th><th scope="col">Total <small>(cr.)</small></th>
+                            <th scope="col"><span class="visually-hidden">Action</span></th>
+                        </tr></thead>
+                        <tbody>
+                        {% for offer in offers %}
+                            {% set own = offer.seller.id == member.id %}
+                            {% set formId = 'market-order-' ~ offer.id %}
+                            <tr>
+                                <th scope="row">{{ (offer.unitCents / 100)|number_format(2, ',', ' ') }}</th>
+                                <td>{{ offer.remaining|quantity(0) }}</td>
+                                {% if own %}
+                                    <td colspan="2">Votre offre</td>
+                                {% else %}
+                                    <td><input type="number" form="{{ formId }}" id="{{ formId }}-qty" aria-label="Quantité à acheter" name="quantity" min="1" max="{{ offer.remaining }}" required></td>
+                                    <td><output for="{{ formId }}-qty" aria-label="Total à payer en crédits" aria-live="polite">—</output></td>
+                                {% endif %}
+                                <td><form id="{{ formId }}" method="post" data-unit-cents="{{ offer.unitCents }}" data-balance-cents="{{ account.cents|default(0) }}">
+                                    <input type="hidden" name="offer" value="{{ offer.id }}">
+                                    {{ _self.order(member, offerKeys[offer.id], own ? 'cancel' : 'purchase') }}
+                                    {% if own %}
+                                        <button class="secondary">Retirer<span class="visually-hidden"> les invendus</span></button>
+                                    {% else %}
+                                        <button class="primary">Acheter<span class="visually-hidden"> pour mon dépôt</span></button>
+                                    {% endif %}
+                                </form></td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}<p>Aucune offre disponible pour cette ressource sur cette page.</p>{% endif %}
+            {% if page > 1 %}<a href="{{ path('app_player_market', {resource:resource,sale:saleResource,_fragment:'market-offers',page:page-1}) }}">Page précédente</a>{% endif %}
+            {% if more %}<a href="{{ path('app_player_market', {resource:resource,sale:saleResource,_fragment:'market-offers',page:page+1}) }}">Page suivante</a>{% endif %}
+            </div>
         </section>
-        <nav class="ui-tabs" aria-label="Ressource du marché">{% for slug, label in labels %}<a href="{{ path('app_player_market', {resource:slug}) }}" {% if slug == resource %}aria-current="page" class="active"{% endif %}>{{ label }}</a>{% endfor %}</nav>
-        <section class="panel">
-            <h2>Vendre · {{ labels[resource] }}</h2>
-            <p>Prix conseillé : {{ rows[resource].index|number_format(2, ',', ' ') }} crédits par unité.
-               La station rachète à environ {{ (rows[resource].bid / 100)|number_format(2, ',', ' ') }} et vend à environ {{ (rows[resource].ask / 100)|number_format(2, ',', ' ') }} crédits. Stock disponible : {{ rows[resource].available|quantity(0) }}.</p>
-            <p>Dernier prix payé entre joueurs : {% if market.lastPlayerPrices[resource] is defined %}{{ (market.lastPlayerPrices[resource] / 100)|number_format(2, ',', ' ') }} crédits{% else %}aucune vente{% endif %}.</p>
+        <section class="panel desk-sale" id="market-sale"{% if draft %} data-review-draft{% endif %}>
+            <p class="market-kicker">Mon offre</p><h2>{{ draft ? 'Vérifier la taxe' : 'Mettre en vente' }} · {{ labels[saleResource] }}</h2>
+            <form method="get" action="{{ path('app_player_market') }}#market-sale" class="desk-resource-filter" data-sale-filter>
+                <input type="hidden" name="resource" value="{{ resource }}">
+                <label for="market-sale-resource">Ressource à vendre</label>
+                <select id="market-sale-resource" name="sale">
+                    {% for slug, label in labels %}<option value="{{ slug }}"{% if slug == saleResource %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+                <button class="secondary" type="submit">Afficher</button>
+            </form>
+            <p class="desk-stock">{{ account.goods[saleResource]|default(0)|quantity(0) }} unités au dépôt</p>
+            <p>Prix conseillé : {{ rows[saleResource].index|number_format(2, ',', ' ') }} crédits par unité.
+               La station rachète à environ {{ (rows[saleResource].bid / 100)|number_format(2, ',', ' ') }} et vend à environ {{ (rows[saleResource].ask / 100)|number_format(2, ',', ' ') }} crédits. Stock disponible : {{ rows[saleResource].available|quantity(0) }}.</p>
+            <p>Dernier prix payé entre joueurs : {% if market.lastPlayerPrices[saleResource] is defined %}{{ (market.lastPlayerPrices[saleResource] / 100)|number_format(2, ',', ' ') }} crédits{% else %}aucune vente{% endif %}.</p>
             {% if draft %}
                 <p><strong>{{ draft.quantity|quantity(0) }} unités à {{ (draft.unit / 100)|number_format(2, ',', ' ') }} crédits chacune.</strong>
                     Si tout le lot se vend, vous recevrez {{ (draft.gross / 100)|number_format(2, ',', ' ') }} crédits.</p>
@@ -31,17 +86,17 @@
                     Elle reste acquise à la station si vous retirez vos invendus.</p>
                 <p>Retour des invendus après {{ draft.days|default(policy.days) }} jours{% for planet in planets %}{% if planet.id == draft.destination|default(0) %} sur {{ planet.name }}{% endif %}{% endfor %}. Le surplus sera perdu.</p>
                 {% if account.cents|default(0) < draft.fee %}
-                    <p>Votre solde ne couvre pas la taxe. <a href="{{ path('app_market', {operation:'sell', resource:resource}) }}">Vendre à la station pour obtenir des crédits</a></p>
-                {% elseif account.goods[resource]|default(0) < draft.quantity %}
+                    <p>Votre solde ne couvre pas la taxe. <a href="{{ path('app_market', {operation:'sell', resource:saleResource}) }}">Vendre à la station pour obtenir des crédits</a></p>
+                {% elseif account.goods[saleResource]|default(0) < draft.quantity %}
                     <p>Votre dépôt ne contient plus assez de ressources pour ce lot.</p>
                 {% else %}
                     <form method="post">{{ _self.order(member, draft.key, 'list') }}<button class="primary">Payer la taxe et publier</button></form>
                 {% endif %}
                 <form method="post">{{ _self.order(member, key, 'discard') }}<button class="secondary">Revenir à la saisie</button></form>
-            {% elseif account.goods[resource]|default(0) > 0 %}
+            {% elseif account.goods[saleResource]|default(0) > 0 %}
                 <form method="post" class="market-options">{{ _self.order(member, key, 'preview') }}
-                    <label>Quantité à mettre en vente <input type="number" name="quantity" min="1" max="{{ min(maxLot, account.goods[resource]) }}" required></label>
-                    <label>Prix par unité en crédits <input type="number" name="price" min="0.01" step="0.01" max="21474836.47" value="{{ rows[resource].index|number_format(2, '.', '') }}" required></label>
+                    <label>Quantité à mettre en vente <input type="number" name="quantity" min="1" max="{{ min(maxLot, account.goods[saleResource]) }}" required></label>
+                    <label>Prix par unité en crédits <input type="number" name="price" min="0.01" step="0.01" max="21474836.47" value="{{ rows[saleResource].index|number_format(2, '.', '') }}" required></label>
                     <label>Colonie de retour des invendus <select name="destination">{% for planet in planets %}<option value="{{ planet.id }}">{{ planet.name }} · {{ planet.coordinates }}</option>{% endfor %}</select></label>
                     <p>Après {{ policy.days }} jours, les invendus reviennent sur cette colonie. Le surplus est perdu si elle est pleine.</p>
                     <p>La mise en vente coûte {{ fee }} % de la valeur totale du lot. Chaque unité vendue vous rapporte son prix intégral.</p>
@@ -49,24 +104,12 @@
                 </form>
             {% else %}<p>Déposez cette ressource à la station pour publier une offre.</p>{% endif %}
         </section>
-        <section class="panel"><h2>Offres de {{ labels[resource]|lower }}</h2>
-            {% for offer in offers %}
-                <article class="market-trip"><div><strong>{{ (offer.unitCents / 100)|number_format(2, ',', ' ') }} crédits par unité</strong>
-                    <span>{{ offer.remaining|quantity(0) }} disponibles{% if offer.seller.id == member.id %} · Votre offre{% endif %}</span></div>
-                    <form method="post" class="market-options">
-                        <input type="hidden" name="offer" value="{{ offer.id }}">
-                        {% if offer.seller.id == member.id %}
-                            {{ _self.order(member, offerKeys[offer.id], 'cancel') }}<button class="secondary">Retirer les invendus</button>
-                        {% else %}
-                            {{ _self.order(member, offerKeys[offer.id], 'purchase') }}
-                            <label>Quantité à acheter <input type="number" name="quantity" min="1" max="{{ offer.remaining }}" required></label>
-                            <button class="primary">Acheter pour mon dépôt</button>
-                        {% endif %}
-                    </form>
-                </article>
-            {% else %}<p>Aucune offre sur cette page.</p>{% endfor %}
-            {% if page > 1 %}<a href="{{ path('app_player_market', {resource:resource,page:page-1}) }}">Page précédente</a>{% endif %}
-            {% if more %}<a href="{{ path('app_player_market', {resource:resource,page:page+1}) }}">Page suivante</a>{% endif %}
+        </div>
+        <section class="panel desk-depot" id="market-depot">
+            <h2>Votre dépôt à la station</h2>
+            <dl class="market-data">{% for slug, label in labels %}<div><dt>{{ label }}</dt><dd>{{ account.goods[slug]|default(0)|quantity(0) }}</dd></div>{% endfor %}</dl>
+            <a href="{{ path('app_market', {operation:'deposit', resource:saleResource}) }}">Déposer des ressources par cargo</a> ·
+            <a href="{{ path('app_market', {operation:'collect', resource:saleResource}) }}">Rapatrier par cargo</a>
         </section>
     {% endif %}
 </div>

@@ -75,7 +75,7 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
             await compact.click();
             const first = cards.first(), second = cards.nth(1);
             expect((await second.boundingBox()).y).toBeGreaterThanOrEqual((await first.boundingBox()).y + (await first.boundingBox()).height);
-            await expect(first.locator('.building-rank:not([hidden]) .catalog-card-art')).toBeHidden();
+            await expect(first.locator('.building-rank:not([hidden]) .catalog-card-art')).toBeVisible();
             if (group === 'ships' || group === 'defenses') {
                 const heading = first.getByRole('tabpanel').locator('.catalogue-card-identity');
                 const field = heading.getByRole('spinbutton', { name: 'Quantité' });
@@ -92,8 +92,12 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
             }
             const priceErrors = await page.locator('.building-rank:not([hidden]) .building-costs').evaluateAll(strips => strips.flatMap(strip => {
                 const cells = [...strip.children].filter(cell => !cell.hidden);
-                const ys = cells.map(cell => Math.round(cell.getBoundingClientRect().y));
-                return cells.length > 5 || new Set(ys).size > 1 || cells.some(cell => cell.scrollWidth > cell.clientWidth + 1) ? [strip.closest('.building-rank').id] : [];
+                const boxes = cells.map(cell => cell.getBoundingClientRect());
+                const overlap = boxes.some((box, index) => boxes.slice(index + 1).some(other =>
+                    box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom
+                ));
+                const clipped = cells.some(cell => cell.scrollWidth > cell.clientWidth + 1);
+                return cells.length > 5 || overlap || clipped ? [strip.closest('.building-rank').id] : [];
             }));
             expect(priceErrors).toEqual([]);
             const barOrder = await page.locator('.resource-summary [data-compact-resource]')
@@ -107,7 +111,7 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
             }
             if (width !== 320) await capture(page, info, group + '-lignes', width);
             if (width === 390 && group === 'buildings') {
-                expect((await new AxeBuilder({ page }).include('.catalog-workspace').analyze()).violations).toEqual([]);
+                expect((await new AxeBuilder({ page }).include('.catalog-workspace').include('.catalog-operations-rail').analyze()).violations).toEqual([]);
             }
         }
     }
@@ -120,7 +124,7 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
     runIsolatedSql(user.project, `UPDATE player SET preferences=JSON_SET(preferences,'$.theme','light') WHERE email='${user.email}'`);
     await page.reload();
     await capture(page, info, 'recherche-superieure-clair', 390);
-    expect((await new AxeBuilder({ page }).include('.catalog-workspace').analyze()).violations).toEqual([]);
+    expect((await new AxeBuilder({ page }).include('.catalog-workspace').include('.catalog-operations-rail').analyze()).violations).toEqual([]);
     expect(errors).toEqual([]);
 });
 
@@ -253,26 +257,26 @@ test('Fidélité catalogues : même composition en Full HD et actions lisibles s
                 const guide = page.locator('.first-steps-popup[open] > summary');
                 if (await guide.isVisible()) await guide.click();
                 await expect(page.locator('.core-catalogue-header .development-navigation')).toHaveCount(0);
-                const rail = catalog.locator('.catalog-operations-rail');
+                const rail = page.locator('.app-frame > .catalog-operations-rail');
                 const queues = rail.locator('.catalog-queue-ribbon');
                 await expect(queues.locator('[data-queue-type]')).toHaveCount(3);
                 await expect(queues.locator('[data-queue-type]').first()).toHaveAttribute('data-queue-type', firstQueue);
                 if (width === 390) {
-                    await expect(queues).toBeHidden();
-                    await page.getByRole('button', { name: /afficher ou masquer les détails et les files de la colonie/ }).press('Enter');
+                    await expect(queues).toBeVisible();
+                    await page.getByRole('button', { name: /afficher ou masquer les détails/ }).press('Enter');
                     await expect(queues).toBeVisible();
                 }
                 const widthDelta = (await rail.boundingBox()).width - (await queues.boundingBox()).width;
                 expect(Math.abs(widthDelta)).toBeLessThanOrEqual(1);
                 if (width === 390) {
                     await page.locator('.resource-toggle').press('Enter');
-                    await expect(queues).toBeHidden();
+                    await expect(queues).toBeVisible();
                 }
                 await expect(rail.locator('[data-catalog-disclosure="incoming"] > summary')).toBeVisible();
                 if (section === 'buildings') {
                     const banner = page.locator('.core-catalogue-header-art');
-                    await expect(banner).toHaveAttribute('src', /catalogue-engineering-orbital[.]webp$/);
-                    expect(await banner.evaluate(async image => { await image.decode(); return image.naturalWidth; })).toBe(1448);
+                    await expect(banner).toHaveAttribute('src', /horizon-batiments[.]webp$/);
+                    expect(await banner.evaluate(async image => { await image.decode(); return image.naturalWidth; })).toBe(2172);
                 }
                 const cards = catalog.locator('.building-card:visible');
                 const panel = cards.first().getByRole('tabpanel');
@@ -342,22 +346,22 @@ test('Sur mobile, les ressources et la file partagent un volet sans modifier les
     const shipyard = queue.locator('[data-queue-type="shipyard"]');
     await expect(shipyard).toHaveAttribute('data-queue-occupied', 'true');
 
-    // La largeur limite replie la file, mais un pixel au-dessus garde la vue de bureau.
+    // La largeur limite replie les ressources. Les files restent consultables aux deux largeurs.
     await page.setViewportSize({ width: 741, height: 844 });
     await expect(queue).toBeVisible();
     await expect(toggle).toBeHidden();
     await page.setViewportSize({ width: 740, height: 844 });
     await expect(toggle).toBeVisible();
-    await expect(queue).toBeHidden();
+    await expect(queue).toBeVisible();
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
-    await expect(queue).toBeHidden();
+    await expect(queue).toBeVisible();
     await expect(details).toBeHidden();
     await expect(followups).toBeVisible();
     await expect(page.locator('.resource-summary')).toBeVisible();
-    await expect(toggle).toHaveAccessibleName(/afficher ou masquer les détails et les files de la colonie/);
-    await expect(toggle).toHaveAttribute('aria-controls', 'resource-details colony-catalog-queues');
+    await expect(toggle).toHaveAccessibleName(/afficher ou masquer les détails/);
+    await expect(toggle).toHaveAttribute('aria-controls', 'resource-details');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     const cards = page.locator('.colony-catalog');
     const compactAt = await cards.evaluate(element => element.getBoundingClientRect().top + scrollY);
@@ -402,7 +406,7 @@ test('Sur mobile, les ressources et la file partagent un volet sans modifier les
     await toggle.press('Space');
     await expect(toggle).toBeFocused();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(queue).toBeHidden();
+    await expect(queue).toBeVisible();
     await expect(details).toBeHidden();
     await expect(followups).toBeVisible();
 
@@ -427,6 +431,6 @@ test('Sur mobile, les ressources et la file partagent un volet sans modifier les
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(user.path);
     await expect(toggle).toHaveAttribute('aria-controls', 'resource-details');
-    await expect(page.locator('.dashboard-activity [data-live-region=queues]')).toBeVisible();
+    await expect(page.locator('.pont-files [data-live-region=queues]')).toBeVisible();
     await expect(queue).toHaveCount(0);
 });

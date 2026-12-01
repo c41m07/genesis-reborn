@@ -3,11 +3,11 @@
     <h2 id="guild-recruitment-title">{{ recruitmentInbox.applications ? 'Candidatures en attente' : 'Invitations de guilde' }}</h2>
     <ul>
     {% for entry in recruitmentInbox.applications %}
-        <li>
+        <li class="guild-application-row">
             <a href="{{ path('app_player_public_profile', {id:entry.candidate.id}) }}">{{ entry.candidate.displayName }}</a>
             <div class="guild-result-actions">
-                {% include 'player/_guild_recruitment_action.html.twig' with {entry:entry, answer:'accept', label:'Accepter la candidature'} only %}
-                {% include 'player/_guild_recruitment_action.html.twig' with {entry:entry, answer:'decline', label:'Refuser la candidature'} only %}
+                {% include 'player/_guild_recruitment_action.html.twig' with {entry:entry, answer:'accept', label:'Accepter', applications:true} only %}
+                {% include 'player/_guild_recruitment_action.html.twig' with {entry:entry, answer:'decline', label:'Refuser', applications:true} only %}
             </div>
         </li>
     {% endfor %}

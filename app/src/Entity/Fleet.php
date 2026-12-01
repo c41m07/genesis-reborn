@@ -47,6 +47,15 @@ class Fleet
     #[ORM\Column(options: ['default' => false])]
     public bool $firstStepsSpy = false;
 
+    public function getDestinationName(): ?string
+    {
+        if ($this->mission === GuildHallConvoy::MISSION && $this->destinationSystem !== null) {
+            return 'Hall de guilde ('.$this->destinationSystem->name.')';
+        }
+
+        return $this->destination?->name ?? $this->destinationSystem?->name;
+    }
+
     /** Le reliquat d’orbite reste à bord pendant le retour, séparé du fret à livrer. */
     public function releaseOrbitFuel(): void
     {

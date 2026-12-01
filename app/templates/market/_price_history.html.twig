@@ -1,8 +1,8 @@
-<section class="market-history" aria-labelledby="market-history-title">
-    <h3 id="market-history-title">Évolution des cours</h3>
+<details class="market-history">
+    <summary id="market-history-title"><h3>Évolution des cours</h3></summary>
     <p>Chaque point compare le cours de la station en fin de période de 24 h au prix moyen payé entre joueurs, pondéré par le nombre d’unités vendues.</p>
-    <div class="market-history-filters">
-        <fieldset>
+    <div class="market-history-filters d-flex flex-wrap align-items-end">
+        <fieldset class="d-flex flex-wrap gap-3 m-0 p-0 border-0">
             <legend>Période</legend>
             <label><input type="radio" name="market-period" value="7" checked> 7 jours</label>
             <label><input type="radio" name="market-period" value="30"> 30 jours</label>
@@ -18,8 +18,8 @@
             {% for days, chart in item.charts %}
                 <figure class="market-chart" data-days="{{ days }}">
                     <figcaption>{{ labels[resource] }} · crédits par unité sur {{ days }} jours</figcaption>
-                    <div class="market-chart-plot">
-                        <div class="market-chart-scale" aria-hidden="true"><span>{{ chart.max|number_format(4, ',', ' ')|trim('0', 'right')|trim(',', 'right') }}</span><span>{{ chart.min|number_format(4, ',', ' ')|trim('0', 'right')|trim(',', 'right') }}</span></div>
+                    <div class="market-chart-plot d-grid">
+                        <div class="market-chart-scale d-flex justify-content-between flex-column text-end" aria-hidden="true"><span>{{ chart.max|number_format(4, ',', ' ')|trim('0', 'right')|trim(',', 'right') }}</span><span>{{ chart.min|number_format(4, ',', ' ')|trim('0', 'right')|trim(',', 'right') }}</span></div>
                         <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="{{ labels[resource] }} sur {{ days }} jours, du {{ chart.first|date('d/m', zone) }} au {{ chart.last|date('d/m', zone) }}. Valeurs détaillées sous le graphique.">
                             {% for name, line in chart.lines %}
                                 <g class="market-line-{{ name }}">
@@ -28,9 +28,9 @@
                                 </g>
                             {% endfor %}
                         </svg>
-                        <div class="market-chart-dates" aria-hidden="true"><span>{{ chart.first|date('d/m', zone) }}</span><span>{{ chart.last|date('d/m', zone) }}</span></div>
+                        <div class="market-chart-dates d-flex justify-content-between" aria-hidden="true"><span>{{ chart.first|date('d/m', zone) }}</span><span>{{ chart.last|date('d/m', zone) }}</span></div>
                     </div>
-                    <div class="market-chart-legend"><span class="market-line-station">Cours station</span><span class="market-line-players">Prix moyen entre joueurs</span></div>
+                    <div class="market-chart-legend d-flex flex-wrap align-items-end"><span class="market-line-station">Cours station</span><span class="market-line-players">Prix moyen entre joueurs</span></div>
                     {% if chart.lines.players.dots is empty %}<p class="muted">Aucune vente entre joueurs enregistrée sur cette période.</p>{% endif %}
                 </figure>
             {% endfor %}
@@ -54,4 +54,4 @@
             </details>
         </div>
     {% endfor %}
-</section>
+</details>

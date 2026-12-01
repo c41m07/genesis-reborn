@@ -55,7 +55,7 @@ test('Inscription, connexion, menus, ressources fixes et rendu responsive', asyn
   runIsolatedSql(process.env.BROWSER_ROUTER, "INSERT INTO game_event (name,description,type,status,starts_at,ends_at,parameters,visible_to_players) VALUES ('Annonce de recette sticky','','announcement','active',UTC_TIMESTAMP()-INTERVAL 1 HOUR,UTC_TIMESTAMP()+INTERVAL 1 HOUR,'{}',1)");
   await page.reload();
   await expect(page.getByRole('region', { name: 'Événements de l’univers' })).toBeVisible();
-  await expect(page.locator('.dashboard-metrics .metric-card')).toHaveCount(4);await expect(page.getByRole('heading',{name:'Mes planètes',exact:true})).toHaveCount(0);await expect(page.locator('.dashboard-activity')).toBeVisible();await expect(page.locator('.dashboard-secondary [data-live-region="active-flights"]')).toBeVisible();await expect(page.locator('.dashboard-journal')).toBeVisible();
+  await expect(page.locator('.pont-indicateurs .metric-card')).toHaveCount(4);await expect(page.getByRole('heading',{name:'Mes planètes',exact:true})).toHaveCount(0);await expect(page.locator('.pont-files')).toBeVisible();await expect(page.locator('.pont-local [data-live-region="active-flights"]')).toBeVisible();await expect(page.locator('.dashboard-journal')).toBeVisible();
   await expect(page.locator('[data-resource-target="stock"]')).toHaveCount(5);
   await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Recherche',exact:true}).click();await expect(page.locator('#panel-technologies')).toBeVisible();await expect(page.locator('#panel-buildings')).toHaveCount(0);
   await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Chantier spatial',exact:true}).focus();await page.keyboard.press('Enter');await expect(page.locator('#panel-ships')).toBeVisible();
@@ -154,7 +154,7 @@ test('Chantier, estimation, colonisation, transport et exploration réels', asyn
   const colonySelector = page.getByLabel('Choisir une colonie');
   await expect(colonySelector).toHaveValue(String(origin));
   await colonySelector.selectOption(String(target.id));
-  await expect(page).toHaveURL(url => url.pathname === '/flottes' && url.searchParams.get('origin') === String(target.id));
+  await expect(page).toHaveURL(url => url.pathname === '/flottes/preparer' && url.searchParams.get('origin') === String(target.id));
   await expect(page.locator('.fleet-page-layout')).toHaveAttribute('data-fleet-colony', String(target.id));
   await expect(page.locator('[data-live-region="resources"]')).toHaveAttribute('data-resource-strip-url-value', '/planetes/'+target.id+'/ressources');
   await page.waitForLoadState('load');
@@ -189,7 +189,8 @@ test('Alliances réciproques, guilde, transfert et dissolution depuis deux compt
     await a.goto('/guildes/creer');const name=`Orbite-${crypto.randomUUID().slice(0,8)}`;await a.getByLabel('Nom de votre nouvelle guilde').fill(name);await a.getByLabel('Tag de la guilde', { exact:true }).fill(crypto.randomUUID().replaceAll('-', '').slice(0,5).toUpperCase());await a.getByRole('button',{name:'Fonder une guilde'}).click();
     await b.goto('/diplomatie?tab=diplomacy&q='+encodeURIComponent(name));await b.locator('.guild-card').filter({has:b.getByRole('heading',{name,exact:true})}).getByRole('button',{name:'Demander à rejoindre'}).click();
     await a.goto('/guildes');
-    await a.getByRole('button', {name:'Accepter la candidature'}).click();
+    await a.getByRole('navigation',{name:'Navigation de guilde'}).getByRole('link',{name:/Candidatures/}).click();
+    await a.getByRole('button', {name:/Accepter la candidature de/}).click();
     await a.goto('/guildes/gestion');
     await a.getByLabel('Nouveau commandant').selectOption({label:bob.username});
     await a.getByText('Vérifier le transfert',{exact:true}).click();
@@ -250,7 +251,7 @@ test('Bénéfices des niveaux, arbre technologique et prérequis visuels',async(
   await expect(page.getByRole('heading',{name:'Extracteur · Énergie',exact:true})).toHaveCount(0);
   const central=page.locator('#item-power_plant-basic');await expect(central.locator('.card-benefits')).toContainText('Production');await expect(central.locator('.card-benefits')).toContainText(/\+\d/);
 
-  await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Recherche',exact:true}).click();await expect(page.locator('.technology-tree')).toHaveCount(0);await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Guide technologique',exact:true}).click();await expect(page.locator('.tech-node:visible').first()).toBeVisible();const propulsion=page.locator('#tech-vector_propulsion-basic');await expect(propulsion.locator('summary')).toContainText('Niveau');await expect(propulsion.locator('summary')).toContainText('Verrouillé');await propulsion.locator('summary').click();await expect(page.locator('#technology-detail')).toContainText('Génie civil');await expect(page.locator('#technology-detail')).toContainText('Laboratoire');
+  await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Recherche',exact:true}).click();await expect(page.locator('.technology-tree')).toHaveCount(0);await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Guide technologique',exact:true}).click();await expect(page.locator('.tech-node:visible').first()).toBeVisible();const propulsion=page.locator('#tech-vector_propulsion-basic');await expect(propulsion.locator('summary')).toContainText('Niveau');await expect(propulsion.locator('summary')).toContainText('Verrouillé');await propulsion.locator('summary').click();await page.getByRole('button',{name:'Voir les dépendances'}).click();await expect(page.locator('#technology-detail')).toContainText('Génie civil');await expect(page.locator('#technology-detail')).toContainText('Laboratoire');
 });
 
 test('La préférence révèle les rangs verrouillés du catalogue', async ({page}) => {

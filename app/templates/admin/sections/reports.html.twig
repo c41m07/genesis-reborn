@@ -9,7 +9,7 @@
 {% macro archivePages(listing, other, group) %}
 {% if listing.pages > 1 %}
     {% set messageGroup = group == 'messages' %}
-    <nav class="admin-mission-pages" aria-label="{{ messageGroup ? 'Pagination des messages clos' : 'Pagination des signalements joueurs clos' }}">
+    <nav class="admin-mission-pages d-flex align-items-center justify-content-between" aria-label="{{ messageGroup ? 'Pagination des messages clos' : 'Pagination des signalements joueurs clos' }}">
         {% if listing.page > 1 %}
             <a class="secondary" href="{{ path('app_admin_reports', {status: 'closed', messages_page: messageGroup ? listing.page - 1 : other.page, players_page: messageGroup ? other.page : listing.page - 1, _fragment: messageGroup ? 'admin-reports' : 'admin-player-reports'}) }}">Page précédente</a>
         {% endif %}
@@ -21,22 +21,22 @@
 {% endif %}
 {% endmacro %}
 
-<nav class="admin-mission-pages" aria-label="État des signalements">
+<nav class="admin-mission-pages d-flex align-items-center justify-content-between" aria-label="État des signalements">
     <a class="{{ closedReports ? 'secondary' : 'primary' }}" href="{{ path('app_admin_reports') }}"{% if not closedReports %} aria-current="page"{% endif %}>Ouverts</a>
     <a class="{{ closedReports ? 'primary' : 'secondary' }}" href="{{ path('app_admin_reports', {status: 'closed'}) }}"{% if closedReports %} aria-current="page"{% endif %}>Clos</a>
 </nav>
 
-<div class="admin-design-review-grid">
+<div class="admin-design-review-grid d-grid">
 <section class="panel admin-section" id="admin-reports" aria-labelledby="admin-reports-title"{% if not closedReports %} data-controller="admin-filter"{% endif %}>
 
 <h2 id="admin-reports-title">Signalements de messages</h2>
 <p>Seuls les messages ayant été signalés par un participant apparaissent ici.</p>
 {% if not closedReports %}
-<div class="admin-search"><label for="report-search">Rechercher dans les messages</label><input id="report-search" type="search" placeholder="Joueur, guilde, motif…" data-admin-filter-target="query" data-action="input->admin-filter#filter"><output data-admin-filter-target="count"></output></div>
+<div class="admin-search flex-wrap"><label for="report-search">Rechercher dans les messages</label><input id="report-search" type="search" placeholder="Joueur, guilde, motif…" data-admin-filter-target="query" data-action="input->admin-filter#filter"><output data-admin-filter-target="count"></output></div>
 {% endif %}
 {% for report in reports %}
 <article class="panel admin-report-card"{% if not closedReports %} data-admin-filter-target="row"{% endif %} aria-labelledby="message-report-{{ report.id }}">
-<header class="admin-report-heading"><h3 id="message-report-{{ report.id }}">Signalement #{{ report.id }} · {{ report.message.recipient ? 'Message privé' : 'Message de guilde' }}</h3><span class="badge">{{ closedReports ? (report.status == 'dismissed' ? 'Classé sans suite' : 'Message masqué') : 'À traiter' }}</span></header>
+<header class="admin-report-heading d-flex flex-wrap align-items-baseline"><h3 id="message-report-{{ report.id }}">Signalement #{{ report.id }} · {{ report.message.recipient ? 'Message privé' : 'Message de guilde' }}</h3><span class="badge">{{ closedReports ? (report.status == 'dismissed' ? 'Classé sans suite' : 'Message masqué') : 'À traiter' }}</span></header>
 <p>{{ report.createdAt|date('d/m/Y H:i') }} · {{ report.reporter.displayName }}</p>
 <p>{% if report.message.recipient %}Message privé de {{ report.message.sender.displayName }} à {{ report.message.recipient.displayName }}{% else %}Message de la guilde {{ report.message.guild.name }} par {{ report.message.sender.displayName }}{% endif %} · {{ report.message.createdAt|date('d/m/Y H:i') }}</p>
 <blockquote>{{ report.message.content }}</blockquote><p>Motif : {{ report.reason }}</p>
@@ -64,7 +64,7 @@
 <p>Contexte conservé au moment du signalement. Le traitement ne déclenche aucune sanction automatique.</p>
 {% for report in playerReports %}
 <article class="panel admin-report-card">
-<header class="admin-report-heading"><h3>Signalement joueur #{{ report.id }} · {{ report.context.target_username }}</h3><span class="badge">{{ closedReports ? (report.status == 'dismissed' ? 'Classé sans suite' : 'Traité') : 'À traiter' }}</span></header>
+<header class="admin-report-heading d-flex flex-wrap align-items-baseline"><h3>Signalement joueur #{{ report.id }} · {{ report.context.target_username }}</h3><span class="badge">{{ closedReports ? (report.status == 'dismissed' ? 'Classé sans suite' : 'Traité') : 'À traiter' }}</span></header>
 <p>{{ report.createdAt|date('d/m/Y H:i') }} · Univers {{ report.context.universe_name }} (#{{ report.context.universe_id }})</p>
 <p>Auteur : {{ report.context.reporter_username }} (#{{ report.context.reporter_id }}) · Joueur visé : {{ report.context.target_username }} (#{{ report.context.target_id }})</p>
 <p>Classement consulté : {{ playerReportCategories[report.context.category] }} · rang #{{ report.context.rank }} · calcul du {{ report.context.leaderboard_at|date('d/m/Y H:i') }}.</p>

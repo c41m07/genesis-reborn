@@ -35,7 +35,7 @@
     <section class="event-board-challenges" aria-labelledby="active-challenges-title">
         <h3 id="active-challenges-title">Défis et rotations en cours</h3>
         {% for challenge in activeChallenges %}
-        <article class="panel event-board-challenge" aria-labelledby="event-preview-{{ challenge.event.id }}-title">
+        <article class="panel event-board-challenge d-grid" aria-labelledby="event-preview-{{ challenge.event.id }}-title">
             <div>
                 <h4 id="event-preview-{{ challenge.event.id }}-title">{{ challenge.name }}</h4>
                 <p>{{ challenge.weekly ? 'Rotation hebdomadaire' : 'Défi collectif' }} · {{ challenge.objective.label }}</p>

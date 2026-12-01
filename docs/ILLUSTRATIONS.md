@@ -1,5 +1,11 @@
 # Prompts des illustrations du catalogue
 
+## Panoramas Horizon du 30 novembre 2026
+
+Les cinq fonds originaux ont été générés pour Genesis Reborn à partir de références visuelles du jeu. La colonie au crépuscule, le site d’extraction, le laboratoire, le chantier orbital et la batterie planétaire occupent chacun une bande indépendante. Les fichiers WebP **horizon-colonie**, **horizon-batiments**, **horizon-recherche**, **horizon-chantier** et **horizon-defenses** se trouvent dans [les illustrations du jeu](../app/public/art/). Exports de 2 172 pixels de large et respectivement 158, 131, 125, 120 et 140 pixels de haut. Le cadrage CSS recentre la scène selon la largeur disponible. Titres, rangs et commandes restent des éléments HTML.
+
+Le catalogue conserve les trois rangs illustrés de chacune de ses 52 familles. Tout nouvel item nécessite sa définition et sa silhouette avant production de ses trois vues.
+
 ## Illustrations des unités économiques — 16 novembre 2026
 
 Six illustrations originales 4:3, une par rang de chaque famille, sont générées

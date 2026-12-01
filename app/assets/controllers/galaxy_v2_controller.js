@@ -5,7 +5,7 @@ const galaxyHelp = 'Glisser pour naviguer · Molette pour zoomer · Cliquer sur 
 const solarHelp = 'Cliquez sur une planète pour sa vue rapprochée ; utilisez la liste pour sa fiche.';
 const missionColors = {
     explore: '#00d4ff', spy: '#a78bfa', colonize: '#2dd4a0', transport: '#34d399',
-    market: '#ffd378', attack: '#f43f5e', conquer: '#ffb040', defend: '#60a5fa', orbit: '#f472b6', station: '#2dd4a0',
+    guild_hall_convoy: '#69dcc0', market: '#ffd378', attack: '#f43f5e', conquer: '#ffb040', defend: '#60a5fa', orbit: '#f472b6', station: '#2dd4a0',
 };
 const mapMarkers = {
     unknown: { symbol: '?', color: '#ffda66', label: 'Inexploré' },
@@ -1083,6 +1083,12 @@ export default class extends Controller {
             const arrival = Date.parse(flight.arrivalAt || '');
             if (!Number.isFinite(departure) || !Number.isFinite(arrival) || arrival <= departure) continue;
             let progress = this.flightProgress(flight, now);
+            // Un vol local se superpose au disque du système sur la carte d’ensemble.
+            if (flight.mission === 'guild_hall_convoy' && origin === destination && !flight.recallRoute) {
+                const point = this.galaxyPoint(origin);
+                this.drawFlightArrow(ctx, point.x + 14, point.y - 10, flight.status === 'returning' ? -1 : 1, 0, missionColors[flight.mission]);
+                continue;
+            }
             let from = origin, to = destination;
             const marketReturn = flight.mission === 'market' && flight.status === 'returning';
             if (marketReturn) {
@@ -1926,9 +1932,10 @@ export default class extends Controller {
             this.drawMarkers(ctx, [{ ...marker, symbol: marker.symbol + (planet.relation === 'npc' ? ' ' + planet.conquestLevel : '') }], x, y - planetRadius - 10);
         }
         const entry = { x: centerX + (this.solarLayoutCache.radiusX + 24) * this.systemScale, y: centerY };
-        this.drawLocalFlights(ctx, system, entry);
+        const hallPoint = { x: centerX + (mobile ? 35 : 55) * this.systemScale, y: centerY - 16 * this.systemScale };
+        this.drawLocalFlights(ctx, system, entry, hallPoint);
         this.drawRelayContacts(ctx, system, entry, { x: centerX, y: centerY });
-        if (this.mode === 'system') this.layoutStations(system, centerX, centerY, mobile);
+        if (this.mode === 'system') this.layoutStations(system, centerX, centerY, hallPoint);
     }
 
     hideStations() {
@@ -1938,7 +1945,7 @@ export default class extends Controller {
         this.updateStationLabel();
     }
 
-    layoutStations(system, centerX, centerY, mobile) {
+    layoutStations(system, centerX, centerY, hallPoint) {
         const hall = system.known && system.hall;
         // Le serveur publie ce signal privé après le vrai renseignement, pas à partir
         // d'un trajet ni du contenu du système. Aucune coordonnée de planète n'est créée.
@@ -1951,7 +1958,7 @@ export default class extends Controller {
         const scale = this.systemScale;
         const { radiusX, aspect, positions } = this.solarLayoutCache;
         const diameter = Math.min(24, ...positions.map(({ planet }) => planet.visual.screenRadius * 2));
-        this.setStation(this.hallStationTarget, hall, centerX + (mobile ? 35 : 55) * scale, centerY - 16 * scale, diameter);
+        this.setStation(this.hallStationTarget, hall, hallPoint.x, hallPoint.y, diameter);
         // La combinaison (.78, -.78) est en dehors de l'ellipse, y compris au zoom.
         // Ce décalage graphique ancré dans le système est indépendant des angles planétaires.
         this.setStation(this.pirateStationTarget, pirate, centerX + radiusX * .78 * scale, centerY - radiusX * aspect * .78 * scale, diameter);
@@ -2112,10 +2119,11 @@ export default class extends Controller {
         }
     }
 
-    drawLocalFlights(ctx, system, entryPoint) {
+    drawLocalFlights(ctx, system, entryPoint, hallPoint) {
         const now = Date.now() + this.serverClockOffset;
         // La position 10 est la frontière du système. Les positions 1 à 9 suivent leurs globes.
         const pointAt = position => {
+            if (position === 0) return hallPoint;
             if (position === 10) return entryPoint;
             const visual = system.planets.find(planet => planet.position === position)?.visual;
             return visual && { x: visual.sx, y: visual.sy };
@@ -2149,7 +2157,7 @@ export default class extends Controller {
             if (!leg && !flight.localLegs?.length && flight.originSystemId === system.id && flight.destinationSystemId === system.id) {
                 leg = { from: Number(flight.originCoordinates.split(':').at(-1)),
                     to: Number(flight.destinationCoordinates.split(':').at(-1)), start: 0, end: 1 };
-                if (!flight.destinationPlanetId) leg.to = 10;
+                if (!flight.destinationPlanetId) leg.to = flight.mission === 'guild_hall_convoy' ? 0 : 10;
             }
             if (!leg || leg.end <= leg.start || !Number.isFinite(routeProgress)) continue;
             const start = pointAt(leg.from);

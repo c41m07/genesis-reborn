@@ -12,7 +12,3 @@
     outline-offset: 4px;
 }
 .public-page .intro p, .public-page .auth-note, .public-page .auth-back { color: #b9c7dc; }
-.public-page .public-intro { max-width: 850px; margin-inline: auto; }
-.public-page .public-intro h1 { font-size: clamp(2rem, 5vw, 3.5rem); }
-.public-page .public-intro p { line-height: 1.7; }
-.public-page .public-intro .primary { display: inline-flex; }

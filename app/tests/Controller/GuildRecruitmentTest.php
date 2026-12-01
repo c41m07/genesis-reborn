@@ -75,16 +75,20 @@ final class GuildRecruitmentTest extends WebTestCase
         self::assertSelectorNotExists('#guild-recruitment');
         self::assertSelectorExists('[data-guild-recruitment-count][hidden]');
 
+        $this->browser->request('GET', '/guildes/candidatures');
+        self::assertResponseStatusCodeSame(403);
+
         $this->browser->loginUser($officer);
         $this->browser->request('GET', '/guildes');
         self::assertSelectorTextContains('[data-guild-recruitment-count]', '1');
         self::assertSelectorExists('.guild-action-count[data-guild-recruitment-count]:not([hidden])');
         self::assertSelectorTextContains('#guild-recruitment-description', '1 candidature de guilde à traiter');
-        $this->browser->request('GET', '/guildes');
-        self::assertSelectorTextContains('[data-guild-recruitment-count]', '1');
+        self::assertSelectorNotExists('#guild-recruitment');
+        $this->browser->clickLink('Candidatures');
+        self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('#guild-recruitment', 'RecruitCandidate');
-        $this->browser->submitForm('Accepter la candidature');
-        self::assertResponseRedirects('/guildes', 303);
+        $this->browser->submitForm('Accepter');
+        self::assertResponseRedirects('/guildes/candidatures', 303);
         self::assertSame($guild->id, $this->member($candidate)->guild->id);
         self::assertNull($this->entities->find(GuildRecruitment::class, $pending->id));
         $this->browser->followRedirect();

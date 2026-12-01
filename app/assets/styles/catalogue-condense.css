@@ -1,0 +1,140 @@
+/* Les mêmes panneaux de rang et formulaires servent aux cartes et aux lignes. */
+#main .catalogue-layout .catalog-condensed {
+    .building-grid { gap:10px; container-type:inline-size; }
+    article.building-card:not([hidden]) {
+        display:grid;
+        grid-template-columns:100px minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.95fr);
+        grid-template-areas:
+            "art title price gain buy"
+            "art level amounts gain buy"
+            "art ranks duration details buy"
+            "art queued duration details more"
+            "art . . . end";
+        align-content:center;
+        align-items:start;
+        min-height:0;
+        padding:12px;
+        column-gap:16px;
+        background:var(--pont-surface);
+        overflow:visible;
+    }
+    .building-card .building-rank:not([hidden]), .building-card .building-rank > .card-body,
+    .card-body > form, .card-body > .catalog-blocked, .core-construction-cost { display:contents; }
+    .building-card .catalogue-card-visual {
+        grid-area:art; display:block; align-self:stretch; min-height:78px; height:auto;
+        width:100%; aspect-ratio:auto; border-radius:5px; overflow:hidden; background:var(--panel);
+    }
+    .catalogue-card-visual > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+    .catalogue-card-visual .catalogue-family-mark { inset:auto 0 0; max-width:100%; padding:5px; gap:3px; border:0; border-radius:0; background:#0a1525e6; color:#ecf2fb; font-size:10px; }
+    .catalogue-family-mark .icon { width:12px; height:12px; }
+    .catalogue-card-identity { grid-area:title; display:flex; flex-wrap:wrap; justify-content:flex-start; align-items:center; gap:5px; min-height:0; }
+    .catalogue-card-identity h3 { flex:1 1 auto; margin:0; min-width:0; font-size:16px; line-height:1.2; }
+    .catalogue-card-identity .core-construction-quantity { order:3; display:flex; flex-wrap:wrap; flex-basis:100%; flex-direction:row; align-items:center; justify-content:flex-start; gap:6px; }
+    .catalogue-card-identity .quantity-input { width:max-content; max-width:100%; }
+    .catalogue-card-identity input[type=number] { min-width:6ch; }
+    .card-body > .catalog-level { grid-area:level; margin:3px 0; text-align:start; font-size:12px; }
+    .card-body > .catalog-queued { grid-area:queued; margin:2px 0 0; text-align:start; }
+    .building-card > .building-rank-tabs {
+        grid-area:ranks; position:static; width:fit-content; max-width:100%; align-self:start;
+        display:flex; flex-wrap:wrap; gap:3px; margin:4px 0 0; background:transparent; border:0;
+    }
+    .building-rank-tabs > .building-rank-tab:not([hidden]) {
+        flex:0 1 auto; min-height:32px; padding:3px 7px; border:1px solid var(--line);
+        border-radius:4px; background:var(--panel); line-height:1.2;
+    }
+    .building-rank-tabs > .building-rank-tab[aria-selected=true]:not([hidden]) { border-color:var(--accent); box-shadow:inset 0 -2px var(--accent); color:var(--accent); }
+    .building-rank-tab .building-rank-short { display:inline; }
+    .building-rank-tab .building-rank-narrow,.building-rank-tab .building-rank-full { display:none; }
+    .catalog-cost-heading { grid-area:price; align-self:start; margin:0; padding:0; border:0; font-size:12px; color:var(--muted); }
+    .costs.building-costs { grid-area:amounts; display:flex; justify-content:flex-start; flex-wrap:wrap; align-items:center; gap:4px 10px; margin:2px 0 3px; padding:0; border:0; }
+    .building-costs > span { display:inline-flex; align-items:center; flex-direction:row; gap:4px; width:auto; min-height:26px; padding:0; background:none; border:0; font-variant-numeric:tabular-nums; }
+    .building-costs [data-cost-amount] { font-size:14px; white-space:nowrap; }
+    .building-costs .icon { width:15px; height:15px; }
+    .build-duration { grid-area:duration; justify-content:flex-start; align-items:center; align-self:start; flex-wrap:wrap; gap:4px; min-height:0; margin:5px 0 0; }
+    .build-duration > small { margin:0; }
+    .build-duration span { margin:0; font-variant-numeric:tabular-nums; color:var(--text); }
+    :is(.core-catalogue-effects,.core-unit-gain) { grid-area:gain; margin:0; }
+    .core-catalogue-gain { padding:3px 0 4px 10px; border:0; border-left:2px solid var(--line); border-radius:0; background:transparent; }
+    .core-unit-details { grid-area:details; margin:4px 0 0; min-width:0; }
+    .core-unit-details .card-benefits { margin:0; padding:0; border:0; background:transparent; }
+    .core-unit-details summary { min-height:32px; padding:4px; color:var(--accent); }
+    .catalog-payment,.catalog-blocked > :is(.requirement,.catalog-prerequisites) { grid-area:buy; margin:0; min-width:0; width:100%; }
+    .catalog-blocked > .catalogue-next-rank { grid-area:more; margin:2px 0; }
+    .catalog-blocked > .catalog-blocked-action { grid-area:end; margin:0; }
+    .catalogue-no-quote { grid-area:price / price / amounts / amounts; margin:0; }
+    .catalog-info-trigger:focus-visible,.building-rank-tab:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    .catalog-build-action { min-height:44px; white-space:normal; }
+    .card-body > :is(.catalog-info-stats,aside.requirement) { grid-column:1/-1; margin:6px 0 0; }
+    @container (min-width:991px) {
+        .building-card:has(.core-construction-quantity):not([hidden]) {
+            grid-template-areas:
+                "art title price gain qty"
+                "art level amounts gain qty"
+                "art ranks duration details buy"
+                "art queued duration details more"
+                "art . . . end";
+        }
+        .catalogue-card-identity:has(.core-construction-quantity) { display:contents; }
+        .catalogue-card-identity:has(.core-construction-quantity) h3 { grid-area:title; padding-inline-end:30px; }
+        .catalogue-card-identity:has(.core-construction-quantity) .catalog-info { grid-area:title; justify-self:end; }
+        .catalogue-card-identity .core-construction-quantity { grid-area:qty; padding-bottom:6px; }
+    }
+    @container (max-width:990px) {
+        article.building-card:not([hidden]) {
+            grid-template-columns:80px minmax(0,1fr) minmax(0,1fr);
+            grid-template-areas:
+                "art title price" "art level amounts" "art ranks duration" "art queued duration"
+                "art gain buy" "art details buy" "art details more" "art . end";
+            column-gap:12px;
+        }
+    }
+    @container (max-width:550px) {
+        article.building-card:not([hidden]) {
+            padding:10px; grid-template-columns:64px minmax(0,1fr);
+            grid-template-areas:
+                "art title" "art level" "art queued" "ranks ranks"
+                "price price" "amounts amounts" "duration duration"
+                "gain gain" "details details" "buy buy" "more more" "end end";
+            column-gap:10px;
+        }
+        .building-card .catalogue-card-visual { min-height:64px; }
+        .catalogue-card-visual .catalogue-family-mark { position:static!important; }
+        .catalogue-card-visual .catalogue-family-mark:not(:has(strong)) { display:none!important; }
+        .catalogue-card-visual .catalogue-family-mark:has(strong) { position:absolute!important; }
+        .building-card > .building-rank-tabs { width:100%; margin:7px 0; }
+        .building-rank-tabs > .building-rank-tab:not([hidden]) { min-height:44px; }
+        .catalog-cost-heading { margin-top:4px; }
+        .build-duration { margin:2px 0 5px; }
+        .core-unit-details summary { min-height:44px; }
+        .catalog-payment { margin-top:5px; }
+    }
+}
+
+/* Variante de revue : les colonnes de chiffres occupent la largeur libérée
+   par la vignette. L’état et la famille restent indiqués sous le nom. */
+#main .catalogue-layout--registre .catalog-condensed {
+    @container (min-width:991px) {
+        article.building-card:not([hidden]) {
+            grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);
+            grid-template-areas:"title price gain buy" "level amounts gain buy" "ranks duration details buy" "art queued . more" ". . . end";
+            border-radius:3px!important;
+        }
+        .building-card:has(.core-construction-quantity):not([hidden]) {
+            grid-template-areas:"title price gain qty" "level amounts gain qty" "ranks duration details buy" "art queued . more" ". . . end";
+        }
+    }
+    @container (min-width:551px) {
+        .building-card .catalogue-card-visual { min-height:0; align-self:start; background:none; }
+        .catalogue-card-visual img { display:none; }
+        .catalogue-card-visual .catalogue-family-mark { position:static!important; padding:4px 0; background:none; color:var(--muted); }
+    }
+    @container (max-width:550px) {
+        article.building-card:not([hidden]) {
+            grid-template-columns:1fr;
+            grid-template-areas:"art" "title" "level" "queued" "ranks" "price" "amounts" "duration" "gain" "details" "buy" "more" "end";
+        }
+        .building-card .catalogue-card-visual { min-height:0; background:none; }
+        .catalogue-card-visual img { display:none; }
+        .catalogue-card-visual .catalogue-family-mark { position:static!important; display:inline-flex!important; background:none; color:var(--muted); }
+    }
+}

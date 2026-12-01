@@ -1,7 +1,7 @@
 {% import 'ui/macros.html.twig' as ui %}
 {% set selected = draft.composition|default(draft.rank is defined ? {(draft.rank): draft.cargos} : {}) %}
 {% if colonies|length > 1 %}
-    <form method="get" class="market-choose-origin" data-market-wizard-target="origin">
+    <form method="get" action="{{ path('app_market') }}#market-quote" class="market-choose-origin flex-wrap align-items-center gap-2 mb-3" data-market-wizard-target="origin">
         <input type="hidden" name="operation" value="{{ mode }}">
         <input type="hidden" name="resource" value="{{ draft.pay|default('metal') }}">
         <label for="market-origin">Colonie de départ</label>
@@ -22,10 +22,19 @@
             <p>Départ de {{ planet.name }} · {{ planet.coordinates }}</p>
             {% include 'fleet/_ship_selection_table.html.twig' with {
                 ships: cargoShips, catalog: cargoCatalog, fleetId: 'market-' ~ planet.id, fleetLimit: fleetLimit,
-                headingId: 'market-composition', loaded: true, loadedComposition: {transport:selected}, progressiveMax: true
+                headingId: 'market-composition', loaded: true, loadedComposition: {transport:selected}, progressiveMax: true, foldGroups: true
             } only %}
+            {% set atDock = cargoShips|filter(ship => ship.quantity > 0) %}
+            {% if atDock is empty %}
+                <div class="desk-empty"><strong>Aucun cargo à quai sur {{ planet.name }}</strong>
+                    {% for other in colonies|filter(colony => colony.id != planet.id) %}
+                        <a href="{{ path('app_market', {planet:other.id, operation:mode, resource:draft.pay|default('metal')}) }}#market-quote">Voir les cargos de {{ other.name }} →</a>
+                    {% endfor %}
+                    <a href="{{ path('app_colony', {id:planet.id, section:'ships'}) }}">Ouvrir le chantier spatial</a>
+                </div>
+            {% endif %}
             <span role="status" data-fleet-quantity-target="status" data-market-wizard-target="notice"></span>
-            <button type="button" class="primary" hidden data-market-wizard-target="control" data-action="market-wizard#next">Choisir la mission</button>
+            <button type="button" class="primary" hidden data-market-wizard-target="control" data-action="market-wizard#next"{% if atDock is empty %} disabled{% endif %}>Choisir la mission</button>
         </fieldset>
         <fieldset data-market-wizard-target="step">
             <legend tabindex="-1">Mission commerciale</legend>

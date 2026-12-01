@@ -1,0 +1,376 @@
+/* Vue A : un flux de guilde à gauche, les repères collectifs à droite. */
+body.authenticated .guild-workspace .guild-overview-hero.guild-hub-hero {
+    grid-template-columns: 80px minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: 150px;
+    padding-block: 18px;
+}
+body.authenticated .guild-workspace .guild-overview-hero > :is(.guild-public-logo, .guild-hub-emblem) {
+    grid-row: auto;
+    align-self: center;
+    width: 80px;
+    height: 80px;
+}
+body.authenticated .guild-workspace .guild-overview-identity {
+    grid-column: 2;
+}
+body.authenticated .guild-workspace .guild-overview-hero .guild-channel-link {
+    align-self: center;
+    grid-column: 3;
+    justify-self: end;
+}
+body.authenticated .social-board .guild-overview-approved {
+    grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr);
+    gap: 18px;
+}
+body.authenticated .social-board .guild-overview-approved .guild-overview-details,
+.guild-overview-stream,
+.guild-hall-dashboard-main,
+.guild-hall-dashboard-side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 16px;
+    min-width: 0;
+}
+body.authenticated .social-board .guild-overview-approved .guild-overview-details > .panel {
+    height: auto;
+}
+.guild-design-eyebrow {
+    margin: 0 0 6px;
+    color: var(--accent);
+    font-size: .76rem;
+}
+.guild-overview-hall {
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: center;
+}
+.guild-overview-hall img {
+    width: 100%;
+    object-fit: contain;
+}
+.guild-overview-hall :is(h2, p) {
+    margin: 0;
+}
+.guild-overview-hall p {
+    margin-top: 5px;
+}
+.guild-overview-project {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 8px;
+}
+.guild-overview-project > :is(label, progress) {
+    margin: 0;
+}
+.guild-overview-project progress {
+    grid-column: 1 / -1;
+    width: 100%;
+}
+body.authenticated .social-board .guild-overview-hero .core-guild-stats {
+    margin-block: 6px 0;
+}
+body.authenticated .social-board .guild-overview-hero .core-guild-stats > div {
+    padding-block: 4px;
+}
+body.authenticated .social-board .guild-overview-approved .guild-message-preview {
+    padding-block: 10px;
+}
+body.authenticated .social-board .guild-overview-approved .guild-message-preview p {
+    margin-top: 4px;
+}
+body.authenticated .social-board .guild-overview-approved .guild-overview-relations > div {
+    padding-block: 8px;
+    border-color: transparent;
+    background: transparent;
+}
+body.authenticated .social-board .guild-overview-approved :is(.guild-overview-read-all, .guild-hub-actions > a:first-child) {
+    color: var(--accent);
+    background: var(--bg);
+    border-color: var(--social-border);
+}
+.guild-design-project-rate {
+    color: var(--accent);
+}
+
+/* Vue B : opérations et stocks en tête ; l’annuaire renvoie aux formulaires existants. */
+.guild-hall-dashboard {
+    display: grid;
+    grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+    margin: 18px 0;
+}
+body.authenticated .social-board .guild-hall-dashboard .panel {
+    margin: 0;
+}
+.guild-hall-station {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 176px;
+    background: radial-gradient(ellipse at 86% 25%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 63%), var(--panel);
+}
+.guild-hall-station img {
+    width: min(27%, 174px);
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: contain;
+}
+.guild-hall-station > div {
+    min-width: 0;
+}
+.guild-hall-station h2 {
+    margin: 3px 0 4px;
+    font-size: clamp(1.6rem, 2.8vw, 2.65rem);
+    overflow-wrap: anywhere;
+}
+.guild-hall-actions,
+.guild-hall-funding-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px 12px;
+}
+.guild-design-state {
+    display: inline-block;
+    width: fit-content;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 4px 8px;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+    font-size: .85rem;
+    font-weight: 700;
+}
+.guild-hall-station .guild-design-state {
+    color: var(--guild-hall-ok, #87d8b4);
+}
+body[data-theme="light"] .guild-hall-station {
+    --guild-hall-ok: #256347;
+}
+.guild-design-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    font-weight: 700;
+}
+.guild-design-inline .icon {
+    width: 14px;
+    height: 14px;
+}
+.guild-hall-operations .guild-hall-actions {
+    margin-block: 8px;
+}
+.guild-hall-operations p {
+    margin-bottom: 8px;
+}
+.guild-hall-deposit {
+    width: fit-content;
+    margin: 12px 0;
+}
+body.authenticated .guild-hall-warehouse .guild-hall-stocks > div {
+    display: block;
+    border-bottom: 0;
+    margin: 0;
+    padding: 0;
+}
+.guild-hall-stocks dd {
+    margin: 2px 0 0;
+    overflow-wrap: anywhere;
+}
+.guild-hall-stocks dd strong {
+    font-size: clamp(1.05rem, 1.5vw, 1.5rem);
+    color: var(--text);
+}
+.guild-hall-stocks dd span {
+    color: var(--muted);
+}
+.guild-hall-stocks meter {
+    display: block;
+    width: 100%;
+    margin-top: 5px;
+    accent-color: var(--gold);
+}
+.guild-hall-directory ul {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+}
+.guild-hall-directory li {
+    display: grid;
+    grid-template-columns: 35px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 11px;
+    padding: 12px 0 4px;
+    border-top: 1px solid var(--line);
+}
+.guild-hall-directory li :is(h3, p) {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.guild-design-symbol {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+    border: 1px solid var(--line);
+    border-radius: 6px;
+}
+.guild-hall-directory-action {
+    display: grid;
+    justify-items: end;
+}
+.guild-hall-directory-action .guild-design-state {
+    text-align: center;
+}
+.guild-hall-content [id] {
+    scroll-margin-top: 180px;
+}
+
+/* Financement : état et chiffres séparés du formulaire, ordre de lecture natif. */
+body.authenticated .social-board .guild-hall-content.project-active-layout {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+.guild-hall-funding-title {
+    justify-content: space-between;
+}
+.guild-hall-funding-title h2 {
+    margin: 0;
+}
+.guild-hall-funding .hall-progress-value {
+    margin: 18px 0 4px;
+    color: var(--text);
+    font-size: clamp(1.3rem, 2.5vw, 2.1rem);
+    overflow-wrap: anywhere;
+}
+.guild-hall-funding progress,
+.guild-overview-project progress {
+    accent-color: var(--accent);
+}
+.guild-hall-funding-form select {
+    margin-bottom: 10px;
+}
+.guild-hall-dashboard :is(.primary, .secondary),
+.guild-overview-hall .primary,
+.guild-overview-stream .secondary,
+.guild-hall-funding-form .primary {
+    min-height: 44px;
+}
+
+/* Compacité des panneaux sur grand écran sans réduire les cibles clavier et tactiles. */
+body.authenticated .social-board--guild-hall > .page-heading {
+    margin-bottom: 14px;
+}
+body.authenticated .social-board--guild-hall > .page-heading .guild-design-eyebrow {
+    margin: 0 0 6px;
+}
+body.authenticated .social-board .guild-hall-dashboard :is(h2, h3, p),
+body.authenticated .social-board .guild-hall-content :is(.guild-hall-funding, .guild-hall-funding-form) :is(h2, h3, p) {
+    margin-block-end: 8px;
+}
+body.authenticated .social-board .guild-hall-dashboard .guild-hall-directory li :is(h3, p) {
+    margin-block-end: 3px;
+}
+body.authenticated .social-board .guild-hall-dashboard .guild-hall-station h2 {
+    font-size: clamp(1.45rem, 2.45vw, 2.5rem);
+}
+body.authenticated .social-board .guild-hall-dashboard .guild-hall-stocks,
+body.authenticated .social-board .guild-hall-funding-form .hall-resource-fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px 10px;
+}
+body.authenticated .social-board .guild-hall-funding-form fieldset {
+    min-inline-size: 0;
+    margin-inline: 0;
+    padding: 6px 0 0;
+    border: 0;
+}
+body.authenticated .social-board .guild-hall-funding-form :is(input, select) {
+    min-height: 44px;
+    margin-block: 0 8px;
+}
+body.authenticated .social-board .guild-hall-funding-form label {
+    margin-block-start: 6px;
+}
+body.authenticated .social-board .guild-hall-funding-form .primary {
+    width: fit-content;
+    margin-top: 8px;
+}
+@media (max-width: 1050px) {
+    body.authenticated .social-board .guild-hall-dashboard .guild-hall-stocks,
+    body.authenticated .social-board .guild-hall-funding-form .hall-resource-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 1190px) {
+    .guild-hall-directory li {
+        grid-template-columns: 35px minmax(0, 1fr);
+    }
+    .guild-hall-directory-action {
+        grid-column: 2;
+        grid-template-columns: minmax(0, auto) auto;
+        justify-content: start;
+        align-items: center;
+        gap: 8px;
+    }
+}
+@media (max-width: 1050px) {
+    body.authenticated .social-board .guild-overview-approved,
+    body.authenticated .social-board .guild-hall-content.project-active-layout,
+    .guild-hall-dashboard {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 720px) {
+    body.authenticated .guild-workspace .guild-overview-hero.guild-hub-hero {
+        grid-template-columns: 54px minmax(0, 1fr);
+        padding: 14px;
+    }
+    body.authenticated .guild-workspace .guild-overview-hero > :is(.guild-public-logo, .guild-hub-emblem) {
+        grid-column: 1;
+        width: 54px;
+        height: 54px;
+    }
+    body.authenticated .guild-workspace .guild-overview-identity {
+        grid-column: 2;
+    }
+    body.authenticated .guild-workspace .guild-overview-hero .guild-channel-link {
+        grid-column: 1 / -1;
+        justify-self: stretch;
+        max-width: none;
+    }
+    .guild-overview-hall {
+        grid-template-columns: 58px minmax(0, 1fr);
+        gap: 9px;
+    }
+    .guild-overview-hall .primary {
+        grid-column: 1 / -1;
+    }
+    .guild-hall-station {
+        align-items: flex-start;
+    }
+    .guild-hall-station img {
+        width: min(22%, 88px);
+    }
+    .guild-hall-content [id] {
+        scroll-margin-top: 120px;
+    }
+}
+@media (max-width: 480px) {
+    body.authenticated .social-board .guild-hall-warehouse .guild-hall-stocks {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .guild-hall-deposit {
+        width: 100%;
+    }
+}

@@ -123,12 +123,18 @@ export default class extends Controller {
         if (new URLSearchParams(location.search).get('focusItem') === '1') {
             const scheduledHash = location.hash;
             const previousFocus = document.activeElement;
-            requestAnimationFrame(() => {
-                // Une ancre ne reprend pas la main après un nouveau focus ou une nouvelle ancre.
+            const focusRank = () => requestAnimationFrame(() => {
                 if (tab.isConnected && location.hash === scheduledHash && document.activeElement === previousFocus) {
                     tab.focus({ preventScroll: true });
                 }
             });
+            // Chromium positionne l’ancre native avant load et peut retirer le focus du rang.
+            if (document.readyState === 'complete') focusRank();
+            else {
+                this.focusNavigation?.abort();
+                this.focusNavigation = new AbortController();
+                window.addEventListener('load', focusRank, { once: true, signal: this.focusNavigation.signal });
+            }
         }
     }
 
@@ -143,7 +149,10 @@ export default class extends Controller {
         }, remaining);
     }
 
-    disconnect() { clearTimeout(this.highlightTimer); }
+    disconnect() {
+        clearTimeout(this.highlightTimer);
+        this.focusNavigation?.abort();
+    }
 
     update() {
         this.element.classList.toggle('catalog-condensed', !!this.state.compact);

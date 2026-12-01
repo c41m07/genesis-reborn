@@ -14,5 +14,5 @@
         </ul>
     {% endif %}
     {% if relay.limited %}<p class="muted">Trafic dense : la liste n’est pas exhaustive.</p>{% endif %}
-    <a href="{{ path('app_guild_hall', {_fragment:'hall-relay'}) }}">Actualiser les contacts</a>
+    <a href="{{ path('app_guild_hall_service', {service:'relay',_fragment:'hall-relay'}) }}">Actualiser les contacts</a>
 </section>

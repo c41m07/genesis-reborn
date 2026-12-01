@@ -1,15 +1,17 @@
 {% extends 'base.html.twig' %}
 {% block title %}Bourse de ressources · Genesis Reborn{% endblock %}
 {% block body %}
-<div class="market-space">
+<div class="market-space market-review">
     {% include 'market/_banner.html.twig' with {destination:'station',world:member.universe,cents:account.cents|default(0),banner:banner} only %}
     {% include 'market/_navigation.html.twig' %}
-    <p class="panel">Votre solde : <strong>{{ (account.cents|default(0) / 100)|number_format(2, ',', ' ') }} crédits</strong></p>
     {% set mode = draft.operation|default('barter') %}
     {% set zone = member.player.preferences.timezone|default('Europe/Paris') %}
     {% if not market or not market.enabled %}
         <p class="panel">La Bourse n’accepte pas de nouveaux départs dans cet univers. Les convois engagés terminent leur trajet.</p>
     {% else %}
+        <nav class="desk-shortcuts" aria-label="Sections du comptoir">
+            <a href="#market-prices">Cours et stocks</a><a href="#market-quote">Préparer un convoi</a><a href="#market-tracking">Suivi des convois</a>
+        </nav>
         <div class="market-space">
             <section class="panel" aria-labelledby="market-prices">
                 <p class="market-kicker">Marché · {{ member.universe.name }}</p>
@@ -45,8 +47,8 @@
                 {% include 'market/_price_history.html.twig' with {history: history, labels: labels, zone: zone} only %}
             </section>
             <section class="panel fleet-redesign" aria-labelledby="market-quote" data-controller="market-wizard">
-                <p class="market-kicker">Préparer un échange</p>
-                <h2 id="market-quote">Votre devis</h2>
+                <p class="market-kicker">Comptoir de la station</p>
+                <h2 id="market-quote">{{ quote ? "Vérifier le devis" : "Préparer un convoi" }}</h2>
                 <div class="fleet-wizard-steps" role="group" aria-label="Étapes du devis">
                     {% for label in ['Composition', 'Mission', 'Destination', 'Confirmation'] %}
                         <span data-market-wizard-target="indicator" {% if quote and loop.last %}class="active" aria-current="step"{% endif %}><i>{{ loop.index }}</i>{{ label }}</span>
@@ -55,6 +57,7 @@
                 {% if quote %}
                     {% set q = quote.details %}
                     <h3>{{ operations[q.operation] }}</h3>
+                    <p class="desk-quote-status" role="status" data-quote-expires="{{ quote.expires }}">Devis valable jusqu’à {{ quote.expires|date('H:i:s', zone) }} · {{ zone }}</p>
                     {% if q.operation != 'barter' %}
                         <p>{{ q.quantity|quantity(0) }} {{ labels[q.pay] }}{% if q.operation in ['buy','sell'] %} · {{ q.operation == 'buy' ? 'À payer' : 'Produit net de la vente' }} : <strong>{{ (q.creditCents / 100)|number_format(2, ',', ' ') }} crédits</strong> (frais de {{ fee }} % inclus){% endif %}.</p>
                     {% else %}

@@ -5,7 +5,7 @@
 <p class="admin-patchnote-actions"><a class="primary" href="{{ path('app_admin_patchnote_new') }}">Nouvelle patchnote</a></p>
 <form method="get" class="panel admin-patchnote-filters" aria-labelledby="patchnote-filter-title">
     <h2 id="patchnote-filter-title">Filtrer les patchnotes</h2>
-    <div class="admin-patchnote-field">
+    <div class="admin-patchnote-field d-grid">
         <label for="patchnote-status">Statut</label>
         <select id="patchnote-status" name="status">
             <option value="">Tous</option>
@@ -13,7 +13,7 @@
             <option value="published" {{ statusFilter == 'published' ? 'selected' : '' }}>Publiées</option>
         </select>
     </div>
-    <div class="admin-patchnote-field">
+    <div class="admin-patchnote-field d-grid">
         <label for="patchnote-search">Recherche</label>
         <input id="patchnote-search" name="q" value="{{ search }}" placeholder="Titre ou version">
     </div>
@@ -21,7 +21,7 @@
 </form>
 {# La liste publique ouvre une note dès publishedAt <= maintenant, en UTC. #}
 {% set publicationNow = date('now', 'UTC') %}
-<ul class="admin-patchnote-list">
+<ul class="list-unstyled admin-patchnote-list p-0">
     {% for note in patchNotes %}
         <li><article class="panel patchnote-editor">
             <h2>{{ note.title }}</h2>
@@ -35,7 +35,7 @@
     {% else %}<li class="panel">Aucune patchnote pour ces filtres.</li>{% endfor %}
 </ul>
 {% if pages > 1 %}
-    <nav class="admin-mission-pages" aria-label="Pagination des patchnotes">
+    <nav class="admin-mission-pages d-flex align-items-center justify-content-between" aria-label="Pagination des patchnotes">
         {% if page > 1 %}<a class="secondary" href="{{ path('app_admin_patchnotes', {status: statusFilter, q: search, page: page - 1}) }}">Page précédente</a>{% endif %}
         <span>Page {{ page }} / {{ pages }}</span>
         {% if page < pages %}<a class="secondary" href="{{ path('app_admin_patchnotes', {status: statusFilter, q: search, page: page + 1}) }}">Page suivante</a>{% endif %}

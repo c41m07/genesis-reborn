@@ -438,7 +438,16 @@ final class ResourceMarketTest extends WebTestCase
         self::assertSame('awaiting_colony', $trade->status);
         self::assertSame($conquerorStock, $this->stock($origin->id, 'nano'));
 
-        $fallback = $this->em->getRepository(Planet::class)->findOneBy(['solarSystem' => $origin->solarSystem, 'owner' => null, 'npcPlanet' => false]);
+        // Le départ est aléatoire. Le convoi peut rejoindre toute autre colonie du même univers.
+        $fallback = $this->em->getRepository(Planet::class)->createQueryBuilder('planet')
+            ->join('planet.solarSystem', 'system')
+            ->join('system.galaxy', 'galaxy')
+            ->where('galaxy.universe = :universe AND planet.owner IS NULL AND planet.npcPlanet = false')
+            ->setParameter('universe', $universe)
+            ->orderBy('planet.id', 'ASC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
         self::assertNotNull($fallback);
         $fallback->owner = $member;
         $resources->initialize($fallback, true);
@@ -705,6 +714,7 @@ final class ResourceMarketTest extends WebTestCase
         $this->client->followRedirect();
         $sellerAccount = $this->em->find(MarketAccount::class, $member->id);
         $buyerAccount = $this->em->find(MarketAccount::class, $buyer->currentPlayerUniverse->id);
+        self::assertEquals(1, $this->em->getConnection()->fetchOne("SELECT amount FROM achievement_progress WHERE player_id=? AND track='trade'", [$seller->id]));
         self::assertSame(1300 + 10500, $sellerAccount->cents);
         self::assertSame(39500, $buyerAccount->cents);
         $sales = $this->em->getRepository(MarketPlayerSale::class)->findAll();

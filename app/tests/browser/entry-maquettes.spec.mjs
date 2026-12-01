@@ -43,10 +43,10 @@ test('Maquette publique : proportions de l’accueil, connexion et mode étroit'
   const form = await page.locator('.entry-access-panel').boundingBox();
   const scene = await page.locator('.entry-access-context').boundingBox();
   expect(form.x).toBeGreaterThan(135);
-  expect(form.x).toBeLessThan(190);
-  expect(form.width).toBeGreaterThan(550);
-  expect(form.width).toBeLessThan(650);
-  expect(scene.x).toBeGreaterThan(form.x + form.width);
+  expect(scene.x).toBeLessThan(190);
+  expect(form.width).toBeGreaterThan(630);
+  expect(form.width).toBeLessThan(720);
+  expect(form.x).toBeGreaterThan(scene.x + scene.width);
   expect(scene.height).toBeGreaterThan(700);
   expect(scene.height).toBeLessThan(820);
   expect((await page.locator('footer').boundingBox()).y).toBeLessThan(1070);

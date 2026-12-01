@@ -136,11 +136,11 @@ const commonPages = [{
 }, ...[['/flottes', 'Missions actives'], ['/flottes/preparer', 'Préparer une mission'], ['/flottes/orbites', 'Demandes d’orbite'], ['/flottes/quai', 'À quai et stationnements'], ['/flottes/compositions', 'Mes compositions'], ['/flottes/compositions/creer', 'Créer une composition']].map(([url, title]) => ({
   url,
   title,
-  entry: '/flottes',
+  entry: '/flottes/preparer',
   space: 'Navigation des flottes',
   active: url.endsWith('/creer') ? '/flottes/compositions' : url,
   audit: url === '/flottes/preparer'
-})), ...[['/boosts', 'Boosts'], ['/inventaire/boites', 'Boîtes'], ['/inventaire/recompenses', 'Récompenses en attente']].map(([url, title]) => ({
+})), ...[['/boosts', 'Boosts de durée'], ['/inventaire/boites', 'Boîtes'], ['/inventaire/recompenses', 'Récompenses en attente']].map(([url, title]) => ({
   url,
   title,
   entry: '/boosts',

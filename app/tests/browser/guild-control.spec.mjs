@@ -1,3 +1,4 @@
+import { openFirstStepsGuide } from './support/first-steps-guide.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { queryIsolatedSql, runIsolatedSql } from './support/game-fixtures.mjs';
 import AxeBuilder from '@axe-core/playwright';
@@ -55,7 +56,8 @@ test('L1C A : rôles, formulaires, traités et confirmations natives de gestion'
     await member.getByRole('button', { name: 'Demander à rejoindre' }).click();
     await expect(member.getByText('Candidature envoyée. Elle doit être acceptée par la guilde.', { exact: true })).toBeVisible();
     await page.goto('/guildes');
-    await page.getByRole('button', { name: 'Accepter la candidature', exact: true }).click();
+    await page.goto('/guildes/candidatures');
+    await page.getByRole('button', { name: /Accepter la candidature de/ }).click();
     await expect(page.getByText('Demande acceptée : l’adhésion est enregistrée.', { exact: true })).toBeVisible();
     await member.goto('/guildes');
     await page.goto('/guildes/grades?rank=0');
@@ -155,7 +157,7 @@ test('L1C A : rôles, formulaires, traités et confirmations natives de gestion'
               };
             })).toEqual({ belowName: true, fitsCard: true, textLines: 1 });
             if (width === 1920 || width === 390) {
-              const guide = page.locator('.first-steps-popup');
+              const guide = await openFirstStepsGuide(page);
               await expect(guide).toHaveAttribute('open', '');
               await expect(guide.locator('.first-steps-popup-mount')).toBeVisible();
               await expect(guide.locator('summary[aria-label="Fermer Premiers pas"]')).toBeVisible();
@@ -304,7 +306,8 @@ test('Recrutement : présentation, badge des recruteurs et invitation acceptée 
     await expect(more.locator('.menu-guild-action-count')).toBeVisible();
     await expect(more.locator('.menu-guild-action-count')).toHaveText('1');
     await expect(more).toHaveAccessibleDescription(/1 candidature de guilde à traiter/);
-    await page.getByRole('button', { name: 'Accepter la candidature', exact: true }).click();
+    await page.goto('/guildes/candidatures');
+    await page.getByRole('button', { name: /Accepter la candidature de/ }).click();
     await expect(page.locator('#guild-recruitment')).toHaveCount(0);
     await expect(actionBadge).toBeHidden();
     await expect(more.locator('.menu-guild-action-count')).toBeHidden();

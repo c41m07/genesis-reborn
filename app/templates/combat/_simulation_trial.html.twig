@@ -1,12 +1,12 @@
 {% from 'ui/macros.html.twig' import icon %}
 <p>{{ trial.rounds_played }} rounds joués · pertes fictives, aucune unité réellement détruite.</p>
-<div class="simulation-versus">
+<div class="simulation-versus d-grid">
     {% for camp,title in {attacker:'Camp attaquant',defender:'Camp défenseur'} %}
         {% set report = trial.report[camp] %}
         <section class="simulation-camp" aria-labelledby="simulation-camp-{{ trial.seed }}-{{ camp }}">
             <h3 id="simulation-camp-{{ trial.seed }}-{{ camp }}">{{ title }}</h3>
             {% if report.rows %}
-                <table class="data-table simulation-losses">
+                <table class="data-table simulation-losses w-100">
                     <caption class="visually-hidden">{{ title }} · effectifs par type et rang</caption>
                     <thead><tr><th scope="col">Unité</th><th scope="col">Engagés</th><th scope="col">Survivants</th><th scope="col">Pertes</th></tr></thead>
                     <tbody>

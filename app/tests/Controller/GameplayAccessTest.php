@@ -213,7 +213,7 @@ final class GameplayAccessTest extends WebTestCase
         $flight=new Fleet();$flight->playerUniverse=$m;$flight->homePlanet=$second;$flight->destination=$first;$flight->destinationSystem=$first->solarSystem;$flight->status='returning';$flight->mission='transport';$flight->departureAt=$start;$flight->arrivalAt=$now->modify('+90 seconds');$this->em->persist($flight);
         $enemy=new Fleet();$enemy->playerUniverse=$b->currentPlayerUniverse;$enemy->homePlanet=$foreign;$enemy->destinationSystem=$foreign->solarSystem;$enemy->status='traveling';$enemy->mission='explore';$enemy->departureAt=$start;$enemy->arrivalAt=$now->modify('+90 seconds');$this->em->persist($enemy);$this->em->flush();
         $flightId=$flight->id;$enemyId=$enemy->id;$this->client->loginUser($a);$crawler=$this->client->request('GET','/planetes/'.$first->id);self::assertResponseIsSuccessful();
-        self::assertCount(3,$crawler->filter('.dashboard-activity [data-queue-type]'));self::assertSame('+1',$crawler->filter('[data-queue-type="building"] .queue-extra')->text());
+        self::assertCount(3,$crawler->filter('.pont-files [data-queue-type]'));self::assertSame('+1',$crawler->filter('[data-queue-type="building"] .queue-extra')->text());
         self::assertSame($start->modify('+300 seconds')->format('c'),$crawler->filter('[data-queue-type="building"] [data-progress-total-value]')->attr('data-progress-total-value'));
         self::assertCount(1,$crawler->filter('[data-active-fleet="'.$flightId.'"]'));self::assertCount(0,$crawler->filter('[data-active-fleet="'.$enemyId.'"]'));
         self::assertStringContainsString('RETOUR',$crawler->filter('[data-active-fleet="'.$flightId.'"]')->text());

@@ -36,7 +36,7 @@
 </form>
 <section class="panel admin-case-results">
     <h2>{{ total }} dossier(s)</h2>
-    <ul class="admin-monitor-report-list admin-case-list">
+    <ul class="admin-monitor-report-list admin-case-list d-grid p-0">
         {% for dossier in cases %}
             <li>
                 <a href="{{ path('app_admin_case', {id: dossier.id}) }}">
@@ -51,7 +51,7 @@
     </ul>
 </section>
 {% if pages > 1 %}
-    <nav class="admin-mission-pages" aria-label="Pagination des dossiers">
+    <nav class="admin-mission-pages d-flex align-items-center justify-content-between" aria-label="Pagination des dossiers">
         {% if page > 1 %}<a href="{{ path('app_admin_cases', filters|merge({page: page - 1})) }}">Précédent</a>{% endif %}
         <span>Page {{ page }} / {{ pages }}</span>
         {% if page < pages %}<a href="{{ path('app_admin_cases', filters|merge({page: page + 1})) }}">Suivant</a>{% endif %}

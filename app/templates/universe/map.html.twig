@@ -7,7 +7,7 @@
         <div><p class="core-galaxy-kicker">Galaxie</p><h1>Liste des systèmes</h1><p>Retrouvez le système sélectionné entre la carte et la liste.</p></div>
         <span class="badge">{{ systems|length }} systèmes</span>
     </div>
-    <div class="panel galaxy-list-toolbar">
+    <div class="panel galaxy-list-toolbar justify-content-between">
         {% include 'ui/galaxy_tabs.html.twig' %}
         <form class="galaxy-list-select" method="get" action="{{ path('app_map') }}" data-controller="galaxy-select" data-action="change->galaxy-select#change">
             <div>
@@ -30,13 +30,13 @@
         </div>
     </div>
     <p class="map-origin-note">{% if map_origin %}Les missions rapides partent de <strong>{{ map_origin.name }}</strong> · {{ map_origin.coordinates() }}.{% else %}Sélectionnez une planète dans votre empire pour envoyer une mission rapide.{% endif %}</p>
-    <div class="galaxy-list-layout">
+    <div class="galaxy-list-layout d-grid">
         <section class="panel galaxy-index" aria-labelledby="galaxy-index-title">
             <div class="section-heading">
                 <h2 id="galaxy-index-title">Systèmes de {{ selected_galaxy.name|default('la galaxie') }}</h2>
             </div>
             <div class="table-scroll galaxy-index-scroll" role="region" tabindex="0" aria-label="Liste des systèmes, zone défilante">
-                <table id="galaxy-index-table" class="data-table galaxy-index-table">
+                <table id="galaxy-index-table" class="data-table galaxy-index-table w-100">
                     <thead><tr><th scope="col">Système</th><th scope="col">Découverte</th><th scope="col">Planètes</th><th scope="col">Action</th></tr></thead>
                     <tbody>
                     {% for row in systems %}
@@ -71,12 +71,12 @@
                 </header>
                 {% if selected_system.known %}
                     {% if selected_system.hall %}{% include 'universe/_guild_hall_marker.html.twig' with {hall:selected_system.hall} only %}{% endif %}
-                    <ul class="galaxy-index-planets">
+                    <ul class="galaxy-index-planets list-unstyled d-grid p-0">
                         {% for p in selected_system.planets|sort((a,b)=>a.position<=>b.position) %}
                             <li>
                                 <div><strong>{{ p.name }}</strong> <small>[{{ p.coordinates() }}]</small></div>
                                 <p>{% if p.owner and p.owner.id==membership.id %}Votre colonie{% elseif p.owner %}{{ p.owner.forgotten ? 'Empire oublié · PNJ' : p.owner.displayName }}{% elseif p.npcPlanet %}Faction PNJ · niveau {{ p.conquestLevel }}{% else %}Planète inhabitée{% endif %}</p>
-                                <div class="galaxy-actions">
+                                <div class="galaxy-actions d-flex flex-wrap">
                                     {% include 'ui/map_conquest_actions.html.twig' with {map_action_class:'secondary'} %}
                                     {% if p.owner and p.owner.id==membership.id %}
                                         <a class="secondary" href="{{ path('app_colony',{id:p.id}) }}">Gérer {{ ui.icon('arrow') }}</a>
@@ -96,7 +96,7 @@
                         {% include 'ui/map_quick_mission.html.twig' with {quick_mission:'explore',quick_target:system.id} %}
                     </div>
                 {% endif %}
-                <a class="primary galaxy-open-map" href="{{ path('app_map_v2',{galaxy:system.galaxy.id,system:system.id}) }}">Ouvrir la fiche sur la carte {{ ui.icon('arrow') }}</a>
+                <a class="primary galaxy-open-map d-flex align-items-center justify-content-center" href="{{ path('app_map_v2',{galaxy:system.galaxy.id,system:system.id}) }}">Ouvrir la fiche sur la carte {{ ui.icon('arrow') }}</a>
             </section>
         {% endif %}
     </div>

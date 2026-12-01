@@ -14,11 +14,11 @@
         </div>
         {% if calendarVisible %}<a class="secondary" href="{{ path('app_advent_edition', {id: editionId}) }}">Retour au calendrier</a>{% else %}<a class="secondary" href="{{ path('app_inventory_pending') }}">Retour aux récompenses en attente</a>{% endif %}
     </div>
-    {% if approvedDesign %}<div class="advent-credit-grid">{% endif %}
+    {% if approvedDesign %}<div class="advent-credit-grid d-grid gap-3">{% endif %}
     <section class="panel" aria-labelledby="advent-credit-choice-title">
         <h2 id="advent-credit-choice-title">{% if approvedDesign %}{{ ui.icon('galaxy') }} {% endif %}Commande dans {{ membership.universe.name }}</h2>
         {% if error %}<p role="alert" id="advent-credit-error">{{ error }}</p>{% endif %}
-        <form method="get" action="{{ path('app_advent_credit', {id: editionId, claimId: claimId}) }}" class="advent-door-form">
+        <form method="get" action="{{ path('app_advent_credit', {id: editionId, claimId: claimId}) }}" class="advent-door-form d-grid">
             <label for="advent-credit-colony">Colonie destinataire</label>
             <select id="advent-credit-colony" name="colony" required>
                 <option value="">Choisir une colonie</option>

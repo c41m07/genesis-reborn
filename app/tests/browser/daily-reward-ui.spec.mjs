@@ -10,7 +10,7 @@ async function login(page, email, password, remember = false) {
     await page.getByRole('button', { name: /Connexion/ }).click();
 }
 
-async function newMember(page, { asAdmin = false, remember = false } = {}) {
+async function newMember(page, { asAdmin = false, remember = false, universeName = 'Omega' } = {}) {
     const id = crypto.randomUUID().slice(0, 8);
     const email = 'daily-reward-menu-' + id + '@example.test';
     const password = crypto.randomUUID() + 'Aa1!';
@@ -27,7 +27,7 @@ async function newMember(page, { asAdmin = false, remember = false } = {}) {
     await login(page, email, password, remember);
     await expect(page).toHaveURL(/univers/);
     await expect(page.getByRole('dialog', { name: 'Récompense quotidienne' })).toBeHidden();
-    await page.locator('.universe-card').filter({ has: page.getByRole('heading', { name: /Omega/ }) }).getByRole('button').click();
+    await page.locator('.universe-card').filter({ has: page.getByRole('heading', { name: new RegExp(universeName) }) }).getByRole('button').click();
     await expect(page).toHaveURL(/planetes\/\d+$/);
 
     return { email, password, home: page.url() };
@@ -140,7 +140,7 @@ test('Quotidiennes : le cookie de mémorisation ne lance pas la fenêtre', async
     await expect(page.locator('.topbar').getByRole('link', { name: 'Quotidiennes', exact: true })).toBeVisible();
 });
 
-test('Barre du jeu : encarts, cinq raccourcis, droits, focus et infobulles', async ({ page, browser, baseURL }) => {
+test('Barre du jeu : encarts, six raccourcis, droits, focus et infobulles', async ({ page, browser, baseURL }) => {
     const member = await newMember(page, { asAdmin: true });
     const header = page.locator('.topbar');
     const closeAvailable = tab => tab.getByRole('dialog', { name: 'Récompense quotidienne' })
@@ -172,7 +172,7 @@ test('Barre du jeu : encarts, cinq raccourcis, droits, focus et infobulles', asy
     const order = header.locator('[data-header-tooltip]:visible');
     await expect(events).toBeVisible();
     expect(await order.evaluateAll(nodes => nodes.map(node => node.dataset.headerTooltip))).toEqual([
-        'Quotidiennes', 'Messages', 'Wiki', 'Feedback', 'Admin',
+        'Quotidiennes', 'Messages', 'Wiki', 'Hauts faits', 'Feedback', 'Admin',
     ]);
     const visibleTooltip = () => wiki.evaluate(node => {
         const rect = node.getBoundingClientRect();
@@ -215,4 +215,57 @@ test('Barre du jeu : encarts, cinq raccourcis, droits, focus et infobulles', asy
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('genesis:message-count', { detail: { count: 0 } })));
     await expect(mail).toBeHidden();
     await expect(wiki).toBeFocused();
+});
+
+test('Hauts faits : obtenir AlphaTesteur, consulter la coupe et équiper le titre sur mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    runIsolatedSql(process.env.BROWSER_ROUTER, "UPDATE universe SET name='AlphaTest' WHERE slug='omega-1'");
+    const member = await newMember(page, { universeName: 'AlphaTest' });
+    runIsolatedSql(process.env.BROWSER_ROUTER, `
+        INSERT INTO achievement_progress (player_id, universe_id, track, amount, milestones)
+        SELECT p.id, m.universe_id, 'freight', 5000, JSON_ARRAY()
+        FROM player p JOIN player_universe m ON m.id = p.current_player_universe_id WHERE p.email = '${member.email}'`);
+    await page.getByRole('dialog', { name: 'Récompense quotidienne' }).waitFor();
+    await page.keyboard.press('Escape');
+    const trophy = page.getByRole('link', { name: 'Hauts faits', exact: true });
+    const wikiIcon = page.locator('a[data-header-tooltip="Wiki"] svg');
+    const trophyIcon = trophy.locator('svg');
+    await expect(trophyIcon).toBeVisible();
+    for (const property of ['width', 'height', 'stroke-width', 'stroke', 'fill']) {
+        const reference = await wikiIcon.evaluate((icon, name) => getComputedStyle(icon).getPropertyValue(name), property);
+        await expect(trophyIcon).toHaveCSS(property, reference);
+    }
+    await expect(trophy.locator('.admin-notification-count')).toHaveText('1');
+    await trophy.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Nouveaux titres' })).toBeVisible();
+    await expect(page.locator('section[aria-labelledby="achievement-news"]')).toContainText('AlphaTesteur');
+    await expect(trophy.locator('.admin-notification-count')).toBeHidden();
+    await expect(page.locator('main ol li')).toHaveCount(32);
+    const progress = page.getByRole('progressbar', { name: 'Progression en Cartographie' });
+    await expect(progress).toHaveAttribute('max', '1');
+    await expect(progress).toHaveAttribute('value', '0');
+    const freight = page.getByRole('progressbar', { name: 'Progression en Logistique' });
+    await expect(freight).toHaveJSProperty('position', 0.5);
+    await expect(page.locator('link[href*="bootstrap-game"]')).toHaveCount(1);
+    await expect(page.locator('main')).toContainText('Quartier-maître');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.getByRole('link', { name: 'Équiper un titre' }).click();
+    await expect(page.locator('link[href*="bootstrap-game"]')).toHaveCount(1);
+    await expect(page.locator('main .genesis-bootstrap')).toHaveCount(0);
+    await page.getByLabel('Titre : AlphaTesteur').check();
+    await page.locator('form[action="/profil/cosmetiques"] button').click();
+    await expect(page.getByLabel('Titre : AlphaTesteur')).toBeChecked();
+    await trophy.click();
+    await expect(page.getByRole('heading', { name: 'Nouveaux titres' })).toHaveCount(0);
+    await page.goto('/profil/preferences');
+    await page.getByLabel('Thème de l’interface').selectOption('light');
+    await page.getByRole('button', { name: 'Enregistrer les paramètres' }).click();
+    await trophy.click();
+    await expect(page.locator('body')).toHaveAttribute('data-theme', 'light');
+    for (const width of [1440, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect(trophy).toBeInViewport();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
 });

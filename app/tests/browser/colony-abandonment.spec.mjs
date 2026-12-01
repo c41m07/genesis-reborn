@@ -1,3 +1,4 @@
+import { openFirstStepsGuide } from './support/first-steps-guide.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import AxeBuilder from '@axe-core/playwright';
 import { prepareOwnedColony, revealVirginPlanet, runIsolatedSql, queryIsolatedSql } from './support/game-fixtures.mjs';
@@ -34,6 +35,7 @@ test('Dernière planète : bilan consultable au toucher, abandon indisponible',a
   const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});const page=await context.newPage();
   try {
     const user=await enter(page);await page.goto('/planetes');
+    await page.getByText('Options de '+user.name,{exact:true}).tap();
     await page.getByRole('link',{name:'Préparer l’abandon de '+user.name,exact:true}).tap();
     await expect(page.getByRole('heading',{name:'Abandon indisponible',exact:true})).toBeVisible();
     await expect(page.getByRole('alert')).toContainText('au moins une planète dans cet univers');
@@ -83,7 +85,7 @@ for(const touch of [false,true]) test('Abandon confirmé : pertes, trace et cont
       await expect(keyboardFocus).toHaveCSS('outline-style', 'solid');
       await expect.poll(() => keyboardFocus.evaluate(button => parseFloat(getComputedStyle(button).outlineWidth))).toBeGreaterThan(0);
     }
-    const guide = page.locator('.first-steps-popup-enhanced[open] .first-steps-popup-panel:visible');
+    const guide = (await openFirstStepsGuide(page)).locator('[data-first-steps-guide-fragment]');
     await expect(guide).toBeVisible();
     await confirm.scrollIntoViewIfNeeded();
     const action = await confirm.boundingBox(), help = await guide.boundingBox();
@@ -104,7 +106,8 @@ for(const touch of [false,true]) test('Abandon confirmé : pertes, trace et cont
         await expect(confirm).toBeInViewport();
         await confirm.tap();
       } else {
-        await page.keyboard.press('Enter');
+        // L’ouverture du guide a déplacé le focus sur sa flèche.
+        await confirm.press('Enter');
       }
       await page.waitForURL(new RegExp('/planetes#planet-' + user.other.id + '$'), { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('status').filter({ hasText: 'Colonie abandonnée.' })).toBeVisible();

@@ -1,3 +1,4 @@
+import { openFirstStepsGuide } from './support/first-steps-guide.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { grantSecondColony, queryIsolatedSql, revealVirginPlanet, runIsolatedSql } from './support/game-fixtures.mjs';
 import AxeBuilder from '@axe-core/playwright';
@@ -105,7 +106,7 @@ test('L3 A : inventaire guidé, confirmations, états vides et vacances dans les
         }
         await expect(nav.locator('[data-page="pending"]')).toHaveText('1 nouveau');
         if (key === 'boosts') {
-          const picker = page.getByLabel('Opération à accélérer', { exact: true });
+          const picker = page.getByRole('combobox', {name:'Opération à accélérer', exact:true});
           await picker.selectOption('queue-' + research);
           await expect(page.locator('.boost-operation:visible')).toHaveCount(1);
           await expect(page.locator('.boost-operation:visible')).toContainText('Avant-poste des Constellations Oubliées');
@@ -119,7 +120,8 @@ test('L3 A : inventaire guidé, confirmations, états vides et vacances dans les
           await expect(page.locator('.boost-operation:visible')).toHaveCount(1);
           if (width === 1440) {
             const stock = await page.locator('.inventory-boost-stock').boundingBox();
-            expect((await page.locator('.inventory-boost-use').boundingBox()).x).toBeGreaterThanOrEqual(stock.x + stock.width);
+            const operation = await page.locator('.inventory-boost-use').boundingBox();
+            expect(stock.x).toBeGreaterThanOrEqual(operation.x + operation.width);
           }
         }
         if (key === 'boxes') {
@@ -134,10 +136,10 @@ test('L3 A : inventaire guidé, confirmations, états vides et vacances dans les
         if (key === 'boosts' || key === 'boxes') {
           const launcher = key === 'boosts' ? page.locator(`form[action$="/queue/${queue}"]`).getByRole('button') : page.locator('.resource-box-form').first().getByRole('button');
           if (key === 'boosts' && [1440, 1920, 390].includes(width)) {
-            // Le guide d’un nouveau membre reste ouvert sans recouvrir l’action.
-            const guide = page.locator('.first-steps-popup-enhanced[open] .first-steps-popup-panel:visible');
+            // Le guide ouvert à la demande reste visible sans recouvrir l’action.
+            const guide = (await openFirstStepsGuide(page)).locator('[data-first-steps-guide-fragment]');
             await expect(guide).toBeVisible();
-            await page.getByLabel('Opération à accélérer', { exact: true }).focus();
+            await page.getByRole('combobox', {name:'Opération à accélérer', exact:true}).focus();
             await page.keyboard.press('Tab');
             await expect(launcher).toBeFocused();
             await launcher.scrollIntoViewIfNeeded();

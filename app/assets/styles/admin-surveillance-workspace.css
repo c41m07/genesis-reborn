@@ -8,8 +8,6 @@ body.admin-console.admin-surveillance-workspace .page-heading > div {
 }
 
 body.admin-console.admin-surveillance-workspace .admin-surveillance-back {
-    display: inline-flex;
-    align-items: center;
     min-height: 46px;
     margin-bottom: 24px;
 }
@@ -42,7 +40,6 @@ body.admin-console.admin-surveillance-workspace .admin-surveillance-form {
 }
 
 body.admin-console.admin-surveillance-workspace .admin-surveillance-field {
-    display: grid;
     min-width: 0;
     gap: 8px;
 }
@@ -125,7 +122,6 @@ body.admin-console.admin-surveillance-workspace .admin-surveillance-signals h3 {
 }
 
 body.admin-console.admin-surveillance-workspace .admin-surveillance-links {
-    display: grid;
     gap: 10px;
 }
 
@@ -159,7 +155,6 @@ body.admin-console.admin-surveillance-workspace .admin-mission-table {
 }
 
 body.admin-console.admin-surveillance-workspace .admin-missions-table {
-    width: 100%;
     min-width: 0;
     table-layout: fixed;
     font-size: 13px;
@@ -187,7 +182,6 @@ body.admin-console.admin-surveillance-workspace .admin-missions-table th a {
 }
 
 body.admin-console.admin-surveillance-workspace .admin-mission-facts {
-    display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
 }
@@ -203,7 +197,6 @@ body.admin-console.admin-surveillance-workspace .admin-mission-facts :is(dt, dd)
 
 /* La quantité doit rester visible auprès du vaisseau, y compris sur téléphone. */
 body.admin-console.admin-surveillance-workspace .admin-mission-units {
-    width: 100%;
     min-width: 0;
     table-layout: fixed;
 }

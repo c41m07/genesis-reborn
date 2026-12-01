@@ -1,3 +1,4 @@
+import { openFirstStepsGuide } from './support/first-steps-guide.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { prepareOwnedColony, revealVirginPlanet, runIsolatedSql, queryIsolatedSql } from './support/game-fixtures.mjs';
 import AxeBuilder from '@axe-core/playwright';
@@ -98,7 +99,7 @@ test('L2A A : missions en lignes, trois étapes, devis et rappel sur ordinateur 
       await expect(recap).toContainText('8 Basique');
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
       const recapBox = await recap.boundingBox();
-      const tableBox = await form.locator('.fleet-composition-table').boundingBox();
+      const tableBox = await form.locator('.fleet-composition-table').filter({has:form.page().locator('[name="ships[transport]"]')}).boundingBox();
       if (width >= 1200) expect(recapBox.x).toBeGreaterThanOrEqual(tableBox.x + tableBox.width);
       else expect(recapBox.y + recapBox.height).toBeLessThanOrEqual(tableBox.y);
       if (width === 1920) {
@@ -142,8 +143,8 @@ test('L2A A : missions en lignes, trois étapes, devis et rappel sur ordinateur 
       await checkLayout(page, width);
       await capture(page, testInfo, 'confirmation', theme, width);
       if ([1920, 390].includes(width)) {
-        // Le guide d’un nouveau joueur reste ouvert et la confirmation reste atteignable.
-        const guide = page.locator('.first-steps-popup-enhanced[open]');
+        // Le guide est ouvert à la demande et la confirmation reste atteignable.
+        const guide = await openFirstStepsGuide(page);
         const send = form.getByRole('button', { name: /Envoyer la flotte/ });
         await expect(guide.locator('.first-steps-popup-panel:visible')).toBeVisible();
         await form.getByRole('button', { name: 'Estimer le trajet', exact: true }).focus();
@@ -152,7 +153,9 @@ test('L2A A : missions en lignes, trois étapes, devis et rappel sur ordinateur 
         await send.scrollIntoViewIfNeeded();
         const panel = await guide.locator('.first-steps-popup-panel:visible').boundingBox();
         const action = await send.boundingBox();
-        expect(panel.y).toBeGreaterThanOrEqual(action.y + action.height);
+        const overlaps = action.x < panel.x + panel.width && panel.x < action.x + action.width
+          && action.y < panel.y + panel.height && panel.y < action.y + action.height;
+        expect(overlaps).toBe(false);
         expect(await send.evaluate(button => {
           const box = button.getBoundingClientRect();
           return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));

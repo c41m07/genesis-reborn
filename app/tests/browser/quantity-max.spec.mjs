@@ -27,11 +27,16 @@ test('Les quantités du Chantier et des Défenses restent lisibles au clavier', 
         await page.goto(`/planetes/${planet}?section=${section}`);
         const panel = page.locator(`#item-${slug}-basic`);
         const input = panel.getByRole('spinbutton', { name: 'Quantité' });
-        // Reproduire aussi le devis recalculé par Max avant de vérifier les dimensions des tuiles.
+        await page.setViewportSize({ width: 390, height: 900 });
+        await input.fill('291');
+        await input.press('Tab');
+        await expect(input).toHaveAttribute('max', /[0-9]+/);
+        // Comparer la valeur affichée au devis du serveur après le passage de la saisie à Max.
         const preview = page.waitForResponse(response => response.url().includes('/construction-maximum'));
         await panel.getByRole('button', { name: /^Max : quantité maximale/ }).click();
-        await preview;
-        await expect.poll(async () => Number(await input.inputValue())).toBeGreaterThan(1);
+        const quote = await (await preview).json();
+        expect(quote.maximum).toBeGreaterThan(1);
+        await expect(input).toHaveValue(String(quote.maximum));
         for (const width of [1920, 1440, 390, 320]) {
             await page.setViewportSize({ width, height: 900 });
             for (const value of ['100', '291', '1234567890']) {
