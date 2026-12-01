@@ -17,6 +17,9 @@ class NorthpolFlight
     #[ORM\Column(type: 'json', nullable: true)]
     public ?array $composition = null;
 
+    #[ORM\Column(nullable: true)]
+    public ?\DateTimeImmutable $withdrawnAt = null;
+
     public function __construct(
         #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
         public NorthpolWave $wave,

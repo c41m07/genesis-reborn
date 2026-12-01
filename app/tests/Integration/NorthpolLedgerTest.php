@@ -129,6 +129,7 @@ final class NorthpolLedgerTest extends KernelTestCase
         $this->clock->modify('+11 minutes');
         self::assertNull($flights->lineup($wave));
         self::assertFalse($flights->admit($wave, $fleet, 'old-token'));
+        self::assertFalse($flights->withdraw($wave, $fleet, $fleet->dispatchToken));
         self::assertTrue($flights->admit($wave, $fleet, $fleet->dispatchToken));
         $ship->quantity = 2;
         $this->em->flush();
@@ -168,6 +169,24 @@ final class NorthpolLedgerTest extends KernelTestCase
         $this->expectExceptionMessage('dans cet univers');
 
         $flights->register($wave, $fleet);
+    }
+
+    public function testAWithdrawnFlightDoesNotBlockTheWaveOrRejoinOnRedelivery(): void
+    {
+        $wave = $this->wave();
+        $this->clock->modify('-20 minutes');
+        $flights = new NorthpolFlights($this->em, new GameManager($this->em), $this->clock);
+        [$fleet] = $this->outboundFleet($this->member, '2026-12-18T11:30:00Z');
+        $this->ledger->prepare($this->member->universe, $this->schedule, $fleet->destinationSystem);
+        $flights->register($wave, $fleet);
+        $token = $fleet->dispatchToken;
+
+        self::assertFalse($flights->withdraw($wave, $fleet, 'old-token'));
+        self::assertTrue($flights->withdraw($wave, $fleet, $token));
+        self::assertFalse($flights->withdraw($wave, $fleet, $token));
+        $this->clock->modify('+11 minutes');
+        self::assertFalse($flights->admit($wave, $fleet, $token));
+        self::assertSame([], $flights->lineup($wave));
     }
 
     public function testTheEditionCannotSwapItsDestinationAfterPreparation(): void

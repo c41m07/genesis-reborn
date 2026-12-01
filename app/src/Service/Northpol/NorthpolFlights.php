@@ -28,8 +28,8 @@ final readonly class NorthpolFlights
         }
 
         return $this->manager->transaction(function () use ($wave, $fleet): NorthpolFlight {
-            $this->manager->lockCurrent($wave);
             $this->manager->lockCurrent($fleet);
+            $this->manager->lockCurrent($wave);
             $existing = $this->receiptFor($fleet->id);
             if ($existing instanceof NorthpolFlight) {
                 if ($existing->wave->id !== $wave->id || !hash_equals($existing->dispatchToken, $fleet->dispatchToken)) {
@@ -74,9 +74,10 @@ final readonly class NorthpolFlights
     public function admit(NorthpolWave $wave, Fleet $fleet, string $token): bool
     {
         return $this->manager->transaction(function () use ($wave, $fleet, $token): bool {
-            // Le futur worker doit prendre le même verrou de vague avant de toucher la flotte.
-            $this->manager->lockCurrent($wave);
+            // Le rappel verrouille déjà sa flotte. Toutes les mutations d’un
+            // reçu suivent flotte → vague → reçu ; la lecture de vague ne verrouille aucune flotte.
             $this->manager->lockCurrent($fleet);
+            $this->manager->lockCurrent($wave);
             $receipt = $this->receiptFor($fleet->id);
             if (!$receipt instanceof NorthpolFlight || $receipt->wave->id !== $wave->id
                 || !hash_equals($receipt->dispatchToken, $token) || !hash_equals($fleet->dispatchToken, $token)
@@ -87,7 +88,7 @@ final readonly class NorthpolFlights
             }
 
             $dueAt = self::storedUtc($receipt->dueAt);
-            if ($receipt->composition !== null || $dueAt > self::storedUtc($wave->startsAt)
+            if ($receipt->withdrawnAt !== null || $receipt->composition !== null || $dueAt > self::storedUtc($wave->startsAt)
                 || $this->clock->now() < $dueAt || self::storedUtc($fleet->arrivalAt) != $dueAt) {
                 return false;
             }
@@ -115,6 +116,31 @@ final readonly class NorthpolFlights
     }
 
     /**
+     * Le futur rappel appellera cette transition dans la transaction du retour,
+     * avant de remplacer le jeton du départ. Le reçu garde la trace du retrait.
+     */
+    public function withdraw(NorthpolWave $wave, Fleet $fleet, string $token): bool
+    {
+        return $this->manager->transaction(function () use ($wave, $fleet, $token): bool {
+            $this->manager->lockCurrent($fleet);
+            $this->manager->lockCurrent($wave);
+            $receipt = $this->receiptFor($fleet->id);
+            $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
+            if ($receipt === null || $receipt->wave->id !== $wave->id
+                || $receipt->membership->id !== $fleet->playerUniverse->id
+                || !hash_equals($receipt->dispatchToken, $token) || !hash_equals($fleet->dispatchToken, $token)
+                || $fleet->mission !== self::MISSION || $fleet->status !== 'traveling'
+                || $wave->resolvedAt !== null || $receipt->composition !== null || $receipt->withdrawnAt !== null
+                || $now >= self::storedUtc($receipt->dueAt)) {
+                return false;
+            }
+            $receipt->withdrawnAt = $now;
+
+            return true;
+        });
+    }
+
+    /**
      * Renvoie null tant que le début n’est pas atteint ou qu’une arrivée n’est pas traitée.
      * Une liste vide signifie au contraire qu’aucun vaisseau ne doit prendre part à la vague.
      *
@@ -135,6 +161,9 @@ final readonly class NorthpolFlights
                 ->getResult();
             $lineup = [];
             foreach ($receipts as $receipt) {
+                if ($receipt->withdrawnAt !== null) {
+                    continue;
+                }
                 if ($receipt->composition === null) {
                     // La date canonique fait foi, même si le worker d’arrivée a pris du retard.
                     return null;
