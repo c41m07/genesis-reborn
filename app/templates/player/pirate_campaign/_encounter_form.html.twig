@@ -11,7 +11,7 @@
               data-escort-form data-controller="fleet-quantity" data-fleet-quantity-limit-value="{{ form.total_limit }}">
             <input type="hidden" name="_token" value="{{ form.token }}">
             {% include 'fleet/_ship_selection_table.html.twig' with {
-                ships: form.ships, catalog: form.catalog, fleetId: 'pirate-' ~ mission,
+                ships: form.ships, catalog: form.catalog, effectiveTargets: form.effective_targets, fleetId: 'pirate-' ~ mission,
                 fleetLimit: form.total_limit, headingId: 'pirate-command-title', isEscort: true, foldGroups: true, loaded: false
             } only %}
             <p class="quantity-status" role="status" data-fleet-quantity-target="status"></p>

@@ -13,7 +13,7 @@
 {% endif %}
 {% endblock %}
 {% block body %}
-<div class="{{ section == 'overview' ? 'overview-page' : ('catalogue-layout' ~ (app.request.query.get('presentation') == 'registre' ? ' catalogue-layout--registre' : '')) }}" data-controller="colony-live" data-colony-live-url-value="{{ path('app_colony',{id:planet.id}) }}">
+<div class="{{ section == 'overview' ? 'overview-page' : ('catalogue-layout' ~ (app.request.query.get('presentation') == 'registre' ? ' catalogue-layout--registre' : '')) }}" data-controller="colony-live" data-colony-live-planet-value="{{ planet.id }}" data-colony-live-membership-value="{{ membership.id }}" data-colony-live-url-value="{{ path('app_colony',{id:planet.id}) }}">
 {% set catalogueHeader = {
     buildings: {title:'Pont d’ingénierie', intro:'Énergie, extraction et infrastructures de cette colonie.', art:'art/horizon-batiments.webp'},
     technologies: {title:'Laboratoire colonial', intro:'Développez les technologies partagées par vos colonies dans cet univers.', art:'art/horizon-recherche.webp'},
@@ -21,6 +21,7 @@
     defenses: {title:'Poste de défense planétaire', intro:'Installez les défenses adaptées aux menaces de cette colonie.', art:'art/horizon-defenses.webp'},
 }[section]|default(null) %}
 {% if catalogueHeader %}
+<div data-colony-live-target="notice" role="status" tabindex="-1"></div>
 <header class="page-heading core-catalogue-header core-catalogue-header--{{ section }}">
     <img class="core-catalogue-header-art position-absolute object-fit-cover h-100" src="{{ asset(catalogueHeader.art) }}" alt="" decoding="async">
     <div>

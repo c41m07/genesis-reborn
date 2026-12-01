@@ -19,8 +19,10 @@ final class EventPanelService
         }
         // Le panneau garde toutes ses occurrences en cours ou programmées, avec les mêmes critères que la liste.
         $events = $this->repo->playerChallengeEvents($membership, ['scheduled', 'active'], null, false);
+        $standings = $this->repo->panelChallengeStandings($membership, $events);
         foreach ($events as $event) {
-            $view=$this->challenges->view($event,$membership);
+            $standing = $standings[$event->id] ?? ['score' => 0.0, 'rank' => null];
+            $view = $this->challenges->panelView($event, $standing['score'], $standing['rank']);
             $items[]=['name'=>$view['name'],'description'=>$view['objective']['label'],'startsAt'=>$event->startedAt ?? $event->scheduledAt,'endsAt'=>$view['expected_end'],
                 'pending'=>$event->status==='scheduled' && $event->scheduledAt<=$this->clock->now(),'challenge'=>$view,'bonus'=>null];
         }

@@ -69,30 +69,64 @@ final class CombatEventService
 
     public function canAttack(PlayerUniverse $attacker, Planet $target, ?\DateTimeImmutable $departedAt = null): bool
     {
-        $defender = $target->owner;
-        if(!$attacker->isPlayerControlled() || $target->solarSystem->galaxy->universe->id!==$attacker->universe->id) return false;
-        if($defender!==null && $this->relations->nonAggression($attacker,$defender)) return false;
-        $occupation=$this->occupations->activeFor($target);
-        if($occupation!==null) {
-            if(!$this->occupations->isEnabled() || !$this->occupations->canOccupy($attacker) || $attacker->universe->id!==$occupation->occupant->universe->id) return false;
-            if($this->relations->nonAggression($attacker,$occupation->occupant)) return false;
-            $friendly=$attacker->id===$occupation->occupant->id || $this->relations->allied($attacker,$occupation->occupant);
-            return !$friendly || $this->occupationHasHostiles($target,$occupation->occupant);
-        }
-        if($this->occupations->isEnabled() && !$this->occupations->canOccupy($attacker)) return false;
-        if($defender===null) return $target->npcPlanet && !$this->vacations->isActive($attacker);
+        return $this->attackFilter($attacker, $departedAt)($target);
+    }
+
+    /** Le catalogue réutilise les lectures entre ses planètes. Chaque action obtient un filtre neuf.
+     * @param list<Planet> $candidates Planètes découvertes pour une seule lecture du catalogue.
+     * @return \Closure(Planet): bool
+     */
+    public function attackFilter(PlayerUniverse $attacker, ?\DateTimeImmutable $departedAt = null, array $candidates = []): \Closure
+    {
+        $occupations = $this->occupations->catalogueOccupations($candidates);
+        $pacts = [];
+        $commanderDecisions = [];
+        $attackerScore = null;
+        return function (Planet $target) use ($attacker, $departedAt, $occupations, &$pacts, &$commanderDecisions, &$attackerScore): bool {
+            $defender = $target->owner;
+            if (!$attacker->isPlayerControlled() || $target->solarSystem->galaxy->universe->id !== $attacker->universe->id) {
+                return false;
+            }
+            if ($defender !== null && ($pacts[$defender->id] ??= $this->relations->nonAggression($attacker, $defender))) {
+                return false;
+            }
+            // Deux colonies du même propriétaire peuvent avoir des occupants ou des flottes hostiles différents.
+            $occupation = array_key_exists($target->id, $occupations)
+                ? $occupations[$target->id]
+                : $this->occupations->activeFor($target);
+            if ($occupation !== null) {
+                if (!$this->occupations->isEnabled() || !$this->occupations->canOccupy($attacker) || $attacker->universe->id !== $occupation->occupant->universe->id) {
+                    return false;
+                }
+                if ($this->relations->nonAggression($attacker, $occupation->occupant)) {
+                    return false;
+                }
+                $friendly = $attacker->id === $occupation->occupant->id || $this->relations->allied($attacker, $occupation->occupant);
+                return !$friendly || $this->occupationHasHostiles($target, $occupation->occupant);
+            }
+            if ($this->occupations->isEnabled() && !$this->occupations->canOccupy($attacker)) {
+                return false;
+            }
+            if ($defender === null) {
+                return $target->npcPlanet && !$this->vacations->isActive($attacker);
+            }
+            return $commanderDecisions[$defender->id] ??= $this->canAttackCommander($attacker, $defender, $departedAt, $attackerScore);
+        };
+    }
+
+    private function canAttackCommander(PlayerUniverse $attacker, PlayerUniverse $defender, ?\DateTimeImmutable $departedAt, ?int &$attackerScore): bool
+    {
         if ($defender->universe->id !== $attacker->universe->id || $this->relations->allied($attacker, $defender)) return false;
         if ($this->vacations->isActive($attacker) || $this->vacations->isActive($defender)) return false;
         if($defender->isForgotten()) return true;
         $rules = $this->catalog->rules();
-        $scores = [];
-        foreach ($this->leaderboard->forUniverse($attacker) as $row) $scores[$row['membership']->id] = (int) $row['total_points'];
-        $attackerScore = $scores[$attacker->id] ?? 0;
-        $defenderScore = $scores[$defender->id] ?? 0;
+        $row = $this->leaderboard->scoreFor($defender);
+        $defenderScore = $row['total_points'] ?? 0;
         $protection = $rules['new_player_protection'] ?? [];
-        $defenderProtection = $this->playerProtection->status($defender, $defenderScore);
+        $defenderProtection = $row['protection'] ?? $this->playerProtection->status($defender, $defenderScore);
         if ($defenderProtection['active']) return false;
         if (($defenderProtection['status'] ?? null) === 'inactive') return true;
+        $attackerScore ??= $this->leaderboard->scoreFor($attacker)['total_points'] ?? 0;
         $ratio = max(1.0, (float) ($protection['attacker_score_ratio'] ?? 5));
         return $attackerScore <= max(1, $defenderScore) * $ratio
             || $this->repo->hasRecentAttack($defender, $attacker, $departedAt ?? $this->clock->now());

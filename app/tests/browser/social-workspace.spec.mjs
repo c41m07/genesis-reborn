@@ -95,7 +95,14 @@ test('L7E A : recherche, actualisation des non-lus et rédaction restent indépe
         // La recherche est une lecture : le nouveau message reste non lu jusqu’à l’ouverture du fil.
         runIsolatedSql(process.env.BROWSER_ROUTER,
             `INSERT INTO social_message(sender_id,recipient_id,content,created_at) VALUES(${peer.member},${owner.member},'Transport en attente de lecture.',UTC_TIMESTAMP())`);
+        const menuRefresh = page.waitForResponse(response => {
+            const url = new URL(response.url());
+            return url.pathname === '/messages/non-lus' && url.searchParams.get('conversations') === '0';
+        });
         await page.goto(`/messages/recherche?with=${peer.member}&q=Transport`);
+        const summary = await (await menuRefresh).json();
+        expect(summary.unread).toBe(1);
+        expect(summary).not.toHaveProperty('conversations');
         await expect(page.locator('.message-search-result')).toHaveCount(2);
         expect(Number(queryIsolatedSql(process.env.BROWSER_ROUTER,
             `SELECT COUNT(*) FROM social_message WHERE recipient_id=${owner.member} AND read_at IS NULL`))).toBe(1);

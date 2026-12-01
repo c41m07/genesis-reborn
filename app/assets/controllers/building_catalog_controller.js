@@ -98,6 +98,13 @@ export default class extends Controller {
         this.update();
     }
 
+    rememberOrderAnchor(event) {
+        // La carte est déjà à l’écran. Sa reconnexion garde le défilement et le focus du joueur.
+        const hash = '#' + event.detail.panelId;
+        history.replaceState(history.state, '', hash);
+        this.state.followedHash = hash;
+    }
+
     followHash() {
         const tab = this.tabTargets.find(candidate => candidate.hash === location.hash);
         if (!tab) return;

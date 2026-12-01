@@ -63,12 +63,23 @@ test('La Vue générale validée regroupe les accès et actualise les alertes sa
         const title = banner.locator('#pont-colonie');
         const titleSize = await title.boundingBox();
         const bannerHeight = (await banner.boundingBox()).height;
-        await scores.locator('summary').press('Enter');
+        if (width === 1920) await scores.locator('summary').click();
+        else await scores.locator('summary').press('Enter');
         await expect(scores.locator('.empire-points dt')).toHaveText(['Bâtiments', 'Recherche', 'Flotte']);
-        await expect(scores.locator('.overview-score-body')).toBeVisible();
+        const panel = scores.locator('.overview-score-body');
+        await expect(panel).toBeVisible();
+        const panelBounds = await panel.boundingBox();
+        const empireBounds = await page.locator('.pont-empire-bloc').boundingBox();
+        expect(panelBounds.y).toBeGreaterThanOrEqual(empireBounds.y);
+        expect(panelBounds.y + panelBounds.height).toBeLessThanOrEqual(empireBounds.y + empireBounds.height);
+        await panel.scrollIntoViewIfNeeded();
+        await expect(panel).toBeInViewport({ ratio: 1 });
+        await expect(scores.locator('.empire-points dd')).toHaveCount(3);
         expect((await banner.boundingBox()).height).toBe(bannerHeight);
         expect((await title.boundingBox()).height).toBe(titleSize.height);
+        await panel.screenshot({path: info.outputPath(`points-${theme}-${width}.png`), animations: 'disabled'});
         await scores.locator('summary').press('Enter');
+        await expect(panel).toBeHidden();
         await page.screenshot({ path: info.outputPath(`vue-voile-calme-${theme}-${width}.png`), animations: 'disabled' });
       }
     }
@@ -101,9 +112,7 @@ test('La Vue générale validée regroupe les accès et actualise les alertes sa
         const incoming = page.locator('.pont-local .incoming-attacks');
         const flights = page.locator('.pont-local [data-live-region="active-flights"]');
         expect((await incoming.boundingBox()).y).toBeLessThan((await flights.boundingBox()).y);
-        for (const queue of await page.locator('.pont-files details[data-queue-type]').all()) {
-            await queue.locator(':scope > summary').click();
-        }
+        await expect(page.locator('.pont-files .operation-type')).toHaveText(['Bâtiment', 'Vaisseaux & défenses', 'Recherche commune']);
         for (const section of ['buildings', 'technologies', 'ships', 'defenses']) {
           await expect(page.locator(`.overview-queue-links a[href="/planetes/${colony}?section=${section}"]`)).toBeVisible();
         }
@@ -135,17 +144,29 @@ test('La Vue générale validée regroupe les accès et actualise les alertes sa
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('genesis:refresh')));
     await expect(page.locator('.overview-attention')).toContainText('Stockages pleins');
 
-    await page.locator('[data-queue-type=building] > summary').click();
     await page.getByRole('link', { name: 'Ouvrir les bâtiments' }).click();
     await page.locator('#item-mine_metal-basic').getByRole('button', { name: /Améliorer .* niveau 1/ }).click();
     // Allonger uniquement la commande de cette base jetable pour vérifier un état occupé stable.
     runIsolatedSql(project, `UPDATE queue_item SET started_at=UTC_TIMESTAMP(),duration_seconds=86400 WHERE planet_id=${colony} AND queue_type='building'`);
+    for (const [type, slug, level, quantity] of [['shipyard', 'battleship', 'NULL', 3], ['research', 'engineering_foundations', 2, 1]]) {
+        runIsolatedSql(project, `INSERT INTO queue_item (planet_id, player_universe_id, queue_type, item_slug, tier, item_level, quantity, duration_seconds, queued_at, started_at, dispatch_token, paid_costs)
+            SELECT id, owner_id, '${type}', '${slug}', 'basic', ${level}, ${quantity}, 172800, UTC_TIMESTAMP(), UTC_TIMESTAMP(), UUID(), '{}' FROM planet WHERE id=${colony}`);
+    }
     runIsolatedSql(project, `UPDATE player SET preferences=JSON_SET(preferences,'$.theme','dark') WHERE email='${email}'`);
     for (const theme of ['dark', 'light']) {
       runIsolatedSql(project, `UPDATE player SET preferences=JSON_SET(preferences,'$.theme','${theme}') WHERE email='${email}'`);
       for (const width of [1920, 390]) {
         await page.setViewportSize({ width, height: width === 1920 ? 1080 : 844 });
         await page.goto(colonyUrl);
+        const queues = page.locator('.pont-files [data-queue-type]');
+        await expect(queues).toHaveCount(3);
+        for (const queue of await queues.all()) {
+            await expect(queue.locator('.operation-name')).toBeVisible();
+            await expect(queue.getByRole('progressbar')).toBeVisible();
+            await expect(queue.locator('.queue-details summary')).toBeVisible();
+            expect(await queue.evaluate(card => card.scrollWidth <= card.clientWidth + 1)).toBe(true);
+        }
+        await page.locator('.pont-files').screenshot({ path: info.outputPath(`files-${theme}-${width}.png`), animations: 'disabled' });
         await expect(page.locator('.core-empire-deadlines')).toContainText('Mine à ciel ouvert');
         await expect(page.locator('.core-empire-watch')).toContainText('Stockages pleins');
         await verifyBannerLayers(banner);
@@ -159,9 +180,8 @@ test('La Vue générale validée regroupe les accès et actualise les alertes sa
     runIsolatedSql(project, `UPDATE player SET preferences=JSON_SET(preferences,'$.theme','dark') WHERE email='${email}'`);
     await page.goto(colonyUrl);
     const queue = page.locator('[data-queue-type="building"]');
-    await queue.locator(':scope > summary').click();
     await expect(queue.locator('.operation-name')).toContainText('Mine à ciel ouvert');
-    await queue.locator('.queue-details summary').click();
+    await queue.locator('.queue-details summary').press('Enter');
     await expect(queue.getByRole('link', { name: /Préparer l’annulation/ })).toBeVisible();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
@@ -177,8 +197,7 @@ test('La Vue générale validée regroupe les accès et actualise les alertes sa
     try {
       const plain = await context.newPage();
       await plain.goto(colonyUrl);
-      await plain.locator('[data-queue-type=building] > summary').click();
-    await plain.getByRole('link', { name: 'Ouvrir les bâtiments' }).click();
+      await plain.getByRole('link', { name: 'Ouvrir les bâtiments' }).click();
       await expect(plain).toHaveURL(new RegExp(`/planetes/${colony}\\?section=buildings$`));
       await expect(plain.getByRole('heading', { name: 'Bâtiments.', exact: true })).toBeVisible();
       await plain.goBack();

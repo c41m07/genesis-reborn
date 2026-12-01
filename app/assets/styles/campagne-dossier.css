@@ -61,3 +61,13 @@
 .escort-comparison th:first-child,.escort-comparison caption { text-align:start; }
 #main .pirate-review .fleet-ship-group .fleet-composition-table tbody th { white-space:normal; }
 #main .pirate-review .fleet-ship-group .fleet-composition-name { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+
+#main .pirate-review .fleet-ship-group .pirate-escort-targets td {
+    padding: 8px 12px;
+    color: var(--text);
+    text-align: start;
+    white-space: normal;
+    font-size: 13px;
+    line-height: 1.45;
+}
+.pirate-escort-targets strong { color: var(--accent); }

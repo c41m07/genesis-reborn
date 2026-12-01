@@ -188,6 +188,10 @@ test('Campagne pirate : navigation, briefing discret et reconnaissance sans Java
     await bomberImage.evaluate(image => image.decode());
     const fighter = escortTable.getByRole('row', { name: /^Chasseur de patrouille/ });
     const [basic, intermediate, superior] = await fighter.getByRole('spinbutton').all();
+    const targets = escortTable.locator('.pirate-escort-targets td');
+    await expect(targets).toHaveText('Efficace contre · Intercepteur atmosphérique · Chasseur furtif');
+    await expect(basic).toHaveAccessibleDescription(/Efficace contre/);
+    await expect(escortTable.getByRole('table', {name:/Bombardiers/}).getByText(/Efficace contre/)).toHaveCount(0);
     await expect(fighter.getByRole('button')).toHaveCount(3);
     const [basicMax, intermediateMax, superiorMax] = await fighter.getByRole('button').all();
     await expect(fighter.locator('[data-fleet-stock-value]')).toHaveText(['(5)', '(2)', '(0)']);
@@ -209,6 +213,8 @@ test('Campagne pirate : navigation, briefing discret et reconnaissance sans Java
     expect((await journal.boundingBox()).y).toBeGreaterThanOrEqual(desktopDossier.y + desktopDossier.height);
     for (const [width, height] of [[1920, 1080], [390, 844]]) {
       await page.setViewportSize({ width, height });
+      await expect(targets).toBeVisible();
+      await escortTable.getByRole('table', { name: /Légers/ }).screenshot({path: info.outputPath('escorte-' + width + '.png'), animations: 'disabled'});
       await page.screenshot({ path: info.outputPath('P05-rapport-recu-' + width + 'x' + height + '.png'), scale: 'css', animations: 'disabled' });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if (width === 390) {
@@ -228,6 +234,17 @@ test('Campagne pirate : navigation, briefing discret et reconnaissance sans Java
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     }
     expect((await new AxeBuilder({ page }).include('.pirate-campaign').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+
+    // Le renseignement reste lisible dans le thème clair et sur le formulaire natif.
+    runIsolatedSql(project, `UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','light') WHERE email='${email}'`);
+    await nativePage.reload();
+    await expect(nativePage.locator('body')).toHaveAttribute('data-theme', 'light');
+    for (const width of [1920, 390]) {
+      await nativePage.setViewportSize({width, height: 900});
+      const hint = nativePage.locator('.pirate-escort-targets td').first();
+      await expect(hint).toBeVisible();
+      expect(await hint.evaluate(cell => cell.clientWidth >= cell.scrollWidth)).toBe(true);
+    }
 
     // Les maxima choisis dans les deux rangs arrivent ensemble au devis, sans départ.
     await assault.click();

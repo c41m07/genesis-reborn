@@ -1,6 +1,7 @@
 <?php
 namespace App\Service\Colony;
-use App\Entity\{Planet,PlanetResource,PlanetBuilding};
+use App\Entity\{Planet,PlanetResource,PlanetBuilding,PlayerUniverse};
+use App\Service\Event\ProductionTimeline;
 use App\Repository\GameRepository;
 use App\Manager\GameManager;
 use App\Service\Catalog\GameCatalog;
@@ -224,14 +225,15 @@ final class ResourceService
             * $this->timedBoosts->factor($planet->owner, TimedBoostEffects::PRODUCTION, $at);
     }
 
-    private function simulateRange(Planet $planet, array $levels, array $stocks, \DateTimeImmutable $from, \DateTimeImmutable $to, ?array $economicInventory = null, ?array $windows = null): array
+    private function simulateRange(Planet $planet, array $levels, array $stocks, \DateTimeImmutable $from, \DateTimeImmutable $to, ?array $economicInventory = null, ?array $windows = null, ?ProductionTimeline $timeline = null, ?array $periods = null): array
     {
         $universe = $planet->solarSystem->galaxy->universe;
         $cursor = $from;
         $economicInventory ??= $this->economicUnits->inventory($planet);
-        $points = $this->events->productionChangePoints($universe, $from, $to);
+        $timeline ??= $this->events->productionTimeline($universe);
+        $points = $timeline->changePoints($from, $to);
         $points[] = $to;
-        $periods = $planet->owner !== null ? $this->vacations->periods($planet->owner) : [];
+        $periods ??= $planet->owner !== null ? $this->vacations->periods($planet->owner) : [];
         $windows ??= $this->timedBoosts->windows($planet->owner, $from, $to, TimedBoostEffects::PRODUCTION);
         foreach ($periods as $period) {
             foreach ([$period->startedAt, $period->effectiveEndAt()] as $boundary) {
@@ -253,7 +255,7 @@ final class ResourceService
             }
         }
         usort($points, static fn (\DateTimeImmutable $a, \DateTimeImmutable $b): int => $a <=> $b);
-        $multiplier = fn (\DateTimeImmutable $at): float => $this->events->productionMultiplier($universe, $at)
+        $multiplier = fn (\DateTimeImmutable $at): float => $timeline->multiplier($at)
             * TimedBoostEffects::factorInWindows($windows, TimedBoostEffects::PRODUCTION, $at);
         foreach ($points as $point) {
             $seconds = max(0, $point->getTimestamp() - $cursor->getTimestamp());
@@ -269,16 +271,73 @@ final class ResourceService
 
     public function snapshot(Planet $planet,bool $includeEconomy=false,?\DateTimeImmutable $observedAt=null): array
     {
-        $levels=$this->repo->levelsByTier(PlanetBuilding::class,['planet'=>$planet]);$rows=[];foreach($this->repo->all(PlanetResource::class,['planet'=>$planet]) as $resource)$rows[$resource->resourceType]=$resource;
         $now = $observedAt ?? $this->clock->now();
-        $anchor = $rows['electricity']->lastUpdatedAt ?? (array_values($rows)[0]->lastUpdatedAt ?? $now);
-        $from = min($anchor, $now);
-        // Une seule lecture d’effets pour tous les taux, capacités et stocks de cet instantané.
-        $windows = $this->timedBoosts->windows($planet->owner, $from, $now);
+        $levels = $this->repo->levelsByTier(PlanetBuilding::class, ['planet' => $planet]);
+        $rows = [];
+        foreach ($this->repo->all(PlanetResource::class, ['planet' => $planet]) as $resource) {
+            $rows[$resource->resourceType] = $resource;
+        }
+        $from = $this->stockAnchor($rows, $now);
+        return $this->snapshotFromRows($planet, $rows, $levels, $this->economicUnits->inventory($planet),
+            $this->timedBoosts->windows($planet->owner, $from, $now), $this->events->productionTimeline($planet->solarSystem->galaxy->universe),
+            $now, $includeEconomy);
+    }
+
+    /** @param list<Planet> $planets Colonies du registre autorisé. */
+    public function empireSnapshots(PlayerUniverse $owner, array $planets): array
+    {
+        return $this->empireSnapshotData($owner, $planets)['resources'];
+    }
+
+    /** @param list<Planet> $planets
+     *  @return array{resources:array, building_levels:array} Niveaux déjà lus pour préparer les stocks.
+     */
+    public function empireSnapshotData(PlayerUniverse $owner, array $planets): array
+    {
+        if ($planets === []) return ['resources' => [], 'building_levels' => []];
+        foreach ($planets as $planet) {
+            if ($owner->id === null || $planet->owner?->id !== $owner->id || $planet->solarSystem->galaxy->universe->id !== $owner->universe->id) {
+                throw new \DomainException('Colonie inaccessible dans cet univers.');
+            }
+        }
+        $now = $this->clock->now();
+        $levels = [];
+        $rows = [];
+        foreach ($this->repo->all(PlanetBuilding::class, ['planet' => $planets]) as $building) {
+            $levels[$building->planet->id][$building->slug][$building->tier] = $building->level;
+        }
+        foreach ($this->repo->all(PlanetResource::class, ['planet' => $planets]) as $resource) {
+            $rows[$resource->planet->id][$resource->resourceType] = $resource;
+        }
+        // Le bonus le plus ancien peut encore intervenir sur une colonie dont le stock a été relevé plus tôt.
+        $from = $now;
+        foreach ($rows as $stocks) {
+            $from = min($from, $this->stockAnchor($stocks, $now));
+        }
+        $windows = $this->timedBoosts->windows($owner, $from, $now);
+        $timeline = $this->events->productionTimeline($owner->universe);
+        $periods = $this->vacations->periods($owner);
+        $inventories = $this->economicUnits->inventories($owner, $planets);
+        $snapshots = [];
+        foreach ($planets as $planet) {
+            $snapshots[$planet->id] = $this->snapshotFromRows($planet, $rows[$planet->id] ?? [], $levels[$planet->id] ?? [],
+                $inventories[$planet->id], $windows, $timeline, $now, false, $periods);
+        }
+        return ['resources' => $snapshots, 'building_levels' => $levels];
+    }
+
+    private function stockAnchor(array $rows, \DateTimeImmutable $now): \DateTimeImmutable
+    {
+        return min($rows['electricity']->lastUpdatedAt ?? (array_values($rows)[0]->lastUpdatedAt ?? $now), $now);
+    }
+
+    private function snapshotFromRows(Planet $planet, array $rows, array $levels, array $economicInventory,
+        array $windows, ProductionTimeline $timeline, \DateTimeImmutable $now, bool $includeEconomy, ?array $periods = null): array
+    {
+        $from = $this->stockAnchor($rows, $now);
         $baseProtection = (float) ($this->catalog->rules()['combat_loot_protected_storage_ratio'] ?? 0.1);
         $protectedRatio = max(0.0, min(1.0, $baseProtection * TimedBoostEffects::factorInWindows($windows, TimedBoostEffects::LOOT_SHIELD, $now)));
-        $economicInventory = $this->economicUnits->inventory($planet);
-        $multiplier = $this->events->productionMultiplier($planet->solarSystem->galaxy->universe, $now)
+        $multiplier = $timeline->multiplier($now)
             * TimedBoostEffects::factorInWindows($windows, TimedBoostEffects::PRODUCTION, $now);
         $input = $this->operatingInput($planet, $levels, $now, $multiplier, $economicInventory);
         $producedResources=array_column($input['factories'],'resource');
@@ -293,7 +352,7 @@ final class ResourceService
         foreach ($rows as $slug => $resource) {
             $stocks[$slug] = $resource->currentStock;
         }
-        $simulation = $this->simulateRange($planet, $levels, $stocks, $from, $now, $economicInventory, $windows);
+        $simulation = $this->simulateRange($planet, $levels, $stocks, $from, $now, $economicInventory, $windows, $timeline, $periods);
         foreach($this->catalog->rules()['resources'] as $slug=>$label){
             $result[$slug]['stock']=max(0.0,(float)($simulation['stocks'][$slug]??0));
             $result[$slug]['rate']=(float)($simulation['rates'][$slug]??0.0);

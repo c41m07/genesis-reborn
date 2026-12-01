@@ -6,7 +6,7 @@ Le volume Compose de production `shared_reports` conserve les fiches expliciteme
 
 ## Périmètre et état vérifié
 
-Les scripts sauvegardent la base MariaDB de l’application : comptes, mots de passe hachés, appartenances aux univers, ressources, niveaux, flottes, files et données sociales. Ils ne sauvegardent ni les fichiers de configuration privée, ni les images applicatives, ni les volumes RabbitMQ/Mercure. Conserver séparément la version du code ou le digest d’image et les secrets nécessaires, hors du dépôt.
+Les scripts sauvegardent la base MariaDB de l’application : comptes, mots de passe hachés, appartenances aux univers, ressources, niveaux, flottes, files et données sociales, y compris les images jointes aux messages. Ils ne sauvegardent ni les fichiers de configuration privée, ni les images applicatives, ni les volumes RabbitMQ/Mercure. Conserver séparément la version du code ou le digest d’image et les secrets nécessaires, hors du dépôt.
 
 Une restauration a été réellement exécutée sur une nouvelle instance locale isolée : 38 tables comparées intégralement par empreinte des lignes, source inchangée, compte vérifié et mot de passe contrôlé, ressources, bâtiments, recherche, vaisseaux, file en cours et outbox identiques. Ce résultat valide les données de ce scénario, pas un PRA complet de l’Alpha ni une reprise de tous les traitements asynchrones.
 

@@ -49,7 +49,7 @@ export default class extends Controller {
         input.dispatchEvent(new Event('input', { bubbles: true }));
     }
     invalidate(event) {
-        if (this.cargoTargets.includes(event.target)) return;
+        if (this.cargoTargets.includes(event.target) || event.target.matches('[data-fleet-destination-target~="search"]')) return;
         this.capacity = undefined;
         for (const button of this.cargoMaxTargets) button.disabled = true;
     }

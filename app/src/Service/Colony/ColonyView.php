@@ -34,6 +34,7 @@ final class ColonyView
         Planet $planet,
         bool $revealLockedItems = false,
         string $section = 'overview',
+        bool $productionOnly = false,
     ): array
     {
         // La synchronisation peut terminer des commandes : lire les niveaux seulement après.
@@ -51,6 +52,7 @@ final class ColonyView
             }
         }
         $cards = [];
+        $targets = [];
         $filterOptions = [];
         $queues = [];
         $showLockedItems = $revealLockedItems || (bool) ($membership->player->preferences['showLockedItems'] ?? false);
@@ -200,7 +202,7 @@ final class ColonyView
             foreach ($groupDefinitions as $slug => $base) {
                 $tiers = GameCatalog::TIERS;
                 foreach ($tiers as $tier) {
-                    $definition = $this->catalog->getTierForUniverse($membership->universe, $group, $slug, $tier);
+                    $definition = $this->catalog->withTier($base, $tier);
                     $level = match ($group) {
                         'buildings' => (int) ($buildings[$slug][$tier] ?? 0),
                         'technologies' => (int) ($technologies[$slug][$tier] ?? 0),
@@ -227,13 +229,13 @@ final class ColonyView
                     $queuedBenefits = $maximum && $queued !== null && $level < $maxLevel
                         ? $this->insights->benefits($definition, $group, $target - 1, $planet, $buildings, $technologies, $productionContext)
                         : [];
+                    $targets[$slug][$tier] = $target;
                     $cards[$group][] = [
                         'filter_category' => $this->filters->category($group, $base),
                         'details' => $this->details->describe($definition, $group, $target, $planet, $buildings, $technologies, $productionContext),
                         'benefits' => $benefits,
                         'queued_benefit' => $queuedBenefits[0] ?? null,
                         'queued_benefits' => $queuedBenefits,
-                        'unlocks' => $this->insights->unlocks($group, $slug, $target, $tier, $membership->universe),
                         'definition' => $definition,
                         'tier' => $tier,
                         'level' => $level,
@@ -253,35 +255,23 @@ final class ColonyView
                 }
             }
         }
-        $activeFleets = $this->repo->all(Fleet::class, ['playerUniverse' => $membership, 'status' => [
-            'traveling',
-            'returning',
-            'attacking',
-            'defending',
-            'occupying',
-            'station_waiting',
-        ]], ['arrivalAt' => 'ASC']);
-        $combatEvents = $this->repo->fleetCombatEvents($membership, $activeFleets);
         $observedAt = $this->clock->now();
         $resourceSnapshot = $this->resources->snapshot($planet, true, $observedAt);
         // Un seul relevé cohérent pour les montants manquants et les délais de toutes les cartes.
         if (isset($cards[$section])) {
+            $unlocks = $this->insights->unlocksForTargets($section, $targets, $definitions);
             foreach ($cards[$section] as $index => $card) {
+                $cards[$section][$index]['unlocks'] = array_values($unlocks[$card['definition']['slug']][$card['tier']] ?? []);
                 $cards[$section][$index]['payment'] = ResourceWaitEstimate::forCosts($card['costs'], $resourceSnapshot, $observedAt);
             }
         }
 
-        return [
-            'fleet_details' => $this->empireDetails->fleets($membership, $activeFleets),
+        $data = [
             'catalog_filter_options' => $filterOptions,
             'show_locked_items' => $showLockedItems,
-            'combat_events' => $combatEvents,
             'defense_quantities' => $defenseQuantities,
-            'active_fleets' => $activeFleets,
-            'market_flights' => $this->marketTraffic->forViewer($membership),
             'membership' => $membership,
             'planet' => $planet,
-            'planets' => $this->repo->colonyChoices($membership),
             'resources' => $resourceSnapshot,
             'building_levels' => $buildings,
             'technology_levels' => $technologies,
@@ -292,6 +282,25 @@ final class ColonyView
             'defenses' => $defenses,
             'defense_catalog' => $definitions['defenses'],
             'ship_catalog' => $definitions['ships'],
+        ];
+        if ($productionOnly) {
+            return $data;
+        }
+        $activeFleets = $this->repo->all(Fleet::class, ['playerUniverse' => $membership, 'status' => [
+            'traveling',
+            'returning',
+            'attacking',
+            'defending',
+            'occupying',
+            'station_waiting',
+        ]], ['arrivalAt' => 'ASC']);
+        $combatEvents = $this->repo->fleetCombatEvents($membership, $activeFleets);
+        return $data + [
+            'fleet_details' => $this->empireDetails->fleets($membership, $activeFleets),
+            'combat_events' => $combatEvents,
+            'active_fleets' => $activeFleets,
+            'market_flights' => $this->marketTraffic->forViewer($membership),
+            'planets' => $this->repo->colonyChoices($membership),
         ];
     }
 }

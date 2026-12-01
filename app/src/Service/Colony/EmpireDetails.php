@@ -3,26 +3,33 @@
 namespace App\Service\Colony;
 
 use App\Entity\{Fleet, FleetShip, PlayerUniverse};
+use App\Service\Player\LeaderboardService;
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
 
 final class EmpireDetails
 {
-    public function __construct(private GameRepository $repo, private ResourceService $resources, private GameCatalog $catalog)
+    public function __construct(private GameRepository $repo, private ResourceService $resources, private GameCatalog $catalog, private LeaderboardService $scores)
     {
     }
 
-    public function planets(PlayerUniverse $membership): array
+    /** @param list<\App\Entity\Planet>|null $planets */
+    public function planets(PlayerUniverse $membership, ?array $planets = null, bool $withBuildingPoints = false): array
     {
         $details = [];
         $shipsByPlanet = [];
-        $planets = $this->repo->planets($membership->universe, $membership);
+        $planets ??= $this->repo->planets($membership->universe, $membership);
+        $data = $this->resources->empireSnapshotData($membership, $planets);
+        $points = $withBuildingPoints ? $this->scores->colonyBuildingPoints($membership, $data['building_levels']) : [];
         $fleets = $planets === [] ? [] : $this->repo->all(Fleet::class, ['playerUniverse' => $membership, 'homePlanet' => $planets, 'status' => 'idle']);
         foreach ($fleets === [] ? [] : $this->repo->all(FleetShip::class, ['fleet' => $fleets]) as $ship) {
             $shipsByPlanet[$ship->fleet->homePlanet->id][] = $ship;
         }
         foreach ($planets as $planet) {
-            $details[$planet->id] = ['ships' => $this->ships($membership, $shipsByPlanet[$planet->id] ?? []), 'resources' => $this->resources->snapshot($planet)];
+            $details[$planet->id] = ['ships' => $this->ships($membership, $shipsByPlanet[$planet->id] ?? []), 'resources' => $data['resources'][$planet->id]];
+            if ($withBuildingPoints) {
+                $details[$planet->id]['building_points'] = $points[$planet->id] ?? 0;
+            }
         }
         return $details;
     }

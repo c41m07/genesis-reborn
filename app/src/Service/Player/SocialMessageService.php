@@ -1,7 +1,7 @@
 <?php
 namespace App\Service\Player;
 
-use App\Entity\{Guild,PlayerUniverse,SocialMessage};
+use App\Entity\{Guild,PlayerUniverse,SocialMessage,SocialMessageImage};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
@@ -23,18 +23,26 @@ final class SocialMessageService
         #[Autowire(service: 'limiter.social_message')] private RateLimiterFactory $messageLimiter,
     ) {}
 
-    public function sendPrivate(PlayerUniverse $sender, int $recipientId, string $content, ?string $submissionId = null): void
+    public function sendPrivate(PlayerUniverse $sender, int $recipientId, string $content, ?string $submissionId = null, ?string $image = null): void
     {
-        $this->manager->transaction(function () use ($sender, $recipientId, $content, $submissionId): void {
+        $this->manager->transaction(function () use ($sender, $recipientId, $content, $submissionId, $image): void {
             $this->lockUniverse($sender);
             $recipient = $this->repo->find(PlayerUniverse::class, $recipientId);
             if (!$recipient || !$recipient->isPlayerControlled() || $recipient->universe->id !== $sender->universe->id || $recipient->id === $sender->id) {
                 throw new \DomainException('Destinataire inaccessible dans cet univers.');
             }
-            $content = $this->validateContent($content);
-            if ($this->alreadySubmitted($sender, $submissionId, $content, $recipient, null)) return;
+            $content = $this->validateContent($content, $image !== null);
+            if ($this->alreadySubmitted($sender, $submissionId, $content, $recipient, null, $image)) return;
             $this->consumeRateLimit($sender);
 
+            $this->recordPrivateMessages($sender, [$recipient], $content, $submissionId, $image);
+        });
+    }
+
+    /** @param list<PlayerUniverse> $recipients Participations du même univers vérifiées dans la transaction en cours. */
+    public function recordPrivateMessages(PlayerUniverse $sender, array $recipients, string $content, ?string $submissionId = null, ?string $image = null): void
+    {
+        foreach ($recipients as $recipient) {
             $message = new SocialMessage();
             $message->sender = $sender;
             $message->recipient = $recipient;
@@ -42,17 +50,17 @@ final class SocialMessageService
             $message->contentFormat = 'markdown';
             $message->submissionId = $submissionId;
             $message->createdAt = $this->clock->now();
-            $this->manager->save($message);
-            $this->notifications->enqueue($recipient, 'Nouveau message privé de ' . $sender->player->username . '.');
-        });
+            $this->saveMessage($message, $image);
+        }
+        $this->notifications->enqueueMany($recipients, 'Nouveau message privé de ' . $sender->player->username . '.');
     }
 
-    public function sendGlobal(PlayerUniverse $sender, string $content, ?string $submissionId = null): void
+    public function sendGlobal(PlayerUniverse $sender, string $content, ?string $submissionId = null, ?string $image = null): void
     {
-        $this->manager->transaction(function () use ($sender, $content, $submissionId): void {
+        $this->manager->transaction(function () use ($sender, $content, $submissionId, $image): void {
             $this->lockUniverse($sender);
-            $content = $this->validateContent($content);
-            if ($this->alreadySubmitted($sender, $submissionId, $content, null, null)) return;
+            $content = $this->validateContent($content, $image !== null);
+            if ($this->alreadySubmitted($sender, $submissionId, $content, null, null, $image)) return;
             $this->consumeRateLimit($sender);
 
             $message = new SocialMessage();
@@ -61,7 +69,7 @@ final class SocialMessageService
             $message->contentFormat = 'markdown';
             $message->submissionId = $submissionId;
             $message->createdAt = $this->clock->now();
-            $this->manager->save($message);
+            $this->saveMessage($message, $image);
         });
     }
 
@@ -73,9 +81,9 @@ final class SocialMessageService
         });
     }
 
-    public function sendGuild(PlayerUniverse $sender, string $content, ?string $submissionId = null): void
+    public function sendGuild(PlayerUniverse $sender, string $content, ?string $submissionId = null, ?string $image = null, ?int $expectedGuildId = null): void
     {
-        $this->manager->transaction(function () use ($sender, $content, $submissionId): void {
+        $this->manager->transaction(function () use ($sender, $content, $submissionId, $image, $expectedGuildId): void {
             $this->lockUniverse($sender);
             if (!$this->catalog->forUniverse($sender->universe)['features']['guilds_enabled']) {
                 throw new \DomainException('Les guildes sont désactivées dans cet univers.');
@@ -84,8 +92,11 @@ final class SocialMessageService
             if (!$guild || $guild->universe->id !== $sender->universe->id) {
                 throw new \DomainException('Rejoignez une guilde pour écrire dans son canal.');
             }
-            $content = $this->validateContent($content);
-            if ($this->alreadySubmitted($sender, $submissionId, $content, null, $guild)) return;
+            if ($expectedGuildId !== null && $guild->id !== $expectedGuildId) {
+                throw new \DomainException('Votre guilde a changé. Rouvrez le canal avant d’envoyer ce message.');
+            }
+            $content = $this->validateContent($content, $image !== null);
+            if ($this->alreadySubmitted($sender, $submissionId, $content, null, $guild, $image)) return;
             $this->consumeRateLimit($sender);
 
             $message = new SocialMessage();
@@ -95,7 +106,7 @@ final class SocialMessageService
             $message->contentFormat = 'markdown';
             $message->submissionId = $submissionId;
             $message->createdAt = $this->clock->now();
-            $this->manager->save($message);
+            $this->saveMessage($message, $image);
             foreach ($this->repo->all(\App\Entity\GuildMember::class, ['guild' => $guild]) as $member) {
                 if ($member->playerUniverse->id !== $sender->id) {
                     $this->notifications->enqueue($member->playerUniverse, 'Nouveau message dans la guilde ' . $guild->name . '.');
@@ -169,19 +180,31 @@ final class SocialMessageService
         }
     }
 
-    private function validateContent(string $content): string
+    private function saveMessage(SocialMessage $message, ?string $image): void
+    {
+        $this->manager->save($message);
+        if ($image !== null) {
+            $message->imageDigest = hash('sha256', $image);
+            $attachment = new SocialMessageImage();
+            $attachment->message = $message;
+            $attachment->encoded = base64_encode($image);
+            $this->manager->save($attachment);
+        }
+    }
+
+    public function validateContent(string $content, bool $hasImage = false): string
     {
         if (!mb_check_encoding($content, 'UTF-8')) throw new \DomainException('Le message contient des caractères invalides.');
         $content = trim($content);
         $length = mb_strlen($content);
-        if ($length < 1 || $length > 2000) {
+        if (($length < 1 && !$hasImage) || $length > 2000) {
             throw new \DomainException('Un message doit contenir entre 1 et 2 000 caractères.');
         }
 
         return $content;
     }
 
-    private function alreadySubmitted(PlayerUniverse $sender, ?string $id, string $content, ?PlayerUniverse $recipient, ?Guild $guild): bool
+    private function alreadySubmitted(PlayerUniverse $sender, ?string $id, string $content, ?PlayerUniverse $recipient, ?Guild $guild, ?string $image): bool
     {
         if ($id === null) return false;
         if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/D', $id)) {
@@ -189,7 +212,8 @@ final class SocialMessageService
         }
         $previous = $this->repo->one(SocialMessage::class, ['sender' => $sender, 'submissionId' => $id]);
         if (!$previous) return false;
-        if ($previous->content !== $content || $previous->recipient?->id !== $recipient?->id || $previous->guild?->id !== $guild?->id) {
+        if ($previous->imageDigest !== ($image === null ? null : hash('sha256', $image))
+            || $previous->content !== $content || $previous->recipient?->id !== $recipient?->id || $previous->guild?->id !== $guild?->id) {
             throw new \DomainException('Ce formulaire a déjà servi à un autre envoi. Ouvrez de nouveau la conversation.');
         }
         return true;

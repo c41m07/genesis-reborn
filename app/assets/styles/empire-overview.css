@@ -110,7 +110,7 @@ body.ui-refined[data-ui-page="vue-generale"] .overview-page .overview-colony-hea
 
 body.ui-refined[data-ui-page="vue-generale"] .overview-page .overview-points-title {
     margin: 16px 0 12px;
-    color: #e7b76b;
+    color: var(--gold);
     font-size: 10px;
     text-transform: uppercase;
 }
@@ -130,14 +130,14 @@ body.ui-refined[data-ui-page="vue-generale"] .overview-page .empire-points > div
 }
 
 .overview-page .empire-points dt {
-    color: #e7eef6;
+    color: var(--text);
     font-size: 12px;
 }
 
 .overview-page .empire-points dd {
     text-align: left;
     margin: 8px 0 0;
-    color: #e7b76b;
+    color: var(--gold);
     font-size: 26px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
@@ -152,7 +152,7 @@ body.ui-refined[data-ui-page="vue-generale"] .overview-page .empire-points dd sm
 body.ui-refined[data-ui-page="vue-generale"] .overview-page .overview-score-body .overview-points-change {
     display: block;
     margin: 14px 0 0;
-    color: #e7eef6;
+    color: var(--text);
     font-size: 11px;
     line-height: 1.6;
 }
@@ -243,20 +243,14 @@ body.ui-refined[data-ui-page="vue-generale"] .overview-page .metric-card :is(sma
     min-height: 42px;
     align-content: center;
     padding: 4px 12px;
-    color: #b9dcea;
+    color: var(--accent);
     font-size: 12px;
     cursor: pointer;
 }
 
-/* Le détail se superpose au décor. Son ouverture conserve la grille du résumé. */
 .overview-score-body {
-    position: absolute;
-    inset-inline-end: 0;
-    bottom: calc(100% + 4px);
-    width: min(100%, 28rem);
-    box-sizing: border-box;
-    background: #0e1a2c;
-    border: 1px solid #4b6278;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 5px;
     padding: 4px 12px 14px;
 }
@@ -417,10 +411,6 @@ body.ui-refined[data-ui-page="vue-generale"] .overview-page .dashboard-journal {
 }
 
 @media (max-width: 600px) {
-    .overview-score-detail {
-        position: relative;
-    }
-
     body.ui-refined[data-ui-page="vue-generale"] .overview-page .empire-points {
         gap: 8px;
     }

@@ -46,6 +46,7 @@ test('Une recherche ajoutée depuis une autre colonie rejoint la même file et l
     await expect(summary).toContainText('Recherche commune');
     await openQueue();
     await expect(queue.getByText(/Recherche en cours depuis Aster/)).toBeVisible();
+    await expect(summary).toBeFocused();
     runIsolatedSql(project, `DELETE FROM planet_building WHERE planet_id=${two} AND slug='lab'`);
     await page.setViewportSize({ width: 390, height: 900 });
     await page.goto(`/planetes/${two}?section=technologies`);

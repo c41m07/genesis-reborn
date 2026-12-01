@@ -56,6 +56,9 @@ final class EmpireDetailsTest extends WebTestCase
         $client->loginUser($owner->player);
         $crawler=$client->request('GET','/planetes');
         self::assertResponseIsSuccessful();
+        $buildingPoints = static::getContainer()->get(\App\Service\Player\LeaderboardService::class)->scoreFor($owner)['building_points'];
+        self::assertSelectorTextSame('#planet-'.$home->id.' .registre-points strong', number_format($buildingPoints, 0, ',', ' '));
+        self::assertSelectorNotExists('#planet-'.$away->id);
         self::assertSelectorExists('.empire-details[popover="auto"][role="region"]');
         self::assertSelectorExists('button.empire-name[popovertarget]');
         self::assertSelectorNotExists('.empire-details:not(.resource-economy) summary');
@@ -78,6 +81,28 @@ final class EmpireDetailsTest extends WebTestCase
         self::assertResponseStatusCodeSame(404);
         $client->request('GET','/planetes/'.$away->id);
         self::assertResponseStatusCodeSame(404);
+        $ownerId = $owner->id;
+        $db = $em->getConnection();
+        $readsForTable = function (int $count) use ($client, $db): int {
+            $before = (int) $db->fetchNumeric("SHOW SESSION STATUS LIKE 'Com_select'")[1];
+            $client->request('GET', '/planetes?view=table');
+            $reads = (int) $db->fetchNumeric("SHOW SESSION STATUS LIKE 'Com_select'")[1] - $before;
+            self::assertResponseIsSuccessful();
+            self::assertSelectorCount($count, '.colony-comparison tbody tr');
+            return $reads;
+        };
+        $single = $readsForTable(1);
+        $repo = static::getContainer()->get(\App\Repository\GameRepository::class);
+        $owner = $em->find(\App\Entity\PlayerUniverse::class, $ownerId);
+        $worlds = array_slice($repo->planets($owner->universe, freeOnly: true), 0, 7);
+        self::assertCount(7, $worlds);
+        foreach ($worlds as $world) {
+            $world->acquireBy($owner, new \DateTimeImmutable());
+            static::getContainer()->get(\App\Service\Colony\ResourceService::class)->initialize($world, true);
+        }
+        $em->flush();
+        // Une petite marge couvre les lectures du bandeau et les données de présentation du compte.
+        self::assertLessThanOrEqual($single + 4, $readsForTable(8));
         $secondUniverse = $em->getRepository(Universe::class)->findOneBy(['slug' => 'turbo-1']);
         $player = $em->find(\App\Entity\Player::class, $owner->player->id);
         static::getContainer()->get(UniverseService::class)->select($player, $secondUniverse->id);

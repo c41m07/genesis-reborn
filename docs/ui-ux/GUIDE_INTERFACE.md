@@ -240,18 +240,15 @@ versions, liens serveur et formulaires sans JavaScript sont conservés.
 
 ### Vue générale — référence validée, finalisation du 18 novembre 2026
 
-La page existante conserve son URL. Une alerte de stockage ou de production
-précède la bannière ; elle disparaît en vacances. La bannière regroupe la colonie
-active, les points quotidiens de l’empire et quatre accès : Planètes, Classement,
-Flottes et Guilde. Les chiffres proviennent des données existantes ; la maquette
-ne fournit aucune valeur de jeu. Les points sont répartis en quatre colonnes,
-puis deux sur petit écran.
+Le bandeau présente la colonie active. Le cadre « Votre empire » regroupe les
+accès aux planètes, aux points d’empire, au classement et à la guilde.
+« Détail des points » affiche les scores Bâtiments, Recherche et Flotte.
 
-L’activité de la colonie reste à gauche sur grand écran ; chaque file offre un
-lien vers sa page dédiée, même à vide. Les détails et annulations conservent leur
-comportement. Les arrivées précèdent les vols personnels dans la colonne de
-suivi. Sur petit écran : activité, arrivées, vols, journal. Le journal reste en
-pleine largeur. Aucune rubrique n’est remplacée par un faux onglet JavaScript.
+Les trois files de la colonie reprennent la présentation de Recherche commune.
+La commande, sa progression et les raccourcis vers les catalogues sont visibles
+dès l’ouverture. « Gérer la file » déplie les commandes et leurs liens d’annulation.
+Les raccourcis restent disponibles quand la file est vide. Les arrivées précèdent
+les vols personnels. Le journal reste en pleine largeur.
 
 Les composants partagés conservent leurs liens dans les en-têtes, y compris
 après actualisation. Le bouton global des événements et la barre de ressources
@@ -364,7 +361,7 @@ Les cartes suivent le même ordre que les filtres. Le pictogramme de catégorie 
 - Chantier et Défenses : le champ Quantité réserve la place aux chiffres du lot, y compris après un clic sur Max. Les flèches natives sont masquées. Le champ et le bouton Max occupent l’en-tête de la carte. Les coûts disposent de leur propre ligne. Dans les quatre catalogues, chaque tuile présente l’icône et le montant de la ressource. Son nom et sa valeur exacte restent disponibles au survol et au lecteur d’écran. Une caractéristique de l’unité précède le coût de la commande. Pour une unité armée mise en avant par son attaque, le résumé affiche les dégâts bonifiés par les recherches applicables à cette catégorie multipliés par la moyenne des tirs principaux, avant précision, coefficient de contre, tirs secondaires ou bonus. Un nombre nul de vaisseaux en réserve ou de défenses installées n’est pas un verrou. Max inscrit le résultat du devis directement dans le champ Quantité. Seuls une saisie ajustée ou un blocage appellent un message. Le bouton est désactivé lorsqu’aucun lot n’est disponible. Le prix d’une unité reste dans les détails et ne varie pas avec la quantité saisie.
 - Préparation de flotte : conserver les trois étapes et la grille de quantités/stock/Max par rang. Le récapitulatif est une lecture du formulaire, à droite sur grand écran, au-dessus près de la grille sur les formats étroits, et sans autre bouton d’envoi. Sur ordinateur, le récapitulatif suit le défilement à 16 px sous la barre de ressources. Les missions de la colonie et les flottes entrantes se consultent sous le formulaire. En colonne unique, sa hauteur est limitée pour laisser les champs de mission visibles. Le guide Premiers pas reste accessible après le formulaire. Dès que la composition et la destination permettent de calculer le trajet, le récapitulatif affiche sa durée et l’arrivée estimée dans le fuseau du joueur. Un changement de saisie efface ces valeurs pendant le recalcul.
 - Galaxie : outils regroupés sans bandeau illustré. L’inspecteur est dans le flux, à droite sur grand écran, au-dessus de la carte sur formats étroits ; ni la fiche ni ses actions ne couvrent le canvas. Le cyan relie le système sélectionné et sa fiche. Entrer dans le système reste une action séparée et ne doit pas se confondre avec la sélection, le zoom ou la liste classique. L’aide Premiers pas n’occupe pas la carte d’ensemble ni la liste ; elle reste disponible dans les vues locales du système et des planètes. L’anneau vert signale toujours les systèmes avec une colonie personnelle. Dans un système connu, le Hall installé est un repère fixe près de l’étoile. Au survol du système, les coordonnées sont précédées du tag de la guilde si elle en a un. Les flottes dont le trajet local est connu sont représentées par une flèche orientée dans le sens du vol, entre les planètes ou entre une planète et la limite du système. La station pirate est illustrée à part, seulement pour le joueur dont la reconnaissance a déjà révélé sa présence. Le repère pirate n’est pas une case planétaire. Les illustrations des stations ne dépassent pas les globes ; le survol et le focus clavier affichent le nom du repère. Le libellé du Hall inclut le tag de sa guilde entre crochets lorsqu’il est renseigné. La Bourse suit la même convention sur la carte d’ensemble, avec sa propre illustration. Activer le Hall ouvre la présentation de sa guilde. Activer la station pirate ouvre la campagne.
-- Vue générale : bandeau de la colonie et « À surveiller » ouvrent le poste de commandement. Le détail des points se déplie au-dessus du résumé pour garder le bandeau à sa hauteur initiale. Le panneau suit tout l’empire dans l’univers sélectionné : une attaque effectivement signalée d’abord, puis deux prochaines fins/arrivées connues et la colonie correspondante. Les stocks/restrictions de production restent des informations de la colonie active. Ne pas dater une file en attente ou une recherche dont la colonie n’est plus contrôlée. Journal, files locales, arrivées et propres flottes gardent leurs espaces distincts.
+- Vue générale : bandeau de la colonie et « À surveiller » ouvrent le poste de commandement. Dans « Votre empire », « Détail des points » déplie la répartition sous les indicateurs, dans le même cadre. Le panneau suit tout l’empire dans l’univers sélectionné : une attaque effectivement signalée d’abord, puis deux prochaines fins/arrivées connues et la colonie correspondante. Les stocks/restrictions de production restent des informations de la colonie active. Ne pas dater une file en attente ou une recherche dont la colonie n’est plus contrôlée. Journal, files locales, arrivées et propres flottes gardent leurs espaces distincts.
 
 ## Parcours connexes
 

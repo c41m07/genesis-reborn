@@ -99,6 +99,14 @@ final class GlobalMessageTest extends WebTestCase
         self::assertSame(0, $payload['unread']);
         self::assertStringNotContainsString('message-unread-dot', $payload['conversations']);
         self::assertStringContainsString('aria-current="page"', $payload['conversations']);
+
+        $this->client->request('GET', '/messages/non-lus?conversations=0');
+        self::assertResponseIsSuccessful();
+        unset($payload['conversations']);
+        self::assertSame($payload, json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR));
+
+        $this->client->request('GET', '/messages/non-lus?conversations=invalide');
+        self::assertResponseStatusCodeSame(400);
     }
 
     public function testGlobalPrecedesGuildAndPreservesOtherUnreadCounts(): void

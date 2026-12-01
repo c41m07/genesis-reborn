@@ -360,11 +360,17 @@ final class CatalogueInsights
         ?\App\Entity\Universe $universe = null,
     ): array
     {
+        $catalog = $universe ? $this->catalog->forUniverse($universe)['catalog'] : [];
+        return array_values($this->unlocksForTargets($group, [$slug => [$sourceTier => $target]], $catalog)[$slug][$sourceTier] ?? []);
+    }
+
+    /** @param array<string,array<string,int>> $targets Niveaux visés par famille et par rang. */
+    public function unlocksForTargets(string $group, array $targets, array $catalog): array
+    {
         if (!in_array($group, ['buildings', 'technologies'], true)) {
             return [];
         }
         $result = [];
-        $catalog = $universe ? $this->catalog->forUniverse($universe)['catalog'] : [];
         foreach ([
             'buildings',
             'technologies',
@@ -374,11 +380,14 @@ final class CatalogueInsights
             foreach ($catalog[$kind] ?? $this->catalog->all($kind) as $candidate) {
                 foreach (GameCatalog::TIERS as $tier) {
                     foreach ($this->requirements->forTier($candidate, $tier)[$group] ?? [] as $requirement) {
-                        if ($requirement['slug'] !== $slug || ($requirement['tier'] ?? 'basic') !== $sourceTier || (int) $requirement['level'] > $target) {
+                        $slug = $requirement['slug'];
+                        $sourceTier = $requirement['tier'] ?? 'basic';
+                        $target = $targets[$slug][$sourceTier] ?? null;
+                        if ($target === null || (int) $requirement['level'] > $target) {
                             continue;
                         }
                         $definition = $this->catalog->withTier($candidate, $tier);
-                        $result[$kind . ':' . $candidate['slug'] . ':' . $tier] = [
+                        $result[$slug][$sourceTier][$kind . ':' . $candidate['slug'] . ':' . $tier] = [
                             'group' => $kind,
                             'slug' => $candidate['slug'],
                             'tier' => $tier,
@@ -390,7 +399,7 @@ final class CatalogueInsights
                 }
             }
         }
-        return array_values($result);
+        return $result;
     }
 
     public function tree(

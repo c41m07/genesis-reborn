@@ -31,6 +31,7 @@ const planetPalettes = [
     { land: [177, 74, 54], sea: [70, 38, 42], cloud: [206, 143, 117], glow: '#ff9068' },
 ];
 
+/* stimulusFetch: 'lazy' */
 export default class extends Controller {
     static targets = [
         'scene', 'galaxyCanvas', 'systemCanvas', 'planetCanvas', 'location', 'coordinates',

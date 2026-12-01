@@ -87,6 +87,7 @@
                         <img class="registre-vignette" src="{{ asset('art/planet-desert.webp') }}" alt="" loading="lazy">
                         <div><h2 id="planet-title-{{ world.id }}">{% include 'ui/empire_details_trigger.html.twig' with {detail_name:world.name} %}</h2>
                         <p>{{ world.coordinates() }}</p>
+                        <p class="registre-points">Points de bâtiments <strong>{{ planet_details[world.id].building_points|number_format(0, ',', ' ') }}</strong></p>
                         {% if chrome.planet and world.id==chrome.planet.id %}<strong class="registre-active">Colonie active</strong>{% endif %}</div>
                     </div>
                     <div class="registre-secteur"><small>Secteur</small><strong>{{ world.solarSystem.galaxy.name }} · {{ world.solarSystem.name }}</strong><span>Position orbitale {{ '%02d'|format(world.position) }} / 09</span></div>

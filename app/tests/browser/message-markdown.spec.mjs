@@ -90,6 +90,40 @@ for (const channel of ['private', 'guild', 'global']) {
             await expect(page.locator('.message-content a[href]')).toHaveAttribute('href', 'https://example.test');
             await expect(page.locator('.message-content :is(script,img,svg,iframe)')).toHaveCount(0);
             expect(await page.evaluate(() => window.messageXss)).toBeUndefined();
+            for (const [label, input, expected] of [
+                ['Gras', 'Texte', '**Texte**'], ['Italique', 'Texte', '*Texte*'],
+                ['Citation', 'un\ndeux', '> un\n> deux'], ['Liste', 'un\ndeux', '- un\n- deux'],
+                ['Code', 'Max', '`Max`'], ['Lien', 'Guide', '[Guide](https://)'],
+            ]) {
+                await textarea.fill(input);
+                await textarea.evaluate(field => field.select());
+                await form.getByRole('button', {name:label, exact:true}).click();
+                await expect(textarea).toHaveValue(expected);
+            }
+            await textarea.fill('');
+            await page.locator('.message-composer').screenshot({path:testInfo.outputPath('redaction-' + channel + '.png')});
+            const imageFile = { name: 'capture.png', mimeType: 'image/png', buffer: await form.screenshot() };
+            if (channel === 'guild') {
+                await textarea.evaluate((field, encoded) => {
+                    const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+                    const data = new DataTransfer();
+                    data.items.add(new File([bytes], 'capture.png', {type:'image/png'}));
+                    field.dispatchEvent(new ClipboardEvent('paste', {clipboardData:data, bubbles:true, cancelable:true}));
+                }, imageFile.buffer.toString('base64'));
+            } else {
+                await form.locator('input[type=file]').setInputFiles(imageFile);
+            }
+            await expect(form.getByAltText('Aperçu de l’image à envoyer')).toBeVisible();
+            await button.click();
+            const thumbnail = page.locator('.message-content .message-image img');
+            await expect(thumbnail).toBeVisible();
+            expect(await thumbnail.evaluate(async image => { await image.decode(); return image.naturalWidth; })).toBeGreaterThan(0);
+            const received = await context.pages()[0].evaluate(async path => {
+                const response = await fetch(path);
+                return {status: response.status, type: response.headers.get('Content-Type'), cache: response.headers.get('Cache-Control')};
+            }, await thumbnail.getAttribute('src'));
+            expect(received).toMatchObject({status:200, type:'image/webp'});
+            expect(received.cache).toContain('no-store');
             for (const theme of ['dark', 'light']) {
                 await page.goto('/profil/preferences');await page.getByLabel('Thème de l’interface').selectOption(theme);
                 await page.getByRole('button', { name: 'Enregistrer les paramètres' }).click();await page.goto(url);
@@ -97,6 +131,11 @@ for (const channel of ['private', 'guild', 'global']) {
                     await page.setViewportSize({ width, height: width === 1920 ? 1080 : 900 });
                     await page.locator('.message-pane').scrollIntoViewIfNeeded();
                     await page.evaluate(() => document.fonts.ready.then(() => undefined));
+                    const icons = form.locator('.message-tools .icon');
+                    await expect(icons).toHaveCount(7);
+                    await expect.poll(() => icons.evaluateAll(elements => elements.every(icon =>
+                        icon.getBoundingClientRect().width > 0 && icon.getBBox().width > 0
+                    ))).toBe(true);
                     // Au redimensionnement mobile, le fil peut encore faire défiler la page.
                     // Mesurer les trois éléments dans le même repère, au cours d'une seule lecture.
                     await expect.poll(() => page.evaluate(() => {
@@ -116,6 +155,9 @@ for (const channel of ['private', 'guild', 'global']) {
                     }), { message: `Disposition du canal ${channel}, ${theme}, ${width} px` }).toMatchObject({
                         ready: true, width, fitsViewport: true, composerBelowThread: true, composerAtBottom: true,
                     });
+                    if (channel === 'guild' && width === 390) {
+                        await form.screenshot({path: testInfo.outputPath(`redaction-guilde-mobile-${theme}.png`)});
+                    }
                     if (channel === 'private') {
                         await expect(page.locator('.inbox-item')).toHaveCount(14);
                         const picker = page.locator('.inbox-picker');
@@ -143,14 +185,14 @@ for (const channel of ['private', 'guild', 'global']) {
                     if (width === 320 || width === 1440) {
                         expect((await new AxeBuilder({ page }).include('main').analyze()).violations).toEqual([]);
                         if (channel === 'private') {
-                            const help = page.locator('.message-markdown-help');
-                            await help.locator('summary').focus();await page.keyboard.press('Enter');
-                            await expect(help).toHaveAttribute('open', '');
-                            expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-                            expect((await new AxeBuilder({ page }).include('main').analyze()).violations).toEqual([]);
+                            const bold = form.getByRole('button', { name: 'Gras', exact: true });
+                            await textarea.fill('essai');
+                            await textarea.evaluate(field => field.select());
+                            await bold.focus();
                             await page.keyboard.press('Enter');
-                            await expect(help).not.toHaveAttribute('open', '');
-                            // Cadrer la capture après le repli natif : une relance de mise en page peut déplacer la page.
+                            await expect(textarea).toHaveValue('**essai**');
+                            await expect(textarea).toBeFocused();
+                            await textarea.fill('');
                             await page.evaluate(() => document.activeElement?.blur());
                             await expect.poll(() => page.evaluate(async () => {
                                 const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
@@ -180,5 +222,10 @@ test('Messagerie : bouton fonctionnel sans JavaScript et Markdown côté serveur
         await noJs.getByRole('button', { name: 'Envoyer' }).click();
         await expect(noJs.locator('.message-content strong')).toHaveText('Envoyé');
         await expect(noJs.locator('.message-content br')).toHaveCount(1);
+        await noJs.getByLabel('Joindre une image').setInputFiles({
+            name: 'capture.png', mimeType:'image/png', buffer: await noJs.locator('.message-compose').screenshot(),
+        });
+        await noJs.getByRole('button', {name:'Envoyer'}).click();
+        await expect(noJs.locator('.message-image img')).toBeVisible();
     } finally { await context.close(); }
 });

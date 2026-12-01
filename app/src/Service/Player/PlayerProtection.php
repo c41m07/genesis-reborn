@@ -16,22 +16,40 @@ final class PlayerProtection
         #[Autowire('%env(bool:FORGOTTEN_EMPIRES_ENABLED)%')] private bool $forgottenEmpiresEnabled,
     ) {}
 
-    public function suspendedForInactivity(PlayerUniverse $membership): bool
+    public function suspendedForInactivity(PlayerUniverse $membership, ?array $periods = null, ?\DateTimeImmutable $at = null): bool
     {
         return ($membership->manualInactiveAt !== null || $this->forgottenEmpiresEnabled)
-            && $this->activity->snapshot($membership)['status'] === 'inactive';
+            && $this->activity->snapshot($membership, $at, $periods)['status'] === 'inactive';
     }
 
     public function status(PlayerUniverse $membership, int $points): array
     {
+        return $this->at($membership, $points, $this->clock->now());
+    }
+
+    public function forLeaderboardRows(array $rows): array
+    {
+        $now = $this->clock->now();
+        $periods = $this->vacations->periodsForActivity(array_column($rows, 'membership'), $now);
+        foreach ($rows as &$row) {
+            $membership = $row['membership'];
+            $row['protection'] = $this->at($membership, $row['total_points'], $now, $periods[$membership->id] ?? []);
+        }
+        unset($row);
+        return $rows;
+    }
+
+    private function at(PlayerUniverse $membership, int $points, \DateTimeImmutable $now, ?array $periods = null): array
+    {
         if(!$membership->isPlayerControlled()) return ['active'=>false,'until'=>null,'remaining'=>0,'reason'=>null];
-        $now=$this->clock->now();
-        $vacation=$this->vacations->currentPeriod($membership,$now);
+        $vacation = $periods === null
+            ? $this->vacations->currentPeriod($membership, $now)
+            : $this->vacations->periodAt($periods, $now);
         if($vacation!==null) {
             $until=$vacation->effectiveEndAt();
             return ['active'=>true,'until'=>$until->format(DATE_ATOM),'remaining'=>$until->getTimestamp()-$now->getTimestamp(),'reason'=>'Mode vacances','status'=>'vacation'];
         }
-        if ($this->suspendedForInactivity($membership)) {
+        if ($this->suspendedForInactivity($membership, $periods, $now)) {
             return ['active'=>false,'until'=>null,'remaining'=>0,'reason'=>null,'status'=>'inactive'];
         }
         $rules=$this->catalog->rules()['new_player_protection']??[];

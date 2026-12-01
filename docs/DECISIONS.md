@@ -1,5 +1,9 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Compte officiel et transmissions privées — 1er décembre 2026
+
+Le propriétaire demande que le compte joueur existant du Centre de commandement sorte des six catégories individuelles dès sa désignation par identifiant. Les protections continuent d’utiliser les scores réels. Un administrateur peut confirmer une annonce privée ciblée ou collective, avec un MP par compte joignable, dans un univers commun. Les réponses rejoignent le fil privé existant. [Association du compte et envoi depuis le panel](MESSAGERIE_MARKDOWN.md#transmissions-du-centre-de-commandement).
+
 ## 30 novembre 2026 — Lecture publique sur partage explicite
 
 Kévin autorise le partage par lien de chaque type de rapport. La publication volontaire fige le contenu accessible au participant au moment du premier partage. Les archives, listes et formulaires du jeu conservent leurs contrôles de participation et d’univers. Les détails de chaque round commencent repliés.
@@ -2424,3 +2428,11 @@ Visiter l’onglet Boîtes acquitte les notifications des boîtes affichées dan
 ## Éditeurs administratifs du jeu
 
 Le propriétaire valide les dix outils de contenu, d’animation et d’intervention et choisit la colonie de retour des invendus à la mise en vente avec perte de l’excédent à l’expiration. La portée des cosmétiques reste le compte, celle des contenus de jeu reste l’univers. Les règles détaillées figurent dans le [guide des éditeurs](EDITEURS_ADMIN.md).
+
+## 1er décembre 2026 — Points privés par colonie
+
+Dans **Planètes → Mes colonies**, le propriétaire voit les points des seuls bâtiments achevés sur chaque planète, selon les coûts de son univers.
+
+## 1er décembre 2026 — Captures en messagerie
+
+Les conversations privées, de guilde et du canal Global acceptent une image jointe ou collée et proposent des boutons de mise en forme. Les images externes en Markdown restent désactivées.

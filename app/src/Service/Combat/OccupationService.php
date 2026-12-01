@@ -20,6 +20,21 @@ final class OccupationService
     {
         return $this->repo->one(PlanetOccupation::class,['planet'=>$planet,'status'=>'active']);
     }
+    /** @param list<Planet> $planets Mondes déjà filtrés par la découverte et l’univers.
+     * @return array<int,PlanetOccupation|null>
+     */
+    public function catalogueOccupations(array $planets): array
+    {
+        $byPlanet = array_fill_keys(array_column($planets, 'id'), null);
+        // Borner les paramètres SQL même pour la liste complète d’un grand univers.
+        foreach (array_chunk($planets, 250) as $batch) {
+            foreach ($this->repo->all(PlanetOccupation::class, ['planet' => $batch, 'status' => 'active']) as $occupation) {
+                $byPlanet[$occupation->planet->id] = $occupation;
+            }
+        }
+        return $byPlanet;
+    }
+
     public function reservedSlots(PlayerUniverse $membership): int
     {
         return $this->repo->occupationReservations($membership);

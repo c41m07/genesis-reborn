@@ -60,6 +60,7 @@ Chaque chapitre garde les effectifs atteints dans les chapitres précédents. Ch
   une ligne par type admissible, trois rangs et le stock réel de la colonie active. Un rang
   sans unité mobilisable est affiché à zéro et non saisissable ; les types non admis à l’attaque
   ne sont pas proposés.
+- Sous la ligne du modèle, « Efficace contre » liste les cibles de la formation révélée pour lesquelles son coefficient de contre figé dans la reconnaissance dépasse 1. La ligne apparaît uniquement pour les modèles ayant un tel avantage.
 - Les quantités restent saisissables sans JavaScript. Avec JavaScript, Max tient compte du stock
   et de la limite totale après les unités déjà choisies dans les autres cases.
 - L’aperçu puis la confirmation sont inchangés : le formulaire ne transmet que les choix liés au

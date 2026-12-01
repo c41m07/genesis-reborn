@@ -1,0 +1,28 @@
+{% extends 'admin/layout.html.twig' %}
+{% block title %}{{ receipt ? 'Résultat de la transmission' : 'Aperçu de la transmission' }} · Administration{% endblock %}
+{% block body %}
+<h1>{{ receipt ? 'Résultat de la transmission' : 'Aperçu de la transmission' }}</h1>
+<section class="panel">
+{% if receipt %}
+    <p role="status">Comptes ayant reçu le MP : <strong>{{ receipt.details.sent }}</strong>. Comptes injoignables : <strong>{{ receipt.details.unreachable }}</strong>.</p>
+    <a href="{{ path('app_admin_transmissions') }}">Nouvelle transmission</a>
+{% else %}
+    <dl>
+        <dt>Expéditeur</dt><dd>{{ draft.sender_name }} (#{{ draft.sender }})</dd>
+        <dt>Portée</dt><dd>{{ draft.scope == 'all' ? 'Tous les joueurs' : 'Un joueur précis' }}</dd>
+        {% if draft.target %}<dt>Destinataire</dt><dd>{{ draft.target_name }} (#{{ draft.target }})</dd>{% endif %}
+        <dt>Comptes qui recevront le MP</dt><dd>{{ draft.reachable }}</dd>
+        <dt>Comptes injoignables</dt><dd>{{ draft.unreachable }}</dd>
+    </dl>
+    <h2>Texte du message privé</h2>
+    <div class="text-break" style="white-space: pre-wrap">{{ draft.content }}</div>
+    <a href="{{ path('app_admin_transmissions', {scope:draft.scope, q:draft.query, edit:key}) }}">Modifier le message</a>
+    {% if draft.reachable %}
+    <form method="post">
+        <input type="hidden" name="_token" value="{{ csrf_token('command_send_' ~ key) }}">
+        <button>Confirmer l’envoi</button>
+    </form>
+    {% else %}<p>Aucun compte ne peut recevoir cette transmission.</p>{% endif %}
+{% endif %}
+</section>
+{% endblock %}

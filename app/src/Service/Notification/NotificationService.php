@@ -10,8 +10,34 @@ final class NotificationService
     // Called in the same transaction as the completed action.
     public function enqueue(PlayerUniverse $recipient,string $message,?string $journalKind=null): void
     {
-        if($journalKind!==null && !in_array($journalKind,JournalService::KINDS,true)) throw new \InvalidArgumentException('Catégorie de journal inconnue.');
-        $n=new Notification();$n->journalKind=$journalKind;$n->recipient=$recipient;$n->message=$message;$n->createdAt=$this->clock->now();$this->manager->save($n);$this->manager->flush();
-        $o=new OutboxMessage();$o->kind='notification';$o->targetId=$n->id;$o->token='notification-'.$n->id;$o->dueAt=$this->clock->now();$this->manager->save($o);
+        $this->enqueueMany([$recipient], $message, $journalKind);
+    }
+
+    /** @param list<PlayerUniverse> $recipients Destinataires autorisés par l’action en cours. */
+    public function enqueueMany(array $recipients, string $message, ?string $journalKind = null): void
+    {
+        if ($journalKind !== null && !in_array($journalKind, JournalService::KINDS, true)) {
+            throw new \InvalidArgumentException('Catégorie de journal inconnue.');
+        }
+        $notifications = [];
+        foreach ($recipients as $recipient) {
+            $notification = new Notification();
+            $notification->journalKind = $journalKind;
+            $notification->recipient = $recipient;
+            $notification->message = $message;
+            $notification->createdAt = $this->clock->now();
+            $this->manager->save($notification);
+            $notifications[] = $notification;
+        }
+        // L’outbox référence l’identifiant attribué par MariaDB. Un flush suffit pour toute la liste.
+        $this->manager->flush();
+        foreach ($notifications as $notification) {
+            $outbox = new OutboxMessage();
+            $outbox->kind = 'notification';
+            $outbox->targetId = $notification->id;
+            $outbox->token = 'notification-'.$notification->id;
+            $outbox->dueAt = $this->clock->now();
+            $this->manager->save($outbox);
+        }
     }
 }

@@ -974,10 +974,15 @@ final class GamePersistenceTest extends KernelTestCase
         self::assertSame(1, $own['planets']);
         self::assertSame(1, $own['ranks']['points']);
 
+        $targeted = $leaderboard->scoreFor($player->currentPlayerUniverse);
+        self::assertSame($own['total_points'], $targeted['total_points']);
+        self::assertSame($own['protection']['active'], $targeted['protection']['active']);
+        self::assertSame(0, $leaderboard->scoreFor($noScore->currentPlayerUniverse)['total_points']);
         $ship->quantity = 1;
         $this->em->flush();
         $afterLoss = array_values(array_filter($leaderboard->forUniverse($player->currentPlayerUniverse), static fn (array $row): bool => $row['membership']->id === $player->currentPlayerUniverse->id))[0];
         self::assertLessThan($own['fleet_points'], $afterLoss['fleet_points']);
+        self::assertSame($afterLoss['total_points'], $leaderboard->scoreFor($player->currentPlayerUniverse)['total_points']);
     }
 
     public function testPowerPlantActuallyIncreasesEnergyProduction(): void

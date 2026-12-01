@@ -27,6 +27,9 @@ class SocialMessage
     #[ORM\Column(length: 16, options: ['default' => 'plain'])]
     public string $contentFormat = 'plain';
 
+    #[ORM\Column(length: 64, nullable: true)]
+    public ?string $imageDigest = null;
+
     #[ORM\Column(length: 36, nullable: true)]
     public ?string $submissionId = null;
 
