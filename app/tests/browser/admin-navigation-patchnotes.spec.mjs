@@ -141,7 +141,7 @@ test('Maquette admin : cinq entrées, cartes de rubrique, fil d’Ariane et acc�
   const sections = [
     ['players', 'Joueurs et modération', ['Guildes actives', 'Joueurs', 'Signalements', 'Feedbacks', 'Dossiers']],
     ['universe', 'Univers et activité', ['Univers', 'Alertes', 'Flottes et transports']],
-    ['events', 'Animation', ['Contenus du jeu', 'Événements', 'Projets de guilde', 'Défis collectifs', 'Rotations hebdomadaires', 'Patchnotes']],
+    ['events', 'Animation', ['Contenus du jeu', 'Événements', 'Projets de guilde', 'Défis collectifs', 'Rotations hebdomadaires', 'Transmissions du Centre de commandement', 'Patchnotes']],
     ['ops', 'Exploitation', ['Sécurité', 'Permissions', 'État des traitements', 'Journal des actions', 'Brouillons juridiques']],
   ];
   for (const [group, label, modules] of sections) {
@@ -152,7 +152,10 @@ test('Maquette admin : cinq entrées, cartes de rubrique, fil d’Ariane et acc�
     const card = name => cards.filter({ has: page.getByRole('heading', { name, exact: true }) });
     await expect(cards.getByRole('heading', { level: 2 })).toHaveText(modules);
     if (group === 'players') await expect(card('Guildes actives')).toHaveAttribute('href', '/admin/guildes');
-    if (group === 'events') await expect(card('Projets de guilde')).toHaveAttribute('href', '/admin/projets-guilde');
+    if (group === 'events') {
+      await expect(card('Projets de guilde')).toHaveAttribute('href', '/admin/projets-guilde');
+      await expect(card('Transmissions du Centre de commandement')).toHaveAttribute('href', '/admin/transmissions');
+    }
     if (group === 'ops') await expect(card('Permissions')).toHaveAttribute('href', '/admin/permissions');
     await expect(navigation.locator('.admin-navigation-links')).toHaveCount(1);
     await expect(navigation.locator('.admin-primary-link[aria-current="page"]')).toHaveCount(1);
