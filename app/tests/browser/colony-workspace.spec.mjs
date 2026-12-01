@@ -74,6 +74,8 @@ test('L7A A : colonies, renommage, stocks et bilan complets sur quatre formats',
       await page.goto('/planetes');
       await expect(page.locator('.planet-index-card')).toHaveCount(2);
       const card = page.locator('#planet-' + user.planet);
+      await expect(card.locator('.registre-points')).toContainText(/Points de bâtiments [1-9]/);
+      await expect(page.locator('#planet-' + other.id + ' .registre-points')).toHaveText('Points de bâtiments 0');
       await expect(card.getByRole('link', { name: 'Bâtiments', exact: true })).toHaveAttribute('href', `/planetes/${user.planet}?section=buildings`);
       await expect(card.getByRole('link', { name: 'Chantier', exact: true })).toHaveAttribute('href', `/planetes/${user.planet}?section=ships`);
       await expect(card.getByRole('link', { name: 'Flotte', exact: true })).toHaveAttribute('href', `/flottes/preparer?origin=${user.planet}`);

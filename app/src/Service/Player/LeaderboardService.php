@@ -44,6 +44,7 @@ final class LeaderboardService
     private function scoreRows(PlayerUniverse $context, ?array $selected = null): array
     {
         $universe = $context->universe;
+        $definitions = $this->catalog->forUniverse($universe)['catalog'];
         $memberships = $selected ?? $this->repo->all(PlayerUniverse::class, ['universe' => $universe]);
         $planets = $this->repo->planets($universe, owners: $selected);
         $fleets = $this->repo->all(Fleet::class, ['playerUniverse' => $memberships]);
@@ -68,12 +69,12 @@ final class LeaderboardService
         }
         foreach ($this->repo->all(PlanetBuilding::class, ['planet' => $planets]) as $building) {
             if ($building->level > 0 && isset($building->planet->owner)) {
-                $rows[$building->planet->owner->id]['building_resources'] += $this->cumulativeCost($universe, 'buildings', $building->slug, $building->level, $building->tier);
+                $rows[$building->planet->owner->id]['building_resources'] += $this->cumulativeCost($definitions, 'buildings', $building->slug, $building->level, $building->tier);
             }
         }
         foreach ($this->repo->all(PlayerTechnology::class, ['playerUniverse' => $memberships]) as $technology) {
             if ($technology->level > 0) {
-                $rows[$technology->playerUniverse->id]['research_resources'] += $this->cumulativeCost($universe, 'technologies', $technology->slug, $technology->level, $technology->tier);
+                $rows[$technology->playerUniverse->id]['research_resources'] += $this->cumulativeCost($definitions, 'technologies', $technology->slug, $technology->level, $technology->tier);
             }
         }
         foreach ($this->repo->all(FleetShip::class, ['fleet' => $fleets]) as $ship) {
@@ -200,9 +201,30 @@ final class LeaderboardService
         return intdiv($resources, self::MATERIALS_PER_POINT);
     }
 
-    private function cumulativeCost(\App\Entity\Universe $universe,string $group,string $slug,int $level,string $tier='basic'):int
+    /** Points courants des bâtiments à partir des niveaux déjà lus pour les colonies du propriétaire. */
+    public function colonyBuildingPoints(PlayerUniverse $owner, array $levelsByPlanet): array
     {
-        $definitions = $this->catalog->forUniverse($universe)['catalog'];
+        $definitions = $this->catalog->forUniverse($owner->universe)['catalog'];
+        $costs = [];
+        $points = [];
+        foreach ($levelsByPlanet as $planetId => $families) {
+            $total = 0;
+            foreach ($families as $slug => $tiers) {
+                foreach ($tiers as $tier => $level) {
+                    if ($level < 1) {
+                        continue;
+                    }
+                    $costs[$slug][$tier][$level] ??= $this->cumulativeCost($definitions, 'buildings', $slug, $level, $tier);
+                    $total += $costs[$slug][$tier][$level];
+                }
+            }
+            $points[$planetId] = intdiv($total, self::MATERIALS_PER_POINT);
+        }
+        return $points;
+    }
+
+    private function cumulativeCost(array $definitions, string $group, string $slug, int $level, string $tier): int
+    {
         $definition = $this->catalog->withTier($definitions[$group][$slug], $tier);
         $total = 0;
         for ($currentLevel = 1; $currentLevel <= $level; ++$currentLevel) {

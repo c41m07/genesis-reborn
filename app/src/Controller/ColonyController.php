@@ -97,7 +97,7 @@ final class ColonyController extends AbstractController
             'position_modifiers' => $positionModifiers,
             'comparison_activities' => $tableView ? $comparison->forPlanets($membership, $planets) : null,
             'table_view' => $tableView,
-            'planet_details' => $details->planets($membership, $planets),
+            'planet_details' => $details->planets($membership, $planets, withBuildingPoints: !$tableView),
         ]);
     }
     #[Route('/planetes/flotte', name: 'app_planets_fleet', methods: ['GET'])]

@@ -56,6 +56,9 @@ final class EmpireDetailsTest extends WebTestCase
         $client->loginUser($owner->player);
         $crawler=$client->request('GET','/planetes');
         self::assertResponseIsSuccessful();
+        $buildingPoints = static::getContainer()->get(\App\Service\Player\LeaderboardService::class)->scoreFor($owner)['building_points'];
+        self::assertSelectorTextSame('#planet-'.$home->id.' .registre-points strong', number_format($buildingPoints, 0, ',', ' '));
+        self::assertSelectorNotExists('#planet-'.$away->id);
         self::assertSelectorExists('.empire-details[popover="auto"][role="region"]');
         self::assertSelectorExists('button.empire-name[popovertarget]');
         self::assertSelectorNotExists('.empire-details:not(.resource-economy) summary');

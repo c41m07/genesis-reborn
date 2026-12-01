@@ -286,7 +286,15 @@ final class ResourceService
     /** @param list<Planet> $planets Colonies du registre autorisé. */
     public function empireSnapshots(PlayerUniverse $owner, array $planets): array
     {
-        if ($planets === []) return [];
+        return $this->empireSnapshotData($owner, $planets)['resources'];
+    }
+
+    /** @param list<Planet> $planets
+     *  @return array{resources:array, building_levels:array} Niveaux déjà lus pour préparer les stocks.
+     */
+    public function empireSnapshotData(PlayerUniverse $owner, array $planets): array
+    {
+        if ($planets === []) return ['resources' => [], 'building_levels' => []];
         foreach ($planets as $planet) {
             if ($owner->id === null || $planet->owner?->id !== $owner->id || $planet->solarSystem->galaxy->universe->id !== $owner->universe->id) {
                 throw new \DomainException('Colonie inaccessible dans cet univers.');
@@ -315,7 +323,7 @@ final class ResourceService
             $snapshots[$planet->id] = $this->snapshotFromRows($planet, $rows[$planet->id] ?? [], $levels[$planet->id] ?? [],
                 $inventories[$planet->id], $windows, $timeline, $now, false, $periods);
         }
-        return $snapshots;
+        return ['resources' => $snapshots, 'building_levels' => $levels];
     }
 
     private function stockAnchor(array $rows, \DateTimeImmutable $now): \DateTimeImmutable
