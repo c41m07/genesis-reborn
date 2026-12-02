@@ -78,6 +78,19 @@ make test-php PHP_TEST_PATH='tests/Integration/NorthpolLedgerTest.php --filter N
 
 Le scénario accéléré publie les 12 vagues, envoie des flottes via le service joueur, rejoue les messages réellement émis par le relais et vérifie neuf victoires, neuf crédits, un retour des survivants avant la vague suivante, et une seule livraison/reçu au palier 4 à l’échéance. Le test de panne sur la sixième vague vérifie qu’il ne reste ni jeton ni message ni publication. Le parcours de devis dispose aussi d’un test HTTP avec formulaire, session, confirmation en double et refus hors univers.
 
+### Vérification MariaDB et navigateur
+
+Sur un poste avec Docker, lancer les vérifications dans les bases de test isolées :
+
+```bash
+make test-php PHP_TEST_PATH='tests/Integration/NorthpolLedgerTest.php'
+make test-browser BROWSER_ARGS='fleet-northpol.spec.mjs'
+```
+
+Dans la CI GitHub, les groupes manuels **Intégration et schéma MariaDB** (tests PHP, migrations et validation du schéma) et **Flottes et interactions** (dont le nouveau scénario navigateur) sont à sélectionner sur `feature/defense-northpol`. Ces groupes ciblés ne publient pas d’image. Ne pas utiliser la base ni les comptes habituels pour ces essais.
+
+Le scénario navigateur crée une édition fictive dans la base éphémère. Il ouvre le tableau depuis Événements à 1920 × 1080, vérifie les douze vagues, puis utilise le clavier à 390 × 844 et sans JavaScript pour le devis et l’envoi. Le devis laisse les quatre chasseurs à quai ; deux confirmations du même devis ne retirent qu’un chasseur. En avançant les horodatages du seul départ de test, le vrai worker doit le passer en attente. L’état doit apparaître dans Flottes et la Vue générale, sans compte à rebours ni rappel dans Flottes. Les captures sont produites dans la sortie Playwright si le parcours atteint les points correspondants. Ce scénario ne valide ni le barème ni la levée de l’attente après la vague ; le parcours PHP accéléré vérifie séparément le règlement et le reçu.
+
 Les compositions, le seuil exact de contribution et les quantités de récompense restent à calibrer et à confirmer. Les réglages de recette n’ont pas vocation à être publiés. Aucun changement de règle sur l’Avent, le PvP ou les campagnes pirates.
 
 **Complexité :** 5/5 pour l’ensemble (combat, flottes, règlement différé et versement), 3/5 pour le socle pur de calendrier et de palier. Tester d’abord les bornes horaires et de résultat, puis le parcours de bout en bout sur une base isolée. Inclure deux univers, les arrivées pile à l’heure et après, les contributions concurrentes, une vague non résolue et le retard de worker. Planification de production non vérifiable depuis le dépôt.
