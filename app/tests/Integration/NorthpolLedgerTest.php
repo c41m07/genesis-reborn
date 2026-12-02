@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration;
 
-use App\Entity\{Fleet, FleetFuelExpense, FleetShip, Galaxy, NorthpolContribution, NorthpolEdition, NorthpolFlight, NorthpolReward, NorthpolWave, OutboxMessage, Planet, PlanetResource, Player, PlayerUniverse, SolarSystem, Universe};
+use App\Entity\{AdminAuditLog, Fleet, FleetFuelExpense, FleetShip, Galaxy, NorthpolContribution, NorthpolEdition, NorthpolFlight, NorthpolReward, NorthpolWave, OutboxMessage, Planet, PlanetResource, Player, PlayerUniverse, SolarSystem, Universe};
 use App\Manager\GameManager;
 use App\Repository\{GameRepository, NorthpolBoardRepository, NorthpolReportRepository};
 use App\Message\{FleetArrived, NorthpolConvoyDue, NorthpolRewardsDue, NorthpolWaveDue};
@@ -12,7 +12,7 @@ use App\MessageHandler\{FleetArrivedHandler, NorthpolConvoyDueHandler, NorthpolR
 use App\Service\Colony\ResourceService;
 use App\Service\Fleet\FleetRecallService;
 use App\Service\Notification\OutboxRelay;
-use App\Service\Northpol\{NorthpolArrival, NorthpolBattleSnapshot, NorthpolConvoyWork, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolRewardLedger, NorthpolRewardsWork, NorthpolSchedule, NorthpolWaveResolution, NorthpolWaveWork};
+use App\Service\Northpol\{NorthpolAdministration, NorthpolArrival, NorthpolBattleSnapshot, NorthpolConvoyWork, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolRewardLedger, NorthpolRewardsWork, NorthpolSchedule, NorthpolWaveResolution, NorthpolWaveWork};
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -60,6 +60,103 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame(2, $this->em->getRepository(NorthpolEdition::class)->count());
         self::assertSame(12, $this->em->getRepository(NorthpolWave::class)->count(['edition' => $alpha, 'resolvedAt' => null]));
         self::assertSame(12, $this->em->getRepository(NorthpolWave::class)->count(['edition' => $beta, 'resolvedAt' => null]));
+    }
+
+    public function testAdminPreviewAndConfirmedDraftNeverPublishNorArmNorthpol(): void
+    {
+        [$admin, $system, $service] = $this->adminDraftFixture();
+        $preview = $service->preview($admin, $this->member->universe->id, $system->id, '2026-12-19');
+        self::assertCount(12, $preview['schedule']->waves);
+        self::assertSame('2026-12-19T11:30:00+00:00', $preview['schedule']->waves[1]->format(DATE_ATOM));
+        self::assertSame('2026-12-25T08:00:00+00:00', $preview['schedule']->dispatchAt->format(DATE_ATOM));
+        self::assertSame('2026-12-25T23:00:00+00:00', $preview['schedule']->deliveryAt->format(DATE_ATOM));
+        self::assertSame(0, $this->em->getRepository(NorthpolEdition::class)->count());
+        self::assertSame(0, $this->em->getRepository(AdminAuditLog::class)->count());
+
+        $draft = $service->saveDraft($admin, $preview);
+        self::assertSame($draft->id, $service->saveDraft($admin, $preview)->id);
+        self::assertSame($system->id, $draft->destinationSystem->id);
+        self::assertNull($draft->publishedAt);
+        self::assertNull($draft->rewardPackages);
+        self::assertSame(12, $this->em->getRepository(NorthpolWave::class)->count(['edition' => $draft, 'workToken' => null]));
+        self::assertSame(0, $this->em->getRepository(OutboxMessage::class)->count());
+
+        $audit = $this->em->getRepository(AdminAuditLog::class)->findBy(['action' => 'northpol_draft_prepared']);
+        self::assertCount(1, $audit);
+        self::assertSame($draft->id, $audit[0]->targetId);
+        self::assertSame($admin->id, $audit[0]->actor->id);
+    }
+
+    public function testAdminPreviewRejectsPlayerCrossUniverseAndClosedUniverse(): void
+    {
+        [$admin, $system, $service] = $this->adminDraftFixture();
+        $world = $this->member->universe;
+        $world->endsAt = new \DateTimeImmutable('2026-12-25T22:59:59Z');
+        $this->em->flush();
+        foreach ([
+            [$this->otherMember->player, $world->id, 'réservée à l’administration', '2026-12-19'],
+            [$admin, $this->otherMember->universe->id, 'système appartenant', '2026-12-19'],
+            [$admin, $world->id, 'jusqu’à la livraison', '2026-12-19'],
+            [$admin, $world->id, 'doit encore être à venir', '2026-12-18'],
+        ] as [$actor, $worldId, $message, $date]) {
+            try {
+                $service->preview($actor, $worldId, $system->id, $date);
+                self::fail('Un aperçu invalide doit être refusé avant toute écriture.');
+            } catch (\DomainException $error) {
+                self::assertStringContainsString($message, $error->getMessage());
+            }
+        }
+        self::assertSame(0, $this->em->getRepository(NorthpolEdition::class)->count());
+    }
+
+    public function testAChangedSystemInvalidatesTheSavedAdminPreview(): void
+    {
+        [$admin, $system, $service] = $this->adminDraftFixture();
+        $preview = $service->preview($admin, $this->member->universe->id, $system->id, '2026-12-19');
+        $system->name = 'Nouveau nom';
+        $this->em->flush();
+        $connection = $this->em->getConnection();
+
+        try {
+            $service->saveDraft($admin, $preview);
+            self::fail('Une confirmation périmée ne doit rien enregistrer.');
+        } catch (\DomainException $error) {
+            self::assertStringContainsString('nouvel aperçu', $error->getMessage());
+        }
+        self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM northpol_edition'));
+        self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM admin_audit_log'));
+    }
+
+    public function testLosingAdminRightsAfterPreviewRejectsTheConfirmation(): void
+    {
+        [$admin, $system, $service] = $this->adminDraftFixture();
+        $preview = $service->preview($admin, $this->member->universe->id, $system->id, '2026-12-19');
+        // Simuler le retrait du rôle depuis une autre requête. L'instance
+        // chargée par le formulaire croit encore disposer du rôle.
+        $db = $this->em->getConnection();
+        $db->executeStatement('UPDATE player SET roles = ? WHERE id = ?', ['[]', $admin->id]);
+        self::assertContains('ROLE_ADMIN', $admin->getRoles());
+
+        try {
+            $service->saveDraft($admin, $preview);
+            self::fail('Les droits retirés depuis l’aperçu doivent être relus.');
+        } catch (\DomainException $error) {
+            self::assertStringContainsString('réservée à l’administration', $error->getMessage());
+        }
+        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM northpol_edition'));
+    }
+
+    /** @return array{Player, SolarSystem, NorthpolAdministration} */
+    private function adminDraftFixture(): array
+    {
+        $admin = $this->member->player;
+        $admin->roles = ['ROLE_ADMIN'];
+        [$fleet] = $this->outboundFleet($this->member, '2026-12-19T11:30:00Z');
+        $this->em->flush();
+        $catalog = self::getContainer()->get(\App\Service\Catalog\GameCatalog::class);
+        $service = new NorthpolAdministration($this->em, new GameManager($this->em), $this->ledger, $catalog, $this->clock);
+
+        return [$admin, $fleet->destinationSystem, $service];
     }
 
     public function testRecordingAtTheDeadlineKeepsOneContributionAndIgnoresARedelivery(): void
