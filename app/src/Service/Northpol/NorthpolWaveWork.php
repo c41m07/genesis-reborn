@@ -11,7 +11,7 @@ use App\Repository\GameRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
-/** Aucun contrôleur n'arme encore cette planification de recette. */
+/** Planifie la résolution et réveille une vague si une arrivée attendue est traitée. */
 final readonly class NorthpolWaveWork
 {
     public function __construct(

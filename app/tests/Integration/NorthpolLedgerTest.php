@@ -12,7 +12,7 @@ use App\MessageHandler\{FleetArrivedHandler, NorthpolConvoyDueHandler, NorthpolR
 use App\Service\Colony\ResourceService;
 use App\Service\Fleet\FleetRecallService;
 use App\Service\Notification\OutboxRelay;
-use App\Service\Northpol\{NorthpolAdministration, NorthpolArrival, NorthpolBattleSnapshot, NorthpolConvoyWork, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolRewardLedger, NorthpolRewardsWork, NorthpolSchedule, NorthpolWaveResolution, NorthpolWaveWork};
+use App\Service\Northpol\{NorthpolAdministration, NorthpolArrival, NorthpolBattleSnapshot, NorthpolConvoyWork, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolPublication, NorthpolRecipe, NorthpolRewardLedger, NorthpolRewardsWork, NorthpolSchedule, NorthpolWaveResolution, NorthpolWaveWork};
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -584,6 +584,182 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame(4, $this->em->find(FleetShip::class, $stockId)->quantity);
     }
 
+    public function testOnlyAnAdminCanPublishAndTheRecipeCommandRejectsAnOrdinaryDatabase(): void
+    {
+        [$colony, $first] = $this->prepareDeparture();
+        $catalog = self::getContainer()->get(\App\Service\Catalog\GameCatalog::class);
+        $administration = new NorthpolAdministration($this->em, new GameManager($this->em), $this->ledger, $catalog, $this->clock);
+        $command = new \App\Command\NorthpolRecipeCommand($this->em, $administration, $this->publication());
+        $tester = new \Symfony\Component\Console\Tester\CommandTester($command);
+        self::assertSame(1, $tester->execute(['admin' => '1', 'universe' => '1', 'system' => '1', 'first-day' => '2026-12-19']));
+        self::assertStringContainsString('Recette refusée', $tester->getDisplay());
+        $db = $this->em->getConnection();
+        try {
+            $this->publication()->publish($this->member->player, $first->edition, NorthpolRecipe::plans(), NorthpolRecipe::packages());
+            self::fail('Un joueur ne peut pas publier une édition.');
+        } catch (\DomainException $error) {
+            self::assertStringContainsString('réservée à l’administration', $error->getMessage());
+        }
+        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM outbox_message'));
+    }
+
+    public function testOverlappingPublishedEditionsInTheSameUniverseAreRejected(): void
+    {
+        [$colony, $first] = $this->prepareDeparture();
+        $actor = $this->member->player;
+        $actor->roles = ['ROLE_ADMIN'];
+        $this->em->flush();
+        $firstEdition = $first->edition;
+        $secondEdition = $this->ledger->prepare($firstEdition->universe, NorthpolSchedule::startingOn('2026-12-19', 600), $firstEdition->destinationSystem);
+        $publication = $this->publication();
+        self::assertTrue($publication->publish($actor, $firstEdition, NorthpolRecipe::plans(), NorthpolRecipe::packages()));
+        $db = $this->em->getConnection();
+
+        try {
+            $publication->publish($actor, $secondEdition, NorthpolRecipe::plans(), NorthpolRecipe::packages());
+            self::fail('Deux éditions publiées ne peuvent pas occuper le même créneau.');
+        } catch (\DomainException $error) {
+            self::assertStringContainsString('occupe déjà ce créneau', $error->getMessage());
+        }
+        self::assertSame(1, (int) $db->fetchOne('SELECT COUNT(*) FROM northpol_edition WHERE published_at IS NOT NULL'));
+        self::assertSame(12, (int) $db->fetchOne('SELECT COUNT(*) FROM northpol_wave WHERE work_token IS NOT NULL'));
+    }
+
+    public function testInvalidSixthPlanLeavesTheDraftEntirelyUnarmed(): void
+    {
+        [$colony, $first] = $this->prepareDeparture();
+        $actor = $this->member->player;
+        $actor->roles = ['ROLE_ADMIN'];
+        $this->em->flush();
+        $editionId = $first->edition->id;
+        $plans = NorthpolRecipe::plans();
+        $plans[6]['raiders'] = [];
+        $db = $this->em->getConnection();
+
+        try {
+            $this->publication()->publish($actor, $first->edition, $plans, NorthpolRecipe::packages());
+            self::fail('Un échec pendant l’armement doit annuler la publication entière.');
+        } catch (\DomainException $error) {
+            self::assertStringContainsString('configuration de la vague', $error->getMessage());
+        }
+
+        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM northpol_wave WHERE edition_id = ? AND work_token IS NOT NULL', [$editionId]));
+        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM northpol_edition WHERE id = ? AND (published_at IS NOT NULL OR reward_token IS NOT NULL)', [$editionId]));
+        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM outbox_message'));
+        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM admin_audit_log'));
+    }
+
+    public function testNorthpolRecipePlaysFromPublicationToOneConvoyReceipt(): void
+    {
+        [$colony, $first, $ship, $hydrogen] = $this->prepareDeparture();
+        $edition = $first->edition;
+        $editionId = $edition->id;
+        $memberId = $this->member->id;
+        $colonyId = $colony->id;
+        $actor = $this->member->player;
+        $actor->roles = ['ROLE_ADMIN'];
+        $ship->quantity = 20;
+        $hydrogen->currentStock = 1000;
+        $this->em->flush();
+
+        $container = self::getContainer();
+        $publication = $this->publication();
+        $board = $container->get(NorthpolBoardRepository::class);
+        self::assertNull($board->published($this->member));
+        self::assertTrue($publication->publish($actor, $edition, NorthpolRecipe::plans(), NorthpolRecipe::packages()));
+        self::assertFalse($publication->publish($actor, $edition, [], []));
+        self::assertSame($editionId, $board->published($this->member)->id);
+        self::assertNull($board->published($this->otherMember, $editionId));
+        self::assertSame(12, $this->em->getRepository(OutboxMessage::class)->count(['kind' => NorthpolWaveDue::KIND]));
+        self::assertSame(1, $this->em->getRepository(AdminAuditLog::class)->count(['action' => 'northpol_edition_published']));
+
+        $relay = $container->get(OutboxRelay::class);
+        $transport = $container->get('messenger.transport.async');
+        $cursor = 0;
+        // Utiliser les messages réellement publiés par le relais, comme le
+        // worker. Les rejouer pour vérifier les crédits, retours et remises.
+        $drain = function () use ($relay, $transport, $container, &$cursor): void {
+            do {
+                $relay->run();
+                $sent = $transport->getSent();
+                $pending = array_slice($sent, $cursor);
+                $cursor = count($sent);
+                foreach ($pending as $entry) {
+                    $message = $entry->getMessage();
+                    $handler = match (true) {
+                        $message instanceof FleetArrived => $container->get(FleetArrivedHandler::class),
+                        $message instanceof NorthpolWaveDue => $container->get(NorthpolWaveDueHandler::class),
+                        $message instanceof NorthpolRewardsDue => $container->get(NorthpolRewardsDueHandler::class),
+                        $message instanceof NorthpolConvoyDue => $container->get(NorthpolConvoyDueHandler::class),
+                        default => throw new \LogicException('Message inattendu pendant la recette de Northpol.'),
+                    };
+                    $handler($message);
+                    $handler($message);
+                }
+            } while ($pending !== []);
+        };
+        $advance = function (\DateTimeImmutable $time): void {
+            $delta = $time->getTimestamp() - $this->clock->now()->getTimestamp();
+            self::assertGreaterThanOrEqual(0, $delta);
+            $this->clock->sleep($delta);
+        };
+        $drain();
+
+        foreach ($this->schedule->waves as $number => $start) {
+            $edition = $this->em->find(NorthpolEdition::class, $editionId);
+            $wave = $this->em->getRepository(NorthpolWave::class)->findOneBy(['edition' => $edition, 'waveNumber' => $number]);
+            if ($number <= 9) {
+                $advance($start->modify('-10 minutes'));
+                $member = $this->em->find(PlayerUniverse::class, $memberId);
+                $origin = $this->em->find(Planet::class, $colonyId);
+                $departure = $container->get(NorthpolDeparture::class);
+                $composition = ['fighter' => ['basic' => 3]];
+                $departure->preview($member, $origin, $wave, $composition, 1);
+                $flight = $departure->send($member, $origin, $wave, $composition, 1, substr(hash('sha256', 'northpol-recipe-'.$number), 0, 32));
+                self::assertNotNull($flight);
+                $advance($start);
+                $drain();
+            }
+            $advance($start->modify('+10 minutes'));
+            $drain();
+            $advance($start->modify('+30 minutes'));
+            $drain();
+        }
+        $member = $this->em->find(PlayerUniverse::class, $memberId);
+        $view = $board->board($member, $editionId);
+        self::assertSame(9, $view['wins']);
+        self::assertSame(9, $view['credits']);
+        self::assertSame(0, $view['pending']);
+        $reward = $this->em->getRepository(NorthpolReward::class)->findOneBy(['edition' => $editionId, 'membership' => $memberId]);
+        self::assertNotNull($reward);
+        self::assertSame(4, $reward->tier);
+        self::assertNull($reward->deliveredAt);
+        $rewardId = $reward->id;
+        $this->metalAtClock($colonyId);
+        $metal = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $colonyId, 'resourceType' => 'metal']);
+        $metal->currentStock = 100.0;
+        $metal->productionRate = 0;
+        $this->em->flush();
+        self::assertSame($colonyId, $reward->targetPlanetId);
+        $advance($this->schedule->dispatchAt);
+        $drain();
+        self::assertNull($this->em->find(NorthpolReward::class, $rewardId)->deliveredAt);
+        $advance($this->schedule->deliveryAt);
+        $before = $this->metalAtClock($colonyId);
+        $drain();
+        $delivered = $this->em->find(NorthpolReward::class, $rewardId);
+        self::assertNotNull($delivered->deliveredAt, (string) $delivered->deliveryBlock);
+        self::assertSame($before + $delivered->cargo['resources']['metal'], $this->metalAtClock($colonyId));
+        self::assertSame(1, $this->em->getRepository(NorthpolReward::class)->count());
+        self::assertNotNull($delivered->deliverySnapshot);
+    }
+
+    private function publication(): NorthpolPublication
+    {
+        $container = self::getContainer();
+        return new NorthpolPublication($this->em, new GameManager($this->em), $container->get(NorthpolWaveWork::class), $container->get(NorthpolRewardsWork::class), $this->clock);
+    }
+
     public function testTheScheduledWorkerWaitsForALateArrivalThenWakesOnlyOnce(): void
     {
         [$origin, $wave] = $this->prepareDeparture();
@@ -770,10 +946,11 @@ final class NorthpolLedgerTest extends KernelTestCase
     {
         [$origin, $wave, $stock, $hydrogen] = $this->prepareDeparture();
         $container = self::getContainer();
-        $wave->edition->publishedAt = $this->clock->now();
-        $container->get(NorthpolWaveWork::class)->schedule($wave, [$this->raider()], [], 1, 37, 5, 1);
+        $actor = $this->member->player;
+        $actor->roles = ['ROLE_ADMIN'];
+        $this->em->flush();
+        self::assertTrue($this->publication()->publish($actor, $wave->edition, NorthpolRecipe::plans(), NorthpolRecipe::packages()));
         $later = $this->em->getRepository(NorthpolWave::class)->findOneBy(['edition' => $wave->edition, 'waveNumber' => 2]);
-        $container->get(NorthpolWaveWork::class)->schedule($later, [$this->raider()], [], 1, 39, 5, 1);
         $stockId = $stock->id;
         $originId = $origin->id;
         $hydrogenId = $hydrogen->id;
