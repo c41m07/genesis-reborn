@@ -215,13 +215,18 @@ test('Flottes : les trois rangs restent alignés et arrivent ensemble au devis, 
     const probeBasic = table.locator('input[data-ship-type="probe"][data-ship-tier="basic"]');
     await expect(probeBasic).toHaveAttribute('name', 'ships[probe][basic]');
     await probeBasic.fill('1');
-    const quoteWithBothProbeRanks = page.waitForResponse(async response => {
-        if (new URL(response.url()).pathname !== '/flottes/estimer' || !response.ok()) return false;
-        const quote = await response.json();
-        return quote.composition.probe?.basic === 1 && quote.composition.probe?.intermediate === 2;
-    }, { timeout: 12000 });
-    await absent.getByRole('button').click();
-    const reactivated = await (await quoteWithBothProbeRanks).json();
+    // Une ancienne estimation peut répondre pendant le clic sur Max. Filtrer
+    // sur les champs de la requête avant de lire la réponse du devis attendu.
+    const quoteWithBothProbeRanks = page.waitForResponse(response => {
+        const request = response.request();
+        if (new URL(response.url()).pathname !== '/flottes/estimer' || request.method() !== 'POST' || !response.ok()) {
+            return false;
+        }
+        const payload = request.postData() ?? '';
+        return /Content-Disposition: form-data; name="ships\[probe\]\[basic\]"\r\n\r\n1\r\n/.test(payload)
+            && /Content-Disposition: form-data; name="ships\[probe\]\[intermediate\]"\r\n\r\n2\r\n/.test(payload);
+    }, { timeout: 12000 }).then(response => response.json());
+    const [reactivated] = await Promise.all([quoteWithBothProbeRanks, absent.getByRole('button').click()]);
     expect(reactivated.composition).toEqual({ probe: { basic: 1, intermediate: 2 }, fighter: { basic: 2, intermediate: 2 } });
     await expect(absent.getByRole('spinbutton')).toHaveValue('2');
 
