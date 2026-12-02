@@ -3,6 +3,7 @@
 namespace App\Repository;
 
 use App\Entity\{Player, PlayerUniverse, Universe, Galaxy, SolarSystem, Planet, PlanetResource, PlanetBuilding, PlayerTechnology, Fleet, FleetShip, PlayerDiscovery, QueueItem, OutboxMessage, PirateAttackCampaign, PirateReconnaissance, CombatLog, CombatEvent, CombatParticipant, PlayerBoost, BoostEvent, BoostEventContribution, GameEvent, Guild, GuildProject, GuildProjectDefinition, GuildProjectContribution};
+use App\Service\Northpol\NorthpolArrival;
 use Doctrine\DBAL\{ArrayParameterType, LockMode, Query\QueryBuilder};
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
@@ -198,7 +199,7 @@ final class GameRepository
         $query = $this->em->createQueryBuilder()->select('fleet')->from(Fleet::class, 'fleet')
             ->where('fleet.playerUniverse = :owner')
             ->andWhere('fleet.status IN (:states)')->setParameter('owner', $owner)
-            ->setParameter('states', ['traveling', 'returning', 'attacking', 'defending', 'orbiting', 'orbit_pending', 'occupying']);
+            ->setParameter('states', ['traveling', 'returning', 'attacking', 'defending', 'orbiting', 'orbit_pending', 'occupying', NorthpolArrival::WAITING]);
         if (!$allColonies) {
             $query->andWhere('fleet.homePlanet = :colony')->setParameter('colony', $colony);
         }

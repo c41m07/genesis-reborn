@@ -6,7 +6,7 @@ namespace App\Tests\Integration;
 
 use App\Entity\{Fleet, FleetFuelExpense, FleetShip, Galaxy, NorthpolContribution, NorthpolEdition, NorthpolFlight, NorthpolReward, NorthpolWave, OutboxMessage, Planet, PlanetResource, Player, PlayerUniverse, SolarSystem, Universe};
 use App\Manager\GameManager;
-use App\Repository\{NorthpolBoardRepository, NorthpolReportRepository};
+use App\Repository\{GameRepository, NorthpolBoardRepository, NorthpolReportRepository};
 use App\Message\{FleetArrived, NorthpolConvoyDue, NorthpolRewardsDue, NorthpolWaveDue};
 use App\MessageHandler\{FleetArrivedHandler, NorthpolConvoyDueHandler, NorthpolRewardsDueHandler, NorthpolWaveDueHandler};
 use App\Service\Colony\ResourceService;
@@ -240,6 +240,70 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertEqualsWithDelta($reserved / 2, $fleet->reservedFuel, 0.000001);
         self::assertSame(1, $this->em->getRepository(FleetFuelExpense::class)->count(['fleetId' => $fleet->id]));
         self::assertSame(2, $this->em->find(FleetShip::class, $shipId)->quantity);
+    }
+
+    public function testAnArrivedNorthpolFleetStaysVisibleOnlyInItsOwnersMissions(): void
+    {
+        [$origin, $wave] = $this->prepareDeparture();
+        $container = self::getContainer();
+        $receipt = $container->get(NorthpolDeparture::class)->send(
+            $this->member, $origin, $wave, ['fighter' => ['basic' => 3]], 1, str_repeat('e', 32),
+        );
+        $fleetId = $receipt->fleetId;
+        $sameUniverse = $this->createMembership('alpha-neighbour', $this->member->universe);
+        $this->em->flush();
+        $repo = $container->get(GameRepository::class);
+        self::assertSame('traveling', $repo->fleetMissionPage($this->member, null, 1, allColonies: true)['fleets'][0]->status);
+
+        $this->clock->modify('+12 minutes');
+        $container->get(FleetArrivedHandler::class)(new FleetArrived($fleetId, $receipt->dispatchToken));
+        $missions = $repo->fleetMissionPage($this->member, $origin, 1, focusId: $fleetId);
+        self::assertSame(1, $missions['count']);
+        self::assertSame($fleetId, $missions['fleets'][0]->id);
+        self::assertSame(NorthpolArrival::WAITING, $missions['fleets'][0]->status);
+        self::assertNull($missions['fleets'][0]->arrivalAt);
+        foreach ([$sameUniverse, $this->otherMember] as $viewer) {
+            self::assertSame([], $repo->fleetMissionPage($viewer, null, 1, focusId: $fleetId, allColonies: true)['fleets']);
+        }
+        self::assertSame([], $repo->activeFleetsInUniverse($this->member->universe));
+
+        $data = [
+            'membership' => $this->member,
+            'active_fleets' => $missions['fleets'],
+            'active_fleet_count' => $missions['count'],
+            'fleet_page' => 'missions',
+        ];
+        $twig = $container->get('twig');
+        $full = new \Symfony\Component\DomCrawler\Crawler($twig->render('ui/flights.html.twig', $data));
+        $card = $full->filter('#fleet-'.$fleetId);
+        self::assertSame('northpol_waiting', $card->attr('data-status'));
+        self::assertStringContainsString('Défense de Northpol', $card->text());
+        self::assertStringContainsString('En attente de la résolution de la vague.', $card->text());
+        self::assertCount(0, $card->filter('[role="progressbar"], .fleet-recall-link'));
+        $summary = new \Symfony\Component\DomCrawler\Crawler($twig->render('fleet/_mission_summary.html.twig', $data));
+        self::assertStringContainsString('Défense de Northpol', $summary->filter('li a')->text());
+        self::assertStringContainsString('#fleet-'.$fleetId, $summary->filter('li a')->attr('href'));
+        self::assertStringContainsString('En attente de la résolution de la vague.', $summary->filter('li')->text());
+        self::assertCount(0, $summary->filter('time'));
+
+        if ($this->em->getConnection()->getParams()['driver'] === 'pdo_sqlite') {
+            $twig->setLoader(new \Twig\Loader\ChainLoader([
+                new \Twig\Loader\ArrayLoader(['base.html.twig' => "{% set chrome = {membership:membership, serverNow:''} %}{% block title %}{% endblock %}<main>{% block body %}{% endblock %}</main>"]),
+                $twig->getLoader(),
+            ]));
+        }
+        $client = new \Symfony\Bundle\FrameworkBundle\KernelBrowser(self::$kernel, ['HTTP_HOST' => 'genesis-reborn.localhost']);
+        $client->disableReboot();
+        $client->catchExceptions(false);
+        $url = '/flottes?fleet='.$fleetId;
+        $client->loginUser($this->member->player);
+        $page = $client->request('GET', $url);
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+        self::assertCount(1, $page->filter('#fleet-'.$fleetId.'[data-status="northpol_waiting"]'));
+        $client->loginUser($sameUniverse->player);
+        $page = $client->request('GET', $url);
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+        self::assertCount(0, $page->filter('#fleet-'.$fleetId));
     }
 
     public function testRealRecallReturnsOnceAndNeverAdmitsTheFleet(): void

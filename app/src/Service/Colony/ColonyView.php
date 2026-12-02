@@ -5,6 +5,7 @@ namespace App\Service\Colony;
 use App\Entity\{Planet, PlayerUniverse, PlanetBuilding, PlayerTechnology, Fleet, FleetShip, PlanetDefense};
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
+use App\Service\Northpol\NorthpolArrival;
 use App\Service\Queue\{LiveQueueTiming, OperationCalculator, QueueService};
 use App\Service\Requirement\CatalogAccess;
 use Psr\Clock\ClockInterface;
@@ -260,6 +261,7 @@ final class ColonyView
             'defending',
             'occupying',
             'station_waiting',
+            NorthpolArrival::WAITING,
         ]], ['arrivalAt' => 'ASC']);
         $combatEvents = $this->repo->fleetCombatEvents($membership, $activeFleets);
         $observedAt = $this->clock->now();

@@ -13,6 +13,8 @@ use Psr\Clock\ClockInterface;
 final readonly class NorthpolFlights
 {
     public const string MISSION = 'northpol_defense';
+    public const string MISSION_LABEL = 'Défense de Northpol';
+    public const string WAITING_LABEL = 'Arrivée à Northpol. En attente de la résolution de la vague.';
 
     public function __construct(
         private EntityManagerInterface $em,
