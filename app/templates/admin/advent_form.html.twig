@@ -1,6 +1,7 @@
 {% extends 'admin/layout.html.twig' %}
 {% block title %}Calendrier de l’Avent · Administration{% endblock %}
 {% block body %}
+    {% include 'admin/_seasonal_events_navigation.html.twig' %}
     <div class="page-heading"><div><h1>Préparer le calendrier de l’Avent</h1><p>Choisissez où et quand afficher le calendrier. Les portes s’ouvrent du 1er au 24 décembre à minuit, heure de Paris.</p></div><a class="secondary" href="{{ path('app_admin_game_events') }}">Liste des événements</a></div>
     {% if published %}
         <section class="panel" aria-labelledby="advent-published"><h2 id="advent-published">Calendriers programmés</h2><ul>

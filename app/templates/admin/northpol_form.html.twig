@@ -1,0 +1,54 @@
+{% extends 'admin/layout.html.twig' %}
+{% block title %}Défense de Northpol · Administration{% endblock %}
+{% block body %}
+    {% include 'admin/_seasonal_events_navigation.html.twig' %}
+    <section class="page-heading">
+        <div>
+            <h1>Défense de Northpol</h1>
+            <p>Choisissez l’univers, le système et le premier jour des vagues, en heure de Paris.</p>
+        </div>
+        <span class="badge">1 sur 2 · Configuration</span>
+    </section>
+    <section class="panel" aria-labelledby="northpol-config">
+        <h2 id="northpol-config">Configuration de l’édition</h2>
+        <form class="admin-event-form" method="get" action="{{ path('app_admin_game_event_northpol') }}">
+            {% if firstDay %}<input type="hidden" name="firstDay" value="{{ firstDay }}">{% endif %}
+            <div class="admin-event-field">
+                <label for="northpol-universe">Univers</label>
+                <select id="northpol-universe" name="universe" required>
+                    <option value="">Choisir un univers</option>
+                    {% for universe in universes %}
+                        <option value="{{ universe.id }}"{% if universe.id == universeId %} selected{% endif %}>{{ universe.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="admin-event-field admin-northpol-form-action">
+                <button class="secondary">Afficher les systèmes</button>
+            </div>
+        </form>
+
+        {% if systems %}
+            <form class="admin-event-form" method="post" action="{{ path('app_admin_game_event_northpol') }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('admin_northpol_preview') }}">
+                <input type="hidden" name="universe" value="{{ universeId }}">
+                <div class="admin-event-field">
+                    <label for="northpol-system">Système de rendez-vous</label>
+                    <select id="northpol-system" name="system" required>
+                        <option value="">Choisir un système</option>
+                        {% for system in systems %}
+                            <option value="{{ system.id }}"{% if system.id == systemId %} selected{% endif %}>{{ system.name }} ({{ system.galaxy.coordinateCode }}:{{ system.number }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="admin-event-field">
+                    <label for="northpol-first-day">Premier jour des vagues</label>
+                    <input id="northpol-first-day" name="firstDay" type="date" value="{{ firstDay }}" required aria-describedby="northpol-paris">
+                    <small id="northpol-paris">Le calendrier est calculé en heure de Paris.</small>
+                </div>
+                <div class="admin-event-wide"><button class="primary">Vérifier le calendrier</button></div>
+            </form>
+        {% elseif universeId %}
+            <p>Aucun système disponible pour ce choix. Sélectionnez un autre univers.</p>
+        {% endif %}
+    </section>
+{% endblock %}
