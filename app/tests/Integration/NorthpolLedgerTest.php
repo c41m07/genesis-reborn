@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration;
 
-use App\Entity\{AdminAuditLog, Fleet, FleetFuelExpense, FleetShip, Galaxy, NorthpolContribution, NorthpolEdition, NorthpolFlight, NorthpolReward, NorthpolWave, OutboxMessage, Planet, PlanetResource, Player, PlayerUniverse, SolarSystem, Universe};
+use App\Entity\{AdminAuditLog, Fleet, FleetFuelExpense, FleetShip, Galaxy, NorthpolContribution, NorthpolEdition, NorthpolFlight, NorthpolReward, NorthpolWave, OutboxMessage, Planet, PlanetBuilding, PlanetResource, Player, PlayerUniverse, SolarSystem, Universe};
 use App\Manager\GameManager;
 use App\Repository\{GameRepository, NorthpolBoardRepository, NorthpolReportRepository};
 use App\Message\{FleetArrived, NorthpolConvoyDue, NorthpolRewardsDue, NorthpolWaveDue};
@@ -1476,6 +1476,61 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame(['fighter' => ['basic' => 3]], $held->cargo['ships']);
         self::assertSame(5, $this->em->find(FleetShip::class, $shipId)->quantity);
         self::assertSame($before, $this->metalAtClock($colonyId));
+    }
+
+    public function testAnOversizedConvoyIsRecoveredOnceAfterTheSameColonyIncreasesCapacity(): void
+    {
+        [$colony, $ship, $reward] = $this->prepareConvoy(12_000, qualifyLate: true);
+        $container = self::getContainer();
+        $work = $container->get(NorthpolConvoyWork::class);
+        $relay = $container->get(OutboxRelay::class);
+        $handler = $container->get(NorthpolConvoyDueHandler::class);
+        $resources = $container->get(ResourceService::class);
+        $report = new NorthpolReportRepository($this->em, $this->clock);
+        $colonyId = $colony->id;
+        $rewardId = $reward->id;
+        $shipId = $ship->id;
+
+        self::assertSame(10_000.0, $resources->capacity($colony, 'metal', []));
+        self::assertTrue($work->schedule($reward, $colony));
+        $relay->run();
+        $handler($this->convoyMessages()[0]);
+        $relay->run();
+        $arrival = $this->convoyMessages()[1];
+        $before = $this->metalAtClock($colonyId);
+        $handler($arrival);
+        $handler($arrival);
+        $this->em->clear();
+
+        $pending = $this->em->find(NorthpolReward::class, $rewardId);
+        $colony = $this->em->find(Planet::class, $colonyId);
+        $beneficiary = $pending->membership;
+        self::assertSame('cargo', $pending->deliveryBlock);
+        self::assertNull($report->delivery($beneficiary, $rewardId));
+        self::assertFalse($work->recover($beneficiary, $rewardId, $colony));
+        self::assertSame($before, $this->metalAtClock($colonyId));
+        self::assertSame(5, $this->em->find(FleetShip::class, $shipId)->quantity);
+
+        // Simule un dépôt achevé sans changer la destination ni la date du convoi.
+        $depot = new PlanetBuilding();
+        $depot->planet = $colony;
+        $depot->slug = 'storage_metal';
+        $depot->level = 1;
+        $this->em->persist($depot);
+        $this->em->flush();
+
+        self::assertTrue($work->recover($beneficiary, $rewardId, $colony));
+        self::assertFalse($work->recover($beneficiary, $rewardId, $colony));
+        $handler($arrival);
+        $this->em->clear();
+
+        $delivered = $this->em->find(NorthpolReward::class, $rewardId);
+        self::assertNull($delivered->deliveryBlock);
+        self::assertSame($before + 12_000.0, $this->metalAtClock($colonyId));
+        self::assertSame(8, $this->em->find(FleetShip::class, $shipId)->quantity);
+        $receipt = $report->delivery($delivered->membership, $rewardId);
+        self::assertSame($colonyId, $receipt['destination']['id']);
+        self::assertSame(12_000, $receipt['cargo']['resources']['metal']);
     }
 
     public function testAConvoyNeverCreditsTheNewOwnerOfItsDestination(): void
