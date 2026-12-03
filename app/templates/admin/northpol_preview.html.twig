@@ -22,18 +22,18 @@
         <section class="panel" aria-labelledby="northpol-waves">
             <h2 id="northpol-waves">Calendrier des vagues</h2>
             <table class="table admin-northpol-table">
-                <caption>Heures de Paris</caption>
-                <thead><tr><th scope="col">Vague</th><th scope="col">Heure de Paris</th></tr></thead>
+                <caption>Heures dans le fuseau {{ player_timezone() }}</caption>
+                <thead><tr><th scope="col">Vague</th><th scope="col">Heure locale</th></tr></thead>
                 <tbody>
                     {% for number, at in schedule.waves %}
-                        <tr data-northpol-wave="{{ number }}"><th scope="row">Vague {{ number }}</th><td><time datetime="{{ at|date('c', paris) }}">{{ at|date('H:i', paris) }}</time></td></tr>
+                        <tr data-northpol-wave="{{ number }}"><th scope="row">Vague {{ number }}</th><td><time datetime="{{ at|date('c', paris) }}">{{ at|date('d/m à H:i', player_timezone()) }}</time></td></tr>
                     {% endfor %}
                 </tbody>
             </table>
         </section>
         <section class="panel" aria-labelledby="northpol-convoy">
             <h2 id="northpol-convoy">Convoi de récompenses</h2>
-            <p>Départ et livraison dès la résolution des douze vagues, au plus tôt à {{ schedule.deliveryAt|date('H:i', paris) }} (Paris).</p>
+            <p>Départ et livraison dès la résolution des douze vagues, au plus tôt à {{ schedule.deliveryAt|date('H:i', player_timezone()) }} ({{ player_timezone() }}).</p>
             <p><strong>Contributeurs uniquement</strong><br>Après neuf victoires collectives et au moins deux vagues créditées, chaque joueur reçoit le coût intégral des pirates détruits sur ses vagues créditées.</p>
         </section>
     </div>

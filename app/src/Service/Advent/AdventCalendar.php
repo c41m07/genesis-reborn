@@ -45,7 +45,7 @@ final class AdventCalendar
                 return $date->setTimezone(new \DateTimeZone('UTC'));
             }
         }
-        throw new \DomainException('Saisissez une date et une heure valides, en heure de Paris.');
+        throw new \DomainException('Saisissez une date et une heure valides.');
     }
 
     public function canOpen(\DateTimeImmutable $now, \DateTimeImmutable $opensAt, \DateTimeImmutable $closesAt): bool

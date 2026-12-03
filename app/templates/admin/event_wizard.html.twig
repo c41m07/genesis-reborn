@@ -21,7 +21,7 @@
         <h2>Régler : {{ models[model] }}</h2>
         <p><a class="secondary" href="{{ path('app_admin_event_wizard') }}">Choisir un autre modèle</a></p>
         <form method="post" class="admin-event-wizard-form">
-            <input type="hidden" name="_token" value="{{ csrf_token('admin_event_preview') }}">
+            <input type="hidden" name="time_basis" value="{{ player_timezone() }}"><input type="hidden" name="_token" value="{{ csrf_token('admin_event_preview') }}">
             <div class="admin-event-field admin-event-wide">
                 <label for="guided-name">Nom de l’événement</label><input id="guided-name" name="name" value="{{ draft.name|default(model == 'voraclys' ? 'Voraclys, le Dévoreur de mondes' : '') }}" maxlength="120" required>
             </div>
@@ -117,12 +117,12 @@
                 <label for="guided-universe">Univers concerné</label><select id="guided-universe" name="universe_id" required>{% if model not in ['challenge','voraclys'] %}<option value="0">Tous les univers</option>{% endif %}{% for universe in universes %}<option value="{{ universe.id }}" {{ draft.universe_id|default(0) == universe.id ? 'selected' : '' }}>{{ universe.name }}</option>{% endfor %}</select>
             </div>
             <div class="admin-event-field">
-                <label for="guided-start">Début (UTC)</label><input id="guided-start" type="datetime-local" name="starts_at" value="{{ draft.starts_at|default(default_start) }}" required>
+                <label for="guided-start">Début ({{ player_timezone() }})</label><input id="guided-start" type="datetime-local" name="starts_at" value="{{ draft.starts_at|default(default_start) }}" required>
             </div>
             <div class="admin-event-field">
-                <label for="guided-end">Fin (UTC)</label><input id="guided-end" type="datetime-local" name="ends_at" value="{{ draft.ends_at|default(default_end) }}" required>
+                <label for="guided-end">Fin ({{ player_timezone() }})</label><input id="guided-end" type="datetime-local" name="ends_at" value="{{ draft.ends_at|default(default_end) }}" required>
             </div>
-            <p class="admin-event-wide">Le début doit encore être à venir lors de la confirmation. Les horaires sont en UTC.</p>
+            <p class="admin-event-wide">Le début doit encore être à venir lors de la confirmation. Les horaires sont dans le fuseau {{ player_timezone() }}.</p>
             <button class="primary admin-event-wide">Voir l’aperçu</button>
         </form>
     </section>

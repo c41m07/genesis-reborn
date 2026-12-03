@@ -215,8 +215,8 @@ test('Administration : rubriques clavier, comptes protégés, confirmations et j
   await audit.getByRole('button', { name: 'Exporter les lignes visibles en CSV' }).click();
   const download = await downloadPromise;
   const csv = await readFile(await download.path(), 'utf8');
-  expect(csv).toContain('admin_access_reviewed');
-  expect(csv).not.toContain('player_promote_admin');
+  expect(csv).toContain('Incident d’accès examiné');
+  expect(csv).not.toContain('Droits d’administration accordés');
   await audit.getByRole('searchbox', { name: 'Rechercher dans le journal' }).fill('zz-aucun-journal');
   await expect(audit.getByText('Aucune entrée ne correspond à cette recherche.')).toBeVisible();
   await player.close();

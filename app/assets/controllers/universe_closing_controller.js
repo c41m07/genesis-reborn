@@ -31,7 +31,7 @@ export default class extends Controller {
     this.serverNow = serverNow;
     this.endsAt = endsAt;
     this.observedAt = performance.now();
-    this.dateTarget.textContent = endsAt === null ? '' : `Échéance : ${new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(endsAt))} UTC.`;
+    this.dateTarget.textContent = endsAt === null ? '' : `Échéance : ${new Intl.DateTimeFormat('fr-FR', { timeZone: document.body.dataset.timezone, dateStyle: 'short', timeStyle: 'medium' }).format(new Date(endsAt))} ${document.body.dataset.timezone}.`;
     this.tick();
   }
 

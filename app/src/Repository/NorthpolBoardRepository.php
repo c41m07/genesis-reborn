@@ -154,6 +154,6 @@ final readonly class NorthpolBoardRepository
 
     private static function utc(\DateTimeImmutable $date): \DateTimeImmutable
     {
-        return new \DateTimeImmutable($date->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+        return $date->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
     }
 }

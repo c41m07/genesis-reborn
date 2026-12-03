@@ -4,7 +4,7 @@
 <div class="page-heading"><div><h1>{{ editing ? 'Modifier une patchnote' : 'Nouvelle patchnote' }}</h1><p>Texte simple, affiché aux joueurs avec ses sauts de ligne.</p></div><a class="secondary" href="{{ path('app_admin_patchnotes') }}">Toutes les patchnotes</a></div>
 {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
 <form method="post" data-controller="patchnote-preview" data-action="input->patchnote-preview#refresh" class="admin-patchnote-form admin-design-review-grid d-grid admin-design-review-grid--decision" action="{{ editing ? path('app_admin_patchnote_edit', {id: editing.id}) : path('app_admin_patchnote_new') }}">
-    <input type="hidden" name="_token" value="{{ csrf_token(editing ? 'patchnote_edit_' ~ editing.id : 'patchnote_create') }}">
+    <input type="hidden" name="time_basis" value="{{ player_timezone() }}"><input type="hidden" name="_token" value="{{ csrf_token(editing ? 'patchnote_edit_' ~ editing.id : 'patchnote_create') }}">
     <section class="panel" aria-labelledby="patchnote-writing-title">
         <h2 id="patchnote-writing-title">Rédaction</h2>
         <div class="admin-patchnote-field d-grid">
@@ -46,7 +46,7 @@
             </select>
         </div>
         <div class="admin-patchnote-field d-grid">
-            <label for="note-publication">Date de publication (UTC)</label>
+            <label for="note-publication">Date de publication ({{ player_timezone() }})</label>
             <input id="note-publication" type="datetime-local" name="publishedAt" value="{{ draft.publishedAt }}" aria-describedby="note-publication-help">
             <small id="note-publication-help">Date vide avec le statut Publié : publication immédiate.</small>
         </div>

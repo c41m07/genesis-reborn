@@ -104,6 +104,8 @@ final class ReportArchiveTest extends WebTestCase
 
     public function testSharePublishesOnlyTheAuthorizedViewAndCanBeReadWithoutLogin(): void
     {
+        $this->foreign->preferences['timezone'] = 'America/Toronto';
+        $this->em->flush();
         $id = (int) explode(':', $this->keys[2])[1];
         $private = '/rapports/transport/'.$id;
         $page = $this->client->request('GET', $private);
@@ -118,9 +120,13 @@ final class ReportArchiveTest extends WebTestCase
         $this->client->loginUser($this->foreign);
         $this->client->request('POST', $private, $form->getPhpValues());
         self::assertResponseStatusCodeSame(404);
+        $this->client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('time[data-report-instant]', '12/11/2026 à 08:00');
         $this->client->restart();
         $this->client->request('GET', $url);
         self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('time[data-report-instant]', '12/11/2026 à 14:00');
         self::assertSelectorTextContains('main', 'ArchiveRecipient');
         self::assertSelectorNotExists('form');
         self::assertSelectorNotExists('a[href^="/profil"]');

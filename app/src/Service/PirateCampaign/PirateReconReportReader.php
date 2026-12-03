@@ -74,7 +74,7 @@ final readonly class PirateReconReportReader
                     $unit = $units[$slug][$tier] ?? [];
                     $formation[] = [
                         'slug' => $slug,
-                        'label' => $ships[$slug]['tier_labels'][$tier] ?? $ships[$slug]['label'] ?? $slug,
+                        'label' => $ships[$slug]['tier_labels'][$tier] ?? $ships[$slug]['label'] ?? 'Unité archivée',
                         'tier' => $tier, 'quantity' => $tiers[$tier],
                         'hp' => $unit['hp'] ?? null, 'shield' => $unit['shield'] ?? null, 'attack' => $unit['base_attack'] ?? null,
                     ];
@@ -85,7 +85,7 @@ final readonly class PirateReconReportReader
         return [
             'id' => $id, 'mission' => $position + 1, 'targetName' => $narrative['title'],
             'location' => $system->galaxy->coordinateCode().':'.$system->number(),
-            'date' => new \DateTimeImmutable($report['reported_at']), 'formation' => $formation,
+            'date' => new \DateTimeImmutable($report['reported_at'], new \DateTimeZone('UTC')), 'formation' => $formation,
             'detected' => $report['detected'], 'complete' => $scenario !== null,
             'rounds' => $snapshot['rounds'] ?? null, 'recharge' => $snapshot['recharge'] ?? null,
             // Vides par construction dans PirateBattleScenario : ni défense de colonie ni recherche distincte.

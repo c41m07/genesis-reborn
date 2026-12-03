@@ -2,6 +2,8 @@
 
 namespace App\Controller;
 
+use App\Service\Player\PlayerTime;
+
 use App\Entity\{AdminAuditLog, GameEvent, MessageReport, PlayerReport, Player, Universe};
 use App\Service\Admin\AdminMissionMonitoring;
 use App\Service\Admin\AdminCaseService;
@@ -72,7 +74,7 @@ final class AdminController extends AbstractController
         ];
         if ($screen !== 'universes' && !in_array($listFilters['status'], ['active', 'suspended'], true)) $listFilters['status'] = '';
         if ($screen === 'audit' && $request->query->getString('export') === 'all') {
-            return $auditExport->response($listFilters);
+            return $auditExport->response($listFilters, PlayerTime::timezone($this->getUser()));
         }
         $listPage = match ($screen) {
             'players' => $reads->players($listFilters, $request->query->getInt('page', 1)),
@@ -119,12 +121,12 @@ final class AdminController extends AbstractController
         }
         $auditActions = $screen === 'audit' ? $reads->auditActions() : [];
         $operationsSnapshot = in_array($screen, ['overview', 'operations'], true) ? $operations->snapshot() : [];
-        $preferences = array_replace(['timezone' => 'Europe/Paris'], $this->getUser()->preferences);
+        $timezone = PlayerTime::timezone($this->getUser());
         $data = [
             'listPage' => $listPage,
             'listFilters' => $listFilters,
-            'preferences' => $preferences,
-            'auditWeek' => $screen === 'overview' ? $reads->auditWeek($now->setTimezone(new \DateTimeZone($preferences['timezone']))) : [],
+            'preferences' => array_replace($this->getUser()->preferences, ['timezone' => $timezone]),
+            'auditWeek' => $screen === 'overview' ? $reads->auditWeek($now->setTimezone(new \DateTimeZone($timezone))) : [],
             'screen' => $screen,
             'screenTitle' => $titles[$screen],
             'activeCaseCount' => $screen === 'overview' ? $caseFiles->activeCount() : 0,
@@ -532,7 +534,7 @@ final class AdminController extends AbstractController
             $universe = $admin->createUniverse(
                 $this->getUser(),
                 (string) $request->request->get('name'),
-                (string) $request->request->get('slug'),
+                null,
                 (string) $request->request->get('profile'),
                 (int) $request->request->get('galaxies'),
                 (int) $request->request->get('systems_per_galaxy')
@@ -543,7 +545,6 @@ final class AdminController extends AbstractController
             $this->addFlash('error', $error->getMessage());
             $draft = array_intersect_key($request->request->all(), array_flip([
                 'name',
-                'slug',
                 'profile',
                 'galaxies',
                 'systems_per_galaxy',
@@ -568,7 +569,7 @@ final class AdminController extends AbstractController
         return $this->redirectToRoute('app_admin_universes');
     }
     #[Route('/universes/{id}/schedule', name: '_universe_schedule', methods: ['POST'])]
-    public function schedule(int $id, Request $request, AdminService $admin): Response
+    public function schedule(int $id, Request $request, AdminService $admin, GameRepository $repo): Response
     {
         if (!$this->isCsrfTokenValid('admin_universe_' . $id, $request->request->get('_token'))) {
             throw $this->createAccessDeniedException('Formulaire expiré.');
@@ -579,6 +580,11 @@ final class AdminController extends AbstractController
             $endRaw = trim((string) $request->request->get('ends_at'));
             $draft['starts_at'] = $startRaw;
             $draft['ends_at'] = $endRaw;
+            $universe = $repo->find(Universe::class, $id);
+            $canonical = PlayerTime::submitted($request, $this->getUser(), $draft, ['starts_at', 'ends_at'],
+                original: ['starts_at' => $universe?->startsAt, 'ends_at' => $universe?->endsAt]);
+            $startRaw = $canonical['starts_at'];
+            $endRaw = $canonical['ends_at'];
             $startsAt = $startRaw === '' ? null : new \DateTimeImmutable($startRaw, new \DateTimeZone('UTC'));
             $endsAt = $endRaw === '' ? null : new \DateTimeImmutable($endRaw, new \DateTimeZone('UTC'));
             $admin->setUniverseSchedule($this->getUser(), $id, $startsAt, $endsAt);

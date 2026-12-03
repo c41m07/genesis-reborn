@@ -87,13 +87,13 @@ test('Notes de version : brouillon privé, erreur conservée, publication et lec
   await create.getByLabel('Résumé', { exact: true }).fill('Résumé public de validation.');
   await create.getByLabel('Contenu détaillé').fill('Détail public de la mise à jour.');
   await create.getByLabel('Statut').selectOption('published');
-  await create.getByLabel('Date de publication (UTC)').fill('2026-11-01T12:30');
+  await create.getByLabel('Date de publication (Europe/Paris)').fill('2026-11-01T12:30');
   await create.evaluate(form => { form.noValidate = true; });
   await create.getByRole('button', { name: 'Créer la patchnote', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Tous les champs sont obligatoires');
   await expect(page.locator('h1')).toHaveText('Nouvelle patchnote');
   await expect(create.getByLabel('Statut')).toHaveValue('published');
-  await expect(create.getByLabel('Date de publication (UTC)')).toHaveValue('2026-11-01T12:30');
+  await expect(create.getByLabel('Date de publication (Europe/Paris)')).toHaveValue('2026-11-01T12:30');
   const title = 'Évolution' + 'Galactique'.repeat(10);
   await create.getByLabel('Titre', { exact: true }).fill(title);
   await create.getByLabel('Statut').selectOption('draft');
@@ -119,7 +119,7 @@ test('Notes de version : brouillon privé, erreur conservée, publication et lec
   }
   await reader.screenshot({ path: testInfo.outputPath('patchnotes-player-390.png'), fullPage: true, animations: 'disabled' });
   await editor.getByRole('link', { name: /^Modifier la patchnote/ }).click();
-  await expect(page.getByLabel('Date de publication (UTC)', { exact: true })).toHaveValue(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/);
+  await expect(page.getByLabel('Date de publication (Europe/Paris)', { exact: true })).toHaveValue(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/);
   await page.screenshot({ path: testInfo.outputPath('patchnotes-admin-390.png'), fullPage: true, animations: 'disabled' });
   await reader.close();
 });

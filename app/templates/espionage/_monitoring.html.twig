@@ -17,7 +17,7 @@
         {% else %}
             {{ coordinates }}
         {% endif %}
-        · {{ report.createdAt|date('d/m/Y H:i', preferences.timezone|default('Europe/Paris')) }}
+        · {{ report.createdAt|date('d/m/Y H:i', player_timezone()) }}
     </p>
     <p>{{ espionageCommander(report, incoming_detection|default(false)) }}</p>
 </header>
@@ -50,7 +50,7 @@
     {# Cette synthèse ne lit que ce que la sonde a effectivement révélé. #}
     {% set snapshotSummary = report.snapshot.resources|filter((item, slug) => slug in ['metal','nano','electricity'] and item.stock is defined) %}
     {% if snapshotSummary %}
-        <dl class="report-metrics d-grid intel-board-summary">{% for slug,item in snapshotSummary %}<div><dt>{{ item.label ?? slug }} observé</dt><dd>{{ item.stock|quantity(0) }}</dd></div>{% endfor %}</dl>
+        <dl class="report-metrics d-grid intel-board-summary">{% for slug,item in snapshotSummary %}<div><dt>{{ slug|catalog_label(item.label|default(null)) }} observé</dt><dd>{{ item.stock|quantity(0) }}</dd></div>{% endfor %}</dl>
     {% endif %}
 {% endif %}
 {% for category, title in {resources:resourceTitle, buildings:'Bâtiments', research:'Recherches', fleets:'Flottes', defenses:'Défenses fixes'} %}
@@ -60,9 +60,9 @@
 {% for slug, item in items %}
     {% set variants = category in ['buildings', 'research'] and item.level is not defined ? item : {single: item} %}
     {% for tier, variant in variants %}
-    <article class="report-intel-card intel-card"><h4>{{ variant.label ?? slug }}</h4>
+    <article class="report-intel-card intel-card"><h4>{{ slug|catalog_label(variant.label|default(null)) }}</h4>
     {% set rank = tier != 'single' ? tier : (variant.tier ?? slug|split(':')[1] ?? null) %}
-    {% if rank %}<span class="badge">{{ {basic:'Basique', intermediate:'Intermédiaire', superior:'Supérieur'}[rank]|default(rank) }}</span>{% endif %}
+    {% if rank %}<span class="badge">{{ {basic:'Basique', intermediate:'Intermédiaire', superior:'Supérieur'}[rank]|default('Rang archivé') }}</span>{% endif %}
     {% if category == 'resources' %}
         <dl class="intel-facts"><div><dt>Stock</dt><dd>{{ variant.stock|quantity(0) }}</dd></div>{% if variant.rate is defined %}<div><dt>Production / s</dt><dd class="{{ variant.rate < 0 ? 'report-loss' : (variant.rate > 0 ? 'report-survivors' : 'muted') }}">{{ variant.rate > 0 ? '+' : '' }}{{ variant.rate|quantity(2) }}</dd></div><div><dt>Capacité</dt><dd>{{ variant.capacity|quantity(0) }}</dd></div>{% endif %}</dl>
     {% elseif category in ['buildings', 'research'] %}<p>Niveau {{ variant.level }}</p>

@@ -2,7 +2,7 @@
 
 ## Programmer et observer une apparition
 
-Dans **Administration → Événements → Créer un événement guidé**, choisir **Apparition de Voraclys**. Sélectionner l’univers, saisir les coordonnées affichées dans Galaxie et le créneau UTC, relire l’aperçu puis confirmer. Deux apparitions du même univers peuvent se succéder. Leurs créneaux ne peuvent pas se chevaucher. L’annulation utilise le parcours guidé existant.
+Dans **Administration → Événements → Créer un événement guidé**, choisir **Apparition de Voraclys**. Sélectionner l’univers, saisir les coordonnées affichées dans Galaxie et le créneau dans le fuseau de son compte, relire l’aperçu puis confirmer. Deux apparitions du même univers peuvent se succéder. Leurs créneaux ne peuvent pas se chevaucher. L’annulation utilise le parcours guidé existant.
 
 Au début du créneau, **Événements → Localiser Voraclys dans Galaxie** ouvre la fiche du système. Dans les dispositions Spirale et Grille, sa silhouette violette indique sa position. Sans cible, il séjourne une heure dans chaque système, puis parcourt le trajet vers le suivant en dix minutes. Le tracé se met à jour sur la carte ouverte. Pendant la migration, les assauts sont fermés et toute flotte qui manque le contact rentre. Elle ouvre la même fiche au clavier ou au toucher. **Liste des systèmes** permet également de chercher « Voraclys » et d’observer la créature sans explorer les planètes du secteur.
 

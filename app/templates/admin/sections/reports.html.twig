@@ -1,7 +1,7 @@
 {% macro reviewed(report) %}
 <p class="admin-report-review">
     Décision enregistrée
-    {% if report.reviewedAt %}le <time datetime="{{ report.reviewedAt|date('c') }}">{{ report.reviewedAt|date('d/m/Y H:i') }}</time>{% else %}· Date non conservée{% endif %}
+    {% if report.reviewedAt %}le <time datetime="{{ report.reviewedAt|date('c') }}">{{ report.reviewedAt|date('d/m/Y H:i', player_timezone()) }}</time>{% else %}· Date non conservée{% endif %}
     {% if report.reviewedBy %}par {{ report.reviewedBy.username }}{% endif %}.
 </p>
 {% endmacro %}
@@ -37,8 +37,8 @@
 {% for report in reports %}
 <article class="panel admin-report-card"{% if not closedReports %} data-admin-filter-target="row"{% endif %} aria-labelledby="message-report-{{ report.id }}">
 <header class="admin-report-heading d-flex flex-wrap align-items-baseline"><h3 id="message-report-{{ report.id }}">Signalement #{{ report.id }} · {{ report.message.recipient ? 'Message privé' : 'Message de guilde' }}</h3><span class="badge">{{ closedReports ? (report.status == 'dismissed' ? 'Classé sans suite' : 'Message masqué') : 'À traiter' }}</span></header>
-<p>{{ report.createdAt|date('d/m/Y H:i') }} · {{ report.reporter.displayName }}</p>
-<p>{% if report.message.recipient %}Message privé de {{ report.message.sender.displayName }} à {{ report.message.recipient.displayName }}{% else %}Message de la guilde {{ report.message.guild.name }} par {{ report.message.sender.displayName }}{% endif %} · {{ report.message.createdAt|date('d/m/Y H:i') }}</p>
+<p>{{ report.createdAt|date('d/m/Y H:i', player_timezone()) }} · {{ report.reporter.displayName }}</p>
+<p>{% if report.message.recipient %}Message privé de {{ report.message.sender.displayName }} à {{ report.message.recipient.displayName }}{% else %}Message de la guilde {{ report.message.guild.name }} par {{ report.message.sender.displayName }}{% endif %} · {{ report.message.createdAt|date('d/m/Y H:i', player_timezone()) }}</p>
 <blockquote>{{ report.message.content }}</blockquote>
 {% if not closedReports and report.message.imageDigest and not report.message.moderatedAt %}<a href="{{ path('app_admin_report_image', {id:report.id}) }}" target="_blank" rel="noopener">Voir l’image signalée</a>{% endif %}<p>Motif : {{ report.reason }}</p>
 {% if closedReports %}
@@ -66,9 +66,9 @@
 {% for report in playerReports %}
 <article class="panel admin-report-card">
 <header class="admin-report-heading d-flex flex-wrap align-items-baseline"><h3>Signalement joueur #{{ report.id }} · {{ report.context.target_username }}</h3><span class="badge">{{ closedReports ? (report.status == 'dismissed' ? 'Classé sans suite' : 'Traité') : 'À traiter' }}</span></header>
-<p>{{ report.createdAt|date('d/m/Y H:i') }} · Univers {{ report.context.universe_name }} (#{{ report.context.universe_id }})</p>
+<p>{{ report.createdAt|date('d/m/Y H:i', player_timezone()) }} · Univers {{ report.context.universe_name }} (#{{ report.context.universe_id }})</p>
 <p>Auteur : {{ report.context.reporter_username }} (#{{ report.context.reporter_id }}) · Joueur visé : {{ report.context.target_username }} (#{{ report.context.target_id }})</p>
-<p>Classement consulté : {{ playerReportCategories[report.context.category] }} · rang #{{ report.context.rank }} · calcul du {{ report.context.leaderboard_at|date('d/m/Y H:i') }}.</p>
+<p>Classement consulté : {{ playerReportCategories[report.context.category] }} · rang #{{ report.context.rank }} · calcul du {{ report.context.leaderboard_at|date('d/m/Y H:i', player_timezone()) }}.</p>
 {% if report.context.target_username_seen != report.context.target_username %}<p>Pseudonyme lors de la consultation : {{ report.context.target_username_seen }}</p>{% endif %}
 <p>Motif : {{ playerReportReasons[report.reason] }}</p>{% if report.comment %}<p class="player-report-comment">Commentaire : {{ report.comment }}</p>{% endif %}
 {% if closedReports %}

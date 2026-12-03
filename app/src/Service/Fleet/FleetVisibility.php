@@ -417,7 +417,7 @@ final class FleetVisibility
             $preparedShips,
             static fn (FleetShip $ship): bool => $ship->quantity > 0,
         ));
-        $shipsSummary = $isOwnFleet ? implode(' · ', array_map(fn (FleetShip $ship): string => $ship->quantity.' × '.str_replace('_', ' ', $ship->slug).' ('.$this->catalog->tiers()[$ship->tier]['label'].')', $ships)) : null;
+        $shipsSummary = $isOwnFleet ? implode(' · ', array_map(fn (FleetShip $ship): string => $ship->quantity.' × '.($m->universe->gameSettings['catalog_overrides']['ships'][$ship->slug]['label'] ?? $this->catalog->displayLabel($ship->slug)).' ('.$this->catalog->tiers()[$ship->tier]['label'].')', $ships)) : null;
         $relationLabel = $isOwnFleet ? 'Votre empire' : ($targetsOwnColony ? 'Flotte entrante' : 'Allié');
         $recallRoute=null;
         if(isset($fleet->navigation['recall']) && $fleet->status==='returning') {

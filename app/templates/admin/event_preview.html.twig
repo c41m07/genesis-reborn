@@ -4,7 +4,7 @@
 <div class="page-heading"><div><p class="eyebrow">Étape 3 sur 3 · non publié</p><h1>Aperçu avant planification</h1></div><a class="secondary" href="{{ path('app_admin_event_wizard',{model:draft.model,preview:key}) }}">← Modifier les réglages</a></div>
 <div class="admin-design-review-grid d-grid admin-design-review-grid--decision">
 <section class="panel" aria-labelledby="event-player-preview"><h2 id="event-player-preview">Contenu proposé aux joueurs</h2><h3>{{ draft.name }}</h3><p class="admin-case-text">{{ draft.description }}</p></section>
-<section class="panel" aria-labelledby="event-plan-review"><h2 id="event-plan-review">Portée et confirmation</h2><dl class="report-facts"><div><dt>Modèle</dt><dd>{{ models[draft.model] }}</dd></div><div><dt>Portée</dt><dd>{{ draft.universe_label }}</dd></div><div><dt>Début (UTC)</dt><dd>{{ draft.starts_at|date('d/m/Y H:i','UTC') }}</dd></div><div><dt>Fin (UTC)</dt><dd>{{ draft.ends_at|date('d/m/Y H:i','UTC') }}</dd></div>
+<section class="panel" aria-labelledby="event-plan-review"><h2 id="event-plan-review">Portée et confirmation</h2><dl class="report-facts"><div><dt>Modèle</dt><dd>{{ models[draft.model] }}</dd></div><div><dt>Portée</dt><dd>{{ draft.universe_label }}</dd></div><div><dt>Début ({{ player_timezone() }})</dt><dd>{{ (draft.starts_at ~ ' UTC')|date('d/m/Y H:i', player_timezone()) }}</dd></div><div><dt>Fin ({{ player_timezone() }})</dt><dd>{{ (draft.ends_at ~ ' UTC')|date('d/m/Y H:i', player_timezone()) }}</dd></div>
 {% if draft.model == 'voraclys' %}<div><dt>Apparition dans Galaxie</dt><dd>{{ draft.coordinates }}</dd></div>{% endif %}
 {% if draft.model == 'voraclys' %}
     <div><dt>Mode</dt><dd>{{ draft.hunt|default(false) ? 'Chasse ouverte' : 'Observation' }}</dd></div>

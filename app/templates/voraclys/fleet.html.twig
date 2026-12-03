@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 {% block title %}Chasse à Voraclys · Genesis Reborn{% endblock %}
 {% block body %}
-{% set zone = preferences.timezone|default('Europe/Paris') %}
+{% set zone = player_timezone() %}
 {% set assault = mission == constant('App\\Service\\Voraclys\\VoraclysSorties::ASSAULT') %}
 {% set missionName = intercepting ? 'Interception de Voraclys' : assault ? 'Assaut contre Voraclys' : (state.phase == 'cocoon' ? 'Destruction du cocon' : 'Défense de la colonie') %}
 {% set destinationName = intercepting ? 'Approche du système ' ~ coordinates.to : target ? target.name ~ ' [' ~ target.coordinates ~ ']' : 'Voraclys · ' ~ coordinates.to %}

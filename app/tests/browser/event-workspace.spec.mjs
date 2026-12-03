@@ -147,7 +147,7 @@ test('L6 A : annonces en lignes, objectifs et participation, récompenses et mob
         if (key === 'guided') {
           const zero = page.locator('.collective-challenge h3 + .report-facts > div').filter({ has: page.getByText('Antimatière', { exact: true }) });
           await expect(zero.locator('dd')).toHaveText('0,00');
-          await expect(page.locator('.collective-challenge')).toContainText('Début effectif (UTC)');
+          await expect(page.locator('.collective-challenge')).toContainText('Début effectif (Europe/Paris)');
           await expect(page.locator('.event-participation .primary')).toHaveAttribute('href', '/carte-v2');
           await expect(page.locator('#event-ranking tbody tr')).toHaveCount(25);
           await expect(page.locator('#event-ranking tbody tr').first()).toContainText('(vous)');

@@ -42,7 +42,7 @@ final readonly class NorthpolBattleSnapshot
             if ($wave->battleInput !== null) {
                 return $wave->battleInput;
             }
-            $endsAt = new \DateTimeImmutable($wave->endsAt->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+            $endsAt = $wave->endsAt->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
             if ($this->clock->now() < $endsAt || $wave->resolvedAt !== null) {
                 return null;
             }

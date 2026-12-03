@@ -6,7 +6,7 @@
         <article class="panel" id="advent-box-{{ claim.door }}">
             {% set shipBox = claim.award.kind|default('') == 'ship_pack' %}
             <h3>{{ shipBox ? 'Boîte de vaisseaux' : 'Boîte de ressources' }} · Avent {{ claim.adventEdition.season }} · Porte {{ claim.door }}</h3>{% if claim.boxUnread %}<span class="inventory-new-label">Nouveau</span>{% endif %}
-            <p>À ouvrir avant le <time datetime="{{ claim.boxExpiresAt|date('c', 'UTC') }}">{{ claim.boxExpiresAt|date('d/m/Y à H:i', 'Europe/Paris') }}</time>, heure de Paris.</p>
+            <p>À ouvrir avant le <time datetime="{{ claim.boxExpiresAt|date('c', 'UTC') }}">{{ claim.boxExpiresAt|date('d/m/Y à H:i', player_timezone()) }}</time> ({{ player_timezone() }}).</p>
             {% if shipBox %}
                 <p>{% include 'advent/_offer.html.twig' with {offer:claim.award, ships:advent_ships} only %}</p>
                 <p>La colonie doit avoir débloqué les vaisseaux de ce lot.</p>

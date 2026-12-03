@@ -21,7 +21,7 @@
             {% if flight.ownedByCurrentPlayer and flight.ships %}<small>{{ flight.ships }}</small>{% endif %}
         {% endif %}
         {% if flight.arrivalAt %}
-            <time datetime="{{ flight.arrivalAt }}" data-galaxy-v2-countdown="{{ flight.arrivalAt }}">{{ flight.arrivalAt|date('d/m/Y à H:i:s', preferences.timezone|default(app.user.preferences.timezone|default('Europe/Paris'))) }}</time>
+            <time datetime="{{ flight.arrivalAt }}" data-galaxy-v2-countdown="{{ flight.arrivalAt }}">{{ flight.arrivalAt|date('d/m/Y à H:i:s', player_timezone()) }}</time>
         {% endif %}
     </article>
     {% endif %}
@@ -30,7 +30,7 @@
     <article class="gv2-flight-entry" data-market-trade="{{ convoy.id }}">
         <strong>Convoi de Bourse</strong><span>{{ convoy.label }}</span>
         <small>{{ convoy.from }} → {{ convoy.to }}</small>
-        {% if convoy.arrivalAt %}<time datetime="{{ convoy.arrivalAt }}" data-galaxy-v2-countdown="{{ convoy.arrivalAt }}">{{ convoy.arrivalAt|date('d/m/Y à H:i:s', preferences.timezone|default(app.user.preferences.timezone|default('Europe/Paris'))) }}</time>{% endif %}
+        {% if convoy.arrivalAt %}<time datetime="{{ convoy.arrivalAt }}" data-galaxy-v2-countdown="{{ convoy.arrivalAt }}">{{ convoy.arrivalAt|date('d/m/Y à H:i:s', player_timezone()) }}</time>{% endif %}
         <a href="{{ path('app_market', {_fragment:'market-trade-'~convoy.id}) }}">Suivre le convoi n°{{ convoy.id }}</a>
     </article>
 {% endfor %}
@@ -40,7 +40,7 @@
         <small>Campagne pirate · {{ pirate_dossier_label(movement.mission) }}</small>
         {% if movement.eta %}
             <small>{{ movement.overdue ? 'Arrivée à confirmer · prévue le' : 'Arrivée prévue le' }}
-                <time datetime="{{ movement.eta }}">{{ movement.eta|date('d/m/Y à H:i:s', preferences.timezone|default(app.user.preferences.timezone|default('Europe/Paris'))) }}</time>
+                <time datetime="{{ movement.eta }}">{{ movement.eta|date('d/m/Y à H:i:s', player_timezone()) }}</time>
             </small>
         {% endif %}
         {% if movement.departure and movement.eta %}

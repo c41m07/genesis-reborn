@@ -11,13 +11,13 @@
     <article class="panel">
         {% if archived %}
             <h3>{{ event.name }}</h3><p class="admin-case-text">{{ event.description }}</p>
-            <p>Retiré le {{ event.parameters.archived_at|date('d/m/Y H:i','UTC') }} UTC. Historique conservé.</p>
+            <p>Retiré le {{ event.parameters.archived_at|date('d/m/Y H:i', player_timezone()) }} {{ player_timezone() }}. Historique conservé.</p>
         {% elseif event.parameters.guided_key|default('') %}
             {% include 'admin/_guided_event.html.twig' %}
         {% else %}
             <h3>{{ event.name }}</h3><p class="admin-case-text">{{ event.description }}</p>
-            <p><span class="badge">{{ statusLabels[event.status]|default(event.status) }}</span> · {{ event.visibleToPlayers ? 'Visible aux joueurs' : 'Masqué aux joueurs' }}</p>
-            <p>Univers : {{ event.universe ? event.universe.name : 'Global' }} · {{ event.startsAt|date('d/m/Y H:i') }} → {{ event.endsAt|date('d/m/Y H:i') }}</p>
+            <p><span class="badge">{{ statusLabels[event.status]|default('État historique') }}</span> · {{ event.visibleToPlayers ? 'Visible aux joueurs' : 'Masqué aux joueurs' }}</p>
+            <p>Univers : {{ event.universe ? event.universe.name : 'Global' }} · {{ event.startsAt|date('d/m/Y H:i', player_timezone()) }} → {{ event.endsAt|date('d/m/Y H:i', player_timezone()) }}</p>
             <div class="admin-event-actions">
                 <a class="secondary" href="{{ path('app_admin_game_event_edit', {id: event.id}) }}">Modifier {{ event.name }}</a>
                 {% if event.status in ['planned', 'active'] %}

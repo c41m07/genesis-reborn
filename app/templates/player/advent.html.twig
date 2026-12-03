@@ -61,7 +61,7 @@
                 <p>Le choix de l’univers se fait pendant l’édition.</p>
             {% endif %}
             {% if progression %}
-                <p>{{ progression.origin == 'late_cohort' ? 'Observation tardive' : (progression.origin == 'arrival' ? 'Progression à l’arrivée' : 'Relevé de départ') }} : <time datetime="{{ (progression.observed_at ~ ' UTC')|date('c', 'UTC') }}">{{ (progression.observed_at ~ ' UTC')|date('d/m/Y H:i:s', 'Europe/Paris') }}</time>, heure de Paris.</p>
+                <p>{{ progression.origin == 'late_cohort' ? 'Observation tardive' : (progression.origin == 'arrival' ? 'Progression à l’arrivée' : 'Relevé de départ') }} : <time datetime="{{ (progression.observed_at ~ ' UTC')|date('c', 'UTC') }}">{{ (progression.observed_at ~ ' UTC')|date('d/m/Y H:i:s', player_timezone()) }}</time> ({{ player_timezone() }}).</p>
             {% endif %}
         </section>
     {% endif %}
@@ -70,7 +70,7 @@
     <div class="advent-layout">
         <section class="panel advent-calendar" aria-labelledby="advent-calendar-title">
             <h2 id="advent-calendar-title">Choisir une porte</h2>
-            <p>Récupérez les portes ouvertes avant le {{ window.visibleUntil|date('d/m/Y', 'Europe/Paris') }} à {{ window.visibleUntil|date('H:i', 'Europe/Paris') }}, heure de Paris.</p>
+            <p>Récupérez les portes ouvertes avant le {{ window.visibleUntil|date('d/m/Y', player_timezone()) }} à {{ window.visibleUntil|date('H:i', player_timezone()) }} ({{ player_timezone() }}).</p>
             <p class="advent-destination">Dans <a href="{{ path('app_inventory_boxes') }}">Inventaire · Boîtes</a>, choisissez une colonie et ouvrez vos lots jusqu’au 31 décembre, heure de Paris.</p>
             <ul class="advent-meta p-0" aria-label="Contexte de l’édition">
                 {% if consolidated and binding %}<li class="badge">{{ bracketLabels[binding.bracket] }}</li>{% endif %}

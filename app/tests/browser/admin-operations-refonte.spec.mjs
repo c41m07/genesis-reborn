@@ -120,7 +120,7 @@ test('Exploitation A : CSV complet avec détails fermés, recherche et scénario
         await page.getByRole('button', { name: 'Exporter les lignes visibles en CSV', exact: true }).click();
         const csv = await readFile(await (await pending).path(), 'utf8');
         expect(csv.split('\r\n').filter(Boolean)).toHaveLength(51);
-        expect(csv).toContain('literal');
+        expect(csv).toContain('=SOMME(1)');
         expect(csv).toContain("'=synthetic");
         expect(csv).not.toContain('Déplier les détails');
     }

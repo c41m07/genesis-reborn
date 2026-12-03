@@ -24,7 +24,7 @@
             {% set dossier = cases[alert.key]|default(null) %}
             <li>
                 <h3>{{ alert.type }} · {{ alert.title }}</h3>
-                <p>{{ alert.description }}</p>
+                <p>{% if alert.fleet %}Échéance attendue le {{ alert.latest_at|date('d/m/Y à H:i:s', player_timezone()) }} ({{ player_timezone() }}). {% endif %}{{ alert.description }}</p>
                 <div class="admin-surveillance-links d-grid">
                     {% if alert.fleet %}<a href="{{ path('app_admin_mission', {id: alert.fleet.id}) }}">Inspecter la flotte</a>{% endif %}
                     {% if alert.membership.player|default(null) %}<a href="{{ path('app_admin_player', {id: alert.membership.player.id}) }}">Fiche joueur</a>{% endif %}

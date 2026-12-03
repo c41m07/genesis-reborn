@@ -115,6 +115,7 @@ services:
       traefik.http.services.genesis-reborn-v2-events.loadbalancer.server.port: '80'
   database:
     image: mariadb:11.8@sha256:f16d7a344413e519dff518f27bdb221388f84b0d274c97c4fb5f2cb0dc1b34fa
+    command: ["--default-time-zone=+00:00"]
     environment:
       MARIADB_DATABASE: genesis_v2
       MARIADB_USER: genesis
@@ -142,6 +143,7 @@ services:
       retries: 20
   database-test:
     image: mariadb:11.8@sha256:f16d7a344413e519dff518f27bdb221388f84b0d274c97c4fb5f2cb0dc1b34fa
+    command: ["--default-time-zone=+00:00"]
     profiles: [test]
     environment:
       MARIADB_DATABASE: genesis_v2_test

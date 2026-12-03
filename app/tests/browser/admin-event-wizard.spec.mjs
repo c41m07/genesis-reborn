@@ -1,3 +1,4 @@
+import { localFormTime } from './support/local-form-time.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { execFileSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
@@ -32,10 +33,10 @@ async function post(page, url, form) {
   return page.evaluate(async ({url,form}) => (await fetch(url,{method:'POST',body:new URLSearchParams(form)})).status,{url,form});
 }
 
-const future=minutes=>new Date(Date.now()+minutes*60000).toISOString().slice(0,16);
+const future=minutes=>localFormTime(new Date(Date.now() + minutes * 60000));
 async function define(page,model,own,name) {
   await page.goto(`/admin/events/assistant?model=${model}`);await page.getByLabel('Nom de l’événement').fill(name);await page.getByLabel('Description pour les joueurs').fill('Événement préparé avec aperçu.');
-  await page.getByLabel('Univers concerné').selectOption(String(own.universeId));await page.getByLabel('Début (UTC)').fill(future(10));await page.getByLabel('Fin (UTC)').fill(future(60));
+  await page.getByLabel('Univers concerné').selectOption(String(own.universeId));await page.getByLabel('Début (Europe/Paris)').fill(future(10));await page.getByLabel('Fin (Europe/Paris)').fill(future(60));
 }
 
 test('Assistant : défi, aperçu sans publication, contributions et boîte attribuée automatiquement',async({page,browser},testInfo)=>{

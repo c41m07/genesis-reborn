@@ -11,14 +11,14 @@
     </section>
     <section class="panel" aria-labelledby="northpol-calendar">
         <h2 id="northpol-calendar">Calendrier des vagues</h2>
-        <ol>{% for wave in waves %}<li value="{{ wave.waveNumber }}">{{ wave.startsAt|date('d/m/Y à H:i', paris) }} (Paris)</li>{% endfor %}</ol>
+        <ol>{% for wave in waves %}<li value="{{ wave.waveNumber }}">{{ wave.startsAt|date('d/m/Y à H:i', player_timezone()) }} ({{ player_timezone() }})</li>{% endfor %}</ol>
         {% if edition.dailySchedule %}<p>Le convoi est livré dès la résolution des douze vagues.</p>
-        {% else %}<p>Le convoi de récompenses part le {{ edition.dispatchAt|date('d/m/Y à H:i', paris) }} et arrive le {{ edition.deliveryAt|date('d/m/Y à H:i', paris) }} (Paris).</p>{% endif %}
+        {% else %}<p>Le convoi de récompenses part le {{ edition.dispatchAt|date('d/m/Y à H:i', player_timezone()) }} et arrive le {{ edition.deliveryAt|date('d/m/Y à H:i', player_timezone()) }} ({{ player_timezone() }}).</p>{% endif %}
     </section>
     <section class="panel console-decision" aria-labelledby="northpol-publication">
         <h2 id="northpol-publication">Publication</h2>
         {% if edition.publishedAt %}
-            <p>Édition publiée le {{ edition.publishedAt|date('d/m/Y à H:i', paris) }} (Paris).</p>
+            <p>Édition publiée le {{ edition.publishedAt|date('d/m/Y à H:i', player_timezone()) }} ({{ player_timezone() }}).</p>
             <a href="{{ path('app_northpol', {id: edition.id}) }}">Voir l’événement dans le jeu</a>
         {% elseif (not edition.dailySchedule or edition.startsAt <= date()) and edition.destinationSystem %}
             <p>Choisissez une journée dont le premier créneau de 00 h 30 est encore à venir. Les douze vagues se dérouleront toutes les deux heures jusqu’à 22 h 30, heure de Paris.</p>
