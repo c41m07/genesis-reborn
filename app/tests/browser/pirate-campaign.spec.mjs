@@ -171,7 +171,7 @@ test('Campagne pirate : navigation, briefing discret et reconnaissance sans Java
     const dossier = page.locator('.pirate-campaign-dossier');
     const intel = dossier.getByRole('region', { name: 'Renseignements de la mission', exact: true });
     const journal = page.getByRole('complementary', { name: 'Journal du dossier', exact: true });
-    const assault = dossier.getByRole('button', { name: 'Vérifier le devis d’attaque', exact: true });
+    const assault = dossier.getByRole('button', { name: 'Choisir la destination', exact: true });
     await expect(intel.getByRole('region', { name: 'Flotte pirate révélée', exact: true })).toBeVisible();
     await expect(journal).toContainText('Renseignement reçu');
     await expect(journal).toContainText('Rapport de reconnaissance reçu');
@@ -248,6 +248,12 @@ test('Campagne pirate : navigation, briefing discret et reconnaissance sans Java
 
     // Les maxima choisis dans les deux rangs arrivent ensemble au devis, sans départ.
     await assault.click();
+    await expect(dossier.getByRole('heading', {name:'Destination de la mission'})).toBeFocused();
+    await dossier.getByRole('button',{name:'Retour à la composition'}).press('Enter');
+    await expect(basic).toHaveValue('1');
+    await expect(intermediate).toHaveValue('2');
+    await assault.click();
+    await dossier.getByRole('button', {name:'Vérifier le devis d’attaque'}).press('Enter');
     await expect(dossier.getByRole('heading', { name: 'Devis de l’attaque', exact: true })).toBeVisible();
     await expect(dossier.getByText('Hydrogène prélevé sur la colonie', { exact: true })).toBeVisible();
     await expect(dossier.getByText('Pris dans la réserve embarquée', { exact: true })).toHaveCount(0);
@@ -256,6 +262,10 @@ test('Campagne pirate : navigation, briefing discret et reconnaissance sans Java
       'Chasseur multirôle : 2',
     ]);
     expect(queryIsolatedSql(project, 'SELECT COUNT(*) FROM pirate_attack_campaign a JOIN pirate_reconnaissance r ON r.id=a.reconnaissance_id WHERE r.membership_id=' + member)).toBe('0');
+
+    await dossier.getByRole('button', {name:'Modifier l’escorte'}).click();
+    await expect(basic).toHaveValue('1');
+    await expect(intermediate).toHaveValue('2');
 
     // L’aperçu natif n’envoie rien : la confirmation conserve son agencement existant.
     await nativePage.reload();

@@ -4,7 +4,7 @@ import { exactNumber } from '../quantity.js';
 const rankLabels = { basic: 'Basique', intermediate: 'Intermédiaire', superior: 'Supérieur' };
 
 export default class extends Controller {
-    static targets = ['step', 'indicator', 'counter', 'quantity', 'error', 'summary', 'recap', 'recapCount', 'recapRanks', 'recapMission', 'recapSpeed', 'recapShips', 'recapDestination', 'recapCargo', 'recapActions', 'recapNotice', 'stageActions', 'quotePanel', 'recapQuoteSlot', 'settlement', 'conquestWarning'];
+    static targets = ['step', 'indicator', 'counter', 'quantity', 'error', 'summary', 'recap', 'recapCount', 'recapRanks', 'recapMission', 'recapSpeed', 'recapShips', 'recapDestination', 'recapCargo', 'recapActions', 'recapNotice', 'stageActions', 'quotePanel', 'recapQuoteSlot', 'settlement', 'conquestWarning', 'selectionCount'];
 
     static values = { origin: String };
 
@@ -25,6 +25,15 @@ export default class extends Controller {
 
     next(event) {
         event.preventDefault();
+        if (this.currentStep === 1) {
+            const invalid = this.quantityTargets.find(input => !input.validity.valid);
+            if (invalid) {
+                const group = invalid.closest('details.fleet-ship-group');
+                if (group) group.open = true;
+                invalid.reportValidity();
+                return;
+            }
+        }
         if (this.currentStep === 1 && !this.hasComposition()) {
             this.showError('Choisissez au moins un vaisseau pour poursuivre.');
             const firstChoice = this.quantityTargets.find(input => !input.disabled);
@@ -42,6 +51,10 @@ export default class extends Controller {
         this.currentStep = Math.min(3, this.currentStep + 1);
         if (this.currentStep === 3) this.updateSummary();
         this.render(true);
+    }
+
+    requestQuote(event) {
+        if (this.currentStep === 1) this.next(event);
     }
 
     previous(event) {
@@ -121,7 +134,7 @@ export default class extends Controller {
     }
 
     updateRecap() {
-        if (!this.hasRecapTarget) return;
+        if (!this.hasRecapTarget && !this.hasSelectionCountTarget) return;
         // Le résumé de la composition ne compte que les champs actifs du formulaire.
         const selected = this.quantityTargets.filter(input => !input.disabled && Number(input.value) > 0);
         const ranks = { basic: 0, intermediate: 0, superior: 0 };
@@ -137,6 +150,10 @@ export default class extends Controller {
             badge.textContent = count ? exactNumber(count) + (count > 1 ? ' sélectionnés' : ' sélectionné') : '';
             badge.hidden = count === 0;
         }
+        if (this.hasSelectionCountTarget) {
+            this.selectionCountTarget.textContent = exactNumber(ships) + (ships > 1 ? ' vaisseaux sélectionnés' : ' vaisseau sélectionné');
+        }
+        if (!this.hasRecapTarget) return;
         this.recapCountTarget.textContent = exactNumber(ships);
         this.recapRanksTarget.textContent = Object.entries(rankLabels)
             .map(([rank, label]) => exactNumber(ranks[rank]) + ' ' + label).join(' · ');

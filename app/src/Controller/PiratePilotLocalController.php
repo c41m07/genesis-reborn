@@ -81,7 +81,7 @@ final class PiratePilotLocalController extends AbstractController
             return $scope;
         }
         $body = $this->body($request);
-        $card = $body === null ? null : $forms->attackConfirmation($scope[1], $missionNumber, $body[0], $body[1]);
+        $card = $body === null ? null : $forms->attackConfirmation($scope[1], $missionNumber, $body[0], $body[1], $request->query->getBoolean('edit'));
         if ($card === null) {
             return $this->stale();
         }

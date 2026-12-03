@@ -2,16 +2,17 @@
 namespace App\Service\Event;
 
 use App\Entity\PlayerUniverse;
-use App\Repository\GameRepository;
+use App\Repository\{GameRepository, NorthpolBoardRepository};
 use Psr\Clock\ClockInterface;
 
 final class EventPanelService
 {
-    public function __construct(private GameEventService $events,private ChallengeQueryService $challenges,private GameRepository $repo,private ClockInterface $clock) {}
+    public function __construct(private GameEventService $events,private ChallengeQueryService $challenges,private GameRepository $repo,private ClockInterface $clock, private NorthpolBoardRepository $northpol) {}
 
     public function forPlayer(PlayerUniverse $membership): array
     {
-        $items=[];
+        $wave = $this->northpol->nextOpenWave($membership);
+        $items = $wave === null ? [] : [['northpol' => $wave]];
         foreach ($this->events->visibleFor($membership) as $event) {
             if (!empty($event->parameters['challenge_id'])) continue;
             $items[]=['name'=>$event->name,'description'=>mb_substr($event->description,0,220),'startsAt'=>$event->startsAt,'endsAt'=>$event->endsAt,

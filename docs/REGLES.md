@@ -1054,6 +1054,8 @@ possédée et découverte. Sans solution, l’attente persiste.
 
 ## Défense de Northpol
 
+Le tiroir Événements annonce la prochaine vague ouverte de l’univers actif. **Voir la flotte pirate** ouvre son rapport de détection. La formation révélée provient du plan publié pour cette vague. Les vagues suivantes sont révélées à leur tour. En campagne pirate, le rapport d’espionnage reste accessible après la reconnaissance de la mission.
+
 Northpol accueille tout joueur de l’univers en allié. Le point de rendez-vous ne peut pas être attaqué ni déclaré ennemi. Depuis le tableau, ouvrez **Préparer une flotte**. Une durée de 0 heure engage la flotte sur la vague choisie. Une orbite de 1 à 168 heures réserve aussi son carburant de stationnement. Les survivants défendent ensemble chaque vague qui commence entre leur arrivée incluse et la fin d’orbite exclue. Ils rentrent à l’expiration de l’orbite. Un rappel entre les combats consomme le carburant d’orbite au prorata du temps passé.
 
 Les douze vagues reprennent les flottes des missions pirates T1 1 à 12 dans l’univers de l’édition. Elles débutent toutes les deux heures, de 00 h 30 à 22 h 30 le même jour, heure de Paris. Les journées de changement d’heure ne permettent pas cette cadence et sont exclues de la programmation.

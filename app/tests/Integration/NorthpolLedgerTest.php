@@ -794,6 +794,7 @@ final class NorthpolLedgerTest extends KernelTestCase
         $publication = $this->publication();
         $board = $container->get(NorthpolBoardRepository::class);
         self::assertNull($board->published($this->member));
+        self::assertNull($board->nextOpenWave($this->member));
         $plans = NorthpolRecipe::plans();
         if ($valueDestroyed) {
             $plans = $container->get(NorthpolPirateWaves::class)->plans($edition->universe);
@@ -1110,6 +1111,10 @@ final class NorthpolLedgerTest extends KernelTestCase
         $view = $board->board($this->member, $edition->id);
         self::assertCount(12, $view['waves']);
         self::assertSame(1, $view['next']['number']);
+        self::assertSame([['slug' => 'raider', 'tier' => 'basic', 'quantity' => 1]], $view['next']['formation']);
+        self::assertSame($edition->id, $board->nextOpenWave($this->member)['edition']);
+        self::assertNull($board->nextOpenWave($this->otherMember));
+        self::assertArrayNotHasKey('formation', $view['waves'][1]);
         self::assertSame(0, $view['wins']);
         self::assertArrayNotHasKey('workToken', $view['waves'][0]);
 

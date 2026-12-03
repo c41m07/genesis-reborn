@@ -102,8 +102,14 @@ test('Northpol : devis au clavier sur mobile, départ unique et arrivée visible
     const flightPath = boardPath + '/flotte';
 
     await page.setViewportSize({ width: 1920, height: 1080 });
+    runIsolatedSql(project, `UPDATE northpol_wave SET work_plan=JSON_OBJECT('raiders',
+        JSON_ARRAY(JSON_OBJECT('slug','fighter','tier','basic','quantity',12)), 'seed',347123)
+        WHERE edition_id = ${edition} AND wave_number = 1`);
     await page.goto('/evenements');
-    await page.getByRole('link', { name: 'Ouvrir le tableau de défense', exact: true }).click();
+    await expect(page.getByRole('link', { name: 'Ouvrir le tableau de défense', exact: true })).toBeVisible();
+    await page.locator('.event-drawer summary').press('Enter');
+    await page.getByRole('link', {name:'Voir la flotte pirate', exact:true}).press('Enter');
+    await expect(page.locator('#northpol-detection')).toContainText('12 × Chasseur de patrouille');
     await expect(page.getByRole('heading', { level: 1, name: 'Défense de Northpol' })).toBeVisible();
     await expect(page.locator('.northpol-wave')).toHaveCount(12);
     await expect(page.getByRole('region', { name: 'Progression de la défense' })).toContainText('Objectif : 9 victoires');
@@ -129,6 +135,9 @@ test('Northpol : devis au clavier sur mobile, départ unique et arrivée visible
         await duration.fill('3');
         await mobile.getByRole('button', { name: 'Vérifier le trajet', exact: true }).press('Enter');
         await expect(mobile.getByRole('region', { name: 'Confirmer le départ' })).toContainText('Fin de l’orbite de 3 h');
+        await mobile.getByRole('button', {name:'Modifier la composition ou le trajet'}).press('Enter');
+        await expect(ship).toHaveValue('1');
+        await expect(duration).toHaveValue('3');
         await duration.fill('0');
         await mobile.getByRole('button', { name: 'Vérifier le trajet', exact: true }).press('Enter');
         const review = mobile.getByRole('region', { name: 'Confirmer le départ' });
@@ -181,7 +190,18 @@ test('Northpol : devis au clavier sur mobile, départ unique et arrivée visible
         await expect(page.locator('[data-live-region="active-flights"] #fleet-' + fleet)).toContainText(waiting);
 
         await page.goto(flightPath);
-        await page.locator('input[name="ships[fighter][basic]"]').fill('1');
+        await page.getByText('Rapport de détection · Vague 1', {exact:true}).click();
+        await expect(page.locator('.northpol-formation')).toContainText('12 × Chasseur de patrouille');
+        const orbitShips = page.locator('input[name="ships[fighter][basic]"]');
+        await orbitShips.fill('291');
+        await page.getByRole('button', {name:/Max :.*Chasseur de patrouille · Basique/}).click();
+        await expect(orbitShips).toHaveValue('3');
+        await orbitShips.fill('1');
+        const nextStep = page.getByRole('button', {name:'Choisir la destination'});
+        await nextStep.press('Enter');
+        await page.getByRole('button', {name:'Retour à la composition'}).press('Enter');
+        await expect(orbitShips).toHaveValue('1');
+        await nextStep.press('Enter');
         await page.getByLabel('Durée d’orbite (heures)').fill('72');
         await page.getByRole('button', { name: 'Vérifier le trajet' }).click();
         const orbit = page.getByRole('region', { name: 'Confirmer le départ' });
