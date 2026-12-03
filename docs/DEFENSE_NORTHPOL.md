@@ -4,6 +4,8 @@
 
 ## Contrat validé
 
+- Dans le tiroir **Événements**, **Voir la flotte pirate** ouvre la prochaine vague avec les types, rangs et quantités connus. Dans **Préparer une flotte**, ce rapport reste consultable pendant la composition. La destination fixe Northpol et permet de choisir le créneau, la vitesse et l’orbite. Le devis indique l’avance sur la vague. **Modifier la composition ou le trajet** reprend les choix du devis.
+
 - Northpol est l’alliée permanente de tous les joueurs du même univers. Dans la préparation de flotte, 0 heure réserve une défense ponctuelle. Avec une orbite de 1 à 168 heures, le devis affiche la fin du séjour, les vagues couvertes et le carburant total. La durée se règle dans le formulaire de départ existant pour consulter le coût avec la composition choisie.
 - L’administration choisit un univers, un système et une journée de Paris. Les douze vagues reprennent les douze premières rencontres pirates T1, du premier départ à 00 h 30 au dernier à 22 h 30, toutes les deux heures.
 - Le serveur fige les profils, les effectifs et les prix unitaires du catalogue de l’univers à la publication. À la clôture de la vague il enregistre les matériaux correspondant aux seuls pirates détruits.

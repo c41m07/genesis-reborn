@@ -31,6 +31,28 @@ final readonly class NorthpolBoardRepository
         return $query->getQuery()->getOneOrNullResult();
     }
 
+    /** Le tiroir affiche la prochaine vague ouverte, sans charger les plans ni les contributions. */
+    public function nextOpenWave(PlayerUniverse $member): ?array
+    {
+        $now = $this->clock->now();
+        if (!$member->isPlayerControlled() || !$member->universe->isAccessible($now)) {
+            return null;
+        }
+        $wave = $this->em->createQueryBuilder()
+            ->select('e.id AS edition, w.waveNumber AS number, w.startsAt')
+            ->from(NorthpolWave::class, 'w')->join('w.edition', 'e')
+            ->where('e.universe = :universe AND e.publishedAt <= :now AND e.destinationSystem IS NOT NULL')
+            ->andWhere('w.startsAt > :now AND w.workToken IS NOT NULL AND w.resolvedAt IS NULL')
+            ->setParameter('universe', $member->universe)->setParameter('now', $now->setTimezone(new \DateTimeZone('UTC')))
+            ->orderBy('w.startsAt', 'ASC')->addOrderBy('e.id', 'DESC')->setMaxResults(1)
+            ->getQuery()->getOneOrNullResult();
+        if ($wave !== null) {
+            $wave['startsAt'] = self::utc($wave['startsAt']);
+        }
+
+        return $wave;
+    }
+
     /** Aucun profil de combat ni crédit des autres joueurs n’entre dans cette projection. */
     public function board(PlayerUniverse $member, int $id): ?array
     {
@@ -72,6 +94,17 @@ final readonly class NorthpolBoardRepository
             unset($wave['workToken'], $wave['resolvedAt'], $wave['victory']);
         }
         unset($wave);
+        if ($next !== null) {
+            // Le plan contient aussi la graine et les profils du moteur. Seuls les effectifs
+            // de la prochaine vague autorisée sont destinés aux joueurs de cette édition.
+            $plan = $this->em->createQueryBuilder()->select('w.workPlan')->from(NorthpolWave::class, 'w')
+                ->where('w.id = :id AND w.edition = :edition')->setParameter('id', $next['id'])
+                ->setParameter('edition', $edition)->getQuery()->getOneOrNullResult();
+            $next['formation'] = [];
+            foreach ($plan['workPlan']['raiders'] ?? [] as $unit) {
+                $next['formation'][] = ['slug' => $unit['slug'], 'tier' => $unit['tier'], 'quantity' => $unit['quantity']];
+            }
+        }
         // Un résultat peut être validé entre les deux lectures. Le badge personnel
         // ne doit pas compter une vague que la grille montre encore en attente.
         $credits = array_values(array_intersect($credits, array_keys($result)));

@@ -1,7 +1,7 @@
 {% set entries = ['game-interface'] %}
 {% if route == 'app_colony' %}{% set entries = entries|merge(['catalog-interface']) %}
 {% elseif route == 'app_technology_tree' %}{% set entries = entries|merge(['guide-interface']) %}
-{% elseif route == 'app_fleet_prepare' %}{% set entries = entries|merge(['fleet-interface']) %}
+{% elseif route in ['app_fleet_prepare','app_northpol_fleet'] %}{% set entries = entries|merge(['fleet-interface']) %}
 {% elseif route in ['app_market','app_player_market'] %}{% set entries = entries|merge(['market-interface']) %}
 {% elseif campaignPage %}{% set entries = entries|merge(['campaign-interface']) %}
 {% elseif route in ['app_guilds','app_guild_applications','app_guild_hall','app_guild_hall_service','app_guild_hall_command'] %}{% set entries = entries|merge(['guild-interface']) %}

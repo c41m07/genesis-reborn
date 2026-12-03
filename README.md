@@ -677,6 +677,8 @@ préparée pour ce stock, sans application à la base habituelle.
 
 ### Rapports personnels et attribution administrative
 
+Le tiroir **Événements → Voir la flotte pirate** montre la composition de la prochaine vague de Northpol dans votre univers. Pour la défendre, suivez **Composition → Destination → Confirmation**. L’escorte de la campagne pirate suit les mêmes étapes depuis le dossier renseigné. Chaque mission établit son propre devis avant l’envoi.
+
 Dans **Administration → Événements → Défense de Northpol**, ouvrez une édition depuis **Brouillons enregistrés**. En développement, **Publier l’édition de test** programme les douze premières flottes pirates T1, toutes les deux heures le même jour. Chaque joueur de l’univers peut défendre cette alliée pour une vague ou pour la durée d’orbite choisie. Les convois sont remis après résolution des douze vagues selon les victoires et contributions. Dans **Inventaire → Boîtes**, la boîte de Northpol peut être retirée par quantité sur plusieurs colonies pendant un an. Une remise confirmée donne un reçu privé dans Rapports → Économie. [Guide Northpol](docs/DEFENSE_NORTHPOL.md).
 
 Le centre de rapports mélange combats, renseignements et transports du plus récent

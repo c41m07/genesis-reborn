@@ -79,7 +79,10 @@ test('P22 : états privés de campagne en lecture seule', async ({ page, browser
     await expect(quote.locator('dl > div')).toHaveCount(4);
     const card = quote.locator('dl > div').first();
     expect((await card.locator('dd').boundingBox()).y).toBeGreaterThanOrEqual((await card.locator('dt').boundingBox()).y);
+    await tab.getByRole('spinbutton', { name: /Quantité · Chasseur de patrouille · Basique/ }).fill('1');
+    await tab.getByRole('button', { name: 'Choisir la destination', exact: true }).press('Enter');
     await expect(tab.getByRole('button',{name:'Vérifier le devis d’attaque',exact:true})).toBeVisible();
+    await tab.getByRole('button', { name: 'Retour à la composition', exact: true }).press('Enter');
     return quote;
   });
   prepare(owner.origin,'travelling');

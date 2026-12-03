@@ -42,6 +42,16 @@ final class NorthpolFleetController extends AbstractController
         }
 
         $quotes = $session->get(self::QUOTES, []);
+        if ($request->isMethod('POST') && $request->request->getBoolean('edit')) {
+            $quote = $quotes[$request->request->getString('quote')] ?? null;
+            if (is_array($quote) && $quote['scope'] === $scope) {
+                $session->set(self::DRAFT, $quote);
+            } else {
+                $this->addFlash('error', 'Le devis n’est plus disponible. Vérifiez la flotte avant de confirmer.');
+            }
+
+            return $this->redirectToRoute('app_northpol_fleet', ['id' => $id], Response::HTTP_SEE_OTHER);
+        }
         if ($request->isMethod('POST') && $request->request->getBoolean('confirm')) {
             return $this->confirm($request, $member, $id, $scope, $quotes);
         }

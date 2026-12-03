@@ -2,6 +2,8 @@
 
 ## Défense de Northpol — décision du 3 décembre 2026
 
+Le propriétaire valide le rapport de détection public aux commandants de l’univers concerné pour la prochaine vague ouverte d’une édition publiée. Il donne le type, le rang et l’effectif des pirates. La campagne pirate garde sa reconnaissance privée. Pour les deux opérations, le départ reprend les étapes Composition, Destination et Confirmation de Flottes.
+
 Le propriétaire fixe les douze vagues aux rencontres 1 à 12 de la campagne Pirate T1, dans leur ordre, sur une seule journée de Paris de 00 h 30 à 22 h 30, toutes les deux heures. Après résolution des douze vagues, neuf victoires collectives et deux vagues créditées au joueur ouvrent un convoi immédiat. Chaque vague créditée rapporte au joueur 100 % du coût de construction des pirates effectivement détruits par tous les défenseurs de cette vague. Chaque bénéficiaire reçoit la totalité de sa somme personnelle, même si d’autres joueurs ont aussi obtenu un crédit sur les mêmes vagues. Les anciens lots fixes et le calendrier sur six jours restent applicables aux éditions déjà publiées avec ces conditions. Le pilote demandé est accessible en développement.
 
 Northpol est une alliée permanente de chaque commandant de son univers. Toutes les flottes présentes y combattent ensemble contre les pirates, quelles que soient leurs relations entre empires. Le joueur peut défendre une vague ou choisir la durée d’une orbite. Les survivants combattent à chaque début de vague couvert par le carburant réservé, puis rentrent à leur colonie.

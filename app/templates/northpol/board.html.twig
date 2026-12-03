@@ -40,10 +40,12 @@
             </section>
         </div>
         <div class="col-12 col-lg-5">
-            <section class="panel h-100" aria-labelledby="northpol-next">
+            <section class="panel h-100" id="northpol-detection" aria-labelledby="northpol-next" tabindex="-1">
                 <h2 id="northpol-next">{% if board.next %}Vague {{ board.next.number }}{% if board.next.number == board.waves|length %} · Dernière vague{% endif %}{% else %}Prochaine vague{% endif %}</h2>
                 {% if board.next %}
                     <p><strong><time datetime="{{ board.next.startsAt|date('c', 'UTC') }}">{{ board.next.startsAt|date('d/m à H:i', zone) }}</time></strong> · {{ zone }}</p>
+                    <h3>Rapport de détection</h3>
+                    {% include 'northpol/_formation.html.twig' with {wave:board.next, catalog:ships} only %}
                     <p>La flotte doit arriver au plus tard au début de la vague.</p>
                     <a class="primary" href="{{ path('app_northpol_fleet', {id: board.id, wave: board.next.id}) }}">Préparer une flotte</a>
                 {% elseif board.pending %}

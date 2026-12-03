@@ -111,7 +111,7 @@ final class TransportTest extends WebTestCase
         $tool->dropSchema($metadata);
         $connection = $this->em->getConnection();
         try {
-            foreach (['Version20261122010100', 'Version20261124083000', 'Version20261127130000', 'Version20261201142000'] as $version) {
+            foreach (['Version20261122010100', 'Version20261124083000', 'Version20261127130000', 'Version20261201142000', 'Version20261203093000'] as $version) {
                 require_once dirname(__DIR__, 2).'/migrations/'.$version.'.php';
                 $class = 'DoctrineMigrations\\'.$version;
                 $migration = new $class($connection, new \Psr\Log\NullLogger());

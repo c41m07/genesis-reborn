@@ -62,7 +62,7 @@
             {% endif %}
             {% if encounter_form %}
                 {% include 'player/pirate_campaign/_encounter_form.html.twig' with {
-                    form: encounter_form, mission: dossier.selected, origin: origin_label,
+                    form: encounter_form, mission: dossier.selected, missionTitle:narrative.title, origin: origin_label,
                     primary: not canDeposit and not destination_form and not survivor_form
                 } only %}
             {% elseif needs_colony %}

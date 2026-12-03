@@ -40,9 +40,11 @@ final readonly class PiratePilotEncounterForms
     public function attackChoices(Planet $origin, int $mission): ?array
     {
         $state = $this->attack->options($origin, $mission);
-        if ($state === null) {
-            return null;
-        }
+        return $state === null ? null : $this->selectionCard($origin, $mission, $state);
+    }
+
+    private function selectionCard(Planet $origin, int $mission, array $state): array
+    {
         $options = $state['options'];
         $universe = $origin->solarSystem->galaxy->universe;
         $definitions = $this->catalog->forUniverse($universe)['catalog']['ships'];
@@ -87,7 +89,7 @@ final readonly class PiratePilotEncounterForms
     }
 
     /** Prépare une confirmation à partir d'un formulaire d'aperçu, sans écrire dans le jeu. */
-    public function attackConfirmation(Planet $origin, int $mission, ?array $submitted, string $previewToken): ?array
+    public function attackConfirmation(Planet $origin, int $mission, ?array $submitted, string $previewToken, bool $edit = false): ?array
     {
         $state = $this->attack->options($origin, $mission);
         if ($state === null || !$this->csrf->isTokenValid(new CsrfToken($this->previewId($origin, $mission, $state), $previewToken))) {
@@ -96,6 +98,10 @@ final readonly class PiratePilotEncounterForms
         $plan = $this->attack->preview($origin, $mission, $submitted);
         if ($plan === null) {
             return null;
+        }
+
+        if ($edit) {
+            return $this->selectionCard($origin, $mission, $state) + ['composition' => $plan['selection']->composition];
         }
 
         // Seuls les ordinaux validés par le devis de la véritable commande sont resoumis.
@@ -109,7 +115,7 @@ final readonly class PiratePilotEncounterForms
         }
 
         return self::confirmationCard(PiratePilotCommandAction::Attack, $plan['quote'],
-            $this->csrf->getToken($plan['intent']->csrfId())->getValue(), $submitted['escort']) + ['selected' => $selected];
+            $this->csrf->getToken($plan['intent']->csrfId())->getValue(), $submitted['escort']) + ['selected' => $selected, 'previewToken' => $previewToken];
     }
 
     /** Liste fermée de données affichables. Ne projette ni preuve, ni composition catalogue, ni champ CSRF d'identité. */
