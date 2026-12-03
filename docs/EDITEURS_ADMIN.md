@@ -2,6 +2,16 @@
 
 Dans le jeu, ouvrez Wiki → Guide des éditeurs. Le même guide est accessible depuis Animation → Contenus du jeu avec un compte administrateur.
 
+## Tableau de bord
+
+Depuis **Admin → Vue d’ensemble**, les indicateurs ouvrent les comptes, les univers, les missions ou la file de modération. La zone **Créer et gérer** ouvre directement la rédaction d’une patchnote, l’assistant d’événement, l’éditeur de contenus ou la création d’un univers.
+
+Le graphique présente les entrées du journal sur les sept derniers jours civils, aujourd’hui compris, dans le fuseau de votre compte. La répartition des missions compte les flottes actives au moment du relevé. Sélectionnez un état pour ouvrir la liste filtrée.
+
+Dans **Gérer un univers**, utilisez les liens de la ligne concernée pour modifier la configuration, le catalogue ou les boîtes, examiner son économie et ses alertes. Dans **Retrouver un joueur**, saisissez son pseudo ou son adresse e-mail, puis ouvrez sa fiche pour retrouver ses participations et les interventions disponibles.
+
+**Sauvegardes** ouvre la demande d’archive de toute la base. Le serveur doit avoir activé le relevé des demandes. Le [guide d’exploitation](SAUVEGARDES.md#demandes-du-tableau-de-bord) précise le périmètre et les résultats affichés.
+
 ## Animation → Contenus du jeu
 
 Choisir **Titre de commandant**, **Bannière de profil**, **Bandeau de page** ou **Étape du guide**. Enregistrer le brouillon pour voir son aperçu. **Publier cette version** la rend disponible immédiatement, ou à la date UTC saisie. L’historique donne l’auteur et la portée de chaque version. Ouvrir une ancienne version, la reprendre en brouillon puis la publier pour restaurer un texte ou une illustration.

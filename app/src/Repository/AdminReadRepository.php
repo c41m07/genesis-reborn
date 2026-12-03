@@ -57,6 +57,30 @@ final class AdminReadRepository
         return $this->em->createQueryBuilder()->select('e', 'actor')->from(AdminAuditLog::class, 'e')->leftJoin('e.actor', 'actor')->orderBy('e.createdAt', 'DESC')->addOrderBy('e.id', 'DESC')->setMaxResults(5)->getQuery()->getResult();
     }
 
+    /** @return array<string,int> Nombre d’entrées du journal par jour civil, dans le fuseau fourni. */
+    public function auditWeek(\DateTimeImmutable $today): array
+    {
+        $day = $today->setTime(0, 0)->modify('-6 days');
+        $utc = new \DateTimeZone('UTC');
+        $columns = [];
+        $bounds = [];
+        $days = [];
+        // Deux minuits locaux peuvent être séparés de 23 ou 25 heures.
+        for ($i = 0; $i < 7; ++$i) {
+            $days[] = $day->format('Y-m-d');
+            $bounds['day'.$i] = $day->setTimezone($utc)->format('Y-m-d H:i:s');
+            $next = $i + 1;
+            $columns[] = "COUNT(CASE WHEN created_at >= :day$i AND created_at < :day$next THEN 1 END)";
+            $day = $day->modify('+1 day');
+        }
+        $bounds['day7'] = $day->setTimezone($utc)->format('Y-m-d H:i:s');
+        $row = $this->em->getConnection()->executeQuery(
+            'SELECT '.implode(', ', $columns).' FROM admin_audit_log WHERE created_at >= :day0 AND created_at < :day7',
+            $bounds,
+        )->fetchNumeric();
+        return array_combine($days, array_map('intval', $row));
+    }
+
     public function players(array $filters, int $page): array
     {
         $query = $this->em->createQueryBuilder()->select('p')->from(Player::class, 'p');
