@@ -22,6 +22,8 @@ Pour les nouvelles chasses, Voraclys riposte après les tirs des joueurs s’il 
 
 Le propriétaire retient une heure entière dans chaque système puis dix minutes de transit invulnérable, soit deux départs espacés de 70 minutes. Le déplacement est public pour tous les joueurs de l’univers, même hors des systèmes explorés. Le cycle s’applique tant que le Léviathan est sans cible. L’heure nominale du contact décide de l’engagement, même si le worker traite une arrivée en retard.
 
+Après les cinq variantes de la troisième morsure, le Léviathan survivant reprend sa patrouille tant que le créneau initial est ouvert. La Mue conserve sa dernière fenêtre de défense et le Cocon reste sur la colonie. Le Léviathan conserve ses PV et récupère normalement hors combat. Le port du premier nouvel assaillant arrivé au contact devient la cible suivante s’il survit au combat.
+
 ## Chasse de Voraclys — décisions du 3 décembre 2026
 
 Pour chaque apparition, l’administrateur choisit séparément la première, la deuxième et la troisième morsure, le sort de la colonie et sa remise en état. Chacun de ces cinq choix offre cinq variantes. Les valeurs de combat, les délais et les pertes sont également propres à l’apparition. L’aperçu conserve les sélections et bloque les combinaisons incompatibles, avec leur motif. Les réglages confirmés constituent la règle de cette édition.

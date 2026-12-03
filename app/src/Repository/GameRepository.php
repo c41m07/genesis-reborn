@@ -626,7 +626,8 @@ final class GameRepository
     /** @return list<GameEvent> Le panneau commun conserve tous les événements applicables. */
     public function visibleGameEvents(PlayerUniverse $membership, \DateTimeImmutable $now): array
     {
-        return $this->nativeEntities($this->visibleGameEventsQuery($membership, $now)->orderBy('e.ends_at', 'ASC'), GameEvent::class);
+        $query = $this->visibleGameEventsQuery($membership, $now)->orderBy('e.ends_at', 'ASC');
+        return $this->nativeEntities($this->skipReplacedVoraclysSieges($query), GameEvent::class);
     }
 
     /** Les deux workers partagent le verrou univers. Une arrivée à l’échéance passe avant le round ou la morsure. */
@@ -659,6 +660,7 @@ final class GameRepository
             ->andWhere('NOT '.$this->nonEmptyJsonValue("JSON_EXTRACT(e.parameters, '$.challenge_id')"))
             ->andWhere($upcoming ? 'e.starts_at > :now' : 'e.starts_at <= :now')
             ->orderBy('e.ends_at', 'ASC')->addOrderBy('e.id', 'ASC');
+        $this->skipReplacedVoraclysSieges($query);
         if ($upcoming || !$membership->isPlayerControlled() || !$membership->universe->isAccessible($now)) {
             return $this->eventPage($query, GameEvent::class, $page);
         }
@@ -712,12 +714,20 @@ final class GameRepository
             ->andWhere("JSON_EXTRACT(e.parameters, '$.guided_key') IS NOT NULL AND JSON_TYPE(JSON_EXTRACT(e.parameters, '$.voraclys')) = 'OBJECT'")
             ->andWhere('NOT '.$this->nonEmptyJsonValue("JSON_EXTRACT(e.parameters, '$.challenge_id')"))
             ->orderBy('e.ends_at', 'ASC')->addOrderBy('e.id', 'ASC');
+        $this->skipReplacedVoraclysSieges($query);
         if ($pursuingMember) {
             $query->andWhere("JSON_UNQUOTE(JSON_EXTRACT(e.parameters, '$.voraclys.phase')) = 'pursuit'")
                 ->andWhere("JSON_EXTRACT(e.parameters, '$.voraclys.initiator') = :pursued")
                 ->setParameter('pursued', $member->id, \Doctrine\DBAL\ParameterType::INTEGER);
         }
         return $this->nativeEntities($query, GameEvent::class);
+    }
+
+    /** La fiche d'un siège reste accessible, mais seule la patrouille ou le cocon figure dans les listes. */
+    private function skipReplacedVoraclysSieges(QueryBuilder $query): QueryBuilder
+    {
+        return $query->andWhere("(JSON_EXTRACT(e.parameters, '$.voraclys.next_patrol') IS NULL
+            OR JSON_UNQUOTE(JSON_EXTRACT(e.parameters, '$.voraclys.phase')) = 'cocoon')");
     }
 
     private function visibleGameEventsQuery(PlayerUniverse $membership, \DateTimeImmutable $now): QueryBuilder
