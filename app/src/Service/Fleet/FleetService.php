@@ -1,7 +1,7 @@
 <?php
 namespace App\Service\Fleet;
 use App\Entity\GameEvent;
-use App\Service\Voraclys\{VoraclysHunt, VoraclysSorties};
+use App\Service\Voraclys\{VoraclysHunt, VoraclysRoaming, VoraclysSorties};
 use App\Service\Report\DiplomaticReportWriter;
 use App\Service\Guild\{GuildCommandSortieArrival, GuildCommandSortieDeparture, GuildCommandSortieReturn, GuildHallConvoyWorker, GuildJumpLink};
 use App\Entity\{Fleet,FleetShip,GuildHallConvoy,Planet,PlayerUniverse,SolarSystem,PlayerDiscovery,PlayerTechnology};
@@ -442,6 +442,22 @@ final class FleetService
                         $this->stationing->arriveLocked($f);
                     }
                     return;
+                }
+            }
+            if ($f->mission === VoraclysSorties::ASSAULT && $f->status === 'traveling') {
+                $hunt = $this->repo->find(GameEvent::class, (int) ($f->navigation['voraclys_event'] ?? 0));
+                if ($hunt instanceof GameEvent && $hunt->universe?->id === $m->universe->id) {
+                    $this->manager->lockCurrent($hunt);
+                    $age = $arrival->getTimestamp() - $hunt->startsAt->getTimestamp();
+                    if (($hunt->parameters['voraclys']['phase'] ?? '') === 'resting' && $age >= VoraclysRoaming::STAY_SECONDS) {
+                        // Une arrivée nominale antérieure peut encore fixer le premier contact dans le système précédent.
+                        // La différer avant tout débit conserve le trajet et son heure nominale.
+                        $beforeArrival = $arrival->modify('-1 second');
+                        if ($this->repo->hasPendingVoraclysArrival($hunt, $beforeArrival)) {
+                            $this->dispatch->schedule($f, publishAt: $this->clock->now()->modify('+5 seconds'));
+                            return;
+                        }
+                    }
                 }
             }
             $this->guard->lockForCompletion($m,$processingPlanet);$this->queues->synchronize($m);

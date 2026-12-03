@@ -4,11 +4,15 @@
 
 Dans **Administration → Événements → Créer un événement guidé**, choisir **Apparition de Voraclys**. Sélectionner l’univers, saisir les coordonnées affichées dans Galaxie et le créneau UTC, relire l’aperçu puis confirmer. Deux apparitions du même univers peuvent se succéder. Leurs créneaux ne peuvent pas se chevaucher. L’annulation utilise le parcours guidé existant.
 
-Au début du créneau, **Événements → Localiser Voraclys dans Galaxie** ouvre la fiche du système. Sa silhouette violette reste attachée au système dans les dispositions Spirale et Grille. Elle ouvre la même fiche au clavier ou au toucher. **Liste des systèmes** permet également de chercher « Voraclys » et d’observer la créature sans explorer les planètes du secteur.
+Au début du créneau, **Événements → Localiser Voraclys dans Galaxie** ouvre la fiche du système. Dans les dispositions Spirale et Grille, sa silhouette violette indique sa position. Sans cible, il séjourne une heure dans chaque système, puis parcourt le trajet vers le suivant en dix minutes. Le tracé se met à jour sur la carte ouverte. Pendant la migration, les assauts sont fermés et toute flotte qui manque le contact rentre. Elle ouvre la même fiche au clavier ou au toucher. **Liste des systèmes** permet également de chercher « Voraclys » et d’observer la créature sans explorer les planètes du secteur.
+
+Dans la vue du système solaire, le Léviathan se déplace entre les orbites. **Pause** fige son mouvement et la préférence de réduction des animations est respectée. Une poursuite entre deux systèmes se suit sur la carte galactique.
+
+La fiche illustrée de chaque apparition s’ouvre depuis **Événements et bonus**. Elle réunit le récit du Léviathan, le statut public, le calendrier et les conséquences propres à la chasse.
 
 ## Ouvrir une chasse
 
-Dans le même assistant, cocher **Ouvrir les assauts pour cette apparition**. Choisir les trois morsures, le sort de la colonie et sa remise en état. Renseigner les PV, le Souffle, les délais et les valeurs des effets sélectionnés. L’aperçu donne la conséquence de chaque choix. La confirmation fige ces règles pour la chasse entière.
+Dans le même assistant, cocher **Ouvrir les assauts pour cette apparition**. Choisir les trois morsures, le sort de la colonie et sa remise en état. Renseigner les PV, le Souffle, les délais et les valeurs des effets sélectionnés. La conséquence du choix apparaît sous chaque sélecteur. « Comparer les cinq effets » donne accès aux descriptions, y compris sans JavaScript. L’aperçu rappelle les effets et les valeurs saisis. La confirmation fige ces règles pour la chasse entière.
 
 | Décision | Cinq possibilités |
 | --- | --- |

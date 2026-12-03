@@ -339,3 +339,15 @@ body.authenticated .map-probe-picker button { font-size:14px; }
     .map-probe-table tbody td { text-align:start; align-self:center; }
     .map-probe-stock-label { display:inline; font-size:13px; }
 }
+
+.gv2-northpol-globe { width: 32px; height: 32px; filter: drop-shadow(0 0 4px #81d8f6); }
+[data-view="system"] :is(.gv2-station--northpol, .gv2-station--voraclys) .gv2-station-label {
+    display: block;
+    bottom: auto;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+}
+[data-view="system"] .gv2-station--voraclys img { width: 64px; height: 44px; }
+[data-view="system"] .gv2-station--voraclys[data-facing-right] img { transform: scaleX(-1); }
+.gv2-enter-system[hidden] { display: none; }

@@ -40,15 +40,29 @@
                     <label><input type="checkbox" name="hunt" data-voraclys-rules-target="open" value="1" {{ draft.hunt|default(false) ? 'checked' }}> Ouvrir les assauts pour cette apparition</label>
                     <p>Les PV, le Souffle et la poursuite sont préremplis pour une flotte mixte de 10 000 vaisseaux T3. Vous pouvez les modifier et choisir les effets de cette apparition.</p>
                     {% set choices = constant('App\\Service\\Voraclys\\VoraclysRules::CHOICES') %}
+                    {% set descriptions = constant('App\\Service\\Voraclys\\VoraclysRules::DESCRIPTIONS') %}
                     {% set conditions = constant('App\\Service\\Voraclys\\VoraclysRules::FIELD_CONDITIONS') %}
                     <div data-voraclys-rules-target="settings">
                     {% for key, group in choices %}
-                        <label>{{ group[0] }}
-                            <select name="rules[{{ key }}]" data-voraclys-rules-target="choice" data-choice="{{ key }}">
+                        <div class="voraclys-choice">
+                            <label for="voraclys-{{ key }}">{{ group[0] }}</label>
+                            <select id="voraclys-{{ key }}" name="rules[{{ key }}]" data-voraclys-rules-target="choice" data-choice="{{ key }}" aria-describedby="effect-{{ key }}">
                                 <option value="">Choisir</option>
-                                {% for code, label in group[1] %}<option value="{{ code }}" {{ draft.rules[key]|default('') == code ? 'selected' }}>{{ label }}</option>{% endfor %}
+                                {% for code, label in group[1] %}
+                                    <option value="{{ code }}" {{ draft.rules[key]|default('') == code ? 'selected' }}>{{ label }}</option>
+                                {% endfor %}
                             </select>
-                        </label>
+                            <p id="effect-{{ key }}" class="voraclys-choice-effect" role="status"></p>
+                            <details>
+                                <summary>Comparer les cinq effets<span class="visually-hidden"> · {{ group[0] }}</span></summary>
+                                <dl>
+                                    {% for code, label in group[1] %}
+                                        <dt>{{ label }}</dt>
+                                        <dd id="effect-{{ key }}-{{ code }}">{{ descriptions[code] }}</dd>
+                                    {% endfor %}
+                                </dl>
+                            </details>
+                        </div>
                     {% endfor %}
                     {% for key, field in constant('App\\Service\\Voraclys\\VoraclysRules::FIELDS')|merge(constant('App\\Service\\Voraclys\\VoraclysRules::EXTRA_FIELDS')) %}
                         <div data-voraclys-rules-target="field" data-conditions="{{ conditions[key]|default([])|json_encode|e('html_attr') }}">

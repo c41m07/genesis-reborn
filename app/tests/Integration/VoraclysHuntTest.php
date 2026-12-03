@@ -54,13 +54,13 @@ final class VoraclysHuntTest extends WebTestCase
         $event->name = 'Voraclys';
         $event->type = 'special';
         $event->status = 'planned';
-        $event->startsAt = $this->clock->now()->modify('-1 hour');
+        $event->startsAt = $this->clock->now()->modify('-30 minutes');
         $event->endsAt = $this->clock->now()->modify('+1 minute');
         $event->visibleToPlayers = true;
         $event->universe = $this->colony->owner->universe;
         $event->parameters = ['guided_key' => 'edition', 'voraclys' => [
             'system' => $this->colony->solarSystem->id, 'galaxy' => $this->colony->solarSystem->galaxy->id, 'phase' => 'resting',
-            'health' => 80, 'resting_since' => $event->startsAt->getTimestamp(),
+            'health' => 80, 'resting_since' => $this->clock->now()->modify('-1 hour')->getTimestamp(),
             'rules' => ['max_health' => 1000000000, 'breath_percent' => 10, 'pursuit_hours' => 1, 'bite_hours' => 1,
                 'stock_percent' => 25, 'rebuild_hours' => 1, 'first' => 'plunder', 'second' => 'mines',
                 'third' => 'core', 'colony' => 'ravaged', 'repair' => 'free'],
@@ -142,6 +142,64 @@ final class VoraclysHuntTest extends WebTestCase
         $this->em->refresh($this->event);
         self::assertSame($after, $this->event->parameters, 'Un message rejoué doit être sans effet.');
         return $after['voraclys'];
+    }
+
+    public function testMigrationIsSharedAndInvulnerableUntilTheNextSystem(): void
+    {
+        $event = $this->event;
+        $event->startsAt = $this->clock->now()->modify('-3599 seconds');
+        $event->endsAt = $this->clock->now()->modify('+4 hours');
+        $this->em->flush();
+        $roaming = self::getContainer()->get(\App\Service\Voraclys\VoraclysRoaming::class);
+        $origin = $this->colony->solarSystem->id;
+        $start = $roaming->at($event, $this->clock->now());
+        self::assertSame($origin, $start['system']);
+        self::assertSame($this->clock->now()->getTimestamp() + 1, $start['next_move']);
+        $this->clock->sleep(1);
+        $transit = $roaming->at($event, $this->clock->now());
+        self::assertSame('migrating', $transit['phase']);
+        self::assertNotSame($origin, $transit['system']);
+        self::assertSame($origin, $transit['source_system']);
+        self::assertSame(600, $transit['due'] - $transit['started_at']);
+        $this->client->loginUser($this->colony->owner->player);
+        $this->client->request('GET', '/evenements/voraclys/'.$event->id.'/flotte');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('main', 'invulnérable');
+        self::assertSelectorNotExists('main form');
+        try {
+            self::getContainer()->get(VoraclysSorties::class)->destination($this->colony->owner, $this->colony, VoraclysSorties::ASSAULT, $event);
+            self::fail('Un assaut a pu partir pendant le trajet.');
+        } catch (\DomainException $exception) {
+            self::assertStringContainsString('migration', $exception->getMessage());
+        }
+        $this->clock->sleep(599);
+        self::assertSame('migrating', $roaming->at($event, $this->clock->now())['phase']);
+        $miss = $this->flight($this->colony, 5);
+        $next = $this->em->find(\App\Entity\SolarSystem::class, $transit['system']);
+        $miss->destinationSystem = $next;
+        $this->em->flush();
+        $this->clock->sleep(1);
+        $arrived = $roaming->at($event, $this->clock->now());
+        self::assertSame('resting', $arrived['phase']);
+        self::assertSame($next->id, $arrived['system']);
+        self::assertSame($this->clock->now()->getTimestamp() + 3600, $arrived['next_move']);
+        $hit = $this->flight($this->colony, 8);
+        $hit->destinationSystem = $next;
+        $this->em->flush();
+        $oldToken = $hit->dispatchToken;
+        $this->arrive($hit);
+        $hit = $this->em->find(Fleet::class, $hit->id);
+        self::assertSame('traveling', $hit->status);
+        self::assertNotSame($oldToken, $hit->dispatchToken);
+        $this->arrive($miss);
+        self::assertSame('returning', $this->em->find(Fleet::class, $miss->id)->status);
+        self::assertSame('resting', $this->event->parameters['voraclys']['phase']);
+        $this->arrive($hit);
+        self::assertSame($next->id, $this->event->parameters['voraclys']['contact_system']);
+        self::assertSame('assault', $this->event->parameters['voraclys']['phase']);
+        self::getContainer()->get(FleetArrivedHandler::class)(new FleetArrived($hit->id, $oldToken));
+        $this->clock->sleep(4200);
+        self::assertSame($next->id, $roaming->at($this->event, $this->clock->now())['system']);
     }
 
     public function testTwoRealArrivalsFreezeOneTargetAndTheThreeBitesSurviveTheAppearanceWindow(): void

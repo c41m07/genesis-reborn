@@ -1,0 +1,6 @@
+<button class="gv2-station gv2-station--voraclys" type="button" aria-label="Voraclys · consulter le signal"
+    data-galaxy-v2-target="voraclys" data-system-id="{{ signal.system }}" data-event-id="{{ signal.event }}" data-stack="{{ stack }}"
+    data-phase="{{ signal.phase }}" data-source="{{ signal.source_system }}" data-pursuit="{{ signal.phase in ['migrating','pursuit'] ? 1 : 0 }}" data-start="{{ signal.started_at }}" data-end="{{ signal.due }}" data-action="click->galaxy-v2#inspectVoraclys" hidden>
+    <img src="{{ asset('images/map/voraclys.webp') }}" width="48" height="48" alt="">
+    <span class="gv2-station-label" aria-hidden="true">Voraclys</span>
+</button>

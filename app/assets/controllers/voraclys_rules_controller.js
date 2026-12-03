@@ -15,6 +15,10 @@ export default class extends Controller {
             select.disabled = !open;
             select.required = open;
             choices[select.dataset.choice] = select.value;
+            const hintId = select.getAttribute('aria-describedby');
+            const hint = this.element.querySelector(`#${hintId}`);
+            const description = select.value ? this.element.querySelector(`#${hintId}-${select.value}`).textContent : '';
+            if (hint.textContent !== description) hint.textContent = description;
         }
         for (const field of this.fieldTargets) {
             const conditions = JSON.parse(field.dataset.conditions);

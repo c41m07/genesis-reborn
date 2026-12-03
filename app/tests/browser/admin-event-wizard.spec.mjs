@@ -353,7 +353,7 @@ test('Voraclys apparaît sur Galaxie pendant son créneau et respecte la découv
   await expect(marker).toHaveCount(0);
 
   // Avancer l’apparition dans la base éphémère, en conservant celle publiée par le formulaire.
-  runIsolatedSql(project, `UPDATE game_event SET starts_at=UTC_TIMESTAMP()-INTERVAL 1 HOUR WHERE name='${name}'`);
+  runIsolatedSql(project, `UPDATE game_event SET starts_at=UTC_TIMESTAMP()-INTERVAL 30 MINUTE WHERE name='${name}'`);
   runIsolatedSql(project, `UPDATE game_event SET parameters=JSON_SET(parameters,'$.voraclys.health',40,'$.voraclys.resting_since',UNIX_TIMESTAMP()-1800) WHERE name='${name}'`);
   await page.reload();
   const drawer = page.getByRole('region', {name:'Événements de l’univers'});
@@ -432,7 +432,7 @@ test('Voraclys conserve les cinq choix, publie la chasse et remet le titre aprè
   expect(stored.rules).toMatchObject({...choices, colony:'ravaged'});
 
   // Le serveur, le relais et le worker traitent l’événement publié. Seul le trajet est raccourci.
-  runIsolatedSql(project, `UPDATE game_event SET starts_at = UTC_TIMESTAMP() - INTERVAL 1 HOUR WHERE name='${name}'`);
+  runIsolatedSql(project, `UPDATE game_event SET starts_at = UTC_TIMESTAMP() - INTERVAL 30 MINUTE WHERE name='${name}'`);
   runIsolatedSql(project, `UPDATE planet_resource SET current_stock=5000, last_updated_at=UTC_TIMESTAMP()
     WHERE planet_id=${admin.planetId} AND resource_type='hydrogen'`);
   runIsolatedSql(project, `INSERT INTO fleet (player_universe_id, home_planet_id, status, mission,
@@ -575,6 +575,13 @@ test('Voraclys chiffre le tribut selon les choix de l’assistant avec et sans J
       }
       const choices = {first:'tribute',second:'breach',third:'moult',colony:'ravaged',repair:'free'};
       for (const [key,value] of Object.entries(choices)) await view.locator(`select[name="rules[${key}]"]`).selectOption(value);
+      const firstBite = view.getByLabel('Première morsure', {exact:true});
+      const comparison = view.locator('.voraclys-choice').filter({has:firstBite}).locator('details');
+      if (withJs) await expect(firstBite).toHaveAccessibleDescription(/une seule fois le tribut/);
+      await comparison.locator('summary').press('Enter');
+      await expect(comparison.locator('dd:visible')).toHaveCount(5);
+      await expect(comparison).toContainText('de la seule réserve d’hydrogène');
+      await comparison.locator('summary').press('Enter');
       await expect(tribute).toBeVisible();
       const unused = view.locator('input[name="rules[cocoon_health]"]');
       if (withJs) {

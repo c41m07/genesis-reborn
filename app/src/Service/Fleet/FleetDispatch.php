@@ -13,7 +13,7 @@ final class FleetDispatch
     public function __construct(private GameManager $manager, private OrbitRequestState $orbits, private GameRepository $repo) {}
 
     /** L'appelant conserve la transaction et les verrous de la flotte. */
-    public function schedule(Fleet $fleet, ?GuildHallConvoy $newConvoy = null): void
+    public function schedule(Fleet $fleet, ?GuildHallConvoy $newConvoy = null, ?\DateTimeImmutable $publishAt = null): void
     {
         if ($fleet->arrivalAt === null) throw new \LogicException('Échéance de flotte absente.');
         $token = Uuid::v4()->toRfc4122();
@@ -38,7 +38,8 @@ final class FleetDispatch
             default => 'fleet',
         };
         $message->targetId = $fleet->id;
-        $message->token = $fleet->dispatchToken;$message->dueAt = $fleet->arrivalAt;
+        $message->token = $fleet->dispatchToken;
+        $message->dueAt = $publishAt ?? $fleet->arrivalAt;
         $this->manager->save($message);
     }
 }

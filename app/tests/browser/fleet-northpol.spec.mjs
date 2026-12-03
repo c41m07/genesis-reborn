@@ -94,6 +94,87 @@ async function expectNoPageOverflow(page) {
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
 }
 
+test('Northpol et Voraclys animent le système public sans découvrir ses planètes', async ({page}, info) => {
+    const project = process.env.BROWSER_ROUTER;
+    const origin = await joinTestUniverse(page);
+    const edition = preparePublishedBoard(project, origin);
+    const [system, galaxy, universe] = queryIsolatedSql(project, `
+        SELECT s.id, g.id, g.universe_id FROM planet p JOIN solar_system home ON home.id=p.solar_system_id
+        JOIN galaxy g ON g.id=home.galaxy_id JOIN solar_system s ON s.galaxy_id=g.id
+        WHERE p.id=${origin} AND NOT EXISTS (SELECT 1 FROM player_discovery d WHERE d.player_universe_id=p.owner_id AND d.solar_system_id=s.id)
+        ORDER BY s.id LIMIT 1`).trim().split(/\s+/).map(Number);
+    runIsolatedSql(project, `UPDATE northpol_edition SET destination_system_id=${system} WHERE id=${edition}`);
+    runIsolatedSql(project, `INSERT INTO game_event(universe_id,name,description,type,status,starts_at,ends_at,visible_to_players,parameters)
+        VALUES(${universe},'Signal de recette','','special','active',UTC_TIMESTAMP()-INTERVAL 30 MINUTE,UTC_TIMESTAMP()+INTERVAL 1 HOUR,1,
+        JSON_OBJECT('guided_key','observation','voraclys',JSON_OBJECT('system',${system},'galaxy',${galaxy},'health',100,'phase','resting')))`);
+    const url = '/carte-v2?galaxy=' + galaxy + '&system=' + system;
+    const northpol = page.getByRole('link', {name:'Northpol · ouvrir le tableau de défense'});
+    const leviathan = page.getByRole('button', {name:'Voraclys · consulter le signal'});
+    for (const [width, theme, layout] of [[1920,'dark','Spirale réelle'],[390,'light','Grille de repérage']]) {
+        runIsolatedSql(project, `UPDATE player u JOIN player_universe m ON m.player_id=u.id JOIN planet p ON p.owner_id=m.id
+            SET u.preferences=JSON_SET(CASE WHEN JSON_TYPE(u.preferences)='OBJECT' THEN u.preferences ELSE JSON_OBJECT() END,'$.theme','${theme}')
+            WHERE p.id=${origin}`);
+        await page.setViewportSize({width,height:900});
+        await page.goto('/evenements');
+        const current = page.locator('.player-event-period--current');
+        await expect(current.getByRole('article',{name:'Défense de Northpol'})).toBeVisible();
+        const art = current.getByRole('article',{name:'Défense de Northpol'}).locator('img');
+        await expect.poll(() => art.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+        await current.getByRole('link',{name:'Consulter la fiche · Signal de recette'}).click();
+        await expect(page.getByRole('heading',{name:'Le Dévoreur de mondes'})).toBeVisible();
+        await expect(page.locator('.event-cover img')).toHaveAttribute('src', /voraclys-720/);
+        await page.getByRole('link',{name:'Retour aux événements'}).click();
+        const drawer = page.getByRole('region', {name:'Événements de l’univers'});
+        await drawer.locator('summary').press('Enter');
+        await drawer.getByRole('link',{name:'Localiser Northpol dans Galaxie'}).click();
+        await expect(page).toHaveURL(new RegExp('system=' + system + '$'));
+        await page.getByRole('button', {name:layout,exact:true}).click();
+        await expect(northpol).toBeVisible();
+        await page.goto(url);
+        const panel = page.getByRole('complementary', {name:'Informations sur le système sélectionné'});
+        await expect(panel).toContainText('aucune planète révélée');
+        await expect(panel.locator('.gv2-planet-choice')).toHaveCount(0);
+        await panel.getByRole('button',{name:'Entrer dans le système'}).press('Enter');
+        await expect(northpol).toBeVisible();
+        await expect(leviathan).toBeVisible();
+        const motion = page.locator('[data-galaxy-v2-target="motionToggle"]');
+        if (await motion.getAttribute('aria-pressed') === 'true') await motion.click();
+        for (const marker of [northpol, leviathan]) {
+            const start = await marker.getAttribute('style');
+            await expect.poll(() => marker.getAttribute('style')).not.toBe(start);
+        }
+        await motion.focus();
+        await motion.press('Enter');
+        await expect(motion).toHaveAttribute('aria-pressed', 'true');
+        const positions = () => Promise.all([northpol.getAttribute('style'), leviathan.getAttribute('style')]);
+        const paused = await positions();
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        expect(await positions()).toEqual(paused);
+        await page.screenshot({path:info.outputPath('systeme-' + theme + '-' + width + '.png')});
+        await leviathan.press('Enter');
+        await expect(panel.getByRole('heading',{name:'Voraclys, le Dévoreur de mondes'})).toBeFocused();
+        await northpol.press('Enter');
+        await expect(page).toHaveURL(new RegExp('/evenements/northpol/' + edition + '$'));
+    }
+    await page.goto(url);
+    const signal = page.locator('.gv2-station--voraclys');
+    runIsolatedSql(project, `UPDATE game_event SET starts_at=UTC_TIMESTAMP()-INTERVAL 65 MINUTE WHERE name='Signal de recette'`);
+    await expect(signal).toHaveAttribute('data-phase','migrating',{timeout:15000});
+    await expect(signal).toHaveAttribute('data-source', String(system));
+    const destination = await signal.getAttribute('data-system-id');
+    expect(destination).not.toBe(String(system));
+    await signal.press('Enter');
+    await expect(page.locator('.gv2-system-panel')).toContainText('invulnérable');
+    runIsolatedSql(project, `UPDATE game_event SET starts_at=UTC_TIMESTAMP()-INTERVAL 70 MINUTE WHERE name='Signal de recette'`);
+    await expect(signal).toHaveAttribute('data-phase','resting',{timeout:15000});
+    await expect(signal).toHaveAttribute('data-system-id',destination);
+    await page.goto('/carte?galaxy=' + galaxy + '&system=' + system);
+    await expect(page.locator('.galaxy-system-panel').getByRole('link',{name:'Défense de Northpol'})).toBeVisible();
+    runIsolatedSql(project,`UPDATE northpol_wave SET resolved_at=UTC_TIMESTAMP() WHERE edition_id=${edition}`);
+    await page.goto(url);
+    await expect(northpol).toHaveCount(0);
+});
+
 test('Northpol : devis au clavier sur mobile, départ unique et arrivée visible', async ({ page, browser, baseURL }, info) => {
     const project = process.env.BROWSER_ROUTER;
     const origin = await joinTestUniverse(page);
@@ -163,9 +244,12 @@ test('Northpol : devis au clavier sur mobile, départ unique et arrivée visible
         await expect(mobile.getByText('Flotte envoyée pour défendre Northpol. Carburant aller-retour réservé.', { exact: true })).toBeVisible();
         expect(countFlights()).toBe('1');
 
-        const repeated = await context.request.post(flightPath, {
+        // Le navigateur résout le sous-domaine .localhost du projet isolé. Node passe par le routeur local.
+        const host = new URL(baseURL).host;
+        const cookie = (await context.cookies(baseURL)).map(item => item.name + '=' + item.value).join('; ');
+        const repeated = await context.request.post('http://127.0.0.1' + flightPath, {
             data: departure.request().postData(),
-            headers: { 'content-type': 'application/x-www-form-urlencoded' },
+            headers: { host, cookie, 'content-type': 'application/x-www-form-urlencoded' },
             maxRedirects: 0,
         });
         expect(repeated.status()).toBe(303);

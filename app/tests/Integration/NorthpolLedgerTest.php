@@ -1099,6 +1099,8 @@ final class NorthpolLedgerTest extends KernelTestCase
         $container = self::getContainer();
         $edition = $first->edition;
         $board = new NorthpolBoardRepository($this->em, $this->clock, new NorthpolOutcome());
+        $galaxy = $edition->destinationSystem->galaxy;
+        self::assertSame([], $board->mapSignals($this->member, $galaxy));
         self::assertNull($board->published($this->member));
         self::assertNull($board->board($this->member, $edition->id));
         $edition->publishedAt = $this->clock->now()->modify('+1 second');
@@ -1113,6 +1115,8 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame(1, $view['next']['number']);
         self::assertSame([['slug' => 'raider', 'tier' => 'basic', 'quantity' => 1]], $view['next']['formation']);
         self::assertSame($edition->id, $board->nextOpenWave($this->member)['edition']);
+        self::assertSame([$edition->destinationSystem->id => [$edition->id]], $board->mapSignals($this->member, $galaxy));
+        self::assertSame([], $board->mapSignals($this->otherMember, $galaxy));
         self::assertNull($board->nextOpenWave($this->otherMember));
         self::assertArrayNotHasKey('formation', $view['waves'][1]);
         self::assertSame(0, $view['wins']);

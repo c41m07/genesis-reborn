@@ -1001,6 +1001,8 @@ commun : annonces/bonus applicables et occurrences en cours ou programmées.
 Il conserve toutes ses informations, son compteur fermé et ses comptes à rebours ;
 il ne charge aucun historique de défis. Les pages n’ajoutent pas de sondage.
 
+Le calendrier joueur fusionne les éditions publiées de Northpol et les événements applicables à l’univers avant le tri et la pagination. Une défense entre dans **En cours** dès l’appel aux renforts. Chaque fiche générale a une URL privée. Northpol conserve son tableau interactif comme fiche détaillée. Sur la carte animée, la surveillance de flotte transporte aussi la position publique du Léviathan. La carte et le worker calculent la même position à l’instant du signal ou de l’arrivée nominale.
+
 La fiche d’un défi existant réserve le classement aux participations de
 l’univers ayant une contribution positive dans ce défi. Le contrôle et le
 classement paginé sont réalisés côté serveur sur la même lecture ; un score

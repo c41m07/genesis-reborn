@@ -7,7 +7,12 @@
         </div>
     </div>
     <p>Hors combat, Voraclys récupère {{ constant('App\\Service\\Voraclys\\VoraclysHealth::RECOVERY_PER_HOUR') }} % de sa vie maximale par heure.</p>
-    {% if signal.hunt %}
+    {% if signal.next_move|default(null) %}
+        <p>Prochaine migration à <time datetime="{{ signal.next_move|date('c','UTC') }}">{{ signal.next_move|date('H:i', preferences.timezone|default('Europe/Paris')) }}</time>.</p>
+    {% endif %}
+    {% if signal.phase == 'migrating' %}
+        <p>En migration · {{ signal.from }} → {{ signal.to }}. Voraclys est invulnérable jusqu’à son arrivée à <time datetime="{{ signal.due|date('c','UTC') }}">{{ signal.due|date('H:i', preferences.timezone|default('Europe/Paris')) }}</time>.</p>
+    {% elseif signal.hunt %}
         <p>{{ constant('App\\Service\\Voraclys\\VoraclysSorties::PHASES')[signal.phase] }}
             {% if signal.phase == 'pursuit' and signal.from and signal.to %} · {{ signal.from }} → {{ signal.to }}{% endif %}
             {% if signal.due %} · Prochaine échéance le <time datetime="{{ signal.due|date('c','UTC') }}">{{ signal.due|date('d/m à H:i:s', preferences.timezone|default('Europe/Paris')) }}</time>{% endif %}

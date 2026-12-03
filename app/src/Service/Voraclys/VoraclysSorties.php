@@ -16,13 +16,13 @@ final readonly class VoraclysSorties
     public const DEFEND = 'voraclys_defend';
     public const MISSIONS = [self::ASSAULT, self::DEFEND];
     public const PHASES = [
-        'resting' => 'En approche', 'assault' => 'Premier assaut', 'pursuit' => 'En poursuite',
+        'resting' => 'Dans le système', 'migrating' => 'En migration', 'assault' => 'Premier assaut', 'pursuit' => 'En poursuite',
         'siege' => 'Siège de la colonie', 'moult' => 'Dernière défense', 'cocoon' => 'Cocon en orbite',
         'defeated' => 'Voraclys vaincu', 'devoured' => 'Colonie dévorée', 'withdrawn' => 'Voraclys s’est retiré',
     ];
     public const ACTIVE_PHASES = ['assault', 'pursuit', 'siege', 'moult', 'cocoon'];
 
-    public function __construct(private GameRepository $game, private GameCatalog $catalog, private RelationResolver $relations, private ClockInterface $clock) {}
+    public function __construct(private GameRepository $game, private GameCatalog $catalog, private RelationResolver $relations, private ClockInterface $clock, private VoraclysRoaming $roaming) {}
 
     public function visible(GameEvent $event, PlayerUniverse $member): bool
     {
@@ -79,7 +79,7 @@ final readonly class VoraclysSorties
         if (isset($state['started_at'], $state['target_system'], $state['target_galaxy'])) {
             return ['system' => $state['target_system'], 'galaxy' => $state['target_galaxy']];
         }
-        return ['system' => $state['system'], 'galaxy' => $state['galaxy']];
+        return ['system' => $state['contact_system'] ?? $state['system'], 'galaxy' => $state['galaxy']];
     }
 
     public function destination(PlayerUniverse $member, Planet $origin, string $mission, GameEvent $event): SolarSystem|Planet
@@ -89,7 +89,11 @@ final readonly class VoraclysSorties
         }
         $state = $event->parameters['voraclys'];
         if ($mission === self::ASSAULT && self::missionForPhase($state['phase']) === $mission) {
-            $system = $this->game->find(SolarSystem::class, $state['system']);
+            $position = $this->roaming->at($event, $this->clock->now());
+            if ($position['phase'] === 'migrating') {
+                throw new \DomainException('Voraclys est en migration. Les assauts rouvrent à son arrivée.');
+            }
+            $system = $this->game->find(SolarSystem::class, $position['system']);
             if ($system instanceof SolarSystem && $system->galaxy->universe->id === $member->universe->id && $system->galaxy->id === $state['galaxy']) {
                 return $system;
             }

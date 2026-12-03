@@ -4,10 +4,15 @@
 {% set zone = preferences.timezone|default('Europe/Paris') %}
 {% set assault = mission == constant('App\\Service\\Voraclys\\VoraclysSorties::ASSAULT') %}
 <div class="events-space event-redesign fleet-redesign">
-    <header class="page-heading"><div><h1>{{ event.name }}</h1><p>{{ constant('App\\Service\\Voraclys\\VoraclysSorties::PHASES')[state.phase] }}</p></div>
+    {% include 'events/_illustration.html.twig' with {kind:'voraclys'} only %}
+    <header class="page-heading"><div><h1>{{ event.name }}</h1><p>{{ constant('App\\Service\\Voraclys\\VoraclysSorties::PHASES')[coordinates.phase] }}</p></div>
         <a class="secondary" href="{{ path('app_map_v2', {galaxy:coordinates.galaxy,system:coordinates.system,colony:origin.id|default(null)}) }}">Retour à Galaxie</a>
     </header>
     {% if error %}<p role="alert" class="alert alert-danger">{{ error }}</p>{% endif %}
+    {% if coordinates.phase == 'migrating' %}<p>Voraclys est invulnérable en trajet. Arrivée prévue à <time datetime="{{ coordinates.due|date('c','UTC') }}">{{ coordinates.due|date('H:i',zone) }}</time>.</p>{% endif %}
+    {% if coordinates.next_move %}
+        <p>Voraclys changera de système à <time datetime="{{ coordinates.next_move|date('c','UTC') }}">{{ coordinates.next_move|date('H:i',zone) }}</time> si aucun assaut ne l’engage. Une flotte qui le manque rentre à sa colonie.</p>
+    {% endif %}
     {% if target %}<p>Colonie menacée · {{ target.name }} [{{ target.coordinates }}]
         {% if showRecovery %}<a href="{{ path('app_voraclys_colony', {id:target.id,event:event.id}) }}">Situation de la colonie</a>{% endif %}</p>{% endif %}
     {% if mission and origin %}

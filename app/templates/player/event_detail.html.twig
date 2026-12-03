@@ -1,0 +1,52 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ event.name }} · Événements · Genesis Reborn{% endblock %}
+{% block body %}
+{% set zone = preferences.timezone %}
+<div class="events-space event-redesign player-event-board event-dossier" data-page-sections="disabled">
+    <a class="inline-link" href="{{ path('app_game_events') }}">‹ Retour aux événements</a>
+    <header class="panel event-cover">
+        {% include 'events/_illustration.html.twig' with {kind:kind} only %}
+        <div class="event-cover-copy">
+            <p class="event-board-eyebrow">{{ event.universe ? event.universe.name : 'Tous les univers' }} · {{ upcoming ? 'À venir' : 'En cours' }}</p>
+            <h1>{{ event.name }}</h1>
+            {% if kind == 'voraclys' %}<p>Les veilleurs le reconnaissent aux étoiles qui s’éteignent une à une sur son passage.</p>{% endif %}
+        </div>
+    </header>
+    {% include 'ui/event_navigation.html.twig' %}
+    <div class="row g-3">
+        <div class="col-12 col-lg-8">
+            <section class="panel h-100" aria-labelledby="event-brief">
+                <h2 id="event-brief">{{ kind == 'voraclys' ? 'Le Dévoreur de mondes' : 'À propos de cet événement' }}</h2>
+                {% if kind == 'voraclys' %}
+                    <p>Le premier observatoire à relever sa trace crut à une panne. Une étoile disparut de l’écran, puis sa voisine, puis toute une ligne. Sur le dernier cliché, un œil violet regardait droit dans la lentille.</p>
+                    <p>Les équipages l’appellent Voraclys. Certains coupent leurs moteurs pour le regarder passer. Ceux qui ouvrent le feu connaissent un autre détail de son histoire : le Léviathan sait remonter le sillage d’une flotte jusqu’à son port d’attache.</p>
+                {% endif %}
+                {% if event.description %}<p class="event-description">{{ event.description }}</p>{% endif %}
+                {% if event.type == 'production_bonus' %}<p>La production de ressources de vos colonies augmente de <strong>{{ event.parameters.percentage }} %</strong> pendant la période indiquée.</p>
+                {% elseif kind != 'voraclys' and not event.description %}<p>Le commandement a publié cette {{ event.type == 'announcement' ? 'annonce' : 'opération' }} pour {{ event.universe ? 'les empires de ' ~ event.universe.name : 'tous les univers' }}.</p>{% endif %}
+                {% if kind == 'voraclys' %}
+                    <h3>Rencontrer Voraclys</h3>
+                    <p>Sans cible, il reste une heure dans chaque système. Son trajet de dix minutes est visible dans Galaxie. Il est invulnérable jusqu’à son arrivée.</p>
+                    {% if event.parameters.voraclys.rules|default(null) %}
+                        <p>Si Voraclys survit au premier assaut, il poursuit la colonie de départ du premier attaquant. Des renforts peuvent participer à sa défense.</p>
+                        <details><summary>Voir les morsures et les règles de cette apparition</summary><dl>{% include 'voraclys/_rules.html.twig' with {rules:event.parameters.voraclys.rules} only %}</dl></details>
+                    {% else %}<p>Cette apparition est ouverte à l’observation.</p>{% endif %}
+                {% endif %}
+            </section>
+        </div>
+        <div class="col-12 col-lg-4">
+            <section class="panel" aria-labelledby="event-schedule">
+                <h2 id="event-schedule">{{ signal ? 'Dernier signal' : 'Calendrier' }}</h2>
+                {% if signal %}{% include 'events/_voraclys_status.html.twig' %}{% endif %}
+                <dl class="event-period">
+                    {% for label, date in {Début:event.startsAt, Fin:event.endsAt} %}
+                        <div><dt>{{ label }}</dt><dd><time datetime="{{ date|date('c','UTC') }}">{{ date|date('d/m/Y à H:i', zone) }}</time></dd></div>
+                    {% endfor %}
+                </dl>
+                {% if signal and signal.phase not in ['defeated','devoured','withdrawn'] %}<a class="secondary" href="{{ path('app_voraclys_position',{id:event.id}) }}">Localiser Voraclys dans Galaxie</a>{% endif %}
+                {% if signal and signal.hunt and signal.phase != 'migrating' %}<a class="secondary" href="{{ path('app_voraclys_hunt',{id:event.id}) }}">{{ signal.phase in ['resting','assault'] ? 'Préparer un assaut' : 'Consulter la chasse' }}</a>{% endif %}
+            </section>
+        </div>
+    </div>
+</div>
+{% endblock %}

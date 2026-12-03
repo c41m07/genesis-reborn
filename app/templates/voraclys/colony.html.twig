@@ -2,6 +2,7 @@
 {% block title %}{{ planet.name }} · Dégâts de Voraclys{% endblock %}
 {% block body %}
 <article class="panel" aria-labelledby="voraclys-colony-title">
+    {% include 'events/_illustration.html.twig' with {kind:'voraclys'} only %}
     <h1 id="voraclys-colony-title">{{ planet.name }} face à Voraclys</h1>
     <p>{{ appearance.name }} · {{ planet.coordinates() }}</p>
     {% if own %}<a class="secondary" href="{{ path('app_colony', {id: planet.id}) }}">Retour à la colonie</a>{% endif %}

@@ -4,6 +4,8 @@
 
 Pendant son créneau d’apparition, les membres de l’univers peuvent observer Voraclys depuis la carte ou la liste des systèmes. Le signal est public dans cet univers, y compris en secteur inexploré. La découverte des planètes reste personnelle. L’apparition commence à pleine vie. Pendant le repos, la récupération est continue à **1 % de la vie maximale par heure**, plafonnée au maximum. Elle est suspendue pendant les combats et une créature morte reste à zéro. L’administrateur choisit entre une observation et une chasse ouverte.
 
+Sans cible, Voraclys reste **60 minutes** dans le système de son apparition puis migre pendant **10 minutes** vers le système suivant de la même galaxie, dans l’ordre des coordonnées, en boucle. Il y séjourne de nouveau une heure. Tous les joueurs de l’univers voient le trajet sur Galaxie. Pendant le transit, un nouvel assaut ne peut pas partir. Une flotte qui arrive pendant la migration ou dans un système déjà quitté rentre sans engager le Léviathan. Le premier contact valide arrête la migration. Dans une galaxie à système unique, Voraclys reste sur place.
+
 Dans une chasse, le premier assaut arrivé à destination désigne la colonie de départ comme cible. Un rappel avant contact laisse la colonie en sécurité. Si Voraclys survit, il poursuit cette colonie même si la flotte qui l’a réveillé a été détruite. Les alliés peuvent envoyer des secours. Le devis indique les conséquences de l’édition avant le départ.
 
 Pour une nouvelle chasse, l’assistant propose **1 milliard de PV**, un **Souffle de 10 %** et **10 h de poursuite**, calibrés pour une flotte mixte de 10 000 vaisseaux T3. L’administrateur peut modifier ces trois valeurs avant publication.

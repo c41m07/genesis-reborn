@@ -293,3 +293,11 @@ body.admin-console.admin-events-workspace .admin-northpol-steps {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+.voraclys-choice { margin-block: 0 1rem; }
+.voraclys-choice .voraclys-choice-effect { margin: .4rem 0 0; color: var(--text); line-height: 1.5; }
+.voraclys-choice .voraclys-choice-effect:empty { margin: 0; }
+.voraclys-choice summary { width: fit-content; min-height: 44px; align-content: center; padding-block: .5rem; color: var(--accent); cursor: pointer; }
+.voraclys-choice dl { margin: 0; padding: .5rem 1rem; border-inline-start: 2px solid var(--line); }
+.voraclys-choice dt { margin-top: .5rem; font-weight: 700; }
+.voraclys-choice dd { margin: .15rem 0 .65rem; }

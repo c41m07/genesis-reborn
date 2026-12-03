@@ -9,8 +9,9 @@ use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Fleet\FleetService;
 use App\Service\Universe\UniverseContext;
-use App\Service\Voraclys\{VoraclysColonyActions, VoraclysSorties};
+use App\Service\Voraclys\{VoraclysColonyActions, VoraclysRoaming, VoraclysSorties};
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\{Request, Response};
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -18,8 +19,20 @@ final class VoraclysFleetController extends AbstractController
 {
     private const QUOTES = 'voraclys_quotes';
 
+    #[Route('/evenements/voraclys/{id}/position', name: 'app_voraclys_position', requirements: ['id' => '[1-9][0-9]{0,9}'], methods: ['GET'])]
+    public function locate(int $id, UniverseContext $context, GameRepository $game, VoraclysSorties $sorties, VoraclysRoaming $roaming, ClockInterface $clock): Response
+    {
+        $event = $game->find(GameEvent::class, $id);
+        if (!$event instanceof GameEvent || !$sorties->visible($event, $context->membership())) {
+            throw $this->createNotFoundException();
+        }
+        $position = $roaming->at($event, $clock->now());
+        return $this->redirectToRoute('app_map_v2', ['galaxy' => $position['galaxy'], 'system' => $position['system']])
+            ->setPrivate()->setCache(['no_store' => true]);
+    }
+
     #[Route('/evenements/voraclys/{id}/flotte', name: 'app_voraclys_hunt', requirements: ['id' => '[1-9][0-9]{0,9}'], methods: ['GET', 'POST'])]
-    public function prepare(int $id, Request $request, UniverseContext $context, GameRepository $game, VoraclysSorties $sorties, FleetService $fleets, VoraclysColonyActions $repairs, GameCatalog $gameCatalog): Response
+    public function prepare(int $id, Request $request, UniverseContext $context, GameRepository $game, VoraclysSorties $sorties, FleetService $fleets, VoraclysColonyActions $repairs, GameCatalog $gameCatalog, VoraclysRoaming $roaming, ClockInterface $clock): Response
     {
         $member = $context->membership();
         $event = $game->find(GameEvent::class, $id);
@@ -55,7 +68,7 @@ final class VoraclysFleetController extends AbstractController
             throw $this->createNotFoundException();
         }
 
-        $mission = VoraclysSorties::missionForPhase($event->parameters['voraclys']['phase']);
+        $mission = VoraclysSorties::missionForPhase($roaming->at($event, $clock->now())['phase']);
         $speed = $saved['speed'] ?? $input->getInt('speed', 100);
         $composition = $saved['composition'] ?? [];
         $review = $error = null;
@@ -87,8 +100,8 @@ final class VoraclysFleetController extends AbstractController
         }
         // Le devis a pu observer une nouvelle échéance en obtenant le verrou.
         $state = $event->parameters['voraclys'];
-        $mission = VoraclysSorties::missionForPhase($state['phase']);
-        $coordinates = VoraclysSorties::publicCoordinates($state);
+        $coordinates = $roaming->at($event, $clock->now());
+        $mission = VoraclysSorties::missionForPhase($coordinates['phase']);
         $target = $sorties->targetFor($member, $event);
         $showRecovery = $target && $repairs->visible($member, $event, $target);
         if ($mission === VoraclysSorties::DEFEND && !$target) {

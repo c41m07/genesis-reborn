@@ -48,8 +48,8 @@
                         {% set active = selected_system and selected_system.system.id == row.system.id %}
                         {% set coordinate = row.system.galaxy.coordinateCode() ~ ':' ~ row.system.number() %}
                         {% set url = path('app_map', {galaxy:row.system.galaxy.id,system:row.system.id,_fragment:'selected-system-title'}) %}
-                        <tr data-galaxy-list-filter-target="row" data-system-search="{{ coordinate ~ ' ' ~ row.system.name ~ (row.voraclys ? ' Voraclys Léviathan' : '') }}" class="{{ active?'active-row':'' }} {{ row.known?'known-system':'unknown-system' }}">
-                            <th scope="row"><span class="galaxy-index-coordinates">{{ coordinate }}</span><small>{{ row.system.name }}</small>{% if row.voraclys %}<strong>Voraclys</strong>{% endif %}</th>
+                        <tr data-galaxy-list-filter-target="row" data-system-search="{{ coordinate ~ ' ' ~ row.system.name ~ (row.voraclys ? ' Voraclys Léviathan' : '') ~ (row.northpol ? ' Northpol' : '') }}" class="{{ active?'active-row':'' }} {{ row.known?'known-system':'unknown-system' }}">
+                            <th scope="row"><span class="galaxy-index-coordinates">{{ coordinate }}</span><small>{{ row.system.name }}</small>{% if row.northpol %}<strong>Northpol</strong>{% endif %}{% if row.voraclys %}<strong>Voraclys</strong>{% endif %}</th>
                             <td>{{ row.known ? 'Exploré' : 'Signal non cartographié' }}</td>
                             <td>{{ row.known ? row.planets|length : '—' }}</td>
                             <td><a href="{{ url }}"{{ active?' aria-current=true':'' }} aria-label="{{ active ? 'Sélectionné' : (row.known ? 'Consulter' : 'Voir les coordonnées de') }} {{ coordinate }}">{{ active?'Sélectionné':(row.known?'Consulter':'Coordonnées') }}</a></td>
@@ -74,6 +74,9 @@
                     </div>
                     <span class="badge">{{ selected_system.known?'Exploré':'Inconnu' }}</span>
                 </header>
+                {% for edition in selected_system.northpol %}
+                    <a class="secondary" href="{{ path('app_northpol', {id:edition}) }}">Défense de Northpol</a>
+                {% endfor %}
                 {% for signal in selected_system.voraclysSignals %}{% include 'universe/_voraclys_sighting.html.twig' %}{% endfor %}
                 {% if selected_system.known %}
                     {% if selected_system.hall %}{% include 'universe/_guild_hall_marker.html.twig' with {hall:selected_system.hall} only %}{% endif %}

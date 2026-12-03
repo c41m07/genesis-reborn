@@ -659,7 +659,60 @@ final class GameRepository
             ->andWhere('NOT '.$this->nonEmptyJsonValue("JSON_EXTRACT(e.parameters, '$.challenge_id')"))
             ->andWhere($upcoming ? 'e.starts_at > :now' : 'e.starts_at <= :now')
             ->orderBy('e.ends_at', 'ASC')->addOrderBy('e.id', 'ASC');
-        return $this->eventPage($query, GameEvent::class, $page);
+        if ($upcoming || !$membership->isPlayerControlled() || !$membership->universe->isAccessible($now)) {
+            return $this->eventPage($query, GameEvent::class, $page);
+        }
+
+        // Les renforts sont ouverts dès la publication de Northpol, avant la première vague.
+        // Réunir les deux calendriers avant le tri et la pagination évite un doublon en page suivante.
+        $events = (clone $query)->resetOrderBy()->select("e.id, 'game' AS source, e.starts_at, e.ends_at");
+        $calendar = '('.$events->getSQL()." UNION ALL
+            SELECT n.id, 'northpol' AS source, n.starts_at, n.delivery_at AS ends_at
+            FROM northpol_edition n WHERE n.universe_id = :universe AND n.published_at <= :now AND n.delivery_at > :now) calendar";
+        $connection = $this->em->getConnection();
+        $params = $events->getParameters();
+        $types = $events->getParameterTypes();
+        $total = (int) $connection->fetchOne('SELECT COUNT(*) FROM '.$calendar, $params, $types);
+        $pages = max(1, (int) ceil($total / 25));
+        $page = min($pages, max(1, $page));
+        $ordered = $connection->fetchAllAssociative('SELECT * FROM '.$calendar.' ORDER BY ends_at, source, id LIMIT 25 OFFSET '.(($page - 1) * 25), $params, $types);
+        $ids = array_column(array_filter($ordered, static fn (array $row): bool => $row['source'] === 'game'), 'id');
+        $games = [];
+        if ($ids) {
+            $query->andWhere('e.id IN (:pageIds)')->setParameter('pageIds', $ids, ArrayParameterType::INTEGER);
+            $games = array_column($this->nativeEntities($query, GameEvent::class), null, 'id');
+        }
+        $rows = [];
+        $utc = new \DateTimeZone('UTC');
+        foreach ($ordered as $row) {
+            if ($row['source'] === 'northpol') {
+                $rows[] = ['id' => (int) $row['id'], 'type' => 'northpol', 'name' => 'Défense de Northpol',
+                    'description' => 'Les balises de Northpol appellent les flottes alliées. Rejoignez les défenseurs de la planète de glace face aux vagues pirates.',
+                    'universe' => $membership->universe, 'startsAt' => new \DateTimeImmutable($row['starts_at'], $utc),
+                    'endsAt' => new \DateTimeImmutable($row['ends_at'], $utc)];
+            } elseif (isset($games[$row['id']])) {
+                $rows[] = $games[$row['id']];
+            }
+        }
+        return compact('rows', 'total', 'page', 'pages');
+    }
+
+    public function playerGameEvent(PlayerUniverse $member, \DateTimeImmutable $now, int $id): ?GameEvent
+    {
+        $query = $this->visibleGameEventsQuery($member, $now)->andWhere('e.id = :id')->setParameter('id', $id)
+            ->andWhere('NOT '.$this->nonEmptyJsonValue("JSON_EXTRACT(e.parameters, '$.challenge_id')"));
+        return $this->nativeEntities($query, GameEvent::class)[0] ?? null;
+    }
+
+    /** Signaux en cours seulement, avec les mêmes droits que le tableau Événements. */
+    public function activeVoraclys(PlayerUniverse $member, \DateTimeImmutable $now): array
+    {
+        $query = $this->visibleGameEventsQuery($member, $now)
+            ->andWhere("e.universe_id = :universe AND e.starts_at <= :now AND e.type = 'special'")
+            ->andWhere("JSON_EXTRACT(e.parameters, '$.guided_key') IS NOT NULL AND JSON_TYPE(JSON_EXTRACT(e.parameters, '$.voraclys')) = 'OBJECT'")
+            ->andWhere('NOT '.$this->nonEmptyJsonValue("JSON_EXTRACT(e.parameters, '$.challenge_id')"))
+            ->orderBy('e.ends_at', 'ASC')->addOrderBy('e.id', 'ASC');
+        return $this->nativeEntities($query, GameEvent::class);
     }
 
     private function visibleGameEventsQuery(PlayerUniverse $membership, \DateTimeImmutable $now): QueryBuilder
@@ -965,6 +1018,16 @@ final class GameRepository
     public function colonyChoices(PlayerUniverse $owner): array
     {
         return $owner->orderedColonies($this->planets($owner->universe, $owner));
+    }
+
+    /** Identifiants publics d’une seule galaxie, dans l’ordre des coordonnées affichées. */
+    public function systemIdsForRoaming(Universe $universe, int $galaxy): array
+    {
+        return array_map('intval', $this->em->getConnection()->fetchFirstColumn(
+            'SELECT s.id FROM solar_system s JOIN galaxy g ON g.id = s.galaxy_id
+             WHERE g.universe_id = ? AND g.id = ? ORDER BY s.coord_y, s.coord_x, s.id',
+            [$universe->id, $galaxy],
+        ));
     }
 
     public function systems(Universe $u): array

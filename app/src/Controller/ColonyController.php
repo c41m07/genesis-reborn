@@ -3,7 +3,7 @@
 namespace App\Controller;
 
 use App\Entity\{Planet, PlanetBuilding, PlayerTechnology, PlayerDiscovery, Fleet, FleetShip};
-use App\Repository\{EmpireFleetRepository, GameRepository, GuildHallRepository, ResourceMarketRepository};
+use App\Repository\{EmpireFleetRepository, GameRepository, GuildHallRepository, NorthpolBoardRepository, ResourceMarketRepository};
 use App\Service\Universe\UniverseContext;
 use App\Service\Notification\JournalService;
 use App\Service\Colony\{CatalogueInsights, CatalogueItemLink, ColonyComparisonActivities, ColonyView, GameShell, ResourceService, LiveRegionResponse};
@@ -39,6 +39,7 @@ final class ColonyController extends AbstractController
         private GuildHallFunding $hallFunding,
         private GuildRelayTraffic $guildRelay,
         private ResourceMarketRepository $markets,
+        private NorthpolBoardRepository $northpol,
         private \App\Service\Voraclys\VoraclysColonyActions $voraclysColonies,
     )
     {
@@ -517,17 +518,11 @@ final class ColonyController extends AbstractController
             throw $this->createNotFoundException('Galaxie inaccessible dans cet univers.');
         }
         $systems = array_values(array_filter($systems, fn(array $row): bool => $selectedGalaxy !== null && $row['system']->galaxy->id === $selectedGalaxy->id));
-        $systemNames = [];
-        foreach ($systems as $row) {
-            $system = $row['system'];
-            $systemNames[$system->id] = $system->galaxy->coordinateCode().':'.$system->number();
-        }
+        $northpolSignals = $selectedGalaxy ? $this->northpol->mapSignals($m, $selectedGalaxy) : [];
         $signals = [];
         foreach ($chrome['events'] as $event) {
             $signal = $event['voraclys'] ?? null;
             if ($signal && $signal['galaxy'] === $selectedGalaxy?->id && !in_array($signal['phase'], ['defeated', 'devoured', 'withdrawn'], true)) {
-                $signal['from'] = $systemNames[$signal['source_system']] ?? null;
-                $signal['to'] = $systemNames[$signal['system']] ?? null;
                 $signals[$signal['system']][] = $signal;
             }
         }
@@ -540,6 +535,7 @@ final class ColonyController extends AbstractController
         $claims = $this->hallFunding->availableIn($m->universe)
             ? $this->guildHalls->claimsForKnownSystems($m, $systemIds) : [];
         foreach ($systems as &$row) {
+            $row['northpol'] = $northpolSignals[$row['system']->id] ?? [];
             $row['voraclysSignals'] = $signals[$row['system']->id] ?? [];
             $row['voraclys'] = $row['voraclysSignals'] !== [];
             $row['hall'] = $claims[$row['system']->id] ?? null;
@@ -653,6 +649,7 @@ final class ColonyController extends AbstractController
                     'distanceFromOrigin' => $distanceFromOrigin,
                     'known' => $row['known'],
                     'voraclys' => $row['voraclys'],
+                    'northpol' => $row['northpol'] !== [],
                     'planets' => array_map(fn(Planet $planet): array => [
                         'id' => $planet->id,
                         'name' => $planet->name,
@@ -716,6 +713,7 @@ final class ColonyController extends AbstractController
             'selected_galaxy' => $selectedGalaxy,
             'galaxy_v2_json' => $galaxyV2Json,
             'voraclys_signals' => $signals,
+            'northpol_signals' => $northpolSignals,
             'market_station_coordinate' => $marketCoordinate,
             'map_planet_relations' => $mapPlanetRelations,
             'map_voraclys_recoveries' => $this->voraclysColonies->mapRecoveries($m, $discoveredPlanets),

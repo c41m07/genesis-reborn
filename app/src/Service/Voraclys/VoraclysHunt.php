@@ -22,6 +22,7 @@ final readonly class VoraclysHunt
         private GameRepository $game,
         private GameManager $manager,
         private VoraclysSchedule $schedule,
+        private VoraclysRoaming $roaming,
         private VoraclysCombat $combat,
         private VoraclysColonyEffects $effects,
         private VoraclysSorties $sorties,
@@ -49,14 +50,16 @@ final readonly class VoraclysHunt
         }
         $time = $at->getTimestamp();
         if ($fleet->mission === VoraclysSorties::ASSAULT) {
-            if (!in_array($state['phase'], ['resting', 'assault'], true)
+            $position = $this->roaming->at($event, $at);
+            if (!in_array($position['phase'], ['resting', 'assault'], true)
                 || ($state['phase'] === 'resting' && $at >= $event->endsAt)
-                || $fleet->destinationSystem?->id !== $state['system']
+                || $fleet->destinationSystem?->id !== $position['system']
                 || $fleet->destinationSystem->galaxy->id !== $state['galaxy']
                 || $fleet->destinationSystem->galaxy->universe->id !== $event->universe->id) {
                 return false;
             }
             if ($state['phase'] === 'resting') {
+                $state['contact_system'] = $position['system'];
                 $state['phase'] = 'assault';
                 $state['round'] = $state['bite'] = 0;
                 $state['contact_health'] = $state['health'];
