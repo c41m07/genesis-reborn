@@ -59,7 +59,10 @@ test('Événements A : cinq vues, annulation dépliable et lecture dans les deux
                 await expect(page.locator('h1')).toHaveCount(1);
                 await expect(page.locator('.page-contents')).toHaveCount(0);
                 await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-                if (index === 1) await expect(page.locator('.admin-event-model-choices article')).toHaveCount(3);
+                if (index === 1) {
+                    const models = page.locator('.admin-event-model-choices article h3');
+                    await expect(models).toHaveText(['Bonus temporaire de production', 'Annonce', 'Défi collectif', 'Apparition de Voraclys']);
+                }
                 if (index === 2 || index === 4) {
                     const form = page.locator(index === 2 ? '.admin-event-wizard-form' : '.admin-event-form');
                     expect(await form.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(width === 1440 ? 2 : 1);

@@ -303,3 +303,7 @@
     border-radius: .6rem;
 }
 .console-document-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-console-interface] .admin-content .console-decision > p:not([class]),
+[data-console-interface] .admin-content .console-decision .admin-intervention-destination {
+    color: var(--console-ink);
+}
