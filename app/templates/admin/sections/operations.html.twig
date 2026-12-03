@@ -15,12 +15,18 @@
       {% if operations.outbox_available %}
         <strong>{{ operations.outbox_total }}</strong><p>{{ operations.outbox_overdue }} à échéance atteinte · {{ operations.outbox_future }} à échéance future</p>
         {% if operations.outbox_total %}
-          <p>{% for kind, count in operations.outbox|filter(count => count > 0) %}{{ kindLabels[kind]|default(kind == 'other' ? 'Autres' : kind) }} : {{ count }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+          <ul class="console-relay-counts list-unstyled" aria-label="Répartition des relais en attente">
+            {% for kind, count in operations.outbox|filter(count => count > 0) %}
+              <li><span>{{ kindLabels[kind]|default(kind == 'other' ? 'Autres' : kind) }} :</span> <strong>{{ count }}</strong>
+                <meter aria-hidden="true" min="0" max="{{ operations.outbox_total }}" value="{{ count }}"></meter>
+              </li>
+            {% endfor %}
+          </ul>
         {% endif %}
       {% else %}<strong>État inconnu</strong><p>Collecte des relais indisponible. Vérifiez la base et les journaux.</p>{% endif %}
     </article>
   </div>
-  <p>Non collectés sur cette page : messages en échec du worker, nombre de tentatives, dernière erreur, livraison effective des courriels et état des sauvegardes. Une outbox vide ne confirme ni la fin des tâches ni une sauvegarde restaurable.</p>
+  <p>Non collectés sur cette page : messages en échec du worker, nombre de tentatives, dernière erreur, livraison effective des courriels. Une outbox vide ne confirme ni la fin des tâches ni une sauvegarde restaurable. <a href="{{ path('app_admin_backups') }}">Consulter les sauvegardes demandées</a>.</p>
   {% set health = operations.fleet_health %}
   <h3>Voyages des flottes</h3>
   {% if not health.available %}

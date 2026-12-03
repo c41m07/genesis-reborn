@@ -28,7 +28,7 @@
             </div>
         {% endif %}
         {% if not archived and not event.parameters.challenge_id|default(null) %}
-            {% include 'admin/_event_removal.html.twig' with {challengeRemoval: false, removalId: event.id, draftRemoval: event.status == 'draft'} only %}
+            {% include 'admin/_event_removal.html.twig' with {challengeRemoval: false, removalName: event.name, removalId: event.id, draftRemoval: event.status == 'draft'} only %}
         {% endif %}
     </article>
 {% else %}<p class="panel">Aucun événement pour le moment.</p>{% endfor %}

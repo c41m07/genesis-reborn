@@ -119,10 +119,12 @@ final class AdminController extends AbstractController
         }
         $auditActions = $screen === 'audit' ? $reads->auditActions() : [];
         $operationsSnapshot = in_array($screen, ['overview', 'operations'], true) ? $operations->snapshot() : [];
+        $preferences = array_replace(['timezone' => 'Europe/Paris'], $this->getUser()->preferences);
         $data = [
             'listPage' => $listPage,
             'listFilters' => $listFilters,
-            'preferences' => array_replace(['timezone' => 'Europe/Paris'], $this->getUser()->preferences),
+            'preferences' => $preferences,
+            'auditWeek' => $screen === 'overview' ? $reads->auditWeek($now->setTimezone(new \DateTimeZone($preferences['timezone']))) : [],
             'screen' => $screen,
             'screenTitle' => $titles[$screen],
             'activeCaseCount' => $screen === 'overview' ? $caseFiles->activeCount() : 0,
@@ -137,7 +139,7 @@ final class AdminController extends AbstractController
             'playerPresence' => $screen === 'players' ? $presence->forPlayers($players) : [],
             'playerCount' => $counters['playerCount'],
             'suspendedPlayerCount' => $counters['suspendedPlayerCount'],
-            'activeUniverseCount' => $activeUniverseCount,
+            'activeUniverseCount' => $activeUniverseCount - $scheduledUniverseCount,
             'scheduledUniverseCount' => $scheduledUniverseCount,
             'closedUniverseCount' => $closedUniverseCount,
             'universePlayerCounts' => $universePlayerCounts,

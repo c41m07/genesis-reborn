@@ -15,7 +15,7 @@
         {% if edition.dailySchedule %}<p>Le convoi est livré dès la résolution des douze vagues.</p>
         {% else %}<p>Le convoi de récompenses part le {{ edition.dispatchAt|date('d/m/Y à H:i', paris) }} et arrive le {{ edition.deliveryAt|date('d/m/Y à H:i', paris) }} (Paris).</p>{% endif %}
     </section>
-    <section class="panel" aria-labelledby="northpol-publication">
+    <section class="panel console-decision" aria-labelledby="northpol-publication">
         <h2 id="northpol-publication">Publication</h2>
         {% if edition.publishedAt %}
             <p>Édition publiée le {{ edition.publishedAt|date('d/m/Y à H:i', paris) }} (Paris).</p>

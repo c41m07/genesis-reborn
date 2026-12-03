@@ -15,8 +15,50 @@
 {% set rotationsWorkspace = currentRoute in ['app_admin_weekly_rotations', 'app_admin_weekly_rotation_new', 'app_admin_weekly_rotation_edit'] %}
 {% set challengesWorkspace = currentRoute in ['app_admin_challenges', 'app_admin_challenge'] %}
 {% set patchnotesWorkspace = currentRoute starts with 'app_admin_patchnote' %}
-{% set opsWorkspace = currentRoute in ['app_admin_security', 'app_admin_permissions', 'app_admin_operations', 'app_admin_audit', 'app_admin_legal_preview', 'app_admin_outbox_inspection'] %}
+{% set opsWorkspace = currentRoute in ['app_admin_security', 'app_admin_permissions', 'app_admin_operations', 'app_admin_backups', 'app_admin_audit', 'app_admin_legal_preview', 'app_admin_outbox_inspection'] %}
 {% set directWorkspace = currentRoute starts with 'app_admin_transmission' or opsWorkspace or patchnotesWorkspace or challengesWorkspace or rotationsWorkspace or projectsWorkspace or eventsWorkspace or boxesWorkspace or balanceWorkspace or universeWorkspace or surveillanceWorkspace or caseWorkspace or moderationWorkspace or currentRoute in ['app_admin_index', 'app_admin_group', 'app_admin_players', 'app_admin_player', 'app_admin_guild_directory', 'app_admin_guild_detail'] %}
+{% set navigationGroups = [
+    {key:'players', label:'Joueurs et modération', description:'Les comptes, les retours et leur suivi au même endroit.', icon:'user', items:[
+        {route:'app_admin_guild_directory', icon:'guild-banner', label:'Guildes actives', description:'Membres, direction, diplomatie et projets lancés.', matches:['app_admin_guild_directory','app_admin_guild_detail']},
+        {route:'app_admin_players', icon:'user', label:'Joueurs', description:'Comptes, activité et fiches individuelles.', matches:['app_admin_players','app_admin_player','app_admin_cosmetic_grant','app_admin_empire_state']},
+        {route:'app_admin_reports', icon:'shield', label:'Signalements', description:'Messages signalés et décisions de modération.', matches:['app_admin_reports'], category:'reports'},
+        {route:'app_admin_feedbacks', icon:'envelope', label:'Feedbacks', description:'Retours des joueurs et suivi des réponses.', prefix:'app_admin_feedback', category:'feedbacks'},
+        {route:'app_admin_cases', icon:'report', label:'Dossiers', description:'Enquêtes et notes de suivi.', prefix:'app_admin_case'}
+    ]},
+    {key:'universe', label:'Univers et activité', description:'La gestion des univers et le suivi de leur activité.', icon:'universe', items:[
+        {route:'app_admin_universes', icon:'planet', label:'Univers', description:'Ouverture, planification, mesures, catalogues et caisses de ressources.', matches:['app_admin_universes','app_admin_universe_new','app_admin_universe_manage','app_admin_universe_metrics','app_admin_universe_observatory','app_admin_catalogue','app_admin_catalogue_group','app_admin_catalogue_edit','app_admin_catalogue_history','app_admin_catalogue_restore','app_admin_resource_boxes','app_admin_market','app_admin_pirate_missions']},
+        {route:'app_admin_surveillance', icon:'signal', label:'Alertes', description:'Surveillance des anomalies dans les univers.', matches:['app_admin_surveillance']},
+        {route:'app_admin_missions', icon:'fleet', label:'Flottes et transports', description:'Missions actives, transports et rapports détaillés.', prefix:'app_admin_mission'}
+    ]},
+    {key:'events', label:'Animation', description:'Préparer les temps forts et les annonces aux joueurs.', icon:'notifications', items:[
+        {route:'app_admin_editorial', icon:'tech-tree', label:'Contenus du jeu', description:'Titres, bannières, guides et publications.', matches:['app_admin_editorial']},
+        {route:'app_admin_game_events', icon:'calendar', label:'Événements', description:'Programmation et assistant de préparation.', matches:['app_admin_game_events','app_admin_game_event_new','app_admin_game_event_edit','app_admin_game_event_advent','app_admin_game_event_advent_preview','app_admin_game_event_northpol','app_admin_game_event_northpol_preview','app_admin_game_event_northpol_edition','app_admin_event_wizard','app_admin_event_preview']},
+        {route:'app_admin_guild_projects', icon:'guild-banner', label:'Projets de guilde', description:'Paliers, ressources et conditions de récompense.', prefix:'app_admin_guild_project'},
+        {route:'app_admin_challenges', icon:'target', label:'Défis collectifs', description:'Objectifs communs et suivi des contributions.', prefix:'app_admin_challenge'},
+        {route:'app_admin_weekly_rotations', icon:'clock', label:'Rotations hebdomadaires', description:'Modèles, activation et occurrences hebdomadaires.', prefix:'app_admin_weekly_rotation'},
+        {route:'app_admin_transmissions', icon:'envelope', label:'Transmissions du Centre de commandement', description:'Messages privés ciblés ou collectifs du compte officiel.', prefix:'app_admin_transmission'},
+        {route:'app_admin_patchnotes', icon:'report', label:'Patchnotes', description:'Rédaction et publication des nouveautés.', prefix:'app_admin_patchnote'}
+    ]},
+    {key:'ops', label:'Exploitation', description:'Sécurité, fonctionnement et traçabilité de la plateforme.', icon:'clock', items:[
+        {route:'app_admin_security', icon:'shield', label:'Sécurité', description:'Incidents d’accès et éléments à examiner.', matches:['app_admin_security'], category:'security'},
+        {route:'app_admin_permissions', icon:'scales', label:'Permissions', description:'Matrice des capacités du rôle administrateur.', matches:['app_admin_permissions']},
+        {route:'app_admin_operations', icon:'signal', label:'État des traitements', description:'Traitements et relais à contrôler.', matches:['app_admin_operations','app_admin_outbox_inspection']},
+        {route:'app_admin_backups', icon:'storage', label:'Sauvegardes', description:'Demander une archive MariaDB et consulter son résultat.', matches:['app_admin_backups']},
+        {route:'app_admin_audit', icon:'report', label:'Journal des actions', description:'Historique des interventions administratives.', matches:['app_admin_audit']},
+        {route:'app_admin_legal_preview', icon:'research', label:'Brouillons juridiques', description:'Prévisualisation des documents existants.', matches:['app_admin_legal_preview']}
+    ]}
+] %}
+{% set activeGroup = null %}
+{% set activeItem = null %}
+{% for group in navigationGroups %}
+    {% if currentRoute == 'app_admin_group' and navigationGroup == group.key %}{% set activeGroup = group %}{% endif %}
+    {% for item in group.items %}
+        {% if currentRoute in item.matches|default([]) or (item.prefix is defined and currentRoute starts with item.prefix) %}
+            {% set activeGroup = group %}
+            {% set activeItem = item %}
+        {% endif %}
+    {% endfor %}
+{% endfor %}
 <!DOCTYPE html><html lang="fr"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#090f1b"><meta name="robots" content="noindex">
 <title>{% block title %}Console d’administration · Genesis Reborn{% endblock %}</title>
@@ -24,7 +66,7 @@
 {% if app.user.preferences.theme|default('dark')=='light' %}<link rel="stylesheet" href="{{ asset('styles/wireframe-theme.css') }}">{% endif %}
 {{ encore_entry_link_tags('bootstrap-game') }}
 {{ encore_entry_script_tags('app',attributes={defer:true}) }}
-{{ encore_entry_link_tags('admin-interface') }}{{ encore_entry_script_tags('admin-interface',attributes={defer:true}) }}</head><body data-console-interface class="admin-console admin-console--organized ui-refined{{ directWorkspace ? ' admin-workspace' : '' }}{{ moderationWorkspace ? ' admin-moderation-workspace' : '' }}{{ caseWorkspace ? ' admin-case-workspace' : '' }}{{ surveillanceWorkspace ? ' admin-surveillance-workspace' : '' }}{{ universeWorkspace ? ' admin-universe-workspace' : '' }}{{ balanceWorkspace ? ' admin-balance-workspace' : '' }}{{ boxesWorkspace ? ' admin-boxes-workspace' : '' }}{{ eventsWorkspace ? ' admin-events-workspace' : '' }}{{ projectsWorkspace ? ' admin-projects-workspace' : '' }}{{ rotationsWorkspace ? ' admin-rotations-workspace' : '' }}{{ challengesWorkspace ? ' admin-challenges-workspace' : '' }}{{ patchnotesWorkspace ? ' admin-patchnotes-workspace' : '' }}{{ opsWorkspace ? ' admin-ops-workspace' : '' }}" data-ui-page="admin-{{ currentRoute }}" data-theme="{{ app.user.preferences.theme|default('dark') }}" data-controller="admin-notifications page-sections" data-admin-notifications-url-value="{{ path('app_admin_notifications') }}" data-admin-notifications-initial-value="{{ adminNotifications|json_encode|e('html_attr') }}">
+{{ encore_entry_link_tags('admin-interface') }}{{ encore_entry_script_tags('admin-interface',attributes={defer:true}) }}</head><body data-console-group="{{ activeGroup.key|default('overview') }}" data-console-interface class="admin-console admin-console--organized ui-refined{{ directWorkspace ? ' admin-workspace' : '' }}{{ moderationWorkspace ? ' admin-moderation-workspace' : '' }}{{ caseWorkspace ? ' admin-case-workspace' : '' }}{{ surveillanceWorkspace ? ' admin-surveillance-workspace' : '' }}{{ universeWorkspace ? ' admin-universe-workspace' : '' }}{{ balanceWorkspace ? ' admin-balance-workspace' : '' }}{{ boxesWorkspace ? ' admin-boxes-workspace' : '' }}{{ eventsWorkspace ? ' admin-events-workspace' : '' }}{{ projectsWorkspace ? ' admin-projects-workspace' : '' }}{{ rotationsWorkspace ? ' admin-rotations-workspace' : '' }}{{ challengesWorkspace ? ' admin-challenges-workspace' : '' }}{{ patchnotesWorkspace ? ' admin-patchnotes-workspace' : '' }}{{ opsWorkspace ? ' admin-ops-workspace' : '' }}" data-ui-page="admin-{{ currentRoute }}" data-theme="{{ app.user.preferences.theme|default('dark') }}" data-controller="admin-notifications page-sections" data-admin-notifications-url-value="{{ path('app_admin_notifications') }}" data-admin-notifications-initial-value="{{ adminNotifications|json_encode|e('html_attr') }}">
 <a class="skip" href="#admin-main">Aller au contenu</a>
 <div class="admin-shell bootstrap-navigation">
 <aside class="admin-sidebar" data-controller="admin-navigation" data-action="keydown.esc->admin-navigation#close click->admin-navigation#navigate">

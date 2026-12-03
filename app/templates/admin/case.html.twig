@@ -14,13 +14,6 @@
         <section class="panel">
             <h2>Observations initiales</h2>
             <p class="admin-case-text">{{ caseFile.description ?: 'Aucune observation initiale.' }}</p>
-            <p>Ouvert le {{ caseFile.createdAt|date('d/m/Y H:i', preferences.timezone) }} par {{ caseFile.createdBy ? caseFile.createdBy.username : 'Compte supprimé' }}.</p>
-            {% if caseFile.membership.player|default(null) %}
-                <a href="{{ path('app_admin_player', {id: caseFile.membership.player.id}) }}">Fiche joueur</a>
-            {% endif %}
-            {% if caseFile.fleet %}
-                <a href="{{ path('app_admin_mission', {id: caseFile.fleet.id}) }}">Inspecter la flotte n° {{ caseFile.fleet.id }}</a>
-            {% endif %}
         </section>
         <section class="panel">
             <h2>Notes de suivi</h2>
@@ -37,6 +30,15 @@
         </section>
     </div>
     <aside class="panel admin-case-followup">
+        <h2>Contexte du dossier</h2>
+            <p>Ouvert le {{ caseFile.createdAt|date('d/m/Y H:i', preferences.timezone) }} par {{ caseFile.createdBy ? caseFile.createdBy.username : 'Compte supprimé' }}.</p>
+            {% if caseFile.membership.player|default(null) %}
+                <a href="{{ path('app_admin_player', {id: caseFile.membership.player.id}) }}">Fiche joueur</a>
+            {% endif %}
+            {% if caseFile.fleet %}
+                <a href="{{ path('app_admin_mission', {id: caseFile.fleet.id}) }}">Inspecter la flotte n° {{ caseFile.fleet.id }}</a>
+            {% endif %}
+        <hr>
         <h2>Ajouter un suivi</h2>
         <form method="post" action="{{ path('app_admin_case_update', {id: caseFile.id}) }}" class="admin-intervention-form admin-case-form">
             <input type="hidden" name="_token" value="{{ csrf_token('admin_case_update_' ~ caseFile.id) }}">

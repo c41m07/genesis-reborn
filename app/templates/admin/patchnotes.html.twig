@@ -1,8 +1,7 @@
 {% extends 'admin/layout.html.twig' %}
 {% block title %}Patchnotes · Console d’administration{% endblock %}
 {% block body %}
-<div class="page-heading"><div><h1>Patchnotes</h1><p>Rédigez et publiez les nouveautés du jeu.</p></div></div>
-<p class="admin-patchnote-actions"><a class="primary" href="{{ path('app_admin_patchnote_new') }}">Nouvelle patchnote</a></p>
+<div class="page-heading"><div><h1>Patchnotes</h1><p>Rédigez et publiez les nouveautés du jeu.</p></div><a class="primary" href="{{ path('app_admin_patchnote_new') }}">Nouvelle patchnote</a></div>
 <form method="get" class="panel admin-patchnote-filters" aria-labelledby="patchnote-filter-title">
     <h2 id="patchnote-filter-title">Filtrer les patchnotes</h2>
     <div class="admin-patchnote-field d-grid">

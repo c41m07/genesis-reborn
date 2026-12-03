@@ -109,6 +109,6 @@ body.admin-console.admin-patchnotes-workspace .admin-patchnote-deletion .admin-p
         grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
     }
     body.admin-console.admin-patchnotes-workspace .admin-patchnote-form .admin-patchnote-actions {
-        grid-template-columns: repeat(2, minmax(0, max-content));
+        grid-template-columns: minmax(0, 1fr);
     }
 }

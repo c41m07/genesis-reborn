@@ -87,8 +87,9 @@ $utilities: (
   @import "bootstrap/scss/utilities/api";
 }
 
-// Les champs partagent les mêmes variables dans les formulaires Symfony et la connexion.
-.entry-access-panel .auth-form {
+// Les formulaires de connexion et les éditeurs partagent les champs aux couleurs du jeu.
+.entry-access-panel .auth-form,
+.admin-content .console-edit-form {
   $input-padding-y: 12px;
   $input-padding-x: 12px;
   $input-font-size: 16px;
