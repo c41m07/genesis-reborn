@@ -164,10 +164,14 @@ test('Combats : filtre économique, pertes lisibles et défilement clavier', asy
   await expect(reconstruction.getByRole('row').filter({hasText:'Tourelle ionique · Intermédiaire'}).getByRole('cell')).toHaveText(['10','3','7']);
   for (const width of [1920,1440,768,390,320]) {
     await page.setViewportSize({width,height:900});
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    const [left,right] = await Promise.all([camps.first().boundingBox(),camps.last().boundingBox()]);
-    if (width >= 1440) expect(right.x).toBeGreaterThanOrEqual(left.x+left.width);
-    else expect(right.y).toBeGreaterThanOrEqual(left.y+left.height);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    // Mesurer les deux camps dans la même mise en page, après le redimensionnement.
+    await expect.poll(() => camps.evaluateAll((elements, viewport) => {
+      if (elements.length !== 2) return false;
+      const [left, right] = elements.map(element => element.getBoundingClientRect());
+      const ordered = viewport >= 1440 ? right.left >= left.right : right.top >= left.bottom;
+      return document.documentElement.scrollWidth <= viewport && ordered && left.width > 0 && right.width > 0;
+    }, width), { message: `Camps alignés sans débordement à ${width} px` }).toBe(true);
     await page.screenshot({path:testInfo.outputPath(`rapport-combat-${width}.png`),fullPage:true,animations:'disabled'});
   }
   await summary.press('Enter');

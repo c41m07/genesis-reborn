@@ -30,13 +30,26 @@ test('Espionnage PNJ : envoyer une sonde et consulter le rapport privé', async 
   runIsolatedSql(process.env.BROWSER_ROUTER, `INSERT INTO player_technology (player_universe_id,slug,tier,level) SELECT owner_id,'naval_engineering','basic',1 FROM planet WHERE id=${planet}`);
   const target = revealNpcPlanet(process.env.BROWSER_ROUTER,email);
   const card = slug => page.locator('#item-'+slug+'-basic');
+  const order = async (slug, label) => {
+    const button = card(slug).getByRole('button', { name: label });
+    const action = await button.evaluate(control => control.form.action);
+    // Le clic déclenche un POST asynchrone : la fixture ne doit vieillir la file qu’après son acceptation.
+    const [response] = await Promise.all([
+      page.waitForResponse(item => item.url() === action && item.request().method() === 'POST'
+        && item.request().headers()['x-genesis-live'] === '1'),
+      button.click(),
+    ]);
+    expect(response.ok()).toBe(true);
+    const confirmed = await response.json();
+    expect(confirmed.regions?.queues).toBeTruthy();
+  };
   await page.getByRole('navigation', { name: 'Navigation principale', exact: true }).getByRole('link', { name: 'Bâtiments', exact: true }).click();
-  await card('shipyard').getByRole('button', { name: /Améliorer .* niveau 1/ }).click();
+  await order('shipyard', /Améliorer .* niveau 1/);
   accelerateQueuedItem(process.env.BROWSER_ROUTER, email, 'building', 'shipyard');
   await page.reload();
   await expect(page.locator('#item-shipyard-basic .catalogue-level-badge')).toHaveText('Niv. 1', { timeout: 30000 });
   await page.getByRole('navigation', { name: 'Navigation principale', exact: true }).getByRole('link', { name: 'Chantier spatial', exact: true }).click();
-  await card('probe').getByRole('button', { name: /Construire/ }).click();
+  await order('probe', /Construire/);
   accelerateQueuedItem(process.env.BROWSER_ROUTER, email, 'shipyard', 'probe');
   await page.reload();
   await expect(page.locator('#building-tab-probe-basic .building-rank-level')).toHaveText('1', { timeout: 60000 });

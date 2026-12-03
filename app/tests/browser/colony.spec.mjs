@@ -249,7 +249,23 @@ test('Bénéfices des niveaux, arbre technologique et prérequis visuels',async(
   await expect(page.getByRole('heading',{name:'Extracteur · Énergie',exact:true})).toHaveCount(0);
   const central=page.locator('#item-power_plant-basic');await expect(central.locator('.card-benefits')).toContainText('Production');await expect(central.locator('.card-benefits')).toContainText(/\+\d/);
 
-  await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Recherche',exact:true}).click();await expect(page.locator('.technology-tree')).toHaveCount(0);await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Guide technologique',exact:true}).click();await expect(page.locator('.tech-node:visible').first()).toBeVisible();const propulsion=page.locator('#tech-vector_propulsion-basic');await expect(propulsion.locator('summary')).toContainText('Niveau');await expect(propulsion.locator('summary')).toContainText('Verrouillé');await propulsion.locator('summary').click();await page.getByRole('button',{name:'Voir les dépendances'}).click();await expect(page.locator('#technology-detail')).toContainText('Génie civil');await expect(page.locator('#technology-detail')).toContainText('Laboratoire');
+  const navigation = page.getByRole('navigation', { name: 'Navigation principale', exact: true });
+  await navigation.getByRole('link', { name: 'Recherche', exact: true }).click();
+  await expect(page.locator('.technology-tree')).toHaveCount(0);
+  await navigation.getByRole('link', { name: 'Guide technologique', exact: true }).click();
+  // Sans le contrôleur, le résumé natif s’ouvre mais n’alimente pas le panneau de dépendances.
+  await expect(page.locator('.technology-tree')).toHaveClass(/technology-enhanced/);
+  const propulsion = page.locator('#tech-vector_propulsion-basic > summary');
+  await expect(propulsion).toContainText('Niveau');
+  await expect(propulsion).toContainText('Verrouillé');
+  await propulsion.click();
+  const detail = page.locator('#technology-detail');
+  await expect(detail).toBeVisible();
+  const dependencies = detail.locator('details.visite-dependances');
+  await dependencies.locator('summary').filter({ hasText: /^Voir les dépendances$/ }).click();
+  await expect(dependencies).toHaveAttribute('open', '');
+  await expect(dependencies).toContainText('Génie civil');
+  await expect(dependencies).toContainText('Laboratoire');
 });
 
 test('La préférence révèle les rangs verrouillés du catalogue', async ({page}) => {
