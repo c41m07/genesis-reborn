@@ -57,6 +57,7 @@ final class ColonyAbandonmentService
                     'acquired_at'=>$planet->acquiredAt?->format(DATE_ATOM),'was_npc'=>$planet->npcPlanet],
                 'confirmed_version'=>$version,'losses'=>$preview['losses'],'orders'=>$preview['orders'],'cancelled_orders'=>$cancelled];
             $this->manager->save($entry);
+            $planet->voraclysDamage=null;
             $planet->owner=null;$planet->acquiredAt=null;$planet->npcPlanet=false;$planet->npcGarrisonInitialized=false;
             $planet->buildingQueueStartedAt=null;$planet->researchQueueStartedAt=null;$planet->shipyardQueueStartedAt=null;
             $this->notifications->enqueue($member,'Colonie abandonnée : '.$planet->name.'. Les actifs présents sont perdus et les files ont été annulées sans remboursement.',journalKind:'conquest');
@@ -140,6 +141,6 @@ final class ColonyAbandonmentService
     private function label(PlayerUniverse $member,string $group,string $slug,string $tier): string
     {
         $definition=$this->catalog->forUniverse($member->universe)['catalog'][$group][$slug]??null;
-        return $definition!==null && in_array($tier,GameCatalog::TIERS,true)?$this->catalog->withTier($definition,$tier)['label']:str_replace('_',' ',$slug);
+        return $definition!==null && in_array($tier,GameCatalog::TIERS,true)?$this->catalog->withTier($definition,$tier)['label']:$this->catalog->displayLabel($slug);
     }
 }

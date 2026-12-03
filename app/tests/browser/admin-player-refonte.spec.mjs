@@ -69,10 +69,12 @@ test('Fiche A : univers, outils dépliables, champs et thèmes sur trois formats
                     await expect(resources.locator('.admin-intervention-resources input')).toHaveCount(5);
                     expect((await resources.locator('textarea').boundingBox()).height).toBeGreaterThanOrEqual(150);
                     await resources.locator('[name="amounts[metal]"]').fill('7.25');
+                    await expect(resources.locator('[data-colony-correction-target="review"]')).toContainText('Métal 7,25');
                 }
                 if (state === 'ships') {
                     await ships.locator('summary').click();
                     await ships.getByLabel('Quantité à attribuer').fill('3');
+                    await expect(ships.locator('[data-colony-correction-target="review"]')).toContainText('Attribution de 3 ×');
                     expect((await ships.locator('textarea').boundingBox()).height).toBeGreaterThanOrEqual(150);
                     // Ouvrir le deuxième outil ne remplace ni le formulaire ni la saisie du premier.
                     await expect(resources.locator('[name="amounts[metal]"]')).toHaveValue('7.25');
@@ -83,8 +85,12 @@ test('Fiche A : univers, outils dépliables, champs et thèmes sur trois formats
                     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
                 expect(analysis.violations).toEqual([]);
                 const visibleFields = page.locator('.admin-intervention-field :is(input,select,textarea):visible');
-                expect(await visibleFields.evaluateAll(fields => fields.every(field =>
-                    field.getBoundingClientRect().width <= field.parentElement.clientWidth && field.getBoundingClientRect().height >= 44))).toBe(true);
+                const clippedFields = await visibleFields.evaluateAll(fields => fields.flatMap(field => {
+                    const { width, height } = field.getBoundingClientRect();
+                    const available = field.parentElement.clientWidth;
+                    return width > available || height < 44 ? [{ id: field.id, width, available, height }] : [];
+                }));
+                expect(clippedFields).toEqual([]);
                 await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
                 await page.screenshot({ path: testInfo.outputPath(`fiche-${state}-${theme}-${width}.png`), fullPage: true, animations: 'disabled' });
             }

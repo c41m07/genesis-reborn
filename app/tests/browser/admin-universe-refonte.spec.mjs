@@ -109,26 +109,29 @@ test('Univers B : filtres paginés, création et calendrier sans JavaScript', as
     await native.getByRole('button', { name: 'Rechercher', exact: true }).click();
     await expect(native.getByText('Aucun univers ne correspond à cette recherche.', { exact: true }).first()).toBeVisible();
     await native.goto('/admin/universes/nouveau');
-    await native.getByLabel('Nom affiché').fill('Univers natif B');
-    await native.getByLabel('Code unique').fill('omega-1');
+    await native.getByLabel('Nom affiché').fill('  B  ');
+    await expect(native.locator('input[name="slug"]')).toHaveCount(0);
     await native.getByLabel('Nombre de galaxies').fill('1');
     await native.getByLabel('Systèmes par galaxie').fill('1');
     await native.getByRole('button', { name: /Créer l’univers/ }).click();
-    await expect(native.locator('.admin-draft-notice')).toContainText('déjà ce code');
-    await expect(native.getByLabel('Nom affiché')).toHaveValue('Univers natif B');
-    const slug = 'natif-' + crypto.randomUUID().slice(0, 8);
-    await native.getByLabel('Code unique').fill(slug);
+    await expect(native.locator('.admin-draft-notice')).toContainText('3 et 100 caractères');
+    await expect(native.getByLabel('Nom affiché')).toHaveValue('  B  ');
+    const name = 'Univers natif ' + crypto.randomUUID().slice(0, 8);
+    await native.getByLabel('Nom affiché').fill(name);
     await native.getByRole('button', { name: /Créer l’univers/ }).click();
-    const id = Number(queryIsolatedSql(project, `SELECT id FROM universe WHERE slug=${quote(slug)}`));
+    const id = Number(queryIsolatedSql(project, `SELECT id FROM universe WHERE name=${quote(name)}`));
     await expect(native).toHaveURL(new RegExp(`/admin/universes/${id}/gerer$`));
     expect(queryIsolatedSql(project, `SELECT COUNT(*) FROM planet p JOIN solar_system s ON s.id=p.solar_system_id JOIN galaxy g ON g.id=s.galaxy_id WHERE g.universe_id=${id}`)).toBe('9');
+    const stableKey = queryIsolatedSql(project, `SELECT slug FROM universe WHERE id=${id}`);
+    expect(stableKey).toMatch(/^univers-[a-f0-9]{24}$/);
+    await expect(native.locator('main')).not.toContainText(stableKey);
     const calendar = native.locator('.admin-calendar-form');
-    await calendar.getByLabel('Ouverture (UTC)', { exact: true }).fill('2030-05-12T09:30');
-    await calendar.getByLabel('Fermeture planifiée (UTC)').fill('2030-05-11T09:30');
+    await calendar.getByLabel('Ouverture (Europe/Paris)', { exact: true }).fill('2030-05-12T09:30');
+    await calendar.getByLabel('Fermeture planifiée (Europe/Paris)').fill('2030-05-11T09:30');
     await calendar.getByRole('button').click();
     await expect(calendar.locator('.admin-draft-notice')).toContainText('postérieure');
-    await expect(calendar.getByLabel('Ouverture (UTC)', { exact: true })).toHaveValue('2030-05-12T09:30');
-    const endDate = calendar.getByLabel('Fermeture planifiée (UTC)');
+    await expect(calendar.getByLabel('Ouverture (Europe/Paris)', { exact: true })).toHaveValue('2030-05-12T09:30');
+    const endDate = calendar.getByLabel('Fermeture planifiée (Europe/Paris)');
     const manageUrl = new URL(native.url());
     const action = '/admin/universes/' + id + '/schedule';
     async function saveCalendar(value) {
@@ -161,11 +164,11 @@ test('Univers B : filtres paginés, création et calendrier sans JavaScript', as
     }
 
     await saveCalendar('2030-05-14T18:00');
-    expect(queryIsolatedSql(project, `SELECT starts_at FROM universe WHERE id=${id}`)).toBe('2030-05-12 09:30:00');
-    expect(queryIsolatedSql(project, `SELECT ends_at FROM universe WHERE id=${id}`)).toBe('2030-05-14 18:00:00');
+    expect(queryIsolatedSql(project, `SELECT starts_at FROM universe WHERE id=${id}`)).toBe('2030-05-12 07:30:00');
+    expect(queryIsolatedSql(project, `SELECT ends_at FROM universe WHERE id=${id}`)).toBe('2030-05-14 16:00:00');
     await saveCalendar('');
     expect(queryIsolatedSql(project, `SELECT ends_at IS NULL FROM universe WHERE id=${id}`)).toBe('1');
-    expect(queryIsolatedSql(project, `SELECT starts_at FROM universe WHERE id=${id}`)).toBe('2030-05-12 09:30:00');
+    expect(queryIsolatedSql(project, `SELECT starts_at FROM universe WHERE id=${id}`)).toBe('2030-05-12 07:30:00');
     const rules = native.locator('.admin-settings-form');
     // Playwright exclut les éléments noscript de sa recherche de texte habituelle.
     expect(await rules.locator('noscript').textContent()).toContain('Sans JavaScript, le profil ne remplit pas les champs');
@@ -176,6 +179,7 @@ test('Univers B : filtres paginés, création et calendrier sans JavaScript', as
     }
     await rules.getByRole('button', { name: 'Enregistrer les règles' }).click();
     const settings = JSON.parse(queryIsolatedSql(project, `SELECT game_settings FROM universe WHERE id=${id}`));
+    expect(queryIsolatedSql(project, `SELECT slug FROM universe WHERE id=${id}`)).toBe(stableKey);
     expect(settings.multipliers.resource_production).toBe(3);
     expect(settings.multipliers.building_time).toBeCloseTo(1 / 3, 8);
     await native.locator('.admin-danger-zone summary').click();

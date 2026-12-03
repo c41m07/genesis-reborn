@@ -8,7 +8,7 @@
         {% for row in reconstruction %}
             <tr>
                 <th scope="row">{{ row.unit }}</th>
-                <td data-label="Rang" class="report-unit-tier">{{ tier_labels[row.tier]|default(row.tier) }}</td>
+                <td data-label="Rang" class="report-unit-tier">{{ tier_labels[row.tier]|default(row.tier|catalog_label) }}</td>
                 <td data-label="Détruites">{{ row.lost|quantity(0) }}</td>
                 <td data-label="Reconstruites" class="{{ row.rebuilt ? 'report-survivors' : 'muted' }}">{{ row.rebuilt|quantity(0) }}</td>
                 <td data-label="Définitives" class="{{ row.permanent ? 'report-loss' : 'muted' }}">{{ row.permanent ? '−' : '' }}{{ row.permanent|quantity(0) }}</td>

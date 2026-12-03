@@ -11,7 +11,14 @@ body[data-game-interface][data-theme="light"] {
     --pont-surface: linear-gradient(120deg, #fff, #f7f8f8);
 }
 body[data-game-interface].authenticated{display:block!important;background:var(--pont-fond)!important;color:var(--pont-texte)}
-body[data-game-interface].authenticated .app-frame>main.shell{max-width:1440px!important;margin-inline:auto!important;width:100%!important;padding:clamp(14px,2vw,32px) clamp(14px,3vw,48px) 70px!important}
+/* La largeur inclut les marges intérieures dès le chargement de cette feuille. */
+body[data-game-interface].authenticated .app-frame > main.shell {
+    box-sizing: border-box;
+    max-width: 1440px !important;
+    margin-inline: auto !important;
+    width: 100% !important;
+    padding: clamp(14px, 2vw, 32px) clamp(14px, 3vw, 48px) 70px !important;
+}
 .pont-carte{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--pont-bord);border-radius:5px;background:var(--pont-surface);color:var(--pont-texte);font-weight:650;padding:9px 12px;text-decoration:none;white-space:nowrap}.pont-carte .icon{width:16px;height:16px}
 body[data-game-interface] .resource-event-stack{position:sticky;width:100%;margin:0!important}
 .pont-panorama{isolation:isolate;position:relative;overflow:hidden;border:1px solid var(--pont-bord);border-radius:12px;min-height:clamp(220px,19vw,310px);display:flex;align-items:flex-end;background:#11232e;color:#f7fbff}

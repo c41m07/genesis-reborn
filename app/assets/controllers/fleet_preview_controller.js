@@ -37,7 +37,21 @@ export default class extends Controller {
         if (this.submitButton) {
             this.submitButton.disabled = true;
         }
-        this.timer = setTimeout(() => this.estimate(), 300);
+        this.timer = setTimeout(() => {
+            // Les listes arrivent de façon asynchrone et peuvent signaler un
+            // champ encore vide. Le devis n'a de sens qu'après un choix réel.
+            if (!this.hasDestination()) {
+                if (this.hasResultTarget) this.resultTarget.textContent = 'Choisissez une destination pour estimer le trajet.';
+                return;
+            }
+            this.estimate();
+        }, 300);
+    }
+
+    hasDestination() {
+        const mode = this.element.querySelector('[name="destination_mode"]:checked')?.value || 'custom';
+        const destination = this.element.elements.namedItem(mode === 'custom' ? 'coordinates' : mode + '_destination');
+        return Boolean(destination && !destination.disabled && destination.value.trim());
     }
 
     async estimate(event) {
@@ -85,6 +99,13 @@ export default class extends Controller {
             this.durationTarget.textContent = duration;
             this.arrivalTarget.textContent = arrival;
             this.resultTarget.replaceChildren(list);
+            if (preview.threat_impact && preview.arrival_at) {
+                const difference = Math.ceil((Date.parse(preview.arrival_at) - Date.parse(preview.threat_impact)) / 1000);
+                const timing = document.createElement('p');
+                timing.textContent = difference === 0 ? 'Arrivée prévue à l’impact.'
+                    : 'Arrivée prévue ' + formatDuration(Math.abs(difference)) + (difference < 0 ? ' avant l’impact.' : ' après l’impact.');
+                this.resultTarget.prepend(timing);
+            }
             if (preview.jump_point) {
                 const title = document.createElement('p');
                 title.textContent = 'Itinéraire choisi : Jump Points.';

@@ -1,0 +1,8 @@
+{% set detail = report.snapshot.detail %}
+<p>Renseignement · {{ {masked:'Composition masquée', exact:'Composition exacte', complete:'Rapport complet'}[detail] }}</p>
+{% if detail == 'masked' %}
+    <dl class="rr-facts">
+        <div><dt>Flotte</dt><dd>{{ report.snapshot.presence.fleets ? 'Présente' : 'Absente' }}</dd></div>
+        <div><dt>Défenses fixes</dt><dd>{{ report.snapshot.presence.defenses ? 'Présentes' : 'Absentes' }}</dd></div>
+    </dl>
+{% endif %}

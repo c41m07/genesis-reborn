@@ -33,7 +33,7 @@
 </details>
 <details><summary>{{ trial.grouped_survivors|default(false) ? "Structure restante par groupe de survivants" : "Structure détaillée des survivants" }}</summary>
     <ul>{% for unit in trial.survivors %}
-        <li>{{ unit.camp == 'attacker' ? 'Attaque' : 'Défense' }} · {{ icon(unit_icons[unit.slug]|default('fleet'), 'simulation-unit-icon') }} {{ unit_labels[unit.slug].label|default(unit.slug) }} · {{ tier_labels[unit.tier] }}
+        <li>{{ unit.camp == 'attacker' ? 'Attaque' : 'Défense' }} · {{ icon(unit_icons[unit.slug]|default('fleet'), 'simulation-unit-icon') }} {{ unit_labels[unit.slug].label|default(unit.slug|catalog_label) }} · {{ tier_labels[unit.tier] }}
             {% if trial.grouped_survivors|default(false) %}
                 · {{ unit.quantity|quantity(0) }} survivants
                 {% if unit.hp_min is not null and unit.hp_max is not null %}· structure restante : {{ unit.hp_min|quantity(0) }}{% if unit.hp_min != unit.hp_max %} à {{ unit.hp_max|quantity(0) }}{% endif %}{% endif %}

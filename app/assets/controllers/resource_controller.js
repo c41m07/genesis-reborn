@@ -49,7 +49,7 @@ export default class extends Controller {
     }
     renderConsumers(sources) {
         const rows = Object.entries(sources).map(([slug, input]) => {
-            const row = document.createElement('tr');const name = document.createElement('th');name.scope = 'row';name.textContent = this.sourceLabelsValue[slug] ?? slug;row.append(name);
+            const row = document.createElement('tr');const name = document.createElement('th');name.scope = 'row';name.textContent = this.sourceLabelsValue[slug] ?? 'Production archivée';row.append(name);
             for (const field of ['gross','actual']) { const cell = document.createElement('td');cell.textContent = exactNumber(input[field] * 3600, 2);row.append(cell); }
             return row;
         });

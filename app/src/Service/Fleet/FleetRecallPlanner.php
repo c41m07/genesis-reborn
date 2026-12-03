@@ -1,11 +1,12 @@
 <?php
 namespace App\Service\Fleet;
 
-use App\Entity\{AdminAuditLog,CombatParticipant,Fleet,FleetShip,GuildHallConvoy,Planet,PlayerBoost,PlayerTechnology,PlayerUniverse};
+use App\Entity\{AdminAuditLog,CombatParticipant,Fleet,FleetShip,GuildHallConvoy,NorthpolFlight,Planet,PlayerBoost,PlayerTechnology,PlayerUniverse};
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Combat\TechnologyEffectCalculator;
 use App\Service\Guild\GuildHallFlight;
+use App\Service\Northpol\NorthpolFlights;
 
 final class FleetRecallPlanner
 {
@@ -39,6 +40,35 @@ final class FleetRecallPlanner
                 || ($target[0] ?? null) !== $fleet->destinationSystem->id
                 || ($target[4] ?? null) !== GuildHallFlight::DOCK_POSITION) {
                 throw new \DomainException('Le trajet documenté ne permet pas de rappeler ce convoi.');
+            }
+        } elseif ($fleet->mission === NorthpolFlights::MISSION) {
+            $receipt = $this->repo->one(NorthpolFlight::class, ['fleetId' => $fleet->id]);
+            $target = $fleet->navigation['target'] ?? null;
+            if (!$receipt instanceof NorthpolFlight || $receipt->membership->id !== $member->id
+                || $receipt->withdrawnAt !== null || !$receipt->canRecallAt($fleet, $now) || !hash_equals($receipt->dispatchToken, $fleet->dispatchToken)
+                || $fleet->destinationSystem === null || !is_array($target) || ($target[0] ?? null) !== $fleet->destinationSystem->id
+                || !array_key_exists(4, $target) || $target[4] !== null) {
+                throw new \DomainException('Le trajet documenté ne permet pas de rappeler cette flotte Northpol.');
+            }
+            $utc = new \DateTimeZone('UTC');
+            $now = $now->setTimezone($utc);
+            $dueAt = $receipt->dueAt->setTimezone($utc)->setMicrosecond(0);
+            if ($fleet->status === 'orbiting') {
+                $dueAt = $dueAt->modify('+'.$fleet->orbitDurationSeconds.' seconds');
+            }
+            $arrival = $fleet->arrivalAt === null ? null : $fleet->arrivalAt->setTimezone($utc)->setMicrosecond(0);
+            if ($arrival != $dueAt || $now >= $dueAt) {
+                throw new \DomainException('L’échéance est atteinte ou a changé : la flotte doit rejoindre Northpol.');
+            }
+            // Le plan utilise la précision à la seconde du trajet enregistré sur une copie.
+            $fleet = clone $fleet;
+            $fleet->arrivalAt = $dueAt;
+            if ($fleet->departureAt !== null) {
+                $fleet->departureAt = $fleet->departureAt->setTimezone($utc)->setMicrosecond(0);
+            }
+        } elseif (in_array($fleet->mission, \App\Service\Voraclys\VoraclysSorties::MISSIONS, true)) {
+            if ($fleet->status !== 'traveling' || empty($fleet->navigation['voraclys_event'])) {
+                throw new \DomainException('Cette flotte a déjà rejoint le combat contre Voraclys.');
             }
         } elseif (!in_array($fleet->mission, DestinationCatalogue::MISSIONS, true)) {
             throw new \DomainException('Mission non rappelable.');

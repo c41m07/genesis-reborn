@@ -39,7 +39,7 @@ final readonly class GuildAtelierDeliveryView
         $catalog = $this->catalog->forUniverse($actor->universe)['catalog']['ships'];
         $ships = [];
         foreach ($stock?->ships ?? [] as $slug => $ranks) {
-            $name = $catalog[$slug]['name'] ?? $slug;
+            $name = $catalog[$slug]['name'] ?? 'Vaisseau archivé';
             if ($ranks !== []) {
                 $ships[] = ['slug' => $slug, 'name' => $name, 'ranks' => $ranks];
             }

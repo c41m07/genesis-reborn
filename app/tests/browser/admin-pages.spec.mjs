@@ -1,3 +1,4 @@
+import { localFormTime } from './support/local-form-time.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { execFileSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
@@ -129,8 +130,8 @@ test('Audit console : repères de lecture et contexte visibles sans modifier les
         await expect(page.getByText('Étape 2 sur 3', { exact: true })).toBeVisible();
         await page.getByLabel('Nom de l’événement').fill('Annonce de recette privée');
         await page.getByLabel('Description pour les joueurs').fill('Une annonce non publiée.');
-        await page.getByLabel('Début (UTC)').fill(now.toISOString().slice(0,16));
-        await page.getByLabel('Fin (UTC)').fill(new Date(+now + 3600000).toISOString().slice(0,16));
+        await page.getByLabel('Début (Europe/Paris)').fill(localFormTime(now));
+        await page.getByLabel('Fin (Europe/Paris)').fill(localFormTime(new Date(+now + 3600000)));
         await page.getByRole('button', { name: 'Voir l’aperçu', exact: true }).click();
         await expect(page.getByText('Étape 3 sur 3 · non publié', { exact: true })).toBeVisible();
         await expect(page.getByRole('region', { name: 'Contenu proposé aux joueurs' })).toContainText('Une annonce non publiée.');
@@ -140,4 +141,52 @@ test('Audit console : repères de lecture et contexte visibles sans modifier les
     }
   }
   expect(state()).toBe(initialEvents);
+});
+
+test('Les éditeurs de compte et d’univers conservent leur rubrique sur mobile et ordinateur', async ({page}, testInfo) => {
+  const {email, universe} = await admin(page);
+  await page.locator('.universe-card').filter({ has: page.getByRole('button') }).first().getByRole('button').click();
+  await expect(page).toHaveURL(/planetes\/\d+$/);
+  const project = process.env.BROWSER_ROUTER;
+  const [player, empire] = queryIsolatedSql(project,
+    `SELECT id,current_player_universe_id FROM player WHERE email='${email}'`).split(/\s+/);
+  const pages = [
+    ['/admin/contenus', 'events'],
+    ['/admin/transmissions', 'events'],
+    [`/admin/joueurs/${player}/apparence`, 'players'],
+    [`/admin/joueurs/${player}/empires/${empire}/statut`, 'players'],
+    [`/admin/univers/${universe}/bourse`, 'universe'],
+    [`/admin/univers/${universe}/campagne`, 'universe'],
+    ['/admin/sauvegardes', 'ops'],
+  ];
+  for (const [width, theme] of [[1920, 'dark'], [390, 'light']]) {
+    await page.setViewportSize({width, height:width === 390 ? 844 : 1080});
+    runIsolatedSql(project, `UPDATE player SET preferences=JSON_OBJECT('theme','${theme}') WHERE id=${Number(player)}`);
+    for (const [index, [route, group]] of pages.entries()) {
+      expect((await page.goto(route)).status()).toBe(200);
+      await expect(page.locator('body')).toHaveAttribute('data-console-group', group);
+      await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
+      await expect(page.locator('main h1')).toHaveCount(1);
+      if (route === '/admin/contenus') {
+        const description = page.getByLabel('Conditions d’obtention');
+        const fillsColumn = await description.evaluate(field =>
+          field.getBoundingClientRect().width >= field.closest('form').clientWidth - 2);
+        expect(fillsColumn).toBe(true);
+      }
+      if (width === 390 && route === '/admin/transmissions') {
+        await expect(page.locator('.admin-section-navigation')).toBeHidden();
+        const menu = page.getByRole('button', {name:'Menu d’administration'});
+        await menu.press('Enter');
+        await expect(page.locator('#admin-navigation-panel').getByRole('link', {name:'Patchnotes'})).toBeVisible();
+        await menu.press('Escape');
+        await expect(menu).toBeFocused();
+      }
+      const trail = page.getByRole('navigation', {name:'Fil d’Ariane'});
+      await expect(trail.locator('a').nth(1)).toHaveAttribute('href', '/admin/rubriques/' + group);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.screenshot({path:testInfo.outputPath(`editeur-${index}-${theme}-${width}.png`), animations:'disabled'});
+    }
+    await page.getByRole('navigation', {name:'Fil d’Ariane'}).getByRole('link', {name:'Exploitation'}).press('Enter');
+    await expect(page).toHaveURL(/\/admin\/rubriques\/ops$/);
+  }
 });

@@ -114,7 +114,7 @@ final readonly class ResourceMarketRepository
         $rows = $this->em->getConnection()->fetchAllKeyValue(
             'SELECT receive_resource, SUM(receive_quantity) FROM market_trade
              WHERE universe_id = ? AND operation IN (\'barter\', \'buy\', \'sell\') AND exchanged_at >= ? AND exchanged_at < ? GROUP BY receive_resource',
-            [$universe->id, $from->format('Y-m-d H:i:s'), $until->format('Y-m-d H:i:s')]
+            [$universe->id, $from->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'), $until->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s')]
         );
 
         return array_map('intval', $rows);

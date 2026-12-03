@@ -1,9 +1,11 @@
 provisional: true
-intel_categories: [resources, buildings, research, fleets, defenses]
-report_score_base: 1
+complete_by_tier: {basic: 10, intermediate: 30, superior: 50}
+analysis_step: 10
+mask_after_deficit: 2
+extra_probe_recovery: 50
 base_detection_by_tier: {basic: 50, intermediate: 40, superior: 30}
-intelligence_countermeasures_weight: 10
-stealth_weight: 10
+intelligence_countermeasures_weight: 5
+stealth_weight: 5
 extra_probe_weight: 1
 local_probe_weight: 1
 local_probe_batch_size: 5

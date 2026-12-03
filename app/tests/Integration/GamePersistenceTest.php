@@ -14,6 +14,8 @@ use App\Validator\DTO\RegistrationData;
 use App\Entity\LeaderboardSnapshot;
 use Doctrine\ORM\{EntityManagerInterface, Events, Event\OnFlushEventArgs};
 use PHPUnit\Framework\Attributes\DataProvider;
+use App\Service\Fleet\EspionageMissionRandom;
+use App\Tests\Support\FixedEspionageRandom;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -1242,8 +1244,8 @@ final class GamePersistenceTest extends KernelTestCase
         }
         $this->em->flush();
         $hydrogen=$this->em->getRepository(PlanetResource::class)->findOneBy(['planet'=>$origin,'resourceType'=>'hydrogen']);$hydrogen->currentStock=1000000;$this->em->flush();
-        // Le succès doit être déterministe sans modifier les 5 % de détection du jeu.
-        self::getContainer()->set(\Random\Randomizer::class, new \Random\Randomizer(new \Random\Engine\Mt19937(0)));
+        // Le tirage dépasse le risque de 25 % puis donne la composition exacte.
+        self::getContainer()->set(EspionageMissionRandom::class, new FixedEspionageRandom(0));
         $service = self::getContainer()->get(\App\Service\Fleet\FleetService::class);
         $service->send($sender->currentPlayerUniverse, $origin, 'spy', $target->id, ['probe' => 1], 1, [], str_repeat('e', 32));
         $spyFleet = $this->em->getRepository(\App\Entity\Fleet::class)->findOneBy(['playerUniverse' => $sender->currentPlayerUniverse, 'status' => 'traveling', 'mission' => 'spy']);
@@ -1260,16 +1262,124 @@ final class GamePersistenceTest extends KernelTestCase
         self::assertSame('success', $report->result);
         self::assertSame('Planète libre', $report->targetOwnerName);
         self::assertSame(1, $this->em->getRepository(\App\Entity\PlayerBoost::class)->count(['playerUniverse' => $sender->currentPlayerUniverse, 'sourceType' => 'risk_mission']));
-        self::assertSame(5, $report->detectionChance);
+        self::assertSame(25, $report->detectionChance);
         self::assertSame(1, $report->probesSent);
         self::assertSame(3, $report->intelCategories);
-        self::assertSame(['resources', 'buildings', 'research'], array_keys($report->snapshot));
+        self::assertSame('exact', $report->snapshot['detail']);
+        self::assertSame(['detail', 'resources', 'fleets', 'defenses'], array_keys($report->snapshot));
         self::assertSame(0, $this->em->getRepository(\App\Entity\FleetShip::class)->findOneBy(['fleet' => $spyFleet, 'slug' => 'probe'])->quantity);
         self::assertSame('completed', $spyFleet->status);
         $reader = self::getContainer()->get(\App\Service\Fleet\EspionageReportReader::class);
         self::assertSame($report->id, $reader->findVisible($sender->currentPlayerUniverse, $report->id)?->id);
         self::assertNull($reader->findVisible($targetOwner->currentPlayerUniverse, $report->id));
         self::assertSame('idle', $fleetStock->status);
+    }
+
+    /** Deux commandants du même univers, une cible découverte et assez de carburant pour les deux vols. */
+    private function prepareSpyFlights(int $probeCount): array
+    {
+        $clock = $this->clock();
+        $sender = $this->player('SortieSonde');
+        $origin = $this->join($sender);
+        $defender = $this->player('CibleSonde');
+        $target = $this->join($defender);
+        $member = $sender->currentPlayerUniverse;
+        $this->ships($origin, ['probe' => $probeCount]);
+        $this->ships($target, ['fighter' => 7]);
+        if (!$this->em->getRepository(\App\Entity\PlayerDiscovery::class)->findOneBy(['playerUniverse' => $member, 'solarSystem' => $target->solarSystem])) {
+            $discovery = new \App\Entity\PlayerDiscovery();
+            $discovery->playerUniverse = $member;
+            $discovery->solarSystem = $target->solarSystem;
+            $this->em->persist($discovery);
+        }
+        $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $origin, 'resourceType' => 'hydrogen'])->currentStock = 100000;
+        $this->em->flush();
+        return [$clock, $member, $origin, $target, $defender->currentPlayerUniverse];
+    }
+
+    public function testSpyArrivalRetryAfterRollbackKeepsItsPrivateDraws(): void
+    {
+        [$clock, $member, $origin, $target] = $this->prepareSpyFlights(1);
+        $service = self::getContainer()->get(\App\Service\Fleet\FleetService::class);
+        $service->send($member, $origin, 'spy', $target->id, ['probe' => 1], 1, [], str_repeat('c', 32));
+        $fleet = $this->em->getRepository(Fleet::class)->findOneBy(['playerUniverse' => $member, 'mission' => 'spy']);
+        $id = $fleet->id;
+        $token = $fleet->dispatchToken;
+        $clock->sleep($fleet->travelSeconds + 1);
+        $reports = $this->em->getRepository(\App\Entity\EspionageReport::class);
+        $connection = $this->em->getConnection();
+        $connection->beginTransaction();
+        try {
+            $service->arrive($id, $token);
+            $first = $reports->findOneBy(['sender' => $member]);
+            $expected = [$first->result, $first->snapshot];
+        } finally {
+            // Le worker perd toute la première tentative après production du rapport.
+            $connection->rollBack();
+            $this->em->clear();
+        }
+        self::assertSame(0, $reports->count(['sender' => $member]));
+        self::assertSame(1, $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $id, 'slug' => 'probe'])->quantity);
+        $service->arrive($id, $token);
+        $report = $reports->findOneBy(['sender' => $member]);
+        self::assertEquals($expected, [$report->result, $report->snapshot]);
+        $service->arrive($id, $token);
+        self::assertSame(1, $reports->count(['sender' => $member]));
+        self::assertSame(0, $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $id, 'slug' => 'probe'])->quantity);
+    }
+
+    public function testConcurrentSpyMissionsAndDuplicateArrivalAreIndependent(): void
+    {
+        [$clock, $member, $origin, $target, $defender] = $this->prepareSpyFlights(2);
+        $service = self::getContainer()->get(\App\Service\Fleet\FleetService::class);
+        foreach (['a', 'b'] as $key) {
+            $service->send($member, $origin, 'spy', $target->id, ['probe' => 1], 1, [], str_repeat($key, 32));
+        }
+        $flights = $this->em->getRepository(Fleet::class)->findBy(['playerUniverse' => $member, 'mission' => 'spy'], ['id' => 'ASC']);
+        self::assertCount(2, $flights);
+        $clock->sleep(max($flights[0]->travelSeconds, $flights[1]->travelSeconds) + 1);
+        $barrier = sys_get_temp_dir().'/spy-'.bin2hex(random_bytes(12));
+        $workers = [];
+        try {
+            foreach ([[$flights[0], 50], [$flights[0], 50], [$flights[1], 30]] as [$fleet, $seed]) {
+                $worker = new \Symfony\Component\Process\Process([
+                    PHP_BINARY, dirname(__DIR__).'/Support/concurrent_spy_arrival.php', (string) $fleet->id,
+                    $fleet->dispatchToken, $clock->now()->format(DATE_ATOM), (string) $seed, $barrier,
+                ]);
+                $worker->start();
+                $workers[] = $worker;
+            }
+            foreach ($workers as $worker) {
+                self::assertTrue($worker->waitUntil(static fn ($type, $output) => str_contains($output, 'ready')), $worker->getErrorOutput());
+            }
+            touch($barrier);
+            foreach ($workers as $worker) {
+                self::assertSame(0, $worker->wait(), $worker->getErrorOutput());
+            }
+            $draws = static fn ($worker) => (int) substr(trim($worker->getOutput()), strlen("ready\n"));
+            self::assertEqualsCanonicalizing([0, 1], [$draws($workers[0]), $draws($workers[1])]);
+            self::assertSame(1, $draws($workers[2]));
+        } finally {
+            foreach ($workers as $worker) {
+                $worker->stop();
+            }
+            if (is_file($barrier)) {
+                unlink($barrier);
+            }
+        }
+        $this->em->clear();
+        $reports = $this->em->getRepository(\App\Entity\EspionageReport::class)->findBy(['sender' => $member]);
+        self::assertCount(2, $reports);
+        self::assertEqualsCanonicalizing(['detected', 'success'], array_column($reports, 'result'));
+        $alerts = $this->em->getRepository(Notification::class)->findBy(['recipient' => $defender]);
+        self::assertCount(1, array_filter($alerts, static fn ($item) => str_contains($item->message, 'Sondes d’espionnage détectées')));
+        foreach ($flights as $fleet) {
+            self::assertSame('completed', $this->em->find(Fleet::class, $fleet->id)->status);
+            self::assertSame(0, $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $fleet, 'slug' => 'probe'])->quantity);
+        }
+        $exact = array_values(array_filter($reports, static fn ($report) => $report->result === 'success'))[0];
+        $simulation = self::getContainer()->get(\App\Service\Combat\PlayerCombatSimulation::class);
+        self::assertSame(['ships' => ['fighter' => ['basic' => 7]], 'defenses' => []], $simulation->intel($member, $exact->id)['forces']);
     }
 
     public function testMixedSpyArrivalUsesWeightedBaseConsumesEveryRankAndIsIdempotent(): void
@@ -1280,14 +1390,14 @@ final class GamePersistenceTest extends KernelTestCase
         $discovery=new \App\Entity\PlayerDiscovery();$discovery->playerUniverse=$sender->currentPlayerUniverse;$discovery->solarSystem=$target->solarSystem;
         if(!$this->em->getRepository(\App\Entity\PlayerDiscovery::class)->findOneBy(['playerUniverse'=>$sender->currentPlayerUniverse,'solarSystem'=>$target->solarSystem])) $this->em->persist($discovery);
         $hydrogen=$this->em->getRepository(PlanetResource::class)->findOneBy(['planet'=>$origin,'resourceType'=>'hydrogen']);$hydrogen->currentStock=1000000;$this->em->flush();
-        self::getContainer()->set(\Random\Randomizer::class,new \Random\Randomizer(new \Random\Engine\Mt19937(30)));
+        self::getContainer()->set(EspionageMissionRandom::class, new FixedEspionageRandom(30));
         $service=self::getContainer()->get(\App\Service\Fleet\FleetService::class);
         $service->send($sender->currentPlayerUniverse,$origin,'spy',$target->id,['probe'=>['basic'=>4,'superior'=>1]],1,[],str_repeat('c',32));
         $fleet=$this->em->getRepository(Fleet::class)->findOneBy(['playerUniverse'=>$sender->currentPlayerUniverse,'mission'=>'spy','status'=>'traveling']);
         $token=$fleet->dispatchToken;$clock->sleep($fleet->travelSeconds+1);$service->arrive($fleet->id,$token);
         $report=$this->em->getRepository(\App\Entity\EspionageReport::class)->findOneBy(['sender'=>$sender->currentPlayerUniverse]);
         self::assertSame(50,$report->detectionChance);self::assertSame('success',$report->result);self::assertSame(5,$report->probesSent);
-        self::assertSame(5,$report->intelCategories);self::assertSame(['resources','buildings','research','fleets','defenses'],array_keys($report->snapshot));
+        self::assertSame(3,$report->intelCategories);self::assertSame(['detail','resources','fleets','defenses'],array_keys($report->snapshot));
         foreach($this->em->getRepository(FleetShip::class)->findBy(['fleet'=>$fleet]) as $probe) self::assertSame(0,$probe->quantity);
         self::assertSame('completed',$fleet->status);
         $service->arrive($fleet->id,$token);
@@ -1307,17 +1417,66 @@ final class GamePersistenceTest extends KernelTestCase
         }
         $fleet=new Fleet();$fleet->playerUniverse=$sender->currentPlayerUniverse;$fleet->homePlanet=$origin;$fleet->destination=$target;$fleet->mission='spy';$this->em->persist($fleet);
         $sent=new FleetShip();$sent->fleet=$fleet;$sent->slug='probe';$sent->tier='superior';$sent->quantity=1;$this->em->persist($sent);$this->em->flush();
-        self::getContainer()->set(\Random\Randomizer::class,new \Random\Randomizer(new \Random\Engine\Mt19937(30)));
+        self::getContainer()->set(EspionageMissionRandom::class, new FixedEspionageRandom(30));
         $service=self::getContainer()->get(\App\Service\Fleet\EspionageService::class);
-        self::assertSame(100,new \ReflectionMethod($service,'localProbeCount')->invoke($service,$target));
+        self::assertSame(100,self::getContainer()->get(\App\Repository\GameRepository::class)->espionageLocalProbeCount($target));
         $report=$service->resolve($fleet,1);self::assertSame(50,$report->detectionChance);self::assertSame(50,100-$report->detectionChance);
-        self::assertSame('success',$report->result);self::assertSame(1,$report->intelCategories);self::assertSame(['resources'],array_keys($report->snapshot));
+        self::assertSame('success',$report->result);self::assertSame(5,$report->intelCategories);self::assertSame('complete',$report->snapshot['detail']);
         foreach([[$defender,'intelligence_countermeasures','basic'],[$defender,'intelligence_countermeasures','intermediate'],[$defender,'intelligence_countermeasures','superior'],[$sender,'signature_masking','intermediate'],[$sender,'signature_masking','superior']] as [$player,$slug,$tier]) {
             $technology=new PlayerTechnology();$technology->playerUniverse=$player->currentPlayerUniverse;$technology->slug=$slug;$technology->tier=$tier;$technology->level=1;$this->em->persist($technology);
         }
         $this->em->flush();$weighted=$service->resolve($fleet,1);
-        self::assertSame(4,$weighted->targetCounterEspionageLevel);self::assertSame(60,$weighted->detectionChance);
+        self::assertSame(4,$weighted->targetCounterEspionageLevel);self::assertSame(55,$weighted->detectionChance);
         self::assertSame(0,$weighted->senderEspionageLevel);self::assertSame(0,$weighted->targetEspionageLevel);
+    }
+
+    public function testSuperiorSpyAtResearchCapsAndWithAnEffectiveLead(): void
+    {
+        $sender = $this->player('MaxSpy');
+        $origin = $this->join($sender);
+        $defender = $this->player('MaxCounter');
+        $target = $this->join($defender);
+        $fleet = new Fleet();
+        $fleet->playerUniverse = $sender->currentPlayerUniverse;
+        $fleet->homePlanet = $origin;
+        $fleet->destination = $target;
+        $fleet->mission = 'spy';
+        $this->em->persist($fleet);
+        $probe = new FleetShip();
+        $probe->fleet = $fleet;
+        $probe->slug = 'probe';
+        $probe->tier = 'superior';
+        $probe->quantity = 1;
+        $this->em->persist($probe);
+        $defenderBasic = [];
+        foreach ([[$sender, 'signature_masking'], [$defender, 'intelligence_countermeasures'], [$sender, 'tactical_intelligence'], [$defender, 'tactical_intelligence']] as [$player, $slug]) {
+            foreach (GameCatalog::TIERS as $tier) {
+                $technology = new PlayerTechnology();
+                $technology->playerUniverse = $player->currentPlayerUniverse;
+                $technology->slug = $slug;
+                $technology->tier = $tier;
+                $technology->level = 5;
+                $this->em->persist($technology);
+                if ($player === $defender && $tier === 'basic') {
+                    $defenderBasic[] = $technology;
+                }
+            }
+        }
+        $this->em->flush();
+        self::getContainer()->set(EspionageMissionRandom::class, new FixedEspionageRandom(30));
+        $spy = self::getContainer()->get(\App\Service\Fleet\EspionageService::class);
+        $report = $spy->resolve($fleet, 1);
+        self::assertSame(19, $report->senderEspionageLevel);
+        self::assertSame(19, $report->targetEspionageLevel);
+        self::assertSame(30, $report->detectionChance);
+        self::assertSame('complete', $report->snapshot['detail']);
+        foreach ($defenderBasic as $research) {
+            $research->level -= 2;
+        }
+        $this->em->flush();
+        $report = $spy->resolve($fleet, 1);
+        self::assertSame(17, $report->targetEspionageLevel);
+        self::assertSame(20, $report->detectionChance);
     }
 
     public function testSpySnapshotUsesTheTargetUniverseCatalogueForEveryCategory(): void
@@ -1354,7 +1513,7 @@ final class GamePersistenceTest extends KernelTestCase
 
         // Vérifie toutes les catégories sans dépendre du tirage de détection.
         $service = self::getContainer()->get(\App\Service\Fleet\EspionageService::class);
-        $snapshot = new \ReflectionMethod($service, 'snapshot')->invoke($service, $planet);
+        $snapshot = new \ReflectionMethod($service, 'snapshot')->invoke($service, $planet, 'complete');
         self::assertSame('Rapport buildings', $snapshot['buildings']['mine_metal']['basic']['label']);
         self::assertSame('Rapport technologies', $snapshot['research']['tactical_intelligence']['basic']['label']);
         self::assertSame('Rapport ships', $snapshot['fleets']['fighter:basic']['label']);
@@ -1363,7 +1522,7 @@ final class GamePersistenceTest extends KernelTestCase
         self::assertSame(3, $snapshot['defenses']['ground_turret_anti_light:basic']['quantity']);
     }
 
-    public function testDetectedSpyMissionAlertsTargetAndStoresNoIntel(): void
+    public function testDetectedSpyMissionAlertsTargetAndStoresOnlyStocksAndPresence(): void
     {
         $clock = $this->clock();
         $sender = $this->player('CaughtSpy');
@@ -1373,6 +1532,22 @@ final class GamePersistenceTest extends KernelTestCase
         $this->ships($origin, ['probe' => 2]);
         $originHydrogen=$this->em->getRepository(PlanetResource::class)->findOneBy(['planet'=>$origin,'resourceType'=>'hydrogen']);$originHydrogen->currentStock=100000;$this->em->flush();
         $localFleet = $this->ships($target, ['probe' => 20]);
+        $observer = $this->player('OrbitalWitness');
+        $observerHome = $this->join($observer);
+        $contract = new \App\Entity\AllianceContract();
+        $contract->playerA = $contract->proposer = $targetOwner->currentPlayerUniverse;
+        $contract->playerB = $observer->currentPlayerUniverse;
+        $contract->status = 'accepted';
+        $this->em->persist($contract);
+        foreach (['defend' => 'defending', 'orbit' => 'orbiting'] as $mission => $status) {
+            $witness = $this->ships($observerHome, ['fighter' => 1]);
+            $witness->destination = $target;
+            $witness->mission = $mission;
+            $witness->status = $status;
+            $witness->departureAt = $clock->now();
+            $witness->arrivalAt = $clock->now()->modify('+1 day');
+        }
+        $this->em->flush();
         $discovery = $this->em->getRepository(\App\Entity\PlayerDiscovery::class)->findOneBy(['playerUniverse' => $sender->currentPlayerUniverse, 'solarSystem' => $target->solarSystem]);
         if (!$discovery) { $discovery = new \App\Entity\PlayerDiscovery(); $discovery->playerUniverse = $sender->currentPlayerUniverse; $discovery->solarSystem = $target->solarSystem; $this->em->persist($discovery); }
         $counter = new PlayerTechnology();
@@ -1381,7 +1556,7 @@ final class GamePersistenceTest extends KernelTestCase
         $counter->level = 5;
         $this->em->persist($counter);
         $this->em->flush();
-        self::getContainer()->set(\Random\Randomizer::class,new \Random\Randomizer(new \Random\Engine\Mt19937(50)));
+        self::getContainer()->set(EspionageMissionRandom::class, new FixedEspionageRandom(50));
         $service = self::getContainer()->get(\App\Service\Fleet\FleetService::class);
         $service->send($sender->currentPlayerUniverse, $origin, 'spy', $target->id, ['probe' => 2], 1, [], str_repeat('a', 32));
         $spyFleet = $this->em->getRepository(\App\Entity\Fleet::class)->findOneBy(['playerUniverse' => $sender->currentPlayerUniverse, 'status' => 'traveling', 'mission' => 'spy']);
@@ -1402,14 +1577,21 @@ final class GamePersistenceTest extends KernelTestCase
         self::assertSame($report, $reader->findVisible($targetOwner->currentPlayerUniverse, $report->id));
         $service->arrive($spyFleet->id, $spyFleet->dispatchToken);
         self::assertSame(1, $unread->count($targetOwner->currentPlayerUniverse));
-        self::assertSame(95, $report->detectionChance);
+        $notice = $this->em->getRepository(\App\Entity\DiplomaticReport::class)->findOneBy(['recipient' => $observer->currentPlayerUniverse]);
+        self::assertSame('spy_presence', $notice?->subject);
+        self::assertSame($target->coordinates(), $notice->location);
+        self::assertNull($reader->findVisible($observer->currentPlayerUniverse, $report->id));
+        self::assertSame(['count' => 1, 'urgent' => true], $unread->summary($observer->currentPlayerUniverse));
+        self::assertSame(80, $report->detectionChance);
         self::assertSame(2, $report->probesSent);
-        if ($report->result === 'detected') {
-            self::assertSame([], $report->snapshot);
-            self::assertSame(0, $report->intelCategories);
-        } else {
-            self::assertGreaterThan(0, $report->intelCategories);
-        }
+        self::assertSame(['detail', 'resources', 'presence'], array_keys($report->snapshot));
+        self::assertSame(true, $report->snapshot['presence']['fleets']);
+        self::assertSame(false, $report->snapshot['presence']['defenses']);
+        self::assertSame(['label', 'stock'], array_keys($report->snapshot['resources']['metal']));
+        $simulation = self::getContainer()->get(\App\Service\Combat\PlayerCombatSimulation::class);
+        $intel = $simulation->intel($sender->currentPlayerUniverse, $report->id);
+        self::assertSame(['defenses' => []], $intel['forces']);
+        self::assertSame(1, $report->intelCategories);
         self::assertSame('completed', $spyFleet->status);
         self::assertSame(0, $this->em->getRepository(\App\Entity\FleetShip::class)->findOneBy(['fleet' => $spyFleet, 'slug' => 'probe'])->quantity);
         $alerts = $this->em->getRepository(\App\Entity\Notification::class)->findBy(['recipient' => $targetOwner->currentPlayerUniverse]);
@@ -1445,13 +1627,12 @@ final class GamePersistenceTest extends KernelTestCase
         self::assertNotNull($report);
         self::assertContains($report->result, ['detected', 'success']);
         self::assertSame(4, $report->targetCounterEspionageLevel);
-        self::assertSame(91, $report->detectionChance); // 50 + 40 + 1 ; les 3 sondes PNJ ne forment aucune tranche de 5.
+        self::assertSame(71, $report->detectionChance); // 50 + 20 + 1, sans tranche de cinq sondes locales.
+        self::assertArrayHasKey('resources', $report->snapshot);
+        self::assertArrayNotHasKey('research', $report->snapshot);
         if ($report->result === 'detected') {
-            self::assertSame([], $report->snapshot);
-            self::assertSame(0, $report->intelCategories);
-        } else {
-            self::assertSame(0, $report->intelCategories);
-            self::assertSame([], $report->snapshot);
+            self::assertTrue($report->snapshot['presence']['fleets']);
+            self::assertArrayNotHasKey('fleets', $report->snapshot);
         }
         self::assertTrue($target->npcGarrisonInitialized);
         self::assertGreaterThan(0, $this->em->getRepository(\App\Entity\PlanetNpcShip::class)->count(['planet' => $target]));

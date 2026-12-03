@@ -2,8 +2,11 @@
 {% set campaignTraffic = galaxy_campaign_traffic|default([]) %}
 <p class="gv2-empty-log m-0" data-galaxy-v2-target="emptyFlightLog"{% if galaxy_v2_flights is not empty or campaignTraffic is not empty or galaxy_market_traffic|default([]) is not empty %} hidden{% endif %}>Aucune flotte en mission visible.</p>
 {% for flight in galaxy_v2_flights %}
+    {% if flight.watchBattle|default(false) %}
+    <article class="gv2-flight-entry" data-watch-flight><strong>Combat en cours</strong><span>{{ flight.destinationName }} · {{ flight.destinationCoordinates }}</span></article>
+    {% else %}
     {% set guildFlight = flight.guildFlight|default(false) %}
-    <article class="gv2-flight-entry" data-flight-id="{{ flight.id }}"{% if guildFlight %} data-guild-flight{% endif %}>
+    <article class="gv2-flight-entry" data-flight-id="{{ flight.id }}"{% if flight.watchApproach|default(false) %} data-watch-flight{% endif %}{% if guildFlight %} data-guild-flight{% endif %}>
         <strong>{{ flight.missionLabel }}</strong><span>{{ flight.statusLabel }}</span>
         <small>{{ flight.relationLabel }} · {{ flight.ownerName }}</small>
         {% if (guildFlight or flight.ownedByCurrentPlayer) and flight.recallRoute %}
@@ -13,20 +16,21 @@
         {% else %}
             <small>{{ flight.originName }} → {{ flight.destinationName }}</small>
         {% endif %}
-        {% if not guildFlight %}
+        {% if flight.shipCount is defined %}
             <small>{{ flight.shipCount|quantity(0) }} vaisseau{{ flight.shipCount == 1 ? '' : 'x' }} · {{ flight.fleetPoints|quantity(0) }} point{{ flight.fleetPoints == 1 ? '' : 's' }}</small>
             {% if flight.ownedByCurrentPlayer and flight.ships %}<small>{{ flight.ships }}</small>{% endif %}
         {% endif %}
         {% if flight.arrivalAt %}
-            <time datetime="{{ flight.arrivalAt }}" data-galaxy-v2-countdown="{{ flight.arrivalAt }}">{{ flight.arrivalAt|date('d/m/Y à H:i:s', preferences.timezone|default(app.user.preferences.timezone|default('Europe/Paris'))) }}</time>
+            <time datetime="{{ flight.arrivalAt }}" data-galaxy-v2-countdown="{{ flight.arrivalAt }}">{{ flight.arrivalAt|date('d/m/Y à H:i:s', player_timezone()) }}</time>
         {% endif %}
     </article>
+    {% endif %}
 {% endfor %}
 {% for convoy in galaxy_market_traffic|default([]) %}
     <article class="gv2-flight-entry" data-market-trade="{{ convoy.id }}">
         <strong>Convoi de Bourse</strong><span>{{ convoy.label }}</span>
         <small>{{ convoy.from }} → {{ convoy.to }}</small>
-        {% if convoy.arrivalAt %}<time datetime="{{ convoy.arrivalAt }}" data-galaxy-v2-countdown="{{ convoy.arrivalAt }}">{{ convoy.arrivalAt|date('d/m/Y à H:i:s', preferences.timezone|default(app.user.preferences.timezone|default('Europe/Paris'))) }}</time>{% endif %}
+        {% if convoy.arrivalAt %}<time datetime="{{ convoy.arrivalAt }}" data-galaxy-v2-countdown="{{ convoy.arrivalAt }}">{{ convoy.arrivalAt|date('d/m/Y à H:i:s', player_timezone()) }}</time>{% endif %}
         <a href="{{ path('app_market', {_fragment:'market-trade-'~convoy.id}) }}">Suivre le convoi n°{{ convoy.id }}</a>
     </article>
 {% endfor %}
@@ -36,7 +40,7 @@
         <small>Campagne pirate · {{ pirate_dossier_label(movement.mission) }}</small>
         {% if movement.eta %}
             <small>{{ movement.overdue ? 'Arrivée à confirmer · prévue le' : 'Arrivée prévue le' }}
-                <time datetime="{{ movement.eta }}">{{ movement.eta|date('d/m/Y à H:i:s', preferences.timezone|default(app.user.preferences.timezone|default('Europe/Paris'))) }}</time>
+                <time datetime="{{ movement.eta }}">{{ movement.eta|date('d/m/Y à H:i:s', player_timezone()) }}</time>
             </small>
         {% endif %}
         {% if movement.departure and movement.eta %}

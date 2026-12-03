@@ -1,0 +1,7 @@
+<nav class="fleet-wizard-steps" aria-label="Étapes de la mission">
+    {% for label in ['Composition', 'Destination', 'Confirmation'] %}
+        <span data-fleet-wizard-target="indicator" data-step="{{ loop.index }}"{% if current|default(0) == loop.index %} class="active" aria-current="step"{% endif %}>
+            <i>{{ loop.index }}</i>{{ label }}
+        </span>
+    {% endfor %}
+</nav>

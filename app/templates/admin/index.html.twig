@@ -1,36 +1,97 @@
 {% extends 'admin/layout.html.twig' %}
+{% import 'ui/macros.html.twig' as ui %}
 {% block title %}Vue d’ensemble · Administration · Genesis Reborn{% endblock %}
 {% block body %}
 <div class="admin-overview" data-controller="admin-legacy-links" data-admin-legacy-links-routes-value="{{ {players:path('app_admin_players'),universes:path('app_admin_universes'),reports:path('app_admin_reports'),security:path('app_admin_security'),audit:path('app_admin_audit')}|json_encode|e('html_attr') }}">
-    <div class="page-heading admin-home-heading admin-design-banner" id="admin-heading"><div><p class="eyebrow">Centre de contrôle</p><h1>Vue d’ensemble</h1><p>Signalements, missions et activité des univers.</p></div>{% if securityIncidentCount > 0 %}<a class="primary" href="{{ path('app_admin_security') }}">Examiner les incidents</a>{% elseif openReportCount > 0 %}<a class="primary" href="{{ path('app_admin_reports') }}">Examiner les signalements</a>{% elseif adminNotifications.feedbacks > 0 %}<a class="primary" href="{{ path('app_admin_feedbacks') }}">Examiner les retours</a>{% endif %}</div>
+    <header class="page-heading admin-home-heading admin-design-banner" id="admin-heading">
+        <div><p class="eyebrow">Centre de contrôle</p><h1>Vue d’ensemble</h1>
+            <p>Dernier relevé le <time datetime="{{ operations.captured_at|date('c', 'UTC') }}">{{ operations.captured_at|date('d/m/Y à H:i T', preferences.timezone) }}</time></p>
+        </div>
+        <div class="console-hero-actions d-flex flex-wrap gap-2">
+            {% if securityIncidentCount > 0 %}<a class="primary" href="{{ path('app_admin_security') }}">Examiner les incidents</a>{% elseif openReportCount > 0 %}<a class="primary" href="{{ path('app_admin_reports') }}">Examiner les signalements</a>{% elseif adminNotifications.feedbacks > 0 %}<a class="primary" href="{{ path('app_admin_feedbacks') }}">Examiner les retours</a>{% endif %}
+            <a class="secondary" href="#console-univers">{{ ui.icon('universe') }} Gérer un univers</a>
+            <a class="secondary" href="{{ path('app_admin_backups') }}">{{ ui.icon('storage') }} Sauvegardes</a>
+        </div>
+    </header>
     <section class="admin-metrics d-grid" aria-label="Indicateurs de la plateforme">
-        <a class="admin-metric d-grid" href="{{ path('app_admin_players') }}"><span>Comptes</span><strong>{{ playerCount }}</strong><small>{{ suspendedPlayerCount }} suspendu{{ suspendedPlayerCount == 1 ? '' : 's' }}</small></a>
-        <a class="admin-metric d-grid" href="{{ path('app_admin_universes') }}"><span>Univers</span><strong>{{ universes|length }}</strong><small>{{ activeUniverseCount }} ouverts · {{ scheduledUniverseCount }} planifiés · {{ closedUniverseCount }} fermés</small></a>
-        <a class="admin-metric d-grid" href="{{ path('app_admin_missions') }}"><span>Missions actives</span><strong>{{ fleetOverview.summary.active }}</strong><small>{{ fleetOverview.summary.combat }} engagées au combat</small></a>
-        <a class="admin-metric d-grid" href="{{ path('app_admin_reports') }}"><span>Signalements</span><strong>{{ openReportCount }}</strong><small>À examiner</small></a>
+        <a class="admin-metric d-grid" href="{{ path('app_admin_players') }}"><span class="console-kpi-label">Comptes {{ ui.icon('user') }}</span><strong>{{ playerCount }}</strong><small>{{ suspendedPlayerCount }} suspendu{{ suspendedPlayerCount == 1 ? '' : 's' }}</small></a>
+        <a class="admin-metric d-grid" href="{{ path('app_admin_universes') }}"><span class="console-kpi-label">Univers {{ ui.icon('universe') }}</span><strong>{{ universes|length }}</strong><small>{{ activeUniverseCount }} ouverts · {{ scheduledUniverseCount }} planifiés · {{ closedUniverseCount }} fermés</small></a>
+        <a class="admin-metric d-grid" href="{{ path('app_admin_missions') }}"><span class="console-kpi-label">Missions actives {{ ui.icon('fleet') }}</span><strong>{{ fleetOverview.summary.active }}</strong><small>{{ fleetOverview.summary.combat }} engagées au combat</small></a>
+        <a class="admin-metric d-grid" href="{{ path('app_admin_reports') }}"><span class="console-kpi-label">Signalements {{ ui.icon('shield') }}</span><strong>{{ openReportCount }}</strong><small>À examiner</small></a>
+    </section>
+    <section class="console-command-strip" aria-labelledby="console-actions-title">
+        <h2 id="console-actions-title">Créer et gérer</h2>
+        <div class="admin-home-actions d-grid">
+            {% for action in [
+                {label:'Préparer un événement', route:'app_admin_event_wizard', icon:'calendar'},
+                {label:'Rédiger une patchnote', route:'app_admin_patchnote_new', icon:'report'},
+                {label:'Modifier les contenus', route:'app_admin_editorial', icon:'tech-tree'},
+                {label:'Créer un univers', route:'app_admin_universe_new', icon:'universe'}
+            ] %}
+                <a class="secondary" href="{{ path(action.route) }}">{{ ui.icon(action.icon) }}<strong>{{ action.label }}</strong>{{ ui.icon('arrow') }}</a>
+            {% endfor %}
+        </div>
     </section>
     <div class="admin-home-grid d-grid">
+        <section class="panel console-audit-plot" aria-labelledby="console-week">
+            <div class="admin-section-heading flex-wrap"><div><p class="eyebrow">Journal · 7 jours</p><h2 id="console-week">Activité administrative</h2></div><a href="{{ path('app_admin_audit') }}">Ouvrir le journal</a></div>
+            <p>Actions consignées par jour · {{ preferences.timezone }}</p>
+            {% set peak = max(1, max(auditWeek)) %}
+            <ol class="console-week list-unstyled" aria-label="Nombre d’actions par jour">
+                {% for day, total in auditWeek %}
+                    <li><div class="console-week-track"><strong>{{ total }}</strong><span style="height:{{ (100 * total / peak)|round(2) }}%" aria-hidden="true"></span></div>
+                        <time datetime="{{ day }}">{{ day|slice(8,2) }}/{{ day|slice(5,2) }}</time></li>
+                {% endfor %}
+            </ol>
+        </section>
         <section class="panel"><div class="admin-section-heading flex-wrap"><h2>À traiter en priorité</h2></div><ul class="admin-priority-list">
             <li class="{{ securityIncidentCount > 0 ? 'requires-attention' : '' }}"><a href="{{ path('app_admin_security') }}"><span><strong>{{ securityIncidentCount }} incident{{ securityIncidentCount > 1 ? 's' }} de sécurité</strong><small>Examiner les accès signalés</small></span><span aria-hidden="true">→</span></a></li>
             <li class="{{ openReportCount > 0 ? 'requires-attention' : '' }}"><a href="{{ path('app_admin_reports') }}"><span><strong>{{ openReportCount }} signalement{{ openReportCount > 1 ? 's' }} ouvert{{ openReportCount > 1 ? 's' }}</strong><small>Consulter les messages concernés</small></span><span aria-hidden="true">→</span></a></li>
             <li class="{{ adminNotifications.feedbacks > 0 ? 'requires-attention' : '' }}"><a href="{{ path('app_admin_feedbacks') }}"><span><strong>{{ adminNotifications.feedbacks }} {{ adminNotifications.feedbacks > 1 ? 'nouveaux retours' : 'nouveau retour' }}</strong><small>Retours reçus depuis votre dernière visite</small></span><span aria-hidden="true">→</span></a></li>
         </ul><p class="admin-home-followup"><a href="{{ path('app_admin_cases') }}">{{ activeCaseCount }} dossier{{ activeCaseCount > 1 ? 's' }} actif{{ activeCaseCount > 1 ? 's' }}</a><span aria-hidden="true"> · </span><a href="{{ path('app_admin_operations') }}">{% if operations.outbox_available %}{{ operations.outbox_overdue }} relais à contrôler{% else %}Relais à vérifier{% endif %}</a></p></section>
-        <section class="panel"><div class="admin-section-heading flex-wrap"><h2>Accès rapides</h2></div><div class="admin-home-actions d-grid">
-            <a class="secondary" href="{{ path('app_admin_event_wizard') }}"><span><strong>Préparer un événement</strong><small>Bonus, annonces et défis</small></span><span aria-hidden="true">→</span></a>
-            <a class="secondary" href="{{ path('app_admin_missions') }}"><span><strong>Surveiller les flottes</strong><small>Missions et transports</small></span><span aria-hidden="true">→</span></a>
-            <a class="secondary" href="{{ path('app_admin_players') }}"><span><strong>Consulter les joueurs</strong><small>Comptes et fiches individuelles</small></span><span aria-hidden="true">→</span></a>
-            <a class="secondary" href="{{ path('app_admin_operations') }}"><span><strong>Contrôler les traitements</strong><small>Relais et fonctionnement</small></span><span aria-hidden="true">→</span></a>
-        </div></section>
-        <section class="panel console-activity"><div class="admin-section-heading flex-wrap"><h2>Missions en cours</h2><a href="{{ path('app_admin_missions') }}">Tout voir →</a></div><ul class="admin-monitor-report-list">
-            {% for fleet in fleetOverview.fleets|slice(0,5) %}<li><a href="{{ path('app_admin_mission',{id:fleet.id}) }}"><strong>Flotte n° {{ fleet.id }} · {{ fleetOverview.missions[fleet.mission]|default(fleet.mission) }}</strong><small>{{ fleet.playerUniverse.displayName }} · {{ fleet.playerUniverse.universe.name }} · {{ fleetOverview.statuses[fleet.status]|default(fleet.status) }}</small></a></li>{% else %}<li class="admin-home-empty">Aucune mission en cours.</li>{% endfor %}
+        <section class="panel console-activity"><div class="admin-section-heading flex-wrap"><h2>Missions en cours</h2><a href="{{ path('app_admin_missions') }}">Surveiller les flottes →</a></div>
+            {% if fleetOverview.summary.active %}
+                <ul class="console-fleet-bars list-unstyled" aria-label="Répartition des missions actives">
+                    {% for status, label in fleetOverview.statuses %}
+                        {% set count = fleetOverview.countsByStatus[status]|default(0) %}
+                        {% if count > 0 %}<li><a href="{{ path('app_admin_missions', {status:status}) }}"><span>{{ label }}</span><progress aria-hidden="true" max="{{ fleetOverview.summary.active }}" value="{{ count }}"></progress><strong>{{ count }}</strong></a></li>{% endif %}
+                    {% endfor %}
+                </ul>
+            {% endif %}
+            <ul class="admin-monitor-report-list">
+            {% for fleet in fleetOverview.fleets|slice(0,5) %}<li><a href="{{ path('app_admin_mission',{id:fleet.id}) }}"><strong>Flotte n° {{ fleet.id }} · {{ fleetOverview.missions[fleet.mission]|default(constant('App\\Service\\Fleet\\FleetVisibility::MISSIONS')[fleet.mission]|default('Mission archivée')) }}</strong><small>{{ fleet.playerUniverse.displayName }} · {{ fleet.playerUniverse.universe.name }} · {{ fleetOverview.statuses[fleet.status]|default('État historique') }}</small></a></li>{% else %}<li class="admin-home-empty">Aucune mission en cours.</li>{% endfor %}
         </ul></section>
         <section class="panel console-activity"><div class="admin-section-heading flex-wrap"><h2>Prochains événements</h2><a href="{{ path('app_admin_game_events') }}">Gérer →</a></div><ul class="admin-monitor-report-list">
             {% for event in upcomingEvents %}<li><a href="{{ path('app_admin_game_events') }}"><strong>{{ event.name }}</strong><small>{{ event.universe ? event.universe.name : 'Tous les univers' }} · {{ event.startsAt|date('d/m/Y H:i', preferences.timezone) }} → {{ event.endsAt|date('d/m/Y H:i', preferences.timezone) }}</small></a></li>{% else %}<li class="admin-home-empty">Aucun événement planifié ou en cours.</li>{% endfor %}
         </ul></section>
     </div>
-    {% if universes %}<section class="console-universes panel" aria-labelledby="console-univers"><h2 id="console-univers">Observatoires des univers</h2>
-        <ul>{% for universe in universes %}<li><strong>{{ universe.name }}</strong><a href="{{ path('app_admin_universe_observatory',{id:universe.id,tab:'economy'}) }}">Économie<span class="visually-hidden"> de {{ universe.name }}</span></a><a href="{{ path('app_admin_surveillance',{universe:universe.id}) }}">Alertes<span class="visually-hidden"> de {{ universe.name }}</span></a></li>{% endfor %}</ul>
-    </section>{% endif %}
+    <section class="panel console-system-health" aria-labelledby="console-systems">
+        <div class="admin-section-heading flex-wrap"><h2 id="console-systems">État des traitements</h2><a href="{{ path('app_admin_operations') }}">Ouvrir le diagnostic</a></div>
+        <dl class="console-signals">
+            <div><dt>Base de données</dt><dd>{{ operations.database_healthy ? 'Disponible' : 'Indisponible' }}</dd></div>
+            {% for process in operations.processes %}
+                <div><dt>{{ process.name }}</dt><dd>{{ {healthy:'Signal récent', stale:'Signal ancien', missing:'Aucun signal'}[process.status]|default('État inconnu') }}</dd></div>
+            {% endfor %}
+        </dl>
+    </section>
+    <section class="panel console-universes" aria-labelledby="console-univers">
+        <div class="admin-section-heading flex-wrap"><h2 id="console-univers">Gérer un univers</h2><a href="{{ path('app_admin_universes') }}">Tous les univers</a></div>
+        <ul>{% for universe in universes %}
+            <li><strong>{{ ui.icon('planet') }} {{ universe.name }}</strong>
+                {% for route, label in {app_admin_universe_manage:'Configuration', app_admin_catalogue:'Catalogue', app_admin_resource_boxes:'Boîtes', app_admin_universe_observatory:'Économie', app_admin_surveillance:'Alertes'} %}
+                    {% set params = route == 'app_admin_surveillance' ? {universe:universe.id} : (route == 'app_admin_universe_observatory' ? {id:universe.id,tab:'economy'} : {id:universe.id}) %}
+                    <a href="{{ path(route, params) }}">{{ label }}<span class="visually-hidden"> de {{ universe.name }}</span></a>
+                {% endfor %}
+            </li>
+        {% else %}<li>Aucun univers créé.</li>{% endfor %}</ul>
+    </section>
+    <section class="panel console-player-search" aria-labelledby="console-search">
+        <h2 id="console-search">Retrouver un joueur</h2>
+        <form method="get" action="{{ path('app_admin_players') }}" class="d-flex flex-wrap align-items-end gap-2">
+            <div><label for="console-player">Pseudo ou adresse e-mail</label><input id="console-player" type="search" name="q" maxlength="150"></div>
+            <button type="submit" class="secondary">Rechercher</button>
+        </form>
+    </section>
     {% include 'admin/_navigation.html.twig' with {placement:'directory'} %}
     <details class="admin-home-audit"><summary>Dernières actions administratives</summary>{% include 'admin/sections/recent.html.twig' %}</details>
 </div>

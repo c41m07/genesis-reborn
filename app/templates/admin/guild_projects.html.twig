@@ -52,9 +52,11 @@
                 {% endfor %}
             </div>
         </fieldset>
+        <div class="console-decision">
         <label class="admin-project-availability d-flex m-0"><input type="checkbox" name="enabled" value="1"{% if draft.enabled %} checked{% endif %}> Disponible pour de nouveaux lancements</label>
         <p>Un seul boost standard par joueur et modèle, même après changement de guilde. Les dons ne sont pas remboursés. Aucun bonus permanent n’est accordé.</p>
         <div class="admin-project-actions"><button class="primary" name="intent" value="save">Enregistrer le modèle</button>{% if editing %}<a class="secondary" href="{{ path('app_admin_guild_projects') }}">Annuler la modification</a>{% endif %}</div>
+        </div>
     </form>
 </section>
 {% endblock %}

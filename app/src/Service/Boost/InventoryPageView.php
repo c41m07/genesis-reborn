@@ -65,7 +65,7 @@ final class InventoryPageView
             $unreadBoxIds = [];
             foreach ($this->repo->availableResourceBoxes($membership) as $item) {
                 // Une carte représente un contenu identique et ouvre toujours son plus ancien objet disponible.
-                $key = hash('sha256', json_encode($item->payload));
+                $key = ($item->payload['format'] ?? null) === ResourceBoxPolicy::NORTHPOL ? $item->id : hash('sha256', json_encode($item->payload));
                 $groups[$key] ??= ['item' => $item, 'quantity' => 0, 'unread' => 0];
                 ++$groups[$key]['quantity'];
                 if ($item->giftUnread) {

@@ -221,6 +221,7 @@ final class FleetController extends AbstractController
         GameRepository $repo,
         FleetService $service,
         DestinationCatalogue $destinations,
+        \App\Service\Fleet\FleetWatch $watch,
     ): Response
     {
         if (!$this->isCsrfTokenValid('fleet', $request->request->get('_token'))) {
@@ -271,6 +272,14 @@ final class FleetController extends AbstractController
             }
             if ($request->request->getBoolean('require_exact_composition') && $result['ship_adjusted']) {
                 throw new \DomainException('La composition n’est plus disponible exactement. Modifiez vos quantités ou vérifiez à nouveau la composition enregistrée.');
+            }
+            if ($mission === 'defend' && $request->request->getInt('menace') > 0) {
+                foreach ($watch->active($m) as $alert) {
+                    if ($alert['flight'] === $request->request->getInt('menace') && $alert['planet'] === $destination->id) {
+                        $result['threat_impact'] = $alert['arrival'];
+                        break;
+                    }
+                }
             }
             if ($jump) {
                 // Le trajet normal reste une estimation ; seul le mode choisi est envoyé.

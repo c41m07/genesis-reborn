@@ -1,10 +1,11 @@
+import { localFormTime } from './support/local-form-time.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { execFileSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { queryIsolatedSql, runIsolatedSql } from './support/game-fixtures.mjs';
 
 const quote = value => "'" + String(value).replaceAll("'", "''") + "'";
-const future = minutes => new Date(Date.now() + minutes * 60000).toISOString().slice(0, 16);
+const future = minutes => localFormTime(new Date(Date.now() + minutes * 60000));
 
 async function admin(page) {
     page.setDefaultTimeout(15000);
@@ -44,8 +45,8 @@ test('Événements A : cinq vues, annulation dépliable et lecture dans les deux
     await page.goto('/admin/events/assistant?model=bonus');
     await page.getByLabel('Nom de l’événement').fill('Aperçu sans publication');
     await page.getByLabel('Description pour les joueurs').fill('Réglages relus avant confirmation.');
-    await page.getByLabel('Début (UTC)').fill(future(60));
-    await page.getByLabel('Fin (UTC)').fill(future(120));
+    await page.getByLabel('Début (Europe/Paris)').fill(future(60));
+    await page.getByLabel('Fin (Europe/Paris)').fill(future(120));
     await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
     const preview = new URL(page.url()).pathname;
     expect(preview).toMatch(/assistant\/apercu\/[a-f0-9]{32}$/);
@@ -59,7 +60,10 @@ test('Événements A : cinq vues, annulation dépliable et lecture dans les deux
                 await expect(page.locator('h1')).toHaveCount(1);
                 await expect(page.locator('.page-contents')).toHaveCount(0);
                 await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-                if (index === 1) await expect(page.locator('.admin-event-model-choices article')).toHaveCount(3);
+                if (index === 1) {
+                    const models = page.locator('.admin-event-model-choices article h3');
+                    await expect(models).toHaveText(['Bonus temporaire de production', 'Annonce', 'Défi collectif', 'Apparition de Voraclys']);
+                }
                 if (index === 2 || index === 4) {
                     const form = page.locator(index === 2 ? '.admin-event-wizard-form' : '.admin-event-form');
                     expect(await form.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(width === 1440 ? 2 : 1);
@@ -100,22 +104,22 @@ test('Événements A sans JavaScript : erreurs, aperçu, création, édition et 
         await native.goto('/admin/events/nouveau');
         await native.getByLabel('Nom', { exact: true }).fill(name);
         await native.getByLabel('Description', { exact: true }).fill('Description native conservée.');
-        await native.getByLabel('Début', { exact: true }).fill(future(60));
-        await native.getByLabel('Fin', { exact: true }).fill(future(120));
+        await native.getByLabel('Début (Europe/Paris)', { exact: true }).fill(future(60));
+        await native.getByLabel('Fin (Europe/Paris)', { exact: true }).fill(future(120));
         await native.getByRole('button', { name: 'Créer', exact: true }).click();
         await expect(native.locator('.flash.success')).toContainText('Événement créé');
     };
     await native.goto('/admin/events/nouveau');
     await native.getByLabel('Nom', { exact: true }).fill('Annonce native');
     await native.getByLabel('Description', { exact: true }).fill('Texte à conserver après erreur.');
-    await native.getByLabel('Début', { exact: true }).fill(future(120));
-    await native.getByLabel('Fin', { exact: true }).fill(future(60));
+    await native.getByLabel('Début (Europe/Paris)', { exact: true }).fill(future(120));
+    await native.getByLabel('Fin (Europe/Paris)', { exact: true }).fill(future(60));
     await native.getByRole('button', { name: 'Créer', exact: true }).click();
     await expect(native.locator('.flash.error')).toContainText('après la date de début');
     await expect(native.getByLabel('Nom', { exact: true })).toHaveValue('Annonce native');
     await expect(native.getByLabel('Description', { exact: true })).toHaveValue('Texte à conserver après erreur.');
     expect(queryIsolatedSql(project, 'SELECT COUNT(*) FROM game_event')).toBe('0');
-    await native.getByLabel('Fin', { exact: true }).fill(future(180));
+    await native.getByLabel('Fin (Europe/Paris)', { exact: true }).fill(future(180));
     await native.getByRole('button', { name: 'Créer', exact: true }).click();
     await native.getByRole('link', { name: 'Modifier Annonce native', exact: true }).click();
     await native.getByLabel('Nom', { exact: true }).fill('Annonce native modifiée');
@@ -150,13 +154,13 @@ test('Événements A sans JavaScript : erreurs, aperçu, création, édition et 
     await native.goto('/admin/events/assistant');
     await native.getByRole('link', { name: 'Choisir ce modèle : Bonus temporaire de production', exact: true }).click();
     await native.getByLabel('Nom de l’événement').fill('Bonus natif A');
-    await native.getByLabel('Début (UTC)').fill('2020-01-01T00:00');
-    await native.getByLabel('Fin (UTC)').fill('2020-01-02T00:00');
+    await native.getByLabel('Début (Europe/Paris)').fill('2020-01-01T00:00');
+    await native.getByLabel('Fin (Europe/Paris)').fill('2020-01-02T00:00');
     await native.getByRole('button', { name: 'Voir l’aperçu' }).click();
     await expect(native.locator('.flash.error')).toContainText('Le début doit être à venir');
     await expect(native.getByLabel('Nom de l’événement')).toHaveValue('Bonus natif A');
-    await native.getByLabel('Début (UTC)').fill(future(60));
-    await native.getByLabel('Fin (UTC)').fill(future(120));
+    await native.getByLabel('Début (Europe/Paris)').fill(future(60));
+    await native.getByLabel('Fin (Europe/Paris)').fill(future(120));
     await native.getByLabel('Bonus de production (%)').fill('15');
     await native.getByRole('button', { name: 'Voir l’aperçu' }).click();
     await expect(native.locator('main')).toContainText('Production des ressources +15 %');

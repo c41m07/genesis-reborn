@@ -1,0 +1,4 @@
+{% set names = constant('App\\Service\\Voraclys\\VoraclysRules::FLEET_ATTACK_NAMES') %}
+{% for kind, attack in rules.fleet_attacks %}
+    <div><dt>{{ names[kind] }}</dt><dd>Tours {{ attack.rounds|join(', ', ' et ') }} · {% if attack.hits == 1 %}1 coup ciblé à {{ rules.breath_percent }} %{% else %}{{ attack.hits }} coups aléatoires de 1/{{ attack.hits }} de Souffle chacun{% endif %}</dd></div>
+{% endfor %}

@@ -33,7 +33,7 @@ final class BoostController extends AbstractController
     }
 
     #[Route('/inventaire/boites/{id}/ouvrir', name:'app_resource_box_open', requirements:['id'=>'\d+'], methods:['POST'])]
-    public function openBox(int $id, Request $request, UniverseContext $context, ResourceBoxUseService $boxes): Response
+    public function openBox(int $id, Request $request, UniverseContext $context, ResourceBoxUseService $boxes, \App\Service\Catalog\GameCatalog $catalog): Response
     {
         if (!$this->isCsrfTokenValid('box_open_'.$id,$request->request->get('_token'))) throw $this->createAccessDeniedException('Formulaire expiré.');
         $membership = $context->membership();
@@ -45,9 +45,24 @@ final class BoostController extends AbstractController
         $confirmed = $request->request->getString('confirm_loss') === '1'
             && $preview !== null && $preview['id'] === $id && $preview['planet'] === $planet && $preview['key'] === $key;
         try {
-            $changed = $boxes->open($membership, $id, $planet, $key, $confirmed ? $preview['loss'] : []);
+            $quantities = $request->request->has('amounts') ? $request->request->all('amounts') : null;
+            $maximum = $request->request->getString('withdraw') === 'maximum';
+            if ($quantities !== null || $maximum) {
+                $credited = $boxes->withdraw($membership, $id, $planet, $key, $quantities ?? [], $maximum);
+                $message = 'Ce retrait a déjà été traité.';
+                if ($credited !== false) {
+                    $detail = [];
+                    foreach ($credited as $slug => $amount) {
+                        $detail[] = number_format($amount, 0, ',', ' ').' '.$catalog->rules()['resources'][$slug];
+                    }
+                    $message = 'Ressources déposées : '.implode(', ', $detail).'.';
+                }
+            } else {
+                $changed = $boxes->open($membership, $id, $planet, $key, $confirmed ? $preview['loss'] : []);
+                $message = $changed ? 'Boîte ouverte. Les ressources pouvant être stockées ont été déposées.' : 'Cette ouverture a déjà été traitée.';
+            }
             $session->remove($slot);
-            $this->addFlash('success', $changed ? 'Boîte ouverte. Les ressources pouvant être stockées ont été déposées.' : 'Cette ouverture a déjà été traitée.');
+            $this->addFlash('success', $message);
         } catch (BoxOverflowConfirmation $warning) {
             $session->set($slot, ['id' => $id, 'planet' => $planet, 'key' => $key, 'estimate' => $warning->estimate, 'loss' => $warning->loss, 'colony' => $warning->colony]);
         } catch (\DomainException $error) {

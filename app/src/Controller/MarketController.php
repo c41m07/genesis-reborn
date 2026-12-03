@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Service\Player\PlayerTime;
+
 use App\Entity\Planet;
 use App\Repository\{GameRepository, ResourceMarketRepository};
 use App\Service\Catalog\GameCatalog;
@@ -34,7 +36,7 @@ final class MarketController extends AbstractController
             }
             return $this->render('market/_price_history.html.twig', [
                 'history' => $history, 'labels' => MarketPresentation::LABELS,
-                'zone' => $member->player->preferences['timezone'] ?? 'Europe/Paris',
+                'zone' => PlayerTime::timezone($member->player),
             ], new Response(headers: [
                 'Cache-Control' => 'private, no-store', 'Vary' => 'X-Genesis-History',
                 'X-Genesis-Membership' => (string) $member->id,

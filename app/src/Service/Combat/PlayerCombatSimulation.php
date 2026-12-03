@@ -73,6 +73,10 @@ final class PlayerCombatSimulation
         $forces = [];
         foreach (['fleets' => 'ships', 'defenses' => 'defenses', 'research' => 'research'] as $category => $target) {
             if (!array_key_exists($category, $report->snapshot)) {
+                // Seule une absence observée permet de préremplir un groupe à zéro.
+                if (($report->snapshot['presence'][$category] ?? null) === false) {
+                    $forces[$target] = [];
+                }
                 continue;
             }
             $forces[$target] = [];
@@ -106,6 +110,7 @@ final class PlayerCombatSimulation
             'date' => $report->createdAt,
             'targetName' => $report->target->name,
             'id' => $report->id,
+            'presence' => $report->snapshot['presence'] ?? [],
             'known' => array_keys($forces),
         ];
     }
@@ -121,7 +126,10 @@ final class PlayerCombatSimulation
             'fortress',
         ] as $group) {
             if (!array_key_exists($group, $intel['forces'])) {
-                $result[$group] = 'Inconnu dans le rapport · hypothèse de saisie';
+                $observed = $intel['presence'][$group === 'ships' ? 'fleets' : $group] ?? null;
+                $result[$group] = $observed === true
+                    ? 'Présence confirmée · composition à renseigner'
+                    : 'Inconnu dans le rapport · hypothèse de saisie';
                 continue;
             }
             $before = $intel['forces'][$group];

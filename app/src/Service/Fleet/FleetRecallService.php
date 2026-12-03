@@ -5,12 +5,13 @@ use App\Entity\{Fleet,Planet,PlayerUniverse};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
 use App\Service\Colony\ActionGuard;
+use App\Service\Northpol\NorthpolFlights;
 use Psr\Clock\ClockInterface;
 
 final class FleetRecallService
 {
     public function __construct(private GameRepository $repo,private GameManager $manager,private ActionGuard $guard,
-        private FleetService $fleets,private FleetRecallPlanner $planner,private ClockInterface $clock) {}
+        private FleetService $fleets,private FleetRecallPlanner $planner,private ClockInterface $clock,private NorthpolFlights $northpol) {}
 
     public function preview(PlayerUniverse $member,Fleet $fleet,?int $returnPlanetId=null): array
     {
@@ -21,7 +22,7 @@ final class FleetRecallService
     public function recall(PlayerUniverse $member,int $fleetId,?int $returnPlanetId,string $version,string $requestKey): bool
     {
         return $this->manager->transaction(function()use($member,$fleetId,$returnPlanetId,$version,$requestKey): bool {
-            $this->guard->lockMembership($member);
+            $this->guard->lockMembership($member, currentReads: true);
             $fleet=$this->repo->find(Fleet::class,$fleetId);
             if(!$fleet) throw new \DomainException('Flotte inaccessible.');
             $this->authorizeFleet($member,$fleet);
@@ -33,6 +34,9 @@ final class FleetRecallService
             $this->manager->lock($returnPlanet);
             if($returnPlanet->owner?->id!==$member->id || $returnPlanet->solarSystem->galaxy->universe->id!==$member->universe->id) throw new \DomainException('La colonie de retour ne vous appartient plus.');
             $quote=$this->planner->plan($member,$fleet,$returnPlanet->id,$this->clock->now());
+            if ($fleet->mission === NorthpolFlights::MISSION && !$this->northpol->withdrawForRecall($fleet)) {
+                throw new \DomainException('Cette flotte ne peut plus être retirée de la vague Northpol.');
+            }
             $this->fleets->startPlayerRecallLocked($fleet,$returnPlanet,$quote);
             return true;
         });

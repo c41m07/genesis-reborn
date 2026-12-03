@@ -75,7 +75,8 @@ final class EmpireInactivityWarningService
                 $this->manager->flush();
             }
 
-            $deadline = (new \DateTimeImmutable($this->activity->snapshot($membership, $now)['conversion_due_at']))->format('d/m/Y à H:i') . ' UTC';
+            $zone = PlayerTime::timezone($membership->player);
+            $deadline = (new \DateTimeImmutable($this->activity->snapshot($membership, $now)['conversion_due_at']))->setTimezone(new \DateTimeZone($zone))->format('d/m/Y à H:i').' ('.$zone.')';
             $url = rtrim($this->baseUrl, '/') . $this->urls->generate('app_universes');
             $subject = $stage === 27 ? 'Dernier avertissement : votre empire Genesis Reborn est inactif' : 'Votre empire Genesis Reborn est inactif';
             $message = (new Email())->from($this->sender)->to($membership->player->email)->subject($subject)

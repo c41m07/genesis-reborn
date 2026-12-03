@@ -68,6 +68,10 @@ test('Les catégories de destination et les suggestions fonctionnent au clavier 
     if (new URL(request.url()).pathname === '/flottes/estimer') quotes.push(request);
   });
   await search.fill('Destination-' + id);
+  const coordinates = form.locator('[name="coordinates"]');
+  await expect(coordinates).toHaveValue('');
+  // Comme lorsque les destinations asynchrones viennent d'être actualisées.
+  await coordinates.dispatchEvent('change');
   await page.clock.runFor(600);
   await expect(search).toHaveAttribute('aria-expanded', 'true');
   expect(quotes).toHaveLength(0);

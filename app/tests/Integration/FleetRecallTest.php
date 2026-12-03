@@ -76,6 +76,105 @@ final class FleetRecallTest extends WebTestCase
         self::fail('La fixture doit contenir un système non exploré dans la galaxie du départ.');
     }
 
+    public function testVoraclysQuoteFromGalaxyCommitsOnceAndCanBeRecalledBeforeContact(): void
+    {
+        $member = $this->player->currentPlayerUniverse;
+        $event = new \App\Entity\GameEvent();
+        $event->name = 'Voraclys en chasse';
+        $event->universe = $member->universe;
+        $event->status = 'active';
+        $event->type = 'special';
+        $event->visibleToPlayers = true;
+        // Voraclys stationne encore dans le système de départ lorsque la flotte calcule son devis.
+        $event->startsAt = $this->clock->now()->modify('-5 minutes');
+        $event->endsAt = $this->clock->now()->modify('+1 day');
+        $event->parameters = ['guided_key' => 'test-hunt', 'voraclys' => [
+            'system' => $this->home->solarSystem->id, 'galaxy' => $this->home->solarSystem->galaxy->id,
+            'phase' => 'resting', 'health' => 100, 'rules' => [
+                'max_health' => 500000, 'breath_percent' => 20, 'pursuit_hours' => 2, 'bite_hours' => 1,
+                'rebuild_hours' => 3, 'first' => 'tribute', 'tribute_metal' => 570, 'tribute_hours' => 3,
+                'second' => 'breach', 'defense_percent' => 30, 'third' => 'core', 'colony' => 'ravaged', 'repair' => 'free',
+            ],
+        ]];
+        $this->em->persist($event);
+        $this->em->flush();
+        $total = $this->totalShips();
+        $page = $this->client->request('GET', '/carte?system='.$this->home->solarSystem->id);
+        self::assertResponseIsSuccessful();
+        $page = $this->client->click($page->selectLink('Préparer un assaut')->link());
+        self::assertResponseIsSuccessful();
+        $path = '/evenements/voraclys/'.$event->id.'/flotte';
+        $form = $page->selectButton('Calculer le devis')->form(['ships[fighter][basic]' => '1']);
+        $quote = $this->client->submit($form);
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('Confirmer le départ', $quote->text());
+        self::assertStringContainsString('Tribut en métal', $quote->text());
+        self::assertStringContainsString('570', $quote->text());
+        self::assertStringContainsString('1 sur 1', $quote->text());
+        self::assertStringContainsString($this->home->name, $quote->text());
+        self::assertStringContainsString('Garde du dernier rempart', $quote->text());
+        $confirmation = $quote->selectButton('Confirmer et envoyer la flotte')->form();
+        $travel = ['playerUniverse' => $member, 'mission' => 'voraclys_assault'];
+        self::assertSame(0, $this->em->getRepository(Fleet::class)->count($travel));
+        $this->client->submit($confirmation);
+        self::assertResponseRedirects('/flottes', 303);
+        $this->client->submit($confirmation);
+        self::assertResponseRedirects($path, 303);
+        self::assertSame(1, $this->em->getRepository(Fleet::class)->count($travel));
+        $fleet = $this->em->getRepository(Fleet::class)->findOneBy($travel);
+        self::assertSame($event->id, $fleet->navigation['voraclys_event']);
+        $member = $fleet->playerUniverse;
+        $old = $fleet->dispatchToken;
+        $this->clock->sleep(max(1, intdiv($fleet->travelSeconds, 3)));
+        $recall = self::getContainer()->get(FleetRecallService::class);
+        $quote = $recall->preview($member, $fleet);
+        self::assertTrue($recall->recall($member, $fleet->id, null, $quote['version'], str_repeat('c', 32)));
+        $new = $fleet->dispatchToken;
+        $this->clock->sleep($fleet->travelSeconds + 1);
+        $service = self::getContainer()->get(FleetService::class);
+        $service->arrive($fleet->id, $old);
+        self::assertSame('returning', $fleet->status);
+        $service->arrive($fleet->id, $new);
+        $service->arrive($fleet->id, $new);
+        self::assertSame('completed', $fleet->status);
+        self::assertSame('resting', $event->parameters['voraclys']['phase']);
+        self::assertSame($total, $this->totalShips());
+        // Le premier round connaît déjà le port exposé. Seul le signal public de départ doit sortir dans le HTML.
+        $event = $this->em->find(\App\Entity\GameEvent::class, $event->id);
+        $home = $this->em->find(Planet::class, $this->home->id);
+        $source = $this->unexploredSystem();
+        $event->parameters['voraclys'] = array_replace($event->parameters['voraclys'], [
+            'system' => $source->id, 'phase' => 'assault', 'initiator' => $member->id,
+            'target' => $home->id, 'target_acquisition' => $home->acquisitionKey(),
+            'target_system' => $home->solarSystem->id, 'target_galaxy' => $home->solarSystem->galaxy->id,
+        ]);
+        $this->em->flush();
+        $page = $this->client->request('GET', $path);
+        self::assertResponseIsSuccessful();
+        parse_str(parse_url($page->selectLink('Retour à Galaxie')->link()->getUri(), PHP_URL_QUERY), $mapQuery);
+        self::assertSame((string) $source->id, $mapQuery['system']);
+        self::assertStringNotContainsString('Colonie menacée', $page->text());
+
+        $event = $this->em->find(\App\Entity\GameEvent::class, $event->id);
+        $event->parameters['voraclys'] = array_replace($event->parameters['voraclys'], [
+            'phase' => 'siege', 'started_at' => $this->clock->now()->getTimestamp() - 7200,
+            'bite' => 1, 'bite_due' => $this->clock->now()->getTimestamp() + 3600,
+        ]);
+        $this->em->flush();
+        $page = $this->client->request('GET', $path);
+        $quote = $this->client->submit($page->selectButton('Calculer le devis')->form(['ships[fighter][basic]' => '1']));
+        self::assertStringContainsString('Morsures déjà subies · 1/3', $quote->text());
+        $event = $this->em->find(\App\Entity\GameEvent::class, $event->id);
+        $event->parameters['voraclys']['bite'] = 2;
+        $event->parameters['voraclys']['bite_due'] += 3600;
+        $this->em->flush();
+        $stale = $this->client->submit($quote->selectButton('Confirmer et envoyer la flotte')->form());
+        self::assertStringContainsString('La situation ou le coût de la flotte a changé', $stale->text());
+        self::assertSame(0, $this->em->getRepository(Fleet::class)->count(['mission' => 'voraclys_defend']));
+        $this->client->request('GET', $path.'?colony='.$this->target->id);
+        self::assertResponseStatusCodeSame(404);
+    }
+
     private function totalShips(): int { return (int)$this->em->getConnection()->fetchOne('SELECT SUM(quantity) FROM fleet_ship'); }
     private function state(int $id): array { return $this->em->getConnection()->fetchAssociative('SELECT status,arrival_at,departure_at,cargo,reserved_fuel,orbit_fuel,dispatch_token,return_planet_id,navigation FROM fleet WHERE id=?',[$id]); }
 

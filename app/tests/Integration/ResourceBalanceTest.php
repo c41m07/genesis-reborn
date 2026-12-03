@@ -75,6 +75,37 @@ final class ResourceBalanceTest extends KernelTestCase
         foreach($rows as $row) self::assertSame(0.0,$row->currentStock);
     }
 
+    public function testFullHydrogenTankReportsZeroUntilDemandExceedsProduction(): void
+    {
+        $planet = $this->planet();
+        $resources = self::getContainer()->get(ResourceService::class);
+        $rows = $this->rows($planet);
+        $rows['antimatter']->currentStock = 0;
+        $refinery = new PlanetBuilding();
+        $refinery->planet = $planet;
+        $refinery->slug = 'mine_hydrogen';
+        $refinery->level = 10;
+        $this->em->persist($refinery);
+        $reactor = new PlanetBuilding();
+        $reactor->planet = $planet;
+        $reactor->slug = 'mine_antimatter';
+        $reactor->level = 4;
+        $this->em->persist($reactor);
+        $this->em->flush();
+
+        $balanced = $resources->snapshot($planet, true)['hydrogen'];
+        self::assertSame($balanced['capacity'], $balanced['stock']);
+        self::assertGreaterThan(0.0, $balanced['consumption']);
+        self::assertSame(0.0, $balanced['rate']);
+        self::assertNull($balanced['estimateSeconds']);
+
+        $reactor->level = 30;
+        $this->em->flush();
+        $deficit = $resources->snapshot($planet, true)['hydrogen'];
+        self::assertLessThan(0.0, $deficit['rate']);
+        self::assertGreaterThan(0, $deficit['estimateSeconds']);
+    }
+
     public function testPassiveIncomeCanFundAFirstMineButDoesNotCreateElectricity(): void
     {
         $planet=$this->planet();$resources=self::getContainer()->get(ResourceService::class);

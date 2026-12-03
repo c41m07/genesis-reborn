@@ -50,7 +50,23 @@
 <div class="report-archive-entry d-grid align-items-center">
 <label class="report-select d-flex align-items-center justify-content-center m-0" for="report-select-{{ entry.key }}"><input type="checkbox" id="report-select-{{ entry.key }}" name="selected[]" data-report-selection-target="item" data-action="change->report-selection#update" value="{{ entry.key }}"><span class="visually-hidden">Sélectionner le rapport {{ reportKinds[entry.kind]|default(reportFilters[entry.kind]) }} n° {{ report.id }}</span></label>
 {% set entryNew = unread_report_keys[entry.key]|default(false) %}
-{% if entry.route == 'app_pirate_mission_report' %}
+{% if entry.route == 'app_voraclys_report' %}
+    {% set routeName = entry.route %}
+    {% set title = constant('App\\Entity\\VoraclysReport::PHASES')[report.phase] %}
+    {% set location = report.location %}
+    {% set occurredAt = date(report.created_at, 'UTC') %}
+    {% set state = constant('App\\Entity\\VoraclysReport::OUTCOMES')[report.outcome] %}
+    {% set stateClass = report.outcome in ['defeated','freed'] ? 'is-success' : '' %}
+    {% set extra = 'Rapport de chasse' %}
+{% elseif entry.route == 'app_northpol_report' %}
+    {% set routeName = entry.route %}
+    {% set title = 'Convoi de Northpol' %}
+    {% set location = report.location %}
+    {% set occurredAt = report.deliveredAt %}
+    {% set state = 'Livré' %}
+    {% set stateClass = 'is-success' %}
+    {% set extra = 'Défense de Northpol' %}
+{% elseif entry.route == 'app_pirate_mission_report' %}
     {% set routeName = entry.route %}
     {% set title = reportKinds[entry.kind] ~ ' · ' ~ (entry.kind == 'economy' ? 'Convoi de remerciement' : 'Campagne pirate') %}
     {% set location = report.location %}
@@ -66,7 +82,7 @@
     {% set state = report.outcome == 'attacker_wins' ? 'Victoire attaquants' : (report.outcome == 'defender_wins' ? 'Victoire défense' : 'Égalité') %}
     {% set stateClass = '' %}
     {% set extra = report.participantCount~' flottes impliquées' %}
-{% elseif entry.kind == 'espionage' %}
+{% elseif entry.route == 'app_espionage_report' %}
     {% set routeName = 'app_espionage_report' %}
     {% set title = espionageTitle(report.target.name) %}
     {% set location = report.target.coordinates() %}
@@ -74,7 +90,7 @@
     {% set state = report.detectorId == membership.id ? 'Sonde adverse aperçue' : (report.result == 'detected' ? 'Sondes détectées' : report.intelCategories~' catégorie(s)') %}
     {% set stateClass = report.result == 'detected' ? 'is-risk' : '' %}
     {% set extra = espionageCommander(report, report.detectorId == membership.id) %}
-{% elseif entry.kind == 'diplomatic' %}
+{% elseif entry.route == 'app_diplomatic_report' %}
     {% set routeName = 'app_diplomatic_report' %}
     {% set title = report.subjectLabel %}
     {% set location = report.location ?? report.guildName ?? '—' %}
@@ -87,7 +103,7 @@
     {% set title = 'Transport · '~report.snapshot.sender~' → '~report.snapshot.recipient %}
     {% set location = report.snapshot.destination %}
     {% set occurredAt = report.createdAt %}
-    {% set state = {traveling:'En route', delivered:'Livré', refused:'Refusé'}[report.status]|default(report.status) %}
+    {% set state = {traveling:'En route', delivered:'Livré', refused:'Refusé'}[report.status]|default('État historique') %}
     {% set stateClass = report.status == 'delivered' ? 'is-success' : (report.status == 'refused' ? 'is-risk' : '') %}
     {% set extra = '' %}
 {% endif %}
@@ -98,7 +114,7 @@
 {% endif %}
 <a class="report-row{{ entryNew ? ' is-unread' : '' }}" {% if entry.kind == 'combat' and entry.key == selectedKey %}aria-current="true"{% endif %}
    href="{{ detailUrl }}">
-    <span class="report-copy"><strong>{{ title }}</strong>{% if entryNew %}<span class="report-new-label">Nouveau</span>{% endif %}{% if extra %}<small>{{ extra }}</small>{% endif %}</span>
+    <span class="report-copy"><strong>{{ title }}</strong>{% if entryNew %}<span class="report-new-label{{ entry.kind in ['espionage', 'combat'] ? ' report-risk-label' }}">Nouveau</span>{% endif %}{% if extra %}<small>{{ extra }}</small>{% endif %}</span>
     <span class="player-report-type">
         <span class="player-report-kind">{{ reportKinds[entry.kind]|default('Rapport') }}</span>
         <span class="badge core-report-state {{ stateClass }}">{{ state }}</span>

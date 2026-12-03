@@ -168,7 +168,7 @@ final class CombatReportPresenter
         $slug = (string) $unit['slug'];
         $key = $owner.':'.$slug.$suffix;
         $prices[$key] = $unit['replacement_cost'] ?? null;
-        $groups[$key] = ['unit' => (string) ($unit['label'] ?? $slug), 'slug' => $slug, 'tier' => $tier, 'label' => $label, 'role' => $role, 'side' => $side, 'round' => $round, 'initial' => (int) $unit['quantity'], 'lost' => (int) ($snapshot['losses'][$key] ?? 0)];
+        $groups[$key] = ['unit' => (string) ($unit['label'] ?? 'Unité archivée'), 'slug' => $slug, 'tier' => $tier, 'label' => $label, 'role' => $role, 'side' => $side, 'round' => $round, 'initial' => (int) $unit['quantity'], 'lost' => (int) ($snapshot['losses'][$key] ?? 0)];
         // L'identifiant historique se termine par le rang de l'unité dans son groupe.
         // On indexe le préfixe une seule fois, y compris pour un rapport qui compte des millions d'unités.
         $units[$owner.':'.$role.':'.$slug.$suffix] = ['key' => $key, 'quantity' => (int) $unit['quantity']];

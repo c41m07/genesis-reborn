@@ -104,13 +104,29 @@ test('Chantier, estimation, colonisation, transport et exploration réels', asyn
   runIsolatedSql(process.env.BROWSER_ROUTER, `INSERT INTO player_technology (player_universe_id,slug,tier,level) SELECT owner_id,'engineering_foundations','basic',5 FROM planet WHERE id=${origin} UNION ALL SELECT owner_id,'naval_engineering','basic',5 FROM planet WHERE id=${origin} UNION ALL SELECT owner_id,'modular_cargo_bays','basic',1 FROM planet WHERE id=${origin}`);
   await page.reload();
   const card=slug=>page.locator('#item-'+slug+'-basic');
-  await card('shipyard').getByRole('button',{name:/Améliorer .* niveau 1/}).click();accelerateQueuedItem(process.env.BROWSER_ROUTER,email,'building','shipyard');await page.reload();await expect(page.locator('#item-shipyard-basic .catalogue-level-badge')).toHaveText('Niv. 1',{timeout:30000});
-  await card('shipyard').getByRole('button',{name:/Améliorer .* niveau 2/}).click();accelerateQueuedItem(process.env.BROWSER_ROUTER,email,'building','shipyard');await page.reload();await expect(page.locator('#item-shipyard-basic .catalogue-level-badge')).toHaveText('Niv. 2',{timeout:30000});
+  const placeOrder = async button => {
+    const action = await button.evaluate(control => control.form.action);
+    // L’accélération agit sur une commande déjà acceptée par le serveur.
+    const [response] = await Promise.all([
+      page.waitForResponse(item => item.url() === action && item.request().method() === 'POST'
+        && item.request().headers()['x-genesis-live'] === '1'),
+      button.click(),
+    ]);
+    expect(response.ok()).toBe(true);
+    expect((await response.json()).regions?.queues).toBeTruthy();
+  };
+  for (const level of [1, 2]) {
+    const button = card('shipyard').getByRole('button', { name: new RegExp('Améliorer .* niveau ' + level) });
+    await placeOrder(button);
+    accelerateQueuedItem(process.env.BROWSER_ROUTER, email, 'building', 'shipyard');
+    await page.reload();
+    await expect(card('shipyard').locator('.catalogue-level-badge')).toHaveText('Niv. ' + level, { timeout: 30000 });
+  }
   for(const [slug,label] of [['probe','Sonde de reconnaissance'],['colony_ship','Vaisseau colonisateur'],['transport','Cargo de ligne']]) {
     await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Chantier spatial',exact:true}).click();
     const action=card(slug).getByRole('button',{name:new RegExp('^(Construire|Ajouter à la file) : '+label+' × 1$')});
     await expect(action).toBeEnabled();
-    await action.click();
+    await placeOrder(action);
   }
   await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Chantier spatial',exact:true}).click();
   accelerateShipyard(process.env.BROWSER_ROUTER,email);
@@ -249,7 +265,28 @@ test('Bénéfices des niveaux, arbre technologique et prérequis visuels',async(
   await expect(page.getByRole('heading',{name:'Extracteur · Énergie',exact:true})).toHaveCount(0);
   const central=page.locator('#item-power_plant-basic');await expect(central.locator('.card-benefits')).toContainText('Production');await expect(central.locator('.card-benefits')).toContainText(/\+\d/);
 
-  await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Recherche',exact:true}).click();await expect(page.locator('.technology-tree')).toHaveCount(0);await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Guide technologique',exact:true}).click();await expect(page.locator('.tech-node:visible').first()).toBeVisible();const propulsion=page.locator('#tech-vector_propulsion-basic');await expect(propulsion.locator('summary')).toContainText('Niveau');await expect(propulsion.locator('summary')).toContainText('Verrouillé');await propulsion.locator('summary').click();await page.getByRole('button',{name:'Voir les dépendances'}).click();await expect(page.locator('#technology-detail')).toContainText('Génie civil');await expect(page.locator('#technology-detail')).toContainText('Laboratoire');
+  const navigation = page.getByRole('navigation', { name: 'Navigation principale', exact: true });
+  await navigation.getByRole('link', { name: 'Recherche', exact: true }).click();
+  await expect(page.locator('.technology-tree')).toHaveCount(0);
+  await navigation.getByRole('link', { name: 'Guide technologique', exact: true }).click();
+  // Sans le contrôleur, le résumé natif s’ouvre mais n’alimente pas le panneau de dépendances.
+  await expect(page.locator('.technology-tree')).toHaveClass(/technology-enhanced/);
+  const propulsion = page.locator('#tech-vector_propulsion-basic > summary');
+  await expect(propulsion).toContainText('Niveau');
+  await expect(propulsion).toContainText('Verrouillé');
+  await propulsion.click();
+  const detail = page.locator('#technology-detail');
+  await expect(detail).toBeVisible();
+  // Le Guide joueur ouvre une vue dédiée, pas le dépliant de l’arbre générique.
+  await detail.getByRole('button', { name: 'Voir les dépendances', exact: true }).click();
+  await expect(page).toHaveURL(/#tech-vector_propulsion-basic\/dependances$/);
+  await expect(detail.getByRole('heading', { name: 'Dépendances', exact: true })).toBeVisible();
+  const dependencies = detail.locator('.guide-dependencies .guide-rows');
+  await expect(dependencies.getByRole('button', { name: 'Laboratoire colonial', exact: true })).toBeVisible();
+  await expect(dependencies.getByRole('button', { name: 'Architecture navale', exact: true })).toBeVisible();
+  const earlier = detail.locator('details.guide-secondary').filter({ has: page.locator('summary').filter({ hasText: /^Étapes précédentes \(/ }) });
+  await earlier.locator('summary').click();
+  await expect(earlier.getByText('Génie civil colonial', { exact: true })).toBeVisible();
 });
 
 test('La préférence révèle les rangs verrouillés du catalogue', async ({page}) => {

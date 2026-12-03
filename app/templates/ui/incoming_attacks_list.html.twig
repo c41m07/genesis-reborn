@@ -2,20 +2,21 @@
 {% import 'ui/macros.html.twig' as ui %}
 {% set fleets = attacks|default([]) %}
 {% set campaignConvoys = campaign_incoming|default([]) %}
-{% set threats = fleets|filter(fleet => fleet.mission in ['attack', 'conquer'])|length %}
+{% set threats = fleets|filter(fleet => fleet.mission in ['attack', 'conquer', 'voraclys_pursuit'])|length %}
 <section class="panel flight-operations incoming-attack-panel{{ threats ? ' has-hostile' : '' }}" aria-labelledby="incoming-attacks-heading">
 <div class="section-heading"><div><h2 id="incoming-attacks-heading">{{ ui.icon('fleet') }} Flottes entrantes <span class="badge" data-incoming-panel-count>{{ fleets|length + campaignConvoys|length }}</span></h2></div><a href="{{ path('app_fleets') }}" class="inline-link">Voir les flottes {{ ui.icon('arrow') }}</a></div>
 {% if threats %}<p class="flight-idle">{{ threats }} attaque{{ threats == 1 ? '' : 's' }} détectée{{ threats == 1 ? '' : 's' }} · Organisez votre défense et vos renforts avant l’impact.</p>{% endif %}
 {% for fleet in fleets %}
-{% set hostile = fleet.mission in ['attack', 'conquer'] %}
+{% set hostile = fleet.mission in ['attack', 'conquer', 'voraclys_pursuit'] %}
 {% set pendingOrbit = fleet.mission == 'orbit' and fleet.status == 'orbit_pending' %}
 {% set detail = fleet.incomingDetail|default(null) %}
 {% set detail_id = 'incoming-fleet-details-'~fleet.id %}
 <article class="flight-operation{{ hostile ? ' is-hostile' : '' }}" data-incoming-attack="{{ fleet.id }}" data-incoming-kind="{{ hostile ? 'attack' : 'arrival' }}" data-mission="{{ fleet.mission }}"{% if detail %} data-controller="hover-details" data-action="pointerenter->hover-details#enter pointerleave->hover-details#leave focusout->hover-details#blur keydown->hover-details#escape click->hover-details#card"{% endif %}>
 <div class="operation-heading"><span class="operation-type">{{ ui.icon('fleet') }} {{ fleet.missionLabel }}</span><span class="badge">{{ hostile ? 'ATTAQUE DÉTECTÉE' : (pendingOrbit ? 'À ACCEPTER' : 'ALLER') }}</span></div>
-<p class="flight-ownership">{{ fleet.ownerName }} · Flotte entrante</p>
+<p class="flight-ownership">{{ fleet.mission == 'voraclys_pursuit' ? 'Léviathan en approche' : fleet.ownerName ~ ' · Flotte entrante' }}</p>
 <div class="flight-route"><span>{{ fleet.originName }}{% if fleet.originCoordinates %}<small>{{ fleet.originCoordinates }}</small>{% endif %}</span>{{ ui.icon('arrow') }}<span>{{ fleet.destinationName }}<small>{{ fleet.destinationCoordinates }}</small></span></div>
-<p class="incoming-fleet-summary">{{ fleet.shipCount|quantity(0) }} vaisseau{{ fleet.shipCount == 1 ? '' : 'x' }} · {{ fleet.fleetPoints|quantity(0) }} point{{ fleet.fleetPoints == 1 ? '' : 's' }}</p>
+{% if fleet.mission != 'voraclys_pursuit' %}<p class="incoming-fleet-summary">{{ fleet.shipCount|quantity(0) }} vaisseau{{ fleet.shipCount == 1 ? '' : 'x' }} · {{ fleet.fleetPoints|quantity(0) }} point{{ fleet.fleetPoints == 1 ? '' : 's' }}</p>
+{% endif %}
 {% if pendingOrbit %}<p class="flight-idle">Demande d’orbite à traiter.</p>
 {% elseif fleet.arrivalAt %}
 {# Une attaque masque son départ : ne pas inventer une progression ni révéler cette date. #}
@@ -25,10 +26,11 @@
 {% set percent = max(0, min(100, ('now'|date('U') - fleet.departureAt|date('U')) / duration * 100)) %}
 <div class="progress-track" role="progressbar" aria-label="Arrivée de la flotte entrante {{ fleet.id }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ percent|round }}"><span style="width:{{ percent }}%"></span></div>
 {% endif %}
-<div class="progress-times"><span>{{ hostile ? 'Impact dans' : 'Arrivée dans' }} <time datetime="{{ fleet.arrivalAt }}" data-incoming-impact="{{ fleet.arrivalAt }}" data-incoming-kind="{{ hostile ? 'attack' : 'arrival' }}" aria-live="off">{{ fleet.arrivalAt|date('d/m/Y H:i:s',preferences.timezone|default(app.user.preferences.timezone|default('Europe/Paris'))) }}</time></span></div>
+<div class="progress-times"><span>{{ hostile ? 'Impact dans' : 'Arrivée dans' }} <time datetime="{{ fleet.arrivalAt }}" data-incoming-impact="{{ fleet.arrivalAt }}" data-incoming-kind="{{ hostile ? 'attack' : 'arrival' }}" aria-live="off">{{ fleet.arrivalAt|date('d/m/Y H:i:s',player_timezone()) }}</time></span></div>
 </div>
 {% endif %}
 <div class="incoming-fleet-actions d-flex flex-wrap"><a class="inline-link" href="{{ path('app_colony',{id:fleet.destinationPlanetId}) }}">Ouvrir la colonie {{ fleet.destinationName }} {{ ui.icon('arrow') }}</a>
+{% if fleet.mission == 'voraclys_pursuit' %}<a class="inline-link" href="{{ path('app_voraclys_hunt', {id:fleet.appearance,colony:fleet.destinationPlanetId}) }}">Organiser la défense</a>{% endif %}
 {% if fleet.transportReportId is defined %}
 <a class="inline-link" href="{{ path('app_transport_report', {id: fleet.transportReportId}) }}">Consulter le récapitulatif du transport {{ ui.icon('arrow') }}</a>
 {% endif %}

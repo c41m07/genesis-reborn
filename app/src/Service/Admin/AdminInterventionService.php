@@ -42,7 +42,7 @@ final class AdminInterventionService
                 if (!isset($rows[$slug])) throw new \DomainException('Stocks de la colonie incomplets : aucune correction appliquée.');
                 $before[$slug] = $rows[$slug]->currentStock;
                 $after[$slug] = $before[$slug] + ($operation === 'add' ? $amount : -$amount);
-                if ($after[$slug] < 0 || $after[$slug] > $this->resources->capacity($planet, $slug, $levels)) throw new \DomainException('Correction refusée : stock négatif ou capacité d’entrepôt dépassée pour '.$slug.'.');
+                if ($after[$slug] < 0 || $after[$slug] > $this->resources->capacity($planet, $slug, $levels)) throw new \DomainException('Correction refusée : stock négatif ou capacité d’entrepôt dépassée pour '.$this->catalog->displayLabel($slug).'.');
             }
             foreach ($after as $slug=>$stock) $rows[$slug]->currentStock = $stock;
             $this->audit($actor, 'admin_resources_adjust', 'planet', $planet->id, $reason, ['player_id'=>$playerId, 'universe_id'=>$membership->universe->id, 'operation'=>$operation, 'amounts'=>$values, 'before'=>$before, 'after'=>$after]);

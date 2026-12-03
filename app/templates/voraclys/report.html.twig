@@ -1,0 +1,27 @@
+{% extends 'base.html.twig' %}
+{% block title %}Rapport de combat · Voraclys{% endblock %}
+{% block body %}
+<article class="rr-sheet player-report-detail" data-page-sections="disabled">
+    {% include 'ui/report_back_link.html.twig' %}
+    <header class="rr-result">
+        <p class="rr-kicker">Rapport de combat · N° {{ report.id }}</p>
+        <h1>{{ constant('App\\Entity\\VoraclysReport::PHASES')[report.phase] }}</h1>
+        <p><strong>{{ constant('App\\Entity\\VoraclysReport::OUTCOMES')[report.outcome] }}</strong> · {{ report.location }}</p>
+        <time datetime="{{ report.createdAt|date('c','UTC') }}">{{ report.createdAt|date('d/m/Y à H:i:s', preferences.timezone) }}</time>
+    </header>
+    {% include 'ui/report_notice_form.html.twig' with {report_notice_kind:'voraclys'} %}
+    <section class="rr-card">
+        <h2>Vos tirs et vos pertes</h2>
+        <p><strong>{{ report.rounds|reduce((total, row) => total + row.damage, 0)|quantity(1) }} dégâts infligés</strong> · {{ report.rounds|reduce((total, row) => total + row.losses, 0)|quantity }} vaisseaux perdus</p>
+        <ol>
+            {% for row in report.rounds %}
+                <li><strong>{{ row.breath ? 'Dernier Souffle' : 'Round ' ~ row.round }}</strong> · {{ row.time|date('H:i:s',preferences.timezone) }}
+                    {% if row.retaliation|default(null) and not row.breath %} · {{ constant('App\\Service\\Voraclys\\VoraclysRules::FLEET_ATTACK_NAMES')[row.retaliation.kind] }} · {{ row.retaliation.hits }} coup{{ row.retaliation.hits > 1 ? 's' }}{% endif %}
+                    <p>{{ row.damage|quantity(1) }} dégâts de vos forces · {{ row.losses|quantity }} perte{{ row.losses == 1 ? '' : 's' }}.
+                    Vitalité de la cible : {{ row.before|number_format(2, ',', ' ') }} % avant le round, {{ row.after|number_format(2, ',', ' ') }} % après.</p>
+                </li>
+            {% endfor %}
+        </ol>
+    </section>
+</article>
+{% endblock %}

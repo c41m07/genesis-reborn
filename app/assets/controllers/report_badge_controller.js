@@ -36,15 +36,20 @@ export default class extends Controller {
         try {
             const response = await fetch(this.urlValue, { headers: { Accept: 'application/json' }, signal: request.signal });
             if (!response.ok || response.redirected) return;
-            const { count, membership } = await response.json();
+            const { count, membership, urgent } = await response.json();
             if (request.signal.aborted || membership !== this.membershipValue || !Number.isInteger(count) || count < 0) return;
             for (const badge of this.countTargets) {
+                badge.classList.toggle('report-risk-badge', urgent === true);
                 badge.hidden = count === 0;
                 badge.textContent = count > 99 ? '99+' : String(count);
             }
-            for (const indicator of this.indicatorTargets) indicator.hidden = count === 0;
+            for (const indicator of this.indicatorTargets) {
+                indicator.hidden = count === 0;
+                indicator.classList.toggle('report-risk-badge', urgent === true);
+            }
             for (const description of this.descriptionTargets) {
-                description.textContent = count === 0 ? '' : count === 1 ? '1 rapport non lu' : count + ' rapports non lus';
+                const unread = count === 0 ? '' : count === 1 ? '1 rapport non lu' : count + ' rapports non lus';
+                description.textContent = urgent ? unread + ' · Combat ou espionnage à consulter' : unread;
             }
         } catch {
             // Garder l’état précédent jusqu’à la prochaine lecture autorisée.

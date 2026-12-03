@@ -156,7 +156,7 @@ test('L8 A : règles complètes, calendriers et reprise d’empire', async ({ pa
   await page.goto('/univers');
   await expect(omega).toContainText('OUVERTURE PROGRAMMÉE');
   await expect(omega.getByRole('timer')).toBeVisible();
-  await expect(omega).toContainText('UTC');
+  await expect(omega).toContainText('Europe/Paris');
   await expect(turbo).toContainText('INACCESSIBLE');
   await expect(page.locator('.universe-card button')).toHaveCount(0);
   await checkBounds(page, 320);

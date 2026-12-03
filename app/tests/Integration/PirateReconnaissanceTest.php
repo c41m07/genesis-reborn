@@ -600,6 +600,21 @@ final class PirateReconnaissanceTest extends KernelTestCase
                     $db->executeStatement($query->getStatement(), $query->getParameters(), $query->getTypes());
                 }
             }
+            // Les tables propres aux événements existent déjà. Rejouer leurs extensions de la notice sur le schéma pirate.
+            foreach (['Version20261201142000', 'Version20261203171000'] as $version) {
+                require_once dirname(__DIR__, 2).'/migrations/'.$version.'.php';
+                $class = 'DoctrineMigrations\\'.$version;
+                $extension = new $class($db, new NullLogger());
+                $extension->up(new Schema());
+                $noticeQueries = array_values(array_filter(
+                    $extension->getSql(),
+                    static fn ($query): bool => str_starts_with($query->getStatement(), 'ALTER TABLE report_notice'),
+                ));
+                self::assertCount(1, $noticeQueries);
+                $query = $noticeQueries[0];
+                $db->executeStatement($query->getStatement(), $query->getParameters(), $query->getTypes());
+            }
+
             self::assertTrue((new SchemaValidator($this->em))->schemaInSyncWithMetadata());
             self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM pirate_convoy_delivery'));
             self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM pirate_attack_campaign'));

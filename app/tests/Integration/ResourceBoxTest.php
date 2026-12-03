@@ -15,6 +15,8 @@ use Symfony\Component\Clock\MockClock;
 
 final class ResourceBoxTest extends KernelTestCase
 {
+    use \App\Tests\Support\WaitsForDatabaseLock;
+
     private EntityManagerInterface $em;
 
     protected function setUp(): void
@@ -125,6 +127,62 @@ final class ResourceBoxTest extends KernelTestCase
         self::assertSame('available', $legacy->status);
         self::assertSame('available', $permanent->status);
         self::assertArrayNotHasKey('expires_at', $permanent->payload);
+    }
+
+    public function testNorthpolWithdrawalsSerializeAndKeepResourcesBeyondTheColonyCapacity(): void
+    {
+        [$player, $planet] = $this->playerAndPlanet();
+        $member = $player->currentPlayerUniverse;
+        $container = self::getContainer();
+        $clock = $container->get('clock');
+        $this->em->wrapInTransaction(fn () => $container->get(BoostGrantService::class)->awardNorthpolBoxLocked($member, 1, ['metal' => 1000, 'nano' => 25]));
+        $box = $this->em->getRepository(PlayerBoost::class)->findOneBy(['sourceType' => 'northpol_convoy']);
+        $db = $this->em->getConnection();
+        $stock = $this->em->getRepository(\App\Entity\PlanetResource::class)->findOneBy(['planet' => $planet, 'resourceType' => 'metal']);
+        $stock->currentStock = 1000;
+        $this->em->flush();
+        $workers = [];
+        $db->beginTransaction();
+        try {
+            $db->fetchOne('SELECT id FROM player_universe WHERE id = ? FOR UPDATE', [$member->id]);
+            foreach (['a', 'b'] as $key) {
+                $process = new \Symfony\Component\Process\Process([
+                    PHP_BINARY, dirname(__DIR__).'/Support/concurrent_northpol.php', $clock->now()->format(DATE_ATOM),
+                    'withdraw', (string) $member->id, (string) $box->id, (string) $planet->id, str_repeat($key, 32),
+                ], timeout: 25);
+                $workers[] = $process;
+                $process->start();
+                $this->waitForLock($process, 'player_universe');
+            }
+            $db->commit();
+            foreach ($workers as $process) {
+                self::assertSame(0, $process->wait(), $process->getErrorOutput());
+            }
+        } finally {
+            if ($db->isTransactionActive()) $db->rollBack();
+            foreach ($workers as $process) $process->stop();
+        }
+        $this->em->refresh($box);
+        $this->em->refresh($stock);
+        self::assertSame(['metal' => 418, 'nano' => 25], $box->payload['resources']);
+        self::assertSame(1582.0, $stock->currentStock);
+        $levels = $container->get(\App\Repository\GameRepository::class)->levelsByTier(\App\Entity\PlanetBuilding::class, ['planet' => $planet]);
+        $capacity = $container->get(\App\Service\Colony\ResourceService::class)->capacity($planet, 'metal', $levels);
+        $stock->currentStock = $capacity - 7.5;
+        $this->em->flush();
+        $boxes = $container->get(ResourceBoxUseService::class);
+        self::assertSame(['metal' => 7, 'nano' => 25], $boxes->withdraw($member, $box->id, $planet->id, str_repeat('c', 32), [], maximum: true));
+        self::assertSame(['metal' => 411], $box->payload['resources']);
+        self::assertSame($capacity - 0.5, $stock->currentStock);
+        $expiry = $box->payload['expires_at'];
+        self::assertSame($clock->now()->modify('+1 year')->getTimestamp(), $expiry);
+        $clock->sleep($expiry - $clock->now()->getTimestamp());
+        self::assertTrue(ResourceBoxPolicy::hasExpired($box, $clock->now()));
+        $container->get(BoostGrantService::class)->refreshTimedInventory($member);
+        self::assertSame('expired', $box->status);
+        self::assertNotContains($box, $container->get(BoostGrantService::class)->inventory($member));
+        $this->expectExceptionMessage('Cette boîte a expiré.');
+        $boxes->withdraw($member, $box->id, $planet->id, str_repeat('d', 32), ['metal' => '1']);
     }
 
     public function testFullStorageRollsBackAllDepositsAndKeepsBoxIntact(): void

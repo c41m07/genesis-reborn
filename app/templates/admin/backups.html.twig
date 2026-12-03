@@ -1,0 +1,30 @@
+{% extends 'admin/layout.html.twig' %}
+{% block title %}Sauvegardes · Administration · Genesis Reborn{% endblock %}
+{% block body %}
+<header class="page-heading"><div><p class="eyebrow">Exploitation</p><h1>Sauvegardes</h1><p>Une archive MariaDB couvre les données de tous les univers. Les médias sur disque se sauvegardent séparément.</p></div></header>
+<div class="console-editor-grid"><section class="panel" aria-labelledby="backup-request">
+    <div class="admin-section-heading flex-wrap"><h2 id="backup-request">Sauvegarde à la demande</h2><a href="{{ path('app_admin_backups') }}">Actualiser l’état</a></div>
+    {% if backup.running %}
+        <p>{{ backup.recent ? 'Sauvegarde en cours.' : 'La sauvegarde a démarré. Son résultat reste à confirmer par le serveur.' }}</p>
+    {% elseif not backup.recent %}
+        <p>Service de sauvegarde indisponible. Le serveur doit relever les demandes pour activer ce formulaire.</p>
+    {% elseif backup.pending %}
+        <p>Demande en attente du prochain passage du serveur.</p>
+    {% else %}
+        <p>Le serveur conserve l’archive dans son dossier privé et vérifie son intégrité.</p>
+        <form method="post" action="{{ path('app_admin_backups') }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('admin_database_backup') }}">
+            <input type="hidden" name="ticket" value="{{ backup.token }}">
+            <button type="submit" class="primary">Demander une sauvegarde</button>
+        </form>
+    {% endif %}
+</section>
+<section class="panel" aria-labelledby="backup-results">
+    <h2 id="backup-results">Résultats des demandes du panneau</h2>
+    {% if backup.finished %}
+        <p>Dernière tentative le {{ backup.finished|date('d/m/Y à H:i T', preferences.timezone) }} · <strong>{{ {ok:'Archive vérifiée', failed:'Échec', unknown:'Résultat inconnu', expired:'Demande expirée avant exécution'}[backup.result] }}</strong></p>
+    {% endif %}
+    <p>{% if backup.lastSuccess %}Dernière archive vérifiée le {{ backup.lastSuccess|date('d/m/Y à H:i T', preferences.timezone) }}.{% else %}Aucune archive vérifiée depuis ce panneau.{% endif %}</p>
+    <a href="{{ path('app_admin_audit', {action:'database_backup_requested'}) }}">Consulter le journal des demandes</a>
+</section></div>
+{% endblock %}

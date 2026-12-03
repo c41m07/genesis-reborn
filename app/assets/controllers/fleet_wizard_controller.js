@@ -4,7 +4,7 @@ import { exactNumber } from '../quantity.js';
 const rankLabels = { basic: 'Basique', intermediate: 'Intermédiaire', superior: 'Supérieur' };
 
 export default class extends Controller {
-    static targets = ['step', 'indicator', 'counter', 'quantity', 'error', 'summary', 'recap', 'recapCount', 'recapRanks', 'recapMission', 'recapSpeed', 'recapShips', 'recapDestination', 'recapCargo', 'recapActions', 'recapNotice', 'stageActions', 'quotePanel', 'recapQuoteSlot', 'settlement', 'conquestWarning'];
+    static targets = ['step', 'indicator', 'counter', 'quantity', 'error', 'summary', 'recap', 'recapCount', 'recapRanks', 'recapMission', 'recapSpeed', 'recapShips', 'recapDestination', 'recapCargo', 'recapActions', 'recapNotice', 'stageActions', 'quotePanel', 'recapQuoteSlot', 'settlement', 'conquestWarning', 'selectionCount'];
 
     static values = { origin: String };
 
@@ -25,6 +25,15 @@ export default class extends Controller {
 
     next(event) {
         event.preventDefault();
+        if (this.currentStep === 1) {
+            const invalid = this.quantityTargets.find(input => !input.validity.valid);
+            if (invalid) {
+                const group = invalid.closest('details.fleet-ship-group');
+                if (group) group.open = true;
+                invalid.reportValidity();
+                return;
+            }
+        }
         if (this.currentStep === 1 && !this.hasComposition()) {
             this.showError('Choisissez au moins un vaisseau pour poursuivre.');
             const firstChoice = this.quantityTargets.find(input => !input.disabled);
@@ -42,6 +51,10 @@ export default class extends Controller {
         this.currentStep = Math.min(3, this.currentStep + 1);
         if (this.currentStep === 3) this.updateSummary();
         this.render(true);
+    }
+
+    requestQuote(event) {
+        if (this.currentStep === 1) this.next(event);
     }
 
     previous(event) {
@@ -121,7 +134,7 @@ export default class extends Controller {
     }
 
     updateRecap() {
-        if (!this.hasRecapTarget) return;
+        if (!this.hasRecapTarget && !this.hasSelectionCountTarget) return;
         // Le résumé de la composition ne compte que les champs actifs du formulaire.
         const selected = this.quantityTargets.filter(input => !input.disabled && Number(input.value) > 0);
         const ranks = { basic: 0, intermediate: 0, superior: 0 };
@@ -137,11 +150,39 @@ export default class extends Controller {
             badge.textContent = count ? exactNumber(count) + (count > 1 ? ' sélectionnés' : ' sélectionné') : '';
             badge.hidden = count === 0;
         }
+        if (this.hasSelectionCountTarget) {
+            this.selectionCountTarget.textContent = exactNumber(ships) + (ships > 1 ? ' vaisseaux sélectionnés' : ' vaisseau sélectionné');
+        }
+        if (this.hasRecapSpeedTarget) {
+            const speed = this.element.querySelector('[name="ratio"], [name="speed"]');
+            this.recapSpeedTarget.textContent = speed?.selectedOptions[0]?.textContent ?? '—';
+        }
+        if (this.hasRecapShipsTarget) this.renderSelectedShips(selected);
+        if (!this.hasRecapTarget) return;
         this.recapCountTarget.textContent = exactNumber(ships);
         this.recapRanksTarget.textContent = Object.entries(rankLabels)
             .map(([rank, label]) => exactNumber(ranks[rank]) + ' ' + label).join(' · ');
         this.recapRanksTarget.hidden = ships === 0;
-        this.recapShipsTarget.hidden = ships === 0;
+
+
+        const field = this.destinationField();
+        const missionField = this.element.querySelector('[name="mission"]');
+        if (this.hasRecapMissionTarget) this.recapMissionTarget.textContent = missionField?.selectedOptions[0]?.textContent ?? 'À choisir';
+        this.settlementTarget.hidden = missionField?.value !== 'colonize';
+        if (this.hasConquestWarningTarget) this.conquestWarningTarget.hidden = missionField?.value !== 'conquer';
+        const option = field?.selectedOptions?.[0];
+        this.recapDestinationTarget.textContent = this.hasDestination()
+            ? ((option ? (missionField?.value === 'explore' ? option.dataset.systemCoordinates : option.textContent.trim()) : field.value.trim()) || 'À choisir')
+            : 'À choisir';
+        if (this.hasRecapCargoTarget) {
+            const cargo = [...this.element.querySelectorAll('[name^="cargo["]')].filter(input => !input.disabled);
+            const total = cargo.reduce((sum, input) => sum + Math.max(0, Number(input.value) || 0), 0);
+            this.recapCargoTarget.textContent = this.currentStep === 1 ? 'Selon la mission' : (total ? exactNumber(total) + ' ressources' : 'Aucun');
+        }
+    }
+
+    renderSelectedShips(selected) {
+        this.recapShipsTarget.hidden = selected.length === 0;
         this.recapShipsTarget.replaceChildren(...selected.map(input => {
             const item = document.createElement('li');
             const image = document.createElement('img');
@@ -156,22 +197,6 @@ export default class extends Controller {
             item.append(image, name, total);
             return item;
         }));
-
-        const field = this.destinationField();
-        const missionField = this.element.querySelector('[name="mission"]');
-        if (this.hasRecapMissionTarget) this.recapMissionTarget.textContent = missionField?.selectedOptions[0]?.textContent ?? 'À choisir';
-        if (this.hasRecapSpeedTarget) this.recapSpeedTarget.textContent = this.element.querySelector('[name="ratio"]')?.selectedOptions[0]?.textContent ?? '—';
-        this.settlementTarget.hidden = missionField?.value !== 'colonize';
-        if (this.hasConquestWarningTarget) this.conquestWarningTarget.hidden = missionField?.value !== 'conquer';
-        const option = field?.selectedOptions?.[0];
-        this.recapDestinationTarget.textContent = this.hasDestination()
-            ? ((option ? (missionField?.value === 'explore' ? option.dataset.systemCoordinates : option.textContent.trim()) : field.value.trim()) || 'À choisir')
-            : 'À choisir';
-        if (this.hasRecapCargoTarget) {
-            const cargo = [...this.element.querySelectorAll('[name^="cargo["]')].filter(input => !input.disabled);
-            const total = cargo.reduce((sum, input) => sum + Math.max(0, Number(input.value) || 0), 0);
-            this.recapCargoTarget.textContent = this.currentStep === 1 ? 'Selon la mission' : (total ? exactNumber(total) + ' ressources' : 'Aucun');
-        }
     }
 
     quote() {

@@ -40,7 +40,7 @@
         <p>Désactiver un modèle ne supprime et n’annule aucune occurrence déjà programmée. Les contributions et récompenses acquises sont conservées.</p>
         <details class="admin-rotation-toggle">
             <summary>{{ editing.enabled ? 'Désactiver ce modèle' : 'Activer ce modèle' }}</summary>
-            <form method="post" action="{{ path('app_admin_weekly_rotation_toggle', {id: universe.id}) }}" class="admin-intervention-form">
+            <form method="post" action="{{ path('app_admin_weekly_rotation_toggle', {id: universe.id}) }}" class="admin-intervention-form console-decision">
                 <input type="hidden" name="_token" value="{{ csrf_token('weekly_rotation_toggle_' ~ universe.id) }}"><input type="hidden" name="key" value="{{ editing.key }}"><input type="hidden" name="enabled" value="{{ editing.enabled ? '0' : '1' }}">
                 <div class="admin-rotation-field d-grid"><label for="rotation-reason-{{ editing.key }}">Motif du changement</label><input id="rotation-reason-{{ editing.key }}" name="reason" maxlength="1000" required></div>
                 <button class="secondary">{{ editing.enabled ? 'Désactiver ce modèle' : 'Activer ce modèle' }}</button>

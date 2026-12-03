@@ -110,7 +110,7 @@ final class PerformanceStore
         }
         $interval = $hourly ? 'hour_utc' : 'DATE(hour_utc)';
         $where = 'hour_utc >= ? AND hour_utc < ? AND scope = ? AND metric = ?';
-        $params = [$since->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:00:00'), $until->format('Y-m-d H:00:00'), $scope, 'lcp'];
+        $params = [$since->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:00:00'), $until->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:00:00'), $scope, 'lcp'];
         if ($device !== null && in_array($device, ['mobile', 'desktop'], true)) {
             $where .= ' AND device = ?';
             $params[] = $device;

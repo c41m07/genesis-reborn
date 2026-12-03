@@ -154,7 +154,7 @@ final class FirstSteps
             return;
         }
 
-        // Un rapport « détecté » confirme le parcours d'apprentissage, pas l'obtention de renseignements.
+        // La preuve et la restitution dépendent de la mission accomplie, quel que soit le détail obtenu.
         $this->record($membership, FirstStep::Espionage, $report->createdAt);
         if ($guidedProbeConsumed && $report->probesSent === 1) {
             $this->rewards->replaceConsumedProbe($fleet);

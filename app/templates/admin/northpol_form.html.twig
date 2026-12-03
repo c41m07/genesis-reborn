@@ -1,0 +1,73 @@
+{% extends 'admin/layout.html.twig' %}
+{% block title %}Défense de Northpol · Administration{% endblock %}
+{% block body %}
+    {% include 'admin/_seasonal_events_navigation.html.twig' %}
+    <section class="page-heading">
+        <div>
+            <h1>Défense de Northpol</h1>
+            <p>Choisissez l’univers, le système et la journée des douze vagues, en heure de Paris.</p>
+        </div>
+        <span class="badge">1 sur 2 · Configuration</span>
+    </section>
+    <section class="panel" aria-labelledby="northpol-drafts">
+        <h2 id="northpol-drafts">Brouillons enregistrés</h2>
+        {% if listing.entries %}
+            <ul>
+                {% for draft in listing.entries %}
+                    <li><a href="{{ path('app_admin_game_event_northpol_edition', {id: draft.id}) }}">Ouvrir le brouillon n° {{ draft.id }}</a> · {{ draft.universeName }} · {{ draft.systemName ?? 'Destination à définir' }} · {{ draft.startsAt|date('d/m/Y à H:i', player_timezone()) }} ({{ player_timezone() }})</li>
+                {% endfor %}
+            </ul>
+            {% if listing.pages > 1 %}
+                <nav aria-label="Pages des brouillons">
+                    {% if listing.page > 1 %}<a href="{{ path('app_admin_game_event_northpol', {universe: universeId, page: listing.page - 1}) }}">Page précédente</a>{% endif %}
+                    Page {{ listing.page }} sur {{ listing.pages }}
+                    {% if listing.page < listing.pages %}<a href="{{ path('app_admin_game_event_northpol', {universe: universeId, page: listing.page + 1}) }}">Page suivante</a>{% endif %}
+                </nav>
+            {% endif %}
+        {% else %}
+            <p>{{ universeId ? 'Aucun brouillon dans cet univers.' : 'Aucun brouillon enregistré.' }}</p>
+        {% endif %}
+    </section>
+    <section class="panel" aria-labelledby="northpol-config">
+        <h2 id="northpol-config">Configuration de l’édition</h2>
+        <form class="admin-event-form" method="get" action="{{ path('app_admin_game_event_northpol') }}">
+            {% if firstDay %}<input type="hidden" name="firstDay" value="{{ firstDay }}">{% endif %}
+            <div class="admin-event-field">
+                <label for="northpol-universe">Univers</label>
+                <select id="northpol-universe" name="universe" required>
+                    <option value="">Choisir un univers</option>
+                    {% for universe in universes %}
+                        <option value="{{ universe.id }}"{% if universe.id == universeId %} selected{% endif %}>{{ universe.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="admin-event-field admin-northpol-form-action">
+                <button class="secondary">Afficher les systèmes</button>
+            </div>
+        </form>
+
+        {% if systems %}
+            <form class="admin-event-form" method="post" action="{{ path('app_admin_game_event_northpol') }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('admin_northpol_preview') }}">
+                <input type="hidden" name="universe" value="{{ universeId }}">
+                <div class="admin-event-field">
+                    <label for="northpol-system">Système de rendez-vous</label>
+                    <select id="northpol-system" name="system" required>
+                        <option value="">Choisir un système</option>
+                        {% for system in systems %}
+                            <option value="{{ system.id }}"{% if system.id == systemId %} selected{% endif %}>{{ system.name }} ({{ system.galaxy.coordinateCode }}:{{ system.number }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="admin-event-field">
+                    <label for="northpol-first-day">Journée de l’événement</label>
+                    <input id="northpol-first-day" name="firstDay" type="date" value="{{ firstDay }}" required aria-describedby="northpol-paris">
+                    <small id="northpol-paris">Toutes les deux heures, de 00 h 30 à 22 h 30 (Paris).</small>
+                </div>
+                <div class="admin-event-wide"><button class="primary">Vérifier le calendrier</button></div>
+            </form>
+        {% elseif universeId %}
+            <p>Aucun système disponible pour ce choix. Sélectionnez un autre univers.</p>
+        {% endif %}
+    </section>
+{% endblock %}

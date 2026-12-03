@@ -6,11 +6,25 @@ use App\Service\PirateCampaign\{PirateCampaignCatalogue, PirateCampaignTraffic, 
 use Psr\Clock\ClockInterface;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
+use Twig\TwigFilter;
+use App\Service\Catalog\GameCatalog;
+use App\Service\Admin\AdminDisplayLabels;
 final class GameUiExtension extends AbstractExtension
 {
     public function __construct(private GameShell $shell, private \App\Service\Universe\UniverseClosingClock $closingClock, private CatalogueItemLink $catalogueLinks,
         private PiratePilotGate $pirateCampaign, private ClockInterface $clock, private PirateCampaignTraffic $pirateTraffic,
-        private \App\Service\Boost\TimedBoostEffects $timedBoosts, private CatalogFilters $filters) {}
+        private \App\Service\Boost\TimedBoostEffects $timedBoosts, private CatalogFilters $filters, private GameCatalog $catalog) {}
+    public function getFilters(): array
+    {
+        return [
+            new TwigFilter('catalog_label', $this->catalog->displayLabel(...)),
+            new TwigFilter('audit_details', fn (array $details, string $zone): string => AdminDisplayLabels::details($details, $this->catalog, $zone)),
+            new TwigFilter('audit_action', AdminDisplayLabels::action(...)),
+            new TwigFilter('audit_target', AdminDisplayLabels::target(...)),
+            new TwigFilter('outbox_kind', AdminDisplayLabels::outbox(...)),
+        ];
+    }
+
     public function getFunctions():array
     {
         return [new TwigFunction('ship_table_groups', $this->filters->shipTableGroups(...)),

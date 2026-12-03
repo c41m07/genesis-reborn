@@ -1,0 +1,56 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ event.name }} · Événements · Genesis Reborn{% endblock %}
+{% block body %}
+{% set zone = preferences.timezone %}
+<div class="events-space event-redesign player-event-board event-dossier" data-page-sections="disabled">
+    <a class="inline-link" href="{{ path('app_game_events') }}">‹ Retour aux événements</a>
+    <header class="panel event-cover">
+        {% include 'events/_illustration.html.twig' with {kind:kind} only %}
+        <div class="event-cover-copy">
+            <p class="event-board-eyebrow">{{ event.universe ? event.universe.name : 'Tous les univers' }} · {{ upcoming ? 'À venir' : 'En cours' }}</p>
+            <h1>{{ event.name }}</h1>
+            {% if kind == 'voraclys' %}<p>Les veilleurs le reconnaissent aux étoiles qui s’éteignent une à une sur son passage.</p>{% endif %}
+        </div>
+    </header>
+    {% include 'ui/event_navigation.html.twig' %}
+    <div class="row g-3">
+        <div class="col-12 col-lg-8">
+            <section class="panel h-100" aria-labelledby="event-brief">
+                <h2 id="event-brief">{{ kind == 'voraclys' ? 'Le Dévoreur de mondes' : 'À propos de cet événement' }}</h2>
+                {% if kind == 'voraclys' %}
+                    <p>La veilleuse de l’observatoire crut d’abord qu’une rangée de pixels venait de lâcher. Elle prit sa lunette. Dans l’oculaire aussi, il manquait une rangée d’étoiles. Une à une, les étoiles reparurent derrière une longue queue. Elle appela la corvette <i>Traverse</i>, déjà sur place. « Vous voyez sa tête ? » La réponse mit quelques secondes à venir. « On la cherchait du mauvais côté. »</p>
+                    <p>La canonnière de la <i>Traverse</i> gardait un crayon gras pour marquer les impacts sur la vitre de son viseur. Au premier échange, les tirs de l’escadre soulevèrent une écaille. Elle traça une croix. Puis la queue du Léviathan balaya les chasseurs, revint sur eux et faucha deux croiseurs à l’autre bout de la formation. L’enregistreur compta vingt-cinq coups de queue. Sur la vitre, il n’y avait toujours qu’une croix.</p>
+                    <details><summary>Lire le journal de combat de la Traverse</summary>
+                        <p>Au deuxième échange, la canonnière eut les crocs violets en plein viseur. Douze morsures en quelques secondes. Elle entendait les pilotes donner leur position pour qu’on les récupère. Au troisième, elle vit la gorge de Voraclys s’éclairer. Un seul Souffle traversa la ligne des croiseurs. Plus tard, aux chantiers, elle comprit pourquoi cette ligne avait été visée. De toutes les classes engagées, c’était celle qui aurait coûté le plus cher à remplacer.</p>
+                        <p>Queue, crocs, Souffle. Quand la gorge s’alluma de nouveau au sixième échange, la canonnière eut le temps de prévenir les croiseurs. Au neuvième, ils la prévinrent les premiers. Après le dixième, les survivants mirent le cap sur leur colonie. Sur l’écran arrière, les étoiles continuaient de disparaître dans leur sillage. La canonnière fit porter le message en clair pour que le port l’entende aussi. « Il nous suit. »</p>
+                        <p>Une escadre voisine intercepta Voraclys à l’entrée du système. Même blessé, il gardait le cap. Sa queue filait droit derrière lui. Entre deux Souffles, les pilotes purent longer son flanc et tirer sous l’écaille soulevée. À la passerelle, l’heure d’impact ne bougea pas d’une seconde. Quand les intercepteurs décrochèrent, les batteries de la colonie et les flottes de secours ouvrirent le feu. Depuis le sol, la veilleuse vit reparaître une première étoile. Elle resta à la lunette pour compter les autres.</p>
+                    </details>
+                {% endif %}
+                {% if event.description %}<p class="event-description">{{ event.description }}</p>{% endif %}
+                {% if event.type == 'production_bonus' %}<p>La production de ressources de vos colonies augmente de <strong>{{ event.parameters.percentage }} %</strong> pendant la période indiquée.</p>
+                {% elseif kind != 'voraclys' and not event.description %}<p>Le commandement a publié cette {{ event.type == 'announcement' ? 'annonce' : 'opération' }} pour {{ event.universe ? 'les empires de ' ~ event.universe.name : 'tous les univers' }}.</p>{% endif %}
+                {% if kind == 'voraclys' %}
+                    <h3>Rencontrer Voraclys</h3>
+                    <p>Sans cible, il reste une heure dans chaque système. Son trajet de dix minutes est visible dans Galaxie. Il est invulnérable jusqu’à son arrivée.</p>
+                    {% if event.parameters.voraclys.rules|default(null) %}
+                        {% include 'voraclys/_risks.html.twig' with {rules:event.parameters.voraclys.rules, phase:signal.phase|default('resting')} only %}
+                    {% else %}<p>Cette apparition est ouverte à l’observation.</p>{% endif %}
+                {% endif %}
+            </section>
+        </div>
+        <div class="col-12 col-lg-4">
+            <section class="panel" aria-labelledby="event-schedule">
+                <h2 id="event-schedule">{{ signal ? 'Dernier signal' : 'Calendrier' }}</h2>
+                {% if signal %}{% include 'events/_voraclys_status.html.twig' %}{% endif %}
+                <dl class="event-period">
+                    {% for label, date in {Début:event.startsAt, Fin:event.endsAt} %}
+                        <div><dt>{{ label }}</dt><dd><time datetime="{{ date|date('c','UTC') }}">{{ date|date('d/m/Y à H:i', zone) }}</time></dd></div>
+                    {% endfor %}
+                </dl>
+                {% if signal and signal.phase not in ['defeated','devoured','withdrawn'] %}<a class="secondary" href="{{ path('app_voraclys_position',{id:event.id}) }}">Localiser Voraclys dans Galaxie</a>{% endif %}
+                {% if signal and signal.hunt and signal.phase != 'migrating' %}<a class="secondary" href="{{ path('app_voraclys_hunt',{id:event.id}) }}">{{ signal.phase in ['resting','assault'] ? 'Préparer un assaut' : 'Consulter la chasse' }}</a>{% endif %}
+            </section>
+        </div>
+    </div>
+</div>
+{% endblock %}

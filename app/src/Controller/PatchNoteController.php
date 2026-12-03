@@ -3,6 +3,8 @@
 declare (strict_types=1);
 namespace App\Controller;
 
+use App\Service\Player\PlayerTime;
+
 use App\Entity\{AdminAuditLog, PatchNote, Player};
 use App\Repository\PatchNoteRepository;
 use App\Service\Admin\PatchNoteEditor;
@@ -47,7 +49,7 @@ final class PatchNoteController extends AbstractController
     public function create(Request $request, EntityManagerInterface $em, PatchNoteEditor $editor): Response
     {
         $note = new PatchNote();
-        $draft = $editor->draft($note);
+        $draft = PlayerTime::convertFields($editor->draft($note), ['publishedAt'], 'UTC', PlayerTime::timezone($this->getUser()));
         $error = null;
         if ($request->isMethod('POST')) {
             if (!$this->isCsrfTokenValid('patchnote_create', $request->request->get('_token'))) {
@@ -55,7 +57,7 @@ final class PatchNoteController extends AbstractController
             }
             $draft = $this->submittedDraft($request);
             try {
-                $editor->apply($note, $draft);
+                $editor->apply($note, PlayerTime::submitted($request, $this->getUser(), $draft, ['publishedAt'], original: ['publishedAt' => $note->publishedAt]));
                 $em->persist($note);
                 $em->flush();
                 $this->audit($em, 'patchnote_created', $note);
@@ -75,7 +77,7 @@ final class PatchNoteController extends AbstractController
     #[IsGranted('ROLE_ADMIN')]
     public function edit(PatchNote $note, Request $request, EntityManagerInterface $em, PatchNoteEditor $editor): Response
     {
-        $draft = $editor->draft($note);
+        $draft = PlayerTime::convertFields($editor->draft($note), ['publishedAt'], 'UTC', PlayerTime::timezone($this->getUser()));
         $error = null;
         if ($request->isMethod('POST')) {
             if (!$this->isCsrfTokenValid('patchnote_edit_' . $note->id, $request->request->get('_token'))) {
@@ -84,7 +86,7 @@ final class PatchNoteController extends AbstractController
             $draft = $this->submittedDraft($request);
             $old = $note->status;
             try {
-                $editor->apply($note, $draft);
+                $editor->apply($note, PlayerTime::submitted($request, $this->getUser(), $draft, ['publishedAt'], original: ['publishedAt' => $note->publishedAt]));
                 $note->updatedAt = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
                 $action = 'patchnote_updated';
                 if ($old !== $note->status) {

@@ -27,7 +27,7 @@ final class PatchNoteEditor
         // Valider entièrement le brouillon avant de modifier une entité suivie par Doctrine.
         // trim() efface aussi les caractères nuls : les refuser avant cette normalisation.
         if (str_contains($draft['publishedAt'], "\0")) {
-            throw new \DomainException('Renseignez une date de publication UTC valide.');
+            throw new \DomainException('Renseignez une date de publication valide.');
         }
         $values = array_map(trim(...), $draft);
         foreach (['title', 'version', 'summary', 'content'] as $field) {
@@ -48,13 +48,13 @@ final class PatchNoteEditor
         $publishedAt = null;
         if ($values['publishedAt'] !== '') {
             if (!preg_match('/^[1-9]\\d{3}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2})?$/D', $values['publishedAt'])) {
-                throw new \DomainException('Renseignez une date de publication UTC valide.');
+                throw new \DomainException('Renseignez une date de publication valide.');
             }
-            // Le champ datetime-local exprime ici une date UTC, sans conversion implicite du navigateur.
+            // Le contrôleur transmet au service une valeur déjà convertie en UTC.
             $format = strlen($values['publishedAt']) === 19 ? 'Y-m-d\TH:i:s' : 'Y-m-d\TH:i';
             $publishedAt = \DateTimeImmutable::createFromFormat('!'.$format, $values['publishedAt'], new \DateTimeZone('UTC'));
             if ($publishedAt === false || $publishedAt->format($format) !== $values['publishedAt']) {
-                throw new \DomainException('Renseignez une date de publication UTC valide.');
+                throw new \DomainException('Renseignez une date de publication valide.');
             }
         }
         if ($values['status'] === 'draft') {

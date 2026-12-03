@@ -9,6 +9,7 @@ use Psr\Clock\ClockInterface;
 
 final class ResourceBoxPolicy
 {
+    public const NORTHPOL = 'northpol';
     public const CONVOY_SHELF_SECONDS = 86400;
 
     public static function hasExpired(PlayerBoost $box, \DateTimeImmutable $now): bool
@@ -45,6 +46,19 @@ final class ResourceBoxPolicy
     public function validatePayload(array $payload): array
     {
         $format=$payload['format'] ?? '';
+        if ($format === self::NORTHPOL) {
+            $resources = $payload['resources'] ?? null;
+            if (!is_array($resources) || !$resources || array_diff_key($resources, $this->catalog->rules()['resources'])) {
+                throw new \DomainException('Contenu de la boîte de Northpol invalide.');
+            }
+            foreach ($resources as $amount) {
+                if (!is_int($amount) || $amount <= 0 || $amount > 9007199254740991) {
+                    throw new \DomainException('Quantité de ressources Northpol invalide.');
+                }
+            }
+
+            return ['format' => $format, 'label' => 'Boîte de Northpol', 'resources' => $resources];
+        }
         if ($format === 'market_overflow') {
             $resources = $payload['resources'] ?? null;
             if (!is_array($resources) || count($resources) !== 1) {

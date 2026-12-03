@@ -94,7 +94,7 @@ final readonly class EditorialLibrary
             $date = $now;
             if ($when !== '') {
                 $date = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$when,new \DateTimeZone('UTC'));
-                if (!$date || $date->format('Y-m-d\TH:i') !== $when || $date <= $now) throw new \DomainException('Indiquez une date UTC future.');
+                if (!$date || $date->format('Y-m-d\TH:i') !== $when || $date <= $now) throw new \DomainException('Indiquez une date future.');
             }
             $revision->publishAt = $date;
             $this->actions->log($actor,'editorial_published','editorial_revision',$revision->id,['code'=>$revision->code,'at'=>$date->format(DATE_ATOM)]);

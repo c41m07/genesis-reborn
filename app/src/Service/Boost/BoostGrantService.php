@@ -66,6 +66,14 @@ final class BoostGrantService
             ['format' => 'convoy', 'resources' => $resources]);
     }
 
+    public function awardNorthpolBoxLocked(PlayerUniverse $membership, int $rewardId, array $resources): void
+    {
+        if (!$this->grant($membership, 'northpol_convoy', 'northpol-convoy-'.$rewardId, false,
+            ['format' => ResourceBoxPolicy::NORTHPOL, 'resources' => $resources])) {
+            throw new \LogicException('Une boîte existe déjà pour ce droit Northpol.');
+        }
+    }
+
     /** Le dépôt en entrepôt et la boîte partagent la transaction du retour commercial. */
     public function grantMarketOverflowLocked(PlayerUniverse $membership, int $tradeId, string $resource, float $amount): void
     {
@@ -162,6 +170,9 @@ final class BoostGrantService
         if ($boxPayload !== null && in_array($sourceType, ['market_overflow', 'pirate_convoy'], true)) {
             // Fixer l’échéance à la livraison ; la promotion d’un objet en attente ne la repousse pas.
             $boost->payload['expires_at'] = $now->getTimestamp() + ResourceBoxPolicy::CONVOY_SHELF_SECONDS;
+        }
+        if (($boost->payload['format'] ?? null) === ResourceBoxPolicy::NORTHPOL) {
+            $boost->payload['expires_at'] = $now->setTimezone(new \DateTimeZone('UTC'))->modify('+1 year')->getTimestamp();
         }
         $boost->earnedAt = $now;
         $boost->status = $this->repo->countBoosts($membership, 'available') < $this->inventoryCapacity()
