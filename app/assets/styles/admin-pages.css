@@ -153,6 +153,9 @@
     border: 1px solid var(--console-border);
     border-radius: .55rem;
 }
+[data-console-interface] .admin-content :is(.admin-search, .feedback-admin-filters, .admin-page-search, .observatory-filters) :where(p, small) {
+    color: var(--console-muted);
+}
 [data-console-interface] .admin-content :is(.panel, .admin-section) > h2:first-child,
 [data-console-interface] .admin-content .admin-design-panel-heading {
     padding-bottom: .65rem;
