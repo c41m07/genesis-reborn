@@ -104,13 +104,29 @@ test('Chantier, estimation, colonisation, transport et exploration réels', asyn
   runIsolatedSql(process.env.BROWSER_ROUTER, `INSERT INTO player_technology (player_universe_id,slug,tier,level) SELECT owner_id,'engineering_foundations','basic',5 FROM planet WHERE id=${origin} UNION ALL SELECT owner_id,'naval_engineering','basic',5 FROM planet WHERE id=${origin} UNION ALL SELECT owner_id,'modular_cargo_bays','basic',1 FROM planet WHERE id=${origin}`);
   await page.reload();
   const card=slug=>page.locator('#item-'+slug+'-basic');
-  await card('shipyard').getByRole('button',{name:/Améliorer .* niveau 1/}).click();accelerateQueuedItem(process.env.BROWSER_ROUTER,email,'building','shipyard');await page.reload();await expect(page.locator('#item-shipyard-basic .catalogue-level-badge')).toHaveText('Niv. 1',{timeout:30000});
-  await card('shipyard').getByRole('button',{name:/Améliorer .* niveau 2/}).click();accelerateQueuedItem(process.env.BROWSER_ROUTER,email,'building','shipyard');await page.reload();await expect(page.locator('#item-shipyard-basic .catalogue-level-badge')).toHaveText('Niv. 2',{timeout:30000});
+  const placeOrder = async button => {
+    const action = await button.evaluate(control => control.form.action);
+    // L’accélération agit sur une commande déjà acceptée par le serveur.
+    const [response] = await Promise.all([
+      page.waitForResponse(item => item.url() === action && item.request().method() === 'POST'
+        && item.request().headers()['x-genesis-live'] === '1'),
+      button.click(),
+    ]);
+    expect(response.ok()).toBe(true);
+    expect((await response.json()).regions?.queues).toBeTruthy();
+  };
+  for (const level of [1, 2]) {
+    const button = card('shipyard').getByRole('button', { name: new RegExp('Améliorer .* niveau ' + level) });
+    await placeOrder(button);
+    accelerateQueuedItem(process.env.BROWSER_ROUTER, email, 'building', 'shipyard');
+    await page.reload();
+    await expect(card('shipyard').locator('.catalogue-level-badge')).toHaveText('Niv. ' + level, { timeout: 30000 });
+  }
   for(const [slug,label] of [['probe','Sonde de reconnaissance'],['colony_ship','Vaisseau colonisateur'],['transport','Cargo de ligne']]) {
     await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Chantier spatial',exact:true}).click();
     const action=card(slug).getByRole('button',{name:new RegExp('^(Construire|Ajouter à la file) : '+label+' × 1$')});
     await expect(action).toBeEnabled();
-    await action.click();
+    await placeOrder(action);
   }
   await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Chantier spatial',exact:true}).click();
   accelerateShipyard(process.env.BROWSER_ROUTER,email);
