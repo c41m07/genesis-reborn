@@ -23,6 +23,16 @@ final readonly class FleetFuelExpenseRecorder
         $this->recordBurnLocked($fleet, $before - $after, $phase);
     }
 
+    public function consumeCombatOrbitLocked(Fleet $fleet): void
+    {
+        if ($fleet->orbitFuel <= 0) {
+            return;
+        }
+        $this->burnLocked($fleet, $fleet->orbitFuel, 'combat_orbit');
+        $fleet->reservedFuel = max(0, $fleet->reservedFuel - $fleet->orbitFuel);
+        $fleet->orbitFuel = 0;
+    }
+
     /** Comptabilise un carburant déjà retiré par un système de réservation dédié. */
     public function recordBurnLocked(Fleet $fleet, float $burned, string $phase): void
     {

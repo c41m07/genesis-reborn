@@ -6,21 +6,45 @@ Dans **Administration → Événements → Créer un événement guidé**, chois
 
 Au début du créneau, **Événements → Localiser Voraclys dans Galaxie** ouvre la fiche du système. Sa silhouette violette reste attachée au système dans les dispositions Spirale et Grille. Elle ouvre la même fiche au clavier ou au toucher. **Liste des systèmes** permet également de chercher « Voraclys » et d’observer la créature sans explorer les planètes du secteur.
 
-L’apparition utilise les événements programmés existants et leur fenêtre de visibilité. Elle débute à pleine vie. Le calcul de vitalité repart de la vie au repos et du temps réellement écoulé : à 40 %, douze heures hors combat donnent 52 %. En combat, la vie reste figée entre les résolutions de dégâts. Aucune action du premier lot ne blesse Voraclys. [Règles](REGLES.md#voraclys-dans-galaxie).
+## Ouvrir une chasse
 
-## Suivi de la chasse
+Dans le même assistant, cocher **Ouvrir les assauts pour cette apparition**. Choisir les trois morsures, le sort de la colonie et sa remise en état. Renseigner les PV, le Souffle, les délais et les valeurs des effets sélectionnés. L’aperçu donne la conséquence de chaque choix. La confirmation fige ces règles pour la chasse entière.
 
-| Lot | Résultat attendu par le joueur | Critère de clôture |
-| --- | --- | --- |
-| Apparition et observation | L’admin choisit le système. Un membre de l’univers reconnaît Voraclys sur la carte et consulte sa vitalité. | Vérifier les bornes du créneau, les deux dispositions de carte, le clavier, le mobile, les systèmes inconnus et l’isolation entre univers. |
-| Premier assaut et poursuite | Le devis nomme la colonie exposée. Si Voraclys survit au premier combat, Galaxie trace sa route vers la colonie de départ. | Fixer les PV maximum, les dégâts et le Souffle violet. Tester rappel avant contact, deux arrivées simultanées, conservation des blessures, gel et reprise de la régénération, préavis et rejeu du message. |
-| Défense et dévoration | Les alliés peuvent secourir la colonie. Les morsures successives peuvent endommager ses stocks et ses installations. | Fixer le délai d’approche (24 h proposées), l’intervalle entre morsures, les pertes et une reconstruction possible avec des stocks vides. Vérifier la priorité d’un secours arrivant à l’échéance, le changement de propriétaire et la fin du créneau en pleine poursuite. |
-| Titres et rapport | Le chasseur et les défenseurs peuvent gagner respectivement **Brise-croc de Voraclys** et **Garde du dernier rempart**. | Arrêter les conditions de contribution et attribuer chaque titre une fois, même après rejeu du dernier round. |
+| Décision | Cinq possibilités |
+| --- | --- |
+| Première morsure | Pillage des soutes · Soif d’hydrogène · Frappe sur les remparts · Parasite violet · Tribut |
+| Deuxième morsure | Crocs dans les mines · Brèche orbitale · Chant gravitationnel · Rupture des dépôts · Acharnement |
+| Troisième morsure | Dernier festin · Mue du Léviathan · Fracture du noyau · Dévoration orbitale · Cocon de Voraclys |
+| Sort de la colonie | Monde balafré · Monde ravagé · Colonie sous rationnement · Évacuation orbitale · Monde infesté |
+| Remise en état | Reconstruction gratuite · Reprise progressive · Pont humanitaire · Chantier de guilde · Reconquête en deux étapes |
 
-Les combats, la poursuite, la dévoration, la reconstruction et les titres constituent les prochains lots. Le classement du joueur ne déclenche aucune apparition.
+L’aperçu refuse une fracture du noyau associée à une colonie immédiatement fonctionnelle ou rationnée. Un monde infesté et une reconquête en deux étapes nécessitent un cocon. Le cocon est incompatible avec un monde immédiatement fonctionnel. Par exemple, **Tribut → Chant gravitationnel → Cocon** fonctionne avec **Monde infesté** et **Reconquête en deux étapes**.
+
+## Engager la flotte et secourir la colonie
+
+1. Dans la fiche du système sur **Galaxie**, ouvrir **Préparer un assaut**. Choisir sa colonie, ses vaisseaux et leur vitesse. Le devis indique la consommation, le port de départ et les effets qu’il risque de subir.
+2. Confirmer l’envoi. La flotte peut être rappelée avant le contact. Le premier assaut arrivé détermine la colonie poursuivie si Voraclys survit. Le classement du commandant n’intervient pas.
+3. Suivre la poursuite dans **Galaxie**. Le système menacé est visible dans l’univers. Le propriétaire et les alliés qui ont découvert ce système peuvent consulter la colonie et envoyer des secours. Une poursuite engagée peut dépasser la fin du créneau d’apparition.
+4. Si Voraclys atteint le système, le siège commence. Les défenses planétaires actives et les flottes engagées peuvent le blesser. Le Souffle frappe les vaisseaux volontaires de la classe ayant la plus grande valeur totale. La fiche de la colonie permet de suivre les morsures, les échéances et les actions disponibles.
+
+La régénération est continue, à **1 % de la vie maximale par heure hors combat**. Douze heures de repos font passer une créature à 40 % de vitalité à 52 %. Les rounds suspendent la récupération. Le cocon possède ses propres PV.
+
+## Victoire, dévoration et remise en état
+
+Si Voraclys meurt à temps, l’initiateur ayant infligé des dégâts obtient **Brise-croc de Voraclys**. Chaque autre commandant ayant infligé des dégâts en défense obtient **Garde du dernier rempart**. Le rapport personnel récapitule la participation. Le titre peut ensuite être équipé dans le profil.
+
+Une morsure qui dévore des stocks prélève sur les réserves disponibles quand le serveur la traite. Une dépense déjà validée reste acquise si le traitement a pris du retard.
+
+La dévoration applique le sort annoncé. Le propriétaire retrouve la situation de son monde depuis la colonie. Selon l’édition, il peut lancer une reconstruction gratuite, choisir une ressource prioritaire, accélérer les travaux par des convois ou libérer le monde de son cocon. Le cocon reste un objectif de reconstruction après la fin de la chasse aux titres.
 
 ## Recette du premier lot sur dev
 
 Le scénario navigateur publie une apparition depuis l’assistant sur une base éphémère, puis ouvre son repère depuis le tiroir Événements. Sur ordinateur (1 920 px, thème sombre, spirale) et mobile (390 px, thème clair, grille), le titre et la vitalité sont visibles après sélection. Une blessure synthétique à 40 % suivie de trente minutes de repos affiche 40,5 %. Le système reste inexploré. Le signal est absent avant l’ouverture, après la fin et dans l’autre univers.
 
 Le test de l’assistant couvre aussi la confirmation répétée et le refus des créneaux qui se chevauchent. Le test de vitalité couvre le plafond, le combat, la mort et une heure écoulée pendant le changement d’heure.
+
+## Recette de la chasse
+
+Sur une base éphémère, l’assistant conserve les cinq choix après une incompatibilité, puis publie les réglages corrigés. Le parcours navigateur part de Galaxie, confirme le devis et suit l’arrivée, le premier round traité par le worker et le titre visible dans le profil. Le formulaire de chasse est testé avec et sans JavaScript. Le choix de la première production à rétablir est exercé depuis la colonie, au clavier, sur ordinateur et mobile.
+
+Les tests d’intégration font arriver deux flottes en concurrence et rejouent les messages. Ils couvrent le rappel avant contact, la défense à l’échéance d’une morsure, les titres des participants, la mue, le cocon, les stocks retenus et leur restitution, les convois de secours et la reprise de production. Une réparation d’édition conserve les effets d’une autre chasse encore active. Les cas de changement de propriétaire et d’archivage vérifient la levée du siège et le retour des survivants.

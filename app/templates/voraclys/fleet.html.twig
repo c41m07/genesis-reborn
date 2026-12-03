@@ -1,0 +1,65 @@
+{% extends 'base.html.twig' %}
+{% block title %}Chasse à Voraclys · Genesis Reborn{% endblock %}
+{% block body %}
+{% set zone = preferences.timezone|default('Europe/Paris') %}
+{% set assault = mission == constant('App\\Service\\Voraclys\\VoraclysSorties::ASSAULT') %}
+<div class="events-space event-redesign fleet-redesign">
+    <header class="page-heading"><div><h1>{{ event.name }}</h1><p>{{ constant('App\\Service\\Voraclys\\VoraclysSorties::PHASES')[state.phase] }}</p></div>
+        <a class="secondary" href="{{ path('app_map_v2', {galaxy:coordinates.galaxy,system:coordinates.system,colony:origin.id|default(null)}) }}">Retour à Galaxie</a>
+    </header>
+    {% if error %}<p role="alert" class="alert alert-danger">{{ error }}</p>{% endif %}
+    {% if target %}<p>Colonie menacée · {{ target.name }} [{{ target.coordinates }}]
+        {% if showRecovery %}<a href="{{ path('app_voraclys_colony', {id:target.id,event:event.id}) }}">Situation de la colonie</a>{% endif %}</p>{% endif %}
+    {% if mission and origin %}
+        <section class="panel mb-3">
+            <h2>{{ review ? 'Confirmer le départ' : (assault ? 'Préparer un assaut' : 'Envoyer des secours') }}</h2>
+            {% if review %}
+                <p><strong>{{ origin.name }} [{{ origin.coordinates }}]</strong> · Arrivée le <time datetime="{{ review.arrival_at }}">{{ review.arrival_at|date('d/m/Y à H:i:s',zone) }}</time> · {{ speed }} % de vitesse.</p>
+                <p>Hydrogène aller-retour et combat · {{ review.total_fuel|quantity(2) }} H, dont {{ review.planet_fuel|quantity(2) }} H prélevés sur la colonie.</p>
+                <ul>{% for ship in available %}{% if composition[ship.slug][ship.tier]|default(0) %}<li>{{ ship.label }} · {{ {basic:'Basique',intermediate:'Intermédiaire',superior:'Supérieur'}[ship.tier] }} × {{ composition[ship.slug][ship.tier]|quantity }}</li>{% endif %}{% endfor %}</ul>
+                {% if assault %}<p>Si votre flotte engage le premier assaut et que Voraclys survit, il poursuivra <strong>{{ origin.name }}</strong> pendant {{ state.rules.pursuit_hours }} h avant de la mordre.</p>{% endif %}
+                {% if review.hunt_review.deadline %}
+                    <p>{{ state.phase == 'pursuit' ? 'Arrivée de Voraclys' : 'Échéance du siège' }} le
+                        <time datetime="{{ review.hunt_review.deadline|date('c','UTC') }}">{{ review.hunt_review.deadline|date('d/m/Y à H:i:s',zone) }}</time>.
+                        Morsures déjà subies · {{ review.hunt_review.bite }}/3.</p>
+                {% endif %}
+                {% if review.hunt_review.breath %}
+                    <p>Aux rounds 3, 6 et 9, le Souffle violet détruit {{ state.rules.breath_percent }} % des vaisseaux de la classe dont la valeur totale est la plus élevée, arrondis au supérieur.
+                        Avec votre seule flotte, un premier Souffle détruirait <strong>{{ review.hunt_review.breath.loss|quantity }} sur {{ review.hunt_review.breath.count|quantity }}</strong> dans la classe {{ review.hunt_review.breath.label }}. La composition des forces au moment du round détermine les pertes réelles.</p>
+                {% endif %}
+                <p>Les vaisseaux détruits sont perdus. Le rappel ferme au contact.</p>
+                <form method="post">
+                    <input type="hidden" name="_token" value="{{ csrf_token(csrf) }}"><input type="hidden" name="quote" value="{{ quoteKey }}">
+                    <button class="primary" type="submit" name="confirm" value="1">Confirmer et envoyer la flotte</button>
+                    <button type="submit" class="secondary" name="edit" value="1">Modifier la flotte</button>
+                </form>
+            {% else %}
+                <form method="get" class="mb-3">
+                    <label for="hunt-colony">Colonie de départ</label>
+                    <select id="hunt-colony" name="colony">{% for planet in colonies %}<option value="{{ planet.id }}" {{ origin.id == planet.id ? 'selected' }}>{{ planet.name }} [{{ planet.coordinates }}]</option>{% endfor %}</select>
+                    <button class="secondary" type="submit">Afficher les vaisseaux</button>
+                </form>
+                {% if available %}
+                    <form method="post" data-controller="fleet-quantity" data-fleet-quantity-limit-value="{{ fleetLimit }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token(csrf) }}"><input type="hidden" name="colony" value="{{ origin.id }}">
+                        <h3 id="voraclys-composition">Vaisseaux disponibles</h3>
+                        <div class="table-scroll event-ship-table" role="region" aria-labelledby="voraclys-composition" tabindex="0">
+                            {% include 'fleet/_ship_selection_table.html.twig' with {
+                                headingId:'voraclys-composition', fleetId:'voraclys-' ~ origin.id, ships:available, catalog:catalog,
+                                fleetLimit:fleetLimit, rankedFields:true, progressiveMax:true, loaded:true, loadedComposition:composition
+                            } only %}
+                        </div>
+                        <p role="status" data-fleet-quantity-target="status"></p>
+                        <label>Vitesse <select name="speed">{% for n in range(10,100,10) %}<option value="{{ n }}" {{ speed == n ? 'selected' }}>{{ n }} %</option>{% endfor %}</select></label>
+                        <button class="primary" type="submit">Calculer le devis</button>
+                    </form>
+                {% else %}<p>Aucun vaisseau disponible sur cette colonie.</p>{% endif %}
+            {% endif %}
+        </section>
+    {% endif %}
+    <section class="panel"><h2>Conséquences de cette chasse</h2>
+        <dl class="report-facts">{% include 'voraclys/_rules.html.twig' with {rules:state.rules} only %}</dl>
+        <p>En cas de victoire à temps, l’initiateur ayant infligé des dégâts gagne « Brise-croc de Voraclys ». Les autres commandants ayant blessé Voraclys en défense gagnent « Garde du dernier rempart ».</p>
+    </section>
+</div>
+{% endblock %}

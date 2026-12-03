@@ -738,7 +738,7 @@ final class CombatEventService
                     if(in_array($participant->fleet->id,$occupationContext['fleet_ids']??[],true)) $this->releaseOccupationFuel($participant->fleet);
                     elseif($participant->fleet->mission==='conquer' && ($this->occupations->isEnabled() || $participant->fleet->orbitDurationSeconds===OccupationPolicy::DURATION_SECONDS)) {
                         $participant->fleet->releaseOrbitFuel();
-                    } else $this->consumeOrbitFuel($participant->fleet);
+                    } else $this->fuelExpenses->consumeCombatOrbitLocked($participant->fleet);
                     $this->sendFleetHome($participant);
                 }
                 $this->notifications->enqueue(
@@ -1104,15 +1104,6 @@ final class CombatEventService
         return [$defender->id];
     }
 
-    private function consumeOrbitFuel(Fleet $fleet): void
-    {
-        if ($fleet->orbitFuel <= 0) {
-            return;
-        }
-        $this->fuelExpenses->burnLocked($fleet, $fleet->orbitFuel, 'combat_orbit');
-        $fleet->reservedFuel = max(0, $fleet->reservedFuel - $fleet->orbitFuel);
-        $fleet->orbitFuel = 0;
-    }
 
     private function sendFleetHome(CombatParticipant $participant): void
     {

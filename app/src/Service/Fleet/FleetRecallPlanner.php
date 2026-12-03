@@ -67,6 +67,10 @@ final class FleetRecallPlanner
             if ($fleet->departureAt !== null) {
                 $fleet->departureAt = new \DateTimeImmutable($fleet->departureAt->format('Y-m-d H:i:s'), $utc);
             }
+        } elseif (in_array($fleet->mission, \App\Service\Voraclys\VoraclysSorties::MISSIONS, true)) {
+            if ($fleet->status !== 'traveling' || empty($fleet->navigation['voraclys_event'])) {
+                throw new \DomainException('Cette flotte a déjà rejoint le combat contre Voraclys.');
+            }
         } elseif (!in_array($fleet->mission, DestinationCatalogue::MISSIONS, true)) {
             throw new \DomainException('Mission non rappelable.');
         }

@@ -13,7 +13,7 @@ use Psr\Clock\ClockInterface;
 
 final class TransportService
 {
-    public function __construct(private GameRepository $repo, private GameManager $manager, private ResourceService $resources, private PreferencesService $preferences, private RelationResolver $relations, private NotificationService $notifications, private ReportNoticeWriter $reportNotices, private BoostEventService $boostEvents, private ClockInterface $clock, private VacationCalendar $vacations, private \App\Service\Player\Achievements $achievements) {}
+    public function __construct(private GameRepository $repo, private GameManager $manager, private ResourceService $resources, private PreferencesService $preferences, private RelationResolver $relations, private NotificationService $notifications, private ReportNoticeWriter $reportNotices, private BoostEventService $boostEvents, private ClockInterface $clock, private VacationCalendar $vacations, private \App\Service\Player\Achievements $achievements, private \App\Service\Voraclys\VoraclysColonyActions $voraclys) {}
 
     public function canReceive(PlayerUniverse $sender, ?Planet $target): bool
     {
@@ -49,14 +49,25 @@ final class TransportService
     public function deliver(Fleet $fleet): void
     {
         $target = $fleet->destination;
-        if ($target) $this->manager->lock($target);
+        if ($target) $this->manager->lockCurrent($target);
         $report = $this->repo->one(TransportReport::class, ['fleet' => $fleet]);
         // Les transports déjà en vol avant cette évolution visaient uniquement le propriétaire.
         $recipient = $report?->recipient ?? $fleet->playerUniverse;
         if ($target?->owner?->player!==null) $this->manager->lock($target->owner->player);
         $allowed = $target?->owner?->id === $recipient->id && $this->canReceive($fleet->playerUniverse, $target);
         $freight = $fleet->freight();
+        $aid = [];
+        if ($allowed && isset($fleet->navigation['voraclys_aid'])) {
+            $this->repo->lockedPlanetResources($target);
+            $aid = $this->voraclys->unloadAidLocked($fleet, $target, $freight);
+        }
+        foreach ($aid as $slug => $amount) {
+            $freight[$slug] -= $amount;
+        }
         $result = $allowed ? $this->resources->deposit($target, $freight) : ['delivered' => [], 'overflow' => $freight];
+        foreach ($aid as $slug => $amount) {
+            $result['delivered'][$slug] = ($result['delivered'][$slug] ?? 0) + $amount;
+        }
         foreach ($result['delivered'] as $slug => $amount) $fleet->cargo[$slug] -= $amount;
         if ($recipient->id === $fleet->playerUniverse->id && array_sum($result['delivered']) > 0) {
             if ($target->id !== $fleet->homePlanet->id) {
@@ -68,6 +79,9 @@ final class TransportService
             $report->status = $allowed ? 'delivered' : 'refused';
             $report->resolvedAt = $this->clock->now();
             $report->snapshot['delivered'] = $result['delivered'];
+            if ($aid) {
+                $report->snapshot['voraclys_aid'] = $aid;
+            }
             $report->snapshot['returned'] = $result['overflow'];
         }
         $message = $allowed ? 'Transport livré sur '.$target->name.'. Le surplus éventuel revient avec la flotte.' : 'Transport non livré : propriétaire ou autorisation modifiés. La cargaison revient.';

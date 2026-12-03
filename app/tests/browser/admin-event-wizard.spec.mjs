@@ -1,7 +1,7 @@
 import { test, expect } from './support/isolated-test.mjs';
 import { execFileSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
-import { runIsolatedSql, queryIsolatedSql } from './support/game-fixtures.mjs';
+import { accelerateTravelingMission, runIsolatedSql, queryIsolatedSql } from './support/game-fixtures.mjs';
 
 async function enter(page, admin = false, universe = '') {
   const suffix = crypto.randomUUID().slice(0, 8);
@@ -25,7 +25,7 @@ async function enter(page, admin = false, universe = '') {
   const memberId = Number(queryIsolatedSql(project, `SELECT current_player_universe_id FROM player WHERE id=${playerId}`));
   const planetId = Number(queryIsolatedSql(project, `SELECT id FROM planet WHERE owner_id=${memberId} LIMIT 1`));
   const universeId = Number(queryIsolatedSql(project, `SELECT universe_id FROM player_universe WHERE id=${memberId}`));
-  return { playerId, memberId, planetId, universeId };
+  return { email, playerId, memberId, planetId, universeId };
 }
 
 async function post(page, url, form) {
@@ -393,4 +393,203 @@ test('Voraclys apparaît sur Galaxie pendant son créneau et respecte la découv
   runIsolatedSql(project, `UPDATE game_event SET ends_at=UTC_TIMESTAMP() WHERE name='${name}'`);
   await page.goto(mapUrl);
   await expect(marker).toHaveCount(0);
+});
+
+test('Voraclys conserve les cinq choix, publie la chasse et remet le titre après le premier assaut', async ({page}) => {
+  test.setTimeout(240000);
+  const project = process.env.BROWSER_ROUTER;
+  const admin = await enter(page, true, 'Omega');
+  const coordinate = queryIsolatedSql(project, `SELECT CONCAT(REPLACE(g.name,'Galaxie ',''),':',1+10*(s.coord_y DIV 3)+(s.coord_x DIV 3)) FROM planet p JOIN solar_system s ON s.id=p.solar_system_id JOIN galaxy g ON g.id=s.galaxy_id WHERE p.id=${admin.planetId}`);
+  const name = 'Chasse aux trois morsures';
+  await define(page, 'voraclys', admin, name);
+  await page.getByLabel('Coordonnées du système').fill(coordinate);
+  await page.getByLabel('Ouvrir les assauts pour cette apparition').check();
+  const choices = {first:'plunder', second:'mines', third:'core', colony:'scarred', repair:'free'};
+  for (const [key,value] of Object.entries(choices)) {
+    const select = page.locator(`select[name="rules[${key}]"]`);
+    await expect(select.locator('option[value]:not([value=""])')).toHaveCount(5);
+    await select.selectOption(value);
+  }
+  for (const field of await page.locator('input[type="number"][name^="rules"]:visible').all()) {
+    await field.fill(await field.getAttribute('min'));
+  }
+  const preview = page.getByRole('button', {name:'Voir l’aperçu'});
+  await preview.click();
+  await expect(page.getByText(/Fracture du noyau arrête la production/)).toBeVisible();
+  expect(Number(queryIsolatedSql(project,`SELECT COUNT(*) FROM game_event WHERE name='${name}'`))).toBe(0);
+  await expect(page.getByLabel('Première morsure')).toHaveValue(choices.first);
+  await page.getByLabel('Sort de la colonie').selectOption('ravaged');
+  await page.locator('input[name="rules[rebuild_hours]"]').fill('2');
+  await preview.click();
+  await expect(page.getByRole('heading', {name:'Aperçu avant planification'})).toBeVisible();
+  const terms = page.getByRole('region', {name:'Portée et confirmation'});
+  for (const label of ['Pillage des soutes','Crocs dans les mines','Fracture du noyau','Monde ravagé','Reconstruction gratuite','Brise-croc de Voraclys','Garde du dernier rempart']) {
+    await expect(terms).toContainText(label);
+  }
+  await terms.getByRole('button', {name:'Confirmer et planifier'}).click();
+  await expect(page).toHaveURL(/\/admin\/events$/);
+  const stored = JSON.parse(queryIsolatedSql(project,`SELECT parameters FROM game_event WHERE name='${name}'`)).voraclys;
+  expect(stored.rules).toMatchObject({...choices, colony:'ravaged'});
+
+  // Le serveur, le relais et le worker traitent l’événement publié. Seul le trajet est raccourci.
+  runIsolatedSql(project, `UPDATE game_event SET starts_at = UTC_TIMESTAMP() - INTERVAL 1 HOUR WHERE name='${name}'`);
+  runIsolatedSql(project, `UPDATE planet_resource SET current_stock=5000, last_updated_at=UTC_TIMESTAMP()
+    WHERE planet_id=${admin.planetId} AND resource_type='hydrogen'`);
+  runIsolatedSql(project, `INSERT INTO fleet (player_universe_id, home_planet_id, status, mission,
+    speed_ratio, cargo, reserved_fuel, orbit_fuel, orbit_duration_seconds, travel_seconds, dispatch_token)
+    SELECT owner_id,id,'idle','idle',1,'{}',0,0,0,0,'' FROM planet WHERE id=${admin.planetId}
+    AND NOT EXISTS (SELECT 1 FROM fleet WHERE home_planet_id=${admin.planetId} AND status='idle')`);
+  runIsolatedSql(project, `INSERT INTO fleet_ship (fleet_id, slug, tier, quantity)
+    SELECT id,'fighter','basic',100 FROM fleet WHERE home_planet_id=${admin.planetId} AND status='idle'
+    ON DUPLICATE KEY UPDATE quantity=100`);
+  await page.goto('/carte-v2?galaxy='+stored.galaxy+'&system='+stored.system);
+  await page.getByRole('link', {name:'Préparer un assaut'}).click();
+  await page.locator('input[name="ships[fighter][basic]"]').fill('100');
+  await page.getByRole('button', {name:'Calculer le devis'}).click();
+  await expect(page.getByRole('heading', {name:'Confirmer le départ'})).toBeVisible();
+  await page.getByRole('button', {name:'Confirmer et envoyer la flotte'}).click();
+  await expect(page).toHaveURL(/flottes/);
+  accelerateTravelingMission(project, admin.email, 'voraclys_assault');
+  await expect.poll(() => Number(queryIsolatedSql(project, `SELECT COUNT(*) FROM profile_cosmetic
+    WHERE player_id=${admin.playerId} AND code='voraclys_fangbreaker'`)), {timeout:140000, intervals:[1500,3000,5000]}).toBe(1);
+  await page.goto('/profil');
+  await expect(page.locator('main')).toContainText('Brise-croc de Voraclys');
+});
+
+test('Voraclys en poursuite garde sa trajectoire et réserve la colonie aux secours autorisés', async ({page, browser}) => {
+  const project = process.env.BROWSER_ROUTER;
+  const owner = await enter(page, false, 'Omega');
+  const sql = query => queryIsolatedSql(project, query);
+  const target = Number(sql(`SELECT solar_system_id FROM planet WHERE id=${owner.planetId}`));
+  const galaxy = Number(sql(`SELECT galaxy_id FROM solar_system WHERE id=${target}`));
+  const source = Number(sql(`SELECT s.id FROM solar_system s JOIN solar_system t ON t.id=${target}
+    WHERE s.galaxy_id=t.galaxy_id AND s.id<>t.id ORDER BY POW(s.coord_x-t.coord_x,2)+POW(s.coord_y-t.coord_y,2),s.id LIMIT 1`));
+  const acquired = sql(`SELECT CONCAT(id,'-',COALESCE(UNIX_TIMESTAMP(acquired_at),'legacy')) FROM planet WHERE id=${owner.planetId}`);
+  const now = Math.floor(Date.now()/1000);
+  const state = {phase:'pursuit', system:source, galaxy, health:81, target:owner.planetId, target_system:target,
+    target_galaxy:galaxy, initiator:owner.memberId, target_acquisition:acquired, started_at:now-1800, due:now+1800,
+    rules:{max_health:100000,breath_percent:11,pursuit_hours:1,bite_hours:2,rebuild_hours:8,first:'tribute',
+      tribute_metal:570,tribute_hours:3,second:'breach',defense_percent:30,third:'core',colony:'ravaged',repair:'free'}};
+  runIsolatedSql(project,`INSERT INTO game_event(universe_id,name,description,type,status,starts_at,ends_at,visible_to_players,parameters)
+    VALUES(${owner.universeId},'Chasse en poursuite','Défense de la colonie','special','active',UTC_TIMESTAMP()-INTERVAL 3 HOUR,
+      UTC_TIMESTAMP()-INTERVAL 1 HOUR,1,'${JSON.stringify({guided_key:'qa-map-pursuit',voraclys:state})}')`);
+  const id = Number(sql("SELECT id FROM game_event WHERE name='Chasse en poursuite'"));
+  const home = sql(`SELECT name FROM planet WHERE id=${owner.planetId}`);
+  runIsolatedSql(project,`INSERT INTO fleet(player_universe_id,home_planet_id,status,mission,speed_ratio,cargo,reserved_fuel,orbit_fuel,orbit_duration_seconds,travel_seconds,dispatch_token)
+    SELECT owner_id,id,'idle','idle',1,'{}',0,0,0,0,'' FROM planet WHERE id=${owner.planetId}
+    AND NOT EXISTS(SELECT 1 FROM fleet WHERE home_planet_id=${owner.planetId} AND status='idle');
+    INSERT INTO fleet_ship(fleet_id,slug,tier,quantity) SELECT id,'fighter','basic',350 FROM fleet WHERE home_planet_id=${owner.planetId} AND status='idle'
+    ON DUPLICATE KEY UPDATE quantity=350`);
+  const route = '/evenements/voraclys/'+id+'/flotte';
+  for (const [width,theme] of [[1440,'dark'],[390,'light']]) {
+    runIsolatedSql(project,`UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE id=${owner.playerId}`);
+    await page.setViewportSize({width,height:900});
+    await page.goto('/carte-v2?galaxy='+galaxy+'&system='+target);
+    const panel = page.getByRole('complementary', {name:'Informations sur le système sélectionné'});
+    await expect(panel).toContainText('En poursuite');
+    await expect(panel).toContainText('→');
+    await expect(panel).toContainText('Prochaine échéance');
+    const marker = page.locator('[data-galaxy-v2-target="voraclys"]');
+    await expect(marker).toHaveAttribute('data-source', String(source));
+    await expect(marker).toHaveAttribute('data-system-id', String(target));
+    const action = panel.getByRole('link',{name:'Suivre la défense'});
+    await action.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(route));
+    await expect(page.getByRole('heading', {name:'Envoyer des secours'})).toBeVisible();
+    await expect(page.locator('main')).toContainText(home);
+    const quantity = page.locator('input[name="ships[fighter][basic]"]');
+    await quantity.fill('291');
+    await expect(quantity).toHaveValue('291');
+    await page.getByRole('button', {name:/Max.*Chasseur.*Basique/}).click();
+    expect(Number(await quantity.inputValue())).toBeGreaterThanOrEqual(291);
+    expect(await quantity.evaluate(input => input.scrollWidth <= input.clientWidth + 1)).toBe(true);
+    await quantity.fill('1');
+    await page.getByRole('button',{name:'Calculer le devis'}).click();
+    await expect(page.getByRole('heading',{name:'Confirmer le départ'})).toBeVisible();
+    await expect(page.locator('main')).toContainText('1 sur 1');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  const outsider = await browser.newContext();
+  try {
+    const peer = await outsider.newPage();
+    await enter(peer, false, 'Omega');
+    await peer.goto(route);
+    await expect(peer.getByRole('heading',{name:'Envoyer des secours'})).toHaveCount(0);
+    await expect(peer.locator('main')).not.toContainText('Colonie menacée');
+    expect((await peer.goto(route+'?colony='+owner.planetId)).status()).toBe(404);
+  } finally { await outsider.close(); }
+});
+
+test('Colonie Voraclys : prioriser les mines au clavier depuis le monde ravagé', async ({page}) => {
+  const owner = await enter(page);
+  const project = process.env.BROWSER_ROUTER;
+  const sql = query => queryIsolatedSql(project, query);
+  const acquisition = sql("SELECT CONCAT(id,'-',COALESCE(UNIX_TIMESTAMP(acquired_at),'legacy')) FROM planet WHERE id="+owner.planetId);
+  const rules = {first:'plunder', second:'shipyard', third:'core', colony:'ravaged', repair:'gradual', rebuild_hours:8};
+  const name = 'Voraclys de reconstruction';
+  runIsolatedSql(project, "INSERT INTO game_event(universe_id,name,description,type,status,starts_at,ends_at,visible_to_players,parameters) VALUES("
+    +owner.universeId+",'"+name+"','','special','active',UTC_TIMESTAMP()-INTERVAL 2 DAY,UTC_TIMESTAMP()-INTERVAL 1 DAY,1,'{}')");
+  const event = Number(sql("SELECT id FROM game_event WHERE name='"+name+"'"));
+  const state = {owner:owner.memberId, acquisition, name, stage:'repair', bite:3, rules, shipyard:true, output_percent:0};
+  runIsolatedSql(project, "UPDATE planet SET voraclys_damage='"+JSON.stringify({[event]:state})+"' WHERE id="+owner.planetId);
+  const path = '/planetes/'+owner.planetId+'/voraclys/'+event;
+  for (const [width,theme] of [[1440,'dark'],[390,'light']]) {
+    runIsolatedSql(project,"UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','"+theme+"') WHERE id="+owner.playerId);
+    await page.setViewportSize({width,height:900});
+    await page.goto('/planetes/'+owner.planetId);
+    const link = page.getByRole('link',{name:'Voraclys · Situation de la colonie'});
+    await link.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(path+'$'));
+    await expect(page.getByRole('heading',{name:'Reconstruction',exact:true})).toBeVisible();
+    const priority = page.getByLabel('Production à rétablir en premier');
+    await priority.selectOption('hydrogen');
+    await priority.focus();
+    await page.keyboard.press('Tab');
+    const start = page.getByRole('button',{name:'Lancer la reconstruction gratuite (8 h)'});
+    await expect(start).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const result = await new AxeBuilder({page}).include('article.panel').withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
+    expect(result.violations).toEqual([]);
+  }
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading',{name:'Échéances des travaux'})).toBeVisible();
+  expect(await page.getByRole('article').getByRole('listitem').first().textContent()).toContain('Hydrogène');
+});
+
+test('Voraclys chiffre le tribut selon les choix de l’assistant avec et sans JavaScript', async ({page, browser}) => {
+  const admin = await enter(page, true, 'Omega');
+  const name = 'Tribut de Voraclys';
+  const coordinate = queryIsolatedSql(process.env.BROWSER_ROUTER, `SELECT CONCAT(REPLACE(g.name,'Galaxie ',''),':',1+10*(s.coord_y DIV 3)+(s.coord_x DIV 3)) FROM planet p JOIN solar_system s ON s.id=p.solar_system_id JOIN galaxy g ON g.id=s.galaxy_id WHERE p.id=${admin.planetId}`);
+  const native = await browser.newContext({javaScriptEnabled:false, storageState:await page.context().storageState()});
+  try {
+    for (const [view,withJs] of [[page,true],[await native.newPage(),false]]) {
+      await define(view,'voraclys',admin,name);
+      await view.getByLabel('Coordonnées du système').fill(coordinate);
+      const tribute = view.locator('input[name="rules[tribute_metal]"]');
+      if (withJs) await expect(tribute).toBeHidden();
+      await view.getByLabel('Ouvrir les assauts pour cette apparition').check();
+      const choices = {first:'tribute',second:'breach',third:'moult',colony:'ravaged',repair:'free'};
+      for (const [key,value] of Object.entries(choices)) await view.locator(`select[name="rules[${key}]"]`).selectOption(value);
+      await expect(tribute).toBeVisible();
+      const unused = view.locator('input[name="rules[cocoon_health]"]');
+      if (withJs) {
+        await expect(unused).toBeHidden();
+        await expect(unused).toBeDisabled();
+      } else {
+        await expect(unused).toBeVisible();
+        await expect(unused.locator('..').locator('..')).toContainText('Cocon de Voraclys');
+      }
+      const fields = {max_health:100000,breath_percent:7,pursuit_hours:2,bite_hours:1,rebuild_hours:8,
+        defense_percent:13,tribute_metal:570,tribute_hours:3,moult_health_per_unit:4};
+      for (const [key,amount] of Object.entries(fields)) await view.locator(`input[name="rules[${key}]"]`).fill(String(amount));
+      await view.getByRole('button',{name:'Voir l’aperçu'}).click();
+      const terms = view.getByRole('region',{name:'Portée et confirmation'});
+      await expect(terms).toContainText('Tribut en métal');
+      await expect(terms).toContainText('570');
+      await expect(terms).toContainText('Répit après le tribut (heures)');
+      await expect(terms).not.toContainText('Points de vie du cocon');
+    }
+  } finally { await native.close(); }
 });

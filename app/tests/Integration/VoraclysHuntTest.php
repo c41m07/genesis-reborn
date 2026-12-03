@@ -1,0 +1,437 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Integration;
+
+use App\Entity\{AllianceContract, Fleet, FleetFuelExpense, FleetShip, GameEvent, Notification, Planet, PlanetDefense, PlayerDiscovery, PlayerUniverse, ProfileCosmetic, Universe};
+use App\Message\{FleetArrived, VoraclysDue};
+use App\MessageHandler\{FleetArrivedHandler, VoraclysDueHandler};
+use App\Service\Admin\AdminEventRemovalService;
+use App\Service\Event\GameEventService;
+use App\Service\Notification\OutboxRelay;
+use App\Service\Player\{ProfileCosmetics, RegistrationService};
+use App\Service\Universe\{UniverseImporter, UniverseService};
+use App\Service\Voraclys\VoraclysSorties;
+use App\Validator\DTO\RegistrationData;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\SchemaTool;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Process\Process;
+use Symfony\Component\Uid\Uuid;
+
+final class VoraclysHuntTest extends WebTestCase
+{
+    private EntityManagerInterface $em;
+    private MockClock $clock;
+    private KernelBrowser $client;
+    private GameEvent $event;
+    private Planet $colony;
+
+    protected function setUp(): void
+    {
+        $this->client = self::createClient();
+        $this->client->disableReboot();
+        $this->client->catchExceptions(false);
+        $container = self::getContainer();
+        $this->em = $container->get(EntityManagerInterface::class);
+        $params = $this->em->getConnection()->getParams();
+        if (($params['host'] ?? '') !== 'database-test' || ($params['dbname'] ?? '') !== 'genesis_v2_test') {
+            throw new \RuntimeException('Base de test non isolée.');
+        }
+        $this->clock = new MockClock('2026-11-09T12:00:00Z');
+        $container->set('clock', $this->clock);
+        $tool = new SchemaTool($this->em);
+        $metadata = $this->em->getMetadataFactory()->getAllMetadata();
+        $tool->dropSchema($metadata);
+        $tool->createSchema($metadata);
+        $container->get(UniverseImporter::class)->import();
+        $this->colony = $this->colony('Chasseur');
+        $this->event = new GameEvent();
+        $event = $this->event;
+        $event->name = 'Voraclys';
+        $event->type = 'special';
+        $event->status = 'planned';
+        $event->startsAt = $this->clock->now()->modify('-1 hour');
+        $event->endsAt = $this->clock->now()->modify('+1 minute');
+        $event->visibleToPlayers = true;
+        $event->universe = $this->colony->owner->universe;
+        $event->parameters = ['guided_key' => 'edition', 'voraclys' => [
+            'system' => $this->colony->solarSystem->id, 'galaxy' => $this->colony->solarSystem->galaxy->id, 'phase' => 'resting',
+            'health' => 80, 'resting_since' => $event->startsAt->getTimestamp(),
+            'rules' => ['max_health' => 1000000000, 'breath_percent' => 10, 'pursuit_hours' => 1, 'bite_hours' => 1,
+                'stock_percent' => 25, 'rebuild_hours' => 1, 'first' => 'plunder', 'second' => 'mines',
+                'third' => 'core', 'colony' => 'ravaged', 'repair' => 'free'],
+        ]];
+        $this->em->persist($event);
+        $this->em->flush();
+    }
+
+    private function colony(string $name): Planet
+    {
+        $data = new RegistrationData();
+        $data->email = strtolower($name).'@example.test';
+        $data->username = $name;
+        $data->plainPassword = 'A-test-password-2026';
+        $player = self::getContainer()->get(RegistrationService::class)->register($data);
+        $universe = $this->em->getRepository(Universe::class)->findOneBy(['slug' => 'omega-1']);
+        self::getContainer()->get(UniverseService::class)->select($player, $universe->id);
+        return $this->em->getRepository(Planet::class)->findOneBy(['owner' => $player->currentPlayerUniverse]);
+    }
+
+    private function flight(Planet $home, int $count, ?Planet $defending = null, ?int $arrival = null): Fleet
+    {
+        $home = $this->em->find(Planet::class, $home->id);
+        $defending = $defending ? $this->em->find(Planet::class, $defending->id) : null;
+        $fleet = new Fleet();
+        $fleet->playerUniverse = $home->owner;
+        $fleet->homePlanet = $home;
+        $fleet->destination = $defending;
+        $fleet->destinationSystem = $this->colony->solarSystem;
+        $fleet->mission = $defending ? VoraclysSorties::DEFEND : VoraclysSorties::ASSAULT;
+        $fleet->status = 'traveling';
+        $fleet->arrivalAt = $arrival ? new \DateTimeImmutable('@'.$arrival) : $this->clock->now();
+        $fleet->departureAt = $fleet->arrivalAt->modify('-1 minute');
+        $fleet->travelSeconds = 60;
+        $fleet->orbitFuel = 7;
+        $fleet->reservedFuel = 27;
+        $fleet->cargo = ['hydrogen' => 27];
+        $fleet->navigation = ['voraclys_event' => $this->event->id, 'voraclys_origin_acquisition' => $home->acquisitionKey()];
+        $fleet->dispatchToken = Uuid::v4()->toRfc4122();
+        $this->em->persist($fleet);
+        $row = new FleetShip();
+        $row->fleet = $fleet;
+        $row->slug = 'fighter';
+        $row->quantity = $count;
+        $this->em->persist($row);
+        $this->em->flush();
+        return $fleet;
+    }
+
+    private function arrive(Fleet $fleet): void
+    {
+        self::getContainer()->get(FleetArrivedHandler::class)(new FleetArrived($fleet->id, $fleet->dispatchToken));
+        $this->event = $this->em->find(GameEvent::class, $this->event->id);
+        $this->colony = $this->em->find(Planet::class, $this->colony->id);
+        $this->em->refresh($this->event);
+    }
+
+    private function advance(): array
+    {
+        $state = $this->event->parameters['voraclys'];
+        self::assertIsInt($state['due']);
+        $this->clock->sleep(max(0, $state['due'] - $this->clock->now()->getTimestamp()));
+        $async = self::getContainer()->get('messenger.transport.async');
+        $async->reset();
+        self::getContainer()->get(OutboxRelay::class)->run();
+        $messages = array_filter(array_map(static fn ($in) => $in->getMessage(), $async->getSent()),
+            fn ($m) => $m instanceof VoraclysDue && $m->eventId === $this->event->id && $m->token === $state['token']);
+        self::assertCount(1, $messages);
+        $message = reset($messages);
+        $worker = self::getContainer()->get(VoraclysDueHandler::class);
+        $worker($message);
+        $this->event = $this->em->find(GameEvent::class, $this->event->id);
+        $this->colony = $this->em->find(Planet::class, $this->colony->id);
+        $this->em->refresh($this->event);
+        $after = $this->event->parameters;
+        $worker($message);
+        $this->event = $this->em->find(GameEvent::class, $this->event->id);
+        $this->colony = $this->em->find(Planet::class, $this->colony->id);
+        $this->em->refresh($this->event);
+        self::assertSame($after, $this->event->parameters, 'Un message rejoué doit être sans effet.');
+        return $after['voraclys'];
+    }
+
+    public function testTwoRealArrivalsFreezeOneTargetAndTheThreeBitesSurviveTheAppearanceWindow(): void
+    {
+        $second = $this->colony('Escorte');
+        $firstFlight = $this->flight($this->colony, 20);
+        $secondFlight = $this->flight($second, 20);
+        $this->race([$firstFlight, $secondFlight]);
+        $this->event = $this->em->find(GameEvent::class, $this->event->id);
+        $this->colony = $this->em->find(Planet::class, $this->colony->id);
+        $this->em->refresh($this->event);
+        $state = $this->event->parameters['voraclys'];
+        self::assertCount(2, $state['fleets']);
+        self::assertEquals(81, $state['health']);
+        self::assertNull($state['resting_since']);
+        for ($round = 1; $round <= 10; ++$round) {
+            $state = $this->advance();
+            self::assertSame($firstFlight->playerUniverse->id, $state['initiator']);
+            self::assertSame($this->colony->id, $state['target']);
+            self::assertSame($round, $state['round']);
+        }
+        self::assertSame('pursuit', $state['phase']);
+        self::assertGreaterThan(0, $state['losses'][$firstFlight->playerUniverse->id]);
+        self::assertLessThan(81, $state['health']);
+        $secondFlight = $this->em->find(Fleet::class, $secondFlight->id);
+        self::assertSame('returning', $secondFlight->status);
+        self::assertSame(0.0, $secondFlight->orbitFuel);
+        self::assertSame(10.0, $secondFlight->reservedFuel);
+        self::assertSame(1, $this->em->getRepository(FleetFuelExpense::class)->count(['fleetId' => $secondFlight->id, 'phase' => 'combat_orbit']));
+        self::assertSame('siege', $this->advance()['phase']);
+        for ($i = 0; $i < 38; ++$i) {
+            $state = $this->advance();
+            if ($state['phase'] === 'devoured') {
+                break;
+            }
+        }
+        self::assertSame('devoured', $state['phase']);
+        self::assertSame(3, $state['bite']);
+        $this->em->refresh($this->colony);
+        self::assertSame('repair', $this->colony->voraclysDamage[$this->event->id]['stage']);
+        self::assertSame(0, $this->em->getRepository(ProfileCosmetic::class)->count([]));
+    }
+
+    /** Le verrou univers est retenu jusqu’à ce que deux connexions indépendantes attendent effectivement le FOR UPDATE. */
+    private function race(array $flights): void
+    {
+        $db = $this->em->getConnection();
+        $dir = sys_get_temp_dir().'/voraclys-'.bin2hex(random_bytes(6));
+        mkdir($dir, 0700);
+        $workers = [];
+        $db->beginTransaction();
+        try {
+            $db->fetchOne('SELECT id FROM universe WHERE id = ? FOR UPDATE', [$this->event->universe->id]);
+            foreach ($flights as $i => $f) {
+                $data = ['action' => 'fleet-arrival', 'fleet' => $f->id, 'token' => $f->dispatchToken, 'now' => $this->clock->now()->format(DATE_ATOM),
+                    'ready' => $dir.'/'.$i, 'barrier' => $dir.'/go'];
+                $worker = new Process([PHP_BINARY, dirname(__DIR__).'/Support/concurrent_queue.php', json_encode($data, JSON_THROW_ON_ERROR)]);
+                $worker->start();
+                $workers[] = $worker;
+            }
+            $limit = microtime(true) + 15;
+            do {
+                $ready = glob($dir.'/[0-9]') ?: [];
+                if (count($ready) === 2) {
+                    break;
+                }
+                usleep(10000);
+            } while (microtime(true) < $limit);
+            self::assertCount(2, $ready, implode(' ', array_map(static fn(Process $p) => $p->getErrorOutput(), $workers)));
+            $ids = array_map('file_get_contents', $ready);
+            touch($dir.'/go');
+            do {
+                $blocked = array_filter($db->fetchAllAssociative('SHOW FULL PROCESSLIST'),
+                    static fn(array $r): bool => in_array($r['Id'], $ids) && str_contains(strtoupper($r['Info'] ?? ''), 'FOR UPDATE'));
+                if (count($blocked) === 2) {
+                    break;
+                }
+                usleep(10000);
+            } while (microtime(true) < $limit);
+            self::assertCount(2, $blocked);
+            $db->commit();
+            foreach ($workers as $worker) {
+                self::assertSame(0, $worker->wait(), $worker->getErrorOutput().$worker->getOutput());
+            }
+        } finally {
+            if ($db->isTransactionActive()) {
+                $db->rollBack();
+            }
+            foreach ($workers as $worker) {
+                $worker->stop();
+            }
+            array_map('unlink', glob($dir.'/*') ?: []);
+            rmdir($dir);
+        }
+    }
+
+    public function testReliefAtTheBiteWinsAndOnlyRealContributorsReceiveTitles(): void
+    {
+        $this->colony->owner->player->roles = ['ROLE_ADMIN'];
+        $this->em->flush();
+        $ally = $this->colony('Allie');
+        $pact = new AllianceContract();
+        $pact->playerA = $pact->proposer = $this->colony->owner;
+        $pact->playerB = $ally->owner;
+        $pact->status = 'accepted';
+        $this->em->persist($pact);
+        $discovery = $this->em->getRepository(PlayerDiscovery::class)->findOneBy(['playerUniverse' => $ally->owner, 'solarSystem' => $this->colony->solarSystem]);
+        if (!$discovery) {
+            $discovery = new PlayerDiscovery();
+            $discovery->playerUniverse = $ally->owner;
+            $discovery->solarSystem = $this->colony->solarSystem;
+            $this->em->persist($discovery);
+        }
+        $this->em->flush();
+        $this->arrive($this->flight($this->colony, 12));
+        do {
+            $state = $this->advance();
+        } while ($state['phase'] === 'assault');
+        self::assertGreaterThan(0, $state['damage_attack'][$this->colony->owner->id]);
+        $state = $this->advance();
+        while ($state['due'] < $state['bite_due']) {
+            $state = $this->advance();
+        }
+        $defender = $this->flight($ally, 6000, $this->colony, $state['bite_due']);
+        // Blessure de scénario : le dernier tir du secours suffira, même après la récupération hors combat.
+        $this->event->parameters['voraclys']['health'] = 0.0000001;
+        $this->event->parameters['voraclys']['resting_since'] = null;
+        $this->em->flush();
+        $deferred = $this->advance();
+        self::assertSame(0, $deferred['bite']);
+        self::assertSame($state['due'], $deferred['due']);
+        $this->arrive($defender);
+        $state = $this->advance();
+        self::assertSame(0, $state['bite']);
+        self::assertSame('defeated', $state['phase']);
+        self::assertEqualsWithDelta(1.0, $state['damage_defense'][$ally->owner->id], 0.001);
+        self::assertSame(10.0, $this->em->find(Fleet::class, $defender->id)->reservedFuel);
+        self::assertSame(1, $this->em->getRepository(FleetFuelExpense::class)->count(['fleetId' => $defender->id, 'phase' => 'combat_orbit']));
+        $cosmetics = self::getContainer()->get(ProfileCosmetics::class);
+        self::assertArrayHasKey('voraclys_fangbreaker', $cosmetics->owned($this->colony->owner->player));
+        self::assertArrayHasKey('voraclys_last_guard', $cosmetics->owned($ally->owner->player));
+        self::assertArrayNotHasKey('voraclys_last_guard', $cosmetics->definitions());
+        $report = $this->em->getRepository(Notification::class)->findOneBy(['recipient' => $ally->owner, 'journalKind' => 'combat'], ['id' => 'DESC']);
+        self::assertStringContainsString('Garde du dernier rempart', $report->message);
+        foreach (['voraclys_fangbreaker' => $this->colony->owner, 'voraclys_last_guard' => $ally->owner] as $code => $member) {
+            $this->client->getCookieJar()->clear();
+            $this->client->loginUser($member->player);
+            $this->client->request('GET', '/hauts-faits');
+            self::assertResponseIsSuccessful();
+            self::assertSelectorTextContains('[aria-labelledby="achievement-news"]', ProfileCosmetics::VORACLYS_TITLES[$code]['label']);
+            self::assertSame(0, self::getContainer()->get(\App\Service\Player\Achievements::class)->unread($member->player));
+            $page = $this->client->request('GET', '/profil');
+            self::assertResponseIsSuccessful();
+            self::assertSelectorExists('input[value="'.$code.'"]');
+            $this->client->request('POST', '/profil/cosmetiques', [
+                '_token' => $page->filter('.profile-cosmetics input[name="_token"]')->attr('value'), 'equipped' => [$code],
+            ]);
+            self::assertResponseRedirects('/profil#profile-cosmetics', 303);
+            $this->client->followRedirect();
+            self::assertSelectorExists('input[value="'.$code.'"][checked]');
+        }
+    }
+
+    /** @return array{array,array} État de la poursuite et état juste après la dernière morsure. */
+    private function toThirdBite(string $third): array
+    {
+        $rules = &$this->event->parameters['voraclys']['rules'];
+        $rules['third'] = $third;
+        $rules['breath_percent'] = 100;
+        $rules['moult_health_per_unit'] = $rules['cocoon_health'] = 1;
+        $this->em->flush();
+        $this->arrive($this->flight($this->colony, 2));
+        $pursuit = null;
+        for ($i = 0; $i < 25; ++$i) {
+            $state = $this->advance();
+            if ($state['phase'] === 'pursuit') {
+                $pursuit = $state;
+            }
+            if ($state['bite'] === 3) {
+                break;
+            }
+        }
+        self::assertIsArray($pursuit);
+        self::assertSame($third, $state['phase']);
+        return [$pursuit, $state];
+    }
+
+    public function testMoultHealsForTheEntireIdleSiegeBeforeAddingConsumedMaterials(): void
+    {
+        [$pursuit, $moult] = $this->toThirdBite('moult');
+        $this->em->refresh($this->colony);
+        $consumed = $this->colony->voraclysDamage[$this->event->id]['consumed'];
+        self::assertGreaterThan(0, $consumed);
+        $rest = ($this->clock->now()->getTimestamp() - $pursuit['resting_since']) / 3600;
+        self::assertEqualsWithDelta(min(100, $pursuit['health'] + $rest + 100 * $consumed / $moult['rules']['max_health']), $moult['health'], 0.000001);
+        self::assertSame('devoured', $this->advance()['phase']);
+    }
+
+    public function testCocoonStaysUntilReconquestAndGivesNoCombatTitle(): void
+    {
+        [, $cocoon] = $this->toThirdBite('cocoon');
+        self::assertNull($cocoon['due']);
+        $this->arrive($this->flight($this->colony, 100, $this->colony));
+        self::assertSame('devoured', $this->advance()['phase']);
+        $this->em->refresh($this->colony);
+        self::assertEmpty($this->colony->voraclysDamage[$this->event->id]['cocoon']);
+        self::assertSame(0, $this->em->getRepository(ProfileCosmetic::class)->count([]));
+    }
+
+    public function testArchivingAnIdleCocoonAfterTheWindowUnblocksTheColony(): void
+    {
+        [, $cocoon] = $this->toThirdBite('cocoon');
+        self::assertNull($cocoon['token']);
+        $admin = $this->colony->owner->player;
+        $admin->roles = ['ROLE_ADMIN'];
+        $this->em->flush();
+        self::assertFalse(self::getContainer()->get(AdminEventRemovalService::class)->remove($admin, $this->event, 'Retrait de cette apparition.'));
+        self::assertSame('cancelled', $this->event->status);
+        self::assertNotEmpty($this->event->parameters['archived_at']);
+        self::assertSame('withdrawn', $this->advance()['phase']);
+        $this->em->refresh($this->colony);
+        self::assertEmpty($this->colony->voraclysDamage);
+    }
+
+    public function testAChangeOfOwnerWithdrawsVoraclysWithoutBitingTheNewColony(): void
+    {
+        $next = $this->colony('Successeur');
+        $flight = $this->flight($this->colony, 15);
+        $this->arrive($flight);
+        $this->advance();
+        $this->colony->acquireBy($this->em->find(PlayerUniverse::class, $next->owner->id), $this->clock->now());
+        $this->em->flush();
+        $state = $this->advance();
+        self::assertSame('withdrawn', $state['phase']);
+        self::assertSame(0, $state['bite']);
+        $this->em->refresh($this->colony);
+        self::assertEmpty($this->colony->voraclysDamage);
+        $flight = $this->em->find(Fleet::class, $flight->id);
+        self::assertSame('returning', $flight->status);
+        self::assertGreaterThan(0, $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $flight])->quantity);
+    }
+
+    public function testPlanetaryDefenseUsesBothTiersAndManualAwardsCannotGrantHuntTitles(): void
+    {
+        foreach (['basic', 'intermediate'] as $tier) {
+            $turret = new PlanetDefense();
+            $turret->planet = $this->colony;
+            $turret->slug = 'ground_turret_anti_heavy';
+            $turret->tier = $tier;
+            $turret->quantity = 10;
+            $this->em->persist($turret);
+        }
+        $this->event->parameters['voraclys']['rules']['breath_percent'] = 100;
+        $this->em->flush();
+        $this->arrive($this->flight($this->colony, 25));
+        do {
+            $state = $this->advance();
+        } while ($state['phase'] === 'assault');
+        self::assertSame(3, $state['round']);
+        $this->advance();
+        $this->event->parameters['voraclys']['health'] = 0.0000001;
+        $this->em->flush();
+        $state = $this->advance();
+        self::assertSame('defeated', $state['phase']);
+        self::assertEqualsWithDelta(1, $state['damage_defense'][$this->colony->owner->id], 0.0001);
+        $cosmetics = self::getContainer()->get(ProfileCosmetics::class);
+        $player = $this->colony->owner->player;
+        $cosmetics->equip($player, ['voraclys_fangbreaker']);
+        self::assertSame(['Brise-croc de Voraclys'], $cosmetics->display($player)['titles']);
+        $this->expectException(\DomainException::class);
+        $cosmetics->grantLocked($player, ['voraclys_last_guard'], $this->clock->now());
+    }
+
+    public function testCancellationBeyondEndOfAppearanceReleasesTheFleetAndColony(): void
+    {
+        $flight = $this->flight($this->colony, 15);
+        $this->arrive($flight);
+        $state = $this->advance();
+        self::assertSame('assault', $state['phase']);
+        $admin = $this->colony->owner->player;
+        $admin->roles = ['ROLE_ADMIN'];
+        $this->em->flush();
+        self::getContainer()->get(GameEventService::class)->cancel($admin, $this->event->id, 'Annulation de la chasse synthétique.', true);
+        $this->event = $this->em->find(GameEvent::class, $this->event->id);
+        $this->colony = $this->em->find(Planet::class, $this->colony->id);
+        $this->em->refresh($this->event);
+        self::assertSame('withdrawn', $this->advance()['phase']);
+        $flight = $this->em->find(Fleet::class, $flight->id);
+        $this->em->refresh($this->colony);
+        self::assertSame('returning', $flight->status);
+        self::assertEmpty($this->colony->voraclysDamage);
+    }
+}

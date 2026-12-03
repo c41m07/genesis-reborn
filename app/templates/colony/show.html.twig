@@ -37,6 +37,11 @@
   <img class="pont-paysage" src="{{ asset('art/horizon-colonie.webp') }}" alt="">
   <div class="pont-legende"><div><p>Commandement <span>/</span> Vue générale</p>
    <h1 id="pont-colonie">{{ planet.name }}</h1>
+   {% for appearance, damage in planet.voraclysDamage|default([]) %}
+       {% if damage.owner == membership.id %}
+           <a class="secondary" href="{{ path('app_voraclys_colony', {id: planet.id, event: appearance}) }}">Voraclys · {{ damage.stage == 'scar' ? 'Monde balafré' : 'Situation de la colonie' }}</a>
+       {% endif %}
+   {% endfor %}
    <div class="pont-position">{{ ui.icon('galaxy') }} {{ planet.coordinates() }} <span>·</span> {{ chrome.vacation ? 'Colonie en vacances' : 'Colonie active' }}</div>
   </div><a class="pont-carte" href="{{ path('app_map_v2') }}">{{ ui.icon('galaxy') }} Explorer la galaxie <span aria-hidden="true">↗</span></a></div>
 </section>

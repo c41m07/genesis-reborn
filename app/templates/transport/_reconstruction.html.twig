@@ -1,0 +1,7 @@
+{% if snapshot.voraclys_aid|default([]) %}
+    <p>Répartition du fret livré</p>
+    <ul>{% for slug, used in snapshot.voraclys_aid %}
+        <li>{{ resources[slug]|default(slug) }} · {{ used|number_format(2, ',', ' ') }} au chantier,
+            {{ (snapshot.delivered[slug] - used)|number_format(2, ',', ' ') }} dans les dépôts.</li>
+    {% endfor %}</ul>
+{% endif %}

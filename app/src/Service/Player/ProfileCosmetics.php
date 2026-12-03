@@ -15,6 +15,13 @@ final readonly class ProfileCosmetics
     public const CONFIRMED_PIRATE_HUNTER_TITLE = 'confirmed_pirate_hunter';
     public const SENIOR_PIRATE_HUNTER_TITLE = 'senior_pirate_hunter';
 
+    public const VORACLYS_TITLES = [
+        'voraclys_fangbreaker' => ['slot' => 'title', 'label' => 'Brise-croc de Voraclys',
+            'description' => 'A initié une chasse victorieuse et infligé des dégâts à Voraclys.'],
+        'voraclys_last_guard' => ['slot' => 'title', 'label' => 'Garde du dernier rempart',
+            'description' => 'A infligé des dégâts en défendant une colonie sauvée de Voraclys.'],
+    ];
+
     public const MAX_TITLES = 2;
 
     public const DEFINITIONS = [
@@ -35,12 +42,12 @@ final readonly class ProfileCosmetics
                 $definitions[$code] = ['slot'=>$slot] + $content;
             }
         }
-        return $definitions;
+        return array_diff_key($definitions, self::VORACLYS_TITLES);
     }
 
     private function forCodes(array $codes): array
     {
-        $automatic = AchievementCatalog::titles();
+        $automatic = self::VORACLYS_TITLES + AchievementCatalog::titles();
         $builtIn = self::DEFINITIONS + $automatic;
         return array_diff($codes, array_keys($builtIn)) ? $automatic + $this->definitions() : $builtIn;
     }
@@ -49,20 +56,28 @@ final readonly class ProfileCosmetics
     public function grantLocked(Player $player, array $codes, \DateTimeImmutable $at): void
     {
         $definitions = $this->forCodes($codes);
-        $automatic = AchievementCatalog::titles();
+        $automatic = self::VORACLYS_TITLES + AchievementCatalog::titles();
         foreach (array_unique($codes) as $code) {
             if (!isset($definitions[$code]) || isset($automatic[$code])) {
                 throw new \DomainException('Cosmétique inconnu.');
             }
-            // Même verrou compte que la sélection et l’effacement : une autre
-            // édition ne doit pas renouveler le droit ni modifier l’équipement.
-            $this->em->getConnection()->executeStatement(
-                'INSERT INTO profile_cosmetic (player_id, code, awarded_at, equipped, achievement_unread) VALUES (?, ?, ?, 0, ?)
-                 ON DUPLICATE KEY UPDATE code = VALUES(code)',
-                [$player->id, $code, $at->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'),
-                    (int) in_array($code, [self::PIRATE_HUNTER_TITLE, self::CONFIRMED_PIRATE_HUNTER_TITLE, self::SENIOR_PIRATE_HUNTER_TITLE], true)],
-            );
+            $this->insertLocked($player, $code, $at, in_array($code, [self::PIRATE_HUNTER_TITLE, self::CONFIRMED_PIRATE_HUNTER_TITLE, self::SENIOR_PIRATE_HUNTER_TITLE], true));
         }
+    }
+
+    /** Le droit de chasse possède une entrée distincte des récompenses éditoriales. */
+    public function grantVoraclysTitleLocked(Player $player, bool $initiator, \DateTimeImmutable $at): void
+    {
+        $this->insertLocked($player, $initiator ? 'voraclys_fangbreaker' : 'voraclys_last_guard', $at, true);
+    }
+
+    private function insertLocked(Player $player, string $code, \DateTimeImmutable $at, bool $unread): void
+    {
+        $this->em->getConnection()->executeStatement(
+            'INSERT INTO profile_cosmetic (player_id, code, awarded_at, equipped, achievement_unread) VALUES (?, ?, ?, 0, ?)
+             ON DUPLICATE KEY UPDATE code = VALUES(code)',
+            [$player->id, $code, $at->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'), (int) $unread],
+        );
     }
 
     /** @return array<string, array{slot:string,label:string,equipped:bool}> */

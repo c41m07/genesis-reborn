@@ -74,7 +74,7 @@
                     </div>
                     <span class="badge">{{ selected_system.known?'Exploré':'Inconnu' }}</span>
                 </header>
-                {% if selected_system.voraclys %}{% include 'universe/_voraclys_sighting.html.twig' %}{% endif %}
+                {% for signal in selected_system.voraclysSignals %}{% include 'universe/_voraclys_sighting.html.twig' %}{% endfor %}
                 {% if selected_system.known %}
                     {% if selected_system.hall %}{% include 'universe/_guild_hall_marker.html.twig' with {hall:selected_system.hall} only %}{% endif %}
                     <ul class="galaxy-index-planets list-unstyled d-grid p-0">
@@ -83,6 +83,9 @@
                                 <div><strong>{{ p.name }}</strong> <small>[{{ p.coordinates() }}]</small></div>
                                 <p>{% if p.owner and p.owner.id==membership.id %}Votre colonie{% elseif p.owner %}{{ p.owner.forgotten ? 'Empire oublié · PNJ' : p.owner.displayName }}{% elseif p.npcPlanet %}Faction PNJ · niveau {{ p.conquestLevel }}{% else %}Planète inhabitée{% endif %}</p>
                                 <div class="galaxy-actions d-flex flex-wrap">
+                                    {% for eventId, name in map_voraclys_recoveries[p.id]|default([]) %}
+                                        <a class="secondary" href="{{ path('app_voraclys_colony', {id:p.id, event:eventId}) }}">Chantier · {{ name }}</a>
+                                    {% endfor %}
                                     {% include 'ui/map_conquest_actions.html.twig' with {map_action_class:'secondary'} %}
                                     {% if p.owner and p.owner.id==membership.id %}
                                         <a class="secondary" href="{{ path('app_colony',{id:p.id}) }}">Gérer {{ ui.icon('arrow') }}</a>

@@ -33,7 +33,9 @@ while (!is_file($input['barrier'])) {
 }
 
 try {
-    if ($input['action'] === 'complete') {
+    if ($input['action'] === 'fleet-arrival') {
+        $container->get(\App\MessageHandler\FleetArrivedHandler::class)(new \App\Message\FleetArrived($input['fleet'], $input['token']));
+    } elseif ($input['action'] === 'complete') {
         $container->get(QueueItemFinishedHandler::class)(new QueueItemFinished($input['queueId'], $input['token']));
     } else {
         $membership = $entityManager->find(PlayerUniverse::class, $input['membershipId']);

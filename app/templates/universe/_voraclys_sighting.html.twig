@@ -1,11 +1,19 @@
-<section class="gv2-voraclys-sighting">
+<section class="gv2-voraclys-sighting" data-event-id="{{ signal.event }}">
     <div class="d-flex align-items-center gap-2">
         <img src="{{ asset('images/map/voraclys.webp') }}" width="78" height="52" alt="">
         <div>
             <h3 tabindex="-1">Voraclys, le Dévoreur de mondes</h3>
-            <p class="m-0">Vitalité {{ voraclys_health|number_format(1, ',', ' ') }} %</p>
+            <p class="m-0">Vitalité {{ signal.health|number_format(1, ',', ' ') }} %</p>
         </div>
     </div>
     <p>Hors combat, Voraclys récupère {{ constant('App\\Service\\Voraclys\\VoraclysHealth::RECOVERY_PER_HOUR') }} % de sa vie maximale par heure.</p>
-    <p>La chasse ouvrira ultérieurement. S’il survit au premier assaut, il suivra la flotte jusqu’à sa colonie de départ.</p>
+    {% if signal.hunt %}
+        <p>{{ constant('App\\Service\\Voraclys\\VoraclysSorties::PHASES')[signal.phase] }}
+            {% if signal.phase == 'pursuit' and signal.from and signal.to %} · {{ signal.from }} → {{ signal.to }}{% endif %}
+            {% if signal.due %} · Prochaine échéance le <time datetime="{{ signal.due|date('c','UTC') }}">{{ signal.due|date('d/m à H:i:s', preferences.timezone|default('Europe/Paris')) }}</time>{% endif %}
+            {% if signal.bite %} · Morsures subies : {{ signal.bite }}/3{% endif %}</p>
+        <a class="secondary" href="{{ path('app_voraclys_hunt', {id:signal.event,colony:map_origin.id|default(null)}) }}">{{ signal.phase in ['resting','assault'] ? 'Préparer un assaut' : 'Suivre la défense' }}</a>
+    {% else %}
+        <p>Cette apparition est réservée à l’observation.</p>
+    {% endif %}
 </section>

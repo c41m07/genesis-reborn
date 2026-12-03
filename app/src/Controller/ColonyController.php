@@ -39,6 +39,7 @@ final class ColonyController extends AbstractController
         private GuildHallFunding $hallFunding,
         private GuildRelayTraffic $guildRelay,
         private ResourceMarketRepository $markets,
+        private \App\Service\Voraclys\VoraclysColonyActions $voraclysColonies,
     )
     {
     }
@@ -497,13 +498,6 @@ final class ColonyController extends AbstractController
         }
         $mapOrigin ??= $ownedPlanets[0] ?? null;
         $chrome = $this->shell->get($m->player, $request->query->has('colony') ? $mapOrigin : null);
-        $signal = null;
-        foreach ($chrome['events'] as $event) {
-            if (isset($event['voraclys'])) {
-                $signal = $event['voraclys'];
-                break;
-            }
-        }
         $defaultGalaxyId = $interactive ? $mapOrigin?->solarSystem->galaxy->id : null;
         $galaxyId = $request->query->getInt('galaxy');
         $selectedGalaxy = null;
@@ -523,16 +517,31 @@ final class ColonyController extends AbstractController
             throw $this->createNotFoundException('Galaxie inaccessible dans cet univers.');
         }
         $systems = array_values(array_filter($systems, fn(array $row): bool => $selectedGalaxy !== null && $row['system']->galaxy->id === $selectedGalaxy->id));
+        $systemNames = [];
+        foreach ($systems as $row) {
+            $system = $row['system'];
+            $systemNames[$system->id] = $system->galaxy->coordinateCode().':'.$system->number();
+        }
+        $signals = [];
+        foreach ($chrome['events'] as $event) {
+            $signal = $event['voraclys'] ?? null;
+            if ($signal && $signal['galaxy'] === $selectedGalaxy?->id && !in_array($signal['phase'], ['defeated', 'devoured', 'withdrawn'], true)) {
+                $signal['from'] = $systemNames[$signal['source_system']] ?? null;
+                $signal['to'] = $systemNames[$signal['system']] ?? null;
+                $signals[$signal['system']][] = $signal;
+            }
+        }
         $planetsBySystem = [];
         $systemIds = array_map(static fn(array $row): int => $row['system']->id, $systems);
-        foreach ($this->repo->discoveredPlanets($m, $systemIds) as $planet) {
+        $discoveredPlanets = $this->repo->discoveredPlanets($m, $systemIds);
+        foreach ($discoveredPlanets as $planet) {
             $planetsBySystem[$planet->solarSystem->id][] = $planet;
         }
         $claims = $this->hallFunding->availableIn($m->universe)
             ? $this->guildHalls->claimsForKnownSystems($m, $systemIds) : [];
         foreach ($systems as &$row) {
-            $row['voraclys'] = ($signal['system'] ?? null) === $row['system']->id
-                && ($signal['galaxy'] ?? null) === $selectedGalaxy->id;
+            $row['voraclysSignals'] = $signals[$row['system']->id] ?? [];
+            $row['voraclys'] = $row['voraclysSignals'] !== [];
             $row['hall'] = $claims[$row['system']->id] ?? null;
             $row['planets'] = $planetsBySystem[$row['system']->id] ?? [];
         }
@@ -706,10 +715,10 @@ final class ColonyController extends AbstractController
             'galaxies' => $galaxies,
             'selected_galaxy' => $selectedGalaxy,
             'galaxy_v2_json' => $galaxyV2Json,
-            'voraclys_health' => $signal['health'] ?? null,
-            'voraclys_system_id' => $selectedGalaxy && ($signal['galaxy'] ?? null) === $selectedGalaxy->id ? $signal['system'] : null,
+            'voraclys_signals' => $signals,
             'market_station_coordinate' => $marketCoordinate,
             'map_planet_relations' => $mapPlanetRelations,
+            'map_voraclys_recoveries' => $this->voraclysColonies->mapRecoveries($m, $discoveredPlanets),
             'galaxy_v2_flights' => $flights,
             'galaxy_campaign_traffic' => $campaignTraffic,
             'galaxy_market_traffic' => $marketTraffic,

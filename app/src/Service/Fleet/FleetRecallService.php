@@ -22,7 +22,7 @@ final class FleetRecallService
     public function recall(PlayerUniverse $member,int $fleetId,?int $returnPlanetId,string $version,string $requestKey): bool
     {
         return $this->manager->transaction(function()use($member,$fleetId,$returnPlanetId,$version,$requestKey): bool {
-            $this->guard->lockMembership($member);
+            $this->guard->lockMembership($member, currentReads: true);
             $fleet=$this->repo->find(Fleet::class,$fleetId);
             if(!$fleet) throw new \DomainException('Flotte inaccessible.');
             $this->authorizeFleet($member,$fleet);
