@@ -26,9 +26,10 @@ export default class extends Controller {
                 Object.entries(group).some(([choice, options]) => options.includes(choices[choice]))
             );
             field.hidden = !relevant;
-            const input = field.querySelector('input');
-            input.disabled = !relevant;
-            input.required = relevant;
+            for (const input of field.querySelectorAll('input')) {
+                input.disabled = !relevant;
+                input.required = relevant && !input.hasAttribute('data-optional');
+            }
         }
         for (const hint of this.hintTargets) hint.hidden = true;
     }

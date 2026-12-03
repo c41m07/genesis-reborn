@@ -2,10 +2,10 @@
     {% if choice == 'plunder' %}La colonie perd {{ r.stock_percent }} % de chacune de ses réserves de métal, de nano, d’hydrogène et d’antimatière.
     {% elseif choice == 'hydrogen' %}Voraclys dévore {{ r.stock_percent }} % de l’hydrogène en stock.
     {% elseif choice in ['walls','breach'] %}Voraclys neutralise {{ r.defense_percent }} % des défenses encore actives de chaque modèle et rang, arrondis à l’unité supérieure. La colonie les récupère à la remise en état.
-    {% elseif choice == 'parasite' %}Un parasite prélève jusqu’à {{ r.parasite_metal_hour|quantity }} unités de métal en stock par heure entière.
+    {% elseif choice == 'parasite' %}Le parasite prélève jusqu’à {% include 'voraclys/_parasite_rates.html.twig' with {rules: r} only %}, dans la limite de chaque stock.
     {% elseif choice == 'tribute' %}Le propriétaire peut payer {{ r.tribute_metal|quantity }} de métal une seule fois pour retarder la deuxième morsure de {{ r.tribute_hours }} h.
     {% elseif choice == 'debris' %}{{ r.stock_percent }} % de chaque réserve de matériau est transformé en débris. La colonie les récupère à la remise en état, dans la limite de la place disponible. Le surplus reste récupérable.
-    {% elseif choice == 'moult' %}Voraclys régénère {{ r.moult_health_per_unit|quantity }} PV par unité de matériau déjà dévorée, jusqu’à son maximum. Il reste dix minutes pour l’abattre.
+    {% elseif choice == 'moult' %}Voraclys régénère {{ r.moult_health_per_unit|quantity }} PV par unité de ressource déjà dévorée, jusqu’à son maximum. Il reste dix minutes pour l’abattre.
     {% elseif choice == 'cocoon' %}Un cocon de {{ r.cocoon_health|quantity }} PV reste en orbite. Une flotte peut le détruire pour libérer la colonie.
     {% elseif choice == 'breath' %}Un dernier Souffle détruit {{ r.breath_percent }} % de la classe de vaisseaux engagés la plus coûteuse, arrondis au vaisseau supérieur.
     {% elseif choice in ['rationed','infested'] %}La production est plafonnée à {{ r.ration_percent }} % {{ choice == 'infested' ? 'sous l’infestation' : 'pendant la reconstruction' }}.

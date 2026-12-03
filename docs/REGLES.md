@@ -16,6 +16,8 @@ En poursuite, les nouvelles chasses permettent à tout commandant de l’univers
 
 L’administrateur choisit les trois morsures, le sort de la colonie et sa remise en état à chaque apparition. Les réglages confirmés figurent dans le devis. Une victoire à temps vaut **Brise-croc de Voraclys** à l’initiateur s’il a infligé des dégâts et **Garde du dernier rempart** à chaque autre commandant ayant infligé des dégâts en défense. Détruire le cocon après la dévoration permet de libérer la colonie. [Guide de la chasse et de la reconstruction](VORACLYS.md).
 
+Le **Parasite violet** peut viser le métal, le nano, l’hydrogène, l’antimatière et l’électricité. Chaque heure entière, il prélève le débit fixé pour chaque ressource dans la limite des unités entières disponibles. Un manque dans une réserve ne se reporte pas sur une autre. La Mue rend les PV prévus par unité réellement absorbée, électricité comprise, jusqu’au maximum de Voraclys.
+
 ## Surveillance des colonies menacées
 
 Le radar de la colonie attaquée détermine le début du préavis. Un relais de surveillance terminé dans un Hall placé transmet ce préavis aux membres actuels de sa guilde, même hors du système du Hall et lorsque la cible est déconnectée. Les contacts anonymes observés localement par le relais gardent leur fonctionnement.

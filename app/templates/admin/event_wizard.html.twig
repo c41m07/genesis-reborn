@@ -64,6 +64,14 @@
                             </details>
                         </div>
                     {% endfor %}
+                    <fieldset data-voraclys-rules-target="field" data-conditions='[{"first":["parasite"]}]' aria-describedby="parasite-help">
+                        <legend>Réserves du Parasite violet</legend>
+                        <p id="parasite-help">Saisissez un débit par heure pour chaque réserve visée. Zéro ou un champ vide épargne la réserve.</p>
+                        {% for resource, label in constant('App\\Service\\Voraclys\\VoraclysRules::PARASITE_RESOURCES') %}
+                            {% set key = 'parasite_' ~ resource ~ '_hour' %}
+                            <label>{{ label }} (unités/h)<input data-optional type="number" step="1" min="0" max="{{ constant('App\\Service\\Voraclys\\VoraclysRules::MAX_PARASITE_RATE') }}" name="rules[{{ key }}]" value="{{ draft.rules[key]|default(0) }}"></label>
+                        {% endfor %}
+                    </fieldset>
                     {% for key, field in constant('App\\Service\\Voraclys\\VoraclysRules::FIELDS')|merge(constant('App\\Service\\Voraclys\\VoraclysRules::EXTRA_FIELDS')) %}
                         <div data-voraclys-rules-target="field" data-conditions="{{ conditions[key]|default([])|json_encode|e('html_attr') }}">
                             <label>{{ field[0] }}<input type="number" step="1" min="{{ field[1] }}" max="{{ field[2] }}" name="rules[{{ key }}]" value="{{ draft.rules[key]|default('') }}"></label>

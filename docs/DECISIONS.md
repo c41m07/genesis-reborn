@@ -1,5 +1,9 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Parasite violet — décision du 3 décembre 2026
+
+Pour chaque nouvelle chasse, choisir entre une et cinq réserves à parasiter et fixer leur débit horaire indépendamment. La Mue compte chaque unité réellement absorbée, électricité comprise. Le barème des apparitions déjà publiées reste celui de leur édition.
+
 ## Intercepter Voraclys — décision du 3 décembre 2026
 
 Pour les nouvelles chasses, le propriétaire ouvre l’interception à tout commandant de l’univers. Le système d’approche est public. La colonie garde ses droits habituels. Le trajet continue pendant le combat et l’impact est prioritaire sur un tour simultané. Voraclys riposte seulement avec son Souffle aux tours 3, 6 et 9. Les dégâts d’interception comptent pour les titres de défense. [Parcours et règle](VORACLYS.md#intercepter-la-poursuite).

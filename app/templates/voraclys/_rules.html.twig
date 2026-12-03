@@ -1,6 +1,9 @@
 {% for rule, group in constant('App\\Service\\Voraclys\\VoraclysRules::CHOICES') %}
     <div><dt>{{ group[0] }}</dt><dd>{{ group[1][rules[rule]] }}. {{ constant('App\\Service\\Voraclys\\VoraclysRules::DESCRIPTIONS')[rules[rule]] }}</dd></div>
 {% endfor %}
+{% if rules.first == 'parasite' %}
+    <div><dt>Prélèvements du Parasite violet</dt><dd>{% include 'voraclys/_parasite_rates.html.twig' with {rules: rules} only %}</dd></div>
+{% endif %}
 {% if rules.fleet_attacks is defined %}
     {% include 'voraclys/_fleet_attacks.html.twig' with {rules:rules} only %}
 {% endif %}

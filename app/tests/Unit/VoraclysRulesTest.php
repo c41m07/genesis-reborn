@@ -28,6 +28,9 @@ final class VoraclysRulesTest extends TestCase
             foreach (VoraclysRules::fieldsFor($selection) as $key => [, $minimum]) {
                 $input[$key] = $minimum;
             }
+            if ($selection['first'] === 'parasite') {
+                $input['parasite_metal_hour'] = 1;
+            }
             $needsCocoon = $selection['colony'] === 'infested' || $selection['repair'] === 'recapture';
             $immediateProduction = in_array($selection['colony'], ['scarred', 'rationed'], true);
             $conflict = ($needsCocoon && $selection['third'] !== 'cocoon')
@@ -42,6 +45,30 @@ final class VoraclysRulesTest extends TestCase
             self::assertFalse($conflict, implode(' / ', $selection));
             self::assertEquals($input, $saved);
         }
+    }
+
+    public function testParasiteAcceptsIndependentRatesAndRequiresAPositiveSelection(): void
+    {
+        $input = ['first' => 'parasite', 'second' => 'mines', 'third' => 'feast', 'colony' => 'scarred', 'repair' => 'free'];
+        foreach (VoraclysRules::fieldsFor($input) as $key => [, $minimum]) {
+            $input[$key] = $minimum;
+        }
+        $rates = ['parasite_metal_hour' => 100, 'parasite_nano_hour' => 50, 'parasite_hydrogen_hour' => 12,
+            'parasite_antimatter_hour' => 20, 'parasite_electricity_hour' => 5];
+        self::assertEquals($input + $rates, VoraclysRules::fromInput($input + $rates));
+        $onlyPower = ['parasite_electricity_hour' => 12];
+        self::assertEquals($input + $onlyPower, VoraclysRules::fromInput($input + $onlyPower + ['parasite_metal_hour' => '', 'parasite_nano_hour' => '0']));
+        foreach ([-1, 1.5, 1_000_000_001] as $invalid) {
+            try {
+                VoraclysRules::fromInput($input + $onlyPower + ['parasite_metal_hour' => $invalid]);
+                self::fail('Débit invalide accepté.');
+            } catch (\DomainException $error) {
+                self::assertStringContainsString('Métal', $error->getMessage());
+            }
+        }
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('au moins une réserve');
+        VoraclysRules::fromInput($input + ['parasite_metal_hour' => 0]);
     }
 
     public function testOnlySelectedEffectsRequireTheirNumericalSettings(): void

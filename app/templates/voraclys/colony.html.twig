@@ -27,7 +27,7 @@
         {% if state.mines|default(false) %}<p>Les mines touchées fonctionnent au maximum à la moitié de leur rendement.</p>{% endif %}
         {% if state.shipyard|default(false) %}<p>Les livraisons du chantier spatial sont suspendues.</p>{% endif %}
         {% if state.evacuated|default(false) %}<p>Les installations au sol sont évacuées. Les flottes en orbite restent disponibles.</p>{% endif %}
-        {% if state.parasite_at is defined %}<p>Le parasite absorbe jusqu’à {{ state.rules.parasite_metal_hour }} métal par heure.</p>{% endif %}
+        {% if state.parasite_at is defined %}<p>Le parasite absorbe jusqu’à {% include 'voraclys/_parasite_rates.html.twig' with {rules: state.rules} only %}.</p>{% endif %}
         {% if own and marked %}<p>{{ marked }} · {{ state.damaged_installation is defined ? 'installation neutralisée' : 'installation visée par la troisième morsure' }}.</p>{% endif %}
         {% if own and state.defenses|default([]) %}<p>Une partie de la garnison est immobilisée jusqu’à la remise en état.</p>{% endif %}
         {% if state.cocoon|default(false) %}<p>Le cocon doit être détruit pour achever la remise en état. Envoyez une flotte depuis la fiche de chasse.</p>{% endif %}

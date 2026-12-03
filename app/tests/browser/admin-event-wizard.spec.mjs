@@ -604,6 +604,39 @@ test('Colonie Voraclys : prioriser les mines au clavier depuis le monde ravagé'
   expect(await page.getByRole('article').getByRole('listitem').first().textContent()).toContain('Hydrogène');
 });
 
+test('Parasite violet : choisir les réserves et vérifier leurs débits avant publication', async ({page}) => {
+  const admin = await enter(page, true, 'Omega');
+  const coordinate = queryIsolatedSql(process.env.BROWSER_ROUTER, `SELECT CONCAT(REPLACE(g.name,'Galaxie ',''),':',1+10*(s.coord_y DIV 3)+(s.coord_x DIV 3)) FROM planet p JOIN solar_system s ON s.id=p.solar_system_id JOIN galaxy g ON g.id=s.galaxy_id WHERE p.id=${admin.planetId}`);
+  await define(page, 'voraclys', admin, 'Parasite à cinq réserves');
+  await page.getByLabel('Coordonnées du système').fill(coordinate);
+  await page.getByLabel('Ouvrir les assauts pour cette apparition').check();
+  const group = page.getByRole('group', {name:'Réserves du Parasite violet'});
+  await expect(group).toBeHidden();
+  const choices = {first:'parasite',second:'mines',third:'moult',colony:'scarred',repair:'free'};
+  for (const [key,value] of Object.entries(choices)) await page.locator(`select[name="rules[${key}]"]`).selectOption(value);
+  await page.locator('input[name="rules[bite_hours]"]').fill('1');
+  await page.locator('input[name="rules[moult_health_per_unit]"]').fill('2');
+  await expect(group.getByRole('spinbutton')).toHaveCount(5);
+  const preview = page.getByRole('button', {name:'Voir l’aperçu'});
+  await preview.click();
+  await expect(page.getByText('Parasite violet — indiquez un débit positif pour au moins une réserve.')).toBeVisible();
+  await group.getByLabel('Métal (unités/h)', {exact:true}).fill('100');
+  await group.getByLabel('Antimatière (unités/h)', {exact:true}).fill('20');
+  await preview.press('Enter');
+  const summary = page.getByText('Prélèvements du Parasite violet', {exact:true}).locator('..');
+  await expect(summary).toContainText('100 métal/h et 20 antimatière/h');
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('link',{name:'Modifier les réglages'}).press('Enter');
+  await expect(group.getByLabel('Antimatière (unités/h)', {exact:true})).toHaveValue('20');
+  for (const [resource, amount] of [['Nano',2],['Hydrogène',3],['Électricité',4]]) {
+    await group.getByLabel(resource+' (unités/h)', {exact:true}).fill(String(amount));
+  }
+  await preview.press('Enter');
+  await expect(summary).toContainText('100 métal/h, 2 nano/h, 3 hydrogène/h, 20 antimatière/h et 4 électricité/h');
+  await page.getByRole('button', {name:'Confirmer et planifier'}).press('Enter');
+  await expect(page.locator('.flash.success')).toContainText('Événement planifié.');
+});
+
 test('Voraclys chiffre le tribut selon les choix de l’assistant avec et sans JavaScript', async ({page, browser}) => {
   const admin = await enter(page, true, 'Omega');
   const name = 'Tribut de Voraclys';

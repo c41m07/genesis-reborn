@@ -130,9 +130,13 @@ final readonly class VoraclysColonyEffects
             return;
         }
         $hours = max(0, intdiv($at->getTimestamp() - $state['parasite_at'], 3600));
-        if (isset($rows['metal'])) {
-            $taken = min(floor($rows['metal']->currentStock), $state['rules']['parasite_metal_hour'] * $hours);
-            $rows['metal']->currentStock -= $taken;
+        foreach (array_keys(VoraclysRules::PARASITE_RESOURCES) as $resource) {
+            $rate = $state['rules']['parasite_'.$resource.'_hour'] ?? 0;
+            if ($rate <= 0 || !isset($rows[$resource])) {
+                continue;
+            }
+            $taken = min(floor($rows[$resource]->currentStock), $rate * $hours);
+            $rows[$resource]->currentStock -= $taken;
             $state['consumed'] += $taken;
         }
         $state['parasite_at'] += $hours * 3600;

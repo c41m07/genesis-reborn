@@ -22,6 +22,8 @@ Dans le même assistant, cocher **Ouvrir les assauts pour cette apparition**. Ch
 | Sort de la colonie | Monde balafré · Monde ravagé · Colonie sous rationnement · Évacuation orbitale · Monde infesté |
 | Remise en état | Reconstruction gratuite · Reprise progressive · Pont humanitaire · Chantier de guilde · Reconquête en deux étapes |
 
+Avec **Parasite violet** en première morsure, saisir un débit horaire pour chaque réserve visée. Zéro ou un champ vide épargne la réserve. Par exemple, avec 100 métal/h et 20 antimatière/h, si la colonie n’a que 7 unités d’antimatière, le parasite prend jusqu’à 100 de métal et 7 d’antimatière. L’aperçu, les risques de la chasse et la colonie affichent ces débits. Chaque unité effectivement absorbée compte pour la Mue, y compris l’électricité.
+
 L’aperçu refuse une fracture du noyau associée à une colonie immédiatement fonctionnelle ou rationnée. Un monde infesté et une reconquête en deux étapes nécessitent un cocon. Le cocon est incompatible avec un monde immédiatement fonctionnel. Par exemple, **Tribut → Chant gravitationnel → Cocon** fonctionne avec **Monde infesté** et **Reconquête en deux étapes**.
 
 ## Calibrage T3

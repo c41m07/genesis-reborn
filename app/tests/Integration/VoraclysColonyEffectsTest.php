@@ -62,7 +62,7 @@ final class VoraclysColonyEffectsTest extends WebTestCase
         return $player;
     }
 
-    private function event(string $first, string $second, string $third, string $colony, string $repair): GameEvent
+    private function event(string $first, string $second, string $third, string $colony, string $repair, array $settings = []): GameEvent
     {
         $event = new GameEvent();
         $event->name = 'Voraclys de recette';
@@ -73,7 +73,7 @@ final class VoraclysColonyEffectsTest extends WebTestCase
         $event->endsAt = $event->startsAt->modify('+3 days');
         $event->parameters = ['voraclys' => [
             'phase' => 'siege', 'bite' => 1, 'bite_due' => $this->clock->now()->getTimestamp() + 7200,
-            'rules' => compact('first', 'second', 'third', 'colony', 'repair') + [
+            'rules' => compact('first', 'second', 'third', 'colony', 'repair') + $settings + [
                 'stock_percent' => 25, 'rebuild_hours' => 4, 'tribute_metal' => 10, 'tribute_hours' => 3,
                 'defense_percent' => 50, 'ration_percent' => 20, 'parasite_metal_hour' => 17, 'aid_materials' => 100,
             ],
@@ -227,6 +227,30 @@ final class VoraclysColonyEffectsTest extends WebTestCase
         self::assertArrayHasKey('all', $this->state($event)['projects']);
         $this->runWorker($event, 14400);
         self::assertNotSame('repair', $this->state($event)['stage'] ?? null);
+    }
+
+    public function testParasiteWorkerDrainsSelectedReservesOnceAndCountsOnlyWholeUnitsTaken(): void
+    {
+        $event = $this->event('parasite', 'mines', 'moult', 'scarred', 'free', [
+            'parasite_metal_hour' => 100, 'parasite_antimatter_hour' => 20, 'parasite_electricity_hour' => 30,
+        ]);
+        $this->bite($event, 1);
+        $stocks = ['metal' => 250, 'nano' => 80, 'hydrogen' => 40, 'antimatter' => 7.5, 'electricity' => 50];
+        foreach ($stocks as $resource => $amount) {
+            $row = $this->stock($resource);
+            $row->currentStock = $amount;
+            // Les stocks sont déjà actualisés à l’échéance du repas.
+            $row->lastUpdatedAt = $this->clock->now()->modify('+1 hour');
+        }
+        $this->em->flush();
+        $this->runWorker($event, 3600);
+        self::assertEquals(137, $this->state($event)['consumed']);
+        foreach (['metal' => 150, 'nano' => 80, 'hydrogen' => 40, 'antimatter' => 0.5, 'electricity' => 20] as $resource => $expected) {
+            self::assertEquals($expected, $this->stock($resource)->currentStock, $resource);
+        }
+        $this->client->request('GET', '/planetes/'.$this->planet->id.'/voraclys/'.$event->id);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('main', '100 métal/h, 20 antimatière/h et 30 électricité/h');
     }
 
     public function testAnOverdueCombatRoundCanEndTheParasiteBeforeItsNextMeal(): void
