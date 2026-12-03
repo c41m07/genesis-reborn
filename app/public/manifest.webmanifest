@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "Genesis Reborn",
+  "short_name": "Genesis Reborn",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#090f1b",
+  "theme_color": "#090f1b",
+  "icons": [
+    {
+      "src": "art/genesis-reborn-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "art/genesis-reborn-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
+}
