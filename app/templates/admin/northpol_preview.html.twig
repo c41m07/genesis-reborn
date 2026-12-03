@@ -1,0 +1,58 @@
+{% extends 'admin/layout.html.twig' %}
+{% block title %}Aperçu de Northpol · Administration{% endblock %}
+{% block body %}
+    {% include 'admin/_seasonal_events_navigation.html.twig' %}
+    {% set paris = 'Europe/Paris' %}
+    {% set schedule = draft.schedule %}
+    <section class="page-heading">
+        <div><h1>Défense de Northpol</h1><p>Vérifiez les douze vagues et le trajet du convoi avant d’enregistrer l’édition.</p></div>
+        <span class="badge">Brouillon privé · Non enregistré</span>
+    </section>
+    <ol class="admin-northpol-steps panel" aria-label="Étapes de programmation">
+        <li>Configuration</li>
+        <li aria-current="step">Aperçu et enregistrement</li>
+    </ol>
+    <dl class="panel admin-northpol-facts">
+        <div><dt>Univers</dt><dd>{{ draft.universeName }}</dd></div>
+        <div><dt>Système</dt><dd>{{ draft.systemLabel }}</dd></div>
+        <div><dt>Premier jour</dt><dd><time datetime="{{ draft.firstDay }}">{{ schedule.waves[1]|date('d/m/Y', paris) }}</time></dd></div>
+        <div><dt>Objectif collectif</dt><dd>{{ victoriesRequired }} vagues sur {{ schedule.waves|length }}</dd></div>
+    </dl>
+    <div class="admin-northpol-preview-grid">
+        <section class="panel" aria-labelledby="northpol-waves">
+            <h2 id="northpol-waves">Calendrier des vagues</h2>
+            <table class="table admin-northpol-table">
+                <caption>Heures de Paris</caption>
+                <thead><tr><th scope="col">Jour</th><th scope="col">{{ schedule.waves[1]|date('H:i', paris) }}</th><th scope="col">{{ schedule.waves[2]|date('H:i', paris) }}</th></tr></thead>
+                <tbody>
+                    {% for pair in schedule.waves|batch(2, null, false) %}
+                        {% set first = loop.index * 2 - 1 %}
+                        <tr>
+                            <th scope="row"><time datetime="{{ pair[0]|date('Y-m-d', paris) }}">{{ pair[0]|date('d/m/Y', paris) }}</time></th>
+                            <td data-northpol-wave="{{ first }}">Vague {{ first }}</td>
+                            <td data-northpol-wave="{{ first + 1 }}">Vague {{ first + 1 }}{% if loop.last %} <strong>· Finale</strong>{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+        <section class="panel" aria-labelledby="northpol-convoy">
+            <h2 id="northpol-convoy">Convoi de récompenses</h2>
+            <dl class="admin-northpol-convoy">
+                <div><dt>Départ</dt><dd><time datetime="{{ schedule.dispatchAt|date('c', paris) }}">{{ schedule.dispatchAt|date('d/m/Y à H:i', paris) }}</time></dd></div>
+                <div><dt>Livraison</dt><dd><time datetime="{{ schedule.deliveryAt|date('c', paris) }}">{{ schedule.deliveryAt|date('d/m/Y à H:i', paris) }}</time></dd></div>
+            </dl>
+            <p><strong>Contributeurs uniquement</strong><br>Paliers : 2, 3 ou 4 vagues créditées. Cargaisons : barème à valider.</p>
+        </section>
+    </div>
+    <div class="panel admin-northpol-save">
+        <div><strong>Aucun effet pour les joueurs à cette étape.</strong><p>Les vagues ne sont pas programmées. La publication sera distincte.</p></div>
+        <div class="admin-northpol-save-actions">
+            <a class="secondary" href="{{ path('app_admin_game_event_northpol', {edit: 1}) }}">Modifier</a>
+            <form method="post" action="{{ path('app_admin_game_event_northpol_preview', {key: key}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('admin_northpol_preview_' ~ key) }}">
+                <button class="primary">Enregistrer le brouillon</button>
+            </form>
+        </div>
+    </div>
+{% endblock %}

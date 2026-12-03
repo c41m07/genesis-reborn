@@ -430,6 +430,21 @@ final class ResourceService
      */
     public function deposit(Planet $planet, array $cargo, bool $allOrNothing = false, ?array $acceptedOverflow = null): array
     {
+        return $this->depositWith($planet, $cargo, $allOrNothing, $acceptedOverflow);
+    }
+
+    /**
+     * Remet un lot indivisible avec un autre effet dans la transaction ouverte
+     * par l'appelant. Le complément n'est appelé qu'après contrôle des stocks ;
+     * s'il refuse le lot, il ne doit lui-même avoir modifié aucun inventaire.
+     */
+    public function depositTogether(Planet $planet, array $cargo, \Closure $complete): bool
+    {
+        return $this->depositWith($planet, $cargo, true, null, $complete) !== null;
+    }
+
+    private function depositWith(Planet $planet, array $cargo, bool $allOrNothing, ?array $acceptedOverflow, ?\Closure $complete = null): ?array
+    {
         // Le retrait indivisible est transactionnel et doit s’appuyer sur les stocks courants.
         $rows = $this->materialize($planet, lockStocks: $allOrNothing || $acceptedOverflow !== null);
         $levels = $this->repo->levelsByTier(PlanetBuilding::class, ['planet' => $planet]);
@@ -447,9 +462,12 @@ final class ResourceService
             foreach ($overflow as $slug => $amount) {
                 $limit = $allOrNothing ? 0.0 : ($acceptedOverflow[$slug] ?? 0.0);
                 if ($amount > $limit) {
-                    return ['delivered' => array_fill_keys(array_keys($delivered), 0.0), 'overflow' => $overflow];
+                    return $complete === null ? ['delivered' => array_fill_keys(array_keys($delivered), 0.0), 'overflow' => $overflow] : null;
                 }
             }
+        }
+        if ($complete !== null && !$complete()) {
+            return null;
         }
         foreach ($delivered as $slug => $amount) {
             $rows[$slug]->currentStock += $amount;

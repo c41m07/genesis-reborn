@@ -600,6 +600,20 @@ final class PirateReconnaissanceTest extends KernelTestCase
                     $db->executeStatement($query->getStatement(), $query->getParameters(), $query->getTypes());
                 }
             }
+            // Le test a reconstruit report_notice à la version pirate, mais les
+            // tables Northpol sont déjà au schéma courant. Rejouer seulement
+            // l’extension réelle de report_notice, contraintes comprises.
+            require_once dirname(__DIR__, 2).'/migrations/Version20261201142000.php';
+            $northpol = new \DoctrineMigrations\Version20261201142000($db, new NullLogger());
+            $northpol->up(new Schema());
+            $noticeQueries = array_values(array_filter(
+                $northpol->getSql(),
+                static fn ($query): bool => str_starts_with($query->getStatement(), 'ALTER TABLE report_notice'),
+            ));
+            self::assertCount(1, $noticeQueries);
+            $query = $noticeQueries[0];
+            $db->executeStatement($query->getStatement(), $query->getParameters(), $query->getTypes());
+
             self::assertTrue((new SchemaValidator($this->em))->schemaInSyncWithMetadata());
             self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM pirate_convoy_delivery'));
             self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM pirate_attack_campaign'));

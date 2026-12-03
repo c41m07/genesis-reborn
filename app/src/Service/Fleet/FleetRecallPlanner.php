@@ -1,11 +1,12 @@
 <?php
 namespace App\Service\Fleet;
 
-use App\Entity\{AdminAuditLog,CombatParticipant,Fleet,FleetShip,GuildHallConvoy,Planet,PlayerBoost,PlayerTechnology,PlayerUniverse};
+use App\Entity\{AdminAuditLog,CombatParticipant,Fleet,FleetShip,GuildHallConvoy,NorthpolFlight,Planet,PlayerBoost,PlayerTechnology,PlayerUniverse};
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Combat\TechnologyEffectCalculator;
 use App\Service\Guild\GuildHallFlight;
+use App\Service\Northpol\NorthpolFlights;
 
 final class FleetRecallPlanner
 {
@@ -39,6 +40,29 @@ final class FleetRecallPlanner
                 || ($target[0] ?? null) !== $fleet->destinationSystem->id
                 || ($target[4] ?? null) !== GuildHallFlight::DOCK_POSITION) {
                 throw new \DomainException('Le trajet documenté ne permet pas de rappeler ce convoi.');
+            }
+        } elseif ($fleet->mission === NorthpolFlights::MISSION) {
+            $receipt = $this->repo->one(NorthpolFlight::class, ['fleetId' => $fleet->id]);
+            $target = $fleet->navigation['target'] ?? null;
+            if ($fleet->status !== 'traveling' || !$receipt instanceof NorthpolFlight || $receipt->membership->id !== $member->id
+                || $receipt->withdrawnAt !== null || $receipt->composition !== null || !hash_equals($receipt->dispatchToken, $fleet->dispatchToken)
+                || $fleet->destinationSystem === null || !is_array($target) || ($target[0] ?? null) !== $fleet->destinationSystem->id
+                || !array_key_exists(4, $target) || $target[4] !== null) {
+                throw new \DomainException('Le trajet documenté ne permet pas de rappeler cette flotte Northpol.');
+            }
+            $utc = new \DateTimeZone('UTC');
+            $now = $now->setTimezone($utc);
+            $dueAt = new \DateTimeImmutable($receipt->dueAt->format('Y-m-d H:i:s'), $utc);
+            $arrival = $fleet->arrivalAt === null ? null : new \DateTimeImmutable($fleet->arrivalAt->format('Y-m-d H:i:s'), $utc);
+            if ($arrival != $dueAt || $now >= $dueAt) {
+                throw new \DomainException('L’échéance est atteinte ou a changé : la flotte doit rejoindre Northpol.');
+            }
+            // Le plan ne modifie pas l’entité gérée ; ses dates sans fuseau
+            // sont interprétées en UTC pour le calcul de progression.
+            $fleet = clone $fleet;
+            $fleet->arrivalAt = $dueAt;
+            if ($fleet->departureAt !== null) {
+                $fleet->departureAt = new \DateTimeImmutable($fleet->departureAt->format('Y-m-d H:i:s'), $utc);
             }
         } elseif (!in_array($fleet->mission, DestinationCatalogue::MISSIONS, true)) {
             throw new \DomainException('Mission non rappelable.');

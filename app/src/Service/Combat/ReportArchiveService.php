@@ -4,7 +4,7 @@ namespace App\Service\Combat;
 
 use App\Entity\{CombatLog, DiplomaticReport, EspionageReport, PlayerUniverse, ReportArchive, TransportReport};
 use App\Manager\GameManager;
-use App\Repository\{GameRepository, PirateReportRepository};
+use App\Repository\{GameRepository, NorthpolReportRepository, PirateReportRepository};
 use App\Service\Fleet\EspionageReportReader;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
@@ -14,6 +14,7 @@ final class ReportArchiveService
     private const TYPES = ['combat' => [CombatLog::class, 'app_combat_report'], 'espionage' => [EspionageReport::class, 'app_espionage_report'], 'economy' => [TransportReport::class, 'app_transport_report'], 'diplomatic' => [DiplomaticReport::class, 'app_diplomatic_report']];
     public function __construct(
         private PirateReportRepository $campaigns,
+        private NorthpolReportRepository $northpol,
         private EntityManagerInterface $em,
         private GameManager $manager,
         private GameRepository $repo,
@@ -44,10 +45,17 @@ final class ReportArchiveService
                 .PirateReportRepository::SOURCE.' WHERE '.PirateReportRepository::OWNER
                 .' AND seat.id=:member AND seat.universe_id=:universe';
         }
-        $params = ['member' => $member->id, 'universe' => $member->universe->id];
+        $queries['northpol'] = "SELECT 'northpol' AS kind, r.id, r.delivered_at AS happened_at"
+            .NorthpolReportRepository::SOURCE.' WHERE '.NorthpolReportRepository::ACCESS;
+        $now = NorthpolReportRepository::utcParameter($this->clock->now());
+        $params = ['member' => $member->id, 'universe' => $member->universe->id, 'northpolNow' => $now];
         foreach ($queries as $kind => &$sql) {
             if ($criteria) {
-                $date = $kind === 'combat' ? 'r.resolved_at' : 'r.created_at';
+                $date = match ($kind) {
+                    'combat' => 'r.resolved_at',
+                    'northpol' => 'r.delivered_at',
+                    default => 'r.created_at',
+                };
                 if ($criteria->since) {
                     $sql .= ' AND ' . $date . '>=:since';
                     $params['since'] = $criteria->since;
@@ -59,6 +67,7 @@ final class ReportArchiveService
                 if ($criteria->values['planet'] !== '') {
                     $params['planet'] = \App\Service\Search\SearchCriteria::pattern($criteria->values['planet']);
                     $sql .= match ($kind) {
+                        'northpol' => ' AND '.NorthpolReportRepository::PLANET." LIKE :planet ESCAPE '!'",
                         'campaign' => " AND LOWER(r.location) LIKE :planet ESCAPE '!'",
                         'combat' => " AND LOWER(p.name) LIKE :planet ESCAPE '!'",
                         'espionage' => " AND EXISTS (SELECT 1 FROM planet ep WHERE ep.id=r.target_id AND LOWER(ep.name) LIKE :planet ESCAPE '!')",
@@ -69,6 +78,7 @@ final class ReportArchiveService
                 if ($criteria->values['participant'] !== '') {
                     $params['person'] = \App\Service\Search\SearchCriteria::pattern($criteria->values['participant']);
                     $sql .= match ($kind) {
+                        'northpol' => " AND LOWER(account.username) LIKE :person ESCAPE '!'",
                         'campaign' => " AND (LOWER(account.username) LIKE :person ESCAPE '!' OR 'pirates' LIKE :person ESCAPE '!')",
                         'combat' => " AND EXISTS (SELECT 1 FROM combat_participant pc JOIN player_universe pm ON pm.id=pc.player_universe_id LEFT JOIN player pp ON pp.id=pm.player_id WHERE pc.combat_event_id=e.id AND pm.universe_id=:universe AND LOWER(COALESCE(pp.username,'Empire oublié')) LIKE :person ESCAPE '!')",
                         'espionage' => " AND EXISTS (SELECT 1 FROM player pp WHERE sender.id=:member AND pp.id=sender.player_id AND LOWER(pp.username) LIKE :person ESCAPE '!')",
@@ -97,6 +107,9 @@ final class ReportArchiveService
         if (isset($queries['campaign']) && in_array($filter, ['espionage', 'combat', 'economy'], true)) {
             $selected .= ' UNION ALL '.$queries['campaign'].' AND r.category=:campaignCategory';
         }
+        if ($filter === 'economy') {
+            $selected .= ' UNION ALL '.$queries['northpol'];
+        }
         $connection = $this->em->getConnection();
         $total = (int) $connection->fetchOne('SELECT COUNT(*) FROM (' . $all . ') all_reports', $params);
         if (str_contains($selected, ':campaignCategory')) {
@@ -114,6 +127,7 @@ final class ReportArchiveService
         $reportsByKind = [];
         foreach ($idsByKind as $kind => $ids) {
             $reportsByKind[$kind] = match ($kind) {
+                'northpol' => $this->northpol->summaries($member, $ids, $now),
                 'campaign' => $this->campaigns->summaries($member, $ids),
                 'combat' => $this->summaries->combats($member, $ids),
                 'espionage' => $this->summaries->espionage($member, $ids),
@@ -124,13 +138,22 @@ final class ReportArchiveService
         $entries = [];
         foreach ($rows as $row) {
             $campaign = $row['kind'] === 'campaign';
-            $route = $campaign ? 'app_pirate_mission_report' : self::TYPES[$row['kind']][1];
+            $route = match ($row['kind']) {
+                'northpol' => 'app_northpol_report',
+                'campaign' => 'app_pirate_mission_report',
+                default => self::TYPES[$row['kind']][1],
+            };
             $report = $reportsByKind[$row['kind']][(int) $row['id']] ?? null;
-            if ($campaign && $report === null) {
+            if (($campaign || $row['kind'] === 'northpol') && $report === null) {
                 continue;
             }
             $entries[] = [
-                'kind' => $campaign ? $report['category'] : ($report instanceof DiplomaticReport && $report->subject === 'spy_presence' ? 'espionage' : $row['kind']),
+                'kind' => match (true) {
+                    $campaign => $report['category'],
+                    $row['kind'] === 'northpol' => 'economy',
+                    $report instanceof DiplomaticReport && $report->subject === 'spy_presence' => 'espionage',
+                    default => $row['kind'],
+                },
                 'report' => $campaign ? $report + ['id' => $row['id']] : $report,
                 'route' => $route,
                 'key' => $row['kind'] . ':' . $row['id'],
@@ -165,12 +188,13 @@ final class ReportArchiveService
             $this->manager->lock($member);
             $reports = [];
             foreach ($keys as $key) {
-                if (!is_string($key) || !preg_match('/^(combat|espionage|economy|diplomatic|campaign):([1-9][0-9]{0,9})$/D', $key, $match)) {
+                if (!is_string($key) || !preg_match('/^(combat|espionage|economy|diplomatic|campaign|northpol):([1-9][0-9]{0,9})$/D', $key, $match)) {
                     throw new \DomainException('Sélection de rapports invalide.');
                 }
                 $kind = $match[1];
                 $id = (int) $match[2];
                 $report = match ($kind) {
+                    'northpol' => $this->northpol->delivery($member, $id),
                     'campaign' => $this->campaigns->visible($member, $id),
                     'combat' => $this->combats->findVisible($member, $id),
                     'espionage' => $this->espionage->findVisible($member, $id),
@@ -178,7 +202,7 @@ final class ReportArchiveService
                     'diplomatic' => $this->repo->one(DiplomaticReport::class, ['id' => $id, 'recipient' => $member]),
                 };
                 $allowed = $report !== null && match ($kind) {
-                    'campaign' => true, // visible() a déjà vérifié le propriétaire et son univers.
+                    'campaign', 'northpol' => true, // La lecture a déjà vérifié le propriétaire et son univers.
                     'combat' => $report->combatEvent->planet->solarSystem->galaxy->universe->id === $member->universe->id,
                     'espionage' => $report->sender->universe->id === $member->universe->id,
                     'diplomatic' => $report->recipient->id === $member->id && $report->recipient->universe->id === $member->universe->id,

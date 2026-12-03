@@ -15,7 +15,7 @@
     ]},
     {key:'events', label:'Animation', description:'Préparer les temps forts et les annonces aux joueurs.', icon:'notifications', items:[
         {route:'app_admin_editorial', label:'Contenus du jeu', description:'Titres, bannières, guides et publications.', matches:['app_admin_editorial']},
-        {route:'app_admin_game_events', label:'Événements', description:'Programmation et assistant de préparation.', matches:['app_admin_game_events','app_admin_game_event_new','app_admin_game_event_edit','app_admin_game_event_advent','app_admin_game_event_advent_preview','app_admin_event_wizard','app_admin_event_preview']},
+        {route:'app_admin_game_events', label:'Événements', description:'Programmation et assistant de préparation.', matches:['app_admin_game_events','app_admin_game_event_new','app_admin_game_event_edit','app_admin_game_event_advent','app_admin_game_event_advent_preview','app_admin_game_event_northpol','app_admin_game_event_northpol_preview','app_admin_event_wizard','app_admin_event_preview']},
         {route:'app_admin_guild_projects', label:'Projets de guilde', description:'Paliers, ressources et conditions de récompense.', prefix:'app_admin_guild_project'},
         {route:'app_admin_challenges', label:'Défis collectifs', description:'Objectifs communs et suivi des contributions.', prefix:'app_admin_challenge'},
         {route:'app_admin_weekly_rotations', label:'Rotations hebdomadaires', description:'Modèles, activation et occurrences hebdomadaires.', prefix:'app_admin_weekly_rotation'},
@@ -102,6 +102,8 @@
     {% elseif currentRoute == 'app_admin_weekly_rotation_edit' %}{% set detailLabel = 'Modifier '~editing.name %}
     {% elseif currentRoute == 'app_admin_game_event_new' %}{% set detailLabel = 'Création avancée' %}
     {% elseif currentRoute == 'app_admin_game_event_edit' %}{% set detailLabel = 'Modifier '~editing.name %}
+    {% elseif currentRoute starts with 'app_admin_game_event_northpol' %}{% set detailLabel = 'Défense de Northpol' %}
+    {% elseif currentRoute starts with 'app_admin_game_event_advent' %}{% set detailLabel = 'Calendrier de l’Avent' %}
     {% elseif currentRoute == 'app_admin_event_wizard' %}{% set detailLabel = 'Préparer un événement' %}
     {% elseif currentRoute == 'app_admin_event_preview' %}
         {% set breadcrumbs = breadcrumbs|merge([{label:activeItem.label, url:path(activeItem.route)}, {label:'Préparer un événement', url:path('app_admin_event_wizard')}]) %}

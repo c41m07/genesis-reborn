@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Entity\PlayerUniverse;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 
 final readonly class ReportNoticeRepository
 {
@@ -20,6 +21,8 @@ final readonly class ReportNoticeRepository
 
     /** Les prédicats de visibilité repris des fiches s’appliquent aussi à tout marqueur privé. */
     private const VISIBLE = [
+        'northpol' => 'EXISTS (SELECT 1'.NorthpolReportRepository::SOURCE.' WHERE '.NorthpolReportRepository::ACCESS
+            .' AND r.id=n.northpol_reward_id AND seat.id=n.player_universe_id)',
         'campaign' => 'EXISTS (SELECT 1'.PirateReportRepository::SOURCE.' WHERE '.PirateReportRepository::OWNER.'
             AND seat.id=n.player_universe_id AND seat.universe_id=:universe AND r.id=n.pirate_mission_report_id)',
         'combat' => <<<'SQL'
@@ -55,10 +58,10 @@ final readonly class ReportNoticeRepository
             SQL,
     ];
 
-    private const COLUMNS = ['campaign' => 'pirate_mission_report_id', 'combat' => 'combat_log_id', 'espionage' => 'espionage_report_id', 'transport' => 'transport_report_id', 'diplomatic' => 'diplomatic_report_id'];
-    private const LIST_KINDS = ['campaign' => 'campaign', 'combat' => 'combat', 'espionage' => 'espionage', 'economy' => 'transport', 'diplomatic' => 'diplomatic'];
+    private const COLUMNS = ['northpol' => 'northpol_reward_id', 'campaign' => 'pirate_mission_report_id', 'combat' => 'combat_log_id', 'espionage' => 'espionage_report_id', 'transport' => 'transport_report_id', 'diplomatic' => 'diplomatic_report_id'];
+    private const LIST_KINDS = ['northpol' => 'northpol', 'campaign' => 'campaign', 'combat' => 'combat', 'espionage' => 'espionage', 'economy' => 'transport', 'diplomatic' => 'diplomatic'];
 
-    public function __construct(private EntityManagerInterface $em, private PirateReportRepository $campaigns)
+    public function __construct(private EntityManagerInterface $em, private PirateReportRepository $campaigns, private ClockInterface $clock)
     {
     }
 
@@ -71,7 +74,7 @@ final readonly class ReportNoticeRepository
     public function summary(PlayerUniverse $membership): array
     {
         $eligible = [];
-        $parameters = $this->parameters($membership);
+        $parameters = $this->parameters($membership, northpol: true);
         foreach (self::LIST_KINDS as $listKind => $kind) {
             if ($kind === 'campaign' && !$this->campaigns->admitted($membership)) {
                 continue;
@@ -131,14 +134,14 @@ final readonly class ReportNoticeRepository
     {
         if (!$keys || count($keys) > 50) throw new \DomainException('Sélectionnez entre 1 et 50 rapports.');
         foreach ($keys as $key) {
-            if (!is_string($key) || !preg_match('/^(campaign|combat|espionage|economy|diplomatic):[1-9][0-9]{0,9}$/D', $key)) {
+            if (!is_string($key) || !preg_match('/^(campaign|combat|espionage|economy|diplomatic|northpol):[1-9][0-9]{0,9}$/D', $key)) {
                 throw new \DomainException('Sélection de rapports invalide.');
             }
         }
         [$where, , $parameters, $types] = $this->selection($membership, $keys);
         if ($where === []) return;
         $this->em->getConnection()->executeStatement(
-            'UPDATE report_notice n SET n.consulted_at = :now WHERE n.consulted_at IS NULL AND '
+            'UPDATE report_notice AS n SET consulted_at = :now WHERE n.consulted_at IS NULL AND '
                 .self::ACTIVE.' AND ('.implode(' OR ', $where).')',
             $parameters + ['now' => $now->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s')],
             $types,
@@ -154,7 +157,7 @@ final readonly class ReportNoticeRepository
         }
         $where = [];
         $columnAliases = [];
-        $parameters = $this->parameters($membership);
+        $parameters = $this->parameters($membership, northpol: isset($requests['northpol']));
         $types = [];
         foreach (self::LIST_KINDS as $listKind => $kind) {
             if ($kind === 'campaign' && !$this->campaigns->admitted($membership)) {
@@ -185,10 +188,10 @@ final readonly class ReportNoticeRepository
             return false;
         }
         $criteria = $this->identityAndAccess($kind);
-        $parameters = $this->parameters($membership) + ['report' => $id];
+        $parameters = $this->parameters($membership, northpol: $kind === 'northpol') + ['report' => $id];
         // Rien n’est créé ici : même en cas de double consultation, la date originale reste.
         $changed = $this->em->getConnection()->executeStatement(
-            'UPDATE report_notice n SET n.consulted_at = :consulted WHERE n.consulted_at IS NULL AND '.$criteria,
+            'UPDATE report_notice AS n SET consulted_at = :consulted WHERE n.consulted_at IS NULL AND '.$criteria,
             $parameters + ['consulted' => $now->format('Y-m-d H:i:s')],
         );
         return $changed > 0 || $this->available($membership, $kind, $id, unreadOnly: false);
@@ -202,7 +205,7 @@ final readonly class ReportNoticeRepository
         return (bool) $this->em->getConnection()->fetchOne(
             'SELECT 1 FROM report_notice n WHERE '.$this->identityAndAccess($kind)
                 .($unreadOnly ? ' AND n.consulted_at IS NULL' : '').' LIMIT 1',
-            $this->parameters($membership) + ['report' => $id],
+            $this->parameters($membership, northpol: $kind === 'northpol') + ['report' => $id],
         );
     }
 
@@ -214,9 +217,14 @@ final readonly class ReportNoticeRepository
             .' AND '.ReportArchiveRepository::notRemovedSql('n.'.$column, $listKind, 'n.player_universe_id');
     }
 
-    /** @return array{member: int, universe: int} */
-    private function parameters(PlayerUniverse $membership): array
+    /** @return array{member: int, universe: int, northpolNow?: string} */
+    private function parameters(PlayerUniverse $membership, bool $northpol = false): array
     {
-        return ['member' => $membership->id, 'universe' => $membership->universe->id];
+        $parameters = ['member' => $membership->id, 'universe' => $membership->universe->id];
+        if ($northpol) {
+            $parameters['northpolNow'] = NorthpolReportRepository::utcParameter($this->clock->now());
+        }
+
+        return $parameters;
     }
 }

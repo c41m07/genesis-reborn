@@ -6,6 +6,7 @@ use App\Entity\{Notification, OutboxMessage};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
 use App\Integration\Mercure\PublisherInterface;
+use App\Message\{NorthpolConvoyDue, NorthpolRewardsDue, NorthpolWaveDue};
 use App\Message\{AdventCaptureDue, QueueItemFinished, FleetArrived, CombatEventDue, UniverseClosureDue, OccupationDue, EmpireReconstructionDue, GuildProjectRewardsDue};
 use Symfony\Component\Messenger\{Exception\TransportException, MessageBusInterface, Stamp\DelayStamp};
 use App\Message\{GuildAtelierManufacturingDue, GuildAtelierShipmentDue, GuildDockOrderDue, GuildHallConstructionDue, MarketConvoyDue, PlayerCombatSimulationDue};
@@ -70,7 +71,10 @@ final class OutboxRelay
                             GuildAtelierShipmentDue::KIND => new GuildAtelierShipmentDue($outboxMessage->targetId, $outboxMessage->token),
                             GuildHallConstructionDue::KIND => new GuildHallConstructionDue($outboxMessage->targetId, $outboxMessage->token),
                             GuildAtelierManufacturingDue::KIND => new GuildAtelierManufacturingDue($outboxMessage->targetId, $outboxMessage->token),
-                            'fleet', OutboxMessage::HALL_FLEET => new FleetArrived($outboxMessage->targetId, $outboxMessage->token),
+                            NorthpolConvoyDue::DEPARTURE, NorthpolConvoyDue::DELIVERY => new NorthpolConvoyDue($outboxMessage->targetId, $outboxMessage->token, $outboxMessage->kind),
+                            NorthpolRewardsDue::KIND => new NorthpolRewardsDue($outboxMessage->targetId, $outboxMessage->token),
+                            NorthpolWaveDue::KIND => new NorthpolWaveDue($outboxMessage->targetId, $outboxMessage->token),
+                            'fleet', OutboxMessage::HALL_FLEET, OutboxMessage::NORTHPOL_FLEET => new FleetArrived($outboxMessage->targetId, $outboxMessage->token),
                             'combat' => new CombatEventDue($outboxMessage->targetId, $outboxMessage->token),
                             PlayerCombatSimulationDue::KIND => new PlayerCombatSimulationDue($outboxMessage->targetId, $outboxMessage->token),
                             PlayerCombatSimulationDue::EXPIRY => new PlayerCombatSimulationDue($outboxMessage->targetId, $outboxMessage->token, true),

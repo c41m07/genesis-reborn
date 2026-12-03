@@ -1011,3 +1011,42 @@ body.authenticated .advent-board--history .advent-day-tile[data-state="delivered
     /* Six cases dans la largeur de la maquette ; à 360 px on garde des cibles lisibles. */
     .advent-board--history .advent-doors { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+
+/* Northpol reprend le cadre saisonnier et les accents du thème en vigueur. */
+.northpol-board .northpol-wave {
+    min-width: 2rem;
+    text-align: center;
+}
+
+.northpol-board .northpol-wave[data-result="won"],
+.northpol-board .northpol-state[data-state="delivered"] {
+    border-color: var(--success, #6ead94);
+}
+
+.northpol-board .northpol-wave[data-result="lost"] {
+    border-color: var(--danger, #cc7887);
+}
+
+.northpol-board .northpol-wave[data-result="processing"],
+.northpol-board .northpol-state[data-state="recoverable"] {
+    border-color: var(--gold);
+}
+
+.northpol-board .northpol-wave[data-result="upcoming"],
+.northpol-board .northpol-state[data-state="processing"] {
+    border-color: var(--accent);
+}
+
+.northpol-board .northpol-state {
+    border-inline-start: 3px solid var(--line);
+    padding-inline-start: .65rem;
+}
+
+.northpol-board #northpol-colony {
+    min-height: 44px;
+    max-width: 100%;
+}
+
+.northpol-board #northpol-convoi form > div {
+    max-width: 100%;
+}
