@@ -1,5 +1,9 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Voraclys — décision du 3 décembre 2026
+
+Le propriétaire ouvre le chantier du Léviathan sur dev. Voraclys doit être visible dans Galaxie. L’engagement est volontaire et la colonie de départ du premier assaillant devient la cible si le Léviathan survit. La récompense prévue est un titre. Le propriétaire fixe la régénération hors combat à 1 % de la vie maximale par heure. Le premier lot ouvre l’observation. Les valeurs de combat, les conséquences économiques et les conditions de reconstruction restent à valider avant la chasse. [Suivi de Voraclys](VORACLYS.md).
+
 ## Défense de Northpol — décision du 3 décembre 2026
 
 Le propriétaire valide le rapport de détection public aux commandants de l’univers concerné pour la prochaine vague ouverte d’une édition publiée. Il donne le type, le rang et l’effectif des pirates. La campagne pirate garde sa reconnaissance privée. Pour les deux opérations, le départ reprend les étapes Composition, Destination et Confirmation de Flottes.

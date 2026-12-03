@@ -50,6 +50,10 @@ L’orientation confirmée est une stratégie au rythme modéré ; les durées d
 
 La [revue de l’interface Horizon](docs/REFONTE_VISUELLE_INTERFACES.md) décrit les parcours joueur et admin, les panoramas et le partage volontaire des rapports par lien.
 
+## Voraclys dans Galaxie
+
+L’assistant d’événements permet de programmer l’apparition du Léviathan dans un système. Pendant le créneau, son repère ouvre sa fiche sur Galaxie. [Observer Voraclys et suivre la chasse](docs/VORACLYS.md).
+
 ## État du projet
 
 Les quatre rubriques de la console reprennent les repères du tableau de bord jusque dans les fiches et les éditeurs. Le [tableau de bord d’administration](docs/EDITEURS_ADMIN.md#tableau-de-bord) réunit les actions de création, la recherche de joueurs, les catalogues par univers et le suivi graphique des interventions. L’écran Sauvegardes permet de demander une archive MariaDB lorsque le [relais de l’hôte](docs/SAUVEGARDES.md#demandes-du-tableau-de-bord) est actif.

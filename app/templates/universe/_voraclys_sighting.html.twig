@@ -1,0 +1,11 @@
+<section class="gv2-voraclys-sighting">
+    <div class="d-flex align-items-center gap-2">
+        <img src="{{ asset('images/map/voraclys.webp') }}" width="78" height="52" alt="">
+        <div>
+            <h3 tabindex="-1">Voraclys, le Dévoreur de mondes</h3>
+            <p class="m-0">Vitalité {{ voraclys_health|number_format(1, ',', ' ') }} %</p>
+        </div>
+    </div>
+    <p>Hors combat, Voraclys récupère {{ constant('App\\Service\\Voraclys\\VoraclysHealth::RECOVERY_PER_HOUR') }} % de sa vie maximale par heure.</p>
+    <p>La chasse ouvrira ultérieurement. S’il survit au premier assaut, il suivra la flotte jusqu’à sa colonie de départ.</p>
+</section>

@@ -629,6 +629,18 @@ final class GameRepository
         return $this->nativeEntities($this->visibleGameEventsQuery($membership, $now)->orderBy('e.ends_at', 'ASC'), GameEvent::class);
     }
 
+    /** Le verrou d’univers précède cette lecture courante pour sérialiser deux publications concurrentes. */
+    public function voraclysOverlapsUnderLock(Universe $universe, \DateTimeImmutable $start, \DateTimeImmutable $end): bool
+    {
+        return (bool) $this->em->getConnection()->fetchOne(
+            "SELECT id FROM game_event WHERE universe_id = ? AND type = 'special'
+                AND status IN ('planned', 'active') AND starts_at < ? AND ends_at > ?
+                AND JSON_EXTRACT(parameters, '$.voraclys') IS NOT NULL LIMIT 1 FOR UPDATE",
+            [$universe->id, $end, $start],
+            [\Doctrine\DBAL\ParameterType::INTEGER, Types::DATETIME_IMMUTABLE, Types::DATETIME_IMMUTABLE],
+        );
+    }
+
     public function playerGameEventsPage(PlayerUniverse $membership, \DateTimeImmutable $now, bool $upcoming, int $page): array
     {
         $query = $this->visibleGameEventsQuery($membership, $now)
