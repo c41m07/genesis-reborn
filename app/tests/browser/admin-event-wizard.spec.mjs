@@ -445,7 +445,12 @@ test('Voraclys conserve les cinq choix, publie la chasse et remet le titre aprè
   await page.goto('/carte-v2?galaxy='+stored.galaxy+'&system='+stored.system);
   await page.getByRole('link', {name:'Préparer un assaut'}).click();
   await page.locator('input[name="ships[fighter][basic]"]').fill('100');
-  await page.getByRole('button', {name:'Calculer le devis'}).click();
+  await expect(page.getByRole('region', {name:/Avertissement/})).toContainText('1 % de chacune');
+  const recap = page.getByRole('complementary', {name:'Récapitulatif de mission'});
+  await expect(recap).toContainText('100 vaisseaux sélectionnés');
+  await recap.getByRole('button', {name:'Choisir la destination'}).press('Enter');
+  await recap.getByRole('button', {name:'Calculer le devis'}).press('Enter');
+  await expect(page.getByRole('region', {name:'Dégâts potentiels sur Voraclys'})).toContainText('100,00 % des PV restants');
   await expect(page.getByRole('heading', {name:'Confirmer le départ'})).toBeVisible();
   await page.getByRole('button', {name:'Confirmer et envoyer la flotte'}).click();
   await expect(page).toHaveURL(/flottes/);
@@ -454,6 +459,7 @@ test('Voraclys conserve les cinq choix, publie la chasse et remet le titre aprè
     WHERE player_id=${admin.playerId} AND code='voraclys_fangbreaker'`)), {timeout:140000, intervals:[1500,3000,5000]}).toBe(1);
   await page.goto('/profil');
   await expect(page.locator('main')).toContainText('Brise-croc de Voraclys');
+
 });
 
 test('Voraclys en poursuite garde sa trajectoire et réserve la colonie aux secours autorisés', async ({page, browser}) => {
@@ -484,6 +490,10 @@ test('Voraclys en poursuite garde sa trajectoire et réserve la colonie aux seco
   for (const [width,theme] of [[1440,'dark'],[390,'light']]) {
     runIsolatedSql(project,`UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE id=${owner.playerId}`);
     await page.setViewportSize({width,height:900});
+    await page.goto('/flottes');
+    const incoming = page.locator('[data-mission="voraclys_pursuit"]');
+    await expect(incoming).toContainText(home);
+    await expect(incoming.locator('time')).toHaveAttribute('datetime', new Date(state.due * 1000).toISOString().replace('.000Z','+00:00'));
     await page.goto('/carte-v2?galaxy='+galaxy+'&system='+target);
     const panel = page.getByRole('complementary', {name:'Informations sur le système sélectionné'});
     await expect(panel).toContainText('En poursuite');
@@ -505,15 +515,32 @@ test('Voraclys en poursuite garde sa trajectoire et réserve la colonie aux seco
     expect(Number(await quantity.inputValue())).toBeGreaterThanOrEqual(291);
     expect(await quantity.evaluate(input => input.scrollWidth <= input.clientWidth + 1)).toBe(true);
     await quantity.fill('1');
-    await page.getByRole('button',{name:'Calculer le devis'}).click();
+    const recap = page.getByRole('complementary', {name:'Récapitulatif de mission'});
+    await expect(recap).toContainText('1 vaisseau sélectionné');
+    await recap.getByRole('button',{name:'Choisir la destination'}).press('Enter');
+    await page.getByLabel('Vitesse', {exact:true}).selectOption('90');
+    await expect(recap).toContainText('90 %');
+    await recap.getByRole('button',{name:'Calculer le devis'}).press('Enter');
     await expect(page.getByRole('heading',{name:'Confirmer le départ'})).toBeVisible();
     await expect(page.locator('main')).toContainText('1 sur 1');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+  const native = await browser.newContext({javaScriptEnabled:false, viewport:{width:390,height:844}, storageState:await page.context().storageState()});
+  try {
+    const form = await native.newPage();
+    await form.goto(route);
+    await form.locator('input[name="ships[fighter][basic]"]').fill('2');
+    await form.getByRole('button',{name:'Calculer le devis'}).press('Enter');
+    await expect(form.getByRole('region',{name:'Dégâts potentiels sur Voraclys'})).toContainText('% des PV restants');
+    await form.getByRole('button',{name:'Modifier la flotte'}).press('Enter');
+    await expect(form.locator('input[name="ships[fighter][basic]"]')).toHaveValue('2');
+  } finally { await native.close(); }
   const outsider = await browser.newContext();
   try {
     const peer = await outsider.newPage();
     await enter(peer, false, 'Omega');
+    await peer.goto('/flottes');
+    await expect(peer.locator('[data-mission="voraclys_pursuit"]')).toHaveCount(0);
     await peer.goto(route);
     await expect(peer.getByRole('heading',{name:'Envoyer des secours'})).toHaveCount(0);
     await expect(peer.locator('main')).not.toContainText('Colonie menacée');

@@ -32,9 +32,11 @@
         <div class="panel core-fleet-recap">
             <h3>Récapitulatif de mission</h3>
             <output data-fleet-wizard-target="selectionCount" aria-live="polite"></output>
+            {% block recapShips %}{% endblock %}
             <dl class="core-fleet-recap-facts">
                 <div><dt>Départ</dt><dd>{{ originName }}</dd></div>
                 <div><dt>Destination</dt><dd>{{ destinationName }}</dd></div>
+                {% block recapFacts %}{% endblock %}
             </dl>
             <div class="core-fleet-recap-actions" data-fleet-wizard-target="recapActions"></div>
         </div>

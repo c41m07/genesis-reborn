@@ -15,7 +15,7 @@ final class FleetVisibility
 
     public function __construct(private GameRepository $repo,private RelationResolver $relations,private AttackDetection $detection,
         private GameCatalog $catalog,private LeaderboardService $leaderboard,private ClockInterface $clock,
-        private TransportService $transports, private OrbitPolicy $orbitPolicy, private OrbitRequestState $orbitRequests, private FleetWatch $watch) {}
+        private TransportService $transports, private OrbitPolicy $orbitPolicy, private OrbitRequestState $orbitRequests, private FleetWatch $watch, private \App\Service\Voraclys\VoraclysSorties $hunts) {}
 
     /** @return array{flights:list<array>, guildFilterAvailable:bool} */
     public function forMap(PlayerUniverse $viewer, ?Galaxy $galaxy, ?array $alerts = null): array
@@ -195,7 +195,24 @@ final class FleetVisibility
             // univers, espionnage privé et préavis des attaques restent autoritaires.
             if ($this->visible($viewer, $fleet, $known, $level, $now, false)) $visible[] = $fleet;
         }
-        if ($visible === []) return [];
+        $hunts = [];
+        foreach ($this->repo->activeVoraclys($viewer, $now, pursuingMember: true) as $appearance) {
+            $planet = $this->hunts->targetFor($viewer, $appearance);
+            $state = $appearance->parameters['voraclys'];
+            $impact = $state['impact_at'] ?? $state['due'] ?? null;
+            if ($planet?->owner?->id !== $viewer->id || !$impact || $planet->solarSystem->id !== $state['target_system']) {
+                continue;
+            }
+            $hunts[] = [
+                'id' => 'voraclys-'.$appearance->id, 'appearance' => $appearance->id, 'status' => 'traveling',
+                'mission' => 'voraclys_pursuit', 'missionLabel' => 'Poursuite de Voraclys', 'ownerName' => 'Voraclys',
+                'originName' => 'Lieu du premier assaut', 'originCoordinates' => null, 'destinationPlanetId' => $planet->id,
+                'destinationName' => $planet->name, 'destinationCoordinates' => $planet->coordinates(),
+                'departureAt' => isset($state['started_at']) ? (new \DateTimeImmutable('@'.$state['started_at']))->format(DATE_ATOM) : null,
+                'arrivalAt' => (new \DateTimeImmutable('@'.$impact))->format(DATE_ATOM),
+            ];
+        }
+        if (!$visible && !$hunts) return [];
         // Les attaques détectées restent prioritaires quand les transports s’ajoutent au panneau.
         usort($visible, static function (Fleet $left, Fleet $right): int {
             $leftHostile = AttackDetection::isAttackMission($left->mission);
@@ -238,6 +255,13 @@ final class FleetVisibility
             }
             $rows[] = $row;
         }
+        if (!$hunts) return $rows;
+        $rows = [...$hunts, ...$rows];
+        usort($rows, static function (array $left, array $right): int {
+            $hostile = ['attack', 'conquer', 'voraclys_pursuit'];
+            return (in_array($right['mission'], $hostile, true) <=> in_array($left['mission'], $hostile, true))
+                ?: strcmp($left['arrivalAt'] ?? '9999', $right['arrivalAt'] ?? '9999');
+        });
         return $rows;
     }
 

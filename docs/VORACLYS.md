@@ -8,7 +8,7 @@ Au début du créneau, **Événements → Localiser Voraclys dans Galaxie** ouvr
 
 Dans la vue du système solaire, le Léviathan se déplace entre les orbites. **Pause** fige son mouvement et la préférence de réduction des animations est respectée. Une poursuite entre deux systèmes se suit sur la carte galactique.
 
-La fiche illustrée de chaque apparition s’ouvre depuis **Événements et bonus**. Elle réunit le récit du Léviathan, le statut public, le calendrier et les conséquences propres à la chasse.
+La fiche illustrée de chaque apparition s’ouvre depuis **Événements et bonus**. Le journal de la corvette Traverse raconte comment les veilleurs ont compris que le Léviathan suivait les moteurs. La fiche réunit le statut public, le calendrier et les conséquences propres à la chasse.
 
 ## Ouvrir une chasse
 
@@ -40,10 +40,12 @@ Les PV indiqués sont les médianes arrondies. Les victoires indiquées se produ
 
 ## Engager la flotte et secourir la colonie
 
-1. Dans la fiche du système sur **Galaxie**, ouvrir **Préparer un assaut**. Choisir sa colonie, ses vaisseaux et leur vitesse. Le devis indique la consommation, le port de départ et les effets qu’il risque de subir.
+1. Dans la fiche du système sur **Galaxie**, ouvrir **Préparer un assaut**. Choisir sa colonie, ses vaisseaux et leur vitesse. Dès la composition, l’avertissement nomme le port exposé et détaille les trois morsures avec les chiffres de cette apparition. Le récapitulatif suit les vaisseaux sélectionnés, leur rang, leur destination et leur vitesse. Le devis ajoute le trajet, le carburant et les dégâts potentiels.
 2. Confirmer l’envoi. La flotte peut être rappelée avant le contact. Le premier assaut arrivé détermine la colonie poursuivie si Voraclys survit. Le classement du commandant n’intervient pas.
-3. Suivre la poursuite dans **Galaxie**. Le système menacé est visible dans l’univers. Le propriétaire et les alliés qui ont découvert ce système peuvent consulter la colonie et envoyer des secours. Une poursuite engagée peut dépasser la fin du créneau d’apparition.
+3. Le commandant ciblé retrouve Voraclys dans **Flottes entrantes**, avec la colonie, le compte à rebours et le lien vers les secours. Suivre aussi la poursuite dans **Galaxie**. Le système menacé est visible dans l’univers. Le propriétaire et les alliés qui ont découvert ce système peuvent consulter la colonie et envoyer des secours. Une poursuite engagée peut dépasser la fin du créneau d’apparition.
 4. Si Voraclys atteint le système, le siège commence. Les défenses planétaires actives et les flottes engagées peuvent le blesser. Le Souffle frappe les vaisseaux volontaires de la classe ayant la plus grande valeur totale. La fiche de la colonie permet de suivre les morsures, les échéances et les actions disponibles.
+
+Les dégâts potentiels sont exprimés en PV et en pourcentage des **PV restants au moment du devis**. La projection utilise la composition retenue, ses recherches, la précision, les armes compatibles et les tirs supplémentaires. Elle applique le Souffle après les tirs des rounds 3, 6 et 9, jusqu’au dernier round disponible. Le cocon utilise ses propres PV et ne souffle pas. Les renforts, les défenses au sol, les explosions critiques et les changements de situation pendant le trajet sortent de cette estimation. Un devis peut être modifié avant la confirmation.
 
 La régénération est continue, à **1 % de la vie maximale par heure hors combat**. Douze heures de repos font passer une créature à 40 % de vitalité à 52 %. Les rounds suspendent la récupération. Le cocon possède ses propres PV.
 

@@ -1,7 +1,7 @@
 <?php
 namespace App\Service\Fleet;
 use App\Entity\GameEvent;
-use App\Service\Voraclys\{VoraclysHunt, VoraclysRoaming, VoraclysSorties};
+use App\Service\Voraclys\{VoraclysDamageForecast, VoraclysHunt, VoraclysRoaming, VoraclysSorties};
 use App\Service\Report\DiplomaticReportWriter;
 use App\Service\Guild\{GuildCommandSortieArrival, GuildCommandSortieDeparture, GuildCommandSortieReturn, GuildHallConvoyWorker, GuildJumpLink};
 use App\Entity\{Fleet,FleetShip,GuildHallConvoy,Planet,PlayerUniverse,SolarSystem,PlayerDiscovery,PlayerTechnology};
@@ -23,7 +23,7 @@ final class FleetService
 {
     public const QUICK_SPY_LIMIT = 100;
 
-    public function __construct(private GameRepository $repo,private GameManager $manager,private ActionGuard $guard,private ResourceService $resources,private GameCatalog $catalog,private MovementCalculator $calculator,private NotificationService $notifications,private ClockInterface $clock,private \App\Service\Queue\QueueService $queues,private \App\Service\Combat\CombatEventService $combats,private EspionageService $espionage,private BoostGrantService $boostGrants,private BoostEventService $boostEvents,private \App\Service\Universe\PlanetNameGenerator $planetNames,private \App\Service\Combat\TechnologyEffectCalculator $technologyEffects,private TransportService $transports,private VacationCalendar $vacations,private \App\Service\Combat\OccupationService $occupations, private \App\Service\Admin\FleetMissionTraceService $traces,private FleetNavigation $navigation,private OrbitPolicy $orbitPolicy,private OrbitRequestState $orbitRequests,private FleetRecallPlanner $recallPlanner,private \App\Service\Colony\ColonizationKitPolicy $colonizationKits,private FleetHold $hold,private FleetDispatch $dispatch,private FleetStationing $stationing,private \App\Service\Colony\EconomicUnitCapacity $economicUnits,private \App\Service\Colony\EconomicUnitDeployment $economicDeployment, private FirstSteps $firstSteps, private DiplomaticReportWriter $diplomaticReports, private FleetFuelExpenseRecorder $fuelExpenses, private TimedBoostEffects $timedBoosts, private GuildHallConvoyWorker $hallConvoys, private GuildJumpLink $jumps, private GuildCommandSortieArrival $sortieArrival, private GuildCommandSortieReturn $sortieReturn, private \App\Service\Player\Achievements $achievements, private NorthpolArrival $northpolArrival, private NorthpolFlights $northpolFlights, private VoraclysSorties $hunts, private VoraclysHunt $huntArrival) {}
+    public function __construct(private GameRepository $repo,private GameManager $manager,private ActionGuard $guard,private ResourceService $resources,private GameCatalog $catalog,private MovementCalculator $calculator,private NotificationService $notifications,private ClockInterface $clock,private \App\Service\Queue\QueueService $queues,private \App\Service\Combat\CombatEventService $combats,private EspionageService $espionage,private BoostGrantService $boostGrants,private BoostEventService $boostEvents,private \App\Service\Universe\PlanetNameGenerator $planetNames,private \App\Service\Combat\TechnologyEffectCalculator $technologyEffects,private TransportService $transports,private VacationCalendar $vacations,private \App\Service\Combat\OccupationService $occupations, private \App\Service\Admin\FleetMissionTraceService $traces,private FleetNavigation $navigation,private OrbitPolicy $orbitPolicy,private OrbitRequestState $orbitRequests,private FleetRecallPlanner $recallPlanner,private \App\Service\Colony\ColonizationKitPolicy $colonizationKits,private FleetHold $hold,private FleetDispatch $dispatch,private FleetStationing $stationing,private \App\Service\Colony\EconomicUnitCapacity $economicUnits,private \App\Service\Colony\EconomicUnitDeployment $economicDeployment, private FirstSteps $firstSteps, private DiplomaticReportWriter $diplomaticReports, private FleetFuelExpenseRecorder $fuelExpenses, private TimedBoostEffects $timedBoosts, private GuildHallConvoyWorker $hallConvoys, private GuildJumpLink $jumps, private GuildCommandSortieArrival $sortieArrival, private GuildCommandSortieReturn $sortieReturn, private \App\Service\Player\Achievements $achievements, private NorthpolArrival $northpolArrival, private NorthpolFlights $northpolFlights, private VoraclysSorties $hunts, private VoraclysHunt $huntArrival, private VoraclysDamageForecast $huntForecast) {}
     private function coords(SolarSystem $s,?int $position): array { return [$s->id,$s->galaxy->id,$s->coordX,$s->coordY,$position]; }
     public function quote(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo=[],float $orbitHours=0, bool $requireUnexplored = false, bool $jumpPoint = false, ?GameEvent $hunt = null): array
     {
@@ -186,7 +186,11 @@ final class FleetService
             }
             $this->queues->synchronize($m);
             $q=$this->quote($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$orbitHours, requireUnexplored: true, jumpPoint: $jumpPoint, hunt: $hunt);
-            $review = $hunt === null ? [] : ['hunt_review' => $this->hunts->review($hunt, $origin, $q)];
+            // La projection décrit cette lecture. Seules les conditions du devis engagent le départ.
+            $review = $hunt === null ? [] : [
+                'hunt_review' => $this->hunts->review($hunt, $origin, $q),
+                'damage_forecast' => $this->huntForecast->estimate($hunt->parameters['voraclys'], $q['movement_ships'], $this->clock->now()),
+            ];
             return $review + ['arrival_at'=>$this->clock->now()->modify('+'.$q['seconds'].' seconds')->format(DATE_ATOM)]+array_intersect_key($q,array_flip(['distance','normal_distance','hyper_distance','seconds','one_way_fuel','orbit_fuel','total_fuel','stored_fuel_used','planet_fuel','fuel_capacity','cargo_capacity','freight_capacity','composition','freight','cargo_available','cargo_maximum','ship_available','ship_adjusted','adjusted','jump_point']));
         });
     }

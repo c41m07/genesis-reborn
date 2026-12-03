@@ -11,6 +11,12 @@ use App\Service\Combat\{CombatSimulator, CombatUnitFactory};
 
 final readonly class VoraclysCombat
 {
+    public const BREATH_INTERVAL = 3;
+    public const TARGET = [
+        'slug' => 'voraclys', 'quantity' => 1, 'precision' => 0, 'tracking' => 0, 'signature' => 100,
+        'evasion' => 0, 'base_attack' => 0, 'shots_min' => 0, 'shots_max' => 0, 'category' => 'heavy',
+    ];
+
     public function __construct(
         private GameRepository $game,
         private GameCatalog $catalog,
@@ -63,10 +69,7 @@ final readonly class VoraclysCombat
         $damage = $losses = [];
         if ($participants && !$breathOnly) {
             $owners = array_column($participants, 'score_owner', 'id');
-            $participants[] = ['id' => 'voraclys', 'role' => 'attacker', 'camp' => 'creature', 'arrival_round' => 1, 'units' => [[
-                'slug' => 'voraclys', 'quantity' => 1, 'hp' => $hp, 'precision' => 0, 'tracking' => 0, 'signature' => 100,
-                'evasion' => 0, 'base_attack' => 0, 'shots_min' => 0, 'shots_max' => 0, 'category' => 'heavy',
-            ]]];
+            $participants[] = ['id' => 'voraclys', 'role' => 'attacker', 'camp' => 'creature', 'arrival_round' => 1, 'units' => [self::TARGET + ['hp' => $hp]]];
             $result = $this->simulator->simulate($participants, [], $this->catalog->all('combat_modifiers')['modifiers'], 1, crc32($event->id.':'.$timestamp));
             $remaining = 0.0;
             foreach ($result['survivors'] as $survivor) {
@@ -90,7 +93,7 @@ final readonly class VoraclysCombat
             }
             $state['health'] = min(100, max(0, 100 * $remaining / $maximum));
         }
-        if (!$cocoon && $state['health'] > 0 && ($breathOnly || $state['round'] % 3 === 0)) {
+        if (!$cocoon && $state['health'] > 0 && ($breathOnly || $state['round'] % self::BREATH_INTERVAL === 0)) {
             $losses = $this->breath($classes, $state['rules']['breath_percent']);
         }
         $survivors = $defenses !== [];
@@ -131,23 +134,31 @@ final readonly class VoraclysCombat
         }
         $values = array_map(static fn(array $group) => $group['value'], $classes);
         $rows = $classes[self::dominantClass($values)]['rows'];
-        $losses = $lots = [];
-        $count = $allocated = 0;
+        $losses = [];
+        $allocation = self::breathAllocation(array_column($rows, 'quantity', 'id'), $percent);
         foreach ($rows as $row) {
-            $share = $row->quantity * $percent;
-            $count += $row->quantity;
-            $allocated += $whole = intdiv($share, 100);
-            $lots[] = ['row' => $row, 'whole' => $whole, 'rest' => $share % 100];
-        }
-        usort($lots, static fn(array $a, array $b): int => ($b['rest'] <=> $a['rest']) ?: ($a['row']->id <=> $b['row']->id));
-        $extra = self::breathLoss($count, $percent) - $allocated;
-        foreach ($lots as $index => $lot) {
-            $row = $lot['row'];
-            $lost = $lot['whole'] + (int) ($index < $extra);
+            $lost = $allocation[$row->id];
             $row->quantity -= $lost;
             $id = $row->fleet->playerUniverse->id;
             $losses[$id] = ($losses[$id] ?? 0) + $lost;
         }
         return $losses;
     }
+    /** Répartit les pertes entre lots au plus fort reste ; la clé départage les égalités. */
+    public static function breathAllocation(array $counts, int $percent): array
+    {
+        ksort($counts, SORT_NUMERIC);
+        $losses = $remainders = [];
+        foreach ($counts as $id => $count) {
+            $losses[$id] = intdiv($count * $percent, 100);
+            $remainders[$id] = $count * $percent % 100;
+        }
+        arsort($remainders, SORT_NUMERIC);
+        $extra = self::breathLoss(array_sum($counts), $percent) - array_sum($losses);
+        foreach (array_slice(array_keys($remainders), 0, $extra) as $id) {
+            ++$losses[$id];
+        }
+        return $losses;
+    }
+
 }

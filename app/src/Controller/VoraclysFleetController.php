@@ -100,7 +100,7 @@ final class VoraclysFleetController extends AbstractController
         }
         // Le devis a pu observer une nouvelle échéance en obtenant le verrou.
         $state = $event->parameters['voraclys'];
-        $coordinates = $roaming->at($event, $clock->now());
+        $coordinates = $roaming->signal($event, $clock->now());
         $mission = VoraclysSorties::missionForPhase($coordinates['phase']);
         $target = $sorties->targetFor($member, $event);
         $showRecovery = $target && $repairs->visible($member, $event, $target);

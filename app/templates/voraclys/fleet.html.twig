@@ -3,9 +3,11 @@
 {% block body %}
 {% set zone = preferences.timezone|default('Europe/Paris') %}
 {% set assault = mission == constant('App\\Service\\Voraclys\\VoraclysSorties::ASSAULT') %}
-<div class="events-space event-redesign fleet-redesign">
+{% set missionName = assault ? 'Assaut contre Voraclys' : (state.phase == 'cocoon' ? 'Destruction du cocon' : 'Défense de la colonie') %}
+{% set destinationName = target ? target.name ~ ' [' ~ target.coordinates ~ ']' : 'Voraclys · ' ~ coordinates.to %}
+<div class="events-space event-redesign fleet-redesign" data-page-sections="disabled">
     {% include 'events/_illustration.html.twig' with {kind:'voraclys'} only %}
-    <header class="page-heading"><div><h1>{{ event.name }}</h1><p>{{ constant('App\\Service\\Voraclys\\VoraclysSorties::PHASES')[coordinates.phase] }}</p></div>
+    <header class="page-heading"><div><h1>{{ event.name }}</h1><p>{{ constant('App\\Service\\Voraclys\\VoraclysSorties::PHASES')[coordinates.phase] }} · {{ coordinates.to }}</p></div>
         <a class="secondary" href="{{ path('app_map_v2', {galaxy:coordinates.galaxy,system:coordinates.system,colony:origin.id|default(null)}) }}">Retour à Galaxie</a>
     </header>
     {% if error %}<p role="alert" class="alert alert-danger">{{ error }}</p>{% endif %}
@@ -16,55 +18,83 @@
     {% if target %}<p>Colonie menacée · {{ target.name }} [{{ target.coordinates }}]
         {% if showRecovery %}<a href="{{ path('app_voraclys_colony', {id:target.id,event:event.id}) }}">Situation de la colonie</a>{% endif %}</p>{% endif %}
     {% if mission and origin %}
-        <section class="panel mb-3">
-            <h2>{{ review ? 'Confirmer le départ' : (assault ? 'Préparer un assaut' : 'Envoyer des secours') }}</h2>
+        <section class="panel fleet-form mb-3" aria-labelledby="hunt-mission">
+            <h2 id="hunt-mission" tabindex="-1"{% if review %} autofocus{% endif %}>{{ review ? 'Confirmer le départ' : (assault ? 'Préparer un assaut' : 'Envoyer des secours') }}</h2>
             {% if review %}
-                <p><strong>{{ origin.name }} [{{ origin.coordinates }}]</strong> · Arrivée le <time datetime="{{ review.arrival_at }}">{{ review.arrival_at|date('d/m/Y à H:i:s',zone) }}</time> · {{ speed }} % de vitesse.</p>
-                <p>Hydrogène aller-retour et combat · {{ review.total_fuel|quantity(2) }} H, dont {{ review.planet_fuel|quantity(2) }} H prélevés sur la colonie.</p>
-                <ul>{% for ship in available %}{% if composition[ship.slug][ship.tier]|default(0) %}<li>{{ ship.label }} · {{ {basic:'Basique',intermediate:'Intermédiaire',superior:'Supérieur'}[ship.tier] }} × {{ composition[ship.slug][ship.tier]|quantity }}</li>{% endif %}{% endfor %}</ul>
-                {% if assault %}<p>Si votre flotte engage le premier assaut et que Voraclys survit, il poursuivra <strong>{{ origin.name }}</strong> pendant {{ state.rules.pursuit_hours }} h avant de la mordre.</p>{% endif %}
-                {% if review.hunt_review.deadline %}
-                    <p>{{ state.phase == 'pursuit' ? 'Arrivée de Voraclys' : 'Échéance du siège' }} le
-                        <time datetime="{{ review.hunt_review.deadline|date('c','UTC') }}">{{ review.hunt_review.deadline|date('d/m/Y à H:i:s',zone) }}</time>.
-                        Morsures déjà subies · {{ review.hunt_review.bite }}/3.</p>
-                {% endif %}
-                {% if review.hunt_review.breath %}
-                    <p>Aux rounds 3, 6 et 9, le Souffle violet détruit {{ state.rules.breath_percent }} % des vaisseaux de la classe dont la valeur totale est la plus élevée, arrondis au supérieur.
-                        Avec votre seule flotte, un premier Souffle détruirait <strong>{{ review.hunt_review.breath.loss|quantity }} sur {{ review.hunt_review.breath.count|quantity }}</strong> dans la classe {{ review.hunt_review.breath.label }}. La composition des forces au moment du round détermine les pertes réelles.</p>
-                {% endif %}
-                <p>Les vaisseaux détruits sont perdus. Le rappel ferme au contact.</p>
+                {% include 'fleet/_steps.html.twig' with {current:3} only %}
+                <div class="panel core-fleet-recap mb-3">
+                    <h3>Récapitulatif de mission</h3>
+                    <dl class="core-fleet-recap-facts">
+                        <div><dt>Mission</dt><dd>{{ missionName }}</dd></div>
+                        <div><dt>Départ</dt><dd>{{ origin.name }} [{{ origin.coordinates }}]</dd></div>
+                        <div><dt>Destination</dt><dd>{{ destinationName }}</dd></div>
+                        <div><dt>Trajet aller à {{ speed }} %</dt><dd>{{ duration_label(review.seconds) }}</dd></div>
+                        <div><dt>Arrivée estimée</dt><dd><time datetime="{{ review.arrival_at }}">{{ review.arrival_at|date('d/m/Y à H:i:s',zone) }}</time></dd></div>
+                        <div><dt>Hydrogène aller-retour et combat</dt><dd>{{ review.total_fuel|quantity(2) }} H, dont {{ review.planet_fuel|quantity(2) }} H sur la colonie</dd></div>
+                    </dl>
+                    <h4>Vaisseaux engagés</h4>
+                    <ul>{% for ship in available %}{% if composition[ship.slug][ship.tier]|default(0) %}<li>{{ ship.label }} · {{ {basic:'Basique',intermediate:'Intermédiaire',superior:'Supérieur'}[ship.tier] }} × {{ composition[ship.slug][ship.tier]|quantity }}</li>{% endif %}{% endfor %}</ul>
+                </div>
+                <section class="panel mb-3" aria-labelledby="hunt-damage">
+                    {% set forecast = review.damage_forecast %}
+                    <h3 id="hunt-damage">Dégâts potentiels {{ state.phase == 'cocoon' ? 'sur le cocon' : 'sur Voraclys' }}</h3>
+                    <p><strong>{% if forecast.percent > 0 and forecast.percent < 0.01 %}Moins de 0,01{% elseif forecast.percent > 99.99 and forecast.percent < 100 %}Plus de 99,99{% else %}{{ forecast.percent|number_format(2, ',', ' ') }}{% endif %} % des PV restants</strong>
+                        · environ {{ forecast.damage|quantity }} PV sur {{ forecast.health|quantity }} PV au moment du devis.</p>
+                    <p>Projection sur {{ forecast.rounds }} round{{ forecast.rounds > 1 ? 's' }} avec votre flotte seule. Elle tient compte de vos technologies et de la précision moyenne des tirs{% if state.phase != 'cocoon' %}, ainsi que des pertes prévues au Souffle{% endif %}. Les tirs réels, les renforts et la vitalité à l’arrivée peuvent changer le résultat.</p>
+                    {% if review.hunt_review.breath %}
+                        <p>Si le Souffle frappe cette composition, il détruit <strong>{{ review.hunt_review.breath.loss|quantity }} sur {{ review.hunt_review.breath.count|quantity }}</strong> dans la classe {{ review.hunt_review.breath.label }}.</p>
+                    {% endif %}
+                    {% if review.hunt_review.deadline %}
+                        <p>{{ state.phase == 'pursuit' ? 'Arrivée de Voraclys' : 'Échéance du siège' }} le
+                            <time datetime="{{ review.hunt_review.deadline|date('c','UTC') }}">{{ review.hunt_review.deadline|date('d/m/Y à H:i:s',zone) }}</time>.
+                            Morsures déjà subies · {{ review.hunt_review.bite }}/3.</p>
+                    {% endif %}
+                    {% if coordinates.next_move and review.arrival_at|date('U') >= coordinates.next_move %}
+                        <p><strong>Départ du Léviathan prévu avant votre arrivée.</strong> Si aucun assaut ne le retient, votre flotte risque de manquer le contact et de rentrer sans combattre.</p>
+                    {% endif %}
+                </section>
+                {% include 'voraclys/_risks.html.twig' with {rules:state.rules,phase:state.phase,origin:origin,target:target} only %}
+                <p>Le rappel est possible jusqu’au contact.</p>
                 <form method="post">
                     <input type="hidden" name="_token" value="{{ csrf_token(csrf) }}"><input type="hidden" name="quote" value="{{ quoteKey }}">
                     <button class="primary" type="submit" name="confirm" value="1">Confirmer et envoyer la flotte</button>
                     <button type="submit" class="secondary" name="edit" value="1">Modifier la flotte</button>
                 </form>
             {% else %}
-                <form method="get" class="mb-3">
-                    <label for="hunt-colony">Colonie de départ</label>
-                    <select id="hunt-colony" name="colony">{% for planet in colonies %}<option value="{{ planet.id }}" {{ origin.id == planet.id ? 'selected' }}>{{ planet.name }} [{{ planet.coordinates }}]</option>{% endfor %}</select>
+                <form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+                    <div><label for="hunt-colony">Colonie de départ</label>
+                    <select class="form-select" id="hunt-colony" name="colony">{% for planet in colonies %}<option value="{{ planet.id }}" {{ origin.id == planet.id ? 'selected' }}>{{ planet.name }} [{{ planet.coordinates }}]</option>{% endfor %}</select></div>
                     <button class="secondary" type="submit">Afficher les vaisseaux</button>
                 </form>
+                {% include 'voraclys/_risks.html.twig' with {rules:state.rules,phase:state.phase,origin:origin,target:target} only %}
                 {% if available %}
-                    <form method="post" data-controller="fleet-quantity" data-fleet-quantity-limit-value="{{ fleetLimit }}">
+                    <form method="post" data-controller="fleet-wizard fleet-quantity" data-action="pageshow@window->fleet-wizard#updateRecap input->fleet-wizard#updateRecap submit->fleet-wizard#requestQuote" data-fleet-quantity-limit-value="{{ fleetLimit }}">
                         <input type="hidden" name="_token" value="{{ csrf_token(csrf) }}"><input type="hidden" name="colony" value="{{ origin.id }}">
-                        <h3 id="voraclys-composition">Vaisseaux disponibles</h3>
-                        <div class="table-scroll event-ship-table" role="region" aria-labelledby="voraclys-composition" tabindex="0">
-                            {% include 'fleet/_ship_selection_table.html.twig' with {
-                                headingId:'voraclys-composition', fleetId:'voraclys-' ~ origin.id, ships:available, catalog:catalog,
-                                fleetLimit:fleetLimit, rankedFields:true, progressiveMax:true, loaded:true, loadedComposition:composition
-                            } only %}
-                        </div>
-                        <p role="status" data-fleet-quantity-target="status"></p>
-                        <label>Vitesse <select name="speed">{% for n in range(10,100,10) %}<option value="{{ n }}" {{ speed == n ? 'selected' }}>{{ n }} %</option>{% endfor %}</select></label>
-                        <button class="primary" type="submit">Calculer le devis</button>
+                        {% embed 'fleet/_event_departure.html.twig' with {
+                            originName:origin.name ~ ' [' ~ origin.coordinates ~ ']', ships:available, escort:false, primary:true, fleetId:'voraclys-' ~ origin.id,
+                            headingId:'hunt-mission', verifyLabel:'Calculer le devis'
+                        } %}
+                            {% block destination %}
+                                <p>{{ missionName }} · {{ destinationName }}</p>
+                                <label for="hunt-speed">Vitesse</label>
+                                <select class="form-select" id="hunt-speed" name="speed">{% for n in range(10,100,10) %}<option value="{{ n }}" {{ speed == n ? 'selected' }}>{{ n }} %</option>{% endfor %}</select>
+                            {% endblock %}
+                            {% block recapShips %}<ul class="core-fleet-recap-ships list-unstyled p-0" data-fleet-wizard-target="recapShips" hidden></ul>{% endblock %}
+                            {% block recapFacts %}
+                                <div><dt>Mission</dt><dd>{{ missionName }}</dd></div>
+                                <div><dt>Vitesse</dt><dd data-fleet-wizard-target="recapSpeed">{{ speed }} %</dd></div>
+                            {% endblock %}
+                        {% endembed %}
                     </form>
                 {% else %}<p>Aucun vaisseau disponible sur cette colonie.</p>{% endif %}
             {% endif %}
         </section>
+    {% else %}
+        {% include 'voraclys/_risks.html.twig' with {rules:state.rules,phase:state.phase} only %}
     {% endif %}
-    <section class="panel"><h2>Conséquences de cette chasse</h2>
+    <details class="panel"><summary>Caractéristiques et titres de cette chasse</summary>
         <dl class="report-facts">{% include 'voraclys/_rules.html.twig' with {rules:state.rules} only %}</dl>
         <p>En cas de victoire à temps, l’initiateur ayant infligé des dégâts gagne « Brise-croc de Voraclys ». Les autres commandants ayant blessé Voraclys en défense gagnent « Garde du dernier rempart ».</p>
-    </section>
+    </details>
 </div>
 {% endblock %}

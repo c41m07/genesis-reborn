@@ -18,8 +18,13 @@
             <section class="panel h-100" aria-labelledby="event-brief">
                 <h2 id="event-brief">{{ kind == 'voraclys' ? 'Le Dévoreur de mondes' : 'À propos de cet événement' }}</h2>
                 {% if kind == 'voraclys' %}
-                    <p>Le premier observatoire à relever sa trace crut à une panne. Une étoile disparut de l’écran, puis sa voisine, puis toute une ligne. Sur le dernier cliché, un œil violet regardait droit dans la lentille.</p>
-                    <p>Les équipages l’appellent Voraclys. Certains coupent leurs moteurs pour le regarder passer. Ceux qui ouvrent le feu connaissent un autre détail de son histoire : le Léviathan sait remonter le sillage d’une flotte jusqu’à son port d’attache.</p>
+                    <p>Le premier observatoire à relever sa trace crut à une panne. Une étoile disparut de l’écran, puis sa voisine, puis toute une ligne. La veilleuse de nuit sortit sur la passerelle avec une vieille lunette à main. Là aussi, les étoiles s’effaçaient. Au milieu du vide, un œil violet se tourna vers la lentille.</p>
+                    <p>Sur l’enregistrement, on entend la veilleuse retenir son souffle. Le premier à parler est un enfant, réveillé dans les quartiers du dessous : « Il y a quelque chose qui nage. » C’est encore ainsi que les pilotes décrivent Voraclys. Ses plaques dorsales se soulèvent l’une après l’autre, comme si le vide opposait une résistance à sa nage.</p>
+                    <details><summary>Lire le journal du premier contact</summary>
+                        <p>La corvette <i>Traverse</i> reçut l’ordre de tirer une salve, puis de regagner son port. Sa canonnière vit trois écailles se détacher. Elle les suivait encore sur son écran quand le Souffle violet passa sur la formation. La voix du capitaine de l’escorte se coupa au milieu d’un chiffre. Après cela, aucun appel n’obtint de réponse sur sa fréquence.</p>
+                        <p>De retour à quai, la canonnière développa les dernières images. Sur chacune, le museau de Voraclys pointait vers la traînée des moteurs. Sur la dernière, cette traînée dessinait déjà la courbe d’approche de leur colonie. Elle courut jusqu’à la vigie et lui fit tourner l’antenne vers la route du retour. Dans le casque, ils entendirent le même frottement lent que sous la coque de la <i>Traverse</i>.</p>
+                        <p>Depuis, les observatoires transmettent deux relevés lorsqu’ils signalent le Léviathan : le système où il nage et le nom du premier bâtiment qui a ouvert le feu. C’est à son port d’attache qu’ils adressent l’alerte.</p>
+                    </details>
                 {% endif %}
                 {% if event.description %}<p class="event-description">{{ event.description }}</p>{% endif %}
                 {% if event.type == 'production_bonus' %}<p>La production de ressources de vos colonies augmente de <strong>{{ event.parameters.percentage }} %</strong> pendant la période indiquée.</p>
@@ -28,8 +33,7 @@
                     <h3>Rencontrer Voraclys</h3>
                     <p>Sans cible, il reste une heure dans chaque système. Son trajet de dix minutes est visible dans Galaxie. Il est invulnérable jusqu’à son arrivée.</p>
                     {% if event.parameters.voraclys.rules|default(null) %}
-                        <p>Si Voraclys survit au premier assaut, il poursuit la colonie de départ du premier attaquant. Des renforts peuvent participer à sa défense.</p>
-                        <details><summary>Voir les morsures et les règles de cette apparition</summary><dl>{% include 'voraclys/_rules.html.twig' with {rules:event.parameters.voraclys.rules} only %}</dl></details>
+                        {% include 'voraclys/_risks.html.twig' with {rules:event.parameters.voraclys.rules, phase:signal.phase|default('resting')} only %}
                     {% else %}<p>Cette apparition est ouverte à l’observation.</p>{% endif %}
                 {% endif %}
             </section>

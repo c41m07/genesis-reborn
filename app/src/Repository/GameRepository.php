@@ -705,13 +705,18 @@ final class GameRepository
     }
 
     /** Signaux en cours seulement, avec les mêmes droits que le tableau Événements. */
-    public function activeVoraclys(PlayerUniverse $member, \DateTimeImmutable $now): array
+    public function activeVoraclys(PlayerUniverse $member, \DateTimeImmutable $now, bool $pursuingMember = false): array
     {
         $query = $this->visibleGameEventsQuery($member, $now)
             ->andWhere("e.universe_id = :universe AND e.starts_at <= :now AND e.type = 'special'")
             ->andWhere("JSON_EXTRACT(e.parameters, '$.guided_key') IS NOT NULL AND JSON_TYPE(JSON_EXTRACT(e.parameters, '$.voraclys')) = 'OBJECT'")
             ->andWhere('NOT '.$this->nonEmptyJsonValue("JSON_EXTRACT(e.parameters, '$.challenge_id')"))
             ->orderBy('e.ends_at', 'ASC')->addOrderBy('e.id', 'ASC');
+        if ($pursuingMember) {
+            $query->andWhere("JSON_UNQUOTE(JSON_EXTRACT(e.parameters, '$.voraclys.phase')) = 'pursuit'")
+                ->andWhere("JSON_EXTRACT(e.parameters, '$.voraclys.initiator') = :pursued")
+                ->setParameter('pursued', $member->id, \Doctrine\DBAL\ParameterType::INTEGER);
+        }
         return $this->nativeEntities($query, GameEvent::class);
     }
 

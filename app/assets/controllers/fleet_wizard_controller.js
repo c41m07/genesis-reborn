@@ -153,12 +153,36 @@ export default class extends Controller {
         if (this.hasSelectionCountTarget) {
             this.selectionCountTarget.textContent = exactNumber(ships) + (ships > 1 ? ' vaisseaux sélectionnés' : ' vaisseau sélectionné');
         }
+        if (this.hasRecapSpeedTarget) {
+            const speed = this.element.querySelector('[name="ratio"], [name="speed"]');
+            this.recapSpeedTarget.textContent = speed?.selectedOptions[0]?.textContent ?? '—';
+        }
+        if (this.hasRecapShipsTarget) this.renderSelectedShips(selected);
         if (!this.hasRecapTarget) return;
         this.recapCountTarget.textContent = exactNumber(ships);
         this.recapRanksTarget.textContent = Object.entries(rankLabels)
             .map(([rank, label]) => exactNumber(ranks[rank]) + ' ' + label).join(' · ');
         this.recapRanksTarget.hidden = ships === 0;
-        this.recapShipsTarget.hidden = ships === 0;
+
+
+        const field = this.destinationField();
+        const missionField = this.element.querySelector('[name="mission"]');
+        if (this.hasRecapMissionTarget) this.recapMissionTarget.textContent = missionField?.selectedOptions[0]?.textContent ?? 'À choisir';
+        this.settlementTarget.hidden = missionField?.value !== 'colonize';
+        if (this.hasConquestWarningTarget) this.conquestWarningTarget.hidden = missionField?.value !== 'conquer';
+        const option = field?.selectedOptions?.[0];
+        this.recapDestinationTarget.textContent = this.hasDestination()
+            ? ((option ? (missionField?.value === 'explore' ? option.dataset.systemCoordinates : option.textContent.trim()) : field.value.trim()) || 'À choisir')
+            : 'À choisir';
+        if (this.hasRecapCargoTarget) {
+            const cargo = [...this.element.querySelectorAll('[name^="cargo["]')].filter(input => !input.disabled);
+            const total = cargo.reduce((sum, input) => sum + Math.max(0, Number(input.value) || 0), 0);
+            this.recapCargoTarget.textContent = this.currentStep === 1 ? 'Selon la mission' : (total ? exactNumber(total) + ' ressources' : 'Aucun');
+        }
+    }
+
+    renderSelectedShips(selected) {
+        this.recapShipsTarget.hidden = selected.length === 0;
         this.recapShipsTarget.replaceChildren(...selected.map(input => {
             const item = document.createElement('li');
             const image = document.createElement('img');
@@ -173,22 +197,6 @@ export default class extends Controller {
             item.append(image, name, total);
             return item;
         }));
-
-        const field = this.destinationField();
-        const missionField = this.element.querySelector('[name="mission"]');
-        if (this.hasRecapMissionTarget) this.recapMissionTarget.textContent = missionField?.selectedOptions[0]?.textContent ?? 'À choisir';
-        if (this.hasRecapSpeedTarget) this.recapSpeedTarget.textContent = this.element.querySelector('[name="ratio"]')?.selectedOptions[0]?.textContent ?? '—';
-        this.settlementTarget.hidden = missionField?.value !== 'colonize';
-        if (this.hasConquestWarningTarget) this.conquestWarningTarget.hidden = missionField?.value !== 'conquer';
-        const option = field?.selectedOptions?.[0];
-        this.recapDestinationTarget.textContent = this.hasDestination()
-            ? ((option ? (missionField?.value === 'explore' ? option.dataset.systemCoordinates : option.textContent.trim()) : field.value.trim()) || 'À choisir')
-            : 'À choisir';
-        if (this.hasRecapCargoTarget) {
-            const cargo = [...this.element.querySelectorAll('[name^="cargo["]')].filter(input => !input.disabled);
-            const total = cargo.reduce((sum, input) => sum + Math.max(0, Number(input.value) || 0), 0);
-            this.recapCargoTarget.textContent = this.currentStep === 1 ? 'Selon la mission' : (total ? exactNumber(total) + ' ressources' : 'Aucun');
-        }
     }
 
     quote() {
