@@ -24,17 +24,19 @@
 {% endblock %}
 {% if campaign_report_id|default(null) %}{% include 'ui/report_notice_form.html.twig' with {report_notice_kind:'campaign'} %}{% elseif app.request.attributes.get('_route') == 'app_espionage_report' %}{% include 'ui/report_notice_form.html.twig' with {report_notice_kind:'espionage'} %}{% endif %}
 {% block intel_content %}
+{% set detail = report.snapshot.detail|default(null) %}
+{% set resourceTitle = detail in ['masked', 'exact'] ? 'Stocks de ressources' : 'Ressources et production' %}
 {% if incoming_detection|default(false) %}
-<section class="panel report-summary report-summary--detected"><h2>Sonde adverse aperçue</h2><p>Votre colonie a détecté une mission d’espionnage. Les sondes adverses n’ont obtenu aucun renseignement.</p></section>
+<section class="panel report-summary report-summary--detected"><h2>Sonde adverse aperçue</h2><p>Votre colonie a détecté une mission d’espionnage. {{ detail ? 'Les stocks et la présence de forces ont été relevés.' : 'Les sondes adverses n’ont obtenu aucun renseignement.' }}</p></section>
 {% else %}
 <section class="panel report-summary {{ report.result == 'detected' ? 'report-summary--detected' : '' }}" role="status"><h2>{{ report.result == 'detected' ? 'Sondes détectées' : 'Renseignements obtenus' }}</h2>
-{% if report.result == 'detected' %}<p>Le propriétaire a été averti et aucun renseignement n’a été obtenu.</p>{% else %}<p>{{ report.intelCategories }} catégorie(s) de renseignements obtenue(s).</p>{% endif %}<p class="muted">{{ report.probesSent|quantity }} sonde(s) envoyée(s) · Risque de détection estimé : {{ report.detectionChance }} %</p></section>
+{% if report.result == 'detected' %}<p>Les sondes ont été repérées.</p>{% else %}<p>{{ report.intelCategories }} catégorie(s) de renseignements obtenue(s).</p>{% endif %}<p class="muted">{{ report.probesSent|quantity }} sonde(s) envoyée(s) · Risque de détection estimé : {{ report.detectionChance }} %</p>{% if detail %}{% include 'espionage/_intel_detail.html.twig' %}{% endif %}</section>
 {% if report.result == 'detected' %}{% if not monitoring_context|default(null) %}<p><a class="secondary" href="{{ path('app_combat_simulation',{report:report.id}) }}">Reprendre ces renseignements dans le simulateur</a></p>{% endif %}
 {% endif %}
-{% if report.result != 'detected' %}
+{% if report.result != 'detected' or detail %}
 {% set unknown_categories = [] %}
-{% for category,title in {resources:'Ressources et production', buildings:'Bâtiments', research:'Recherches', fleets:'Flottes', defenses:'Défenses fixes'} %}
-    {% if report.snapshot[category] is not defined %}{% set unknown_categories = unknown_categories|merge([title]) %}{% endif %}
+{% for category,title in {resources:resourceTitle, buildings:'Bâtiments', research:'Recherches', fleets:'Flottes', defenses:'Défenses fixes'} %}
+    {% if report.snapshot[category] is not defined and (report.snapshot.presence[category] ?? true) %}{% set unknown_categories = unknown_categories|merge([title]) %}{% endif %}
 {% endfor %}
 {% if playerBoard %}
     <nav class="ui-tabs report-section-nav flex-wrap" aria-label="Sections du rapport">
@@ -45,13 +47,13 @@
 <div class="player-intel-layout">
 <section class="panel player-intel-core" aria-labelledby="intel-details"><h2 id="intel-details">Renseignements détaillés</h2>
 {% if playerBoard and report.snapshot.resources is defined %}
-    {# Cette synthèse ne lit que ce que la sonde a effectivement révélé ; le cas détecté ne passe pas ici. #}
+    {# Cette synthèse ne lit que ce que la sonde a effectivement révélé. #}
     {% set snapshotSummary = report.snapshot.resources|filter((item, slug) => slug in ['metal','nano','electricity'] and item.stock is defined) %}
     {% if snapshotSummary %}
         <dl class="report-metrics d-grid intel-board-summary">{% for slug,item in snapshotSummary %}<div><dt>{{ item.label ?? slug }} observé</dt><dd>{{ item.stock|quantity(0) }}</dd></div>{% endfor %}</dl>
     {% endif %}
 {% endif %}
-{% for category, title in {resources:'Ressources et production', buildings:'Bâtiments', research:'Recherches', fleets:'Flottes', defenses:'Défenses fixes'} %}
+{% for category, title in {resources:resourceTitle, buildings:'Bâtiments', research:'Recherches', fleets:'Flottes', defenses:'Défenses fixes'} %}
 {% if report.snapshot[category] is defined %}
 <details class="intel-section" open><summary><h3>{{ title }}</h3></summary>{% set items = report.snapshot[category] %}
 {% if items %}<div class="report-intel-grid d-grid">
@@ -59,9 +61,10 @@
     {% set variants = category in ['buildings', 'research'] and item.level is not defined ? item : {single: item} %}
     {% for tier, variant in variants %}
     <article class="report-intel-card intel-card"><h4>{{ variant.label ?? slug }}</h4>
-    {% if tier != 'single' %}<span class="badge">{{ {basic:'Basique', intermediate:'Intermédiaire', superior:'Supérieur'}[tier]|default(tier) }}</span>{% endif %}
+    {% set rank = tier != 'single' ? tier : (variant.tier ?? slug|split(':')[1] ?? null) %}
+    {% if rank %}<span class="badge">{{ {basic:'Basique', intermediate:'Intermédiaire', superior:'Supérieur'}[rank]|default(rank) }}</span>{% endif %}
     {% if category == 'resources' %}
-        <dl class="intel-facts"><div><dt>Stock</dt><dd>{{ variant.stock|quantity(0) }}</dd></div><div><dt>Production / s</dt><dd class="{{ variant.rate < 0 ? 'report-loss' : (variant.rate > 0 ? 'report-survivors' : 'muted') }}">{{ variant.rate > 0 ? '+' : '' }}{{ variant.rate|quantity(2) }}</dd></div><div><dt>Capacité</dt><dd>{{ variant.capacity|quantity(0) }}</dd></div></dl>
+        <dl class="intel-facts"><div><dt>Stock</dt><dd>{{ variant.stock|quantity(0) }}</dd></div>{% if variant.rate is defined %}<div><dt>Production / s</dt><dd class="{{ variant.rate < 0 ? 'report-loss' : (variant.rate > 0 ? 'report-survivors' : 'muted') }}">{{ variant.rate > 0 ? '+' : '' }}{{ variant.rate|quantity(2) }}</dd></div><div><dt>Capacité</dt><dd>{{ variant.capacity|quantity(0) }}</dd></div>{% endif %}</dl>
     {% elseif category in ['buildings', 'research'] %}<p>Niveau {{ variant.level }}</p>
     {% else %}<p>Quantité : {{ variant.quantity|quantity(0) }}</p>{% endif %}
     </article>

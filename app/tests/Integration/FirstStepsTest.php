@@ -25,6 +25,8 @@ use App\Service\Player\FirstSteps;
 use App\Service\Player\FirstStepsView;
 use App\Service\Colony\ResourceService;
 use PHPUnit\Framework\Attributes\DataProvider;
+use App\Service\Fleet\EspionageMissionRandom;
+use App\Tests\Support\FixedEspionageRandom;
 use App\Service\Player\PirateExercise;
 use App\Service\Player\RegistrationService;
 use App\Service\Queue\QueueService;
@@ -262,7 +264,7 @@ final class FirstStepsTest extends KernelTestCase
         $target->conquestLevel = 5;
         $this->seedShips($membership, $origin, 'probe', 3);
         // Uniquement la fixture : le tirage déterministe rend le cas « détecté » reproductible.
-        self::getContainer()->set(\Random\Randomizer::class, new \Random\Randomizer(new \Random\Engine\Mt19937(50)));
+        self::getContainer()->set(EspionageMissionRandom::class, new FixedEspionageRandom(50));
         $service = self::getContainer()->get(FleetService::class);
         $reports = $this->entityManager->getRepository(EspionageReport::class);
 
@@ -278,8 +280,8 @@ final class FirstStepsTest extends KernelTestCase
         $report = $reports->findOneBy(['sender' => $membership, 'target' => $target]);
         self::assertNotNull($report);
         self::assertSame('detected', $report->result);
-        self::assertSame(0, $report->intelCategories);
-        self::assertSame([], $report->snapshot);
+        self::assertSame(1, $report->intelCategories);
+        self::assertSame('masked', $report->snapshot['detail']);
         self::assertSame(1, $report->probesSent);
         self::assertSame(0, $this->entityManager->getRepository(FleetShip::class)->findOneBy(['fleet' => $flight, 'slug' => 'probe'])?->quantity);
         self::assertSame(['espionage' => true], $this->guide->completed($membership));
@@ -536,7 +538,7 @@ final class FirstStepsTest extends KernelTestCase
         $target->npcPlanet = true;
         $target->conquestLevel = 5;
         $this->seedShips($membership, $origin, 'probe', 2);
-        self::getContainer()->set(\Random\Randomizer::class, new \Random\Randomizer(new \Random\Engine\Mt19937($seed)));
+        self::getContainer()->set(EspionageMissionRandom::class, new FixedEspionageRandom($seed));
         $service = self::getContainer()->get(FleetService::class);
         $reports = $this->entityManager->getRepository(EspionageReport::class);
         $idle = $this->entityManager->getRepository(Fleet::class)->findOneBy(['playerUniverse' => $membership, 'status' => 'idle']);

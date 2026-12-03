@@ -134,6 +134,53 @@ final class StrategicToolsTest extends WebTestCase
         self::assertSame(4,$intel['forces']['ships']['fighter']['superior']);self::assertSame(2,$intel['forces']['research']['weapons_engineering']['basic']);self::assertSame(3,$intel['forces']['fortress']['basic']);self::assertArrayNotHasKey('defenses',$intel['forces']);
         $this->expectException(\DomainException::class);$service->intel($this->other->currentPlayerUniverse,$report->id);
     }
+    public function testEspionageMaskedReportAndSimulatorRespectPresenceAndAudience(): void
+    {
+        $report = new EspionageReport();
+        $report->sender = $this->owner->currentPlayerUniverse;
+        $report->target = $this->home($this->other);
+        $report->createdAt = new \DateTimeImmutable();
+        $report->result = 'detected';
+        $report->detectedBy = $this->other->currentPlayerUniverse;
+        $report->snapshot = [
+            'detail' => 'masked',
+            'resources' => ['metal' => ['label' => 'Stock-témoin', 'stock' => 877]],
+            'presence' => ['fleets' => true, 'defenses' => false],
+        ];
+        $report->targetEspionageLevel = 19;
+        $this->em->persist($report);
+        $this->em->flush();
+        $url = '/rapports/espionnage/'.$report->id;
+        $this->client->loginUser($this->owner);
+        $page = $this->client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('Stock-témoin', $page->filter('.rr-sheet')->text());
+        self::assertStringNotContainsString('Production / s', $this->client->getResponse()->getContent());
+        self::assertStringNotContainsString('Renseignement tactique · toi', $this->client->getResponse()->getContent());
+        $form = $this->client->click($page->selectLink('Ouvrir dans le simulateur')->link());
+        self::assertResponseIsSuccessful();
+        self::assertSame('', $form->filter('#sim-defender-ships-fighter-basic')->attr('value'));
+        self::assertSame('0', $form->filter('#sim-defender-defenses-ground_turret_anti_light-basic')->attr('value'));
+        self::assertSame('', $form->filter('#sim-defender-research-weapons_engineering-basic')->attr('value'));
+        self::assertSame('', $form->filter('#sim-defender-fortress-fortress-basic')->attr('value'));
+
+        $this->client->loginUser($this->other);
+        $detection = $this->client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('h1', 'Sonde adverse aperçue');
+        $this->client->submit($detection->selectButton('Partager le rapport')->form());
+        self::assertResponseStatusCodeSame(303);
+        $this->client->followRedirect();
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('h1', 'Sonde adverse aperçue');
+        self::assertStringNotContainsString('Stock-témoin', $this->client->getResponse()->getContent());
+        $this->client->request('GET', '/simulateur?report='.$report->id);
+        self::assertSelectorTextContains('main', 'Rapport inaccessible');
+        $this->client->loginUser($this->foreign);
+        $this->client->request('GET', $url);
+        self::assertResponseStatusCodeSame(404);
+    }
+
     public function testMessageSearchIsPaginatedScopedAndDoesNotMarkRead(): void
     {
         $owner=$this->owner->currentPlayerUniverse;$other=$this->other->currentPlayerUniverse;

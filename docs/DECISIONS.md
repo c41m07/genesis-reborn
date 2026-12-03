@@ -6,6 +6,10 @@ L’événement coopératif se programme par univers depuis l’administration. 
 
 Le 1er décembre, Kévin valide la colonie principale par défaut, le choix d’une autre colonie possédée et la récupération du lot entier si le stockage est insuffisant ou si la destination a été perdue. Pas de versement partiel ni de redirection automatique. La règle pourra être revue après les premiers tests.
 
+## Espionnage — 3 décembre 2026
+
+Le propriétaire valide la séparation du risque de détection et du détail obtenu, les références de la sonde Supérieure, le relevé minimal en cas de détection et le plafond du bonus de nombre. La revue acceptée retient les bases conditionnelles 10 / 30 / 50 %, le masquage progressif au-delà de deux points de retard et la pondération des missions mixtes. Le réglage proposé dans le lot pour la dernière valeur ouverte est un rattrapage unique à 50 %. Le rapport indique le détail obtenu et garde le score d’Analyse adverse privé. [Formules et comparaison par mission](REGLES.md#espionnage).
+
 ## Compte officiel et transmissions privées — 1er décembre 2026
 
 Le propriétaire demande que le compte joueur existant du Centre de commandement sorte des six catégories individuelles dès sa désignation par identifiant. Les protections continuent d’utiliser les scores réels. Un administrateur peut confirmer une annonce privée ciblée ou collective, avec un MP par compte joignable, dans un univers commun. Les réponses rejoignent le fil privé existant. [Association du compte et envoi depuis le panel](MESSAGERIE_MARKDOWN.md#transmissions-du-centre-de-commandement).

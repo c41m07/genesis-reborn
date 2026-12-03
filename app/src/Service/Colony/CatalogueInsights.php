@@ -253,7 +253,7 @@ final class CatalogueInsights
                     'unit' => 'min',
                 ]];
             }
-            $weight = (int) ($settings[$slug === 'signature_masking' ? 'stealth_weight' : 'intelligence_countermeasures_weight'] ?? 10);
+            $weight = (int) $settings[$slug === 'signature_masking' ? 'stealth_weight' : 'intelligence_countermeasures_weight'];
             $sign = $slug === 'signature_masking' ? -1 : 1;
             return [[
                 'label' => $slug === 'signature_masking' ? 'Risque de détection de vos sondes' : 'Détection des sondes adverses',

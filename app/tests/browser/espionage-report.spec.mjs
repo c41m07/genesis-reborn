@@ -86,6 +86,16 @@ test('Espionnage PNJ : envoyer une sonde et consulter le rapport privé', async 
   await expect(page.locator('.rr-result')).toContainText(/Sondes détectées|catégories sur 5/);
   await expect(page.getByRole('link', { name: 'Retour aux rapports' })).toBeVisible();
 
+  const snapshot = JSON.parse(queryIsolatedSql(process.env.BROWSER_ROUTER,
+    `SELECT snapshot FROM espionage_report WHERE id=${Number(new URL(page.url()).pathname.split('/').pop())}`));
+  await expect(page.getByText('Renseignement · ' + { masked: 'Composition masquée', exact: 'Composition exacte', complete: 'Rapport complet' }[snapshot.detail], {exact: true})).toBeVisible();
+  if (snapshot.detail !== 'complete') {
+    await expect(page.locator('.rr-sheet')).not.toContainText('Production / s');
+    await expect(page.locator('.rr-sheet')).not.toContainText('Capacité');
+    expect(snapshot.research).toBeUndefined();
+    expect(snapshot.buildings).toBeUndefined();
+  }
+
   const reportUrl = page.url();
   await expect(page.locator('.report-heading')).toContainText('Propriétaire : PNJ');
   const location = page.locator('.report-heading').getByRole('link', { name: /ouvrir le système/ });
@@ -105,6 +115,14 @@ test('Espionnage PNJ : envoyer une sonde et consulter le rapport privé', async 
   }
   await expect(page.locator('#simulation-intel option:checked')).toContainText(reportTitle);
   await expect(page.locator('#simulation-intel option:checked')).not.toContainText('Rapport n°');
+
+  if (snapshot.detail !== 'complete') {
+    await expect(page.locator('input[name^="forces[defender][research]"]').first()).toHaveValue('');
+  }
+  if (snapshot.detail === 'masked') {
+    const ships = page.locator('input[name^="forces[defender][ships]"]').first();
+    await expect(ships).toHaveValue(snapshot.presence.fleets ? '' : '0');
+  }
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(reportUrl);
