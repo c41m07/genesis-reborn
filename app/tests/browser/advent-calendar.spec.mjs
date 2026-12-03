@@ -236,8 +236,11 @@ test('Avent consolidé : tranche avant choix, élection et versement clavier en 
             await openAdventDocument(page, '/evenements/avent/' + edition + '#advent-door-6');
             // À l’arrivée, le guide est replié. Une fois ouvert, il réserve sa place au-dessus des portes.
             if (width === 1920) {
-                await page.evaluate(() => { window.scrollTo(0, 0); });
-                await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+                await page.evaluate(() => document.fonts.ready.then(() => undefined));
+                await expect.poll(() => page.evaluate(() => {
+                    window.scrollTo({ top: 0, behavior: 'instant' });
+                    return window.scrollY;
+                })).toBe(0);
                 const calendarTop = await page.locator('.advent-calendar').evaluate((calendar) => calendar.getBoundingClientRect().top);
                 expect(calendarTop).toBeLessThan(635);
             }

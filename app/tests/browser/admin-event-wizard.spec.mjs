@@ -147,7 +147,8 @@ test('Rotations : créer, activer, suivre depuis son univers et annuler sans rec
       const after=await page.locator('.resource-event-stack').boundingBox(),mainAfter=await page.locator('main').boundingBox();
       expect(Math.abs(after.height-before.height)).toBeLessThan(1);expect(Math.abs(mainAfter.y-mainBefore.y)).toBeLessThan(1);
       await expect(drawer).toContainText(name);await expect(drawer).toContainText('Découvrir de nouveaux systèmes');await expect(drawer).toContainText('#2');
-      await expect(drawer).toContainText('2,00');await expect(drawer).toContainText('5,00 / 10,00');
+      await expect(drawer.locator('dt').filter({ hasText: 'Votre contribution' }).locator('+ dd')).toHaveText('2');
+      await expect(drawer.locator('dt').filter({ hasText: 'Objectif global' }).locator('+ dd')).toHaveText('5 / 10');
       const universeName=queryIsolatedSql(project,`SELECT name FROM universe WHERE id=${own.universeId}`);await expect(drawer).not.toContainText(universeName);
       expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

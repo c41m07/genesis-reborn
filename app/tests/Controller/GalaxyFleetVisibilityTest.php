@@ -104,7 +104,7 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         $outbound=$this->fleet($owner,$home,$destination,'spy');$this->ship($outbound,'probe','basic',3);
         $returning=$this->fleet($owner,$home,$destination,'spy','returning');$this->ship($returning,'probe','intermediate',2);
         $ownMap=$this->map($owner,$home);
-        self::assertStringContainsString('probe',$this->row($ownMap,$outbound)['ships']);
+        self::assertStringContainsString('Sonde de reconnaissance',$this->row($ownMap,$outbound)['ships']);
         self::assertStringContainsString('Intermédiaire',$this->row($ownMap,$returning)['ships']);
         foreach([$target,$ally] as $viewer) {
             $map=$this->map($viewer,$home);
@@ -357,10 +357,11 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         self::assertSelectorTextContains('[data-flight-id="'.$fleet->id.'"]','5 vaisseaux');
         self::assertSelectorTextContains('[data-flight-id="'.$fleet->id.'"]','7 points');
         self::assertStringNotContainsString('fighter',$this->client->getCrawler()->filter('[data-flight-id="'.$fleet->id.'"]')->text());
+        self::assertStringNotContainsString('Chasseur de patrouille',$this->client->getCrawler()->filter('[data-flight-id="'.$fleet->id.'"]')->text());
         $own=$this->row($this->map($owner,$home),$fleet);
         self::assertTrue($own['ownedByCurrentPlayer']);
-        self::assertStringContainsString('3 × fighter (Basique)',$own['ships']);
-        self::assertStringContainsString('2 × fighter (Intermédiaire)',$own['ships']);
+        self::assertStringContainsString('3 × Chasseur de patrouille (Basique)',$own['ships']);
+        self::assertStringContainsString('2 × Chasseur de patrouille (Intermédiaire)',$own['ships']);
         self::assertSame(7,$own['fleetPoints']);
         $allied=$this->row($this->map($ally,$home),$fleet);
         self::assertSame(5,$allied['shipCount']);self::assertSame(7,$allied['fleetPoints']);self::assertNull($allied['ships']);
@@ -482,7 +483,7 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         self::assertStringNotContainsString('data-incoming-attack=', $data['html']);
         self::assertNotContains($fleet->id,array_column($data['flights'],'id'));
         self::assertNotContains($fleet->id,array_column($this->map($defender,$target)['flights'],'id'));
-        self::assertStringContainsString('fighter',$this->row($this->map($attacker,$home),$fleet)['ships']);
+        self::assertStringContainsString('Chasseur de patrouille',$this->row($this->map($attacker,$home),$fleet)['ships']);
         $this->client->loginUser($defender);$this->client->request('GET','/planetes/'.$target->id);
         self::assertSelectorNotExists('[data-incoming-attack]');
     }
@@ -570,7 +571,7 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         $fleet=$this->em->find(Fleet::class,$fleet->id);$fleet->status='traveling';$fleet->mission='spy';$this->em->flush();
         $data=$this->surveillance($defender,$target->solarSystem->galaxy->id);
         self::assertSame([],$data['flights']);self::assertStringNotContainsString('data-incoming-attack=',$data['html']);
-        self::assertStringContainsString('fighter',$this->row($this->map($attacker,$home),$fleet)['ships']);
+        self::assertStringContainsString('Chasseur de patrouille',$this->row($this->map($attacker,$home),$fleet)['ships']);
     }
 
     public function testSurveillanceIsIsolatedToSessionUniverseAndProtectedForAnonymous(): void

@@ -85,7 +85,8 @@ final class FleetRecallTest extends WebTestCase
         $event->status = 'active';
         $event->type = 'special';
         $event->visibleToPlayers = true;
-        $event->startsAt = $this->clock->now()->modify('-1 hour');
+        // Voraclys stationne encore dans le système de départ lorsque la flotte calcule son devis.
+        $event->startsAt = $this->clock->now()->modify('-5 minutes');
         $event->endsAt = $this->clock->now()->modify('+1 day');
         $event->parameters = ['guided_key' => 'test-hunt', 'voraclys' => [
             'system' => $this->home->solarSystem->id, 'galaxy' => $this->home->solarSystem->galaxy->id,

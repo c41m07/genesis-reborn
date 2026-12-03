@@ -1,5 +1,6 @@
 {% set closing = universe_closing(universe) %}
 <div class="universe-closing"{% if not passive|default(false) %} data-controller="universe-closing"
+     data-universe-closing-timezone-value="{{ player_timezone() }}"
      data-universe-closing-url-value="{{ path('app_universe_closing', {id: universe.id}) }}"
      data-universe-closing-state-value="{{ closing|json_encode|e('html_attr') }}"{% endif %} {% if not closing.visible %}hidden{% endif %}>
   <p><strong>{{ universe.name }}</strong> · <span data-universe-closing-target="label">{{ closing.remaining == 0 ? 'Échéance de fermeture atteinte' : 'Fermeture dans' }}</span>

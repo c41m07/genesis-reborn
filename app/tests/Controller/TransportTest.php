@@ -100,6 +100,7 @@ final class TransportTest extends WebTestCase
         // Repartir avant les migrations de notices, y compris les tables que Northpol recrée.
         $metadata = array_map($this->em->getClassMetadata(...), [
             ReportNotice::class,
+            \App\Entity\VoraclysReport::class,
             DiplomaticReport::class,
             \App\Entity\PirateMissionReport::class,
             \App\Entity\NorthpolFlight::class,
@@ -111,7 +112,7 @@ final class TransportTest extends WebTestCase
         $tool->dropSchema($metadata);
         $connection = $this->em->getConnection();
         try {
-            foreach (['Version20261122010100', 'Version20261124083000', 'Version20261127130000', 'Version20261201142000', 'Version20261203093000'] as $version) {
+            foreach (['Version20261122010100', 'Version20261124083000', 'Version20261127130000', 'Version20261201142000', 'Version20261203093000', 'Version20261203171000'] as $version) {
                 require_once dirname(__DIR__, 2).'/migrations/'.$version.'.php';
                 $class = 'DoctrineMigrations\\'.$version;
                 $migration = new $class($connection, new \Psr\Log\NullLogger());
@@ -124,6 +125,7 @@ final class TransportTest extends WebTestCase
             self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM report_notice'));
             self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM diplomatic_report'));
             self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM northpol_reward'));
+            self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM voraclys_report'));
             self::assertSame([], $tool->getUpdateSchemaSql($this->em->getMetadataFactory()->getAllMetadata()));
 
             // Même après l’ajout de Northpol, une notice diplomatique reste valide et ne désigne qu’un rapport.
@@ -141,7 +143,7 @@ final class TransportTest extends WebTestCase
                  WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'report_notice' AND CONSTRAINT_NAME = 'report_notice_one_report'",
             );
             self::assertSame(
-                ['combat_log_id', 'espionage_report_id', 'transport_report_id', 'diplomatic_report_id', 'pirate_mission_report_id', 'northpol_reward_id'],
+                ['combat_log_id', 'espionage_report_id', 'transport_report_id', 'diplomatic_report_id', 'pirate_mission_report_id', 'northpol_reward_id', 'voraclys_report_id'],
                 array_column((static function (string $clause): array {
                     preg_match_all('/`?(\w+)`?\s+is\s+not\s+null/i', $clause, $parts, PREG_SET_ORDER);
                     return $parts;
@@ -155,7 +157,7 @@ final class TransportTest extends WebTestCase
             }
         } finally {
             // Rétablir les noms de contraintes du SchemaTool pour les recettes suivantes.
-            foreach (['report_notice', 'diplomatic_report', 'pirate_mission_report', 'northpol_flight', 'northpol_contribution', 'northpol_wave', 'northpol_reward', 'northpol_edition'] as $table) {
+            foreach (['report_notice', 'voraclys_report', 'diplomatic_report', 'pirate_mission_report', 'northpol_flight', 'northpol_contribution', 'northpol_wave', 'northpol_reward', 'northpol_edition'] as $table) {
                 $connection->executeStatement('DROP TABLE IF EXISTS '.$table);
             }
             $tool->createSchema($metadata);
