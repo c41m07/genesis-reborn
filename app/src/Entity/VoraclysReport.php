@@ -11,11 +11,11 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'voraclys_report_recipient_date', columns: ['membership_id', 'created_at'])]
 class VoraclysReport
 {
-    public const PHASES = ['assault' => 'Assaut contre Voraclys', 'siege' => 'Défense contre Voraclys',
+    public const PHASES = ['assault' => 'Assaut contre Voraclys', 'pursuit' => 'Interception de Voraclys', 'siege' => 'Défense contre Voraclys',
         'moult' => 'Dernière défense contre Voraclys', 'cocoon' => 'Combat contre le cocon de Voraclys'];
     public const OUTCOMES = ['pursuit' => 'Poursuite engagée', 'survived' => 'La cible a survécu',
         'defeated' => 'Voraclys vaincu', 'freed' => 'Cocon détruit', 'devoured' => 'Colonie dévorée',
-        'withdrawn' => 'Chasse interrompue', 'moult' => 'Voraclys entre en mue'];
+        'withdrawn' => 'Chasse interrompue', 'moult' => 'Voraclys entre en mue', 'impact' => 'Voraclys atteint le système'];
 
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public ?int $id = null;

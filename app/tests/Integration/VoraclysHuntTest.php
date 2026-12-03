@@ -283,6 +283,91 @@ final class VoraclysHuntTest extends WebTestCase
         self::assertSelectorTextContains('main', 'Souffle du Léviathan · 1 coup');
     }
 
+    private function openInterceptablePursuit(): int
+    {
+        $state = &$this->event->parameters['voraclys'];
+        $state['rules']['interception'] = true;
+        $state['rules']['fleet_attacks'] = \App\Service\Voraclys\VoraclysRules::FLEET_ATTACKS;
+        $this->colony->name = 'Port confidentiel';
+        $this->em->flush();
+        $this->arrive($this->flight($this->colony, 1));
+        $state = $this->advance();
+        self::assertSame('pursuit', $state['phase']);
+        return $state['impact_at'];
+    }
+
+    private function intercept(Planet $home, int $count): Fleet
+    {
+        $fleet = $this->flight($home, $count);
+        $fleet->mission = VoraclysSorties::INTERCEPT;
+        $this->em->flush();
+        $this->arrive($fleet);
+        return $fleet;
+    }
+
+    public function testPublicInterceptionKeepsImpactTimeDefendersAndColonyPrivate(): void
+    {
+        $impact = $this->openInterceptablePursuit();
+        $outside = $this->colony('Intercepteur');
+        $sorties = self::getContainer()->get(VoraclysSorties::class);
+        self::assertNull($sorties->targetFor($outside->owner, $this->event));
+        self::assertSame($this->colony->solarSystem->id, $sorties->destination($outside->owner, $outside, VoraclysSorties::INTERCEPT, $this->event)->id);
+        $defender = $this->flight($this->colony, 50, $this->colony);
+        $this->arrive($defender);
+        $interceptor = $this->intercept($outside, 200);
+        for ($round = 1; $round <= 10; ++$round) {
+            $state = $this->advance();
+            self::assertSame('pursuit', $state['phase']);
+            self::assertSame($impact, $state['impact_at']);
+            $signal = self::getContainer()->get(\App\Service\Voraclys\VoraclysRoaming::class)->signal($this->event, $this->clock->now());
+            self::assertSame($impact, $signal['due']);
+        }
+        self::assertSame('returning', $this->em->find(Fleet::class, $interceptor->id)->status);
+        self::assertSame('voraclys_engaged', $this->em->find(Fleet::class, $defender->id)->status);
+        self::assertSame(50, $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $defender])->quantity);
+        $reports = $this->em->getRepository(\App\Entity\VoraclysReport::class)->findBy(['phase' => 'pursuit']);
+        self::assertCount(1, $reports);
+        $report = $reports[0];
+        self::assertSame($outside->owner->id, $report->membership->id);
+        self::assertSame([0,0,20,0,0,18,0,0,17,0], array_column($report->rounds, 'losses'));
+        self::assertGreaterThan(0, $state['damage_defense'][$outside->owner->id]);
+        $this->client->loginUser($outside->owner->player);
+        $this->client->request('GET', '/rapports/voraclys/'.$report->id);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('h1', 'Interception de Voraclys');
+        self::assertStringNotContainsString('Port confidentiel', $this->client->getResponse()->getContent());
+
+        $this->clock->sleep($impact - $this->clock->now()->getTimestamp() - 180);
+        $late = $this->intercept($outside, 200);
+        $this->advance();
+        $this->advance();
+        $state = $this->advance();
+        self::assertSame('siege', $state['phase']);
+        self::assertSame(0, $state['round']);
+        self::assertSame('returning', $this->em->find(Fleet::class, $late->id)->status);
+        self::assertSame('voraclys_engaged', $this->em->find(Fleet::class, $defender->id)->status);
+        $cut = $this->em->getRepository(\App\Entity\VoraclysReport::class)->findOneBy(['outcome' => 'impact']);
+        self::assertCount(2, $cut->rounds);
+        self::assertSame(0, array_sum(array_column($cut->rounds, 'losses')));
+        self::assertSame('returning', $this->em->find(Fleet::class, $this->intercept($outside, 10)->id)->status);
+        self::assertSame(1, $this->advance()['round']);
+    }
+
+    public function testVictoryWhileInterceptingSavesColonyAndRewardsTheOutsider(): void
+    {
+        $this->openInterceptablePursuit();
+        $outside = $this->colony('Veilleur');
+        $this->event->parameters['voraclys']['health'] = 0.000000001;
+        $this->event->parameters['voraclys']['resting_since'] = $this->clock->now()->getTimestamp();
+        $this->em->flush();
+        $interceptor = $this->intercept($outside, 6000);
+        $state = $this->advance();
+        self::assertSame('defeated', $state['phase']);
+        self::assertArrayNotHasKey('impact_at', $state);
+        self::assertSame('returning', $this->em->find(Fleet::class, $interceptor->id)->status);
+        self::assertSame(1, $this->em->getRepository(ProfileCosmetic::class)->count(['player' => $outside->owner->player, 'code' => 'voraclys_last_guard']));
+    }
+
     /** Le verrou univers est retenu jusqu’à ce que deux connexions indépendantes attendent effectivement le FOR UPDATE. */
     private function race(array $flights): void
     {

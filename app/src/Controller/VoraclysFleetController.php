@@ -78,7 +78,8 @@ final class VoraclysFleetController extends AbstractController
             throw $this->createNotFoundException();
         }
 
-        $mission = VoraclysSorties::missionForPhase($roaming->at($event, $clock->now())['phase']);
+        $intercepting = $saved ? $saved['mission'] === VoraclysSorties::INTERCEPT : $input->getString('operation') === 'intercept';
+        $mission = $intercepting ? VoraclysSorties::INTERCEPT : VoraclysSorties::missionForPhase($roaming->at($event, $clock->now())['phase']);
         $speed = $saved['speed'] ?? $input->getInt('speed', 100);
         $composition = $saved['composition'] ?? [];
         $review = $error = null;
@@ -111,7 +112,10 @@ final class VoraclysFleetController extends AbstractController
         // Le devis a pu observer une nouvelle échéance en obtenant le verrou.
         $state = $event->parameters['voraclys'];
         $coordinates = $roaming->signal($event, $clock->now());
-        $mission = VoraclysSorties::missionForPhase($coordinates['phase']);
+        $canIntercept = $sorties->interceptionSystem($member, $event) !== null;
+        $mission = $intercepting
+            ? ($canIntercept ? VoraclysSorties::INTERCEPT : null)
+            : VoraclysSorties::missionForPhase($coordinates['phase']);
         $target = $sorties->targetFor($member, $event);
         $showRecovery = $target && $repairs->visible($member, $event, $target);
         if ($mission === VoraclysSorties::DEFEND && !$target) {
@@ -122,7 +126,7 @@ final class VoraclysFleetController extends AbstractController
         $fleetLimit = (int) $settings['limits']['max_fleet_size'];
         $available = $origin && $mission ? $sorties->available($member, $origin, $mission) : [];
         return $this->render('voraclys/fleet.html.twig', compact(
-            'event', 'state', 'target', 'showRecovery', 'coordinates', 'mission', 'fleetLimit', 'catalog', 'colonies', 'origin', 'csrf', 'available', 'speed', 'composition', 'review', 'quoteKey', 'error'
+            'event', 'state', 'target', 'showRecovery', 'canIntercept', 'intercepting', 'coordinates', 'mission', 'fleetLimit', 'catalog', 'colonies', 'origin', 'csrf', 'available', 'speed', 'composition', 'review', 'quoteKey', 'error'
         ))->setPrivate()->setCache(['no_store' => true]);
     }
 }

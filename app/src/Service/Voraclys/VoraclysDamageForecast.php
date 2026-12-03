@@ -12,7 +12,7 @@ final readonly class VoraclysDamageForecast
     public function __construct(private GameCatalog $catalog, private CombatSimulator $simulator) {}
 
     /** Projection de la flotte du devis seule, avec ses technologies, sur les PV observés. */
-    public function estimate(array $state, array $ships, \DateTimeImmutable $now): array
+    public function estimate(array $state, array $ships, \DateTimeImmutable $now, bool $interception = false, int $travelSeconds = 0): array
     {
         $rules = $state['rules'];
         $cocoon = $state['phase'] === 'cocoon';
@@ -31,10 +31,29 @@ final readonly class VoraclysDamageForecast
         // Un tirage illustratif stable évite de changer le devis à chaque consultation.
         $random = new \Random\Randomizer(new \Random\Engine\Mt19937(1));
         // Les tirs précèdent la riposte. Une défense commencera un engagement neuf après la poursuite.
-        $completed = isset($state['round_due']) ? (int) ($state['round'] ?? 0) : 0;
+        $ongoing = isset($state['round_due']) && ($state['phase'] !== 'pursuit' || $interception);
+        $completed = $ongoing ? (int) ($state['round'] ?? 0) : 0;
+        $lastRound = VoraclysHunt::MAX_ROUNDS;
+        if ($interception) {
+            $arrival = $now->getTimestamp() + $travelSeconds;
+            $firstDue = $ongoing ? $state['round_due'] : $arrival + VoraclysHunt::ROUND_SECONDS;
+            if ($firstDue < $arrival) {
+                $skipped = (int) ceil(($arrival - $firstDue) / VoraclysHunt::ROUND_SECONDS);
+                $completed += $skipped;
+                $firstDue += $skipped * VoraclysHunt::ROUND_SECONDS;
+                // Une flotte arrivant après le dixième tour ouvrira un nouvel engagement.
+                if ($completed >= VoraclysHunt::MAX_ROUNDS) {
+                    $completed = 0;
+                    $firstDue = $arrival + VoraclysHunt::ROUND_SECONDS;
+                }
+            }
+            $seconds = $state['impact_at'] - $firstDue;
+            $roundsAvailable = $seconds > 0 ? 1 + intdiv($seconds - 1, VoraclysHunt::ROUND_SECONDS) : 0;
+            $lastRound = min($lastRound, $completed + $roundsAvailable);
+        }
         $damage = 0.0;
         $rounds = 0;
-        for ($round = $completed + 1; $round <= VoraclysHunt::MAX_ROUNDS && $counts && $damage < $hp; ++$round) {
+        for ($round = $completed + 1; $round <= $lastRound && $counts && $damage < $hp; ++$round) {
             ++$rounds;
             $values = [];
             foreach ($counts as $slug => $lots) {
@@ -44,7 +63,7 @@ final readonly class VoraclysDamageForecast
                     $values[$slug] += $count * $cost[$index];
                 }
             }
-            $attack = $cocoon ? null : VoraclysCombat::retaliation($rules, $round);
+            $attack = $cocoon ? null : VoraclysCombat::retaliation($rules, $round, interception: $interception);
             if ($attack !== null && $damage < $hp) {
                 $losses = VoraclysCombat::volleyLosses($counts, $values, $rules['breath_percent'], $attack['hits'], $random);
                 foreach ($counts as $model => $lots) {

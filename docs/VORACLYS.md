@@ -53,6 +53,18 @@ Pour les nouvelles chasses, Voraclys riposte après les tirs des joueurs s’il 
 
 La régénération est continue, à **1 % de la vie maximale par heure hors combat**. Douze heures de repos font passer une créature à 40 % de vitalité à 52 %. Les rounds suspendent la récupération. Le cocon possède ses propres PV.
 
+## Intercepter la poursuite
+
+Depuis le signal dans Galaxie ou la fiche de chasse, **Intercepter Voraclys** prépare une mission vers le système public. Il suffit de participer à l’univers. Le devis indique le trajet, le carburant et les tours disponibles avant l’impact. Une flotte qui arriverait à l’impact ou plus tard ne peut plus partir. Les droits sur le nom et les coordonnées de la colonie restent réservés au propriétaire ou à ses alliés autorisés.
+
+Les intercepteurs combattent ensemble pendant dix tours au plus. Les défenses planétaires et les secours à quai attendent le siège. Le Souffle ne riposte qu’aux tours 3, 6 et 9. En cas de victoire la poursuite s’arrête. Si l’heure d’impact arrive, le combat en approche cesse avant tout tir simultané. Les survivants rentrent et les défenseurs déjà présents prennent le relais. Chaque intercepteur peut relire ses rounds dans **Rapports → Combat**. Les dégâts en approche comptent comme contribution à la défense. Les apparitions publiées avant cette option conservent leur définition.
+
+### Simulation des salves et de l’interception
+
+Comparaison sur les mêmes 24 tirages, avec les flottes T3, recherches et hypothèses du calibrage ci-dessus. À 1 milliard de PV et 10 % de Souffle, le premier assaut retire 276,3 millions de PV (médiane) et perd environ 1 800 vaisseaux. Sans interception, deux flottes neuves laissent 271,9 millions de PV au siège. Trois gagnent au tour 10 avec 4 880 pertes médianes au siège. Quatre gagnent au tour 7 avec environ 4 400 pertes.
+
+Si une flotte neuve de 10 000 T3 intercepte après cinq heures de poursuite, elle perd 542 vaisseaux et laisse Voraclys à 479,1 millions de PV. Les dix minutes de combat suspendent la régénération. Après les quatre heures et cinquante minutes restantes, il arrive avec 527,5 millions de PV. Deux autres flottes neuves le vainquent au tour 10 dans les 24 essais, avec 3 255 pertes au siège. Les pertes de chaque engagement sont comptées séparément.
+
 ## Victoire, dévoration et remise en état
 
 Si Voraclys meurt à temps, l’initiateur ayant infligé des dégâts obtient **Brise-croc de Voraclys**. Chaque autre commandant ayant infligé des dégâts en défense obtient **Garde du dernier rempart**. Le rapport personnel récapitule la participation. Le titre peut ensuite être équipé dans le profil.

@@ -8,6 +8,10 @@ L’accueil relie les interventions aux formulaires et présente le journal sur 
 
 Depuis la barre du jeu, un clic sur **Événements** ouvre les opérations et défis de l’univers. Chaque fiche regroupe son échéance, la progression disponible et ses actions. Sur grand écran, le tiroir suit son bouton. En disposition compacte, il s’ouvre sous les deux rangées de la barre. Les liens vers les listes restent en pied de panneau. Le joueur peut localiser Northpol ou Voraclys sur Galaxie et entrer dans leur système pour observer la planète en orbite ou le Léviathan en mouvement. La liste illustrée donne une URL individuelle à chaque annonce, bonus ou apparition publiée. Les défis et la défense de Northpol conservent leurs fiches dédiées. Le récit reste sur la fiche, tandis que le tiroir donne la prochaine échéance utile et les coordonnées. Voraclys alterne une heure dans le système et dix minutes de migration invulnérable visible sur la carte ouverte.
 
+## Interception de Voraclys — 3 décembre 2026
+
+La préparation de flotte propose une mission distincte sur l’approche du système. La recette couvre le départ depuis la fiche, le rapport personnel d’un commandant extérieur, le titre de défense, la fin au dixième tour et le relais au siège à l’impact. [Règles et simulation](VORACLYS.md#intercepter-la-poursuite).
+
 ## Chasse à Voraclys — préparation et rapports du 3 décembre 2026
 
 Les nouvelles chasses figent le cycle de trois attaques dans l’aperçu Admin. Le devis de flotte et le rapport de combat reprennent les attaques de l’apparition. [Règles de combat](VORACLYS.md#engager-la-flotte-et-secourir-la-colonie).

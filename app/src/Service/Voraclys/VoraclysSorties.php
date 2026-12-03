@@ -14,7 +14,8 @@ final readonly class VoraclysSorties
 {
     public const ASSAULT = 'voraclys_assault';
     public const DEFEND = 'voraclys_defend';
-    public const MISSIONS = [self::ASSAULT, self::DEFEND];
+    public const INTERCEPT = 'voraclys_intercept';
+    public const MISSIONS = [self::ASSAULT, self::DEFEND, self::INTERCEPT];
     public const PHASES = [
         'resting' => 'Dans le système', 'migrating' => 'En migration', 'assault' => 'Premier assaut', 'pursuit' => 'En poursuite',
         'siege' => 'Siège de la colonie', 'moult' => 'Dernière défense', 'cocoon' => 'Cocon en orbite',
@@ -37,6 +38,24 @@ final readonly class VoraclysSorties
     /** Le public connaît le système menacé. La colonie précise et son chantier sont réservés au propriétaire ou à un allié qui l’a explorée. */
     public function targetFor(PlayerUniverse $member, GameEvent $event): ?Planet
     {
+        $planet = $this->threatenedPlanet($member, $event);
+        return $planet && $this->canDefend($member, $planet) ? $planet : null;
+    }
+
+    /** Seul le système d’approche est une destination publique. */
+    public function interceptionSystem(PlayerUniverse $member, GameEvent $event): ?SolarSystem
+    {
+        $state = $event->parameters['voraclys'] ?? [];
+        if (!$member->isPlayerControlled() || empty($state['rules']['interception']) || ($state['phase'] ?? '') !== 'pursuit'
+            || ($state['impact_at'] ?? 0) <= $this->clock->now()->getTimestamp()) {
+            return null;
+        }
+        $planet = $this->threatenedPlanet($member, $event);
+        return $planet && $planet->solarSystem->id === ($state['target_system'] ?? null) ? $planet->solarSystem : null;
+    }
+
+    private function threatenedPlanet(PlayerUniverse $member, GameEvent $event): ?Planet
+    {
         if (!$this->visible($event, $member)) {
             return null;
         }
@@ -50,7 +69,7 @@ final readonly class VoraclysSorties
             || $planet->acquisitionKey() !== ($state['target_acquisition'] ?? null)) {
             return null;
         }
-        return $this->canDefend($member, $planet) ? $planet : null;
+        return $planet;
     }
 
     public static function missionForPhase(string $phase): ?string
@@ -98,6 +117,12 @@ final readonly class VoraclysSorties
                 return $system;
             }
         }
+        if ($mission === self::INTERCEPT) {
+            $system = $this->interceptionSystem($member, $event);
+            if ($system !== null) {
+                return $system;
+            }
+        }
         if ($mission === self::DEFEND && self::missionForPhase($state['phase']) === $mission) {
             $target = $this->targetFor($member, $event);
             if ($target !== null) {
@@ -109,7 +134,7 @@ final readonly class VoraclysSorties
 
     public static function allows(array $definition, string $mission): bool
     {
-        $role = $mission === self::ASSAULT ? 'attack' : 'defend';
+        $role = $mission === self::DEFEND ? 'defend' : 'attack';
         return ($definition['mobile'] ?? true) && (!isset($definition['allowed_missions']) || in_array($role, $definition['allowed_missions'], true));
     }
 

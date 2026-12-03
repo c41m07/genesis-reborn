@@ -17,6 +17,9 @@
             {% if signal.phase == 'pursuit' and signal.from and signal.to %} · {{ signal.from }} → {{ signal.to }}{% endif %}
             {% if signal.due %} · Prochaine échéance le <time datetime="{{ signal.due|date('c','UTC') }}">{{ signal.due|date('d/m à H:i:s', preferences.timezone|default('Europe/Paris')) }}</time>{% endif %}
             {% if signal.bite %} · Morsures subies : {{ signal.bite }}/3{% endif %}</p>
+        {% if signal.interception|default(false) %}
+            <a class="secondary" href="{{ path('app_voraclys_hunt', {id:signal.event,colony:map_origin.id|default(null),operation:'intercept'}) }}">Intercepter Voraclys</a>
+        {% endif %}
         <a class="secondary" href="{{ path('app_voraclys_hunt', {id:signal.event,colony:map_origin.id|default(null)}) }}">{{ signal.phase in ['resting','assault'] ? 'Préparer un assaut' : 'Suivre la défense' }}</a>
     {% else %}
         <p>Cette apparition est réservée à l’observation.</p>

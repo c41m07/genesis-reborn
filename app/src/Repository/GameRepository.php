@@ -634,7 +634,7 @@ final class GameRepository
     {
         return (bool) $this->em->getConnection()->fetchOne(
             "SELECT f.id FROM fleet f JOIN player_universe m ON m.id = f.player_universe_id
-             WHERE m.universe_id = ? AND f.status = 'traveling' AND f.mission IN ('voraclys_assault', 'voraclys_defend')
+             WHERE m.universe_id = ? AND f.status = 'traveling' AND f.mission IN ('voraclys_assault', 'voraclys_defend', 'voraclys_intercept')
              AND f.arrival_at <= ? AND JSON_EXTRACT(f.navigation, '$.voraclys_event') = ? LIMIT 1",
             [$event->universe->id, $deadline, $event->id],
             [\Doctrine\DBAL\ParameterType::INTEGER, Types::DATETIME_IMMUTABLE, \Doctrine\DBAL\ParameterType::INTEGER],

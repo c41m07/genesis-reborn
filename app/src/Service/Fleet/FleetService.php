@@ -69,7 +69,7 @@ final class FleetService
             $requested=filter_var($amount,FILTER_VALIDATE_INT);if($requested===false||$requested<0)throw new \DomainException('Quantité de vaisseaux invalide.');
             $n=min($requested,$stock[$slug][$tier]??0,$remaining);$remaining-=$n;$adjusted=$adjusted||$n!==$requested;if(!$n)continue;
             $ship=$this->catalog->getTierForUniverse($m->universe,'ships',(string)$slug,(string)$tier);$ship['quantity']=$n;$ship['tier']=$tier;
-            $role = $hunt === null ? $mission : ($mission === VoraclysSorties::ASSAULT ? 'attack' : 'defend');
+            $role = $hunt === null ? $mission : ($mission === VoraclysSorties::DEFEND ? 'defend' : 'attack');
             if (($ship['mobile']??true)===false || (isset($ship['allowed_missions']) && !in_array($role,$ship['allowed_missions'],true))) throw new \DomainException($ship['label'].' ne peut pas participer à cette mission.');
             $ships[]=$ship;$valid[$slug][$tier]=$n;
         }}
@@ -137,6 +137,10 @@ final class FleetService
             if ($adjusted || $fuelSource['planet_fuel'] > ($snapshot['hydrogen']['stock'] ?? 0)) {
                 throw new \DomainException('Les vaisseaux ou l’hydrogène disponibles ne suffisent pas pour ce départ.');
             }
+            if ($mission === VoraclysSorties::INTERCEPT
+                && $this->clock->now()->getTimestamp() + $quote['seconds'] >= $hunt->parameters['voraclys']['impact_at']) {
+                throw new \DomainException('Votre flotte atteindrait le système après la fermeture de l’interception.');
+            }
             if ($hunt->parameters['voraclys']['phase'] === 'resting'
                 && $this->clock->now()->getTimestamp() + $quote['seconds'] >= $hunt->endsAt->getTimestamp()) {
                 throw new \DomainException('Cette flotte arriverait après la fin de l’apparition.');
@@ -189,7 +193,7 @@ final class FleetService
             // La projection décrit cette lecture. Seules les conditions du devis engagent le départ.
             $review = $hunt === null ? [] : [
                 'hunt_review' => $this->hunts->review($hunt, $origin, $q),
-                'damage_forecast' => $this->huntForecast->estimate($hunt->parameters['voraclys'], $q['movement_ships'], $this->clock->now()),
+                'damage_forecast' => $this->huntForecast->estimate($hunt->parameters['voraclys'], $q['movement_ships'], $this->clock->now(), $mission === VoraclysSorties::INTERCEPT, $q['seconds']),
             ];
             return $review + ['arrival_at'=>$this->clock->now()->modify('+'.$q['seconds'].' seconds')->format(DATE_ATOM)]+array_intersect_key($q,array_flip(['distance','normal_distance','hyper_distance','seconds','one_way_fuel','orbit_fuel','total_fuel','stored_fuel_used','planet_fuel','fuel_capacity','cargo_capacity','freight_capacity','composition','freight','cargo_available','cargo_maximum','ship_available','ship_adjusted','adjusted','jump_point']));
         });

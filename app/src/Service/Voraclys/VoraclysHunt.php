@@ -74,6 +74,19 @@ final readonly class VoraclysHunt
                     new \DateTimeImmutable('@'.$state['first_contact']));
                 $state['resting_since'] = null;
             }
+        } elseif ($fleet->mission === VoraclysSorties::INTERCEPT) {
+            // Le worker peut être en retard. Le contact suit l’heure nominale du vol, jamais l’heure de traitement.
+            if ($state['phase'] !== 'pursuit' || empty($state['rules']['interception'])
+                || $time < $state['started_at'] || $time >= $state['impact_at'] || $fleet->destination !== null
+                || !$fleet->destinationSystem || $fleet->destinationSystem->id !== $state['target_system']
+                || $fleet->destinationSystem->galaxy->universe->id !== $event->universe->id) {
+                return false;
+            }
+            if (!isset($state['round_due']) || ($state['round'] === 0 && $time + self::ROUND_SECONDS < $state['round_due'])) {
+                $state['round'] = 0;
+                $state['round_due'] = $time + self::ROUND_SECONDS;
+                $this->freezeDefense($state, $at);
+            }
         } elseif ($fleet->mission === VoraclysSorties::DEFEND) {
             $planet = $fleet->destination;
             if (!in_array($state['phase'], ['pursuit', 'siege', 'moult', 'cocoon'], true) || !$planet
@@ -164,7 +177,17 @@ final readonly class VoraclysHunt
                 ];
             }
             if ($state['phase'] === 'pursuit') {
-                $this->impact($event, $planet, $at);
+                // Les secours attendent à la colonie. Seules les flottes d’interception tirent en approche.
+                $interceptors = array_filter($fleets, static fn (Fleet $fleet): bool => $fleet->mission === VoraclysSorties::INTERCEPT);
+                if (($state['impact_at'] ?? $state['due']) === $state['due']) {
+                    $this->reports->close($event, $at, 'impact');
+                    foreach ($interceptors as $fleet) {
+                        $this->release($event, $fleet, $at);
+                    }
+                    $this->impact($event, $planet, $at);
+                } else {
+                    $this->round($event, $planet, $interceptors, $at);
+                }
             } else {
                 // Le tir des secours arrivés à cet instant précède la morsure, même si les messages étaient inversés.
                 $biteNow = ($state['bite_due'] ?? null) === $state['due'];
@@ -222,6 +245,11 @@ final readonly class VoraclysHunt
     private function impact(GameEvent $event, Planet $planet, \DateTimeImmutable $at): void
     {
         $state = &$event->parameters['voraclys'];
+        if (isset($state['round_due'])) {
+            // Un tour en cours est interrompu à l’impact, avant tout nouveau tir.
+            $state['resting_since'] = $at->getTimestamp();
+            unset($state['defense_base'], $state['defense_rest']);
+        }
         unset($state['impact_at']);
         $state['phase'] = 'siege';
         $state['bite_due'] = $at->getTimestamp() + 3600 * $state['rules']['bite_hours'];
@@ -245,7 +273,7 @@ final readonly class VoraclysHunt
             $this->fuel->consumeCombatOrbitLocked($fleet);
         }
         $healthBefore = $state['health'];
-        $result = $this->combat->strike($event, $fleets, $phase === 'assault' ? null : $planet, $at->getTimestamp());
+        $result = $this->combat->strike($event, $fleets, in_array($phase, ['assault', 'pursuit'], true) ? null : $planet, $at->getTimestamp());
         if (!$result['present'] && $idle !== null) {
             $state['health'] = VoraclysHealth::percentageAt($before, new \DateTimeImmutable('@'.$idle), $at);
         }
@@ -289,6 +317,18 @@ final readonly class VoraclysHunt
             if ($phase === 'assault') {
                 foreach ($this->fleetsLocked($event, $at, $planet, true) as $fleet) {
                     $this->release($event, $fleet, new \DateTimeImmutable('@'.max($at->getTimestamp(), $state['fleets'][$fleet->id])));
+                }
+            } elseif ($phase === 'pursuit') {
+                // Une arrivée ultérieure a pu précéder ce message dans le worker. Le prochain tour
+                // repart de cette arrivée nominale, sans entraîner les secours qui attendent le siège.
+                $future = array_filter($this->fleetsLocked($event, $at, $planet, true),
+                    static fn (Fleet $fleet): bool => $fleet->mission === VoraclysSorties::INTERCEPT);
+                if ($future) {
+                    $first = reset($future);
+                    $start = $state['fleets'][$first->id];
+                    $state['round'] = 0;
+                    $state['round_due'] = $start + self::ROUND_SECONDS;
+                    $this->freezeDefense($state, new \DateTimeImmutable('@'.$start));
                 }
             } else {
                 $state['round'] = 0;

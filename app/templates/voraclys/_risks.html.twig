@@ -15,7 +15,10 @@
 {% set choices = constant('App\\Service\\Voraclys\\VoraclysRules::CHOICES') %}
 <section class="alert alert-warning mb-3" aria-labelledby="hunt-risk-title">
     <h3 id="hunt-risk-title">{{ phase == 'cocoon' ? 'Avertissement · Combattre le cocon' : 'Avertissement · Risques de la chasse' }}</h3>
-    {% if phase == 'cocoon' %}
+    {% if intercepting|default(false) %}
+        <p>Votre flotte combat sur l’approche du système, avant l’impact. Voraclys continue sa course et ne riposte qu’aux tours 3, 6 et 9. Son Souffle détruit {{ rules.breath_percent }} % de la classe engagée de plus grande valeur, arrondis au vaisseau supérieur.</p>
+        <p>Le combat dure au plus dix tours. À l’impact, le siège commence et les intercepteurs survivants rentrent. Les dégâts infligés comptent pour la défense et ses titres.</p>
+    {% elseif phase == 'cocoon' %}
         <p>Les trois morsures ont déjà frappé. Les secours visent le cocon resté en orbite. Il ne lance aucun Souffle violet.</p>
     {% else %}
         {% if phase in ['resting','assault','migrating'] %}

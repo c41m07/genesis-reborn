@@ -478,8 +478,8 @@ test('Voraclys en poursuite garde sa trajectoire et réserve la colonie aux seco
   const acquired = sql(`SELECT CONCAT(id,'-',COALESCE(UNIX_TIMESTAMP(acquired_at),'legacy')) FROM planet WHERE id=${owner.planetId}`);
   const now = Math.floor(Date.now()/1000);
   const state = {phase:'pursuit', system:source, galaxy, health:81, target:owner.planetId, target_system:target,
-    target_galaxy:galaxy, initiator:owner.memberId, target_acquisition:acquired, started_at:now-1800, due:now+1800,
-    rules:{max_health:100000,breath_percent:11,pursuit_hours:1,bite_hours:2,rebuild_hours:8,first:'tribute',
+    target_galaxy:galaxy, initiator:owner.memberId, target_acquisition:acquired, started_at:now-1800, due:now+1800, impact_at:now+1800,
+    rules:{interception:true,max_health:100000,breath_percent:11,pursuit_hours:1,bite_hours:2,rebuild_hours:8,first:'tribute',
       tribute_metal:570,tribute_hours:3,second:'breach',defense_percent:30,third:'core',colony:'ravaged',repair:'free'}};
   runIsolatedSql(project,`INSERT INTO game_event(universe_id,name,description,type,status,starts_at,ends_at,visible_to_players,parameters)
     VALUES(${owner.universeId},'Chasse en poursuite','Défense de la colonie','special','active',UTC_TIMESTAMP()-INTERVAL 3 HOUR,
@@ -530,6 +530,16 @@ test('Voraclys en poursuite garde sa trajectoire et réserve la colonie aux seco
     await expect(page.locator('main')).toContainText('1 sur 1');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+  await page.goto(route+'?operation=intercept');
+  const interception = page.getByRole('complementary', {name:'Récapitulatif de mission'});
+  await page.locator('input[name="ships[fighter][basic]"]').fill('2');
+  await interception.getByRole('button',{name:'Choisir la destination'}).press('Enter');
+  await interception.getByRole('button',{name:'Calculer le devis'}).press('Enter');
+  await expect(page.getByRole('heading',{name:'Confirmer le départ'})).toBeVisible();
+  await expect(page.locator('main')).toContainText('Approche du système');
+  await page.getByRole('button',{name:'Confirmer et envoyer la flotte'}).press('Enter');
+  await expect(page).toHaveURL(/flottes/);
+  expect(Number(sql(`SELECT COUNT(*) FROM fleet WHERE player_universe_id=${owner.memberId} AND mission='voraclys_intercept' AND destination_id IS NULL`))).toBe(1);
   const native = await browser.newContext({javaScriptEnabled:false, viewport:{width:390,height:844}, storageState:await page.context().storageState()});
   try {
     const form = await native.newPage();
@@ -548,6 +558,10 @@ test('Voraclys en poursuite garde sa trajectoire et réserve la colonie aux seco
     await expect(peer.locator('[data-mission="voraclys_pursuit"]')).toHaveCount(0);
     await peer.goto(route);
     await expect(peer.getByRole('heading',{name:'Envoyer des secours'})).toHaveCount(0);
+    await expect(peer.locator('main')).not.toContainText('Colonie menacée');
+    await peer.getByRole('link',{name:'Intercepter Voraclys'}).press('Enter');
+    await expect(peer.getByRole('heading', {name:'Préparer une interception'})).toBeVisible();
+    await expect(peer.locator('main')).toContainText('ne riposte qu’aux tours 3, 6 et 9');
     await expect(peer.locator('main')).not.toContainText('Colonie menacée');
     expect((await peer.goto(route+'?colony='+owner.planetId)).status()).toBe(404);
   } finally { await outsider.close(); }

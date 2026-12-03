@@ -3,8 +3,8 @@
 {% block body %}
 {% set zone = preferences.timezone|default('Europe/Paris') %}
 {% set assault = mission == constant('App\\Service\\Voraclys\\VoraclysSorties::ASSAULT') %}
-{% set missionName = assault ? 'Assaut contre Voraclys' : (state.phase == 'cocoon' ? 'Destruction du cocon' : 'Défense de la colonie') %}
-{% set destinationName = target ? target.name ~ ' [' ~ target.coordinates ~ ']' : 'Voraclys · ' ~ coordinates.to %}
+{% set missionName = intercepting ? 'Interception de Voraclys' : assault ? 'Assaut contre Voraclys' : (state.phase == 'cocoon' ? 'Destruction du cocon' : 'Défense de la colonie') %}
+{% set destinationName = intercepting ? 'Approche du système ' ~ coordinates.to : target ? target.name ~ ' [' ~ target.coordinates ~ ']' : 'Voraclys · ' ~ coordinates.to %}
 <div class="events-space event-redesign fleet-redesign" data-page-sections="disabled">
     {% include 'events/_illustration.html.twig' with {kind:'voraclys'} only %}
     <header class="page-heading"><div><h1>{{ event.name }}</h1><p>{{ constant('App\\Service\\Voraclys\\VoraclysSorties::PHASES')[coordinates.phase] }} · {{ coordinates.to }}</p></div>
@@ -17,9 +17,15 @@
     {% endif %}
     {% if target %}<p>Colonie menacée · {{ target.name }} [{{ target.coordinates }}]
         {% if showRecovery %}<a href="{{ path('app_voraclys_colony', {id:target.id,event:event.id}) }}">Situation de la colonie</a>{% endif %}</p>{% endif %}
+    {% if canIntercept and not review %}
+        <nav aria-label="Mission pendant la poursuite">
+            <a class="secondary" href="{{ path('app_voraclys_hunt', {id:event.id, colony:origin.id|default(null), operation:'intercept'}) }}"{% if intercepting %} aria-current="page"{% endif %}>Intercepter Voraclys</a>
+            {% if target %}<a class="secondary" href="{{ path('app_voraclys_hunt', {id:event.id, colony:origin.id|default(null)}) }}"{% if not intercepting %} aria-current="page"{% endif %}>Défendre la colonie</a>{% endif %}
+        </nav>
+    {% endif %}
     {% if mission and origin %}
         <section class="panel fleet-form mb-3" aria-labelledby="hunt-mission">
-            <h2 id="hunt-mission" tabindex="-1"{% if review %} autofocus{% endif %}>{{ review ? 'Confirmer le départ' : (assault ? 'Préparer un assaut' : 'Envoyer des secours') }}</h2>
+            <h2 id="hunt-mission" tabindex="-1"{% if review %} autofocus{% endif %}>{{ review ? 'Confirmer le départ' : (intercepting ? 'Préparer une interception' : (assault ? 'Préparer un assaut' : 'Envoyer des secours')) }}</h2>
             {% if review %}
                 {% include 'fleet/_steps.html.twig' with {current:3} only %}
                 <div class="panel core-fleet-recap mb-3">
@@ -40,7 +46,7 @@
                     <h3 id="hunt-damage">Dégâts potentiels {{ state.phase == 'cocoon' ? 'sur le cocon' : 'sur Voraclys' }}</h3>
                     <p><strong>{% if forecast.percent > 0 and forecast.percent < 0.01 %}Moins de 0,01{% elseif forecast.percent > 99.99 and forecast.percent < 100 %}Plus de 99,99{% else %}{{ forecast.percent|number_format(2, ',', ' ') }}{% endif %} % des PV restants</strong>
                         · environ {{ forecast.damage|quantity }} PV sur {{ forecast.health|quantity }} PV au moment du devis.</p>
-                    <p>Projection sur {{ forecast.rounds }} round{{ forecast.rounds > 1 ? 's' }} avec votre flotte seule. Elle tient compte de vos technologies et de la précision moyenne des tirs{% if state.phase != 'cocoon' %}, ainsi que des pertes prévues pendant l’engagement{% endif %}. {% if state.rules.fleet_attacks is defined and state.phase != 'cocoon' %}Les cibles des petites frappes sont un exemple de tirage. {% endif %}Les tirs réels, les renforts et la vitalité à l’arrivée peuvent changer le résultat.</p>
+                    <p>Projection sur {{ forecast.rounds }} round{{ forecast.rounds > 1 ? 's' }} avec votre flotte seule. Elle tient compte de vos technologies et de la précision moyenne des tirs{% if state.phase != 'cocoon' %}, ainsi que des pertes prévues pendant l’engagement{% endif %}. {% if not intercepting and state.rules.fleet_attacks is defined and state.phase != 'cocoon' %}Les cibles des petites frappes sont un exemple de tirage. {% endif %}Les tirs réels, les renforts et la vitalité à l’arrivée peuvent changer le résultat.</p>
                     {% if review.hunt_review.breath %}
                         <p>Si le Souffle frappe cette composition, il détruit <strong>{{ review.hunt_review.breath.loss|quantity }} sur {{ review.hunt_review.breath.count|quantity }}</strong> dans la classe {{ review.hunt_review.breath.label }}.</p>
                     {% endif %}
@@ -53,7 +59,7 @@
                         <p><strong>Départ du Léviathan prévu avant votre arrivée.</strong> Si aucun assaut ne le retient, votre flotte risque de manquer le contact et de rentrer sans combattre.</p>
                     {% endif %}
                 </section>
-                {% include 'voraclys/_risks.html.twig' with {rules:state.rules,phase:state.phase,origin:origin,target:target} only %}
+                {% include 'voraclys/_risks.html.twig' with {rules:state.rules,phase:state.phase,origin:origin,target:target,intercepting:intercepting} only %}
                 <p>Le rappel est possible jusqu’au contact.</p>
                 <form method="post">
                     <input type="hidden" name="_token" value="{{ csrf_token(csrf) }}"><input type="hidden" name="quote" value="{{ quoteKey }}">
@@ -62,13 +68,15 @@
                 </form>
             {% else %}
                 <form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+                    {% if intercepting %}<input type="hidden" name="operation" value="intercept">{% endif %}
                     <div><label for="hunt-colony">Colonie de départ</label>
                     <select class="form-select" id="hunt-colony" name="colony">{% for planet in colonies %}<option value="{{ planet.id }}" {{ origin.id == planet.id ? 'selected' }}>{{ planet.name }} [{{ planet.coordinates }}]</option>{% endfor %}</select></div>
                     <button class="secondary" type="submit">Afficher les vaisseaux</button>
                 </form>
-                {% include 'voraclys/_risks.html.twig' with {rules:state.rules,phase:state.phase,origin:origin,target:target} only %}
+                {% include 'voraclys/_risks.html.twig' with {rules:state.rules,phase:state.phase,origin:origin,target:target,intercepting:intercepting} only %}
                 {% if available %}
                     <form method="post" data-controller="fleet-wizard fleet-quantity" data-action="pageshow@window->fleet-wizard#updateRecap input->fleet-wizard#updateRecap submit->fleet-wizard#requestQuote" data-fleet-quantity-limit-value="{{ fleetLimit }}">
+                        {% if intercepting %}<input type="hidden" name="operation" value="intercept">{% endif %}
                         <input type="hidden" name="_token" value="{{ csrf_token(csrf) }}"><input type="hidden" name="colony" value="{{ origin.id }}">
                         {% embed 'fleet/_event_departure.html.twig' with {
                             originName:origin.name ~ ' [' ~ origin.coordinates ~ ']', ships:available, escort:false, primary:true, fleetId:'voraclys-' ~ origin.id,

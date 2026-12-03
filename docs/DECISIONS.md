@@ -1,5 +1,9 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Intercepter Voraclys — décision du 3 décembre 2026
+
+Pour les nouvelles chasses, le propriétaire ouvre l’interception à tout commandant de l’univers. Le système d’approche est public. La colonie garde ses droits habituels. Le trajet continue pendant le combat et l’impact est prioritaire sur un tour simultané. Voraclys riposte seulement avec son Souffle aux tours 3, 6 et 9. Les dégâts d’interception comptent pour les titres de défense. [Parcours et règle](VORACLYS.md#intercepter-la-poursuite).
+
 ## Trois attaques de flotte pour Voraclys — décision du 3 décembre 2026
 
 Pour les nouvelles chasses, Voraclys riposte après les tirs des joueurs s’il est encore vivant. Le **Fouet de queue** porte **25 coups** aux tours **1, 4, 7 et 10**. La **Morsure des crocs violets** porte **12 coups** aux tours **2, 5 et 8**. Chaque coup tire un modèle au hasard parmi les modèles engagés, avec la même probabilité et la possibilité de retoucher le même. Chaque impact vaut respectivement **1/25** ou **1/12** du pourcentage du Souffle, appliqué à l’effectif du modèle touché au début de la salve. Aux tours **3, 6 et 9**, le **Souffle du Léviathan** frappe une fois la classe de plus grande valeur totale, à **10 %** par défaut. Les pertes de toute la salve sont arrondies une seule fois au vaisseau supérieur. Le cocon reste passif. Les apparitions déjà publiées conservent leur rythme.

@@ -4,6 +4,9 @@
 {% if rules.fleet_attacks is defined %}
     {% include 'voraclys/_fleet_attacks.html.twig' with {rules:rules} only %}
 {% endif %}
+{% if rules.interception|default(false) %}
+    <div><dt>Interception en poursuite</dt><dd>Ouverte à tout commandant de l’univers avant l’impact. Voraclys utilise seulement le Souffle, aux tours 3, 6 et 9.</dd></div>
+{% endif %}
 {% set fields = constant('App\\Service\\Voraclys\\VoraclysRules::FIELDS')|merge(constant('App\\Service\\Voraclys\\VoraclysRules::EXTRA_FIELDS')) %}
 {% for rule, field in fields %}
     {% if rules[rule] is defined %}<div><dt>{{ field[0] }}</dt><dd>{{ rules[rule]|quantity }}</dd></div>{% endif %}

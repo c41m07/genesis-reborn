@@ -96,7 +96,7 @@ final readonly class VoraclysCombat
         }
         $attack = null;
         if (!$cocoon && $state['health'] > 0 && $classes) {
-            $attack = self::retaliation($state['rules'], $state['round'], $breathOnly);
+            $attack = self::retaliation($state['rules'], $state['round'], $breathOnly, $state['phase'] === 'pursuit');
             if ($attack !== null) {
                 $seed = crc32($event->id.':'.$timestamp.':'.$state['round'].':'.$attack['kind']);
                 $losses = $this->applyVolley($classes, $state['rules']['breath_percent'], $attack['hits'], new Randomizer(new Mt19937($seed)));
@@ -128,9 +128,9 @@ final readonly class VoraclysCombat
     }
 
     /** @return ?array{kind: string, hits: int} */
-    public static function retaliation(array $rules, int $round, bool $breathOnly = false): ?array
+    public static function retaliation(array $rules, int $round, bool $breathOnly = false, bool $interception = false): ?array
     {
-        if (!$breathOnly && isset($rules['fleet_attacks'])) {
+        if (!$breathOnly && !$interception && isset($rules['fleet_attacks'])) {
             foreach ($rules['fleet_attacks'] as $kind => $attack) {
                 if (in_array($round, $attack['rounds'], true)) {
                     return ['kind' => $kind, 'hits' => $attack['hits']];

@@ -21,10 +21,11 @@ final readonly class VoraclysBattleReports
         $state = &$event->parameters['voraclys'];
         if (!isset($state['battle_report'])) {
             $location = $planet->name.' ['.$planet->coordinates().']';
-            if ($state['phase'] === 'assault') {
-                $system = $this->game->find(SolarSystem::class, $state['contact_system'] ?? $state['system']);
+            if (in_array($state['phase'], ['assault', 'pursuit'], true)) {
+                $systemId = $state['phase'] === 'pursuit' ? $state['target_system'] : ($state['contact_system'] ?? $state['system']);
+                $system = $this->game->find(SolarSystem::class, $systemId);
                 $location = $system && $system->galaxy->universe->id === $event->universe->id
-                    ? $system->galaxy->coordinateCode().':'.$system->number() : 'Système du premier contact';
+                    ? $system->galaxy->coordinateCode().':'.$system->number() : 'Système de combat';
             }
             $state['battle_report'] = ['key' => $state['token'].($breathOnly ? '-souffle' : ''), 'phase' => $state['phase'],
                 'location' => $location, 'readers' => [], 'rounds' => []];
@@ -33,7 +34,7 @@ final readonly class VoraclysBattleReports
         foreach ($fleets as $fleet) {
             $report['readers'][$fleet->playerUniverse->id] = true;
         }
-        if ($state['phase'] !== 'assault') {
+        if (!in_array($state['phase'], ['assault', 'pursuit'], true)) {
             $report['readers'][$planet->owner->id] = true;
         }
         $report['rounds'][] = ['round' => $state['round'], 'breath' => $breathOnly, 'retaliation' => $result['retaliation'], 'time' => $at->getTimestamp(),

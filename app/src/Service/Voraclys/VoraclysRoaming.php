@@ -21,7 +21,7 @@ final readonly class VoraclysRoaming
         $position = VoraclysSorties::publicCoordinates($state) + [
             'phase' => $state['phase'] ?? 'resting', 'next_move' => null,
             'source_system' => $state['contact_system'] ?? $state['system'],
-            'started_at' => $state['started_at'] ?? null, 'due' => $state['due'] ?? null,
+            'started_at' => $state['started_at'] ?? null, 'due' => ($state['phase'] ?? '') === 'pursuit' ? ($state['impact_at'] ?? $state['due'] ?? null) : ($state['due'] ?? null),
         ];
         if ($position['phase'] !== 'resting' || !$event->universe || $at < $event->startsAt) {
             return $position;
@@ -65,6 +65,8 @@ final readonly class VoraclysRoaming
             'event' => $event->id, 'hunt' => !empty($state['rules']), 'source_galaxy' => $state['galaxy'],
             'from' => $coordinate($position['source_system']), 'to' => $coordinate($position['system']),
             'bite' => $state['bite'] ?? 0,
+            'interception' => $position['phase'] === 'pursuit' && !empty($state['rules']['interception'])
+                && ($state['impact_at'] ?? 0) > $at->getTimestamp(),
             'health' => VoraclysHealth::percentageAt($state['health'], isset($state['resting_since']) ? new \DateTimeImmutable('@'.$state['resting_since']) : null, $at),
         ];
     }
