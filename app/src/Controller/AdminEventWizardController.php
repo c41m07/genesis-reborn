@@ -5,6 +5,7 @@ use App\Entity\Universe;
 use App\Service\Admin\AdminEventPlanner;
 use App\Service\Boost\ResourceBoxPolicy;
 use App\Service\Catalog\GameCatalog;
+use App\Service\Voraclys\VoraclysRules;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -23,6 +24,9 @@ final class AdminEventWizardController extends AbstractController
         if ($request->isMethod('GET') && $request->query->has('preview')) {
             $saved=$request->getSession()->get('admin_event_previews',[])[(string)$request->query->get('preview')] ?? null;
             if ($saved && $saved['model']===$model) $draft=$saved;
+        }
+        if ($model === 'voraclys' && $request->isMethod('GET')) {
+            $draft['rules'] ??= VoraclysRules::LATE_GAME_DEFAULTS;
         }
         if ($request->isMethod('POST')) {
             if (!$this->isCsrfTokenValid('admin_event_preview',$request->request->get('_token'))) throw $this->createAccessDeniedException('Formulaire expiré.');

@@ -52,7 +52,7 @@ La [revue de l’interface Horizon](docs/REFONTE_VISUELLE_INTERFACES.md) décrit
 
 ## Voraclys dans Galaxie
 
-L’assistant d’événements permet de programmer une observation ou une chasse. Depuis le repère du Léviathan dans Galaxie, les commandants peuvent consulter les conséquences de cette édition avant d’engager leur flotte. [Observer Voraclys et suivre la chasse](docs/VORACLYS.md).
+L’assistant d’événements permet de programmer une observation ou une chasse. Il propose un calibrage modifiable pour une flotte mixte de 10 000 vaisseaux T3. Depuis le repère du Léviathan dans Galaxie, les commandants peuvent consulter les conséquences de cette édition avant d’engager leur flotte. [Observer Voraclys et suivre la chasse](docs/VORACLYS.md).
 
 ## État du projet
 
