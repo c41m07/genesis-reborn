@@ -16,6 +16,7 @@ use App\Service\Voraclys\VoraclysSorties;
 use App\Validator\DTO\RegistrationData;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\MockClock;
@@ -280,6 +281,7 @@ final class VoraclysHuntTest extends WebTestCase
         }
         self::assertSame('devoured', $state['phase']);
         self::assertSame(3, $state['bite']);
+        self::assertArrayNotHasKey('next_patrol', $state, 'Pas de nouvelle patrouille après la fin du créneau.');
         $this->em->refresh($this->colony);
         self::assertSame('repair', $this->colony->voraclysDamage[$this->event->id]['stage']);
         self::assertSame(0, $this->em->getRepository(ProfileCosmetic::class)->count([]));
@@ -532,8 +534,98 @@ final class VoraclysHuntTest extends WebTestCase
             }
         }
         self::assertIsArray($pursuit);
-        self::assertSame($third, $state['phase']);
+        self::assertSame(in_array($third, ['moult', 'cocoon'], true) ? $third : 'devoured', $state['phase']);
         return [$pursuit, $state];
+    }
+
+    public static function thirdBites(): iterable
+    {
+        foreach (['feast', 'core', 'breath', 'moult', 'cocoon'] as $bite) {
+            yield $bite => [$bite];
+        }
+    }
+
+    #[DataProvider('thirdBites')]
+    public function testSurvivingVoraclysResumesPatrolFromTheColonyOnce(string $bite): void
+    {
+        $this->event->endsAt = $this->clock->now()->modify('+2 days');
+        [, $state] = $this->toThirdBite($bite);
+        if ($bite === 'moult') {
+            self::assertArrayNotHasKey('next_patrol', $state);
+            self::assertSame($this->clock->now()->getTimestamp() + 600, $state['due']);
+            $state = $this->advance();
+        }
+        self::assertIsInt($state['next_patrol']);
+        $patrol = $this->em->find(GameEvent::class, $state['next_patrol']);
+        $now = $this->clock->now();
+        $newState = $patrol->parameters['voraclys'];
+        self::assertEquals($this->event->endsAt, $patrol->endsAt);
+        self::assertEquals($now, $patrol->startsAt);
+        self::assertSame($this->event->id, $newState['previous_siege']);
+        self::assertSame($this->colony->solarSystem->id, $newState['system']);
+        self::assertSame($state['rules'], $newState['rules']);
+        self::assertArrayNotHasKey('target', $newState);
+        self::assertArrayNotHasKey('fleets', $newState);
+        $successors = array_filter(
+            $this->em->getRepository(GameEvent::class)->findBy(['universe' => $this->event->universe, 'type' => 'special']),
+            fn (GameEvent $appearance): bool => ($appearance->parameters['voraclys']['previous_siege'] ?? null) === $this->event->id,
+        );
+        self::assertCount(1, $successors);
+        $game = self::getContainer()->get(\App\Repository\GameRepository::class);
+        $visible = array_column($game->activeVoraclys($this->colony->owner, $now), null, 'id');
+        self::assertArrayHasKey($patrol->id, $visible);
+        self::assertSame($bite === 'cocoon', isset($visible[$this->event->id]));
+
+        $roaming = self::getContainer()->get(\App\Service\Voraclys\VoraclysRoaming::class);
+        $departure = $roaming->signal($patrol, $now);
+        self::assertSame('migrating', $departure['phase']);
+        self::assertSame($this->colony->solarSystem->id, $departure['source_system']);
+        self::assertSame($now->getTimestamp() + 600, $departure['due']);
+        $arrived = $roaming->signal($patrol, $now->modify('+10 minutes'));
+        self::assertSame('resting', $arrived['phase']);
+        self::assertSame($departure['system'], $arrived['system']);
+        self::assertEqualsWithDelta(min(100, $departure['health'] + 1 / 6), $arrived['health'], 0.000001);
+        self::assertLessThan(100.0, $departure['health']);
+        $this->em->refresh($this->colony);
+        self::assertSame(3, $this->colony->voraclysDamage[$this->event->id]['bite']);
+
+        if ($bite === 'cocoon') {
+            self::assertSame('cocoon', $state['phase']);
+            self::assertSame($this->colony->position, $roaming->signal($this->event, $now)['cocoon_orbit']);
+            self::assertTrue($this->colony->voraclysDamage[$this->event->id]['cocoon']);
+            return;
+        }
+
+        if ($bite === 'feast') {
+            // Le vrai handler accepte le nouvel assaut après le transit et désigne son port,
+            // sans reprendre les participants ni la colonie du siège précédent.
+            $next = $this->colony('NouvelAssaillant');
+            $oldId = $this->event->id;
+            $this->event = $patrol;
+            $this->clock->sleep(600);
+            $flight = $this->flight($next, 2);
+            $flight->destinationSystem = $this->em->find(\App\Entity\SolarSystem::class, $arrived['system']);
+            $this->em->flush();
+            $this->arrive($flight);
+            self::assertSame('assault', $this->event->parameters['voraclys']['phase']);
+            for ($round = 0; $round < 10; ++$round) {
+                $pursuit = $this->advance();
+                if ($pursuit['phase'] === 'pursuit') {
+                    break;
+                }
+            }
+            self::assertSame('pursuit', $pursuit['phase']);
+            self::assertSame($next->id, $pursuit['target']);
+            self::assertSame($this->colony->id, $this->em->find(GameEvent::class, $oldId)->parameters['voraclys']['target']);
+
+            $old = $this->em->find(GameEvent::class, $oldId);
+            $admin = $this->colony->owner->player;
+            $admin->roles = ['ROLE_ADMIN'];
+            $this->em->flush();
+            self::getContainer()->get(GameEventService::class)->cancel($admin, $old->id, 'Arrêt de la chasse et de sa patrouille.', true);
+            self::assertSame('cancelled', $this->event->status);
+            self::assertSame('withdrawn', $this->advance()['phase']);
+        }
     }
 
     public function testMoultHealsForTheEntireIdleSiegeBeforeAddingConsumedMaterials(): void

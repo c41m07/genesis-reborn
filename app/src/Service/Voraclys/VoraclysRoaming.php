@@ -34,9 +34,11 @@ final readonly class VoraclysRoaming
         }
 
         $cycle = self::STAY_SECONDS + self::TRAVEL_SECONDS;
-        $age = $at->getTimestamp() - $event->startsAt->getTimestamp();
+        // Après un siège le Léviathan part tout de suite, au lieu de stationner une heure de plus.
+        $anchor = $event->startsAt->getTimestamp() - (!empty($state['depart_immediately']) ? self::STAY_SECONDS : 0);
+        $age = $at->getTimestamp() - $anchor;
         $step = intdiv($age, $cycle);
-        $departure = $event->startsAt->getTimestamp() + $step * $cycle + self::STAY_SECONDS;
+        $departure = $anchor + $step * $cycle + self::STAY_SECONDS;
         $position['system'] = $position['source_system'] = $ids[($start + $step) % count($ids)];
         if ($at->getTimestamp() < $departure) {
             $position['next_move'] = $departure < $event->endsAt->getTimestamp() ? $departure : null;

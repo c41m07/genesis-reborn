@@ -109,6 +109,7 @@ final class GameEventService
                 if ($huntActive) {
                     $this->voraclys->armLocked($event, $now->getTimestamp());
                 }
+                $this->cancelFollowingVoraclysPatrols($event, $now);
                 $this->audit($actor, 'game_event_cancelled', $event, $guided ? ['reason' => $reason] : []);
             });
             return;
@@ -116,6 +117,39 @@ final class GameEventService
         $event->status = 'cancelled';
         $this->audit($actor, 'game_event_cancelled', $event);
         $this->manager->flush();
+    }
+
+    /** La même annulation arrête les patrouilles issues de ce siège, sous le verrou d’univers. */
+    private function cancelFollowingVoraclysPatrols(GameEvent $event, \DateTimeImmutable $now): void
+    {
+        if ($event->type !== 'special' || $event->universe === null) {
+            return;
+        }
+
+        while (true) {
+            $id = $event->parameters['voraclys']['next_patrol'] ?? null;
+            if (!is_int($id) || $id <= $event->id) {
+                return;
+            }
+            $patrol = $this->repo->find(GameEvent::class, $id);
+            if (!$patrol instanceof GameEvent || $patrol->universe?->id !== $event->universe->id) {
+                return;
+            }
+
+            $this->manager->lockCurrent($patrol);
+            $state = $patrol->parameters['voraclys'] ?? [];
+            if ($patrol->type !== 'special' || $patrol->universe?->id !== $event->universe->id
+                || ($state['previous_siege'] ?? null) !== $event->id || $patrol->endsAt != $event->endsAt) {
+                return;
+            }
+            if (in_array($patrol->status, ['planned', 'active'], true)) {
+                $patrol->status = 'cancelled';
+                if (in_array($state['phase'] ?? '', VoraclysSorties::ACTIVE_PHASES, true)) {
+                    $this->voraclys->armLocked($patrol, $now->getTimestamp());
+                }
+            }
+            $event = $patrol;
+        }
     }
 
     public function deleteDraft(Player $actor, int $id): void

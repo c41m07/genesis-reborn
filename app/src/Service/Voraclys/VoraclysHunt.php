@@ -23,6 +23,7 @@ final readonly class VoraclysHunt
         private GameManager $manager,
         private VoraclysSchedule $schedule,
         private VoraclysRoaming $roaming,
+        private VoraclysPatrolContinuation $patrol,
         private VoraclysCombat $combat,
         private VoraclysBattleReports $reports,
         private VoraclysColonyEffects $effects,
@@ -333,6 +334,7 @@ final readonly class VoraclysHunt
         $state = &$event->parameters['voraclys'];
         if ($state['phase'] === 'moult') {
             $this->effects->endLocked($event, $planet, false, $at);
+            $this->patrol->resumeLocked($event, $planet, $at);
             $this->finish($event, $planet, $at, 'devoured');
             return;
         }
@@ -370,7 +372,11 @@ final readonly class VoraclysHunt
             $this->reports->record($event, $planet, $fleets, $result, $state['health'], $at, true);
         }
         $this->effects->endLocked($event, $planet, false, $at);
+        $resumed = $this->patrol->resumeLocked($event, $planet, $at);
         if ($third === 'cocoon') {
+            if ($resumed) {
+                $this->notice($event, 'Voraclys reprend sa patrouille. Le cocon reste en orbite.');
+            }
             $this->reports->close($event, $at, 'devoured');
             $state['phase'] = 'cocoon';
             $state['health'] = 100;
@@ -451,6 +457,9 @@ final readonly class VoraclysHunt
             'withdrawn' => 'La chasse est interrompue. Voraclys se retire.',
             default => $cocoonKilled ? 'Le cocon de Voraclys est détruit.' : 'Voraclys a dévoré la colonie.',
         };
+        if ($phase === 'devoured' && !$cocoonKilled && isset($state['next_patrol'])) {
+            $message .= ' Voraclys reprend sa patrouille.';
+        }
         $ids = array_keys($state['members'] ?? []);
         sort($ids, SORT_NUMERIC);
         foreach ($ids as $id) {
