@@ -19,7 +19,7 @@
             {% endfor %}
             <label for="market-enable"><input id="market-enable" name="enabled" type="checkbox" value="1" {{ enabled ? 'checked' : '' }}> Autoriser les échanges et les réassorts hebdomadaires</label>
             {% for key,label in policyLabels %}<label>{{ label }}<input type="number" name="policy[{{ key }}]" min="{{ key == 'days' ? 1 : 0 }}" max="{{ bounds[key] }}" value="{{ policy[key] }}" required></label>{% endfor %}
-            <button name="action" value="preview">Simuler les réglages</button>
+            <button class="secondary" name="action" value="preview">Simuler les réglages</button>
             {% if example is not null %}<p>Pour un lot de 100 crédits, le vendeur paie {{ example }} crédits à la publication. Les invendus repartent après {{ policy.days }} jours. Pour 100 unités vendues, le marchand apporte jusqu’à {{ policy.merchant }} unités.</p>{% endif %}
             <button class="primary" type="submit">Enregistrer la configuration</button>
         </form>

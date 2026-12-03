@@ -15,7 +15,7 @@
         <input type="hidden" name="scope" value="{{ scope }}">
         <label for="command-search">Pseudo du joueur</label>
         <input id="command-search" type="search" name="q" maxlength="40" value="{{ q }}" required>
-        <button>Rechercher</button>
+        <button class="secondary">Rechercher</button>
     </form>
     {% if q and not players %}<p role="status">Aucun autre compte trouvé.</p>{% endif %}
     {% if players|length == 25 %}<p>Les 25 premiers résultats sont affichés. Précisez le pseudo si nécessaire.</p>{% endif %}
@@ -36,7 +36,7 @@
         {% if scope == 'centre' %}
             <input type="hidden" name="previous" value="{{ centre.id ?? 0 }}">
             <p>Le compte sélectionné deviendra l’expéditeur des transmissions et sortira du classement.</p>
-            <button>Désigner ce compte</button>
+            <button class="primary">Désigner ce compte</button>
         {% else %}
             <label for="command-content">Message privé (2 000 caractères maximum)</label>
             <textarea class="form-control" id="command-content" name="content" rows="8" maxlength="2000" required>{{ content }}</textarea>

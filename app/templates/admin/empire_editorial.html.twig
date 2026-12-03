@@ -7,7 +7,7 @@
 <section class="panel">
 <form method="post"><input type="hidden" name="_token" value="{{ csrf_token('grant_'~player.id) }}">
 <fieldset><legend>Éléments du compte</legend>{% for code,item in items %}<label><input type="checkbox" name="codes[]" value="{{ code }}"> {{ item.label }} · {{ owned[code] is defined ? 'acquis' : 'non acquis' }}</label>{% endfor %}</fieldset>
-<button name="operation" value="grant">Attribuer la sélection</button> <button name="operation" value="remove">Retirer la sélection</button></form></section>
+<button class="primary" name="operation" value="grant">Attribuer la sélection</button> <button class="secondary" name="operation" value="remove">Retirer la sélection</button></form></section>
 {% else %}
 <section class="panel"><h2>État de l’empire</h2>
 <p>Dernière visite : {{ member.lastActivityAt ? member.lastActivityAt|date('d/m/Y H:i',preferences.timezone) : 'Inconnue' }} · {{ preview.days }} jours d’absence hors vacances · {{ preview.state.status == 'vacation' ? 'En vacances' : (member.manualInactiveAt or preview.state.status == 'inactive' ? 'Inactif' : 'Actif') }}.</p>
@@ -16,7 +16,7 @@
 <h2>Conséquences de la conversion</h2><dl class="report-facts">{% for k,n in preview.inventory %}<div><dt>{{ labels[k] }}</dt><dd>{{ n }}</dd></div>{% endfor %}</dl>
 <p>Le joueur perd définitivement le contrôle de cet empire. Ses flottes sont rappelées, les liens diplomatiques prennent fin et la direction de sa guilde est transmise ou la guilde archivée.</p>
 <form method="post"><input type="hidden" name="signature" value="{{ preview.signature }}"><input type="hidden" name="_token" value="{{ csrf_token('state_'~player.id~'_'~member.id~'_'~preview.signature) }}">
-<label>Motif <input name="reason" maxlength="500" required></label><button name="action" value="inactive">Marquer inactif</button> <button name="action" value="clear">Retirer le marquage manuel</button>
-<fieldset class="console-sensitive"><legend>Empire oublié</legend><label><input type="checkbox" name="confirmConversion"> Je confirme le détachement définitif de cet empire.</label><button name="action" value="convert">Convertir en empire oublié</button></fieldset></form></section>
+<label>Motif <input name="reason" maxlength="500" required></label><button class="secondary" name="action" value="inactive">Marquer inactif</button> <button class="secondary" name="action" value="clear">Retirer le marquage manuel</button>
+<fieldset class="console-sensitive"><legend>Empire oublié</legend><label><input type="checkbox" name="confirmConversion"> Je confirme le détachement définitif de cet empire.</label><button class="danger" name="action" value="convert">Convertir en empire oublié</button></fieldset></form></section>
 {% endif %}
 {% endblock %}
