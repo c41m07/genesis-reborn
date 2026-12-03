@@ -261,6 +261,28 @@ final class VoraclysHuntTest extends WebTestCase
         self::assertSame(0, $this->em->getRepository(ProfileCosmetic::class)->count([]));
     }
 
+    public function testEachRetaliationMatchesTheStoredCombatReport(): void
+    {
+        $this->event->parameters['voraclys']['rules']['fleet_attacks'] = \App\Service\Voraclys\VoraclysRules::FLEET_ATTACKS;
+        $this->em->flush();
+        $this->arrive($this->flight($this->colony, 200));
+        for ($round = 1; $round <= 10; ++$round) {
+            $this->advance();
+        }
+        $report = $this->em->getRepository(\App\Entity\VoraclysReport::class)->findOneBy(['appearanceId' => $this->event->id]);
+        self::assertNotNull($report);
+        self::assertSame(['tail', 'fangs', 'breath', 'tail', 'fangs', 'breath', 'tail', 'fangs', 'breath', 'tail'],
+            array_column(array_column($report->rounds, 'retaliation'), 'kind'));
+        self::assertSame([25, 12, 1, 25, 12, 1, 25, 12, 1, 25], array_column(array_column($report->rounds, 'retaliation'), 'hits'));
+        self::assertSame([20, 18, 17, 15, 13, 12, 11, 10, 9, 8], array_column($report->rounds, 'losses'));
+        $this->client->loginUser($this->colony->owner->player);
+        $this->client->request('GET', '/rapports/voraclys/'.$report->id);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('main', 'Fouet de queue · 25 coups');
+        self::assertSelectorTextContains('main', 'Morsure des crocs violets · 12 coups');
+        self::assertSelectorTextContains('main', 'Souffle du Léviathan · 1 coup');
+    }
+
     /** Le verrou univers est retenu jusqu’à ce que deux connexions indépendantes attendent effectivement le FOR UPDATE. */
     private function race(array $flights): void
     {

@@ -23,7 +23,12 @@
         {% elseif phase in ['pursuit','siege','moult'] %}
             <p>Vos renforts rejoignent la défense de <strong>{{ target.name|default('la colonie déjà visée') }}</strong>. La cible de la poursuite est déjà fixée.</p>
         {% endif %}
-        <p><strong>Pertes de flotte.</strong> Aux rounds 3, 6 et 9, le Souffle violet détruit {{ rules.breath_percent }} % des vaisseaux de la classe engagée qui vaut le plus au total, arrondis au supérieur. Ces pertes sont définitives.</p>
+        {% if rules.fleet_attacks is defined %}
+            <p><strong>Pertes de flotte.</strong> Après vos tirs, si Voraclys survit, ses coups de queue et de crocs tirent chacun au hasard un modèle engagé. Plusieurs coups peuvent toucher le même modèle. Seul le Souffle vise la classe de plus grande valeur totale. Les fractions de pertes s’additionnent sur toute la salve avant l’arrondi au vaisseau supérieur.</p>
+            <dl class="report-facts">{% include 'voraclys/_fleet_attacks.html.twig' with {rules:rules} only %}</dl>
+        {% else %}
+            <p><strong>Pertes de flotte.</strong> Aux rounds 3, 6 et 9, le Souffle violet détruit {{ rules.breath_percent }} % des vaisseaux de la classe engagée qui vaut le plus au total, arrondis au supérieur. Ces pertes sont définitives.</p>
+        {% endif %}
     {% endif %}
     <p>{% if phase == 'cocoon' %}Effets subis par la colonie{% else %}<strong>Si le siège se prolonge.</strong> La première morsure survient {{ rules.bite_hours }} h après l’arrivée de Voraclys sur la colonie, puis une morsure toutes les {{ rules.bite_hours }} h tant qu’il survit{% endif %}.</p>
     <ol>

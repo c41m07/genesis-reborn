@@ -25,6 +25,10 @@ final class VoraclysDamageForecastTest extends TestCase
         self::assertEqualsWithDelta(100 * 150 / 8100, $estimate['percent'], 0.00001);
         self::assertSame(3, $estimate['rounds']);
         self::assertSame($estimate, $service->estimate($state, $ships, $at));
+        $state['rules']['fleet_attacks'] = \App\Service\Voraclys\VoraclysRules::FLEET_ATTACKS;
+        $withRetaliations = $service->estimate($state, $ships, $at);
+        self::assertEquals(50, $withRetaliations['damage']);
+        self::assertSame(1, $withRetaliations['rounds']);
         $state['phase'] = 'cocoon';
         $ships[0]['extra_shot_chances'] = [1];
         $estimate = $service->estimate($state, $ships, $at);
@@ -36,5 +40,19 @@ final class VoraclysDamageForecastTest extends TestCase
         $state['round_due'] = $at->getTimestamp() + 60;
         self::assertEquals(100, $service->estimate($state, $ships, $at)['damage']);
         self::assertSame([2 => 1, 5 => 0], VoraclysCombat::breathAllocation([5 => 1, 2 => 1], 50));
+    }
+
+    public function testSmallHitsCanShareTargetsWhileTheBreathConcentratesItsLosses(): void
+    {
+        $counts = ['fighter' => [1 => 200], 'cruiser' => [2 => 200], 'capital' => [3 => 200]];
+        $values = ['fighter' => 100, 'cruiser' => 200, 'capital' => 400];
+        foreach ([25, 12] as $hits) {
+            $draw = static fn () => new \Random\Randomizer(new \Random\Engine\Mt19937(17));
+            $losses = VoraclysCombat::volleyLosses($counts, $values, 10, $hits, $draw());
+            self::assertSame(20, array_sum($losses));
+            self::assertGreaterThan(1, count(array_filter($losses)));
+            self::assertSame($losses, VoraclysCombat::volleyLosses(array_reverse($counts, true), $values, 10, $hits, $draw()));
+        }
+        self::assertSame([3 => 20], VoraclysCombat::volleyLosses($counts, $values, 10, 1));
     }
 }

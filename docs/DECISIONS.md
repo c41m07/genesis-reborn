@@ -1,5 +1,9 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Trois attaques de flotte pour Voraclys — décision du 3 décembre 2026
+
+Pour les nouvelles chasses, Voraclys riposte après les tirs des joueurs s’il est encore vivant. Le **Fouet de queue** porte **25 coups** aux tours **1, 4, 7 et 10**. La **Morsure des crocs violets** porte **12 coups** aux tours **2, 5 et 8**. Chaque coup tire un modèle au hasard parmi les modèles engagés, avec la même probabilité et la possibilité de retoucher le même. Chaque impact vaut respectivement **1/25** ou **1/12** du pourcentage du Souffle, appliqué à l’effectif du modèle touché au début de la salve. Aux tours **3, 6 et 9**, le **Souffle du Léviathan** frappe une fois la classe de plus grande valeur totale, à **10 %** par défaut. Les pertes de toute la salve sont arrondies une seule fois au vaisseau supérieur. Le cocon reste passif. Les apparitions déjà publiées conservent leur rythme.
+
 ## Migration de Voraclys — décision du 3 décembre 2026
 
 Le propriétaire retient une heure entière dans chaque système puis dix minutes de transit invulnérable, soit deux départs espacés de 70 minutes. Le déplacement est public pour tous les joueurs de l’univers, même hors des systèmes explorés. Le cycle s’applique tant que le Léviathan est sans cible. L’heure nominale du contact décide de l’engagement, même si le worker traite une arrivée en retard.

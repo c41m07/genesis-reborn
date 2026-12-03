@@ -42,6 +42,7 @@ final class AdminEventPlanner
             $draft['hunt'] = !empty($input['hunt']);
             if ($draft['hunt']) {
                 $draft['rules'] = \App\Service\Voraclys\VoraclysRules::fromInput($input['rules'] ?? null);
+                $draft['rules']['fleet_attacks'] = \App\Service\Voraclys\VoraclysRules::FLEET_ATTACKS;
             }
             $draft['system_id'] = $system->id;
             $draft['galaxy_id'] = $system->galaxy->id;
@@ -93,6 +94,9 @@ final class AdminEventPlanner
             if (($prepared['box_signature'] ?? null)!==($draft['box_signature'] ?? null)) throw new \DomainException('Les modèles de boîtes ont changé. Recréez un aperçu avant de planifier.');
             if (($draft['reward_kind'] ?? null) === 'cosmetics' && $prepared['reward'] !== $draft['reward']) throw new \DomainException('Le lot cosmétique a changé. Vérifiez un nouvel aperçu.');
             if ($prepared['model'] === 'voraclys') {
+                if (($prepared['rules']['fleet_attacks'] ?? null) !== ($draft['rules']['fleet_attacks'] ?? null)) {
+                    throw new \DomainException('Les règles de chasse ont changé. Vérifiez un nouvel aperçu avant de publier.');
+                }
                 if ($prepared['system_id'] !== $draft['system_id']) {
                     throw new \DomainException('Les coordonnées ont changé. Vérifiez un nouvel aperçu.');
                 }

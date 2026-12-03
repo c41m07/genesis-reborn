@@ -6,6 +6,19 @@ namespace App\Service\Voraclys;
 
 final class VoraclysRules
 {
+    public const FLEET_ATTACK_NAMES = [
+        'tail' => 'Fouet de queue',
+        'fangs' => 'Morsure des crocs violets',
+        'breath' => 'Souffle du Léviathan',
+    ];
+
+    /** Le nombre de coups et leur ordre sont figés avec les règles de chaque nouvelle apparition. */
+    public const FLEET_ATTACKS = [
+        'tail' => ['rounds' => [1, 4, 7, 10], 'hits' => 25],
+        'fangs' => ['rounds' => [2, 5, 8], 'hits' => 12],
+        'breath' => ['rounds' => [3, 6, 9], 'hits' => 1],
+    ];
+
     public const LATE_GAME_DEFAULTS = [
         'max_health' => 1_000_000_000,
         'breath_percent' => 10,
@@ -15,7 +28,7 @@ final class VoraclysRules
     /** Bornes de saisie technique. Le barème effectif est choisi lors de chaque publication. */
     public const FIELDS = [
         'max_health' => ['Points de vie maximum', 1, 1000000000000],
-        'breath_percent' => ['Souffle violet (% des vaisseaux de la classe visée)', 1, 100],
+        'breath_percent' => [self::FLEET_ATTACK_NAMES['breath'].' (% des vaisseaux de la classe visée)', 1, 100],
         'pursuit_hours' => ['Durée de la poursuite (heures)', 1, 720],
         'bite_hours' => ['Intervalle entre les morsures (heures)', 1, 720],
         'stock_percent' => ['Stocks dévorés (%)', 1, 100],

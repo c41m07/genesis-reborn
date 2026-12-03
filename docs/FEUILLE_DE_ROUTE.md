@@ -10,6 +10,8 @@ Depuis la barre du jeu, un clic sur **Événements** ouvre les opérations et d�
 
 ## Chasse à Voraclys — préparation et rapports du 3 décembre 2026
 
+Les nouvelles chasses figent le cycle de trois attaques dans l’aperçu Admin. Le devis de flotte et le rapport de combat reprennent les attaques de l’apparition. [Règles de combat](VORACLYS.md#engager-la-flotte-et-secourir-la-colonie).
+
 Le récit se poursuit dans les fiches des événements. La préparation reprend les étapes et le récapitulatif de Flottes. Les conséquences sont visibles dès le choix des vaisseaux et le devis chiffre les dégâts potentiels. Les flottes entrantes du propriétaire signalent la poursuite. Les rapports personnels des engagements rejoignent la catégorie Combat. [Parcours et migration](VORACLYS.md).
 
 ## Voraclys — 3 décembre 2026

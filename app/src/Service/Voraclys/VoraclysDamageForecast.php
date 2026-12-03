@@ -28,7 +28,9 @@ final readonly class VoraclysDamageForecast
             $fire[$index] = $this->expectedFire($ship, $modifiers);
         }
 
-        // Les tirs précèdent le Souffle. Une défense commencera un engagement neuf après la poursuite.
+        // Un tirage illustratif stable évite de changer le devis à chaque consultation.
+        $random = new \Random\Randomizer(new \Random\Engine\Mt19937(1));
+        // Les tirs précèdent la riposte. Une défense commencera un engagement neuf après la poursuite.
         $completed = isset($state['round_due']) ? (int) ($state['round'] ?? 0) : 0;
         $damage = 0.0;
         $rounds = 0;
@@ -42,13 +44,16 @@ final readonly class VoraclysDamageForecast
                     $values[$slug] += $count * $cost[$index];
                 }
             }
-            if (!$cocoon && $round % VoraclysCombat::BREATH_INTERVAL === 0 && $damage < $hp) {
-                $class = VoraclysCombat::dominantClass($values);
-                foreach (VoraclysCombat::breathAllocation($counts[$class], $rules['breath_percent']) as $index => $lost) {
-                    $counts[$class][$index] -= $lost;
-                }
-                if (!array_sum($counts[$class])) {
-                    unset($counts[$class]);
+            $attack = $cocoon ? null : VoraclysCombat::retaliation($rules, $round);
+            if ($attack !== null && $damage < $hp) {
+                $losses = VoraclysCombat::volleyLosses($counts, $values, $rules['breath_percent'], $attack['hits'], $random);
+                foreach ($counts as $model => $lots) {
+                    foreach ($lots as $index => $count) {
+                        $counts[$model][$index] -= $losses[$index] ?? 0;
+                    }
+                    if (!array_sum($counts[$model])) {
+                        unset($counts[$model]);
+                    }
                 }
             }
         }

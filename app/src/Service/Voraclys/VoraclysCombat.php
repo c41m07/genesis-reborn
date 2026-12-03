@@ -6,6 +6,7 @@ namespace App\Service\Voraclys;
 
 use App\Entity\{Fleet, FleetShip, GameEvent, Planet, PlanetBuilding, PlanetDefense, PlayerTechnology};
 use App\Repository\GameRepository;
+use Random\{Engine\Mt19937, Randomizer};
 use App\Service\Catalog\GameCatalog;
 use App\Service\Combat\{CombatSimulator, CombatUnitFactory};
 
@@ -93,8 +94,13 @@ final readonly class VoraclysCombat
             }
             $state['health'] = min(100, max(0, 100 * $remaining / $maximum));
         }
-        if (!$cocoon && $state['health'] > 0 && ($breathOnly || $state['round'] % self::BREATH_INTERVAL === 0)) {
-            $losses = $this->breath($classes, $state['rules']['breath_percent']);
+        $attack = null;
+        if (!$cocoon && $state['health'] > 0 && $classes) {
+            $attack = self::retaliation($state['rules'], $state['round'], $breathOnly);
+            if ($attack !== null) {
+                $seed = crc32($event->id.':'.$timestamp.':'.$state['round'].':'.$attack['kind']);
+                $losses = $this->applyVolley($classes, $state['rules']['breath_percent'], $attack['hits'], new Randomizer(new Mt19937($seed)));
+            }
         }
         $survivors = $defenses !== [];
         foreach ($classes as $class) {
@@ -103,7 +109,7 @@ final readonly class VoraclysCombat
                 break;
             }
         }
-        return ['present' => $participants !== [], 'survivors' => $survivors, 'damage' => $damage, 'losses' => $losses];
+        return ['present' => $participants !== [], 'survivors' => $survivors, 'damage' => $damage, 'losses' => $losses, 'retaliation' => $attack];
     }
 
     private function participant(string $id, int $owner, array $units): array
@@ -121,44 +127,100 @@ final readonly class VoraclysCombat
         return (string) array_key_first($valuesBySlug);
     }
 
+    /** @return ?array{kind: string, hits: int} */
+    public static function retaliation(array $rules, int $round, bool $breathOnly = false): ?array
+    {
+        if (!$breathOnly && isset($rules['fleet_attacks'])) {
+            foreach ($rules['fleet_attacks'] as $kind => $attack) {
+                if (in_array($round, $attack['rounds'], true)) {
+                    return ['kind' => $kind, 'hits' => $attack['hits']];
+                }
+            }
+            return null;
+        }
+        // Une ancienne chasse garde son Souffle tous les trois tours. La morsure de siège le force.
+        if ($breathOnly || $round % self::BREATH_INTERVAL === 0) {
+            return ['kind' => 'breath', 'hits' => 1];
+        }
+        return null;
+    }
+
     public static function breathLoss(int $count, int $percent): int
     {
         return intdiv($count * $percent + 99, 100);
     }
 
-    /** Le plus fort reste conserve le total des pertes même si une classe est répartie entre plusieurs flottes et tiers. */
-    private function breath(array $classes, int $percent): array
+    private function applyVolley(array $classes, int $percent, int $hits, Randomizer $random): array
     {
-        if (!$classes) {
-            return [];
+        $counts = $values = [];
+        foreach ($classes as $slug => $group) {
+            $counts[$slug] = array_column($group['rows'], 'quantity', 'id');
+            $values[$slug] = $group['value'];
         }
-        $values = array_map(static fn(array $group) => $group['value'], $classes);
-        $rows = $classes[self::dominantClass($values)]['rows'];
+        $allocation = self::volleyLosses($counts, $values, $percent, $hits, $random);
         $losses = [];
-        $allocation = self::breathAllocation(array_column($rows, 'quantity', 'id'), $percent);
-        foreach ($rows as $row) {
-            $lost = $allocation[$row->id];
-            $row->quantity -= $lost;
-            $id = $row->fleet->playerUniverse->id;
-            $losses[$id] = ($losses[$id] ?? 0) + $lost;
-        }
-        return $losses;
-    }
-    /** Répartit les pertes entre lots au plus fort reste ; la clé départage les égalités. */
-    public static function breathAllocation(array $counts, int $percent): array
-    {
-        ksort($counts, SORT_NUMERIC);
-        $losses = $remainders = [];
-        foreach ($counts as $id => $count) {
-            $losses[$id] = intdiv($count * $percent, 100);
-            $remainders[$id] = $count * $percent % 100;
-        }
-        arsort($remainders, SORT_NUMERIC);
-        $extra = self::breathLoss(array_sum($counts), $percent) - array_sum($losses);
-        foreach (array_slice(array_keys($remainders), 0, $extra) as $id) {
-            ++$losses[$id];
+        foreach ($classes as $group) {
+            foreach ($group['rows'] as $row) {
+                $lost = $allocation[$row->id] ?? 0;
+                if ($lost > 0) {
+                    $row->quantity -= $lost;
+                    $owner = $row->fleet->playerUniverse->id;
+                    $losses[$owner] = ($losses[$owner] ?? 0) + $lost;
+                }
+            }
         }
         return $losses;
     }
 
+    /**
+     * Un lot représente un modèle et un rang dans une flotte. Les clés des lots sont uniques.
+     * Chaque petit coup tire un modèle avec remise parmi ceux présents au début de la salve.
+     * @param array<string, array<int, int>> $counts
+     * @return array<int, int> pertes par lot touché
+     */
+    public static function volleyLosses(array $counts, array $values, int $percent, int $hits, ?Randomizer $random = null): array
+    {
+        if (!$counts) {
+            return [];
+        }
+        if ($hits === 1) {
+            $targetHits = [self::dominantClass($values) => 1];
+        } else {
+            $random ??= new Randomizer();
+            $models = array_keys($counts);
+            sort($models, SORT_STRING);
+            $last = count($models) - 1;
+            $targetHits = [];
+            for ($hit = 0; $hit < $hits; ++$hit) {
+                $model = $models[$random->getInt(0, $last)];
+                $targetHits[$model] = ($targetHits[$model] ?? 0) + 1;
+            }
+        }
+
+        // Les fractions de tous les coups sont additionnées avant l’arrondi unique.
+        // On distribue les unités restantes au plus fort reste, puis par clé de lot en cas d’égalité.
+        $denominator = 100 * $hits;
+        $remainders = $losses = [];
+        foreach ($targetHits as $model => $received) {
+            foreach ($counts[$model] as $id => $count) {
+                $numerator = $count * $percent * $received;
+                $losses[$id] = intdiv($numerator, $denominator);
+                $remainders[$id] = $numerator % $denominator;
+            }
+        }
+        $extra = intdiv(array_sum($remainders) + $denominator - 1, $denominator);
+        ksort($remainders, SORT_NUMERIC);
+        arsort($remainders, SORT_NUMERIC);
+        foreach (array_slice(array_keys($remainders), 0, $extra) as $id) {
+            ++$losses[$id];
+        }
+        ksort($losses, SORT_NUMERIC);
+        return $losses;
+    }
+
+    /** Répartition historique d’un Souffle sur les lots de son unique classe cible. */
+    public static function breathAllocation(array $counts, int $percent): array
+    {
+        return self::volleyLosses(['target' => $counts], ['target' => 0], $percent, 1);
+    }
 }

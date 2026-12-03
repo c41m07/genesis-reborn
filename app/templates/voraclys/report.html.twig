@@ -16,6 +16,7 @@
         <ol>
             {% for row in report.rounds %}
                 <li><strong>{{ row.breath ? 'Dernier Souffle' : 'Round ' ~ row.round }}</strong> · {{ row.time|date('H:i:s',preferences.timezone) }}
+                    {% if row.retaliation|default(null) and not row.breath %} · {{ constant('App\\Service\\Voraclys\\VoraclysRules::FLEET_ATTACK_NAMES')[row.retaliation.kind] }} · {{ row.retaliation.hits }} coup{{ row.retaliation.hits > 1 ? 's' }}{% endif %}
                     <p>{{ row.damage|quantity(1) }} dégâts de vos forces · {{ row.losses|quantity }} perte{{ row.losses == 1 ? '' : 's' }}.
                     Vitalité de la cible : {{ row.before|number_format(2, ',', ' ') }} % avant le round, {{ row.after|number_format(2, ',', ' ') }} % après.</p>
                 </li>

@@ -36,7 +36,7 @@ final readonly class VoraclysBattleReports
         if ($state['phase'] !== 'assault') {
             $report['readers'][$planet->owner->id] = true;
         }
-        $report['rounds'][] = ['round' => $state['round'], 'breath' => $breathOnly, 'time' => $at->getTimestamp(),
+        $report['rounds'][] = ['round' => $state['round'], 'breath' => $breathOnly, 'retaliation' => $result['retaliation'], 'time' => $at->getTimestamp(),
             'before' => $before, 'after' => $state['health'], 'damage' => $result['damage'], 'losses' => $result['losses']];
     }
 

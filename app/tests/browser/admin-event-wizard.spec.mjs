@@ -423,13 +423,14 @@ test('Voraclys conserve les cinq choix, publie la chasse et remet le titre aprè
   await preview.click();
   await expect(page.getByRole('heading', {name:'Aperçu avant planification'})).toBeVisible();
   const terms = page.getByRole('region', {name:'Portée et confirmation'});
-  for (const label of ['Pillage des soutes','Crocs dans les mines','Fracture du noyau','Monde ravagé','Reconstruction gratuite','Brise-croc de Voraclys','Garde du dernier rempart']) {
+  for (const label of ['Fouet de queue','Morsure des crocs violets','Souffle du Léviathan','Pillage des soutes','Crocs dans les mines','Fracture du noyau','Monde ravagé','Reconstruction gratuite','Brise-croc de Voraclys','Garde du dernier rempart']) {
     await expect(terms).toContainText(label);
   }
   await terms.getByRole('button', {name:'Confirmer et planifier'}).click();
   await expect(page).toHaveURL(/\/admin\/events$/);
   const stored = JSON.parse(queryIsolatedSql(project,`SELECT parameters FROM game_event WHERE name='${name}'`)).voraclys;
   expect(stored.rules).toMatchObject({...choices, colony:'ravaged'});
+  expect(stored.rules.fleet_attacks.fangs).toEqual({rounds:[2,5,8], hits:12});
 
   // Le serveur, le relais et le worker traitent l’événement publié. Seul le trajet est raccourci.
   runIsolatedSql(project, `UPDATE game_event SET starts_at = UTC_TIMESTAMP() - INTERVAL 30 MINUTE WHERE name='${name}'`);
