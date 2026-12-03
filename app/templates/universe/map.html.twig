@@ -29,6 +29,11 @@
             <input id="galaxy-list-query" type="search" placeholder="Système ou coordonnées" aria-controls="galaxy-index-table" data-action="input->galaxy-list-filter#update">
         </div>
     </div>
+    {% if selected_galaxy %}
+        <div data-watch-panel="galaxy" data-watch-galaxy="{{ selected_galaxy.id }}">
+            {% include 'ui/fleet_alerts.html.twig' with {alerts:chrome.fleetAlerts, galaxy:selected_galaxy.id, timezone:preferences.timezone} only %}
+        </div>
+    {% endif %}
     <p class="map-origin-note">{% if map_origin %}Les missions rapides partent de <strong>{{ map_origin.name }}</strong> · {{ map_origin.coordinates() }}.{% else %}Sélectionnez une planète dans votre empire pour envoyer une mission rapide.{% endif %}</p>
     <div class="galaxy-list-layout d-grid">
         <section class="panel galaxy-index" aria-labelledby="galaxy-index-title">

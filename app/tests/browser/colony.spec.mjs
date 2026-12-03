@@ -261,9 +261,11 @@ test('Bénéfices des niveaux, arbre technologique et prérequis visuels',async(
   await propulsion.click();
   const detail = page.locator('#technology-detail');
   await expect(detail).toBeVisible();
-  const dependencies = detail.locator('details.visite-dependances');
-  await dependencies.locator('summary').filter({ hasText: /^Voir les dépendances$/ }).click();
-  await expect(dependencies).toHaveAttribute('open', '');
+  // Le Guide joueur ouvre une vue dédiée, pas le dépliant de l’arbre générique.
+  await detail.getByRole('button', { name: 'Voir les dépendances', exact: true }).click();
+  await expect(page).toHaveURL(/#tech-vector_propulsion-basic\/dependances$/);
+  await expect(detail.getByRole('heading', { name: 'Dépendances', exact: true })).toBeVisible();
+  const dependencies = detail.locator('.guide-dependencies .guide-rows');
   await expect(dependencies).toContainText('Génie civil');
   await expect(dependencies).toContainText('Laboratoire');
 });

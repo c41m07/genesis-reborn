@@ -37,6 +37,12 @@ export default class extends Controller {
             if (document.querySelector('[data-controller~="orbit-requests"]')) url.searchParams.set('orbits', '1');
             const colony = document.querySelector('.fleet-page-layout[data-fleet-colony]')?.dataset.fleetColony;
             if (colony && colony !== '0') url.searchParams.set('colony', colony);
+            const alerts = document.querySelector('[data-watch-panel]');
+            if (alerts) {
+                url.searchParams.set('alerts', '1');
+                if (alerts.dataset.watchGalaxy) url.searchParams.set('watchGalaxy', alerts.dataset.watchGalaxy);
+                if (alerts.dataset.watchPanel === 'guild') url.searchParams.set('guildAlerts', '1');
+            }
             const galaxy = document.querySelector('[data-surveillance-galaxy]')?.dataset.surveillanceGalaxy;
             if (Number(galaxy) > 0) url.searchParams.set('galaxy', galaxy);
             if (this.panelValue) url.searchParams.set('campaign', '1');
@@ -55,6 +61,7 @@ export default class extends Controller {
             }
             if (this.failed) { this.statusTarget.textContent = ''; this.statusTarget.classList.add('visually-hidden'); this.failed = false; }
             this.offset = Date.parse(data.serverNow) - Date.now();
+            if (typeof data.hasUrgent === 'boolean') this.updateAlerts(data.hasUrgent, data.alertHtml);
             if (data.html !== this.lastHtml) {
                 const next = document.createElement('template');
                 next.innerHTML = data.html;
@@ -97,7 +104,18 @@ export default class extends Controller {
         window.dispatchEvent(new Event('genesis:overview-incoming-changed'));
     }
 
+    updateAlerts(active, html) {
+        for (const indicator of document.querySelectorAll('[data-watch-indicator]')) indicator.hidden = !active;
+        const panel = document.querySelector('[data-watch-panel]');
+        if (!panel || typeof html !== 'string' || html === this.lastAlertHtml) return;
+        const focusedLink = panel.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
+        panel.innerHTML = html;
+        this.lastAlertHtml = html;
+        if (focusedLink) Array.from(panel.querySelectorAll('a')).find(link => link.getAttribute('href') === focusedLink)?.focus();
+    }
+
     clearPrivateTraffic() {
+        this.updateAlerts(false, '');
         this.syncCampaignRows();
         this.lastHtml = null;
         if (document.querySelector('[data-surveillance-galaxy]')) {
@@ -178,8 +196,13 @@ export default class extends Controller {
     }
 
     tick() {
-        if (!this.panelValue) return;
         const now = Date.now() + this.offset;
+        for (const time of document.querySelectorAll('[data-watch-impact]')) {
+            const seconds = Math.max(0, Math.ceil((Date.parse(time.dateTime) - now) / 1000));
+            time.parentElement.firstChild.textContent = seconds ? 'Impact dans ' : '';
+            time.textContent = seconds ? Math.floor(seconds / 3600) + ' h ' + Math.floor(seconds % 3600 / 60) + ' min ' + seconds % 60 + ' s' : 'Impact imminent';
+        }
+        if (!this.panelValue) return;
         // La progression partage l’horloge serveur des échéances, même si le poste est décalé.
         for (const progress of this.contentTarget.querySelectorAll('[data-incoming-progress]')) {
             const start = Date.parse(progress.dataset.incomingProgress);

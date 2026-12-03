@@ -15,14 +15,21 @@ use Symfony\Component\Routing\Attribute\Route;
 final class FleetSurveillanceController extends AbstractController
 {
     #[Route('/flottes/surveillance',name:'app_fleet_surveillance',methods:['GET'])]
-    public function surveillance(Request $request,UniverseContext $context,GameRepository $repo,FleetVisibility $visibility,ClockInterface $clock,\App\Service\Fleet\OrbitRequestView $orbits, PirateCampaignTraffic $campaign, \App\Service\Market\MarketTraffic $marketTraffic, GuildRelayTraffic $guildRelay): Response
+    public function surveillance(Request $request,UniverseContext $context,GameRepository $repo,FleetVisibility $visibility,ClockInterface $clock,\App\Service\Fleet\OrbitRequestView $orbits, PirateCampaignTraffic $campaign, \App\Service\Market\MarketTraffic $marketTraffic, GuildRelayTraffic $guildRelay, \App\Service\Fleet\FleetWatch $watch): Response
     {
         $member=$context->membership();
-        $payload=['membership'=>$member->id,'serverNow'=>$clock->now()->format(DATE_ATOM),
+        $alerts = $watch->active($member);
+        $payload=['hasUrgent' => $alerts !== [], 'membership'=>$member->id,'serverNow'=>$clock->now()->format(DATE_ATOM),
             'html'=>$this->renderView('ui/incoming_attacks_list.html.twig', [
                 'attacks' => $visibility->incoming($member, includeDetails: !$request->query->has('galaxy')),
                 'campaign_incoming' => $request->query->getBoolean('campaign') ? $campaign->forViewer($member)['incoming'] : [],
             ])];
+        if ($request->query->getBoolean('alerts')) {
+            $guildOnly = $request->query->getBoolean('guildAlerts');
+            $payload['alertHtml'] = $this->renderView('ui/fleet_alerts.html.twig', [
+                'alerts' => $alerts, 'guildOnly' => $guildOnly, 'galaxy' => $request->query->getInt('watchGalaxy'), 'timezone' => $member->player->preferences['timezone'] ?? 'Europe/Paris',
+            ]);
+        }
         if($request->query->getBoolean('orbits')) {
             $colony=null;
             if($request->query->has('colony')) {
@@ -36,11 +43,11 @@ final class FleetSurveillanceController extends AbstractController
         if($request->query->has('galaxy')) {
             $galaxy=$repo->find(Galaxy::class,$request->query->getInt('galaxy'));
             if(!$galaxy || $galaxy->universe->id!==$member->universe->id) throw $this->createNotFoundException('Galaxie inaccessible dans cet univers.');
-            $map = $visibility->forMap($member, $galaxy);
+            $map = $visibility->forMap($member, $galaxy, $alerts);
             $flights = $map['flights'];
             $traffic = $campaign->forGalaxy($member, $galaxy);
             $commercial = $marketTraffic->forViewer($member, $galaxy);
-            $payload+=['relayTraffic'=>$guildRelay->observe($member, $galaxy),'marketTraffic'=>$commercial,'galaxy'=>$galaxy->id,'flights'=>$flights,'guildFilterAvailable'=>$map['guildFilterAvailable'],'campaignTraffic'=>$traffic,
+            $payload+=['relayTraffic'=>$guildRelay->forMap($member, $galaxy, $flights),'marketTraffic'=>$commercial,'galaxy'=>$galaxy->id,'flights'=>$flights,'guildFilterAvailable'=>$map['guildFilterAvailable'],'campaignTraffic'=>$traffic,
                 'fleetLog'=>$this->renderView('universe/_fleet_log.html.twig', [
                     'galaxy_market_traffic' => $commercial, 'galaxy_v2_flights' => $flights, 'galaxy_campaign_traffic' => $traffic,
                 ])];

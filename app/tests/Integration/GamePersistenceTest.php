@@ -1532,6 +1532,22 @@ final class GamePersistenceTest extends KernelTestCase
         $this->ships($origin, ['probe' => 2]);
         $originHydrogen=$this->em->getRepository(PlanetResource::class)->findOneBy(['planet'=>$origin,'resourceType'=>'hydrogen']);$originHydrogen->currentStock=100000;$this->em->flush();
         $localFleet = $this->ships($target, ['probe' => 20]);
+        $observer = $this->player('OrbitalWitness');
+        $observerHome = $this->join($observer);
+        $contract = new \App\Entity\AllianceContract();
+        $contract->playerA = $contract->proposer = $targetOwner->currentPlayerUniverse;
+        $contract->playerB = $observer->currentPlayerUniverse;
+        $contract->status = 'accepted';
+        $this->em->persist($contract);
+        foreach (['defend' => 'defending', 'orbit' => 'orbiting'] as $mission => $status) {
+            $witness = $this->ships($observerHome, ['fighter' => 1]);
+            $witness->destination = $target;
+            $witness->mission = $mission;
+            $witness->status = $status;
+            $witness->departureAt = $clock->now();
+            $witness->arrivalAt = $clock->now()->modify('+1 day');
+        }
+        $this->em->flush();
         $discovery = $this->em->getRepository(\App\Entity\PlayerDiscovery::class)->findOneBy(['playerUniverse' => $sender->currentPlayerUniverse, 'solarSystem' => $target->solarSystem]);
         if (!$discovery) { $discovery = new \App\Entity\PlayerDiscovery(); $discovery->playerUniverse = $sender->currentPlayerUniverse; $discovery->solarSystem = $target->solarSystem; $this->em->persist($discovery); }
         $counter = new PlayerTechnology();
@@ -1561,6 +1577,11 @@ final class GamePersistenceTest extends KernelTestCase
         self::assertSame($report, $reader->findVisible($targetOwner->currentPlayerUniverse, $report->id));
         $service->arrive($spyFleet->id, $spyFleet->dispatchToken);
         self::assertSame(1, $unread->count($targetOwner->currentPlayerUniverse));
+        $notice = $this->em->getRepository(\App\Entity\DiplomaticReport::class)->findOneBy(['recipient' => $observer->currentPlayerUniverse]);
+        self::assertSame('spy_presence', $notice?->subject);
+        self::assertSame($target->coordinates(), $notice->location);
+        self::assertNull($reader->findVisible($observer->currentPlayerUniverse, $report->id));
+        self::assertSame(['count' => 1, 'urgent' => true], $unread->summary($observer->currentPlayerUniverse));
         self::assertSame(80, $report->detectionChance);
         self::assertSame(2, $report->probesSent);
         self::assertSame(['detail', 'resources', 'presence'], array_keys($report->snapshot));

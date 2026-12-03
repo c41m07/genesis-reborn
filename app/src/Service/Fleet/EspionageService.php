@@ -14,7 +14,9 @@ use App\Service\Player\VacationCalendar;
 
 final class EspionageService
 {
-    public function __construct(private GameRepository $repo, private GameManager $manager, private GameCatalog $catalog, private ResourceService $resources, private PlanetNpcSeeder $npcSeeder, private NotificationService $notifications, private ReportNoticeWriter $reportNotices, private ClockInterface $clock, private EspionageMissionRandom $missionRandom, private VacationCalendar $vacations) {}
+    public function __construct(private GameRepository $repo, private GameManager $manager, private GameCatalog $catalog, private ResourceService $resources, private PlanetNpcSeeder $npcSeeder, private NotificationService $notifications, private ReportNoticeWriter $reportNotices, private ClockInterface $clock, private EspionageMissionRandom $missionRandom, private VacationCalendar $vacations,
+        private \App\Repository\FleetWatchRepository $watch, private \App\Service\Player\RelationResolver $relations,
+        private \App\Service\Report\DiplomaticReportWriter $observerReports) {}
 
     /** Résout une mission d'espionnage dans la transaction d'arrivée de flotte. */
     public function resolve(Fleet $fleet, int $probeCount): EspionageReport
@@ -57,6 +59,7 @@ final class EspionageService
         if ($detected) {
             $report->detectedBy = $target->owner?->isPlayerControlled() ? $target->owner : null;
             $report->identifiedSenderName = $this->notifyTarget($fleet, $target);
+            $this->notifyObservers($fleet, $target);
             $this->notifications->enqueue($fleet->playerUniverse, 'Vos sondes ont été détectées sur ' . $target->name . '. Les stocks et la présence de forces ont été relevés.',journalKind:'spy');
         } else {
             $this->notifications->enqueue($fleet->playerUniverse, 'Rapport d’espionnage disponible : ' . $target->name . '.',journalKind:'spy');
@@ -152,6 +155,27 @@ final class EspionageService
         $snapshot['buildings'] = $buildings;
         $snapshot['research'] = $research;
         return $snapshot;
+    }
+
+    private function notifyObservers(Fleet $spy, Planet $target): void
+    {
+        $host = $target->owner;
+        if (!$host?->isPlayerControlled()) {
+            return;
+        }
+        // Une seule fiche privée par commandant présent, dans la transaction de résolution du vol.
+        $seen = [$host->id => true, $spy->playerUniverse->id => true];
+        foreach ($this->watch->stationed($this->clock->now(), $target) as $stationed) {
+            $observer = $stationed->playerUniverse;
+            if (isset($seen[$observer->id])) {
+                continue;
+            }
+            $seen[$observer->id] = true;
+            if ($this->relations->allied($observer, $host)) {
+                $this->observerReports->record($observer, $host, 'spy_presence', 'detected', $target->coordinates());
+                $this->notifications->enqueue($observer, 'Espionnage détecté sur '.$target->coordinates().' en présence de votre flotte.', journalKind: 'spy');
+            }
+        }
     }
 
     private function notifyTarget(Fleet $fleet, Planet $target): ?string

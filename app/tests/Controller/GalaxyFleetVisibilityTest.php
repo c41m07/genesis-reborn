@@ -214,6 +214,109 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         self::assertStringNotContainsString('data-guild-flight', $live['fleetLog']);
     }
 
+    public function testRelayAndOrbitShareOnlyDetectedApproachesAndRevokeThemLive(): void
+    {
+        [$attacker] = $this->player('WatchAttacker');
+        [$target, $planet] = $this->player('WatchTarget');
+        [$viewer, $home] = $this->player('WatchViewer');
+        $this->reveal($viewer, $planet);
+        $source = $this->hiddenOrigin($viewer, $attacker, $planet);
+        $idle = new Fleet();
+        $idle->playerUniverse = $viewer->currentPlayerUniverse;
+        $idle->homePlanet = $home;
+        $this->em->persist($idle);
+        $this->ship($idle, 'fighter', 'basic', 1);
+        $fuel = $this->em->getRepository(\App\Entity\PlanetResource::class)->findOneBy(['planet' => $home, 'resourceType' => 'hydrogen']);
+        $fuel->currentStock = 100000;
+        $guild = new Guild();
+        $guild->universe = $planet->owner->universe;
+        $guild->leader = $planet->owner;
+        $guild->name = 'Relais de veille';
+        $this->em->persist($guild);
+        $this->joinGuild($target, $guild);
+        $seat = $this->joinGuild($viewer, $guild);
+        $hall = new \App\Entity\GuildHall();
+        $hall->guild = $guild;
+        $hall->solarSystem = $home->solarSystem;
+        $hall->startedAt = $hall->placedAt = $this->clock->now();
+        $hall->requiredStrength = $hall->requiredDonors = $hall->minimumDonorStrength = 1;
+        $this->em->persist($hall);
+        $relay = new \App\Entity\GuildHallBuilding();
+        $relay->hall = $hall;
+        $relay->slug = $relay::RELAY;
+        $this->em->persist($relay);
+        $attack = $this->fleet($attacker, $source, $planet, 'attack');
+        $attack->departureAt = $this->clock->now()->modify('-2 hours');
+        $attack->arrivalAt = $this->clock->now()->modify('+30 minutes 1 second');
+        $this->em->flush();
+        $galaxy = $planet->solarSystem->galaxy->id;
+        $this->em->find(\App\Entity\GuildHallBuilding::class, $relay->id)->level = 1;
+        $this->em->flush();
+        self::assertFalse($this->surveillance($viewer, $galaxy)['hasUrgent']);
+        $this->clock->sleep(1);
+        $live = $this->surveillance($viewer, $galaxy);
+        self::assertTrue($live['hasUrgent']);
+        $row = $this->row($live, $attack);
+        self::assertTrue($row['watchApproach']);
+        self::assertNull($row['originSystemId']);
+        self::assertNull($row['departureAt']);
+        self::assertArrayNotHasKey('shipCount', $row);
+        self::assertStringNotContainsString($source->name, json_encode($live));
+        $this->client->request('GET', '/planetes/'.$home->id);
+        self::assertSelectorTextContains('[data-watch-panel]', 'Colonie alliée attaquée');
+        self::assertSelectorExists('[data-watch-indicator]:not([hidden])');
+        $this->client->request('GET', '/carte?galaxy='.$galaxy);
+        self::assertSelectorTextContains('[data-watch-panel="galaxy"]', 'Mouvements hostiles détectés');
+        self::assertSelectorTextContains('[data-watch-panel="galaxy"]', $planet->name);
+        $defend = $this->client->getCrawler()->selectLink('Préparer une défense')->link();
+        $form = $this->client->click($defend);
+        self::assertResponseIsSuccessful();
+        $token = $form->filter('form[data-controller*="fleet-preview"] input[name="_token"]')->first()->attr('value');
+        $this->client->request('POST', '/flottes/estimer', [
+            '_token' => $token, 'mission' => 'defend', 'origin' => $home->id, 'ratio' => '1',
+            'coordinates' => $planet->coordinates(), 'ships' => ['fighter' => 1], 'menace' => $attack->id,
+        ]);
+        self::assertResponseIsSuccessful();
+        $quote = json_decode($this->client->getResponse()->getContent(), true);
+        self::assertSame($attack->arrivalAt->format(DATE_ATOM), $quote['threat_impact']);
+        $orbit = $this->fleet($this->em->find(Player::class, $viewer->id), $this->em->find(Planet::class, $home->id),
+            $this->em->find(Planet::class, $planet->id), 'orbit', 'orbiting');
+        $this->ship($orbit, 'fighter', 'basic', 1);
+        $this->client->request('GET', '/planetes/'.$home->id);
+        self::assertCount(1, $this->client->getCrawler()->filter('[data-watch-key]'));
+        self::assertSelectorTextContains('[data-watch-panel]', 'Voir ma flotte');
+        $this->em->find(\App\Entity\GuildHallBuilding::class, $relay->id)->level = 0;
+        $this->em->flush();
+        self::assertSame('Surveillance en orbite', $this->row($this->surveillance($viewer, $galaxy), $attack)['relationLabel']);
+        $this->em->find(Fleet::class, $orbit->id)->status = 'returning';
+        $this->em->flush();
+        self::assertFalse($this->surveillance($viewer, $galaxy)['hasUrgent']);
+        $this->em->find(\App\Entity\GuildHallBuilding::class, $relay->id)->level = 1;
+        $this->em->flush();
+        self::assertTrue($this->surveillance($viewer, $galaxy)['hasUrgent']);
+        $this->em->remove($this->em->getReference(GuildMember::class, $seat->id));
+        $this->em->find(Fleet::class, $orbit->id)->status = 'orbiting';
+        $this->em->flush();
+        self::assertNotContains($attack->id, array_column($this->surveillance($viewer, $galaxy)['flights'], 'id'));
+
+        $battle = new \App\Entity\CombatEvent();
+        $battle->planet = $this->em->find(Planet::class, $planet->id);
+        $battle->seed = 13;
+        $battle->startedAt = $this->clock->now();
+        $battle->resolveAt = $battle->startedAt->modify('+10 minutes');
+        $this->em->persist($battle);
+        $this->em->find(Fleet::class, $attack->id)->status = 'attacking';
+        $this->em->flush();
+        $live = $this->surveillance($viewer, $galaxy);
+        $marks = array_values(array_filter($live['flights'], static fn ($row) => $row['watchBattle'] ?? false));
+        self::assertCount(1, $marks);
+        self::assertArrayNotHasKey('ownerName', $marks[0]);
+        self::assertNotContains($attack->id, array_column($live['flights'], 'id'));
+        $this->em->find(\App\Entity\CombatEvent::class, $battle->id)->status = 'resolved';
+        $this->em->flush();
+        self::assertFalse($this->surveillance($viewer, $galaxy)['hasUrgent']);
+    }
+
     private function joinGuild(Player $player, Guild $guild): GuildMember
     {
         $membership = new GuildMember();

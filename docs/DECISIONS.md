@@ -6,6 +6,10 @@ L’événement coopératif se programme par univers depuis l’administration. 
 
 Le 1er décembre, Kévin valide la colonie principale par défaut, le choix d’une autre colonie possédée et la récupération du lot entier si le stockage est insuffisant ou si la destination a été perdue. Pas de versement partiel ni de redirection automatique. La règle pourra être revue après les premiers tests.
 
+## Surveillance de guilde et orbite — 3 décembre 2026
+
+Le propriétaire valide l’alerte collective du relais dès la détection par la cible, la veille depuis une orbite alliée, et l’observation limitée à l’ouverture du combat chez les autres joueurs. La carte montre la trajectoire vers la cible et protège le départ inconnu. Le triangle de Vue générale signale une menace active. Le compteur rouge de Rapports signale une lecture en attente, y compris pour un espionnage détecté en présence de flottes alliées. [Parcours et conditions de visibilité](REGLES.md#surveillance-des-colonies-menacées).
+
 ## Espionnage — 3 décembre 2026
 
 Le propriétaire valide la séparation du risque de détection et du détail obtenu, les références de la sonde Supérieure, le relevé minimal en cas de détection et le plafond du bonus de nombre. La revue acceptée retient les bases conditionnelles 10 / 30 / 50 %, le masquage progressif au-delà de deux points de retard et la pondération des missions mixtes. Le réglage proposé dans le lot pour la dernière valeur ouverte est un rattrapage unique à 50 %. Le rapport indique le détail obtenu et garde le score d’Analyse adverse privé. [Formules et comparaison par mission](REGLES.md#espionnage).

@@ -446,7 +446,8 @@ final class ColonyController extends AbstractController
     #[Route('/carte', name: 'app_map', methods: ['GET'])]
     public function map(Request $request, GameCatalog $catalog, ClockInterface $clock): Response
     {
-        return $this->render('universe/map.html.twig', $this->mapData($request, $catalog, $clock));
+        return $this->render('universe/map.html.twig', $this->mapData($request, $catalog, $clock),
+            new Response(headers: ['Cache-Control' => 'private, no-store']));
     }
     #[Route('/carte-v2', name: 'app_map_v2', methods: ['GET'])]
     public function mapV2(
@@ -495,6 +496,7 @@ final class ColonyController extends AbstractController
             throw $this->createNotFoundException('Planète de départ inaccessible.');
         }
         $mapOrigin ??= $ownedPlanets[0] ?? null;
+        $chrome = $this->shell->get($m->player, $request->query->has('colony') ? $mapOrigin : null);
         $defaultGalaxyId = $interactive ? $mapOrigin?->solarSystem->galaxy->id : null;
         $galaxyId = $request->query->getInt('galaxy');
         $selectedGalaxy = null;
@@ -649,7 +651,7 @@ final class ColonyController extends AbstractController
                     'profileUrl' => $this->generateUrl('app_guild_public_profile', ['id' => $row['hall']['guildId']]),
                 ]] : []);
             }
-            $traffic = $this->visibility->forMap($m, $selectedGalaxy);
+            $traffic = $this->visibility->forMap($m, $selectedGalaxy, $chrome['fleetAlerts']);
             $flights = $traffic['flights'];
             $guildFlightFilterAvailable = $traffic['guildFilterAvailable'];
             $campaignTraffic = $this->campaignTraffic->forGalaxy($m, $selectedGalaxy);
@@ -673,7 +675,7 @@ final class ColonyController extends AbstractController
                 'guildFilterAvailable' => $guildFlightFilterAvailable,
                 'campaignTraffic' => $campaignTraffic,
                 'marketTraffic' => $marketTraffic,
-                'relayTraffic' => $selectedGalaxy ? $this->guildRelay->observe($m, $selectedGalaxy) : null,
+                'relayTraffic' => $selectedGalaxy ? $this->guildRelay->forMap($m, $selectedGalaxy, $flights) : null,
                 'serverNow' => $clock->now()->format(\DateTimeInterface::ATOM),
                 'galaxy' => $selectedGalaxy?->coordinateCode(),
                 'universe' => $m->universe->name,
@@ -683,6 +685,7 @@ final class ColonyController extends AbstractController
         return [
             'membership' => $m,
             'planet' => $request->query->has('colony') ? $mapOrigin : null,
+            'chrome' => $chrome,
             'map_origin' => $mapOrigin,
             'map_tiers' => $catalog->tiers(),
             'map_mission_ships' => $mapMissionShips,

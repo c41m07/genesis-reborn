@@ -22,8 +22,7 @@ final class ReportNoticeController extends AbstractController
 
         return $this->json([
             'membership' => $membership->id,
-            'count' => $notices->count($membership),
-        ], headers: self::PRIVATE);
+        ] + $notices->summary($membership), headers: self::PRIVATE);
     }
 
     #[Route('/rapports/{kind}/{id}/consultation', name: 'app_report_notice_consult', requirements: ['kind' => 'combat|espionage|transport|diplomatic|campaign|northpol', 'id' => '\d+'], methods: ['POST'])]

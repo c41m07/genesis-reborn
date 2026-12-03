@@ -35,6 +35,7 @@ class DiplomaticReport
     public function getSubjectLabel(): string
     {
         return match ($this->subject) {
+            'spy_presence' => 'Espionnage en présence de votre flotte',
             'orbit' => 'Autorisation d’orbite',
             'personal_alliance' => 'Alliance personnelle',
             'personal_peace' => 'Paix personnelle',
@@ -48,6 +49,7 @@ class DiplomaticReport
     public function getOutcomeLabel(): string
     {
         return match ($this->outcome) {
+            'detected' => 'Sondes détectées',
             'requested' => 'Demande reçue',
             'accepted' => 'Demande acceptée',
             'refused' => 'Demande refusée',

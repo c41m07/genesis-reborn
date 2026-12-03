@@ -99,6 +99,13 @@ export default class extends Controller {
             this.durationTarget.textContent = duration;
             this.arrivalTarget.textContent = arrival;
             this.resultTarget.replaceChildren(list);
+            if (preview.threat_impact && preview.arrival_at) {
+                const difference = Math.ceil((Date.parse(preview.arrival_at) - Date.parse(preview.threat_impact)) / 1000);
+                const timing = document.createElement('p');
+                timing.textContent = difference === 0 ? 'Arrivée prévue à l’impact.'
+                    : 'Arrivée prévue ' + formatDuration(Math.abs(difference)) + (difference < 0 ? ' avant l’impact.' : ' après l’impact.');
+                this.resultTarget.prepend(timing);
+            }
             if (preview.jump_point) {
                 const title = document.createElement('p');
                 title.textContent = 'Itinéraire choisi : Jump Points.';

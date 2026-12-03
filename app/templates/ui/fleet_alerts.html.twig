@@ -1,0 +1,32 @@
+{% set guildOnly = guildOnly|default(false) %}
+{% set visible = guildOnly ? alerts|filter(a => a.relay) : alerts %}
+{% set galaxy = galaxy|default(0) %}
+{% if galaxy %}{% set visible = visible|filter(a => a.galaxy == galaxy) %}{% endif %}
+{% set title = galaxy ? 'Mouvements hostiles détectés' : (guildOnly ? 'Colonies menacées' : 'Alertes urgentes') %}
+{% if visible %}
+<section class="panel fleet-urgent-panel" aria-label="{{ title }}">
+    <h2><span aria-hidden="true">⚠</span> {{ title }}</h2>
+    <ul class="list-unstyled mb-0">
+        {% for a in visible %}
+        <li class="d-flex flex-wrap gap-2 justify-content-between align-items-center" data-watch-key="{{ a.flight ? 'vol-'~a.flight : 'combat-'~a.battle }}">
+            <div>
+                <strong>{{ a.battle ? 'Combat en cours' : (a.own ? 'Votre colonie est attaquée' : 'Colonie alliée attaquée') }} · {{ a.name }}</strong>
+                <div>{{ a.coordinates }}{% if not a.own and a.owner %} · {{ a.owner }}{% endif %}
+                    {% if a.attacker %} · Attaquant : {{ a.attacker }}{% endif %}
+                    {% if a.orbit %} · Votre flotte est sur place{% endif %}
+                    {% if a.arrival %} · <span>Impact prévu le <time datetime="{{ a.arrival }}" data-watch-impact>{{ a.arrival|date('d/m à H:i:s', timezone) }}</time></span>{% endif %}
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-3">
+                <a href="{{ path('app_map_v2', {galaxy:a.galaxy, system:a.system, vol:a.flight, _fragment:'alerte'}) }}">Voir sur Galaxie</a>
+                {% if a.exploreFirst %}<a href="{{ path('app_fleet_prepare', {mission:'explore', system:a.system}) }}">Explorer le système pour préparer une défense</a>
+                {% elseif a.canDefend %}<a href="{{ path('app_fleet_prepare', {mission:'defend', planet:a.planet, menace:a.flight}) }}">Préparer une défense</a>{% endif %}
+                {% if a.orbit %}<a href="{{ path('app_fleets', {fleet:a.orbit, _fragment:'fleet-'~a.orbit}) }}">Voir ma flotte</a>{% endif %}
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% elseif guildOnly %}
+<p class="muted">Aucune colonie menacée signalée par le relais.</p>
+{% endif %}

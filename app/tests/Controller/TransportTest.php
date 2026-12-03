@@ -189,7 +189,7 @@ final class TransportTest extends WebTestCase
         $this->client->request('GET', '/rapports/non-lus');
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('no-store', $this->client->getResponse()->headers->get('Cache-Control'));
-        self::assertSame(['membership' => $recipient->id, 'count' => 0], json_decode(
+        self::assertSame(['membership' => $recipient->id, 'count' => 0, 'urgent' => false], json_decode(
             $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR,
         ));
 

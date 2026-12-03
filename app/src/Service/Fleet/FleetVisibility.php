@@ -15,14 +15,16 @@ final class FleetVisibility
 
     public function __construct(private GameRepository $repo,private RelationResolver $relations,private AttackDetection $detection,
         private GameCatalog $catalog,private LeaderboardService $leaderboard,private ClockInterface $clock,
-        private TransportService $transports, private OrbitPolicy $orbitPolicy, private OrbitRequestState $orbitRequests) {}
+        private TransportService $transports, private OrbitPolicy $orbitPolicy, private OrbitRequestState $orbitRequests, private FleetWatch $watch) {}
 
     /** @return array{flights:list<array>, guildFilterAvailable:bool} */
-    public function forMap(PlayerUniverse $viewer, ?Galaxy $galaxy): array
+    public function forMap(PlayerUniverse $viewer, ?Galaxy $galaxy, ?array $alerts = null): array
     {
         if (!$galaxy || !$this->canRead($viewer) || $galaxy->universe->id !== $viewer->universe->id) {
             return ['flights' => [], 'guildFilterAvailable' => false];
         }
+        $alerts ??= $this->watch->active($viewer);
+        $approaches = array_column(array_filter($alerts, static fn (array $alert) => $alert['flight'] !== null), null, 'flight');
         $known = $this->knownSystems($viewer);
         $level = $this->detection->level($viewer);
         $now = $this->clock->now();
@@ -33,6 +35,8 @@ final class FleetVisibility
         $withComposition = [];
         $guildTracks = [];
         $allies = [];
+        $sharedApproaches = [];
+        $trackedApproaches = [];
         foreach ($fleets as $fleet) {
             $origin = $this->sortieSystem($fleet, 'origin') ?? $this->origin($fleet)->solarSystem;
             $destination = $this->sortieSystem($fleet, 'target') ?? $fleet->destination?->solarSystem ?? $fleet->destinationSystem;
@@ -44,14 +48,29 @@ final class FleetVisibility
                 && ($guilds[$owner->id] ?? null) === $viewerGuild;
             $guildFlight = $guildPeer && isset($known[$origin->id], $known[$destination->id]);
             $allies[$owner->id] ??= $guildPeer || $this->relations->allied($viewer, $owner);
-            if (!$this->visible($viewer, $fleet, $known, $level, $now, $allies[$owner->id], $guildFlight)) {
+            $approach = $fleet->status === 'traveling' && AttackDetection::isAttackMission($fleet->mission)
+                ? $approaches[$fleet->id] ?? null : null;
+            if ($approach && $approach['planet'] !== $fleet->destination?->id) {
+                $approach = null;
+            }
+            // Une requête sur la galaxie de départ ne doit pas confirmer une origine inconnue.
+            if ($approach && !isset($known[$origin->id]) && $destination->galaxy->id !== $galaxy->id) {
                 continue;
             }
+            if (!$this->visible($viewer, $fleet, $known, $level, $now, $allies[$owner->id], $guildFlight)) {
+                if (!$approach) {
+                    continue;
+                }
+                $sharedApproaches[$fleet->id] = true;
+            }
 
+            if ($approach) {
+                $trackedApproaches[$fleet->id] = $approach;
+            }
             $visible[] = $fleet;
             if ($guildFlight) {
                 $guildTracks[$fleet->id] = true;
-            } else {
+            } elseif (!isset($sharedApproaches[$fleet->id])) {
                 $withComposition[] = $fleet;
             }
         }
@@ -60,11 +79,45 @@ final class FleetVisibility
         $shipsByFleet = $this->shipsByFleet($withComposition);
         $rows = [];
         foreach ($visible as $fleet) {
-            $row = $this->row($viewer, $fleet, $known, $shipsByFleet[$fleet->id] ?? [], isset($guildTracks[$fleet->id]));
-            // Une attaque détectée ne révèle ni son départ ni sa progression précise.
-            $row['localLegs'] = $row['departureAt'] && !($row['recallRoute']['hidden'] ?? false)
-                ? $this->localLegs($fleet, $known, $row['ownedByCurrentPlayer']) : [];
+            $row = $this->row($viewer, $fleet, $known, $shipsByFleet[$fleet->id] ?? [], isset($guildTracks[$fleet->id]) || isset($sharedApproaches[$fleet->id]));
+            if (isset($trackedApproaches[$fleet->id])) {
+                $knownOrigin = $row['originSystemId'] !== null;
+                $row['watchStart'] = $knownOrigin ? $fleet->departureAt->format(DATE_ATOM) : $approaches[$fleet->id]['detectedAt'];
+                $row['watchApproach'] = true;
+                if (isset($sharedApproaches[$fleet->id])) {
+                    unset($row['guildFlight']);
+                    $row['relationLabel'] = $approaches[$fleet->id]['relay'] ? 'Relais de guilde' : 'Surveillance en orbite';
+                }
+                // Une origine inconnue ne donne ni l’heure du départ ni les étapes antérieures.
+                if (!$knownOrigin) {
+                    $row['departureAt'] = $row['progressBase'] = $row['progressAt'] = null;
+                    $row['localLegs'] = [['systemId' => $row['destinationSystemId'], 'from' => 10,
+                        'to' => $fleet->destination->position, 'start' => 0, 'end' => 1]];
+                } else {
+                    $activeLeg = $fleet->navigation['active'] ?? null;
+                    if (($activeLeg['status'] ?? null) === $fleet->status) {
+                        $row['progressAt'] = $activeLeg['at'] ?? null;
+                        $row['progressBase'] = $activeLeg['progress'] ?? null;
+                    }
+                    $row['localLegs'] = $this->localLegs($fleet, $known, false);
+                }
+            } else {
+                $row['localLegs'] = $row['departureAt'] && !($row['recallRoute']['hidden'] ?? false)
+                    ? $this->localLegs($fleet, $known, $row['ownedByCurrentPlayer']) : [];
+            }
             $rows[] = $row;
+        }
+
+        foreach ($alerts as $alert) {
+            if ($alert['battle'] === null || $alert['galaxy'] !== $galaxy->id) {
+                continue;
+            }
+            // Un témoin du combat voit le lieu, sans recevoir les trajets ni l’identité des participants.
+            $rows[] = ['id' => -$alert['battle'], 'watchBattle' => true, 'mission' => 'attack',
+                'missionLabel' => 'Combat en cours', 'status' => 'attacking', 'statusLabel' => 'Combat',
+                'destinationName' => $alert['name'], 'destinationCoordinates' => $alert['coordinates'],
+                'destinationSystemId' => $alert['system'], 'destinationPlanetId' => $alert['planet'],
+                'destinationGalaxy' => $galaxy->coordinateCode(), 'arrivalAt' => null];
         }
 
         return ['flights' => $rows, 'guildFilterAvailable' => $viewerGuild !== null];
@@ -305,6 +358,9 @@ final class FleetVisibility
             return $guildFlight;
         }
         if($recipient && $fleet->status==='traveling' && AttackDetection::isAttackMission($fleet->mission)) return $this->detection->detected($fleet,$now,$level);
+        if ($recipient && $fleet->status === 'returning' && isset($fleet->navigation['recall']) && AttackDetection::isAttackMission($fleet->mission)) {
+            return $guildFlight || ($allied && isset($known[$origin->id], $known[$target->id]));
+        }
         return $recipient || ($allied && isset($known[$origin->id],$known[$target->id]));
     }
 

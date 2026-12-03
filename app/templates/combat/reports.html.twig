@@ -74,7 +74,7 @@
     {% set state = report.outcome == 'attacker_wins' ? 'Victoire attaquants' : (report.outcome == 'defender_wins' ? 'Victoire défense' : 'Égalité') %}
     {% set stateClass = '' %}
     {% set extra = report.participantCount~' flottes impliquées' %}
-{% elseif entry.kind == 'espionage' %}
+{% elseif entry.route == 'app_espionage_report' %}
     {% set routeName = 'app_espionage_report' %}
     {% set title = espionageTitle(report.target.name) %}
     {% set location = report.target.coordinates() %}
@@ -82,7 +82,7 @@
     {% set state = report.detectorId == membership.id ? 'Sonde adverse aperçue' : (report.result == 'detected' ? 'Sondes détectées' : report.intelCategories~' catégorie(s)') %}
     {% set stateClass = report.result == 'detected' ? 'is-risk' : '' %}
     {% set extra = espionageCommander(report, report.detectorId == membership.id) %}
-{% elseif entry.kind == 'diplomatic' %}
+{% elseif entry.route == 'app_diplomatic_report' %}
     {% set routeName = 'app_diplomatic_report' %}
     {% set title = report.subjectLabel %}
     {% set location = report.location ?? report.guildName ?? '—' %}
@@ -106,7 +106,7 @@
 {% endif %}
 <a class="report-row{{ entryNew ? ' is-unread' : '' }}" {% if entry.kind == 'combat' and entry.key == selectedKey %}aria-current="true"{% endif %}
    href="{{ detailUrl }}">
-    <span class="report-copy"><strong>{{ title }}</strong>{% if entryNew %}<span class="report-new-label">Nouveau</span>{% endif %}{% if extra %}<small>{{ extra }}</small>{% endif %}</span>
+    <span class="report-copy"><strong>{{ title }}</strong>{% if entryNew %}<span class="report-new-label{{ entry.kind in ['espionage', 'combat'] ? ' report-risk-label' }}">Nouveau</span>{% endif %}{% if extra %}<small>{{ extra }}</small>{% endif %}</span>
     <span class="player-report-type">
         <span class="player-report-kind">{{ reportKinds[entry.kind]|default('Rapport') }}</span>
         <span class="badge core-report-state {{ stateClass }}">{{ state }}</span>
