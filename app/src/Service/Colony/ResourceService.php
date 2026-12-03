@@ -355,9 +355,10 @@ final class ResourceService
         $simulation = $this->simulateRange($planet, $levels, $stocks, $from, $now, $economicInventory, $windows, $timeline, $periods);
         foreach($this->catalog->rules()['resources'] as $slug=>$label){
             $result[$slug]['stock']=max(0.0,(float)($simulation['stocks'][$slug]??0));
-            $result[$slug]['rate']=(float)($simulation['rates'][$slug]??0.0);
-            $rate = $result[$slug]['rate'];
+            $rate = (float) ($simulation['rates'][$slug] ?? 0.0);
+            // Le solde affiché et son estimation partagent le même seuil de stabilité.
             if (abs($rate) > 1e-9) {
+                $result[$slug]['rate'] = $rate;
                 $stock = $result[$slug]['stock'];
                 $remaining = $rate > 0 ? max(0.0, $result[$slug]['capacity'] - $stock) : $stock;
                 $result[$slug]['estimateSeconds'] = (int) ceil($remaining / abs($rate));
