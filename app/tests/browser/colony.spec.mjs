@@ -266,8 +266,11 @@ test('Bénéfices des niveaux, arbre technologique et prérequis visuels',async(
   await expect(page).toHaveURL(/#tech-vector_propulsion-basic\/dependances$/);
   await expect(detail.getByRole('heading', { name: 'Dépendances', exact: true })).toBeVisible();
   const dependencies = detail.locator('.guide-dependencies .guide-rows');
-  await expect(dependencies).toContainText('Génie civil');
-  await expect(dependencies).toContainText('Laboratoire');
+  await expect(dependencies.getByRole('button', { name: 'Laboratoire colonial', exact: true })).toBeVisible();
+  await expect(dependencies.getByRole('button', { name: 'Architecture navale', exact: true })).toBeVisible();
+  const earlier = detail.locator('details.guide-secondary').filter({ has: page.locator('summary').filter({ hasText: /^Étapes précédentes \(/ }) });
+  await earlier.locator('summary').click();
+  await expect(earlier.getByText('Génie civil colonial', { exact: true })).toBeVisible();
 });
 
 test('La préférence révèle les rangs verrouillés du catalogue', async ({page}) => {
