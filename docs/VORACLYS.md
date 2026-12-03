@@ -10,7 +10,7 @@ Dans la vue du système solaire, le Léviathan se déplace entre les orbites. **
 
 Dans la vue générale, **À surveiller** annonce l’arrivée dans un système où vous possédez une colonie, puis indique jusqu’à quand le Léviathan y stationne. Une poursuite visant votre colonie apparaît aussi dans **Alertes urgentes**, avec l’heure d’impact et un lien vers la défense.
 
-La fiche illustrée de chaque apparition s’ouvre depuis **Événements et bonus**. Le journal de la corvette Traverse raconte comment les veilleurs ont compris que le Léviathan suivait les moteurs. La fiche réunit le statut public, le calendrier et les conséquences propres à la chasse.
+La fiche illustrée de chaque apparition s’ouvre depuis **Événements et bonus**. La canonnière de la *Traverse* raconte le premier assaut, de la première écaille touchée au Souffle sur les croiseurs. Son journal suit les survivants jusqu’à l’interception et au relais des batteries de leur colonie. La fiche réunit le statut public, le calendrier et les conséquences propres à la chasse.
 
 ## Ouvrir une chasse
 

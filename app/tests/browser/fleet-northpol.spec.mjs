@@ -122,8 +122,10 @@ test('Northpol et Voraclys animent le système public sans découvrir ses planè
         await expect.poll(() => art.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
         await current.getByRole('link',{name:'Consulter la fiche · Signal de recette'}).click();
         await expect(page.getByRole('heading',{name:'Le Dévoreur de mondes'})).toBeVisible();
-        await page.getByText('Lire le journal du premier contact', {exact:true}).press('Enter');
-        await expect(page.getByText(/La corvette.*reçut l’ordre/)).toBeVisible();
+        await page.getByText('Lire le journal de combat de la Traverse', {exact:true}).press('Enter');
+        await expect(page.getByText(/Un seul Souffle traversa la ligne des croiseurs/)).toBeVisible();
+        await expect(page.getByText(/les batteries de la colonie et les flottes de secours ouvrirent le feu/)).toBeVisible();
+        await expectNoPageOverflow(page);
         await expect(page.locator('.event-cover img')).toHaveAttribute('src', /voraclys-720/);
         await page.getByRole('link',{name:'Retour aux événements'}).click();
         const drawer = page.getByRole('region', {name:'Événements de l’univers'});
@@ -207,7 +209,7 @@ test('Northpol : devis au clavier sur mobile, départ unique et arrivée visible
         const mobile = await context.newPage();
         await mobile.goto(boardPath);
         await mobile.getByText('Lire la transmission des veilleurs', {exact:true}).press('Enter');
-        await expect(mobile.getByText(/Sur la fréquence d’approche/)).toBeVisible();
+        await expect(mobile.getByText(/assez de carburant pour rester en orbite/)).toBeVisible();
         await expectNoPageOverflow(mobile);
         await mobile.screenshot({ path: info.outputPath('northpol-390.png'), fullPage: true, animations: 'disabled' });
         await mobile.getByRole('link', { name: 'Préparer une flotte', exact: true }).press('Enter');
