@@ -84,7 +84,7 @@ final class FirstStepsView
         ],
         'espionage' => [
             'title' => 'Premier rapport d’espionnage PNJ',
-            'explanation' => 'Un rapport « Détecté » ne contient aucun renseignement. Même sans détection, les informations ne sont pas garanties.',
+            'explanation' => 'Une sonde détectée relève les stocks et la présence de forces. Une arrivée discrète peut aussi révéler leur composition.',
             'action' => 'Préparez l’espionnage guidé avec exactement une Sonde de reconnaissance basique, sans escorte, vers une planète connue au propriétaire indiqué « PNJ ». La sonde envoyée est consommée à l’arrivée. Le rapport du tutoriel donne droit au remplacement d’une sonde, une seule fois par compte, même si elle est détectée.',
             'label' => 'Préparer un espionnage PNJ',
             'mission' => 'spy',

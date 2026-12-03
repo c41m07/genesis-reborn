@@ -823,6 +823,45 @@ final class GameRepository
             ->getQuery()->getResult();
     }
 
+    /** Même périmètre pour la détection locale, la présence et la composition exacte. */
+    private function espionageShipsOn(Planet $planet): \Doctrine\ORM\QueryBuilder
+    {
+        $ships = $this->em->createQueryBuilder();
+        if ($planet->npcPlanet && $planet->owner === null) {
+            $ships->from(\App\Entity\PlanetNpcShip::class, 's')->where('s.planet = :planet');
+        } else {
+            $ships->from(FleetShip::class, 's')->join('s.fleet', 'f')
+                ->where("(f.homePlanet = :planet AND f.status = 'idle') OR (f.destination = :planet AND f.status IN ('orbiting', 'defending'))");
+        }
+        return $ships->andWhere('s.quantity > 0')->setParameter('planet', $planet);
+    }
+
+    public function espionageLocalProbeCount(Planet $planet): int
+    {
+        return (int) $this->espionageShipsOn($planet)->select('SUM(s.quantity)')
+            ->andWhere("s.slug = 'probe'")->getQuery()->getSingleScalarResult();
+    }
+
+    /** @return list<array{slug:string,tier:string,quantity:int|string}> */
+    public function espionageShipComposition(Planet $planet): array
+    {
+        return $this->espionageShipsOn($planet)->select('s.slug, s.tier, SUM(s.quantity) AS quantity')
+            ->groupBy('s.slug, s.tier')->orderBy('s.slug')->addOrderBy('s.tier')->getQuery()->getArrayResult();
+    }
+
+    /** L'instantané minimal constate la présence sans charger la composition. */
+    public function espionageForcePresence(Planet $planet): array
+    {
+        $ships = $this->espionageShipsOn($planet)->select('1')->setMaxResults(1);
+        $defenses = $this->em->createQueryBuilder()->select('1')->from(\App\Entity\PlanetDefense::class, 'd')
+            ->where('d.planet = :planet AND d.quantity > 0')->setParameter('planet', $planet)->setMaxResults(1);
+
+        return [
+            'fleets' => $ships->getQuery()->getOneOrNullResult() !== null,
+            'defenses' => $defenses->getQuery()->getOneOrNullResult() !== null,
+        ];
+    }
+
     /** @return list<array{id: int, createdAt: \DateTimeImmutable, targetName: string}> */
     public function recentEspionageReportOptions(PlayerUniverse $membership): array
     {

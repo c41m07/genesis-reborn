@@ -55,7 +55,7 @@ final class CatalogueDetailsTest extends KernelTestCase
         foreach([['ships','probe'],['technologies','signature_masking'],['technologies','intelligence_countermeasures'],['technologies','tactical_intelligence']] as [$group,$slug]) {
             $details=$this->describe($group,$slug);
             $text=implode(' ',array_merge(...array_column($details['sections'],'paragraphs')));
-            foreach(['Basique : 50 %','Intermédiaire : 40 %','Supérieur : 30 %','moyenne est pondérée','tranche complète de 5 sondes','limite de 20 points','quel que soit son rang','aucun bonus de renseignement','essais Alpha'] as $expected) self::assertStringContainsString($expected,$text);
+            foreach(['Basique : 50 %','Intermédiaire : 40 %','Supérieur : 30 %','moyenne est pondérée','tranche complète de 5 sondes','limite de 20 points','quel que soit son rang','10 / 30 / 50 %','essais Alpha'] as $expected) self::assertStringContainsString($expected,$text);
         }
     }
 

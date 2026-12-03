@@ -278,8 +278,8 @@ final class FirstStepsTest extends KernelTestCase
         $report = $reports->findOneBy(['sender' => $membership, 'target' => $target]);
         self::assertNotNull($report);
         self::assertSame('detected', $report->result);
-        self::assertSame(0, $report->intelCategories);
-        self::assertSame([], $report->snapshot);
+        self::assertSame(1, $report->intelCategories);
+        self::assertSame('masked', $report->snapshot['detail']);
         self::assertSame(1, $report->probesSent);
         self::assertSame(0, $this->entityManager->getRepository(FleetShip::class)->findOneBy(['fleet' => $flight, 'slug' => 'probe'])?->quantity);
         self::assertSame(['espionage' => true], $this->guide->completed($membership));

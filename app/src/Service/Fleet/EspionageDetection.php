@@ -3,7 +3,7 @@ namespace App\Service\Fleet;
 
 final class EspionageDetection
 {
-    /** Les rangs des sondes ne modifient que la détection, jamais le renseignement. */
+    /** La moyenne des bases par rang conserve sa précision jusqu’au bornage final. */
     public static function chance(array $probesByTier,int $counterLevel,int $stealthLevel,int $defensiveProbes,array $settings): int
     {
         $count=0;$weightedBase=0.0;

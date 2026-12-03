@@ -938,9 +938,9 @@ réel n’est appliqué. Les scénarios volumineux validés passent en calcul di
 [suivi technique](CADRAGE_OUTILS_STRATEGIQUES.md).
 
 Seuls ses vaisseaux disponibles et un rapport d’espionnage encore accessible
-peuvent être repris automatiquement. Le rapport est daté ; ses catégories absentes
-restent inconnues, même si le formulaire propose des hypothèses à zéro. Une
-modification de ses valeurs est présentée comme une hypothèse.
+peuvent être repris automatiquement. Le rapport est daté. Un groupe dont l’absence
+est confirmée vaut zéro. Une quantité inconnue reste à renseigner. Le joueur
+peut confirmer une hypothèse pour cet essai.
 
 Un empire peut enregistrer 20 compositions au maximum dans son univers, avec
 nom, types, rangs et quantités, puis les charger depuis une de ses colonies.
@@ -959,23 +959,45 @@ absent. Les résultats sont paginés par 50 et les dates utilisent le fuseau cho
 
 ## Espionnage
 
-Décision du 14 novembre 2026 : ces valeurs sont une base d’essais Alpha, pas un équilibrage confirmé par les joueurs. Configuration : `app/config/game/espionage.yaml`.
+Équilibrage du 3 décembre 2026. Les paramètres se trouvent dans `app/config/game/espionage.yaml`.
 
 Dans la liste des renseignements et dans le rapport, l’expéditeur voit le propriétaire observé à l’arrivée. Pour les anciens rapports, le nom est affiché lorsque la date d’acquisition confirme la possession de la planète. Les coordonnées du rapport ouvrent son système sur la carte. Dans un nouveau rapport de détection reçu, le défenseur voit le nom de l’expéditeur si le système d’origine lui était connu lors de la détection.
 
 Depuis les deux vues de Galaxie, l’envoi rapide permet de combiner les rangs dans la limite de 100 sondes au total et de la taille de flotte autorisée. Le stock de la colonie de départ est vérifié pour chaque rang au départ.
 
-Le risque de détection de base vaut 50 % pour une sonde Basique, 40 % pour une Intermédiaire et 30 % pour une Supérieure. Pour plusieurs rangs, prendre la moyenne pondérée par leurs quantités, sans arrondi intermédiaire. Le rang n’ajoute aucun renseignement.
+Le risque de détection de base vaut 50 % pour une sonde Basique, 40 % pour une Intermédiaire et 30 % pour une Supérieure. Pour plusieurs rangs, prendre la moyenne pondérée par leurs quantités, sans arrondi intermédiaire.
 
 Le bonus défensif vaut `min(20, floor(sondes présentes / 5))` points : 0 à 4 sondes donnent 0 point ; 5 donnent 1 ; 99 donnent 19 ; 100 ou davantage donnent 20. Chaque sonde compte pour une unité, quel que soit son rang. Le périmètre reste celui du moteur : sondes dans les flottes inactives de la planète, en défense ou en orbite sur elle ; les trajets ne sont pas ajoutés. Une planète PNJ sans propriétaire conserve le décompte de sa garnison de sondes et ses recherches PNJ.
 
-`Détection brute = base pondérée + 10 × Discipline du secret adverse − 10 × Écran de brouillage de l’espion + (sondes envoyées − 1) + bonus défensif`.
+`Détection brute = base pondérée + 5 × Discipline du secret adverse − 5 × Écran de brouillage de l’espion + (sondes envoyées − 1) + bonus défensif`.
 
 Les niveaux effectifs conservent la somme pondérée des rangs par 1 / 1,25 / 1,5625, arrondie comme auparavant. Limiter ensuite la détection brute entre 5 et 95 %, puis arrondir une seule fois à l’entier le plus proche. La chance de réussite vaut `100 − détection finale` : aucun investissement ne garantit automatiquement le verdict.
 
 Exemples à technologies égales : une sonde Supérieure face à 100 sondes défensives donne 30 + 20 = 50 % de détection et 50 % de réussite. Quatre Basiques et une Supérieure donnent une base de 46 %, puis 50 % de détection après les quatre sondes supplémentaires, sans défense locale.
 
-Le score reste `1 + Analyse tactique de l’espion − Analyse tactique adverse + sondes supplémentaires`, avec plancher nul et cinq catégories au maximum : ressources, bâtiments, recherches, flottes, défenses. Une détection ne révèle rien et avertit le propriétaire. Toutes les sondes envoyées sont consommées à l’arrivée, succès ou détection. Les coûts, prérequis, transports, permissions, vacances et protections restent inchangés. Les anciens rapports conservent le risque enregistré lors de leur résolution ; ils ne sont pas recalculés rétroactivement.
+Une détection alerte le propriétaire présent et livre à l’espion les stocks et deux indications de présence (flotte, défenses). À l’arrivée discrète, comparer les deux scores effectifs d’Analyse tactique. Le complet part à 10 / 30 / 50 % pour Basique / Intermédiaire / Supérieure, avec la moyenne des bases pondérée par les quantités. Ajouter 10 points par point effectif d’avance, borner à 0–100 % et arrondir à l’entier le plus proche. Seul un rapport complet inclut production, capacités, bâtiments et recherches. La composition exacte ajoute aux stocks les quantités des vaisseaux et des défenses par type et rang.
+
+Après un échec au tirage du complet, la composition est exacte jusqu’à deux points de retard inclus. Dès trois points de retard, la probabilité de la masquer vaut 10 % puis augmente de 10 points par point de retard, jusqu’à 100 %. Si la composition est masquée, deux sondes ou plus bénéficient d’un unique tirage de rattrapage à 50 % pour obtenir la composition exacte. Le nombre seul ne donne jamais le complet. Toute information absente du relevé reste inconnue dans le simulateur. Une absence de forces explicitement observée confirme un zéro.
+
+Chaque nouveau vol possède ses propres tirages, y compris à la même minute vers la même colonie. Une arrivée déjà résolue conserve son effet unique. Toutes les sondes envoyées sont consommées à l’arrivée. La reconnaissance dédiée de la campagne pirate conserve son rapport complet même en cas de détection. Premiers pas conserve sa sonde Basique, sa cible admissible et la restitution unique prévue. Les archives restent lisibles avec les seules catégories historiquement relevées.
+
+### Probabilités par mission avant et après
+
+Une seule sonde, aucune sonde défensive locale. Le même écart effectif vaut ici pour les deux oppositions technologiques. Avant, toute détection donnait zéro information. Après, toute détection donne le relevé minimal. Les trois dernières colonnes totalisent 100 %. Dans ces exemples, aucun masquage après passage discret.
+
+| Rang | Écart | Avant, détectée | Avant, issue discrète et probabilité par mission | Après, détectée | Après, composition seule | Après, complet |
+| --- | ---: | ---: | --- | ---: | ---: | ---: |
+| Basique | −2 | 70 % | Sans renseignement 30 % | 60 % | 40 % | 0 % |
+| Basique | 0 | 50 % | Stocks et production 50 % | 50 % | 45 % | 5 % |
+| Basique | +2 | 30 % | Ressources, bâtiments, recherches 70 % | 40 % | 42 % | 18 % |
+| Intermédiaire | −2 | 60 % | Sans renseignement 40 % | 50 % | 45 % | 5 % |
+| Intermédiaire | 0 | 40 % | Stocks et production 60 % | 40 % | 42 % | 18 % |
+| Intermédiaire | +2 | 20 % | Ressources, bâtiments, recherches 80 % | 30 % | 35 % | 35 % |
+| Supérieure | −2 | 50 % | Sans renseignement 50 % | 40 % | 42 % | 18 % |
+| Supérieure | 0 | 30 % | Stocks et production 70 % | 30 % | 35 % | 35 % |
+| Supérieure | +2 | 10 % | Ressources, bâtiments, recherches 90 % | 20 % | 24 % | 56 % |
+
+À égalité, même au plafond, 70 % des Supérieures passent et la moitié de ces passages donnent le complet. À +2 dans les deux domaines, 80 % passent et 70 % de ces passages aboutissent au complet, soit 56 % par mission.
 
 ## Profils des joueurs et pages de guildes — 14 novembre 2026
 

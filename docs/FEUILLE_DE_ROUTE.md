@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Équilibrage de l’espionnage — 3 décembre 2026
+
+Lot en branche dédiée. Le rapport existant distingue stocks, présence de forces et composition précise. Son lien vers le simulateur conserve les informations inconnues et l’audience privée. La recette couvre aussi les arrivées concurrentes et les rapports historiques. [Règles et probabilités](REGLES.md#espionnage).
+
 ## Retours des joueurs — 1er décembre 2026
 
 Le sélecteur d’escorte indique les contres propres à la formation pirate révélée. Les cartes de Mes colonies affichent les points de bâtiments de chaque planète au propriétaire. Dans les conversations, les boutons appliquent la mise en forme et les captures peuvent être collées ou jointes. La livraison des images sur une autre instance nécessite la migration documentée dans le [guide de la messagerie](MESSAGERIE_MARKDOWN.md).
@@ -2263,9 +2267,7 @@ de récompense. Espionnage, colonisation et entraînement restent hors lot.
 ### Premiers pas : rapport d’espionnage PNJ et première colonisation
 
 Le premier rapport d’une vraie mission d’espionnage arrivée sur un monde PNJ
-natif sans propriétaire valide la découverte du parcours. Un rapport
-« détecté » ne fournit aucun renseignement ; même sans détection, les
-informations peuvent être partielles ou absentes. Le guide explique de viser
+natif sans propriétaire valide la découverte du parcours. Le contenu du rapport suit les [règles d’espionnage](REGLES.md#espionnage). Le guide explique de viser
 une planète connue, de prévoir une sonde consommée, et de retenter avec une
 nouvelle sonde si nécessaire. Il ne présélectionne aucune destination et ne
 lance aucune mission.
@@ -2321,9 +2323,7 @@ un PNJ natif connu, jamais un joueur ni un empire oublié. Si la cible cesse
 d’être éligible avant l’arrivée, la mission guidée n’exécute pas l’espionnage.
 Un rapport effectivement produit avec perte réelle de la sonde restaure une
 sonde au hangar de départ, détectée ou non, une seule fois par compte.
-Un rapport « détecté » peut ne contenir aucun renseignement ; le pilote ne
-change pas les résultats tactiques, les sondes consommées en dehors du guide
-ni la campagne à venir. Aucun barème de progression cible n’est mesuré ici.
+Le guide utilise le résultat tactique de la mission. Aucun barème de progression cible n’est mesuré ici.
 
 Déploiement local futur : appliquer normalement en base dédiée la migration
 additive `Version20261120000830` (drapeaux à faux pour les actions existantes,

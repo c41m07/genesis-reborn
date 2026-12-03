@@ -1,7 +1,7 @@
 <?php
 namespace App\Service\Fleet;
 
-use App\Entity\{EspionageReport, Fleet, FleetShip, Planet, PlanetBuilding, PlanetDefense, PlanetNpcShip, PlayerDiscovery, PlayerTechnology, PlayerUniverse};
+use App\Entity\{EspionageReport, Fleet, FleetShip, Planet, PlanetBuilding, PlanetDefense, PlayerDiscovery, PlayerTechnology, PlayerUniverse};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
@@ -30,9 +30,13 @@ final class EspionageService
         $targetTech = $target->owner ? $this->techLevel($target->owner, 'tactical_intelligence') : $this->npcResearch($target, 'tactical_intelligence');
         $targetCounter = $target->owner ? $this->techLevel($target->owner, 'intelligence_countermeasures') : $this->npcResearch($target, 'intelligence_countermeasures');
         $settings = $this->catalog->all('espionage');
-        $probesByTier=[];
-        foreach($this->repo->all(FleetShip::class,['fleet'=>$fleet,'slug'=>'probe']) as $probe) $probesByTier[$probe->tier]=($probesByTier[$probe->tier]??0)+$probe->quantity;
-        $detectionChance=EspionageDetection::chance($probesByTier,$targetCounter,$senderStealth,$this->localProbeCount($target),$settings);
+        $probesByTier = [];
+        foreach ($this->repo->all(FleetShip::class, ['fleet' => $fleet, 'slug' => 'probe']) as $probe) {
+            $probesByTier[$probe->tier] = ($probesByTier[$probe->tier] ?? 0) + $probe->quantity;
+        }
+        $detectionChance = EspionageDetection::chance(
+            $probesByTier, $targetCounter, $senderStealth, $this->repo->espionageLocalProbeCount($target), $settings,
+        );
         $detected = $this->randomizer->getInt(1, 100) <= $detectionChance;
         $report = new EspionageReport();
         $report->sender = $fleet->playerUniverse;
@@ -45,18 +49,14 @@ final class EspionageService
         $report->targetEspionageLevel = $targetTech;
         $report->targetCounterEspionageLevel = $targetCounter;
         $report->result = $detected ? 'detected' : 'success';
+        $detail = $detected ? 'masked' : EspionageIntelligence::detail($probesByTier, $senderTech - $targetTech, $settings, $this->randomizer);
+        $report->snapshot = $this->snapshot($target, $detail);
+        $report->intelCategories = count(array_intersect(['resources', 'fleets', 'defenses', 'buildings', 'research'], array_keys($report->snapshot)));
         if ($detected) {
             $report->detectedBy = $target->owner?->isPlayerControlled() ? $target->owner : null;
             $report->identifiedSenderName = $this->notifyTarget($fleet, $target);
-            $this->notifications->enqueue($fleet->playerUniverse, 'Vos sondes ont été détectées sur ' . $target->name . '. Aucun renseignement n’a été obtenu.',journalKind:'spy');
+            $this->notifications->enqueue($fleet->playerUniverse, 'Vos sondes ont été détectées sur ' . $target->name . '. Les stocks et la présence de forces ont été relevés.',journalKind:'spy');
         } else {
-            $categories = $settings['intel_categories'] ?? ['resources', 'buildings', 'research', 'fleets', 'defenses'];
-            $score = max(0, (int) ($settings['report_score_base'] ?? 1) + $senderTech - $targetTech + $probeCount - 1);
-            $report->intelCategories = min(count($categories), $score);
-            $snapshot = $this->snapshot($target);
-            foreach (array_slice($categories, 0, $report->intelCategories) as $category) {
-                if (array_key_exists($category, $snapshot)) $report->snapshot[$category] = $snapshot[$category];
-            }
             $this->notifications->enqueue($fleet->playerUniverse, 'Rapport d’espionnage disponible : ' . $target->name . '.',journalKind:'spy');
         }
         $this->manager->save($report);
@@ -76,47 +76,80 @@ final class EspionageService
         return (int) ($this->catalog->all('planet_conquest')['levels'][$planet->conquestLevel]['research'][$slug] ?? 0);
     }
 
-    private function localProbeCount(Planet $planet): int
+    private function snapshot(Planet $planet, string $detail): array
     {
-        if ($planet->npcPlanet && !$planet->owner) {
-            return $this->repo->one(PlanetNpcShip::class, ['planet' => $planet, 'slug' => 'probe'])?->quantity ?? 0;
+        $resources = $this->resources->snapshot($planet);
+        if ($detail !== 'complete') {
+            $resources = array_map(static fn (array $resource): array => [
+                'label' => $resource['label'],
+                'stock' => $resource['stock'],
+            ], $resources);
         }
-        $total = 0;
-        foreach ($this->repo->all(Fleet::class, ['homePlanet' => $planet, 'status' => 'idle']) as $fleet) $total += $this->shipCount($fleet, 'probe');
-        foreach (['orbiting', 'defending'] as $status) foreach ($this->repo->all(Fleet::class, ['destination' => $planet, 'status' => $status]) as $fleet) $total += $this->shipCount($fleet, 'probe');
-        return $total;
-    }
+        $snapshot = ['detail' => $detail, 'resources' => $resources];
+        if ($detail === 'masked') {
+            $snapshot['presence'] = $this->repo->espionageForcePresence($planet);
+            return $snapshot;
+        }
 
-    private function shipCount(Fleet $fleet, string $slug): int
-    {
-        return array_sum(array_map(static fn($ship)=>$ship->quantity,$this->repo->all(FleetShip::class,['fleet'=>$fleet,'slug'=>$slug])));
-    }
-
-    private function snapshot(Planet $planet): array
-    {
         $universe = $planet->solarSystem->galaxy->universe;
-        $buildings = [];
-        foreach ($this->repo->all(PlanetBuilding::class, ['planet' => $planet]) as $building) if($building->level>0)$buildings[$building->slug][$building->tier]=['label'=>$this->catalog->getTierForUniverse($universe,'buildings',$building->slug,$building->tier)['label'],'level'=>$building->level];
-        $research = [];
-        if ($planet->owner) {
-            foreach ($this->repo->all(PlayerTechnology::class, ['playerUniverse' => $planet->owner]) as $tech) if($tech->level>0)$research[$tech->slug][$tech->tier]=['label'=>$this->catalog->getTierForUniverse($universe,'technologies',$tech->slug,$tech->tier)['label'],'level'=>$tech->level];
-        } elseif ($planet->npcPlanet) {
-            foreach ($this->catalog->all('planet_conquest')['levels'][$planet->conquestLevel]['research'] ?? [] as $slug => $level) if ($level > 0) $research[$slug] = ['label' => $this->catalog->withTier($this->catalog->get('technologies', $slug), 'basic')['label'] ?? $slug, 'level' => $level];
-        }
         $fleets = [];
-        if ($planet->npcPlanet && !$planet->owner) {
-            foreach ($this->repo->all(PlanetNpcShip::class, ['planet' => $planet]) as $ship) if ($ship->quantity > 0) $fleets[$ship->slug] = ['label' => $this->catalog->withTier($this->catalog->get('ships', $ship->slug), 'basic')['label'] ?? $ship->slug, 'quantity' => $ship->quantity];
-        } else {
-            $present = $this->repo->all(Fleet::class, ['homePlanet' => $planet, 'status' => 'idle']);
-            foreach (['orbiting', 'defending'] as $status) $present = array_merge($present, $this->repo->all(Fleet::class, ['destination' => $planet, 'status' => $status]));
-            foreach ($present as $fleet) foreach ($this->repo->all(FleetShip::class, ['fleet' => $fleet]) as $ship) if ($ship->quantity > 0) {
-                $key=$ship->slug.':'.$ship->tier;$fleets[$key]['label']=$this->catalog->getTierForUniverse($universe,'ships',$ship->slug,$ship->tier)['label'];
-                $fleets[$key]['quantity']=($fleets[$key]['quantity']??0)+$ship->quantity;
-            }
+        foreach ($this->repo->espionageShipComposition($planet) as $ship) {
+            $tier = $ship['tier'];
+            $slug = $ship['slug'];
+            $fleets[$slug.':'.$tier] = [
+                'label' => $this->catalog->getTierForUniverse($universe, 'ships', $slug, $tier)['label'],
+                'tier' => $tier,
+                'quantity' => (int) $ship['quantity'],
+            ];
         }
         $defenses = [];
-        foreach ($this->repo->all(PlanetDefense::class, ['planet' => $planet]) as $defense) if ($defense->quantity > 0) $defenses[$defense->slug . ':' . $defense->tier] = ['label' => $this->catalog->getTierForUniverse($universe,'defenses',$defense->slug,$defense->tier)['label'], 'quantity' => $defense->quantity];
-        return ['resources' => $this->resources->snapshot($planet), 'buildings' => $buildings, 'research' => $research, 'fleets' => $fleets, 'defenses' => $defenses];
+        foreach ($this->repo->all(PlanetDefense::class, ['planet' => $planet]) as $defense) {
+            if ($defense->quantity > 0) {
+                $defenses[$defense->slug.':'.$defense->tier] = [
+                    'label' => $this->catalog->getTierForUniverse($universe, 'defenses', $defense->slug, $defense->tier)['label'],
+                    'tier' => $defense->tier,
+                    'quantity' => $defense->quantity,
+                ];
+            }
+        }
+        $snapshot['fleets'] = $fleets;
+        $snapshot['defenses'] = $defenses;
+        if ($detail !== 'complete') {
+            return $snapshot;
+        }
+
+        $buildings = [];
+        foreach ($this->repo->all(PlanetBuilding::class, ['planet' => $planet]) as $building) {
+            if ($building->level > 0) {
+                $buildings[$building->slug][$building->tier] = [
+                    'label' => $this->catalog->getTierForUniverse($universe, 'buildings', $building->slug, $building->tier)['label'],
+                    'level' => $building->level,
+                ];
+            }
+        }
+        $research = [];
+        if ($planet->owner) {
+            foreach ($this->repo->all(PlayerTechnology::class, ['playerUniverse' => $planet->owner]) as $tech) {
+                if ($tech->level > 0) {
+                    $research[$tech->slug][$tech->tier] = [
+                        'label' => $this->catalog->getTierForUniverse($universe, 'technologies', $tech->slug, $tech->tier)['label'],
+                        'level' => $tech->level,
+                    ];
+                }
+            }
+        } elseif ($planet->npcPlanet) {
+            foreach ($this->catalog->all('planet_conquest')['levels'][$planet->conquestLevel]['research'] ?? [] as $slug => $level) {
+                if ($level > 0) {
+                    $research[$slug]['basic'] = [
+                        'label' => $this->catalog->getTierForUniverse($universe, 'technologies', $slug, 'basic')['label'],
+                        'level' => $level,
+                    ];
+                }
+            }
+        }
+        $snapshot['buildings'] = $buildings;
+        $snapshot['research'] = $research;
+        return $snapshot;
     }
 
     private function notifyTarget(Fleet $fleet, Planet $target): ?string
