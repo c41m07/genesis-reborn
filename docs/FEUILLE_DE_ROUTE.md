@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Installation mobile — 3 décembre 2026
+
+Le lot prépare l’installation du jeu depuis le navigateur Android ou iPhone. L’accueil public explique le geste dans une aide dépliable. [Installation et lancement](../README.md#installer-le-jeu-sur-mobile).
+
 ## Tableau de bord administrateur — 3 décembre 2026
 
 L’accueil relie les interventions aux formulaires et présente le journal sur sept jours et les missions par état. Les quatre rubriques partagent leurs repères visuels avec les listes, fiches, éditeurs et confirmations. La demande de sauvegarde passe par le script hôte existant. Le contrôle d’exploitation restant consiste à configurer son relevé périodique sur l’instance de livraison et à constater une première archive vérifiée depuis le panneau. Planification non vérifiable depuis le dépôt. [Parcours](EDITEURS_ADMIN.md#tableau-de-bord) · [Mise en service](SAUVEGARDES.md#demandes-du-tableau-de-bord).

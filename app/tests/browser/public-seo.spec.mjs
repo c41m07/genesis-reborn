@@ -32,3 +32,37 @@ test('Pages publiques : métadonnées initiales, clavier, contrastes et petits �
     }
   }
 });
+
+test('Installation mobile depuis l’accueil public et la connexion', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const help = page.getByText('Installer le jeu sur mobile', { exact: true });
+  await help.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Android avec Chrome.')).toBeVisible();
+  await expect(page.getByText('iPhone avec Safari.')).toBeVisible();
+  await expect(page.getByText('Une connexion Internet est nécessaire pour jouer.')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  await page.getByRole('link', { name: 'Déjà commandant ? Connexion' }).click();
+  const client = await page.context().newCDPSession(page);
+  const manifest = await client.send('Page.getAppManifest');
+  expect(manifest.errors).toEqual([]);
+  const { installabilityErrors } = await client.send('Page.getInstallabilityErrors');
+  expect(installabilityErrors).toEqual([]);
+  const app = JSON.parse(manifest.data);
+  expect(app).toMatchObject({ name: 'Genesis Reborn', start_url: '/', id: '/', scope: '/', display: 'standalone' });
+  const sizes = await page.evaluate(async ({ icons, manifestUrl }) => {
+    const urls = icons.map(icon => new URL(icon.src, manifestUrl));
+    urls.push(document.querySelector('link[rel="apple-touch-icon"]').href);
+    return Promise.all(urls.map(async url => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }));
+  }, { icons: app.icons, manifestUrl: manifest.url });
+  expect(sizes).toEqual(expect.arrayContaining([[192, 192], [512, 512], [180, 180]]));
+  await page.goto(new URL(app.start_url, manifest.url).href);
+  await expect(page.getByRole('link', { name: 'Créer mon compte' })).toBeVisible();
+});
