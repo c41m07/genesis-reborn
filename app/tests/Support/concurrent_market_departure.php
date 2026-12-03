@@ -8,11 +8,13 @@ use App\Entity\{Planet, PlayerUniverse};
 use App\Kernel;
 use App\Service\Market\MarketConvoys;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Clock\MockClock;
 
 $input = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR);
 $kernel = new Kernel('test', true);
 $kernel->boot();
 $container = $kernel->getContainer()->get('test.service_container');
+$container->set('clock', new MockClock($input['now']));
 $em = $container->get(EntityManagerInterface::class);
 $connection = $em->getConnection();
 $params = $connection->getParams();
