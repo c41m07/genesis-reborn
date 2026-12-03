@@ -5,18 +5,20 @@ use App\Entity\{AdminAuditLog, BoostEvent, GameEvent, Player, Universe};
 use App\Manager\GameManager;
 use App\Service\Boost\ResourceBoxPolicy;
 use App\Service\Event\GameEventService;
+use App\Service\Universe\CoordinateResolver;
+use App\Repository\GameRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
 final class AdminEventPlanner
 {
-    public const MODELS=['bonus'=>'Bonus temporaire de production','announcement'=>'Annonce','challenge'=>'Défi collectif'];
+    public const MODELS=['bonus'=>'Bonus temporaire de production','announcement'=>'Annonce','challenge'=>'Défi collectif', 'voraclys'=>'Apparition de Voraclys'];
     public const OBJECTIVES=[
         'exploration'=>['label'=>'Découvrir de nouveaux systèmes','metric'=>'new_systems_discovered','help'=>'Les nouvelles découvertes effectuées pendant le défi sont comptées.'],
         'combat'=>['label'=>'Infliger des dégâts en combat','metric'=>'damage_dealt','help'=>'Les dégâts réellement enregistrés par les combats pendant le défi sont comptés.'],
         'transport'=>['label'=>'Livrer des ressources entre ses colonies','metric'=>'freight_delivered','help'=>'Les quantités effectivement livrées entre ses propres colonies sont comptées. Les dons entre joueurs sont exclus.'],
     ];
-    public function __construct(private EntityManagerInterface $em,private GameManager $manager,private ResourceBoxPolicy $boxes,private GameEventService $events,private ClockInterface $clock, private \App\Service\Player\ProfileCosmetics $cosmetics) {}
+    public function __construct(private EntityManagerInterface $em,private GameManager $manager,private ResourceBoxPolicy $boxes,private GameEventService $events,private ClockInterface $clock, private \App\Service\Player\ProfileCosmetics $cosmetics, private CoordinateResolver $coordinates, private GameRepository $game) {}
 
     public function prepare(string $model,array $input): array
     {
@@ -30,6 +32,16 @@ final class AdminEventPlanner
         if ($universeId===false || $universeId<0 || ($universeId>0 && !$universe)) throw new \DomainException('Univers introuvable.');
         $draft=['model'=>$model,'name'=>$name,'description'=>$description,'starts_at'=>$start->format('Y-m-d\TH:i'),'ends_at'=>$end->format('Y-m-d\TH:i'),'universe_id'=>$universeId,'universe_label'=>$universe?->name ?? 'Tous les univers'];
         if ($model==='bonus') $draft['percentage']=$this->number($input['percentage'] ?? null,.01,500,'Bonus de production');
+        if ($model === 'voraclys') {
+            if (!$universe || $universe->status !== 'active' || !$universe->isAccessible($start)
+                || ($universe->endsAt !== null && $end > $universe->endsAt)) {
+                throw new \DomainException('Choisissez un univers ouvert pendant toute l’apparition.');
+            }
+            $system = $this->coordinates->system($universe, (string) ($input['coordinates'] ?? ''));
+            $draft['coordinates'] = $system->galaxy->coordinateCode().':'.$system->number();
+            $draft['system_id'] = $system->id;
+            $draft['galaxy_id'] = $system->galaxy->id;
+        }
         if ($model==='challenge') {
             if (!$universe || $universe->status!=='active') throw new \DomainException('Choisissez un univers ouvert pour ce défi.');
             $duration=$end->getTimestamp()-$start->getTimestamp();
@@ -76,6 +88,24 @@ final class AdminEventPlanner
             $prepared=$this->prepare((string)($draft['model'] ?? ''),$draft);
             if (($prepared['box_signature'] ?? null)!==($draft['box_signature'] ?? null)) throw new \DomainException('Les modèles de boîtes ont changé. Recréez un aperçu avant de planifier.');
             if (($draft['reward_kind'] ?? null) === 'cosmetics' && $prepared['reward'] !== $draft['reward']) throw new \DomainException('Le lot cosmétique a changé. Vérifiez un nouvel aperçu.');
+            if ($prepared['model'] === 'voraclys') {
+                if ($prepared['system_id'] !== $draft['system_id']) {
+                    throw new \DomainException('Les coordonnées ont changé. Vérifiez un nouvel aperçu.');
+                }
+                if ($this->game->voraclysOverlapsUnderLock($universe, $this->date($prepared['starts_at']), $this->date($prepared['ends_at']))) {
+                    throw new \DomainException('Voraclys est déjà programmé dans cet univers pendant cette période.');
+                }
+                $event = $this->events->save($actor, null, [
+                    'name' => $prepared['name'], 'description' => $prepared['description'], 'type' => 'special',
+                    'status' => 'planned', 'starts_at' => $prepared['starts_at'], 'ends_at' => $prepared['ends_at'],
+                    'universe_id' => $universe->id, 'visible' => true,
+                    'parameters' => ['guided_key' => $key, 'voraclys' => [
+                        'system' => $prepared['system_id'], 'galaxy' => $prepared['galaxy_id'],
+                        'health' => 100, 'resting_since' => $this->date($prepared['starts_at'])->getTimestamp(),
+                    ]],
+                ]);
+                return ['kind' => 'event', 'id' => $event->id];
+            }
             if ($prepared['model']!=='challenge') {
                 $event=$this->events->save($actor,null,['name'=>$prepared['name'],'description'=>$prepared['description'],'type'=>$prepared['model']==='bonus'?'production_bonus':'announcement','status'=>'planned',
                     'starts_at'=>$prepared['starts_at'],'ends_at'=>$prepared['ends_at'],'universe_id'=>$prepared['universe_id'],'visible'=>true,'parameters'=>['guided_key'=>$key]+($prepared['model']==='bonus'?['percentage'=>$prepared['percentage']]:[])]);

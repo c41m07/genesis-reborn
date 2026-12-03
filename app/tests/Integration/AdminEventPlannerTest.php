@@ -52,6 +52,30 @@ final class AdminEventPlannerTest extends KernelTestCase
         return [$player, $planet];
     }
 
+    public function testVoraclysIsUniqueForAnOverlappingWindowAndVisibleOnlyAfterArrival(): void
+    {
+        [$admin, $planet] = $this->admin();
+        $planner = self::getContainer()->get(AdminEventPlanner::class);
+        $panel = self::getContainer()->get(\App\Service\Event\EventPanelService::class);
+        $system = $planet->solarSystem;
+        $draft = $planner->prepare('voraclys', [
+            'name' => 'Voraclys', 'starts_at' => '2026-11-09T12:05', 'ends_at' => '2026-11-09T14:00',
+            'universe_id' => $system->galaxy->universe->id, 'coordinates' => $system->galaxy->coordinateCode().':'.$system->number(),
+        ]);
+        $key = str_repeat('c', 32);
+        $event = $planner->publish($admin, $draft, $key);
+        self::assertSame($event, $planner->publish($admin, $draft, $key));
+        self::assertSame([null], array_column($panel->forPlayer($admin->currentPlayerUniverse), 'voraclys'));
+        $this->clock->sleep(300);
+        $signal = array_column($panel->forPlayer($admin->currentPlayerUniverse), 'voraclys')[0];
+        self::assertSame($system->id, $signal['system']);
+        self::assertSame(100.0, $signal['health']);
+        $draft['starts_at'] = '2026-11-09T13:00';
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('déjà programmé');
+        $planner->publish($admin, $draft, str_repeat('d', 32));
+    }
+
     private function admin(): array
     {
         [$player,$planet]=$this->playerAndPlanet();$player->roles=['ROLE_ADMIN'];$this->em->flush();return [$player,$planet];

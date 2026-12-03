@@ -3,6 +3,7 @@ namespace App\Service\Event;
 
 use App\Entity\PlayerUniverse;
 use App\Repository\{GameRepository, NorthpolBoardRepository};
+use App\Service\Voraclys\VoraclysHealth;
 use Psr\Clock\ClockInterface;
 
 final class EventPanelService
@@ -15,7 +16,19 @@ final class EventPanelService
         $items = $wave === null ? [] : [['northpol' => $wave]];
         foreach ($this->events->visibleFor($membership) as $event) {
             if (!empty($event->parameters['challenge_id'])) continue;
-            $items[]=['name'=>$event->name,'description'=>mb_substr($event->description,0,220),'startsAt'=>$event->startsAt,'endsAt'=>$event->endsAt,
+            $signal = null;
+            if ($event->type === 'special' && $event->universe?->id === $membership->universe->id
+                && $event->startsAt <= $this->clock->now() && isset($event->parameters['guided_key'], $event->parameters['voraclys'])) {
+                $state = $event->parameters['voraclys'];
+                $signal = [
+                    'system' => $state['system'], 'galaxy' => $state['galaxy'],
+                    'health' => VoraclysHealth::percentageAt(
+                        $state['health'], isset($state['resting_since']) ? new \DateTimeImmutable('@'.$state['resting_since']) : null,
+                        $this->clock->now()
+                    ),
+                ];
+            }
+            $items[]=['voraclys' => $signal, 'name'=>$event->name,'description'=>mb_substr($event->description,0,220),'startsAt'=>$event->startsAt,'endsAt'=>$event->endsAt,
                 'pending'=>false,'challenge'=>null,'bonus'=>$event->type==='production_bonus'?($event->parameters['percentage'] ?? null):null];
         }
         // Le panneau garde toutes ses occurrences en cours ou programmées, avec les mêmes critères que la liste.

@@ -333,3 +333,64 @@ test('Éditeurs : le défi accorde le lot de Noël à la clôture une seule fois
   await expect(page.getByLabel(/Titre : Gardien des étoiles/)).toBeVisible();
   await expect(page.getByLabel(/Bannière : Nuit polaire/)).toBeVisible();
 });
+
+test('Voraclys apparaît sur Galaxie pendant son créneau et respecte la découverte', async ({page, browser}, info) => {
+  const project = process.env.BROWSER_ROUTER;
+  const admin = await enter(page, true, 'Omega');
+  const galaxy = Number(queryIsolatedSql(project, `SELECT galaxy_id FROM solar_system s JOIN planet p ON p.solar_system_id=s.id WHERE p.id=${admin.planetId}`));
+  const unknown = Number(queryIsolatedSql(project, `SELECT s.id FROM solar_system s WHERE s.galaxy_id=${galaxy} AND NOT EXISTS (SELECT 1 FROM player_discovery d WHERE d.solar_system_id=s.id AND d.player_universe_id=${admin.memberId}) ORDER BY s.id LIMIT 1`));
+  const coordinate = queryIsolatedSql(project, `SELECT CONCAT(REPLACE(g.name,'Galaxie ',''),':',1+10*(s.coord_y DIV 3)+(s.coord_x DIV 3)) FROM solar_system s JOIN galaxy g ON g.id=s.galaxy_id WHERE s.id=${unknown}`);
+  const name = 'Voraclys en observation';
+  await define(page, 'voraclys', admin, name);
+  await page.getByLabel('Coordonnées du système').fill(coordinate);
+  await page.getByRole('button', {name:'Voir l’aperçu'}).click();
+  await expect(page.getByRole('region', {name:'Portée et confirmation'})).toContainText(coordinate);
+  await page.getByRole('button', {name:'Confirmer et planifier'}).click();
+  await expect(page).toHaveURL(/\/admin\/events$/);
+  const marker = page.getByRole('button', {name:'Voraclys · consulter le signal'});
+  const mapUrl = '/carte-v2?galaxy=' + galaxy;
+  await page.goto(mapUrl);
+  await expect(marker).toHaveCount(0);
+
+  // Avancer l’apparition dans la base éphémère, en conservant celle publiée par le formulaire.
+  runIsolatedSql(project, `UPDATE game_event SET starts_at=UTC_TIMESTAMP()-INTERVAL 1 HOUR WHERE name='${name}'`);
+  runIsolatedSql(project, `UPDATE game_event SET parameters=JSON_SET(parameters,'$.voraclys.health',40,'$.voraclys.resting_since',UNIX_TIMESTAMP()-1800) WHERE name='${name}'`);
+  await page.reload();
+  const drawer = page.getByRole('region', {name:'Événements de l’univers'});
+  await drawer.locator('summary').click();
+  await drawer.getByRole('link',{name:'Localiser Voraclys dans Galaxie'}).click();
+  await expect(page).toHaveURL(new RegExp('system='+unknown+'(?:&|$)'));
+  for (const [theme,width,layout] of [['dark',1920,'Spirale réelle'],['light',390,'Grille de repérage']]) {
+    runIsolatedSql(project, `UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE id=${admin.playerId}`);
+    await page.setViewportSize({width,height:900});
+    await page.goto(mapUrl);
+    await page.getByRole('button', {name:layout,exact:true}).click();
+    await expect(marker).toBeVisible();
+    if (width === 390) await marker.click();
+    else { await marker.focus(); await page.keyboard.press('Enter'); }
+    const panel = page.getByRole('complementary', {name:'Informations sur le système sélectionné'});
+    const heading = panel.getByRole('heading', {name:'Voraclys, le Dévoreur de mondes'});
+    await expect(heading).toBeFocused();
+    await expect(heading).toBeInViewport();
+    await expect(panel.getByText('Vitalité 40,5 %', {exact:true})).toBeInViewport();
+    await expect(panel).toContainText('1 % de sa vie maximale');
+    await expect(panel).toContainText('aucune planète révélée');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({path:info.outputPath('voraclys-'+theme+'.png'),fullPage:true});
+  }
+  await page.goto('/carte?galaxy='+galaxy+'&system='+unknown);
+  await expect(page.getByRole('heading', {name:'Voraclys, le Dévoreur de mondes'})).toBeVisible();
+  const foreignContext = await browser.newContext();
+  try {
+    const foreign = await foreignContext.newPage();
+    await enter(foreign, false, 'Turbo');
+    await foreign.goto('/carte-v2');
+    await expect(foreign.getByRole('button', {name:'Voraclys · consulter le signal'})).toHaveCount(0);
+    expect(await foreign.content()).not.toContain('Localiser Voraclys');
+  } finally {
+    await foreignContext.close();
+  }
+  runIsolatedSql(project, `UPDATE game_event SET ends_at=UTC_TIMESTAMP() WHERE name='${name}'`);
+  await page.goto(mapUrl);
+  await expect(marker).toHaveCount(0);
+});

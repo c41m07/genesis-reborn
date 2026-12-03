@@ -72,6 +72,15 @@
                 <canvas class="gv2-canvas gv2-canvas--galaxy is-active" data-galaxy-v2-target="galaxyCanvas" aria-label="Carte animée de la galaxie. Glissez pour déplacer, molette pour zoomer, cliquez sur un système pour afficher sa fiche."></canvas>
                 <canvas class="gv2-canvas gv2-canvas--system" data-galaxy-v2-target="systemCanvas" aria-label="Vue du système solaire. Cliquez sur une planète pour ouvrir sa vue rapprochée ; sa fiche est accessible dans la liste."></canvas>
                 <canvas class="gv2-canvas gv2-canvas--planet" data-galaxy-v2-target="planetCanvas" aria-label="Vue rapprochée de la planète"></canvas>
+                {% if voraclys_system_id %}
+                    <div class="gv2-stations">
+                        <button class="gv2-station gv2-station--voraclys" type="button" aria-label="Voraclys · consulter le signal"
+                            data-galaxy-v2-target="voraclys" data-system-id="{{ voraclys_system_id }}" data-action="click->galaxy-v2#inspectVoraclys" hidden>
+                            <img src="{{ asset('images/map/voraclys.webp') }}" width="48" height="48" alt="">
+                            <span class="gv2-station-label" aria-hidden="true">Voraclys</span>
+                        </button>
+                    </div>
+                {% endif %}
                 {% if market_station_coordinate %}
                     <div class="gv2-stations">
                         <a class="gv2-station gv2-station--market" data-galaxy-v2-target="marketStation"
@@ -135,6 +144,7 @@
         <template data-gv2-system="{{ system.id }}">
             <header class="gv2-panel-heading d-flex align-items-start justify-content-between"><div><span class="core-galaxy-selection-label">Système sélectionné</span><h2>{{ system.galaxy.coordinateCode() }}:{{ system.number() }}</h2><p>{{ system.name }}</p></div><button type="button" aria-label="Fermer la fiche du système" data-action="click->galaxy-v2#toGalaxy">×</button></header>
             <div class="gv2-system-state d-flex align-items-center">{% if row.known %}<span class="gv2-state-dot is-known"></span>{% else %}<span class="gv2-marker gv2-marker--unknown" aria-hidden="true">?</span>{% endif %}{% if row.known %}Système exploré · {{ row.planets|length }} planètes cartographiées{% else %}Signal inconnu · aucune planète révélée{% endif %}</div>
+            {% if row.voraclys %}{% include 'universe/_voraclys_sighting.html.twig' %}{% endif %}
             {% if row.known %}
                 {% if row.hall %}{% include 'universe/_guild_hall_marker.html.twig' with {hall:row.hall} only %}{% endif %}
                 <button type="button" class="gv2-action-link gv2-enter-system" data-action="click->galaxy-v2#enterSelectedSystem">Entrer dans le système</button>

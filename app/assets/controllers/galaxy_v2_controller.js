@@ -39,7 +39,7 @@ export default class extends Controller {
         'systemPanel', 'systemContent', 'planetPanel', 'planetContent', 'minimapWrap',
         'minimapCanvas', 'fleetLog', 'emptyFlightLog', 'guildFlightFilter', 'motionToggle', 'galaxySelect', 'mapHelp',
         'mapMode', 'mapModeLabel', 'legend', 'filterToggle', 'mapSettings', 'layoutButton',
-        'stations', 'hallStation', 'pirateStation', 'marketStation',
+        'stations', 'hallStation', 'pirateStation', 'marketStation', 'voraclys',
     ];
 
     static values = { map: Object, reducedMotion: Boolean };
@@ -558,6 +558,27 @@ export default class extends Controller {
         if (this.mode === 'planet') this.drawPlanet(dt);
         if (this.mode === 'galaxy') this.drawMinimap();
         this.placeMarketStation();
+        if (this.hasVoraclysTarget) this.placeVoraclys();
+    }
+
+    placeVoraclys() {
+        const marker = this.voraclysTarget;
+        const system = this.systemById.get(Number(marker.dataset.systemId));
+        if (!system) return;
+        const point = this.galaxyPoint(system);
+        // Le repère reste à côté du système pour que les deux cibles soient sélectionnables.
+        this.placeGalaxyMarker(marker, point.x + 25, point.y - 22);
+    }
+
+    inspectVoraclys() {
+        this.previewSystem(this.systemById.get(Number(this.voraclysTarget.dataset.systemId)), false);
+        const heading = this.systemContentTarget.querySelector('.gv2-voraclys-sighting h3');
+        if (heading) {
+            heading.focus({ preventScroll: true });
+            const panel = this.systemPanelTarget;
+            panel.scrollTop += heading.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8;
+            heading.scrollIntoView({ block: 'nearest' });
+        }
     }
 
     placeMarketStation() {
@@ -566,8 +587,11 @@ export default class extends Controller {
         // L’origine est aussi celle du noyau dessiné, quelle que soit la
         // disposition. La station n’entre pas dans la sélection des systèmes.
         const { x, y } = this.galaxyPoint({ wx: 0, wy: 0 });
+        this.placeGalaxyMarker(this.marketStationTarget, x, y);
+    }
+
+    placeGalaxyMarker(link, x, y) {
         const visible = this.mode === 'galaxy' && x >= 22 && y >= 22 && x <= this.width - 22 && y <= this.height - 22;
-        const link = this.marketStationTarget;
         if (visible) {
             const style = '--station-x:' + x.toFixed(1) + 'px;--station-y:' + y.toFixed(1) + 'px';
             if (link.getAttribute('style') !== style) link.setAttribute('style', style);
@@ -1330,7 +1354,7 @@ export default class extends Controller {
             this.pinch.distance = distance;
             return;
         }
-        if (this.mode === 'galaxy' && !this.drag && event.target.closest('.gv2-hud, .gv2-map-settings, .gv2-map-controls, .gv2-minimap, .gv2-flight-log, .gv2-station--market')) {
+        if (this.mode === 'galaxy' && !this.drag && event.target.closest('.gv2-hud, .gv2-map-settings, .gv2-map-controls, .gv2-minimap, .gv2-flight-log, .gv2-station')) {
             const hadHover = this.hoveredSystem !== null;
             this.hoveredSystem = null;
             if (hadHover) this.drawFrame(0);
@@ -2446,7 +2470,7 @@ export default class extends Controller {
         for (const system of this.systems) {
             this.searchIndex.push({
                 type: 'system', id: system.id, system,
-                name: system.name,
+                name: system.voraclys ? system.name + ' · Voraclys, le Léviathan' : system.name,
                 detail: system.galaxy + ':' + system.number + (system.known ? ' · ' + system.planets.length + ' planètes cartographiées' : ' · signal inconnu'),
             });
             if (system.known) {

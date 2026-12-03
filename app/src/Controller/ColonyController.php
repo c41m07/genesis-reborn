@@ -497,6 +497,13 @@ final class ColonyController extends AbstractController
         }
         $mapOrigin ??= $ownedPlanets[0] ?? null;
         $chrome = $this->shell->get($m->player, $request->query->has('colony') ? $mapOrigin : null);
+        $signal = null;
+        foreach ($chrome['events'] as $event) {
+            if (isset($event['voraclys'])) {
+                $signal = $event['voraclys'];
+                break;
+            }
+        }
         $defaultGalaxyId = $interactive ? $mapOrigin?->solarSystem->galaxy->id : null;
         $galaxyId = $request->query->getInt('galaxy');
         $selectedGalaxy = null;
@@ -524,6 +531,8 @@ final class ColonyController extends AbstractController
         $claims = $this->hallFunding->availableIn($m->universe)
             ? $this->guildHalls->claimsForKnownSystems($m, $systemIds) : [];
         foreach ($systems as &$row) {
+            $row['voraclys'] = ($signal['system'] ?? null) === $row['system']->id
+                && ($signal['galaxy'] ?? null) === $selectedGalaxy->id;
             $row['hall'] = $claims[$row['system']->id] ?? null;
             $row['planets'] = $planetsBySystem[$row['system']->id] ?? [];
         }
@@ -634,6 +643,7 @@ final class ColonyController extends AbstractController
                     'physical' => $this->galaxyGeometry->position($system->coordX, $system->coordY),
                     'distanceFromOrigin' => $distanceFromOrigin,
                     'known' => $row['known'],
+                    'voraclys' => $row['voraclys'],
                     'planets' => array_map(fn(Planet $planet): array => [
                         'id' => $planet->id,
                         'name' => $planet->name,
@@ -696,6 +706,8 @@ final class ColonyController extends AbstractController
             'galaxies' => $galaxies,
             'selected_galaxy' => $selectedGalaxy,
             'galaxy_v2_json' => $galaxyV2Json,
+            'voraclys_health' => $signal['health'] ?? null,
+            'voraclys_system_id' => $selectedGalaxy && ($signal['galaxy'] ?? null) === $selectedGalaxy->id ? $signal['system'] : null,
             'market_station_coordinate' => $marketCoordinate,
             'map_planet_relations' => $mapPlanetRelations,
             'galaxy_v2_flights' => $flights,

@@ -1,5 +1,9 @@
 # Synthèse de conception
 
+## Voraclys dans Galaxie
+
+Pendant son créneau d’apparition, les membres de l’univers peuvent observer Voraclys depuis la carte ou la liste des systèmes. Le signal est public dans cet univers, y compris en secteur inexploré. La découverte des planètes reste personnelle. L’apparition commence à pleine vie. Pendant le repos, la récupération est continue à **1 % de la vie maximale par heure**, plafonnée au maximum. Elle est suspendue pendant les combats et une créature morte reste à zéro. Le premier lot permet l’observation seule. [État de la chasse](VORACLYS.md).
+
 ## Surveillance des colonies menacées
 
 Le radar de la colonie attaquée détermine le début du préavis. Un relais de surveillance terminé dans un Hall placé transmet ce préavis aux membres actuels de sa guilde, même hors du système du Hall et lorsque la cible est déconnectée. Les contacts anonymes observés localement par le relais gardent leur fonctionnement.

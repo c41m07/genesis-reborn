@@ -6,7 +6,7 @@
     <section class="panel">
         <h2>Choisir un modèle</h2>
         <p>Chaque modèle propose ses réglages, puis un aperçu avant la planification.</p>
-        {% set modelHelp = {'bonus': 'Production des ressources augmentée sur une période définie.', 'announcement': 'Un message visible pendant la période choisie, global ou par univers.', 'challenge': 'Un objectif commun, une contribution minimale et une récompense par participant éligible.'} %}
+        {% set modelHelp = {'voraclys': 'Signaler le Léviathan dans un système de Galaxie pendant la période choisie.', 'bonus': 'Production des ressources augmentée sur une période définie.', 'announcement': 'Un message visible pendant la période choisie, global ou par univers.', 'challenge': 'Un objectif commun, une contribution minimale et une récompense par participant éligible.'} %}
         <div class="admin-event-model-choices">
             {% for value, label in models %}
                 <article>
@@ -23,11 +23,17 @@
         <form method="post" class="admin-event-wizard-form">
             <input type="hidden" name="_token" value="{{ csrf_token('admin_event_preview') }}">
             <div class="admin-event-field admin-event-wide">
-                <label for="guided-name">Nom de l’événement</label><input id="guided-name" name="name" value="{{ draft.name|default('') }}" maxlength="120" required>
+                <label for="guided-name">Nom de l’événement</label><input id="guided-name" name="name" value="{{ draft.name|default(model == 'voraclys' ? 'Voraclys, le Dévoreur de mondes' : '') }}" maxlength="120" required>
             </div>
             <div class="admin-event-field admin-event-wide">
                 <label for="guided-description">Description pour les joueurs</label><textarea id="guided-description" name="description" maxlength="5000">{{ draft.description|default('') }}</textarea>
             </div>
+            {% if model == 'voraclys' %}
+                <div class="admin-event-field">
+                    <label for="guided-coordinates">Coordonnées du système</label>
+                    <input id="guided-coordinates" name="coordinates" placeholder="A:12" maxlength="90" value="{{ draft.coordinates|default('') }}" required>
+                </div>
+            {% endif %}
             {% if model == 'bonus' %}
                 <div class="admin-event-field admin-event-wide">
                     <label for="guided-percentage">Bonus de production (%)</label><input id="guided-percentage" name="percentage" type="number" min="0.01" max="500" step="0.01" value="{{ draft.percentage|default(10) }}" required>
@@ -55,7 +61,7 @@
                 <p class="admin-event-wide">Durée : une minute à trente jours. Une annonce accompagne la publication. La limite existante de défis simultanés s’applique : le démarrage peut attendre une place, sans décaler la fin annoncée.</p>
             {% endif %}
             <div class="admin-event-field admin-event-wide">
-                <label for="guided-universe">Univers concerné</label><select id="guided-universe" name="universe_id" required>{% if model != 'challenge' %}<option value="0">Tous les univers</option>{% endif %}{% for universe in universes %}<option value="{{ universe.id }}" {{ draft.universe_id|default(0) == universe.id ? 'selected' : '' }}>{{ universe.name }}</option>{% endfor %}</select>
+                <label for="guided-universe">Univers concerné</label><select id="guided-universe" name="universe_id" required>{% if model not in ['challenge','voraclys'] %}<option value="0">Tous les univers</option>{% endif %}{% for universe in universes %}<option value="{{ universe.id }}" {{ draft.universe_id|default(0) == universe.id ? 'selected' : '' }}>{{ universe.name }}</option>{% endfor %}</select>
             </div>
             <div class="admin-event-field">
                 <label for="guided-start">Début (UTC)</label><input id="guided-start" type="datetime-local" name="starts_at" value="{{ draft.starts_at|default(default_start) }}" required>
