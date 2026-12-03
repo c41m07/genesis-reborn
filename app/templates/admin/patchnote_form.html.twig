@@ -1,8 +1,7 @@
 {% extends 'admin/layout.html.twig' %}
 {% block title %}{{ editing ? 'Modifier une patchnote' : 'Nouvelle patchnote' }} · Console{% endblock %}
 {% block body %}
-<div class="page-heading"><div><h1>{{ editing ? 'Modifier une patchnote' : 'Nouvelle patchnote' }}</h1><p>Texte simple, affiché aux joueurs avec ses sauts de ligne.</p></div></div>
-<p class="admin-patchnote-actions"><a class="secondary" href="{{ path('app_admin_patchnotes') }}">Toutes les patchnotes</a></p>
+<div class="page-heading"><div><h1>{{ editing ? 'Modifier une patchnote' : 'Nouvelle patchnote' }}</h1><p>Texte simple, affiché aux joueurs avec ses sauts de ligne.</p></div><a class="secondary" href="{{ path('app_admin_patchnotes') }}">Toutes les patchnotes</a></div>
 {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
 <form method="post" class="admin-patchnote-form admin-design-review-grid d-grid admin-design-review-grid--decision" action="{{ editing ? path('app_admin_patchnote_edit', {id: editing.id}) : path('app_admin_patchnote_new') }}">
     <input type="hidden" name="_token" value="{{ csrf_token(editing ? 'patchnote_edit_' ~ editing.id : 'patchnote_create') }}">

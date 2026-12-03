@@ -2,7 +2,7 @@
 
 ## Tableau de bord administrateur — 3 décembre 2026
 
-L’accueil relie les interventions aux formulaires et présente le journal sur sept jours et les missions par état. La demande de sauvegarde passe par le script hôte existant. Le contrôle d’exploitation restant consiste à configurer son relevé périodique sur l’instance de livraison et à constater une première archive vérifiée depuis le panneau. Planification non vérifiable depuis le dépôt. [Parcours](EDITEURS_ADMIN.md#tableau-de-bord) · [Mise en service](SAUVEGARDES.md#demandes-du-tableau-de-bord).
+L’accueil relie les interventions aux formulaires et présente le journal sur sept jours et les missions par état. Les quatre rubriques partagent leurs repères visuels avec les listes, fiches, éditeurs et confirmations. La demande de sauvegarde passe par le script hôte existant. Le contrôle d’exploitation restant consiste à configurer son relevé périodique sur l’instance de livraison et à constater une première archive vérifiée depuis le panneau. Planification non vérifiable depuis le dépôt. [Parcours](EDITEURS_ADMIN.md#tableau-de-bord) · [Mise en service](SAUVEGARDES.md#demandes-du-tableau-de-bord).
 
 ## Défense de Northpol — 3 décembre 2026
 

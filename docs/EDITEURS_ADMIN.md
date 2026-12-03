@@ -12,6 +12,8 @@ Dans **Gérer un univers**, utilisez les liens de la ligne concernée pour modif
 
 **Sauvegardes** ouvre la demande d’archive de toute la base. Le serveur doit avoir activé le relevé des demandes. Le [guide d’exploitation](SAUVEGARDES.md#demandes-du-tableau-de-bord) précise le périmètre et les résultats affichés.
 
+Les quatre rubriques donnent un accès direct à une tâche courante. **Joueurs et modération** ouvre la recherche de comptes, **Univers et activité** la création d’un univers, **Animation** la préparation d’un événement et **Exploitation** le diagnostic. Depuis une fiche, le fil d’Ariane permet de remonter au compte, à l’univers ou à la rubrique concernée. Dans le diagnostic, les barres montrent la répartition des relais en attente par nature au moment du relevé.
+
 ## Animation → Contenus du jeu
 
 Choisir **Titre de commandant**, **Bannière de profil**, **Bandeau de page** ou **Étape du guide**. Enregistrer le brouillon pour voir son aperçu. **Publier cette version** la rend disponible immédiatement, ou à la date UTC saisie. L’historique donne l’auteur et la portée de chaque version. Ouvrir une ancienne version, la reprendre en brouillon puis la publier pour restaurer un texte ou une illustration.

@@ -1,8 +1,8 @@
 {% extends 'admin/layout.html.twig' %}
 {% block title %}Transmissions du Centre de commandement · Administration{% endblock %}
 {% block body %}
-<h1>Transmissions du Centre de commandement</h1>
-<p>Compte officiel : <strong>{{ centre ? centre.username ~ ' (#' ~ centre.id ~ ')' : 'Aucun compte désigné' }}</strong></p>
+<header class="page-heading"><div><h1>Transmissions du Centre de commandement</h1>
+<p>Compte officiel : <strong>{{ centre ? centre.username ~ ' (#' ~ centre.id ~ ')' : 'Aucun compte désigné' }}</strong></p></div></header>
 <nav class="ui-tabs" aria-label="Transmissions">
     {% for value, label in {all:'Tous les joueurs', single:'Un joueur précis', centre:'Désigner le compte officiel'} %}
         <a href="{{ path('app_admin_transmissions', {scope:value}) }}" {% if scope == value %}aria-current="page"{% endif %}>{{ label }}</a>
@@ -40,7 +40,7 @@
         {% else %}
             <label for="command-content">Message privé (2 000 caractères maximum)</label>
             <textarea id="command-content" name="content" rows="8" maxlength="2000" required>{{ content }}</textarea>
-            <button>Voir l’aperçu</button>
+            <button class="primary">Voir l’aperçu</button>
         {% endif %}
     </form>
 </section>

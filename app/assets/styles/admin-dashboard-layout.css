@@ -47,7 +47,6 @@ body[data-console-interface][data-theme=light] {
 }
 [data-console-interface] .admin-content .admin-module-grid {grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:14px}
 [data-console-interface] .admin-module-card {padding:20px;display:flex;flex-direction:column;align-items:stretch;gap:8px}
-[data-console-interface] .admin-module-card :last-child {margin-top:auto}
 [data-console-interface] .admin-home-grid {margin-block:18px;gap:16px}
 [data-console-interface] .admin-content .admin-metrics {gap:10px}
 [data-console-interface] .admin-content .admin-metric {border-block-start:2px solid var(--console-link);padding:16px;align-content:start}

@@ -1,0 +1,254 @@
+/* Le menu, les cartes et le bandeau reprennent le repère de la rubrique en cours. */
+[data-console-interface] {
+    --section-color: var(--console-link);
+    --section-art: url('/art/genesis-acces-commandement-864.webp');
+}
+[data-console-group="players"] {
+    --section-color: #9de1d6;
+    --section-art: url('/art/horizon-colonie.webp');
+}
+[data-console-group="universe"] {
+    --section-color: #9acff8;
+    --section-art: url('/art/catalogue-engineering-orbital.webp');
+}
+[data-console-group="events"] {
+    --section-color: #efc98b;
+}
+[data-console-group="ops"] {
+    --section-color: #b6baff;
+    --section-art: url('/art/horizon-chantier.webp');
+}
+[data-theme="light"][data-console-group="players"] { --section-color: #20685f; }
+[data-theme="light"][data-console-group="universe"] { --section-color: #235d82; }
+[data-theme="light"][data-console-group="events"] { --section-color: #83550e; }
+[data-theme="light"][data-console-group="ops"] { --section-color: #565493; }
+
+[data-console-interface] .admin-sidebar .admin-primary-link[aria-current] {
+    background: var(--console-fill);
+    box-shadow: inset 3px 0 var(--section-color);
+    color: var(--section-color);
+}
+[data-console-interface] .admin-sidebar .admin-navigation-links {
+    margin-inline-start: 1.3rem;
+    border-color: var(--console-border);
+}
+[data-console-interface] .admin-sidebar .admin-navigation-links a[aria-current] {
+    color: var(--section-color);
+    background: var(--console-fill);
+}
+[data-console-interface] .admin-topbar {
+    border-bottom: 1px solid var(--console-border);
+    background: var(--console-panel);
+    color: var(--console-muted);
+}
+[data-console-interface]:not([data-console-group="overview"]) .admin-content
+:is(.page-heading:not(.console-advent-hero), .feedback-admin-heading, .feedback-detail-heading, .report-heading) {
+    max-width: none;
+    border: 1px solid var(--console-border);
+    border-inline-start: 4px solid var(--section-color);
+    border-radius: .75rem;
+    padding: clamp(1rem, 2vw, 1.8rem);
+    background-color: var(--console-panel);
+    background-image: linear-gradient(90deg, var(--console-panel) 32%, color-mix(in srgb, var(--console-panel) 93%, transparent) 65%, color-mix(in srgb, var(--console-panel) 82%, transparent)), var(--section-art);
+    background-size: cover;
+    background-position: center;
+    color: var(--console-ink);
+    overflow-wrap: anywhere;
+}
+[data-console-interface]:not([data-console-group="overview"]) .admin-content .console-group-heading {
+    min-height: clamp(8rem, 13vw, 12rem);
+    align-items: end;
+    background-image: linear-gradient(95deg, var(--console-panel) 12%, color-mix(in srgb, var(--console-panel) 93%, transparent) 43%, color-mix(in srgb, var(--console-panel) 15%, transparent)), var(--section-art);
+}
+[data-console-interface] .console-group-heading > div { max-width: 32rem; }
+[data-console-interface] .admin-content .console-group-heading h1 {
+    font-size: clamp(1.75rem, 3.2vw, 3.2rem);
+}
+[data-console-interface]:not([data-console-group="overview"]) .admin-content
+:is(.page-heading:not(.console-advent-hero), .feedback-detail-heading, .feedback-admin-heading, .report-heading) h1 {
+    color: var(--console-ink);
+}
+[data-console-interface]:not([data-console-group="overview"]) .admin-content .page-heading:not(.console-advent-hero) .eyebrow {
+    color: var(--section-color);
+}
+[data-console-interface] .admin-content .admin-module-grid:has(.console-module-copy) {
+    grid-template-columns: repeat(auto-fit, minmax(min(23rem, 100%), 1fr));
+    gap: .85rem;
+}
+[data-console-interface] .admin-content .admin-module-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-content: center;
+    align-items: center;
+    gap: .85rem;
+    min-height: 7rem;
+    padding: 1.15rem;
+    text-decoration: none;
+}
+[data-console-interface] .console-module-icon {
+    display: grid;
+    place-items: center;
+    width: 2.8rem;
+    height: 2.8rem;
+    border-radius: .7rem;
+    background: var(--console-fill);
+    color: var(--section-color);
+}
+[data-console-interface] .console-module-copy h2 {
+    margin: 0;
+    font-size: 1.07rem;
+    line-height: 1.3;
+}
+[data-console-interface] .console-module-copy p {
+    margin: .35rem 0 0;
+    line-height: 1.45;
+    color: var(--console-muted);
+}
+[data-console-interface] .console-module-arrow {
+    grid-column: 3;
+    grid-row: 1;
+    color: var(--section-color);
+    width: 1rem;
+    margin: 0;
+}
+[data-console-interface] .admin-module-card .admin-notification-count:not([hidden]) {
+    grid-column: 3;
+    grid-row: 1;
+    z-index: 1;
+}
+[data-console-interface] .admin-module-card:has(.admin-notification-count:not([hidden])) .console-module-arrow {
+    visibility: hidden;
+}
+[data-console-interface] .admin-content .admin-module-card:is(:hover, :focus-visible) {
+    border-color: var(--section-color);
+    background: var(--console-fill);
+}
+[data-console-interface] .admin-content .admin-section-navigation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+    padding: .3rem;
+    border: 1px solid var(--console-border);
+    border-radius: .65rem;
+    background: var(--console-panel);
+}
+[data-console-interface] .admin-section-navigation a {
+    display: inline-flex;
+    align-items: center;
+    padding: .5rem .85rem;
+    min-height: 44px;
+    color: var(--console-muted);
+    border-radius: .35rem;
+}
+[data-console-interface] .admin-section-navigation a[aria-current] {
+    color: var(--section-color);
+    background: var(--console-fill);
+    box-shadow: inset 0 -2px var(--section-color);
+}
+
+[data-console-interface] .admin-content :is(.admin-search, .feedback-admin-filters, .admin-page-search, .observatory-filters) {
+    min-width: 0;
+    padding: clamp(.7rem, 1.4vw, 1rem);
+    background: var(--console-fill);
+    border: 1px solid var(--console-border);
+    border-radius: .55rem;
+}
+[data-console-interface] .admin-content :is(.panel, .admin-section) > h2:first-child,
+[data-console-interface] .admin-content .admin-design-panel-heading {
+    padding-bottom: .65rem;
+    margin-bottom: .9rem;
+    border-bottom: 1px solid var(--console-border);
+}
+[data-console-interface] .admin-content .table-wrap thead th {
+    background: var(--console-fill);
+    color: var(--console-ink);
+}
+[data-console-interface] .admin-content .table-wrap tbody tr:focus-within {
+    background: var(--console-fill);
+}
+[data-console-interface] .admin-content form :where(input:not([type]), input[type="text"], input[type="search"], input[type="number"], select, textarea) {
+    min-width: 0;
+    border-radius: .4rem;
+}
+.console-editor-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 1rem;
+    align-items: start;
+}
+.console-editor-grid > * { min-width: 0; overflow-wrap: anywhere; }
+.console-version-list ul { list-style: none; padding: 0; }
+.console-version-list li { padding-block: .7rem; }
+.console-version-list li + li { border-top: 1px solid var(--console-border); }
+[data-console-interface] fieldset.console-sensitive {
+    padding: 1rem;
+    border: 1px solid var(--danger);
+    border-radius: .5rem;
+}
+@media (max-width: 800px) {
+    .console-editor-grid { grid-template-columns: minmax(0, 1fr); }
+    [data-console-interface] .admin-content .console-group-heading {
+        flex-wrap: wrap;
+        gap: .8rem;
+    }
+}
+@media (max-width: 600px) {
+    [data-console-interface]:not([data-console-group="overview"]) .admin-content .console-group-heading {
+        background-image: linear-gradient(90deg, var(--console-panel), color-mix(in srgb, var(--console-panel) 88%, transparent)), var(--section-art);
+    }
+    [data-console-interface] .admin-content .admin-module-card {
+        padding: .9rem;
+        min-height: 5.5rem;
+    }
+    [data-console-interface] .admin-section-navigation a { padding-inline: .65rem; }
+}
+.console-relay-counts {
+    display: grid;
+    gap: .6rem;
+    margin: 1rem 0 0;
+}
+.console-relay-counts li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: .15rem .6rem;
+}
+.console-relay-counts meter {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: .7rem;
+}
+[data-console-interface] .console-relay-counts strong { font-size: 1rem; }
+[data-console-interface] .console-form-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+    align-items: start;
+    gap: .85rem;
+    min-width: 0;
+    margin-block: 1rem;
+    padding: 1rem;
+    border: 1px solid var(--console-border);
+    border-radius: .55rem;
+}
+.console-form-fields legend {
+    float: none;
+    width: auto;
+    margin: 0;
+    padding-inline: .4rem;
+    font-size: 1rem;
+    font-weight: 650;
+}
+.console-form-fields label { min-width: 0; }
+.console-form-fields .console-field-wide { grid-column: 1 / -1; }
+@media (min-width: 1200px) {
+    body.admin-workspace #admin-players .admin-search {
+        grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(8rem, 1fr)) auto;
+    }
+}
+/* Le menu mobile ouvert donne déjà accès à chaque page de la rubrique.
+   Sans JavaScript, conserver aussi les liens placés dans le contenu. */
+@media (max-width: 760px) {
+    .admin-shell:has(.admin-menu-toggle:not([hidden])) .admin-content .admin-section-navigation {
+        display: none;
+    }
+}
