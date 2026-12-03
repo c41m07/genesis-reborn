@@ -55,7 +55,7 @@
     color: var(--console-ink);
     overflow-wrap: anywhere;
 }
-[data-console-interface]:not([data-console-group="overview"]) .admin-content .console-group-heading {
+[data-console-interface]:not([data-console-group="overview"]) .admin-content .page-heading.console-group-heading {
     min-height: clamp(8rem, 13vw, 12rem);
     align-items: end;
     background-image: linear-gradient(95deg, var(--console-panel) 12%, color-mix(in srgb, var(--console-panel) 93%, transparent) 43%, color-mix(in srgb, var(--console-panel) 15%, transparent)), var(--section-art);
@@ -190,13 +190,13 @@
 }
 @media (max-width: 800px) {
     .console-editor-grid { grid-template-columns: minmax(0, 1fr); }
-    [data-console-interface] .admin-content .console-group-heading {
+    [data-console-interface] .admin-content .page-heading.console-group-heading {
         flex-wrap: wrap;
         gap: .8rem;
     }
 }
 @media (max-width: 600px) {
-    [data-console-interface]:not([data-console-group="overview"]) .admin-content .console-group-heading {
+    [data-console-interface]:not([data-console-group="overview"]) .admin-content .page-heading.console-group-heading {
         background-image: linear-gradient(90deg, var(--console-panel), color-mix(in srgb, var(--console-panel) 88%, transparent)), var(--section-art);
     }
     [data-console-interface] .admin-content .admin-module-card {
@@ -255,3 +255,9 @@
         display: none;
     }
 }
+[data-console-interface] .console-edit-form label:has(> :is(textarea, select, input:not([type="checkbox"]))) {
+    display: grid;
+    gap: .4rem;
+    margin: 0;
+}
+.console-edit-form > button { justify-self: start; }

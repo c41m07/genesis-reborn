@@ -24,7 +24,7 @@
 {% if (scope == 'all' and centre) or (players and (scope == 'centre' or centre)) %}
 <section class="panel">
     <h2>{{ scope == 'centre' ? 'Association au Centre de commandement' : 'Rédiger la transmission' }}</h2>
-    <form method="post" class="d-grid gap-3" action="{{ scope == 'centre' ? path('app_admin_transmission_designate') : path('app_admin_transmissions', {scope:scope, q:q}) }}">
+    <form method="post" class="console-edit-form d-grid gap-3" action="{{ scope == 'centre' ? path('app_admin_transmission_designate') : path('app_admin_transmissions', {scope:scope, q:q}) }}">
         <input type="hidden" name="_token" value="{{ csrf_token(scope == 'centre' ? 'command_designate' : 'command_preview') }}">
         {% if scope != 'all' %}
             <fieldset><legend>{{ scope == 'centre' ? 'Compte à désigner' : 'Compte destinataire' }}</legend>
@@ -39,7 +39,7 @@
             <button>Désigner ce compte</button>
         {% else %}
             <label for="command-content">Message privé (2 000 caractères maximum)</label>
-            <textarea id="command-content" name="content" rows="8" maxlength="2000" required>{{ content }}</textarea>
+            <textarea class="form-control" id="command-content" name="content" rows="8" maxlength="2000" required>{{ content }}</textarea>
             <button class="primary">Voir l’aperçu</button>
         {% endif %}
     </form>

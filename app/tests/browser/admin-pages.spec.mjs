@@ -166,6 +166,12 @@ test('Les éditeurs de compte et d’univers conservent leur rubrique sur mobile
       await expect(page.locator('body')).toHaveAttribute('data-console-group', group);
       await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
       await expect(page.locator('main h1')).toHaveCount(1);
+      if (route === '/admin/contenus') {
+        const description = page.getByLabel('Conditions d’obtention');
+        const fillsColumn = await description.evaluate(field =>
+          field.getBoundingClientRect().width >= field.closest('form').clientWidth - 2);
+        expect(fillsColumn).toBe(true);
+      }
       if (width === 390 && route === '/admin/transmissions') {
         await expect(page.locator('.admin-section-navigation')).toBeHidden();
         const menu = page.getByRole('button', {name:'Menu d’administration'});
