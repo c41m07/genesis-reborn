@@ -32,16 +32,16 @@
             </form>
         {% elseif not edition.destinationSystem %}
             <p>Choisissez un système dans la configuration de cette édition avant sa publication.</p>
-        {% elseif testPublication %}
+        {% elseif canPublish %}
             <p>La publication rendra l’événement visible dans {{ edition.universe.name }} et programmera les douze premières rencontres pirates T1, dans l’ordre.</p>
             <p>Après neuf victoires collectives, chaque joueur crédité sur au moins deux vagues recevra 100 % du coût des pirates détruits sur chacune de ses vagues créditées.</p>
             <form method="post" action="{{ path('app_admin_game_event_northpol_edition', {id: edition.id}) }}">
                 <input type="hidden" name="calendar" value="{{ edition.calendarVersion }}">
                 <input type="hidden" name="_token" value="{{ csrf_token('northpol_publish_' ~ edition.id ~ '_' ~ edition.calendarVersion) }}">
-                <button class="primary">Publier l’édition de test</button>
+                <button class="primary">{{ testPublication ? 'Publier l’édition de test' : 'Publier dans ' ~ edition.universe.name }}</button>
             </form>
         {% else %}
-            <p>Cette édition pilote se publie en développement.</p>
+            <p>La publication est désactivée sur cette instance. Le brouillon reste privé. Activez <code>NORTHPOL_PUBLICATION_ENABLED</code> dans la configuration du serveur pour autoriser sa publication.</p>
         {% endif %}
         <a href="{{ path('app_admin_game_event_northpol', {universe: edition.universe.id}) }}">Retour aux brouillons</a>
     </section>

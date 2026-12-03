@@ -79,6 +79,10 @@ Une morsure qui dévore des stocks prélève sur les réserves disponibles quand
 
 La dévoration applique le sort annoncé. Le propriétaire retrouve la situation de son monde depuis la colonie. Selon l’édition, il peut lancer une reconstruction gratuite, choisir une ressource prioritaire, accélérer les travaux par des convois ou libérer le monde de son cocon. Le cocon reste un objectif de reconstruction après la fin de la chasse aux titres.
 
+Si Voraclys survit et que le créneau initial est encore ouvert, la troisième morsure est suivie d’un départ immédiat vers le système suivant (dix minutes de transit invulnérable), sauf pour la Mue qui conserve ses dix minutes de dernière défense. Le Léviathan repart avec ses PV de fin de siège et récupère 1 % de ses PV maximaux par heure hors combat. À son prochain contact, il peut poursuivre la colonie de départ du nouveau premier assaillant. Les dégâts et le chantier du monde précédent restent liés au siège précédent. Le Cocon reste visible et destructible sur ce monde, même pendant une autre poursuite.
+
+Le prochain contact dispose d’une fiche distincte afin de garder ses flottes, rapports et dégâts séparés du siège précédent. L’annulation administrative d’une fiche de siège arrête également ses patrouilles suivantes dans la même apparition. Le créneau de l’événement ne se prolonge pas.
+
 ## Recette du premier lot sur dev
 
 Le scénario navigateur publie une apparition depuis l’assistant sur une base éphémère, puis ouvre son repère depuis le tiroir Événements. Sur ordinateur (1 920 px, thème sombre, spirale) et mobile (390 px, thème clair, grille), le titre et la vitalité sont visibles après sélection. Une blessure synthétique à 40 % suivie de trente minutes de repos affiche 40,5 %. Le système reste inexploré. Le signal est absent avant l’ouverture, après la fin et dans l’autre univers.
