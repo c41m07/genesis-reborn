@@ -42,6 +42,9 @@ final class AdminEventPlanner
             $draft['hunt'] = !empty($input['hunt']);
             if ($draft['hunt']) {
                 $draft['rules'] = \App\Service\Voraclys\VoraclysRules::fromInput($input['rules'] ?? null);
+                if ($draft['rules']['third'] === 'cocoon') {
+                    $draft['rules']['cocoon_drains_stocks'] = true;
+                }
                 $draft['rules']['interception'] = true;
                 $draft['rules']['fleet_attacks'] = \App\Service\Voraclys\VoraclysRules::FLEET_ATTACKS;
             }

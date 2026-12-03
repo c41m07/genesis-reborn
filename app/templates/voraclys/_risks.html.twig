@@ -6,7 +6,7 @@
     {% elseif choice == 'tribute' %}Le propriétaire peut payer {{ r.tribute_metal|quantity }} de métal une seule fois pour retarder la deuxième morsure de {{ r.tribute_hours }} h.
     {% elseif choice == 'debris' %}{{ r.stock_percent }} % de chaque réserve de matériau est transformé en débris. La colonie les récupère à la remise en état, dans la limite de la place disponible. Le surplus reste récupérable.
     {% elseif choice == 'moult' %}Voraclys régénère {{ r.moult_health_per_unit|quantity }} PV par unité de ressource déjà dévorée, jusqu’à son maximum. Il reste dix minutes pour l’abattre.
-    {% elseif choice == 'cocoon' %}Un cocon de {{ r.cocoon_health|quantity }} PV reste en orbite. Une flotte peut le détruire pour libérer la colonie.
+    {% elseif choice == 'cocoon' %}{% if r.cocoon_drains_stocks|default(false) %}{{ constant('App\\Service\\Voraclys\\VoraclysRules::COCOON_STOCK_EFFECT') }} {% endif %}Un cocon de {{ r.cocoon_health|quantity }} PV reste en orbite. Une flotte peut le détruire pour libérer la colonie.
     {% elseif choice == 'breath' %}Un dernier Souffle détruit {{ r.breath_percent }} % de la classe de vaisseaux engagés la plus coûteuse, arrondis au vaisseau supérieur.
     {% elseif choice in ['rationed','infested'] %}La production est plafonnée à {{ r.ration_percent }} % {{ choice == 'infested' ? 'sous l’infestation' : 'pendant la reconstruction' }}.
     {% else %}{{ constant('App\\Service\\Voraclys\\VoraclysRules::DESCRIPTIONS')[choice] }}

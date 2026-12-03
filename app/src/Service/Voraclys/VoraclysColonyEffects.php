@@ -99,8 +99,17 @@ final readonly class VoraclysColonyEffects
                 break;
             case 'mines':
             case 'shipyard':
-            case 'cocoon':
                 $state[$effect] = true;
+                break;
+            case 'cocoon':
+                if (!empty($rules['cocoon_drains_stocks'])) {
+                    foreach (['electricity', 'hydrogen'] as $resource) {
+                        if (isset($rows[$resource])) {
+                            $rows[$resource]->currentStock = 0.0;
+                        }
+                    }
+                }
+                $state['cocoon'] = true;
                 break;
             case 'mark':
                 $buildings = $this->catalog->forUniverse($planet->solarSystem->galaxy->universe)['catalog']['buildings'];

@@ -17,7 +17,7 @@
         <ol class="core-empire-deadlines d-grid p-0">
             {% if hostile %}
                 <li class="core-empire-deadline is-hostile" data-empire-watch-kind="hostile">
-                    <div><strong>Attaque entrante</strong><a href="#incoming-attacks-heading">{{ hostile.destinationName }}</a></div>
+                    <div><strong>{{ hostile.mission == 'voraclys_pursuit' ? 'Poursuite de Voraclys' : 'Attaque entrante' }}</strong><a href="#incoming-attacks-heading">{{ hostile.destinationName }}</a></div>
                     {% include 'colony/_overview_timing.html.twig' with {at:hostile.arrivalAt, now:now, timezone:preferences.timezone} only %}
                 </li>
             {% endif %}

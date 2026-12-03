@@ -478,8 +478,8 @@ test('Voraclys en poursuite garde sa trajectoire et réserve la colonie aux seco
   const acquired = sql(`SELECT CONCAT(id,'-',COALESCE(UNIX_TIMESTAMP(acquired_at),'legacy')) FROM planet WHERE id=${owner.planetId}`);
   const now = Math.floor(Date.now()/1000);
   const state = {phase:'pursuit', system:source, galaxy, health:81, target:owner.planetId, target_system:target,
-    target_galaxy:galaxy, initiator:owner.memberId, target_acquisition:acquired, started_at:now-1800, due:now+1800, impact_at:now+1800,
-    rules:{interception:true,max_health:100000,breath_percent:11,pursuit_hours:1,bite_hours:2,rebuild_hours:8,first:'tribute',
+    target_galaxy:galaxy, initiator:owner.memberId, target_acquisition:acquired, started_at:now-1800, due:now+34200, impact_at:now+34200,
+    rules:{interception:true,max_health:100000,breath_percent:11,pursuit_hours:10,bite_hours:2,rebuild_hours:8,first:'tribute',
       tribute_metal:570,tribute_hours:3,second:'breach',defense_percent:30,third:'core',colony:'ravaged',repair:'free'}};
   runIsolatedSql(project,`INSERT INTO game_event(universe_id,name,description,type,status,starts_at,ends_at,visible_to_players,parameters)
     VALUES(${owner.universeId},'Chasse en poursuite','Défense de la colonie','special','active',UTC_TIMESTAMP()-INTERVAL 3 HOUR,
@@ -495,6 +495,12 @@ test('Voraclys en poursuite garde sa trajectoire et réserve la colonie aux seco
   for (const [width,theme] of [[1440,'dark'],[390,'light']]) {
     runIsolatedSql(project,`UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE id=${owner.playerId}`);
     await page.setViewportSize({width,height:900});
+    await page.goto('/planetes/'+owner.planetId);
+    const urgent = page.getByRole('region',{name:'Alertes urgentes'}).locator('[data-watch-key="voraclys-'+id+'"]');
+    await expect(urgent).toContainText('Poursuite de Voraclys');
+    await expect(urgent).toContainText(home);
+    await expect(urgent.getByRole('link',{name:'Suivre la défense'})).toHaveAttribute('href',new RegExp(route));
+    await expect(urgent.locator('time')).toHaveAttribute('datetime', new Date(state.due * 1000).toISOString().replace('.000Z','+00:00'));
     await page.goto('/flottes');
     const incoming = page.locator('[data-mission="voraclys_pursuit"]');
     await expect(incoming).toContainText(home);
@@ -564,7 +570,47 @@ test('Voraclys en poursuite garde sa trajectoire et réserve la colonie aux seco
     await expect(peer.locator('main')).toContainText('ne riposte qu’aux tours 3, 6 et 9');
     await expect(peer.locator('main')).not.toContainText('Colonie menacée');
     expect((await peer.goto(route+'?colony='+owner.planetId)).status()).toBe(404);
+    const peerAlerts = await peer.evaluate(async () => (await fetch('/flottes/surveillance?alerts=1')).json());
+    expect(peerAlerts.alertHtml).not.toContain('voraclys-'+id);
+    const orbit = sql(`SELECT position FROM planet WHERE id=${owner.planetId}`);
+    runIsolatedSql(project,`UPDATE game_event SET parameters=JSON_SET(parameters,'$.voraclys.phase','cocoon','$.voraclys.rules.third','cocoon','$.voraclys.rules.cocoon_health',150) WHERE id=${id}`);
+    await peer.goto('/carte-v2?galaxy='+galaxy);
+    const marker = peer.getByRole('button',{name:'Cocon de Voraclys · consulter le signal'});
+    await expect(marker).toBeVisible();
+    await marker.press('Enter');
+    const sighting = peer.getByRole('complementary',{name:'Informations sur le système sélectionné'});
+    await expect(sighting).toContainText('planète en position '+orbit);
+    await expect(sighting).not.toContainText(home);
+    await sighting.getByRole('button',{name:'Entrer dans le système'}).press('Enter');
+    await expect(marker).toBeVisible();
+    await expect(marker).toHaveAttribute('data-cocoon-orbit',orbit);
+    const afterImpact = await page.evaluate(async () => (await fetch('/flottes/surveillance?alerts=1')).json());
+    expect(afterImpact.alertHtml).not.toContain('voraclys-'+id);
+    runIsolatedSql(project,`UPDATE game_event SET parameters=JSON_SET(parameters,'$.voraclys.phase','devoured') WHERE id=${id}`);
+    await expect(marker).toHaveCount(0,{timeout:15000});
   } finally { await outsider.close(); }
+});
+
+test('À surveiller suit l’arrivée, le stationnement et le départ du Léviathan', async ({page}) => {
+  const owner = await enter(page, false, 'Omega');
+  const project = process.env.BROWSER_ROUTER;
+  const sql = query => queryIsolatedSql(project,query);
+  const target = Number(sql(`SELECT solar_system_id FROM planet WHERE id=${owner.planetId}`));
+  const galaxy = Number(sql(`SELECT galaxy_id FROM solar_system WHERE id=${target}`));
+  const ids = sql(`SELECT GROUP_CONCAT(id ORDER BY coord_y,coord_x,id) FROM solar_system WHERE galaxy_id=${galaxy}`).split(',').map(Number);
+  const source = ids[(ids.indexOf(target)+ids.length-1)%ids.length];
+  const state = {phase:'resting',system:source,galaxy,health:100};
+  runIsolatedSql(project,`INSERT INTO game_event(universe_id,name,description,type,status,starts_at,ends_at,visible_to_players,parameters)
+    VALUES(${owner.universeId},'Transit de veille','Vol de recette','special','active',UTC_TIMESTAMP()-INTERVAL 65 MINUTE,
+      UTC_TIMESTAMP()+INTERVAL 1 DAY,1,'${JSON.stringify({guided_key:'qa-local-transit',voraclys:state})}')`);
+  await page.goto('/planetes/'+owner.planetId);
+  const watch = page.getByRole('complementary',{name:'À surveiller'});
+  await expect(watch).toContainText('Voraclys arrive dans votre système');
+  await expect(watch.locator('[data-voraclys-visit] a')).toHaveAttribute('href',new RegExp('system='+target));
+  runIsolatedSql(project,"UPDATE game_event SET starts_at=UTC_TIMESTAMP()-INTERVAL 71 MINUTE WHERE name='Transit de veille'");
+  await expect(watch).toContainText('Voraclys stationne dans votre système',{timeout:15000});
+  runIsolatedSql(project,"UPDATE game_event SET starts_at=UTC_TIMESTAMP()-INTERVAL 131 MINUTE WHERE name='Transit de veille'");
+  await expect(watch.locator('[data-voraclys-visit]')).toHaveCount(0,{timeout:15000});
 });
 
 test('Colonie Voraclys : prioriser les mines au clavier depuis le monde ravagé', async ({page}) => {

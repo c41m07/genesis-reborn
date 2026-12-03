@@ -23,6 +23,7 @@ final class VoraclysRules
         'metal' => 'Métal', 'nano' => 'Nano', 'hydrogen' => 'Hydrogène',
         'antimatter' => 'Antimatière', 'electricity' => 'Électricité',
     ];
+    public const COCOON_STOCK_EFFECT = 'À la ponte, le cocon absorbe tout le stock d’électricité et d’hydrogène de la colonie.';
     public const MAX_PARASITE_RATE = 1_000_000_000;
 
     public const LATE_GAME_DEFAULTS = [

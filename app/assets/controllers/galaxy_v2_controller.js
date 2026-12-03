@@ -193,6 +193,7 @@ export default class extends Controller {
             const here = signals.filter(signal => Number(signal.system) === system.id);
             if (!here.length && !system.voraclys) continue;
             system.voraclys = here.length > 0;
+            system.cocoon = here.some(signal => signal.phase === 'cocoon');
             const template = this.element.querySelector('template[data-gv2-system="' + system.id + '"]');
             const roots = [template.content];
             if (system === this.selectedSystem) roots.push(this.systemContentTarget);
@@ -2121,6 +2122,10 @@ export default class extends Controller {
                 this.placeMapMarker(marker, -50, -50, 'system');
                 continue;
             }
+            if (marker.dataset.cocoonOrbit) {
+                this.placeCocoon(ctx, system, marker, centerX, centerY, scale, aspect);
+                continue;
+            }
             const time = marker.dataset.phase === 'cocoon' ? 0 : this.solarEventTime;
             const phase = Number(marker.dataset.stack) + .8;
             const x = centerX + scale * .60 * Math.sin(phase + time * .13);
@@ -2130,6 +2135,33 @@ export default class extends Controller {
             if (marker.hasAttribute('data-facing-right') !== facingRight) marker.toggleAttribute('data-facing-right', facingRight);
             this.placeMapMarker(marker, x, y, 'system');
         }
+    }
+
+    placeCocoon(ctx, system, marker, centerX, centerY, scale, aspect) {
+        const orbit = Number(marker.dataset.cocoonOrbit);
+        const host = system.planets.find(planet => Number(planet.position) === orbit);
+        let x = host?.visual.sx;
+        let y = host?.visual.sy;
+        if (!host) {
+            // Le signal public dessine seulement le corps porteur. Il ne crée aucune planète interactive.
+            const radius = scale * (.40 + .05 * orbit);
+            const phase = orbit * 2.4;
+            x = centerX + radius * Math.cos(phase);
+            y = centerY + radius * aspect * Math.sin(phase);
+            ctx.beginPath();
+            ctx.arc(x, y, 10, 0, Math.PI * 2);
+            ctx.fillStyle = '#77718c';
+            ctx.fill();
+            ctx.fillStyle = '#f1f7ff';
+            ctx.textAlign = 'center';
+            ctx.fillText(String(orbit), x, y + 24);
+        }
+        ctx.beginPath();
+        ctx.ellipse(x, y, 36, 24, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = '#bc8be3';
+        ctx.stroke();
+        const angle = -.8 + this.solarEventTime * .15;
+        this.placeMapMarker(marker, x + 36 * Math.cos(angle), y + 24 * Math.sin(angle), 'system');
     }
 
     hideStations() {
@@ -2609,7 +2641,7 @@ export default class extends Controller {
         for (const system of this.systems) {
             this.searchIndex.push({
                 type: 'system', id: system.id, system,
-                name: system.name + (system.northpol ? ' · Northpol' : '') + (system.voraclys ? ' · Voraclys, le Léviathan' : ''),
+                name: system.name + (system.northpol ? ' · Northpol' : '') + (system.cocoon ? ' · Cocon de Voraclys' : (system.voraclys ? ' · Voraclys, le Léviathan' : '')),
                 detail: system.galaxy + ':' + system.number + (system.known ? ' · ' + system.planets.length + ' planètes cartographiées' : ' · signal inconnu'),
             });
             if (system.known) {

@@ -195,23 +195,7 @@ final class FleetVisibility
             // univers, espionnage privé et préavis des attaques restent autoritaires.
             if ($this->visible($viewer, $fleet, $known, $level, $now, false)) $visible[] = $fleet;
         }
-        $hunts = [];
-        foreach ($this->repo->activeVoraclys($viewer, $now, pursuingMember: true) as $appearance) {
-            $planet = $this->hunts->targetFor($viewer, $appearance);
-            $state = $appearance->parameters['voraclys'];
-            $impact = $state['impact_at'] ?? $state['due'] ?? null;
-            if ($planet?->owner?->id !== $viewer->id || !$impact || $planet->solarSystem->id !== $state['target_system']) {
-                continue;
-            }
-            $hunts[] = [
-                'id' => 'voraclys-'.$appearance->id, 'appearance' => $appearance->id, 'status' => 'traveling',
-                'mission' => 'voraclys_pursuit', 'missionLabel' => 'Poursuite de Voraclys', 'ownerName' => 'Voraclys',
-                'originName' => 'Lieu du premier assaut', 'originCoordinates' => null, 'destinationPlanetId' => $planet->id,
-                'destinationName' => $planet->name, 'destinationCoordinates' => $planet->coordinates(),
-                'departureAt' => isset($state['started_at']) ? (new \DateTimeImmutable('@'.$state['started_at']))->format(DATE_ATOM) : null,
-                'arrivalAt' => (new \DateTimeImmutable('@'.$impact))->format(DATE_ATOM),
-            ];
-        }
+        $hunts = $this->hunts->incomingPursuits($viewer, $now);
         if (!$visible && !$hunts) return [];
         // Les attaques détectées restent prioritaires quand les transports s’ajoutent au panneau.
         usort($visible, static function (Fleet $left, Fleet $right): int {

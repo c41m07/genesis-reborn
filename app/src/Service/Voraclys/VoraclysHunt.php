@@ -90,7 +90,7 @@ final readonly class VoraclysHunt
         } elseif ($fleet->mission === VoraclysSorties::DEFEND) {
             $planet = $fleet->destination;
             if (!in_array($state['phase'], ['pursuit', 'siege', 'moult', 'cocoon'], true) || !$planet
-                || $planet->id !== ($state['target'] ?? null) || !$this->isTarget($event, $planet)
+                || $planet->id !== ($state['target'] ?? null) || !VoraclysSorties::isTarget($event, $planet)
                 || !$this->sorties->canDefend($member, $planet)) {
                 return false;
             }
@@ -145,7 +145,7 @@ final readonly class VoraclysHunt
                 $planet = null;
             }
             if (!in_array($event->status, ['active', 'planned'], true) || !$event->universe->isAccessible($now)
-                || (isset($state['target']) && (!$planet || !$this->isTarget($event, $planet)))) {
+                || (isset($state['target']) && (!$planet || !VoraclysSorties::isTarget($event, $planet)))) {
                 if ($planet) {
                     $this->effects->abandonLocked($event, $planet, $at);
                 }
@@ -200,15 +200,6 @@ final readonly class VoraclysHunt
             }
             $this->schedule->nextLocked($event);
         });
-    }
-
-    private function isTarget(GameEvent $event, Planet $planet): bool
-    {
-        $state = $event->parameters['voraclys'];
-        return $planet->owner?->isPlayerControlled() && $planet->owner->id === $state['initiator']
-            && $planet->owner->universe->id === $event->universe->id && $planet->solarSystem->galaxy->universe->id === $event->universe->id
-            && $planet->acquisitionKey() === $state['target_acquisition'] && $planet->solarSystem->id === $state['target_system']
-            && $planet->solarSystem->galaxy->id === $state['target_galaxy'];
     }
 
     /** @return list<Fleet> L’ordre nominal départage deux arrivées, indépendamment de l’ordre des transactions MariaDB. */

@@ -58,7 +58,7 @@
                                 <dl>
                                     {% for code, label in group[1] %}
                                         <dt>{{ label }}</dt>
-                                        <dd id="effect-{{ key }}-{{ code }}">{{ descriptions[code] }}</dd>
+                                        <dd id="effect-{{ key }}-{{ code }}">{{ descriptions[code] }}{% if code == 'cocoon' %} {{ constant('App\\Service\\Voraclys\\VoraclysRules::COCOON_STOCK_EFFECT') }}{% endif %}</dd>
                                     {% endfor %}
                                 </dl>
                             </details>

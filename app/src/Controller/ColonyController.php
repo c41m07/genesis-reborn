@@ -130,6 +130,7 @@ final class ColonyController extends AbstractController
         \App\Service\Colony\EmpireDetails $details,
         FirstStepsView $firstSteps,
         ColonyComparisonActivities $comparison,
+        \App\Service\Voraclys\VoraclysRoaming $roaming,
         ClockInterface $clock,
     ): Response
     {
@@ -175,6 +176,9 @@ final class ColonyController extends AbstractController
             rememberSelection: !$isLiveJson,
             resourceSnapshot: $section === 'overview' ? null : $data['resources'],
         );
+        if ($section === 'overview' && !$isLiveJson) {
+            $data['voraclys_visits'] = $roaming->visitsFor($m, $data['overview_time'], $data['chrome']['events'], $data['chrome']['planets']);
+        }
         if ($isLiveJson) {
             return $this->liveRegions($request, $data + ['section' => $section]);
         }
@@ -538,6 +542,7 @@ final class ColonyController extends AbstractController
             $row['northpol'] = $northpolSignals[$row['system']->id] ?? [];
             $row['voraclysSignals'] = $signals[$row['system']->id] ?? [];
             $row['voraclys'] = $row['voraclysSignals'] !== [];
+            $row['cocoon'] = in_array('cocoon', array_column($row['voraclysSignals'], 'phase'), true);
             $row['hall'] = $claims[$row['system']->id] ?? null;
             $row['planets'] = $planetsBySystem[$row['system']->id] ?? [];
         }
@@ -648,7 +653,7 @@ final class ColonyController extends AbstractController
                     'physical' => $this->galaxyGeometry->position($system->coordX, $system->coordY),
                     'distanceFromOrigin' => $distanceFromOrigin,
                     'known' => $row['known'],
-                    'voraclys' => $row['voraclys'],
+                    'voraclys' => $row['voraclys'], 'cocoon' => $row['cocoon'],
                     'northpol' => $row['northpol'] !== [],
                     'planets' => array_map(fn(Planet $planet): array => [
                         'id' => $planet->id,

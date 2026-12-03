@@ -8,6 +8,8 @@ Au début du créneau, **Événements → Localiser Voraclys dans Galaxie** ouvr
 
 Dans la vue du système solaire, le Léviathan se déplace entre les orbites. **Pause** fige son mouvement et la préférence de réduction des animations est respectée. Une poursuite entre deux systèmes se suit sur la carte galactique.
 
+Dans la vue générale, **À surveiller** annonce l’arrivée dans un système où vous possédez une colonie, puis indique jusqu’à quand le Léviathan y stationne. Une poursuite visant votre colonie apparaît aussi dans **Alertes urgentes**, avec l’heure d’impact et un lien vers la défense.
+
 La fiche illustrée de chaque apparition s’ouvre depuis **Événements et bonus**. Le journal de la corvette Traverse raconte comment les veilleurs ont compris que le Léviathan suivait les moteurs. La fiche réunit le statut public, le calendrier et les conséquences propres à la chasse.
 
 ## Ouvrir une chasse
@@ -72,6 +74,8 @@ Si une flotte neuve de 10 000 T3 intercepte après cinq heures de poursuite, e
 Si Voraclys meurt à temps, l’initiateur ayant infligé des dégâts obtient **Brise-croc de Voraclys**. Chaque autre commandant ayant infligé des dégâts en défense obtient **Garde du dernier rempart**. Le rapport personnel récapitule la participation. Le titre peut ensuite être équipé dans le profil.
 
 Une morsure qui dévore des stocks prélève sur les réserves disponibles quand le serveur la traite. Une dépense déjà validée reste acquise si le traitement a pris du retard.
+
+À la troisième morsure **Cocon de Voraclys**, les nouvelles chasses vident une seule fois les stocks présents d’électricité et d’hydrogène, fractions comprises. Les productions et livraisons suivantes restent soumises aux règles ordinaires du monde, dont la perturbation éventuelle du **Monde infesté**. Le repère du cocon dans Galaxie ouvre le système. Un second repère tourne autour de la planète porteuse. Un observateur sans exploration voit son numéro d’orbite et le cocon. Il ne reçoit aucune découverte. La destruction du cocon retire le signal.
 
 La dévoration applique le sort annoncé. Le propriétaire retrouve la situation de son monde depuis la colonie. Selon l’édition, il peut lancer une reconstruction gratuite, choisir une ressource prioritaire, accélérer les travaux par des convois ou libérer le monde de son cocon. Le cocon reste un objectif de reconstruction après la fin de la chasse aux titres.
 

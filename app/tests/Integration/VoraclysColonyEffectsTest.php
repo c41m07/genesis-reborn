@@ -253,6 +253,33 @@ final class VoraclysColonyEffectsTest extends WebTestCase
         self::assertSelectorTextContains('main', '100 métal/h, 20 antimatière/h et 30 électricité/h');
     }
 
+    public function testCocoonAbsorbsOnlyCurrentFuelOnceAndInfestationControlsFutureProduction(): void
+    {
+        $event = $this->event('walls', 'breach', 'cocoon', 'infested', 'recapture', ['cocoon_drains_stocks' => true]);
+        $this->bite($event, 1);
+        $this->bite($event, 2);
+        foreach (['metal', 'nano', 'hydrogen', 'antimatter', 'electricity'] as $slug) {
+            $this->stock($slug)->currentStock = 180.5;
+        }
+        $this->em->flush();
+        $this->bite($event, 3);
+        foreach (['metal', 'nano', 'antimatter'] as $slug) {
+            self::assertEquals(180.5, $this->stock($slug)->currentStock);
+        }
+        foreach (['electricity', 'hydrogen'] as $slug) {
+            self::assertEquals(0, $this->stock($slug)->currentStock);
+        }
+        $resources = self::getContainer()->get(ResourceService::class);
+        $deposit = $this->em->wrapInTransaction(fn() => $resources->deposit($this->planet, ['electricity' => 22, 'hydrogen' => 22]));
+        self::assertEquals(['electricity' => 22, 'hydrogen' => 22], $deposit['delivered']);
+        $this->bite($event, 3);
+        $this->end($event);
+        foreach (['electricity', 'hydrogen'] as $slug) {
+            self::assertEquals(22, $this->stock($slug)->currentStock);
+            self::assertSame(0.2, VoraclysProduction::factor($this->planet, $slug));
+        }
+    }
+
     public function testAnOverdueCombatRoundCanEndTheParasiteBeforeItsNextMeal(): void
     {
         $event = $this->event('parasite', 'mines', 'feast', 'ravaged', 'free');

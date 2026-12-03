@@ -35,6 +35,39 @@ final readonly class VoraclysSorties
             && ($event->endsAt > $this->clock->now() || in_array($state['phase'] ?? '', self::ACTIVE_PHASES, true));
     }
 
+    public static function isTarget(GameEvent $event, Planet $planet): bool
+    {
+        $state = $event->parameters['voraclys'];
+        return $planet->owner?->isPlayerControlled() && $planet->owner->id === $state['initiator']
+            && $planet->owner->universe->id === $event->universe->id && $planet->solarSystem->galaxy->universe->id === $event->universe->id
+            && $planet->acquisitionKey() === $state['target_acquisition'] && $planet->solarSystem->id === $state['target_system']
+            && $planet->solarSystem->galaxy->id === $state['target_galaxy'];
+    }
+
+    /** Le propriétaire voit la poursuite dès le départ et jusqu’à l’heure d’impact. */
+    public function incomingPursuits(PlayerUniverse $viewer, \DateTimeImmutable $now): array
+    {
+        $hunts = [];
+        foreach ($this->game->activeVoraclys($viewer, $now, pursuingMember: true) as $appearance) {
+            $planet = $this->targetFor($viewer, $appearance);
+            $state = $appearance->parameters['voraclys'];
+            $impact = $state['impact_at'] ?? $state['due'] ?? null;
+            if ($planet?->owner?->id !== $viewer->id || !$impact || $impact <= $now->getTimestamp() || $planet->solarSystem->id !== $state['target_system']) {
+                continue;
+            }
+            $hunts[] = [
+                'id' => 'voraclys-'.$appearance->id, 'appearance' => $appearance->id, 'status' => 'traveling',
+                'mission' => 'voraclys_pursuit', 'missionLabel' => 'Poursuite de Voraclys', 'ownerName' => 'Voraclys',
+                'originName' => 'Lieu du premier assaut', 'originCoordinates' => null, 'destinationPlanetId' => $planet->id,
+                'galaxy' => $planet->solarSystem->galaxy->id, 'system' => $planet->solarSystem->id,
+                'destinationName' => $planet->name, 'destinationCoordinates' => $planet->coordinates(),
+                'departureAt' => isset($state['started_at']) ? (new \DateTimeImmutable('@'.$state['started_at']))->format(DATE_ATOM) : null,
+                'arrivalAt' => (new \DateTimeImmutable('@'.$impact))->format(DATE_ATOM),
+            ];
+        }
+        return $hunts;
+    }
+
     /** Le public connaît le système menacé. La colonie précise et son chantier sont réservés au propriétaire ou à un allié qui l’a explorée. */
     public function targetFor(PlayerUniverse $member, GameEvent $event): ?Planet
     {

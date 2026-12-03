@@ -144,6 +144,30 @@ final class VoraclysHuntTest extends WebTestCase
         return $after['voraclys'];
     }
 
+    public function testLocalVisitEndsWithTheEventBeforeAnUnfinishedMigration(): void
+    {
+        $now = $this->clock->now();
+        $colony = $this->colony;
+        $event = $this->event;
+        $roaming = self::getContainer()->get(\App\Service\Voraclys\VoraclysRoaming::class);
+        $visits = $roaming->visitsFor($colony->owner, $now);
+        self::assertCount(1, $visits);
+        self::assertTrue($visits[0]['stationary']);
+        self::assertSame($event->endsAt->getTimestamp(), $visits[0]['deadline']);
+        $systems = self::getContainer()->get(\App\Repository\GameRepository::class)->systemIdsForRoaming($event->universe, $colony->solarSystem->galaxy->id);
+        $index = array_search($colony->solarSystem->id, $systems, true);
+        $event->parameters['voraclys']['system'] = $systems[($index + count($systems) - 1) % count($systems)];
+        $event->startsAt = $now->modify('-65 minutes');
+        $this->em->flush();
+        self::assertSame([], $roaming->visitsFor($colony->owner, $now));
+        $event->endsAt = $now->modify('+2 hours');
+        $this->em->flush();
+        $visits = $roaming->visitsFor($colony->owner, $now);
+        self::assertCount(1, $visits);
+        self::assertFalse($visits[0]['stationary']);
+        self::assertSame($now->getTimestamp() + 300, $visits[0]['deadline']);
+    }
+
     public function testMigrationIsSharedAndInvulnerableUntilTheNextSystem(): void
     {
         $event = $this->event;
@@ -527,10 +551,16 @@ final class VoraclysHuntTest extends WebTestCase
     {
         [, $cocoon] = $this->toThirdBite('cocoon');
         self::assertNull($cocoon['due']);
+        $roaming = self::getContainer()->get(\App\Service\Voraclys\VoraclysRoaming::class);
+        $signal = $roaming->signal($this->event, $this->clock->now());
+        self::assertSame($this->colony->position, $signal['cocoon_orbit']);
+        self::assertArrayNotHasKey('target', $signal);
+        self::assertArrayNotHasKey('initiator', $signal);
         $this->arrive($this->flight($this->colony, 100, $this->colony));
         self::assertSame('devoured', $this->advance()['phase']);
         $this->em->refresh($this->colony);
         self::assertEmpty($this->colony->voraclysDamage[$this->event->id]['cocoon']);
+        self::assertArrayNotHasKey('cocoon_orbit', $roaming->signal($this->event, $this->clock->now()));
         self::assertSame(0, $this->em->getRepository(ProfileCosmetic::class)->count([]));
     }
 

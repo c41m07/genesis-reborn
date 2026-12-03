@@ -8,15 +8,16 @@ use App\Entity\{Planet, PlayerUniverse};
 use App\Repository\FleetWatchRepository;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Player\RelationResolver;
+use App\Service\Voraclys\VoraclysSorties;
 use Psr\Clock\ClockInterface;
 
 final readonly class FleetWatch
 {
     public function __construct(private FleetWatchRepository $repo, private AttackDetection $radar,
-        private RelationResolver $relations, private GameCatalog $catalog, private ClockInterface $clock) {}
+        private RelationResolver $relations, private GameCatalog $catalog, private ClockInterface $clock, private VoraclysSorties $hunts) {}
 
     /** La lecture n’enregistre aucune découverte. Le relais partage le préavis du joueur attaqué. */
-    public function active(PlayerUniverse $viewer): array
+    public function active(PlayerUniverse $viewer, ?array $incoming = null): array
     {
         $now = $this->clock->now();
         if (!$viewer->isPlayerControlled() || $viewer->player->lockedAt !== null || !$viewer->universe->isAccessible($now)) {
@@ -70,6 +71,17 @@ final readonly class FleetWatch
             }
             $rows[] = $this->target($viewer, $planet, $orbit, $relay, isset($alliedOrbit[$planet->id])) + [
                 'attacker' => null, 'flight' => null, 'battle' => $event->id, 'arrival' => null, 'detectedAt' => null,
+            ];
+        }
+        foreach ($incoming ?? $this->hunts->incomingPursuits($viewer, $now) as $contact) {
+            if ($contact['mission'] !== 'voraclys_pursuit') {
+                continue;
+            }
+            $rows[] = [
+                'appearance' => $contact['appearance'], 'planet' => $contact['destinationPlanetId'], 'name' => $contact['destinationName'],
+                'coordinates' => $contact['destinationCoordinates'], 'system' => $contact['system'], 'galaxy' => $contact['galaxy'],
+                'own' => true, 'relay' => false, 'canDefend' => false, 'owner' => null, 'orbit' => null,
+                'attacker' => 'Voraclys', 'flight' => null, 'battle' => null, 'arrival' => $contact['arrivalAt'], 'detectedAt' => $contact['departureAt'],
             ];
         }
         $systems = array_unique(array_column(array_filter($rows, static fn (array $row) => $row['canDefend']), 'system'));

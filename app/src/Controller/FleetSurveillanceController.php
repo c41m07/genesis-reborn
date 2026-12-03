@@ -19,12 +19,18 @@ final class FleetSurveillanceController extends AbstractController
     public function surveillance(Request $request,UniverseContext $context,GameRepository $repo,FleetVisibility $visibility,ClockInterface $clock,\App\Service\Fleet\OrbitRequestView $orbits, PirateCampaignTraffic $campaign, \App\Service\Market\MarketTraffic $marketTraffic, GuildRelayTraffic $guildRelay, \App\Service\Fleet\FleetWatch $watch, VoraclysRoaming $roaming): Response
     {
         $member=$context->membership();
-        $alerts = $watch->active($member);
+        $incoming = $visibility->incoming($member, includeDetails: !$request->query->has('galaxy'));
+        $alerts = $watch->active($member, $incoming);
         $payload=['hasUrgent' => $alerts !== [], 'membership'=>$member->id,'serverNow'=>$clock->now()->format(DATE_ATOM),
             'html'=>$this->renderView('ui/incoming_attacks_list.html.twig', [
-                'attacks' => $visibility->incoming($member, includeDetails: !$request->query->has('galaxy')),
+                'attacks' => $incoming,
                 'campaign_incoming' => $request->query->getBoolean('campaign') ? $campaign->forViewer($member)['incoming'] : [],
             ])];
+        if ($request->query->getBoolean('voraclysVisits')) {
+            $payload['visitsHtml'] = $this->renderView('colony/_voraclys_visits.html.twig', [
+                'visits' => $roaming->visitsFor($member, $clock->now()), 'timezone' => $member->player->preferences['timezone'] ?? 'Europe/Paris',
+            ]);
+        }
         if ($request->query->getBoolean('alerts')) {
             $guildOnly = $request->query->getBoolean('guildAlerts');
             $payload['alertHtml'] = $this->renderView('ui/fleet_alerts.html.twig', [
@@ -56,7 +62,7 @@ final class FleetSurveillanceController extends AbstractController
                 $stack = $stacks[$system] ?? 0;
                 $stacks[$system] = $stack + 1;
                 $signals[] = [
-                    'system' => $system, 'event' => $event->id,
+                    'system' => $system, 'event' => $event->id, 'phase' => $signal['phase'],
                     'marker' => $this->renderView('universe/_voraclys_marker.html.twig', compact('signal', 'stack')),
                     'sighting' => $this->renderView('universe/_voraclys_sighting.html.twig', [
                         'signal' => $signal, 'preferences' => $member->player->preferences,

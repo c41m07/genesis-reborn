@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Voraclys;
 
-use App\Entity\{GameEvent, SolarSystem};
+use App\Entity\{GameEvent, Planet, PlayerUniverse, SolarSystem};
 use App\Repository\GameRepository;
 
 /** Carte et contacts utilisent le même cycle UTC, y compris si un worker traite une arrivée en retard. */
@@ -49,6 +49,49 @@ final readonly class VoraclysRoaming
         return $position;
     }
 
+    /** Un seul signal par apparition, même si plusieurs colonies occupent le même système. */
+    public function visitsFor(PlayerUniverse $member, \DateTimeImmutable $now, ?array $events = null, ?array $colonies = null): array
+    {
+        if (!$member->isPlayerControlled() || !$member->universe->isAccessible($now) || $member->player->lockedAt !== null) {
+            return [];
+        }
+        if ($events === null) {
+            $events = [];
+            foreach ($this->game->activeVoraclys($member, $now) as $event) {
+                $events[] = ['id' => $event->id, 'endsAt' => $event->endsAt, 'voraclys' => $this->at($event, $now)];
+            }
+        }
+        $visits = [];
+        foreach ($events as $event) {
+            $signal = $event['voraclys'] ?? null;
+            if (!$signal || !in_array($signal['phase'], ['resting', 'migrating', 'pursuit'], true)) {
+                continue;
+            }
+            // Le dernier trajet d’une observation peut être interrompu par la fin du créneau.
+            if ($signal['phase'] === 'migrating' && $signal['due'] >= $event['endsAt']->getTimestamp()) {
+                continue;
+            }
+            $colonies ??= $this->game->planets($member->universe, $member);
+            foreach ($colonies as $colony) {
+                $system = $colony->solarSystem;
+                if ($colony->owner?->id !== $member->id || $system->galaxy->universe->id !== $member->universe->id
+                    || $system->id !== $signal['system']) {
+                    continue;
+                }
+                $stationary = $signal['phase'] === 'resting';
+                $deadline = $stationary ? ($signal['next_move'] ?? $event['endsAt']->getTimestamp()) : $signal['due'];
+                if ($deadline <= $now->getTimestamp()) {
+                    break;
+                }
+                $visits[] = ['event' => $event['id'], 'system' => $system->id, 'galaxy' => $system->galaxy->id,
+                    'coordinate' => $system->galaxy->coordinateCode().':'.$system->number(), 'stationary' => $stationary,
+                    'deadline' => $deadline];
+                break;
+            }
+        }
+        return $visits;
+    }
+
     /** Projection publique commune à la carte, à sa surveillance et aux événements. */
     public function signal(GameEvent $event, \DateTimeImmutable $at): array
     {
@@ -61,6 +104,13 @@ final readonly class VoraclysRoaming
             }
             return $system->galaxy->coordinateCode().':'.$system->number();
         };
+        // Une ponte révèle uniquement le numéro d’orbite de la colonie encore concernée.
+        if ($position['phase'] === 'cocoon' && isset($state['target'])) {
+            $planet = $this->game->find(Planet::class, $state['target']);
+            if ($planet && VoraclysSorties::isTarget($event, $planet)) {
+                $position['cocoon_orbit'] = $planet->position;
+            }
+        }
         return $position + [
             'event' => $event->id, 'hunt' => !empty($state['rules']), 'source_galaxy' => $state['galaxy'],
             'from' => $coordinate($position['source_system']), 'to' => $coordinate($position['system']),

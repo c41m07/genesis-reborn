@@ -1,5 +1,11 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Cocon et alertes de Voraclys — décisions du 3 décembre 2026
+
+À la ponte, un cocon des nouvelles chasses absorbe en une fois le stock d’électricité et d’hydrogène de sa planète. Le sort de la colonie continue de déterminer sa production. Tout l’univers voit le système et le numéro d’orbite du cocon même sans exploration. Ce signal n’accorde aucune découverte, donnée privée ou permission de secours.
+
+Une poursuite déclenche l’alerte urgente du commandant visé. Dans « À surveiller », l’approche et le stationnement du Léviathan sont signalés à tout commandant ayant une colonie dans le système concerné.
+
 ## Parasite violet — décision du 3 décembre 2026
 
 Pour chaque nouvelle chasse, choisir entre une et cinq réserves à parasiter et fixer leur débit horaire indépendamment. La Mue compte chaque unité réellement absorbée, électricité comprise. Le barème des apparitions déjà publiées reste celui de leur édition.

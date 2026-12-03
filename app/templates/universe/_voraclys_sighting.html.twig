@@ -1,12 +1,17 @@
+{% set cocoon = signal.phase == 'cocoon' %}
 <section class="gv2-voraclys-sighting" data-event-id="{{ signal.event }}">
     <div class="d-flex align-items-center gap-2">
-        <img src="{{ asset('images/map/voraclys.webp') }}" width="78" height="52" alt="">
+        <img src="{{ asset(cocoon ? 'images/map/voraclys-cocon.webp' : 'images/map/voraclys.webp') }}" class="object-fit-contain" width="78" height="52" alt="">
         <div>
-            <h3 tabindex="-1">Voraclys, le Dévoreur de mondes</h3>
+            <h3 tabindex="-1">{{ cocoon ? 'Cocon de Voraclys' : 'Voraclys, le Dévoreur de mondes' }}</h3>
             <p class="m-0">Vitalité {{ signal.health|number_format(1, ',', ' ') }} %</p>
         </div>
     </div>
+    {% if cocoon %}
+        {% if signal.cocoon_orbit is defined %}<p>Le cocon est en orbite autour de la planète en position {{ signal.cocoon_orbit }}.</p>{% endif %}
+    {% else %}
     <p>Hors combat, Voraclys récupère {{ constant('App\\Service\\Voraclys\\VoraclysHealth::RECOVERY_PER_HOUR') }} % de sa vie maximale par heure.</p>
+    {% endif %}
     {% if signal.next_move|default(null) %}
         <p>Prochaine migration à <time datetime="{{ signal.next_move|date('c','UTC') }}">{{ signal.next_move|date('H:i', preferences.timezone|default('Europe/Paris')) }}</time>.</p>
     {% endif %}

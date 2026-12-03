@@ -18,7 +18,11 @@ L’administrateur choisit les trois morsures, le sort de la colonie et sa remis
 
 Le **Parasite violet** peut viser le métal, le nano, l’hydrogène, l’antimatière et l’électricité. Chaque heure entière, il prélève le débit fixé pour chaque ressource dans la limite des unités entières disponibles. Un manque dans une réserve ne se reporte pas sur une autre. La Mue rend les PV prévus par unité réellement absorbée, électricité comprise, jusqu’au maximum de Voraclys.
 
+À sa ponte, le **Cocon de Voraclys** des nouvelles apparitions absorbe tous les stocks présents d’électricité et d’hydrogène. Les apports ultérieurs restent disponibles selon les règles de la colonie. Le monde infesté conserve son taux de production. Le cocon est visible dans Galaxie et sur l’orbite de la planète porteuse, y compris pour un commandant qui n’a pas exploré le système.
+
 ## Surveillance des colonies menacées
+
+La poursuite de Voraclys figure dans les alertes urgentes du propriétaire dès son départ et jusqu’à l’impact. Dans la vue générale, « À surveiller » signale son arrivée vers un système où le commandant possède une colonie, puis sa présence pendant son stationnement. Le départ retire le signal de présence.
 
 Le radar de la colonie attaquée détermine le début du préavis. Un relais de surveillance terminé dans un Hall placé transmet ce préavis aux membres actuels de sa guilde, même hors du système du Hall et lorsque la cible est déconnectée. Les contacts anonymes observés localement par le relais gardent leur fonctionnement.
 

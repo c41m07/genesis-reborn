@@ -76,6 +76,7 @@
 <aside class="core-empire-watch panel" aria-labelledby="core-empire-watch-title">
     <h2 id="core-empire-watch-title">{{ ui.icon('notifications') }} À surveiller</h2>
     <p>Prochaines échéances de votre empire · {{ membership.universe.name }}</p>
+    <div data-voraclys-visits>{% include 'colony/_voraclys_visits.html.twig' with {visits:voraclys_visits,timezone:preferences.timezone} only %}</div>
     {% include 'colony/_overview_deadlines.html.twig' %}
     {% include 'colony/_overview_attention.html.twig' %}
 </aside>
