@@ -260,4 +260,8 @@
     gap: .4rem;
     margin: 0;
 }
+.console-edit-form {
+    grid-template-columns: minmax(0, 1fr);
+}
+.console-edit-form > details { min-width: 0; }
 .console-edit-form > button { justify-self: start; }
