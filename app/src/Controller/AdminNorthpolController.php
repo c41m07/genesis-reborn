@@ -6,9 +6,8 @@ namespace App\Controller;
 
 use App\Entity\{NorthpolEdition, Player, Universe};
 use App\Repository\{AdminReadRepository, GameRepository};
-use App\Service\Northpol\{NorthpolAdministration, NorthpolOutcome, NorthpolPirateWaves, NorthpolPublication};
+use App\Service\Northpol\{NorthpolAdministration, NorthpolOutcome, NorthpolPirateWaves, NorthpolPublication, NorthpolPublicationAvailability};
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\{Request, Response};
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -112,7 +111,7 @@ final class AdminNorthpolController extends AbstractController
         NorthpolPublication $publication,
         NorthpolPirateWaves $pirates,
         NorthpolAdministration $administration,
-        #[Autowire('%kernel.environment%')] string $environment,
+        NorthpolPublicationAvailability $availability,
     ): Response {
         $actor = $this->actor();
         $edition = $game->find(NorthpolEdition::class, $id);
@@ -120,12 +119,12 @@ final class AdminNorthpolController extends AbstractController
             throw $this->createNotFoundException();
         }
 
-        // La publication de cette version pilote reste réservée au dev et aux tests.
-        $testPublication = in_array($environment, ['dev', 'test'], true);
+        $testPublication = $availability->isTest();
+        $canPublish = $availability->isEnabled();
         if ($request->isMethod('POST')) {
             $calendar = $request->request->getString('calendar');
             $action = $request->request->getString('action', 'publish');
-            if (!in_array($action, ['publish', 'reschedule'], true) || ($action === 'publish' && !$testPublication)
+            if (!in_array($action, ['publish', 'reschedule'], true) || ($action === 'publish' && !$canPublish)
                 || !$this->isCsrfTokenValid('northpol_'.$action.'_'.$id.'_'.$calendar, $request->request->getString('_token'))) {
                 throw $this->createAccessDeniedException();
             }
@@ -135,7 +134,10 @@ final class AdminNorthpolController extends AbstractController
                     $this->addFlash('success', 'Journée enregistrée. Vérifiez les douze horaires avant de publier.');
                 } else {
                     $published = $publication->publish($actor, $edition, $pirates->plans(...), NorthpolPirateWaves::REWARD, $calendar);
-                    $this->addFlash('success', $published ? 'Édition de test publiée. Les douze vagues sont programmées.' : 'Cette édition est déjà publiée.');
+                    $message = $testPublication
+                        ? 'Édition de test publiée. Les douze vagues sont programmées.'
+                        : 'Édition publiée. Les douze vagues sont programmées.';
+                    $this->addFlash('success', $published ? $message : 'Cette édition est déjà publiée.');
                 }
             } catch (\DomainException $error) {
                 $this->addFlash('error', $error->getMessage());
@@ -148,6 +150,7 @@ final class AdminNorthpolController extends AbstractController
             'edition' => $edition,
             'waves' => $reads->northpolCalendar($edition),
             'testPublication' => $testPublication,
+            'canPublish' => $canPublish,
         ]);
     }
 
