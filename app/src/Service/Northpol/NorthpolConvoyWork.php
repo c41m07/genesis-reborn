@@ -9,6 +9,7 @@ use App\Manager\GameManager;
 use App\Message\NorthpolConvoyDue;
 use App\Repository\GameRepository;
 use App\Service\Colony\ResourceService;
+use App\Service\Boost\BoostGrantService;
 use App\Service\Combat\LocalGarrison;
 use App\Service\PirateCampaign\PirateRecoveryHangar;
 use App\Service\Report\ReportNoticeWriter;
@@ -26,6 +27,7 @@ final readonly class NorthpolConvoyWork
         private LocalGarrison $garrison,
         private ClockInterface $clock,
         private ReportNoticeWriter $notices,
+        private BoostGrantService $grants,
     ) {}
 
     /** Première programmation depuis le worker des droits. */
@@ -182,12 +184,20 @@ final readonly class NorthpolConvoyWork
     private function settle(NorthpolReward $reward, PlayerUniverse $member, Planet $target, \DateTimeImmutable $now): bool
     {
         $ships = $reward->cargo['ships'];
-        $install = fn (): bool => $ships === [] || $this->hangar->install($member, $target, $ships, 0.0);
-        $credited = $reward->cargo['resources'] === []
-            ? $install()
-            : $this->resources->depositTogether($target, $reward->cargo['resources'], $install);
-        if (!$credited) {
-            return false;
+        $boxed = $reward->edition->rewardPackages === NorthpolPirateWaves::REWARD;
+        if ($boxed) {
+            if ($ships !== [] || !$member->isPlayerControlled()) {
+                return false;
+            }
+            $this->grants->awardNorthpolBoxLocked($member, $reward->id, $reward->cargo['resources']);
+        } else {
+            $install = fn (): bool => $ships === [] || $this->hangar->install($member, $target, $ships, 0.0);
+            $credited = $reward->cargo['resources'] === []
+                ? $install()
+                : $this->resources->depositTogether($target, $reward->cargo['resources'], $install);
+            if (!$credited) {
+                return false;
+            }
         }
 
         // La preuve privée est figée dans la transaction du dépôt, y compris
@@ -196,6 +206,9 @@ final readonly class NorthpolConvoyWork
             'destination' => ['id' => $target->id, 'name' => $target->name, 'coordinates' => $target->coordinates()],
             'cargo' => $reward->cargo,
         ];
+        if ($boxed) {
+            $reward->deliverySnapshot['boxed'] = true;
+        }
         $reward->deliveredAt = $now;
         $this->notices->northpolDelivered($reward);
         if ($ships !== []) {

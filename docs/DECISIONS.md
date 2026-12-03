@@ -6,6 +6,8 @@ Le propriétaire fixe les douze vagues aux rencontres 1 à 12 de la campagne Pir
 
 Northpol est une alliée permanente de chaque commandant de son univers. Toutes les flottes présentes y combattent ensemble contre les pirates, quelles que soient leurs relations entre empires. Le joueur peut défendre une vague ou choisir la durée d’une orbite. Les survivants combattent à chaque début de vague couvert par le carburant réservé, puis rentrent à leur colonie.
 
+Pour le barème des pertes pirates, le propriétaire remplace le dépôt en entrepôt par une boîte de ressources personnelle. Chaque retrait choisit les quantités et la colonie. La capacité libre borne le versement et le reliquat reste dans la boîte jusqu’au retrait suivant, au plus tard un an après la livraison. Une boîte vide quitte l’inventaire. La décision vaut aussi pour les éditions de ce barème déjà publiées dont le convoi reste à remettre. Les remises acquittées conservent leur reçu.
+
 ## Défense de Northpol — lancement du chantier le 1er décembre 2026
 
 L’événement coopératif se programme par univers depuis l’administration. Une édition compte douze vagues et exige neuf victoires pour expédier les récompenses. Seuls les joueurs ayant effectivement contribué à deux, trois ou quatre vagues reçoivent un convoi, y compris si certaines de leurs contributions ont eu lieu dans une défaite. Une édition incomplète ne déclenche pas de convoi. Voir [le contrat et l’état du chantier](DEFENSE_NORTHPOL.md) pour les horaires de Paris et les choix d’équilibrage encore ouverts. Cette décision n’active pas l’événement.

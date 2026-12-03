@@ -677,7 +677,7 @@ préparée pour ce stock, sans application à la base habituelle.
 
 ### Rapports personnels et attribution administrative
 
-Dans **Administration → Événements → Défense de Northpol**, ouvrez une édition depuis **Brouillons enregistrés**. En développement, **Publier l’édition de test** programme les douze premières flottes pirates T1, toutes les deux heures le même jour. Chaque joueur de l’univers peut défendre cette alliée pour une vague ou pour la durée d’orbite choisie. Les convois sont remis après résolution des douze vagues selon les victoires et contributions. Une remise confirmée donne un reçu privé dans Rapports → Économie. [Guide Northpol](docs/DEFENSE_NORTHPOL.md).
+Dans **Administration → Événements → Défense de Northpol**, ouvrez une édition depuis **Brouillons enregistrés**. En développement, **Publier l’édition de test** programme les douze premières flottes pirates T1, toutes les deux heures le même jour. Chaque joueur de l’univers peut défendre cette alliée pour une vague ou pour la durée d’orbite choisie. Les convois sont remis après résolution des douze vagues selon les victoires et contributions. Dans **Inventaire → Boîtes**, la boîte de Northpol peut être retirée par quantité sur plusieurs colonies pendant un an. Une remise confirmée donne un reçu privé dans Rapports → Économie. [Guide Northpol](docs/DEFENSE_NORTHPOL.md).
 
 Le centre de rapports mélange combats, renseignements et transports du plus récent
 au plus ancien, avant pagination (50 par page). Les filtres et le choix

@@ -13,6 +13,9 @@
     {% endif %}
     <section class="rr-card" aria-labelledby="northpol-cargo">
         <h2 id="northpol-cargo">Cargaison remise</h2>
+        {% if receipt.boxed|default(false) %}<p>La boîte de Northpol est valable un an à partir de cette livraison. Choisissez la colonie et les quantités à chaque retrait.</p>
+            <a class="secondary" href="{{ path('app_inventory_boxes') }}">Voir mes boîtes</a>
+        {% endif %}
         {% include 'northpol/_cargo.html.twig' with {cargo: receipt.cargo} %}
         <p>Participation à au moins {{ receipt.tier }} vagues créditées</p>
     </section>

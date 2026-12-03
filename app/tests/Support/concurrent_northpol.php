@@ -22,6 +22,13 @@ $clock = new MockClock($argv[1]);
 $container->set('clock', $clock);
 echo 'connection='.$connection->fetchOne('SELECT CONNECTION_ID()')."\n";
 flush();
+if ($argv[2] === 'withdraw') {
+    $member = $container->get(EntityManagerInterface::class)->find(\App\Entity\PlayerUniverse::class, (int) $argv[3]);
+    $container->get(\App\Service\Boost\ResourceBoxUseService::class)->withdraw(
+        $member, (int) $argv[4], (int) $argv[5], $argv[6], ['metal' => '291'],
+    );
+    return;
+}
 match ($argv[2]) {
     'wave' => $container->get(NorthpolWaveDueHandler::class)(new NorthpolWaveDue((int) $argv[3], $argv[4])),
     'expiry' => $container->get(FleetArrivedHandler::class)(new FleetArrived((int) $argv[3], $argv[4])),

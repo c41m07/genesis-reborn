@@ -443,10 +443,16 @@ final class ResourceService
         return $this->depositWith($planet, $cargo, true, null, $complete) !== null;
     }
 
-    private function depositWith(Planet $planet, array $cargo, bool $allOrNothing, ?array $acceptedOverflow, ?\Closure $complete = null): ?array
+    /** Retire uniquement des unités entières de la boîte, même lorsque la production laisse une place fractionnaire. */
+    public function depositBoxQuantities(Planet $planet, array $requested): array
+    {
+        return $this->depositWith($planet, $requested, false, null, wholeUnits: true)['delivered'];
+    }
+
+    private function depositWith(Planet $planet, array $cargo, bool $allOrNothing, ?array $acceptedOverflow, ?\Closure $complete = null, bool $wholeUnits = false): ?array
     {
         // Le retrait indivisible est transactionnel et doit s’appuyer sur les stocks courants.
-        $rows = $this->materialize($planet, lockStocks: $allOrNothing || $acceptedOverflow !== null);
+        $rows = $this->materialize($planet, lockStocks: $wholeUnits || $allOrNothing || $acceptedOverflow !== null);
         $levels = $this->repo->levelsByTier(PlanetBuilding::class, ['planet' => $planet]);
         $delivered = [];
         $overflow = [];
@@ -455,7 +461,7 @@ final class ResourceService
                 throw new \DomainException('Fret de retour invalide.');
             }
             $room = max(0.0, $this->capacity($planet, $slug, $levels) - $rows[$slug]->currentStock);
-            $delivered[$slug] = min((float) $amount, $room);
+            $delivered[$slug] = min((float) $amount, $wholeUnits ? floor($room) : $room);
             $overflow[$slug] = max(0.0, (float) $amount - $delivered[$slug]);
         }
         if ($allOrNothing || $acceptedOverflow !== null) {

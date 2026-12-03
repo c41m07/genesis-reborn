@@ -63,6 +63,7 @@
                 {% endif %}
                 {% if board.immediateConvoy %}<p>Livraison dès la résolution des douze vagues.</p>
                 {% else %}<p>Départ le <time datetime="{{ board.dispatch|date('c', 'UTC') }}">{{ board.dispatch|date('d/m à H:i', 'Europe/Paris') }}</time> · arrivée prévue le <time datetime="{{ board.arrival|date('c', 'UTC') }}">{{ board.arrival|date('d/m à H:i', 'Europe/Paris') }}</time>, heure de Paris.</p>{% endif %}
+                {% if board.pirateRewards and convoy.stage|default('') != 'delivered' %}<p>Votre convoi remet une boîte valable un an. Vous choisirez la colonie et les quantités à chaque retrait.</p>{% endif %}
                 {% set stage = convoy.stage|default(null) %}
                 {% if stage == 'processing' %}
                     <p class="northpol-state" data-state="processing"><strong>Traitement en cours.</strong> Le convoi n’a pas encore été remis. Aucun rapport n’est disponible pour l’instant.</p>
@@ -70,6 +71,7 @@
                     <p class="northpol-state" data-state="recoverable"><strong>Lot à récupérer.</strong> {{ convoy.reason == 'destination' ? 'La destination n’est plus disponible.' : 'La colonie ne peut pas recevoir le lot entier.' }} La cargaison est conservée.</p>
                 {% elseif stage == 'delivered' %}
                     <p class="northpol-state" data-state="delivered"><strong>Livraison confirmée.</strong></p>
+                    {% if convoy.boxed|default(false) %}<a class="secondary" href="{{ path('app_inventory_boxes') }}">Voir mes boîtes</a>{% endif %}
                     {% if convoy.reportAvailable %}
                         <a class="secondary" href="{{ path('app_northpol_report', {id: convoy.id}) }}">Ouvrir le rapport privé</a>
                     {% endif %}

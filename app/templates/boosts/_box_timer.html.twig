@@ -8,7 +8,7 @@
 
 {% macro deadline(item, now, zone) %}
     {% if item.payload.expires_at is defined %}
-        <p>À ouvrir avant le <time datetime="{{ item.payload.expires_at|date('c', 'UTC') }}">{{ item.payload.expires_at|date('d/m/Y à H:i:s', zone) }}</time>
+        <p>{{ item.payload.format|default('') == 'northpol' ? 'Retraits possibles jusqu’au' : 'À ouvrir avant le' }} <time datetime="{{ item.payload.expires_at|date('c', 'UTC') }}">{{ item.payload.expires_at|date('d/m/Y à H:i:s', zone) }}</time>
             · <span data-countdown-target="time">{{ duration_label(max(0, item.payload.expires_at - now.timestamp)) }}</span></p>
     {% endif %}
 {% endmacro %}

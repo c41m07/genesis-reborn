@@ -1,11 +1,11 @@
 {% import 'boosts/_box_timer.html.twig' as timer %}
-{% for group in resource_boxes %}{% set item=group.item %}
-<article class="panel mission-card resource-box-card d-grid" data-box-id="{{ item.id }}" {{ timer.attributes(item, inventory_now) }}><div class="resource-box-description"><h3>{{ item.payload.label|default('Boîte de ressources') }}</h3>{% if group.unread %}<span class="inventory-new-label">{{ group.unread > 1 ? group.unread ~ ' nouveaux' : 'Nouveau' }}</span>{% endif %}<p>Quantité : {{ group.quantity|quantity }} · Contenu fixé lors de l’attribution.</p>
+{% for group in resource_boxes %}{% set item=group.item %}{% set partial = item.payload.format|default('') == constant('App\\Service\\Boost\\ResourceBoxPolicy::NORTHPOL') %}
+<article class="panel mission-card resource-box-card d-grid" data-box-id="{{ item.id }}" {{ timer.attributes(item, inventory_now) }}><div class="resource-box-description"><h3>{{ item.payload.label|default('Boîte de ressources') }}</h3>{% if group.unread %}<span class="inventory-new-label">{{ group.unread > 1 ? group.unread ~ ' nouveaux' : 'Nouveau' }}</span>{% endif %}{% if partial %}<p>Solde disponible</p>{% else %}<p>Quantité : {{ group.quantity|quantity }} · Contenu fixé lors de l’attribution.</p>{% endif %}
 {{ timer.deadline(item, inventory_now, preferences.timezone) }}
 <dl class="report-facts">{% for slug,amount in item.payload.resources|default({}) %}<div><dt>{{ box_resources[slug]|default(slug) }}</dt><dd>{{ amount|quantity(2) }}</dd></div>{% endfor %}</dl>
 </div><div class="resource-box-use">
 {% if vacation %}<p>Ouverture bloquée pendant les vacances.</p>{% elseif available_colonies is empty %}<p>Aucune colonie disponible dans cet univers.</p>{% else %}
-{% if overflow and overflow.id == item.id %}
+{% if not partial and overflow and overflow.id == item.id %}
 <form method="post" class="panel resource-box-warning" action="{{ path('app_resource_box_open',{id:item.id}) }}">
     <h4>Surplus perdu à l’ouverture</h4><p>La boîte remplira les stocks disponibles sur {{ overflow.colony }}. La liste indique les quantités perdues et le maximum que vous acceptez.</p>
     <ul>{% for resource,amount in overflow.loss %}<li>{{ box_resources[resource] }} · {{ overflow.estimate[resource]|default(amount)|number_format(2, ',', ' ')|trim('0', 'right')|trim(',', 'right') }}{% if overflow.estimate[resource] is defined and overflow.estimate[resource] < amount %} actuellement, jusqu’à {{ amount|number_format(2, ',', ' ')|trim('0', 'right')|trim(',', 'right') }} avec la production{% endif %}</li>{% endfor %}</ul>
@@ -15,8 +15,20 @@
     <button type="submit" name="confirm_loss" value="1" class="primary">Ouvrir et perdre le surplus</button>
 </form>
 {% endif %}
-<form method="post" action="{{ path('app_resource_box_open',{id:item.id}) }}" class="resource-box-form" data-action="submit->inventory-review#review" data-review-title="Vérifier l’ouverture" data-review-copy="{{ item.payload.label|default('Boîte de ressources') }} : ouvrir une boîte contenant {% for slug,amount in item.payload.resources|default({}) %}{{ box_resources[slug]|default(slug) }} : {{ amount|quantity(2) }}{{ not loop.last ? ' ; ' : '.' }}{% endfor %}" data-review-confirm="Ouvrir cette boîte"><input type="hidden" name="_token" value="{{ csrf_token('box_open_'~item.id) }}"><input type="hidden" name="request_key" value="{{ request_key() }}">
+<form method="post" action="{{ path('app_resource_box_open',{id:item.id}) }}" class="resource-box-form"{% if not partial %} data-action="submit->inventory-review#review" data-review-title="Vérifier l’ouverture" data-review-copy="{{ item.payload.label|default('Boîte de ressources') }} : ouvrir une boîte contenant {% for slug,amount in item.payload.resources|default({}) %}{{ box_resources[slug]|default(slug) }} : {{ amount|quantity(2) }}{{ not loop.last ? ' ; ' : '.' }}{% endfor %}" data-review-confirm="Ouvrir cette boîte"{% endif %}><input type="hidden" name="_token" value="{{ csrf_token('box_open_'~item.id) }}"><input type="hidden" name="request_key" value="{{ request_key() }}">
 <label for="box-planet-{{ item.id }}">Colonie de destination</label><select id="box-planet-{{ item.id }}" name="planet_id" required><option value="">Choisir une colonie du même univers</option>{% for colony in available_colonies %}<option value="{{ colony.id }}">{{ colony.name }} · {{ colony.coordinates() }}</option>{% endfor %}</select>
-<p>Si les entrepôts manquent de place, vous pourrez vérifier le surplus avant de le perdre ou choisir une autre colonie.</p><button class="primary"{% if item.payload.expires_at is defined %} data-countdown-target="disable"{% endif %}>Ouvrir cette boîte</button></form>{% endif %}
+{% if partial %}
+    <fieldset>
+        <legend>Quantités à retirer</legend>
+        {% for slug, amount in item.payload.resources %}
+            <label for="northpol-{{ item.id }}-{{ slug }}">{{ box_resources[slug] }}</label>
+            <input class="form-control" id="northpol-{{ item.id }}-{{ slug }}" name="amounts[{{ slug }}]" type="number" inputmode="numeric" min="0" max="{{ amount }}" step="1" placeholder="0">
+        {% endfor %}
+    </fieldset>
+    <p>Les entrepôts reçoivent ce qu’ils peuvent stocker. Le solde reste disponible pour un autre retrait.</p>
+    <button class="primary" data-countdown-target="disable">Retirer les quantités</button>
+    <button class="secondary" name="withdraw" value="maximum" data-countdown-target="disable">Retirer le maximum disponible</button>
+{% else %}
+<p>Si les entrepôts manquent de place, vous pourrez vérifier le surplus avant de le perdre ou choisir une autre colonie.</p><button class="primary"{% if item.payload.expires_at is defined %} data-countdown-target="disable"{% endif %}>Ouvrir cette boîte</button>{% endif %}</form>{% endif %}
 </div></article>
 {% endfor %}

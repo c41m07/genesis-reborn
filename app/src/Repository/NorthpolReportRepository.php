@@ -113,6 +113,7 @@ final readonly class NorthpolReportRepository
         return [
             'id' => $id,
             'stage' => $stage,
+            'boxed' => $right['deliverySnapshot']['boxed'] ?? false,
             'reason' => $stage === 'recoverable' ? $reason : null,
             'cargo' => $right['cargo'],
             'dispatchAt' => $dispatch,

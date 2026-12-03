@@ -10,6 +10,8 @@ use App\Repository\{GameRepository, NorthpolBoardRepository, NorthpolReportRepos
 use App\Message\{FleetArrived, NorthpolConvoyDue, NorthpolRewardsDue, NorthpolWaveDue};
 use App\MessageHandler\{FleetArrivedHandler, NorthpolConvoyDueHandler, NorthpolRewardsDueHandler, NorthpolWaveDueHandler};
 use App\Service\Colony\ResourceService;
+use App\Service\Boost\ResourceBoxUseService;
+use App\Entity\PlayerBoost;
 use App\Service\Fleet\FleetRecallService;
 use App\Service\Notification\OutboxRelay;
 use App\Service\Northpol\{NorthpolAdministration, NorthpolArrival, NorthpolBattleSnapshot, NorthpolConvoyWork, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolPirateWaves, NorthpolPublication, NorthpolRecipe, NorthpolRewardLedger, NorthpolRewardsWork, NorthpolSchedule, NorthpolWaveResolution, NorthpolWaveWork};
@@ -780,8 +782,12 @@ final class NorthpolLedgerTest extends KernelTestCase
         $colonyId = $colony->id;
         $actor = $this->member->player;
         $actor->roles = ['ROLE_ADMIN'];
-        $ship->quantity = 20;
-        $hydrogen->currentStock = 1000;
+        $ship->quantity = $valueDestroyed ? 300 : 20;
+        if ($valueDestroyed) {
+            $ship->slug = 'battleship';
+            $ship->tier = 'superior';
+        }
+        $hydrogen->currentStock = $valueDestroyed ? 20000 : 1000;
         $this->em->flush();
 
         $container = self::getContainer();
@@ -790,8 +796,9 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertNull($board->published($this->member));
         $plans = NorthpolRecipe::plans();
         if ($valueDestroyed) {
+            $plans = $container->get(NorthpolPirateWaves::class)->plans($edition->universe);
             foreach (array_keys($plans) as $number) {
-                $plans[$number]['raiders'][0]['replacement_cost'] = ['metal' => 5];
+                $plans[$number]['seed'] = $number;
             }
         }
         self::assertTrue($publication->publish($actor, $edition, $plans, $valueDestroyed ? NorthpolPirateWaves::REWARD : NorthpolRecipe::packages()));
@@ -846,14 +853,15 @@ final class NorthpolLedgerTest extends KernelTestCase
         foreach ($this->schedule->waves as $number => $start) {
             $edition = $this->em->find(NorthpolEdition::class, $editionId);
             $wave = $this->em->getRepository(NorthpolWave::class)->findOneBy(['edition' => $edition, 'waveNumber' => $number]);
-            if ($number <= 9) {
+            if ($valueDestroyed ? $number === 1 : $number <= 9) {
                 $advance($start->modify('-10 minutes'));
                 $member = $this->em->find(PlayerUniverse::class, $memberId);
                 $origin = $this->em->find(Planet::class, $colonyId);
                 $departure = $container->get(NorthpolDeparture::class);
-                $composition = ['fighter' => ['basic' => 3]];
-                $departure->preview($member, $origin, $wave, $composition, 1);
-                $flight = $departure->send($member, $origin, $wave, $composition, 1, substr(hash('sha256', 'northpol-recipe-'.$number), 0, 32));
+                $composition = $valueDestroyed ? ['battleship' => ['superior' => 300]] : ['fighter' => ['basic' => 3]];
+                $hours = $valueDestroyed ? 24 : 0;
+                $departure->preview($member, $origin, $wave, $composition, 1, $hours);
+                $flight = $departure->send($member, $origin, $wave, $composition, 1, substr(hash('sha256', 'northpol-recipe-'.$number), 0, 32), orbitHours: $hours);
                 self::assertNotNull($flight);
                 $advance($start);
                 $drain();
@@ -862,11 +870,11 @@ final class NorthpolLedgerTest extends KernelTestCase
             if ($valueDestroyed && $number === 12) {
                 $this->metalAtClock($colonyId);
                 $metal = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $colonyId, 'resourceType' => 'metal']);
-                $metal->currentStock = 100.0;
+                $metal->currentStock = $container->get(ResourceService::class)->capacity($colony, 'metal', []);
                 $this->em->flush();
                 $beforeDelivery = $this->metalAtClock($colonyId);
                 $drain();
-                self::assertSame($beforeDelivery + 45, $this->metalAtClock($colonyId));
+                self::assertSame($beforeDelivery, $this->metalAtClock($colonyId));
             } else {
                 $drain();
             }
@@ -875,20 +883,45 @@ final class NorthpolLedgerTest extends KernelTestCase
         }
         $member = $this->em->find(PlayerUniverse::class, $memberId);
         $view = $board->board($member, $editionId);
-        self::assertSame(9, $view['wins']);
-        self::assertSame(9, $view['credits']);
+        self::assertSame($valueDestroyed ? 12 : 9, $view['wins']);
+        self::assertSame($valueDestroyed ? 12 : 9, $view['credits']);
         self::assertSame(0, $view['pending']);
         $reward = $this->em->getRepository(NorthpolReward::class)->findOneBy(['edition' => $editionId, 'membership' => $memberId]);
         self::assertNotNull($reward);
         self::assertSame(4, $reward->tier);
-        self::assertSame($valueDestroyed ? 45 : 180, $reward->cargo['resources']['metal']);
+
         if ($valueDestroyed) {
             self::assertEquals($this->schedule->dispatchAt, $reward->dispatchedAt);
             self::assertEquals($this->schedule->deliveryAt, $reward->deliveredAt);
             self::assertSame(1, $this->em->getRepository(NorthpolReward::class)->count());
-            self::assertNotNull($reward->deliverySnapshot);
+            $boxes = $this->em->getRepository(PlayerBoost::class)->findBy(['playerUniverse' => $member, 'sourceType' => 'northpol_convoy']);
+            self::assertCount(1, $boxes);
+            $box = $boxes[0];
+            self::assertTrue($reward->deliverySnapshot['boxed']);
+            self::assertEquals($reward->deliveredAt->modify('+1 year')->getTimestamp(), $box->payload['expires_at']);
+            $expected = [];
+            foreach ($plans as $plan) {
+                foreach ($plan['raiders'] as $unit) {
+                    foreach ($unit['replacement_cost'] as $slug => $cost) {
+                        if ($cost > 0) {
+                            $expected[$slug] = ($expected[$slug] ?? 0) + $unit['quantity'] * $cost;
+                        }
+                    }
+                }
+            }
+            self::assertEquals($expected, $box->payload['resources']);
+            self::assertEquals($reward->cargo['resources'], $box->payload['resources']);
+            $second = $this->anotherColony($this->em->find(Planet::class, $colonyId));
+            $usage = $container->get(ResourceBoxUseService::class);
+            $before = $this->metalAtClock($second->id);
+            $key = str_repeat('9', 32);
+            self::assertSame(['metal' => 291], $usage->withdraw($member, $box->id, $second->id, $key, ['metal' => '291']));
+            self::assertFalse($usage->withdraw($member, $box->id, $second->id, $key, ['metal' => '291']));
+            self::assertSame($before + 291, $this->metalAtClock($second->id));
+            self::assertSame($expected['metal'] - 291, $box->payload['resources']['metal']);
             return;
         }
+        self::assertSame(180, $reward->cargo['resources']['metal']);
         self::assertNull($reward->deliveredAt);
         $rewardId = $reward->id;
         $this->metalAtClock($colonyId);
