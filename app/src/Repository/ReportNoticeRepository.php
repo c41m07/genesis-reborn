@@ -64,6 +64,12 @@ final readonly class ReportNoticeRepository
 
     public function count(PlayerUniverse $membership): int
     {
+        return $this->summary($membership)['count'];
+    }
+
+    /** @return array{count:int,urgent:bool} */
+    public function summary(PlayerUniverse $membership): array
+    {
         $eligible = [];
         $parameters = $this->parameters($membership);
         foreach (self::LIST_KINDS as $listKind => $kind) {
@@ -80,11 +86,15 @@ final readonly class ReportNoticeRepository
             ))';
             $parameters[$parameter] = $listKind;
         }
-        return (int) $this->em->getConnection()->fetchOne(
-            'SELECT COUNT(*) FROM report_notice n WHERE n.consulted_at IS NULL AND '.self::ACTIVE
+        $row = $this->em->getConnection()->fetchAssociative(
+            "SELECT COUNT(*) AS total, MAX(CASE WHEN n.combat_log_id IS NOT NULL OR n.espionage_report_id IS NOT NULL
+                OR EXISTS (SELECT 1 FROM diplomatic_report d WHERE d.id=n.diplomatic_report_id AND d.subject='spy_presence')
+                OR EXISTS (SELECT 1 FROM pirate_mission_report p WHERE p.id=n.pirate_mission_report_id AND p.category IN ('combat','espionage'))
+                THEN 1 ELSE 0 END) AS urgent FROM report_notice n WHERE n.consulted_at IS NULL AND ".self::ACTIVE
                 .' AND ('.implode(' OR ', $eligible).')',
             $parameters,
         );
+        return ['count' => (int) $row['total'], 'urgent' => (bool) $row['urgent']];
     }
 
     /**

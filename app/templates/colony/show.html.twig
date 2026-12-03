@@ -40,6 +40,7 @@
    <div class="pont-position">{{ ui.icon('galaxy') }} {{ planet.coordinates() }} <span>·</span> {{ chrome.vacation ? 'Colonie en vacances' : 'Colonie active' }}</div>
   </div><a class="pont-carte" href="{{ path('app_map_v2') }}">{{ ui.icon('galaxy') }} Explorer la galaxie <span aria-hidden="true">↗</span></a></div>
 </section>
+<div data-watch-panel>{% include 'ui/fleet_alerts.html.twig' with {alerts:chrome.fleetAlerts|default([]), timezone:preferences.timezone} only %}</div>
 <div class="pont-travail">
 <div class="pont-local">
 <section class="pont-empire-bloc"><h2>Votre empire</h2>    <div class="pont-empire">

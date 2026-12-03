@@ -343,3 +343,25 @@ html[data-theme="light"] .player-report-detail {
 }
 .reports-workspace .report-remove-action:not(:disabled):hover { background:color-mix(in srgb,var(--report-remove-color) 10%,var(--panel)); }
 .reports-workspace .report-selection .report-remove-action { min-height:44px; }
+
+.panel.fleet-urgent-panel, .event-toast.report-risk-toast {
+    background: color-mix(in srgb, #ba3849 17%, var(--panel));
+    border: 1px solid color-mix(in srgb, #d05260 68%, var(--line));
+    color: var(--text);
+}
+[data-watch-panel]:not([data-watch-panel="guild"]):not(:has(.fleet-urgent-panel)) { display: none; }
+.fleet-urgent-panel { margin-block: 1rem; }
+.fleet-urgent-panel li { border-top: 1px solid var(--line); padding-block: .65rem; }
+.fleet-urgent-panel time { font-variant-numeric: tabular-nums; }
+.fleet-urgent-indicator { color: #ffce52; margin-inline-start: auto; font-size: 1.15rem; }
+.mobile-bottom-nav .fleet-urgent-indicator { position: absolute; top: .1rem; right: .15rem; }
+[data-theme="light"] .fleet-urgent-indicator { color: #815300; }
+@media (prefers-reduced-motion: no-preference) {
+    body:not(.reduced-motion) .fleet-urgent-indicator { animation: fleet-urgent-pulse 2.4s ease-in-out infinite; }
+}
+@keyframes fleet-urgent-pulse { 50% { opacity: .65; } }
+.badge.report-risk-badge, .report-mobile-indicator.report-risk-badge {
+    background: #972e40; color: white; border-color: #e78390;
+}
+.report-row .report-risk-label, .report-risk-toast .notification-mark { color: #ff9aab; }
+[data-theme="light"] :is(.report-risk-label, .report-risk-toast .notification-mark) { color: #972e40; }

@@ -45,7 +45,7 @@ final class OutboxRelay
                         if ($notification) {
                             $clock = $measured ? hrtime(true) : null;
                             try {
-                                $this->publisher->publish(NotificationService::topic($notification->recipient), ['message' => $notification->message, 'id' => $notification->id, 'journal' => $notification->journalKind !== null && $notification->recipient->journalStartedAt !== null], 'notification-' . $notification->id);
+                                $this->publisher->publish(NotificationService::topic($notification->recipient), ['message' => $notification->message, 'id' => $notification->id, 'urgent' => in_array($notification->journalKind, ['spy', 'combat'], true), 'journal' => $notification->journalKind !== null && $notification->recipient->journalStartedAt !== null], 'notification-' . $notification->id);
                             } catch (\Throwable $error) {
                                 if ($measured) {
                                     $timings['mercure_error'] = 0;

@@ -89,6 +89,11 @@ final class ReportArchiveService
         // Compter et paginer après les droits et les filtres, y compris dans l’onglet Tous.
         $all = implode(' UNION ALL ', $queries);
         $selected = $filter === 'all' ? $all : $queries[$filter];
+        if ($filter === 'espionage') {
+            $selected .= ' UNION ALL '.$queries['diplomatic']." AND r.subject='spy_presence'";
+        } elseif ($filter === 'diplomatic') {
+            $selected .= " AND r.subject<>'spy_presence'";
+        }
         if (isset($queries['campaign']) && in_array($filter, ['espionage', 'combat', 'economy'], true)) {
             $selected .= ' UNION ALL '.$queries['campaign'].' AND r.category=:campaignCategory';
         }
@@ -125,7 +130,7 @@ final class ReportArchiveService
                 continue;
             }
             $entries[] = [
-                'kind' => $campaign ? $report['category'] : $row['kind'],
+                'kind' => $campaign ? $report['category'] : ($report instanceof DiplomaticReport && $report->subject === 'spy_presence' ? 'espionage' : $row['kind']),
                 'report' => $campaign ? $report + ['id' => $row['id']] : $report,
                 'route' => $route,
                 'key' => $row['kind'] . ':' . $row['id'],

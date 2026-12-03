@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Surveillance des colonies menacées — 3 décembre 2026
+
+Le relais construit et les orbites alliées transmettent les attaques détectées à Vue générale et à Galaxie. Les avis d’espionnage reçus sur place rejoignent Rapports. [Règles de surveillance](REGLES.md#surveillance-des-colonies-menacées).
+
 ## Équilibrage de l’espionnage — 3 décembre 2026
 
 Lot en branche dédiée. Le rapport existant distingue stocks, présence de forces et composition précise. Son lien vers le simulateur conserve les informations inconnues et l’audience privée. La recette couvre aussi les arrivées concurrentes et les rapports historiques. [Règles et probabilités](REGLES.md#espionnage).

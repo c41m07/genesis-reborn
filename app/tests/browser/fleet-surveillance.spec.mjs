@@ -83,10 +83,25 @@ test('Le poste de commandement suit deux recherches et une attaque vers une autr
   await expect(watch.locator('li')).toHaveCount(3);
   await expect(watch).not.toContainText('Source confidentielle');
   await expect(watch).not.toContainText('vaisseaux');
+  const urgent = page.getByRole('region', {name:'Alertes urgentes'});
+  await expect(urgent).toContainText('Balcon de Nérée');
+  await expect(page.locator('.sidebar [data-watch-indicator]')).toBeVisible();
   const deadlines = await watch.locator('time').evaluateAll(times => times.map(time => time.dateTime));
   await page.goto('/planetes/'+outpost);
   await expect(watch.locator('li').first()).toContainText('Balcon de Nérée');
   expect(await watch.locator('time').evaluateAll(times => times.map(time => time.dateTime))).toEqual(deadlines);
+  await urgent.getByRole('link', {name:'Voir sur Galaxie'}).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/carte-v2.*#alerte$/);
+  await expect(page.locator('[data-watch-flight][data-flight-id="'+data.fleet+'"]')).toBeAttached();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.setViewportSize({width:390,height:844});
+  const indicator = page.locator('.mobile-bottom-nav [data-watch-indicator]');
+  await expect(indicator).toBeVisible();
+  await expect(indicator).toHaveCSS('animation-name','none');
+  runIsolatedSql(project, "UPDATE fleet SET status='returning',navigation=JSON_SET(COALESCE(navigation,JSON_OBJECT()),'$.recall',JSON_OBJECT('progress',0.5)) WHERE id="+data.fleet);
+  await expect(indicator).toBeHidden({timeout:15000});
+  await expect(page.locator('[data-watch-flight]')).toHaveCount(0);
 });
 
 test('Une attaque apparaît au seuil sans recharger, avec focus préservé et données privées masquées',async({page,browser},testInfo)=>{
@@ -377,6 +392,47 @@ test('Le destinataire consulte le fret au clavier et au toucher sans perdre le l
     await expect(colonyLink).toBeFocused();
     await expect(report).toBeVisible();
     expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test('Une flotte en orbite suit le vol hostile sur Galaxie puis perd le contact en repartant', async ({page, browser, baseURL}) => {
+  test.setTimeout(120000);
+  const {project, defender, fleet} = await prepareThreat(page, browser);
+  const context = await browser.newContext({baseURL, reducedMotion:'reduce'});
+  try {
+    const observerPage = await context.newPage();
+    const observer = await enter(observerPage);
+    runIsolatedSql(project, `
+      INSERT INTO alliance_contract(player_a_id,player_b_id,proposer_id,status)
+        VALUES (LEAST(${observer.memberId},${defender.memberId}),GREATEST(${observer.memberId},${defender.memberId}),${defender.memberId},'accepted');
+      INSERT INTO fleet(player_universe_id,home_planet_id,destination_id,destination_system_id,status,mission,speed_ratio,cargo,reserved_fuel,orbit_fuel,orbit_duration_seconds,travel_seconds,departure_at,arrival_at,dispatch_token)
+        SELECT ${observer.memberId},${observer.planetId},id,solar_system_id,'orbiting','orbit',1,'{}',0,0,3600,600,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 HOUR),UUID() FROM planet WHERE id=${defender.planetId};
+      INSERT INTO fleet_ship (fleet_id,slug,tier,quantity) VALUES (LAST_INSERT_ID(),'probe','basic',1);
+      UPDATE fleet SET arrival_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 12 MINUTE) WHERE id=${fleet};
+    `);
+    await observerPage.goto('/planetes/'+observer.planetId);
+    const urgent = observerPage.getByRole('region',{name:'Alertes urgentes'});
+    await expect(urgent).toContainText('Colonie alliée attaquée');
+    await expect(urgent.getByRole('link',{name:'Voir ma flotte'})).toBeVisible();
+    const mapLink = new URL(await urgent.getByRole('link',{name:'Voir sur Galaxie'}).getAttribute('href'),baseURL);
+    await observerPage.goto('/carte?galaxy='+mapLink.searchParams.get('galaxy'));
+    const movement = observerPage.getByRole('region',{name:'Mouvements hostiles détectés'});
+    await expect(movement).toContainText('Colonie alliée attaquée');
+    await observerPage.addInitScript(() => {
+      const fill = CanvasRenderingContext2D.prototype.fill;
+      CanvasRenderingContext2D.prototype.fill = function (...args) {
+        if (this.canvas.classList.contains('gv2-canvas--galaxy') && this.fillStyle === '#f43f5e') window.attackDrawn = true;
+        return fill.apply(this, args);
+      };
+    });
+    await movement.getByRole('link',{name:'Voir sur Galaxie'}).click();
+    await expect(observerPage.locator('[data-flight-id="'+fleet+'"]')).toContainText('Surveillance en orbite');
+    await expect.poll(() => observerPage.evaluate(() => window.attackDrawn)).toBe(true);
+    runIsolatedSql(project, "UPDATE fleet SET status='returning' WHERE player_universe_id="+observer.memberId+" AND mission='orbit'");
+    await expect(observerPage.locator('[data-flight-id="'+fleet+'"]')).toHaveCount(0, {timeout:15000});
+    await expect(observerPage.locator('.sidebar [data-watch-indicator]')).toBeHidden();
   } finally {
     await context.close();
   }

@@ -10,9 +10,11 @@ final class AttackDetection
 {
     public function __construct(private GameRepository $repo,private GameCatalog $catalog) {}
 
+    public const MISSIONS = ['attack', 'conquer', GuildCommandSortieDeparture::MISSION];
+
     public static function isAttackMission(string $mission): bool
     {
-        return in_array($mission, ['attack', 'conquer', GuildCommandSortieDeparture::MISSION], true);
+        return in_array($mission, self::MISSIONS, true);
     }
 
     public static function warningSeconds(int $level, int $travelSeconds): int
@@ -31,8 +33,23 @@ final class AttackDetection
 
     public function level(PlayerUniverse $member): int
     {
-        $levels=$this->repo->levelsByTier(PlayerTechnology::class,['playerUniverse'=>$member])['tactical_intelligence']??[];
-        return array_sum(array_map(static fn($tier)=>max(0,(int)($levels[$tier]??0)),GameCatalog::TIERS));
+        return $this->levels([$member])[$member->id] ?? 0;
+    }
+
+    /** @param list<PlayerUniverse> $members @return array<int,int> */
+    public function levels(array $members): array
+    {
+        $totals = [];
+        if (!$members) {
+            return $totals;
+        }
+        foreach ($this->repo->all(PlayerTechnology::class, ['playerUniverse' => $members, 'slug' => 'tactical_intelligence']) as $row) {
+            if (in_array($row->tier, GameCatalog::TIERS, true)) {
+                $id = $row->playerUniverse->id;
+                $totals[$id] = ($totals[$id] ?? 0) + max(0, $row->level);
+            }
+        }
+        return $totals;
     }
 
     public function maxLevels(Universe $universe): array
@@ -46,7 +63,12 @@ final class AttackDetection
     {
         if($fleet->status!=='traveling' || !self::isAttackMission($fleet->mission) || !$fleet->departureAt || !$fleet->arrivalAt
             || $fleet->departureAt>$now || $fleet->arrivalAt<=$fleet->departureAt) return false;
+        return $now >= $this->visibleFrom($fleet, $level);
+    }
+
+    public function visibleFrom(Fleet $fleet, int $level): \DateTimeImmutable
+    {
         $seconds=self::warningSeconds($level,$fleet->arrivalAt->getTimestamp()-$fleet->departureAt->getTimestamp());
-        return $now >= $fleet->arrivalAt->modify('-'.$seconds.' seconds');
+        return $fleet->arrivalAt->modify('-'.$seconds.' seconds');
     }
 }

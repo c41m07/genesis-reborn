@@ -41,6 +41,32 @@ final class ReportArchiveTest extends WebTestCase
         $this->client->loginUser($this->player);
     }
 
+    public function testOrbitalSpyNoticeIsRedPrivateAndFiledWithEspionage(): void
+    {
+        $member = $this->outsider->currentPlayerUniverse;
+        $host = $this->recipient->currentPlayerUniverse;
+        $location = $this->home($this->recipient)->coordinates();
+        self::getContainer()->get(\App\Service\Report\DiplomaticReportWriter::class)->record($member, $host, 'spy_presence', 'detected', $location);
+        $this->em->flush();
+        $this->client->loginUser($this->outsider);
+        $page = $this->client->request('GET', '/rapports?type=espionage');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.report-row', 'Espionnage en présence de votre flotte');
+        self::assertSelectorExists('.report-risk-label');
+        self::assertSelectorExists('.report-unread-count.report-risk-badge');
+        $url = $page->filter('.report-row')->attr('href');
+        $page = $this->client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.rr-card', $location);
+        self::assertSelectorNotExists('.rr-sheet a[href*="simulateur"]');
+        $this->client->submit($page->selectButton('Marquer ce rapport comme lu')->form());
+        $this->client->request('GET', '/rapports/non-lus');
+        self::assertFalse(json_decode($this->client->getResponse()->getContent(), true)['urgent']);
+        $this->client->loginUser($this->foreign);
+        $this->client->request('GET', $url);
+        self::assertResponseStatusCodeSame(404);
+    }
+
     public function testSharePublishesOnlyTheAuthorizedViewAndCanBeReadWithoutLogin(): void
     {
         $id = (int) explode(':', $this->keys[2])[1];

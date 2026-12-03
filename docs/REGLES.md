@@ -1,5 +1,15 @@
 # Synthèse de conception
 
+## Surveillance des colonies menacées
+
+Le radar de la colonie attaquée détermine le début du préavis. Un relais de surveillance terminé dans un Hall placé transmet ce préavis aux membres actuels de sa guilde, même hors du système du Hall et lorsque la cible est déconnectée. Les contacts anonymes observés localement par le relais gardent leur fonctionnement.
+
+Une flotte en orbite auprès d’un allié reçoit le même préavis pour cette planète. Chez un joueur neutre ou ennemi, elle peut constater le combat si elle était déjà sur place à son ouverture. Deux flottes du même commandant, ou le cumul du relais et de l’orbite, donnent une seule alerte par vol. La présence et les liens diplomatiques sont revérifiés à chaque actualisation.
+
+Le triangle jaune de Vue générale et l’encart Alertes urgentes suivent les menaces actives de l’univers. Les colonies du joueur précèdent les autres. Le rappel retire le vol et l’ouverture effective du combat affiche « Combat en cours ». Galaxie dessine le vol détecté en rouge depuis son origine découverte ou sur un court segment d’approche pour une origine inconnue. L’onglet Liste des systèmes affiche les mouvements hostiles détectés dans la galaxie sélectionnée et ouvre leur tracé. Le relais partage le commandant attaquant, la cible et l’impact. Les effectifs et le fret de la flotte ennemie restent privés pour le simple observateur. Préparer une défense exige toujours un système exploré. Son devis compare l’arrivée des renforts à l’impact actuel.
+
+Lors d’un espionnage détecté, chaque commandant allié ayant des vaisseaux présents en orbite ou en Défense reçoit un avis privé dans Rapports → Espionnage. Une seule fiche indique le lieu et l’heure, même en cas de rejeu de l’arrivée. Le compteur de Rapports est rouge jusqu’à consultation ou archivage du dernier rapport non lu de combat ou d’espionnage. Une mission d’espionnage seule ne déclenche pas le triangle.
+
 ## Partage volontaire des rapports
 
 Le joueur qui a accès à un rapport peut en créer une copie consultable par lien, depuis sa fiche. Toute personne possédant ce lien peut lire l’instantané sans compte. Le point de vue, les renseignements révélés et l’heure affichée correspondent au joueur qui l’a partagé. Le lien ouvre une lecture seule et reste valable si le joueur archive sa propre fiche. Le partage ne confère aucun droit sur l’univers, les flottes ou les autres rapports.
@@ -794,8 +804,7 @@ Aucun coût, temps de voyage ou effet de boost n’est modifié par cette lectur
 La cible, l’échéance/compte à rebours, le commandant, le nombre de vaisseaux
 et leurs points sont visibles dès détection. L’origine n’est affichée que si son
 système est découvert ; aucun identifiant, nom ou coordonnée d’origine inconnue
-n’est transmis. La composition, le fret, le suivi technique et l’heure de départ
-d’une attaque entrante restent privés. Une arrivée en retard de traitement reste
+n’est transmis. La composition et le fret restent privés. Galaxie utilise le départ pour animer la trajectoire lorsque son origine est connue. Pour une origine inconnue, l’approche est animée à partir de la détection. Une arrivée en retard de traitement reste
 signalée comme imminente tant que la flotte est encore à l’aller.
 Une flotte rappelée ou passée en combat n’est plus une attaque entrante en trajet ;
 les affichages existants du combat et des retours sont conservés.

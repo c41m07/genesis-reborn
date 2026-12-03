@@ -124,7 +124,17 @@ export default class extends Controller {
         window.addEventListener('genesis:private-map-traffic-unavailable', this.privateTrafficUnavailableHandler);
         const initialSystem = this.systemById.get(Number(this.gameMap.selectedSystemId));
         if (window.location.hash === '#ma-colonie' && this.systemById.has(Number(this.gameMap.origin?.systemId))) this.centerHome();
-        else if (initialSystem) this.previewSystem(initialSystem, false);
+        else if (initialSystem) {
+            this.previewSystem(initialSystem, false);
+            if (location.hash === '#alerte') {
+                const id = Number(new URL(location.href).searchParams.get('vol'));
+                const flight = this.flights.find(row => row.watchApproach && row.id === id && row.destinationSystem === initialSystem);
+                const origin = flight?.originSystem ?? initialSystem;
+                const part = flight ? this.flightProgress(flight, Date.now() + this.serverClockOffset) : 1;
+                this.camera = { x: origin.wx + (initialSystem.wx - origin.wx) * part, y: origin.wy + (initialSystem.wy - origin.wy) * part };
+                this.hasUserCamera = true;
+            }
+        }
         this.startLoop();
     }
 
@@ -234,8 +244,8 @@ export default class extends Controller {
         this.setMarketTraffic();
         this.setCampaignTraffic();
         this.relayTraffic = null;
-        this.flights = this.flights.filter(flight => !flight.guildFlight);
-        for (const row of this.fleetLogTarget.querySelectorAll('[data-campaign-kind], [data-guild-flight], [data-market-trade]')) row.remove();
+        this.flights = this.flights.filter(flight => !flight.guildFlight && !flight.watchApproach && !flight.watchBattle);
+        for (const row of this.fleetLogTarget.querySelectorAll('[data-campaign-kind], [data-guild-flight], [data-market-trade], [data-watch-flight]')) row.remove();
         this.updateGuildFlightFilter(false);
         this.applyFleetFilter();
         this.drawFrame(0);
@@ -1037,7 +1047,7 @@ export default class extends Controller {
             const base = Number(flight.progressBase);
             return clamp(base + (1 - base) * Math.max(0, now - checkpoint) / (arrival - checkpoint), base, 1);
         }
-        const departure = Date.parse(flight.departureAt || '');
+        const departure = Date.parse(flight.watchStart || flight.departureAt || '');
         return clamp((now - departure) / (arrival - departure), 0, 1);
     }
 
@@ -1049,6 +1059,26 @@ export default class extends Controller {
             let destination = flight.destinationSystem;
             const originInGalaxy = flight.originGalaxy === this.gameMap.galaxy;
             const destinationInGalaxy = flight.destinationGalaxy === this.gameMap.galaxy;
+            if (destination && (flight.watchBattle || flight.watchApproach && (!flight.originSystemId || origin === destination))) {
+                const end = this.galaxyPoint(destination);
+                const start = { x: end.x - 26, y: end.y - 20 };
+                ctx.save();
+                ctx.strokeStyle = missionColors.attack;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                if (flight.watchBattle) {
+                    ctx.arc(end.x, end.y, 13, 0, Math.PI * 2);
+                } else {
+                    const part = this.flightProgress(flight, now);
+                    this.drawFlightArrow(ctx, start.x + 26 * part, start.y + 20 * part, 26, 20, missionColors.attack);
+                    ctx.beginPath();
+                    ctx.moveTo(start.x, start.y);
+                    ctx.lineTo(end.x, end.y);
+                }
+                ctx.stroke();
+                ctx.restore();
+                continue;
+            }
             if (!origin && !originInGalaxy && destination) origin = this.galaxyEdgePoint(destination, flight.id, true);
             if (!destination && !destinationInGalaxy && origin) destination = this.galaxyEdgePoint(origin, flight.id, false);
             if (origin && !destination && flight.mission === 'pirate_campaign') {
@@ -1068,7 +1098,7 @@ export default class extends Controller {
             if (!origin || !destination || (!originInGalaxy && !destinationInGalaxy)) continue;
             if (['attacking', 'defending', 'orbiting', 'orbit_pending', 'station_waiting'].includes(flight.status)) {
                 const point = this.galaxyPoint(destination);
-                const color = flight.mission === 'pirate_campaign' ? '#e6bbff' : (missionColors[flight.mission] || '#00d4ff');
+                const color = flight.watchApproach ? missionColors.attack : flight.mission === 'pirate_campaign' ? '#e6bbff' : (missionColors[flight.mission] || '#00d4ff');
                 ctx.save();
                 ctx.strokeStyle = color;
                 ctx.globalAlpha = .38 + .24 * Math.sin(this.elapsed * 2.4 + Number(flight.id));
@@ -1080,7 +1110,7 @@ export default class extends Controller {
                 continue;
             }
             if (!['traveling', 'returning'].includes(flight.status)) continue;
-            const departure = Date.parse(flight.departureAt || '');
+            const departure = Date.parse(flight.watchStart || flight.departureAt || '');
             const arrival = Date.parse(flight.arrivalAt || '');
             if (!Number.isFinite(departure) || !Number.isFinite(arrival) || arrival <= departure) continue;
             let progress = this.flightProgress(flight, now);
@@ -1125,12 +1155,12 @@ export default class extends Controller {
             const { x, y } = pointOnRoute(progress);
             flight.trail.push(progress);
             if (flight.trail.length > 12) flight.trail.shift();
-            const color = flight.mission === 'pirate_campaign' ? '#e6bbff' : (missionColors[flight.mission] || '#00d4ff');
+            const color = flight.watchApproach ? missionColors.attack : flight.mission === 'pirate_campaign' ? '#e6bbff' : (missionColors[flight.mission] || '#00d4ff');
             ctx.save();
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.quadraticCurveTo(cx, cy, b.x, b.y);
-            ctx.strokeStyle = color + '27';
+            ctx.strokeStyle = color + (flight.watchApproach ? 'a8' : '27');
             ctx.setLineDash([4, 7]);
             ctx.stroke();
             ctx.setLineDash([]);
@@ -2131,7 +2161,7 @@ export default class extends Controller {
         };
         for (const flight of this.flights) {
             if (flight.guildFlight && !this.showGuildFlights) continue;
-            const color = missionColors[flight.mission] || '#00d4ff';
+            const color = flight.watchApproach ? missionColors.attack : missionColors[flight.mission] || '#00d4ff';
             if (!['traveling', 'returning'].includes(flight.status)) {
                 const planet = system.planets.find(candidate => candidate.id === flight.destinationPlanetId);
                 if (!planet?.visual) continue;
@@ -2144,7 +2174,7 @@ export default class extends Controller {
                 ctx.restore();
                 continue;
             }
-            if (!flight.departureAt || flight.recallRoute?.hidden) continue;
+            if (!(flight.watchStart || flight.departureAt) || flight.recallRoute?.hidden) continue;
             const progress = this.flightProgress(flight, now);
             const returning = flight.status === 'returning' && (!flight.forwardRoute || Boolean(flight.recallRoute));
             // Un rappel vers l’origine retrace la fraction déjà parcourue. Un repli vers
