@@ -82,6 +82,14 @@ test('Patchnotes A : quatre pages lisibles, thèmes, clavier et contenus longs',
     }
     expect(queryIsolatedSql(project, `SELECT COUNT(*) FROM patch_note WHERE id=${id}`)).toBe('1');
     expect(queryIsolatedSql(project, "SELECT COUNT(*) FROM admin_audit_log WHERE target_type='patch_note'")).toBe('0');
+    await page.goto('/admin/patchnotes/nouvelle');
+    await page.getByText('Relire la patchnote', { exact: true }).click();
+    await page.getByLabel('Titre', { exact: true }).fill('Maintenance du relais');
+    await page.getByLabel('Contenu détaillé').fill('Ligne 1\n<b>Texte brut</b>');
+    const preview = page.getByRole('article', { name: 'Aperçu de la patchnote' });
+    await expect(preview.getByRole('heading')).toHaveText('Maintenance du relais');
+    await expect(preview).toContainText('<b>Texte brut</b>');
+    await expect(preview.locator('b')).toHaveCount(0);
     await page.goto('/admin/patchnotes');
     const open = page.getByRole('link', { name: /^Modifier la patchnote/ });
     await open.focus();

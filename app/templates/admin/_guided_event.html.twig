@@ -10,8 +10,11 @@
     <form method="post" action="{{ path('app_admin_game_event_cancel', {id: event.id}) }}" class="admin-intervention-form">
         <input type="hidden" name="_token" value="{{ csrf_token('game_event_cancel_' ~ event.id) }}">
         <label for="cancel-event-{{ event.id }}">Motif d’annulation</label><textarea id="cancel-event-{{ event.id }}" name="reason" maxlength="1000" required></textarea>
+        <div class="console-decision console-decision--danger">
+        <strong>{{ event.name }} · {{ event.universe ? event.universe.name : 'Tous les univers' }}</strong>
         <label class="admin-intervention-confirm"><input type="checkbox" name="confirmed" value="1" required> Je confirme l’annulation de cet événement.</label>
         <button class="secondary">Annuler cet événement guidé</button>
+        </div>
     </form>
 </details>
 {% endif %}

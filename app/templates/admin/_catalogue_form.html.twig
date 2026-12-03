@@ -47,7 +47,7 @@
         {% endfor %}
     </div>
     <div class="admin-catalogue-decision-layout">
-    <div class="admin-catalogue-publication" id="catalogue-publication" tabindex="-1">
+    <div class="admin-catalogue-publication console-decision" id="catalogue-publication" tabindex="-1">
     <h3>Enregistrer dans {{ universe.name }}</h3>
     <label for="catalogue-reason">Motif de la modification</label>
     <textarea id="catalogue-reason" name="reason" minlength="5" maxlength="1000" required>{{ item.reason|default('') }}</textarea>
@@ -89,7 +89,7 @@
         </section>
     {% endif %}
 </form>
-<form class="admin-catalogue-reset" method="post" action="{{ path('app_admin_catalogue_save', {id: universe.id, group: group, slug: item.slug}) }}">
+<form class="admin-catalogue-reset console-decision console-decision--danger" method="post" action="{{ path('app_admin_catalogue_save', {id: universe.id, group: group, slug: item.slug}) }}">
     <input type="hidden" name="_token" value="{{ csrf_token('admin_catalogue_' ~ universe.id ~ '_' ~ group ~ '_' ~ item.slug) }}">
     <input type="hidden" name="reset" value="1">
     <input type="hidden" name="revision" value="{{ item.revision }}">

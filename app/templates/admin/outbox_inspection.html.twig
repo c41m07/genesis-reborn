@@ -15,7 +15,7 @@
     not_due: 'Échéance future',
     due_unproven: 'Échéance atteinte, exécution non confirmée'
 } %}
-<dl class="report-facts"><div><dt>Nature</dt><dd>{{ inspection.kind }}</dd></div>
+<dl class="report-facts console-record-facts"><div><dt>Nature</dt><dd>{{ inspection.kind }}</dd></div>
 <div><dt>Cible</dt><dd>#{{ inspection.target_id }}</dd></div>
 <div><dt>État observé</dt><dd>{{ stateLabels[inspection.state]|default('État inconnu') }}</dd></div></dl>
 <p>{{ inspection.explanation }}</p>

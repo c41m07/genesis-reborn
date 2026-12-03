@@ -28,7 +28,7 @@
             </li>
         {% endfor %}
     </ol></div>
-    <section class="panel" aria-labelledby="advent-confirm">
+    <section class="panel console-decision" aria-labelledby="advent-confirm">
         <h2 id="advent-confirm">Publier cette version</h2>
         <p>La confirmation programme cette période uniquement. Si la première porte est déjà ouverte, le relevé de progression manquant sera effectué à la date réelle de programmation.</p>
         <form method="post" action="{{ path('app_admin_game_event_advent_preview', {key: key}) }}">

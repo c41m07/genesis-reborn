@@ -1,18 +1,17 @@
 <details class="admin-resource-intervention" id="colony-{{ planet.id }}"><summary>Corriger les ressources de {{ planet.name }}</summary>
-<p class="admin-intervention-destination">Destination : {{ planet.name }} · {{ planet.coordinates() }} · {{ row.membership.universe.name }} · {{ player.username }}</p>
 <p>Ajout ou retrait sur cette colonie uniquement. La correction entière est refusée si un stock devient négatif ou dépasse un entrepôt.</p>
-<form method="post" action="{{ path('app_admin_player_resources',{id:player.id,planetId:planet.id}) }}" class="admin-intervention-form">
+<form method="post" action="{{ path('app_admin_player_resources',{id:player.id,planetId:planet.id}) }}" class="admin-intervention-form" data-controller="colony-correction" data-action="input->colony-correction#refresh">
 <input type="hidden" name="_token" value="{{ csrf_token('admin_resources_'~planet.id) }}"><input type="hidden" name="request_key" value="{{ stocks[planet.id].request_key }}">
 <div class="admin-intervention-field d-grid">
     <label for="resource-operation-{{ planet.id }}">Type de correction</label>
-    <select id="resource-operation-{{ planet.id }}" name="operation"><option value="add">Ajouter</option><option value="remove">Retirer</option></select>
+    <select id="resource-operation-{{ planet.id }}" name="operation" data-colony-correction-target="operation"><option value="add">Ajouter</option><option value="remove">Retirer</option></select>
 </div>
 <div class="admin-intervention-resources d-grid">
     {% for slug in constant('App\\Service\\Colony\\ResourceService::DISPLAY_ORDER')|filter(resource => stocks[planet.id].resources[resource] is defined) %}
         {% set stock = stocks[planet.id].resources[slug] %}
         <div class="admin-intervention-field d-grid">
             <label for="resource-{{ planet.id }}-{{ slug }}">{{ stock.label }}</label>
-            <input id="resource-{{ planet.id }}-{{ slug }}" name="amounts[{{ slug }}]" type="number" min="0" step="0.01" value="0" required aria-describedby="resource-stock-{{ planet.id }}-{{ slug }}">
+            <input id="resource-{{ planet.id }}-{{ slug }}" name="amounts[{{ slug }}]" data-colony-correction-target="amount" type="number" min="0" step="0.01" value="0" required aria-describedby="resource-stock-{{ planet.id }}-{{ slug }}">
             <small id="resource-stock-{{ planet.id }}-{{ slug }}">Stock {{ stock.stock|quantity(2) }} / {{ stock.capacity|quantity(0) }}</small>
         </div>
     {% endfor %}
@@ -22,5 +21,9 @@
     <textarea id="resource-reason-{{ planet.id }}" name="reason" maxlength="1000" required aria-describedby="resource-reason-limit-{{ planet.id }}"></textarea>
     <small id="resource-reason-limit-{{ planet.id }}">1 000 caractères maximum</small>
 </div>
+<div class="console-decision">
+<p class="admin-intervention-destination">Destination : {{ planet.name }} · {{ planet.coordinates() }} · {{ row.membership.universe.name }} · {{ player.username }}</p>
+<p data-colony-correction-target="review" hidden></p>
 <label class="admin-intervention-confirm"><input type="checkbox" name="confirmed" value="1" required> Je confirme les quantités, la colonie et le motif indiqués.</label>
-<button class="primary" type="submit">Appliquer la correction</button></form></details>
+<button class="primary" type="submit">Appliquer la correction</button>
+</div></form></details>

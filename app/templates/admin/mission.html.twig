@@ -50,8 +50,11 @@
                     <textarea id="fleet-reason" name="reason" required maxlength="1000" aria-describedby="fleet-reason-help"></textarea>
                     <small id="fleet-reason-help">1 000 caractères maximum</small>
                 </div>
+                <div class="console-decision">
+                <strong>{{ fleet.playerUniverse.displayName }} · Flotte n° {{ fleet.id }}</strong>
                 <label class="admin-intervention-confirm"><input type="checkbox" name="confirmed" value="1" required> Je confirme cette intervention sur la flotte n° {{ fleet.id }}.</label>
                 <button class="primary" type="submit">Appliquer l’intervention</button>
+                </div>
             </form>
         </details>
         <p>Motif et confirmation requis. Combats protégés ; composition et cargaison non éditables.</p>

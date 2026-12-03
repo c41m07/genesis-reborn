@@ -265,3 +265,41 @@
 }
 .console-edit-form > details { min-width: 0; }
 .console-edit-form > button { justify-self: start; }
+
+[data-console-interface] .console-record-facts,
+[data-console-interface] .console-unit-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+    gap: .85rem 1.25rem;
+    padding: 1rem;
+    background: var(--console-fill);
+    border-radius: .55rem;
+}
+.console-record-facts dt { color: var(--console-muted); font-weight: 500; }
+.console-record-facts dd { margin: .25rem 0 0; font-weight: 650; overflow-wrap: anywhere; }
+[data-console-interface] .console-decision {
+    display: grid;
+    gap: .75rem;
+    align-content: start;
+    min-width: 0;
+    padding: 1rem;
+    border-inline-start: .22rem solid var(--section-color);
+    border-radius: .4rem;
+    background: var(--console-fill);
+    overflow-wrap: anywhere;
+}
+[data-console-interface] .console-decision--danger { border-inline-start-color: var(--danger); }
+.console-decision > :is(p, form, dl) { margin-block: 0; }
+.console-decision > :is(button, a) { justify-self: start; max-width: 100%; }
+.console-unit-fields { min-inline-size: 0; margin: 0; border: 0; }
+.console-unit-fields legend { font-size: 1rem; font-weight: 650; }
+.console-reading-note { margin-block: 1rem; }
+.console-reading-note summary { padding-block: .6rem; color: var(--console-link); cursor: pointer; }
+.console-document {
+    margin-top: .75rem;
+    padding: clamp(1rem, 2vw, 2rem);
+    background: var(--console-fill);
+    border: 1px solid var(--console-border);
+    border-radius: .6rem;
+}
+.console-document-text { white-space: pre-wrap; overflow-wrap: anywhere; }

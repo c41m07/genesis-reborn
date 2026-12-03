@@ -6,6 +6,10 @@ Dans le jeu, ouvrez Wiki → Guide des éditeurs. Le même guide est accessible 
 
 Depuis **Admin → Vue d’ensemble**, les indicateurs ouvrent les comptes, les univers, les missions ou la file de modération. La zone **Créer et gérer** ouvre directement la rédaction d’une patchnote, l’assistant d’événement, l’éditeur de contenus ou la création d’un univers.
 
+Dans une patchnote, **Relire la patchnote** affiche la saisie en cours avec ses sauts de ligne. Le statut, la date et l’enregistrement sont regroupés dans le panneau Publication. La confirmation de suppression rappelle le titre, la version, le statut et le résumé.
+
+Sur une fiche joueur, chaque correction de stock rappelle le commandant, l’univers et la colonie près du bouton de validation. Les quantités à ajouter ou à retirer se mettent à jour pendant la saisie. Pour une transmission, l’aperçu présente le message et le nombre de comptes joignables avant l’envoi.
+
 Le graphique présente les entrées du journal sur les sept derniers jours civils, aujourd’hui compris, dans le fuseau de votre compte. La répartition des missions compte les flottes actives au moment du relevé. Sélectionnez un état pour ouvrir la liste filtrée.
 
 Dans **Gérer un univers**, utilisez les liens de la ligne concernée pour modifier la configuration, le catalogue ou les boîtes, examiner son économie et ses alertes. Dans **Retrouver un joueur**, saisissez son pseudo ou son adresse e-mail, puis ouvrez sa fiche pour retrouver ses participations et les interventions disponibles.
