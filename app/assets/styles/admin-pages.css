@@ -307,3 +307,8 @@
 [data-console-interface] .admin-content .console-decision .admin-intervention-destination {
     color: var(--console-ink);
 }
+@media (max-width: 800px) {
+    [data-console-interface] .console-unit-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

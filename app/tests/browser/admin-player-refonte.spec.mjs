@@ -85,8 +85,12 @@ test('Fiche A : univers, outils dépliables, champs et thèmes sur trois formats
                     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
                 expect(analysis.violations).toEqual([]);
                 const visibleFields = page.locator('.admin-intervention-field :is(input,select,textarea):visible');
-                expect(await visibleFields.evaluateAll(fields => fields.every(field =>
-                    field.getBoundingClientRect().width <= field.parentElement.clientWidth && field.getBoundingClientRect().height >= 44))).toBe(true);
+                const clippedFields = await visibleFields.evaluateAll(fields => fields.flatMap(field => {
+                    const { width, height } = field.getBoundingClientRect();
+                    const available = field.parentElement.clientWidth;
+                    return width > available || height < 44 ? [{ id: field.id, width, available, height }] : [];
+                }));
+                expect(clippedFields).toEqual([]);
                 await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
                 await page.screenshot({ path: testInfo.outputPath(`fiche-${state}-${theme}-${width}.png`), fullPage: true, animations: 'disabled' });
             }
