@@ -1,13 +1,13 @@
 {# Les deux premiers panneaux restent un formulaire natif. Le serveur rend seul la confirmation. #}
 <div class="fleet-wizard-header"><h3>Départ de {{ originName }}</h3><span class="badge" data-fleet-wizard-target="counter"></span></div>
 {% include 'fleet/_steps.html.twig' only %}
-<div class="row g-2">
-    <div class="col-12 col-xl">
+<div class="d-flex flex-wrap gap-3 align-items-start">
+    <div class="event-departure-steps">
         <p class="fleet-wizard-error" role="alert" data-fleet-wizard-target="error" hidden></p>
         <section class="fleet-wizard-panel" data-fleet-wizard-target="step" data-step="1">
             <h3 tabindex="-1">Composez votre {{ escort ? 'escorte' : 'flotte' }}</h3>
             {% block intelligence %}{% endblock %}
-            <div class="table-responsive event-ship-table" role="region" aria-label="Vaisseaux disponibles" tabindex="0">
+            <div class="table-scroll event-ship-table" role="region" aria-label="Vaisseaux disponibles" tabindex="0">
                 {% include 'fleet/_ship_selection_table.html.twig' with {
                     foldGroups:true, rankedFields:true, progressiveMax:true, ships:ships, catalog:catalog,
                     fleetId:fleetId, fleetLimit:fleetLimit, headingId:headingId, isEscort:escort,
@@ -28,7 +28,7 @@
             </div>
         </section>
     </div>
-    <aside class="col-12 col-xl-4 event-departure-recap" aria-label="Récapitulatif de mission">
+    <aside class="event-departure-recap" aria-label="Récapitulatif de mission">
         <div class="panel core-fleet-recap">
             <h3>Récapitulatif de mission</h3>
             <output data-fleet-wizard-target="selectionCount" aria-live="polite"></output>
