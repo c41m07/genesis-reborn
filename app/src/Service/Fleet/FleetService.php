@@ -420,7 +420,7 @@ final class FleetService
             }
             $arrival = $f->arrivalAt;
             if ($currentReads && $arrival !== null) {
-                $arrival = new \DateTimeImmutable($arrival->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+                $arrival = $arrival->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
             }
             if(!in_array($f->status,['traveling','returning','defending','orbiting'],true) || !hash_equals($f->dispatchToken,$token) || !$arrival || $arrival>$this->clock->now()) return;
             if ($f->mission === GuildCommandSortieDeparture::MISSION) {

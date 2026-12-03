@@ -51,24 +51,24 @@
 </div>
 <section class="panel">
   <h2>Évolution des temps · {{ report.page.label }}</h2>
-  <p>LCP par {{ report.hours == 24 ? 'heure' : 'jour' }} UTC. Les périodes trop peu mesurées ne sont pas reliées.</p>
+  <p>LCP par {{ report.hours == 24 ? 'heure' : 'jour' }} {{ player_timezone() }}. Les périodes trop peu mesurées ne sont pas reliées.</p>
   {% if report.trend.available or report.trend.markers is not empty %}
     <svg class="observatory-chart w-100" viewBox="0 0 770 197" aria-hidden="true">
       <path class="observatory-grid-line" d="M55 25H750 M55 97H750 M55 170H750"/>
       <text class="observatory-axis" x="49" y="29" text-anchor="end">{{ (report.trend.max / 1000)|number_format(1, ',', ' ') }} s</text>
       <text class="observatory-axis" x="49" y="173" text-anchor="end">0</text>
-      <text class="observatory-axis" x="55" y="192">{{ (report.trend.rows|first).date }}</text>
-      <text class="observatory-axis" x="750" y="192" text-anchor="end">{{ (report.trend.rows|last).date }}</text>
-      {% for marker in report.trend.markers %}<line x1="{{ marker.x }}" x2="{{ marker.x }}" y1="25" y2="170" class="observatory-release-marker"><title>{{ marker.note.version }} · {{ marker.note.publishedAt|date('d/m à H:i', 'Europe/Paris') }}</title></line>{% endfor %}
+      <text class="observatory-axis" x="55" y="192">{{ (report.trend.rows|first).at|date('d/m H:i', player_timezone()) }}</text>
+      <text class="observatory-axis" x="750" y="192" text-anchor="end">{{ (report.trend.rows|last).at|date('d/m H:i', player_timezone()) }}</text>
+      {% for marker in report.trend.markers %}<line x1="{{ marker.x }}" x2="{{ marker.x }}" y1="25" y2="170" class="observatory-release-marker"><title>{{ marker.note.version }} · {{ marker.note.publishedAt|date('d/m à H:i', player_timezone()) }}</title></line>{% endfor %}
       <path class="observatory-series" d="{{ report.trend.paths.median }}"/>
       <path class="observatory-series observatory-series--joined" d="{{ report.trend.paths.p95 }}"/>
     </svg>
     <p class="observatory-legend"><span>Médiane</span><span>p95</span></p>
     <details><summary>Données du graphique</summary><div class="observatory-table"><table>
-      <thead><tr><th scope="col">Période UTC</th><th scope="col">Médiane</th><th scope="col">p95</th><th scope="col">Mesures</th></tr></thead>
-      <tbody>{% for row in report.trend.rows %}<tr><th scope="row">{{ row.date }}</th><td>{{ performance.timing(row.median) }}</td><td>{{ performance.timing(row.p95) }}</td><td>{{ row.count }}</td></tr>{% endfor %}</tbody>
+      <thead><tr><th scope="col">Début de période ({{ player_timezone() }})</th><th scope="col">Médiane</th><th scope="col">p95</th><th scope="col">Mesures</th></tr></thead>
+      <tbody>{% for row in report.trend.rows %}<tr><th scope="row">{{ row.at|date('d/m H:i', player_timezone()) }}</th><td>{{ performance.timing(row.median) }}</td><td>{{ performance.timing(row.p95) }}</td><td>{{ row.count }}</td></tr>{% endfor %}</tbody>
     </table></div></details>
-    {% if report.trend.markers is not empty %}<p>Repères de publication : {% for marker in report.trend.markers %}{{ marker.note.version }} · {{ marker.note.publishedAt|date('d/m à H:i', 'Europe/Paris') }}{% if not loop.last %} ; {% endif %}{% endfor %} (heure de Paris).</p>{% endif %}
+    {% if report.trend.markers is not empty %}<p>Repères de publication : {% for marker in report.trend.markers %}{{ marker.note.version }} · {{ marker.note.publishedAt|date('d/m à H:i', player_timezone()) }}{% if not loop.last %} ; {% endif %}{% endfor %} ({{ player_timezone() }}).</p>{% endif %}
   {% else %}
     <p>Pas assez de mesures pour tracer l’évolution.</p>
   {% endif %}
@@ -96,7 +96,7 @@
     {% endif %}
     <div class="observatory-kpis d-grid">
       {% for side, label in {before:'Avant', after:'Après'} %}
-        <div><h3>{{ label }} · LCP p95</h3><strong>{{ performance.timing(comparison[side].p95) }}</strong><p>{{ comparison[side].count }} mesures · {{ comparison[side].from|date('d/m H:i', 'Europe/Paris') }} → {{ comparison[side].to|date('d/m H:i', 'Europe/Paris') }} (Paris)</p></div>
+        <div><h3>{{ label }} · LCP p95</h3><strong>{{ performance.timing(comparison[side].p95) }}</strong><p>{{ comparison[side].count }} mesures · {{ comparison[side].from|date('d/m H:i', player_timezone()) }} → {{ comparison[side].to|date('d/m H:i', player_timezone()) }} ({{ player_timezone() }})</p></div>
       {% endfor %}
       <div><h3>Écart du p95</h3><strong>{{ comparison.delta is null ? 'Non comparable' : (comparison.delta > 0 ? '+' : '') ~ comparison.delta|number_format(1, ',', ' ') ~ ' %' }}</strong></div>
     </div>

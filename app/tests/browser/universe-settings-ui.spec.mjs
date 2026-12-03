@@ -21,14 +21,14 @@ async function universe(page) {
   await expect(page).toHaveURL(/univers$/);
   await page.goto('/admin#admin-universe-create');
   const creation = page.locator('#admin-universe-create');
-  const slug = 'settings-' + suffix;
-  await creation.getByLabel('Nom affiché').fill('Univers paramètres UI');
-  await creation.getByLabel('Code unique').fill(slug);
+  const name = 'Univers paramètres ' + suffix;
+  await creation.getByLabel('Nom affiché').fill(name);
+  await expect(creation.locator('input[name="slug"]')).toHaveCount(0);
   await creation.getByLabel('Nombre de galaxies').fill('1');
   await creation.getByLabel('Systèmes par galaxie').fill('1');
   await creation.getByRole('button', { name: 'Créer l’univers' }).click();
   await page.waitForLoadState('load');
-  const id = Number(queryIsolatedSql(process.env.BROWSER_ROUTER, `SELECT id FROM universe WHERE slug='${slug}'`));
+  const id = Number(queryIsolatedSql(process.env.BROWSER_ROUTER, `SELECT id FROM universe WHERE name='${name}'`));
   const card = page.locator('#admin-universe-' + id);
   await expect(card.locator('.admin-universe-settings')).toBeVisible();
   return { id, card, form: card.locator('form[action$="/settings"]') };

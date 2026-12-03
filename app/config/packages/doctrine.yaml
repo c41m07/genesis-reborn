@@ -2,6 +2,12 @@ doctrine:
     dbal:
         url: '%env(resolve:DATABASE_URL)%'
 
+        types:
+            datetime: Doctrine\DBAL\Types\DateTimeUtcType
+            datetime_immutable: Doctrine\DBAL\Types\DateTimeUtcImmutableType
+        options:
+            1002: "SET time_zone = '+00:00'"
+
         # IMPORTANT: You MUST configure your server version,
         # either here or in the DATABASE_URL env var (see .env file)
         #server_version: '16'

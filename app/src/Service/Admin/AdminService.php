@@ -164,12 +164,13 @@ final class AdminService
         });
     }
 
-    public function createUniverse(Player $admin, string $name, string $slug, string $profile, int $galaxyCount, int $systemsPerGalaxy): Universe
+    public function createUniverse(Player $admin, string $name, ?string $slug, string $profile, int $galaxyCount, int $systemsPerGalaxy): Universe
     {
         return $this->manager->transaction(function () use ($admin, $name, $slug, $profile, $galaxyCount, $systemsPerGalaxy): Universe {
             $universe = $this->universeCreation->create($name, $slug, $profile, $galaxyCount, $systemsPerGalaxy);
             $this->audit($admin, 'universe_created', 'universe', $universe->id, [
                 'slug' => $universe->slug,
+                'name' => $universe->name,
                 'profile' => $profile,
                 'galaxies' => $galaxyCount,
                 'systems_per_galaxy' => $systemsPerGalaxy,

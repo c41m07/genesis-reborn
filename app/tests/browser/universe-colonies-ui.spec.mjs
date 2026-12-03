@@ -44,7 +44,7 @@ test('Captures calendrier admin et colonies multiples', async ({ page, browser }
   await page.goto(`/admin/universes/${scheduled}/gerer`);
   const card = page.locator('.admin-universe-card');
   const start = card.locator('input[name="starts_at"]');
-  console.log('Ouverture rendue : ' + await start.getAttribute('value') + ' ; valeur reconnue : ' + await start.inputValue());
+  await expect(start).toHaveValue('2030-05-12T11:30');
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await card.locator('.admin-universe-settings').scrollIntoViewIfNeeded();
@@ -62,38 +62,36 @@ test('Captures calendrier admin et colonies multiples', async ({ page, browser }
   await player.close();
 });
 
-test('Univers : création, brouillons conservés, calendrier UTC et univers fermé', async ({ page }, testInfo) => {
+test('Univers : création, brouillons conservés, calendrier local et univers fermé', async ({ page }, testInfo) => {
   await enter(page, true);
   const project = process.env.BROWSER_ROUTER;
   await page.goto('/admin#admin-universe-create');
   await expect(page.getByRole('heading', {name:'Créer un univers', exact:true}).first()).toBeVisible();
   const creation = page.locator('#admin-universe-create');
-  const existingSlug = queryIsolatedSql(project, 'SELECT slug FROM universe ORDER BY id LIMIT 1');
-  const slug = 'ui-world-' + crypto.randomUUID().slice(0, 8);
-  await creation.getByLabel('Nom affiché').fill('Univers de vérification UI');
-  await creation.getByLabel('Code unique').fill(existingSlug);
+  const name = 'Univers de vérification UI ' + crypto.randomUUID().slice(0, 8);
+  await creation.getByLabel('Nom affiché').fill('  U  ');
+  await expect(creation.locator('input[name="slug"]')).toHaveCount(0);
   await creation.getByLabel('Profil de règles').selectOption('x2');
   await creation.getByLabel('Nombre de galaxies').fill('2');
   await creation.getByLabel('Systèmes par galaxie').fill('1');
   await creation.getByRole('button', { name: 'Créer l’univers' }).click();
   await expect(page).toHaveURL(/\/admin\/universes\/nouveau$/);
-  await expect(page.locator('.flash.error')).toContainText('déjà ce code');
-  await expect(creation.getByLabel('Nom affiché')).toHaveValue('Univers de vérification UI');
-  await expect(creation.getByLabel('Code unique')).toHaveValue(existingSlug);
+  await expect(page.locator('.flash.error')).toContainText('3 et 100 caractères');
+  await expect(creation.getByLabel('Nom affiché')).toHaveValue('  U  ');
   await expect(creation.getByLabel('Profil de règles')).toHaveValue('x2');
   await expect(creation.getByLabel('Nombre de galaxies')).toHaveValue('2');
   await expect(creation.getByLabel('Systèmes par galaxie')).toHaveValue('1');
-  await expect(creation.locator('.admin-draft-notice')).toContainText('déjà ce code');
+  await expect(creation.locator('.admin-draft-notice')).toContainText('3 et 100 caractères');
   for (const width of [1920, 1440, 1280, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await creation.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('universe-creation-error-390.png'), animations: 'disabled' });
-  await creation.getByLabel('Code unique').fill(slug);
+  await creation.getByLabel('Nom affiché').fill(name);
   await creation.getByLabel('Nombre de galaxies').fill('1');
   await creation.getByRole('button', { name: 'Créer l’univers' }).click();
-  const id = Number(queryIsolatedSql(project, `SELECT id FROM universe WHERE slug='${slug}'`));
+  const id = Number(queryIsolatedSql(project, `SELECT id FROM universe WHERE name='${name}'`));
   expect(id).toBeGreaterThan(0);
   await expect(page).toHaveURL(new RegExp('/admin/universes/' + id + '/gerer$'));
   const card = page.locator('#admin-universe-' + id);
@@ -105,26 +103,26 @@ test('Univers : création, brouillons conservés, calendrier UTC et univers ferm
   expect(queryIsolatedSql(project, `SELECT COUNT(*) FROM planet p JOIN solar_system s ON s.id=p.solar_system_id JOIN galaxy g ON g.id=s.galaxy_id WHERE g.universe_id=${id}`)).toBe('9');
   await expect(card.locator('.admin-universe-settings')).toBeVisible();
   const calendar = card.locator('.admin-calendar-form');
-  await calendar.getByLabel('Ouverture (UTC)', { exact: true }).fill('2030-06-10T12:30');
-  await calendar.getByLabel('Fermeture planifiée (UTC)').fill('2030-06-09T11:15');
+  await calendar.getByLabel('Ouverture (Europe/Paris)', { exact: true }).fill('2030-06-10T12:30');
+  await calendar.getByLabel('Fermeture planifiée (Europe/Paris)').fill('2030-06-09T11:15');
   await calendar.getByRole('button', { name: 'Enregistrer le calendrier' }).click();
   await expect(page.locator('.flash.error')).toContainText('postérieure');
   await expect(calendar.locator('.admin-draft-notice')).toContainText('postérieure');
   await expect(card.locator('.admin-universe-settings')).toBeVisible();
-  await expect(calendar.getByLabel('Ouverture (UTC)', { exact: true })).toHaveValue('2030-06-10T12:30');
-  await expect(calendar.getByLabel('Fermeture planifiée (UTC)')).toHaveValue('2030-06-09T11:15');
+  await expect(calendar.getByLabel('Ouverture (Europe/Paris)', { exact: true })).toHaveValue('2030-06-10T12:30');
+  await expect(calendar.getByLabel('Fermeture planifiée (Europe/Paris)')).toHaveValue('2030-06-09T11:15');
   expect(queryIsolatedSql(project, `SELECT starts_at IS NULL AND ends_at IS NULL FROM universe WHERE id=${id}`)).toBe('1');
   await page.setViewportSize({ width: 390, height: 900 });
   await calendar.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('universe-calendar-error-390.png'), animations: 'disabled' });
-  await calendar.getByLabel('Fermeture planifiée (UTC)').fill('2030-06-12T18:45');
+  await calendar.getByLabel('Fermeture planifiée (Europe/Paris)').fill('2030-06-12T18:45');
   await calendar.getByRole('button', { name: 'Enregistrer le calendrier' }).click();
   await expect(page.locator('.flash.success')).toContainText('Calendrier de l’univers enregistré');
   await expect(card).toHaveAttribute('data-filter-status', 'scheduled');
-  await expect(card).toContainText('10/06/2030 12:30 UTC');
+  await expect(card).toContainText('10/06/2030 12:30 Europe/Paris');
   await expect(card.locator('.admin-universe-settings')).toBeVisible();
-  await expect(calendar.getByLabel('Ouverture (UTC)', { exact: true })).toHaveValue('2030-06-10T12:30');
-  await expect(calendar.getByLabel('Fermeture planifiée (UTC)')).toHaveValue('2030-06-12T18:45');
+  await expect(calendar.getByLabel('Ouverture (Europe/Paris)', { exact: true })).toHaveValue('2030-06-10T12:30');
+  await expect(calendar.getByLabel('Fermeture planifiée (Europe/Paris)')).toHaveValue('2030-06-12T18:45');
   await page.goto('/admin/univers');
   await page.getByLabel('État', { exact: true }).filter({ has: page.locator('option[value="scheduled"]') }).selectOption('scheduled');
   await page.getByRole('button',{name:'Rechercher',exact:true}).click();
@@ -136,7 +134,7 @@ test('Univers : création, brouillons conservés, calendrier UTC et univers ferm
   }
   await calendar.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('universe-calendar-saved-390.png'), animations: 'disabled' });
-  await calendar.getByLabel('Fermeture planifiée (UTC)').fill('');
+  await calendar.getByLabel('Fermeture planifiée (Europe/Paris)').fill('');
   await calendar.getByRole('button', { name: 'Enregistrer le calendrier' }).click();
   await expect.poll(() => queryIsolatedSql(project, `SELECT ends_at IS NULL FROM universe WHERE id=${id}`)).toBe('1');
   expect(queryIsolatedSql(project, `SELECT COUNT(*) FROM outbox_message WHERE kind='universe' AND target_id=${id}`)).toBe('0');
@@ -145,8 +143,8 @@ test('Univers : création, brouillons conservés, calendrier UTC et univers ferm
   await page.reload();
   await expect(card).toHaveAttribute('data-filter-status', 'closed');
   await expect(card.locator('.admin-universe-settings')).toBeVisible();
-  await expect(calendar.getByLabel('Ouverture (UTC)', { exact: true })).toBeDisabled();
-  await expect(calendar.getByLabel('Fermeture planifiée (UTC)')).toBeDisabled();
+  await expect(calendar.getByLabel('Ouverture (Europe/Paris)', { exact: true })).toBeDisabled();
+  await expect(calendar.getByLabel('Fermeture planifiée (Europe/Paris)')).toBeDisabled();
   await expect(calendar.getByRole('button', { name: 'Enregistrer le calendrier' })).toBeDisabled();
   await expect(calendar).toContainText('ne peut pas être rouvert');
   await calendar.scrollIntoViewIfNeeded();

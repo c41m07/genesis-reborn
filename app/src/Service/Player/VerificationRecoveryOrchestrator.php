@@ -111,7 +111,7 @@ final class VerificationRecoveryOrchestrator
                 return $this->result('blocked');
             }
 
-            $now = $this->clock->now();
+            $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
             $zone = $now->getTimezone();
             $resolved = new \DateTimeImmutable($initial['resolved_at'], $zone);
             $cooldown = new \DateTimeImmutable($initial['cooldown_until'], $zone);

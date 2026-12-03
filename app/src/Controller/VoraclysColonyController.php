@@ -50,7 +50,7 @@ final class VoraclysColonyController extends AbstractController
             'planet' => $planet, 'appearance' => $appearance, 'membership' => $member,
             'own' => $member->id === $planet->owner->id, 'state' => $state, 'choices' => VoraclysRules::CHOICES,
             'zone' => $preferences->for($member->player)['timezone'], 'resources' => $catalog->rules()['resources'],
-            'marked' => $marked ? ($catalog->forUniverse($member->universe)['catalog']['buildings'][$marked]['label'] ?? $marked) : null,
+            'marked' => $marked ? ($catalog->forUniverse($member->universe)['catalog']['buildings'][$marked]['label'] ?? $catalog->displayLabel($marked)) : null,
             'shipments' => $actions->shipments($member, $planet, $state),
             'csrf_name' => $token, 'request_key' => bin2hex(random_bytes(16)),
         ], new Response(headers: ['Cache-Control' => 'private, no-store']));

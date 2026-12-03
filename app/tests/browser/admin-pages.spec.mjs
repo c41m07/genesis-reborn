@@ -1,3 +1,4 @@
+import { localFormTime } from './support/local-form-time.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { execFileSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
@@ -129,8 +130,8 @@ test('Audit console : repères de lecture et contexte visibles sans modifier les
         await expect(page.getByText('Étape 2 sur 3', { exact: true })).toBeVisible();
         await page.getByLabel('Nom de l’événement').fill('Annonce de recette privée');
         await page.getByLabel('Description pour les joueurs').fill('Une annonce non publiée.');
-        await page.getByLabel('Début (UTC)').fill(now.toISOString().slice(0,16));
-        await page.getByLabel('Fin (UTC)').fill(new Date(+now + 3600000).toISOString().slice(0,16));
+        await page.getByLabel('Début (Europe/Paris)').fill(localFormTime(now));
+        await page.getByLabel('Fin (Europe/Paris)').fill(localFormTime(new Date(+now + 3600000)));
         await page.getByRole('button', { name: 'Voir l’aperçu', exact: true }).click();
         await expect(page.getByText('Étape 3 sur 3 · non publié', { exact: true })).toBeVisible();
         await expect(page.getByRole('region', { name: 'Contenu proposé aux joueurs' })).toContainText('Une annonce non publiée.');

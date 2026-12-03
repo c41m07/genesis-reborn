@@ -132,8 +132,8 @@ final class GuildHallController extends AbstractController
                 foreach (GameCatalog::TIERS as $tier) {
                     $ship = $catalog->withTier($definition, $tier);
                     if (($ship['mobile'] ?? true) !== false && !isset($ship['economic_unit'])) {
-                        $manufacturing['choices'][$slug.':'.$tier] = $ship['label'] ?? $slug;
-                        $manufacturing['families'][$slug][$tier] = $ship['label'] ?? $slug;
+                        $manufacturing['choices'][$slug.':'.$tier] = $ship['label'] ?? 'Unité archivée';
+                        $manufacturing['families'][$slug][$tier] = $ship['label'] ?? 'Unité archivée';
                     }
                 }
             }

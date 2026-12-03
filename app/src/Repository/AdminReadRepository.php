@@ -3,6 +3,7 @@
 namespace App\Repository;
 
 use App\Entity\{AdminAuditLog, MessageReport, NorthpolEdition, NorthpolWave, Player, PlayerReport};
+use App\Service\Admin\AdminDisplayLabels;
 use App\Service\Search\SearchCriteria;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -258,7 +259,15 @@ final class AdminReadRepository
     {
         $query = $this->em->createQueryBuilder()->select('e', 'actor')->from(AdminAuditLog::class, 'e')->leftJoin('e.actor', 'actor');
         if ($filters['q'] !== '') {
-            $query->andWhere("LOWER(CONCAT(COALESCE(actor.username, 'Compte supprimé'), ' ', e.action, ' ', e.targetType, ' #', e.targetId, ' ', e.details)) LIKE :query ESCAPE '!'")->setParameter('query', SearchCriteria::pattern($filters['q']));
+            $matches = $query->expr()->orX("LOWER(CONCAT(COALESCE(actor.username, 'Compte supprimé'), ' ', e.action, ' ', e.targetType, ' #', e.targetId, ' ', e.details)) LIKE :query ESCAPE '!'");
+            foreach (['action' => AdminDisplayLabels::ACTIONS, 'targetType' => AdminDisplayLabels::TARGETS] as $field => $labels) {
+                $keys = array_keys(array_filter($labels, static fn (string $label): bool => mb_stripos($label, $filters['q']) !== false));
+                if ($keys !== []) {
+                    $matches->add($query->expr()->in('e.'.$field, ':'.$field.'Matches'));
+                    $query->setParameter($field.'Matches', $keys);
+                }
+            }
+            $query->andWhere($matches)->setParameter('query', SearchCriteria::pattern($filters['q']));
         }
         if ($filters['action'] !== '') {
             $query->andWhere('e.action = :action')->setParameter('action', $filters['action']);

@@ -1,6 +1,8 @@
 <?php
 namespace App\Controller;
 
+use App\Service\Player\PlayerTime;
+
 use App\Entity\{Galaxy,Planet};
 use App\Repository\GameRepository;
 use App\Service\Fleet\FleetVisibility;
@@ -28,13 +30,13 @@ final class FleetSurveillanceController extends AbstractController
             ])];
         if ($request->query->getBoolean('voraclysVisits')) {
             $payload['visitsHtml'] = $this->renderView('colony/_voraclys_visits.html.twig', [
-                'visits' => $roaming->visitsFor($member, $clock->now()), 'timezone' => $member->player->preferences['timezone'] ?? 'Europe/Paris',
+                'visits' => $roaming->visitsFor($member, $clock->now()), 'timezone' => PlayerTime::timezone($member->player),
             ]);
         }
         if ($request->query->getBoolean('alerts')) {
             $guildOnly = $request->query->getBoolean('guildAlerts');
             $payload['alertHtml'] = $this->renderView('ui/fleet_alerts.html.twig', [
-                'alerts' => $alerts, 'guildOnly' => $guildOnly, 'galaxy' => $request->query->getInt('watchGalaxy'), 'timezone' => $member->player->preferences['timezone'] ?? 'Europe/Paris',
+                'alerts' => $alerts, 'guildOnly' => $guildOnly, 'galaxy' => $request->query->getInt('watchGalaxy'), 'timezone' => PlayerTime::timezone($member->player),
             ]);
         }
         if($request->query->getBoolean('orbits')) {

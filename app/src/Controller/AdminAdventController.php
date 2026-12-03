@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Service\Player\PlayerTime;
+
 use App\Entity\{Player, Universe};
 use App\Repository\{AdventWindowRepository, GameRepository};
 use App\Service\Advent\{AdventAdminCaptureStatus, AdventCalendar, AdventEditions, AdventGifts};
@@ -37,7 +39,7 @@ final class AdminAdventController extends AbstractController
                 'until' => $request->request->getString('until'),
             ];
             try {
-                $prepared = $editions->prepare(...$draft);
+                $prepared = $editions->prepare(...PlayerTime::submitted($request, $this->getUser(), $draft, ['from', 'until'], AdventCalendar::PARIS));
                 $key = bin2hex(random_bytes(16));
                 // Une seule prévisualisation bornée par session. Les lignes de
                 // cadeaux ne sont pas ressoumises par le bouton de publication.
@@ -65,7 +67,7 @@ final class AdminAdventController extends AbstractController
         }
 
         return $this->render('admin/advent_form.html.twig', [
-            'draft' => $draft,
+            'draft' => $request->isMethod('POST') ? $draft : PlayerTime::convertFields($draft, ['from', 'until'], AdventCalendar::PARIS, PlayerTime::timezone($this->getUser())),
             'published' => $scheduled,
             'readouts' => $readouts,
             'universes' => $game->all(Universe::class, [], ['name' => 'ASC']),
@@ -99,7 +101,7 @@ final class AdminAdventController extends AbstractController
         }
 
         $response = $this->render('admin/advent_preview.html.twig', [
-            'draft' => $saved['draft'], 'key' => $key, 'resources' => AdventGifts::RESOURCES, 'ships' => $catalog->all('ships'),
+            'draft' => PlayerTime::convertFields($saved['draft'], ['from', 'until'], AdventCalendar::PARIS, PlayerTime::timezone($this->getUser())), 'key' => $key, 'resources' => AdventGifts::RESOURCES, 'ships' => $catalog->all('ships'),
             'brackets' => ['beginner' => 'Débutant ×1', 'intermediate' => 'Intermédiaire ×6', 'veteran' => 'Vétéran ×24'],
         ], new Response(status: $request->isMethod('POST') ? 422 : 200));
         $response->setPrivate();

@@ -214,8 +214,8 @@ final readonly class PirateCampaignTraffic
                 // Une ancienne coque retirée du catalogue reste lisible avec son identifiant.
                 $definition = $definitions[$slug] ?? [];
                 $rows[] = [
-                    'label' => $definition['tier_labels'][$tier] ?? $definition['label'] ?? $slug,
-                    'tier' => $this->gameCatalog->tiers()[$tier]['label'] ?? $tier,
+                    'label' => $definition['tier_labels'][$tier] ?? $definition['label'] ?? 'Unité archivée',
+                    'tier' => $this->gameCatalog->tiers()[$tier]['label'] ?? 'Rang archivé',
                     'quantity' => $quantity,
                 ];
             }

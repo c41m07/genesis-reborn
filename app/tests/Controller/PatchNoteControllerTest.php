@@ -138,7 +138,7 @@ final class PatchNoteControllerTest extends WebTestCase
         self::assertSame('2030-02-28T12:15:00+00:00', $note->publishedAt->format('c'));
         $crawler = $this->client->request('GET', '/admin/patchnotes/'.$id);
         self::assertResponseIsSuccessful();
-        self::assertInputValueSame('publishedAt', '2030-02-28T12:15');
+        self::assertInputValueSame('publishedAt', '2030-02-28T13:15');
         self::assertSelectorTextContains('[aria-label="Fil d’Ariane"]', 'Modifier Note de recette');
         $values['_token'] = $crawler->filter('input[name="_token"]')->attr('value');
         $this->client->request('POST', '/admin/patchnotes/'.$id, array_replace($values, ['publishedAt' => '2026-02-30T12:00', 'title' => 'Modification refusée']));

@@ -77,7 +77,7 @@ test('Exploitation A : sept pages, tableaux et fiches, thèmes et confidentialit
                 }
                 if (index === 1) {
                     await page.getByText('Consulter les relais en attente', { exact: true }).click();
-                    await expect(page.locator('.admin-operations details')).toContainText('diagnostic_ui_ops');
+                    await expect(page.locator('.admin-operations details')).toContainText('Autres traitements');
                     await expect(page.locator('.admin-operations')).not.toContainText(own.token);
                 }
                 if (index >= 3) {
@@ -120,7 +120,7 @@ test('Exploitation A : CSV complet avec détails fermés, recherche et scénario
         await page.getByRole('button', { name: 'Exporter les lignes visibles en CSV', exact: true }).click();
         const csv = await readFile(await (await pending).path(), 'utf8');
         expect(csv.split('\r\n').filter(Boolean)).toHaveLength(51);
-        expect(csv).toContain('literal');
+        expect(csv).toContain('=SOMME(1)');
         expect(csv).toContain("'=synthetic");
         expect(csv).not.toContain('Déplier les détails');
     }

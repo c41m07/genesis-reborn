@@ -82,7 +82,7 @@ final readonly class NorthpolWaveResolution
             if ($next instanceof NorthpolWave) {
                 $this->manager->lockCurrent($next);
             }
-            $at = new \DateTimeImmutable($wave->endsAt->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+            $at = $wave->endsAt->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
             foreach ($input['defenders'] as $entry) {
                 $fleet = $flights[$entry['fleetId']];
                 if (!$fleet instanceof Fleet || $fleet->playerUniverse->id !== $entry['membershipId']
@@ -160,7 +160,7 @@ final readonly class NorthpolWaveResolution
             if ($receipt->wave->id !== $wave->id || $receipt->withdrawnAt !== null) {
                 throw new \RuntimeException('Le reçu orbital ne correspond pas à la vague.');
             }
-            $expiry = new \DateTimeImmutable($fleet->arrivalAt->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+            $expiry = $fleet->arrivalAt->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
             $receipt->composition = [];
             if ($next !== null && $next->startsAt->format('Y-m-d H:i:s') < $expiry->format('Y-m-d H:i:s')) {
                 $receipt->composition = $survivors;

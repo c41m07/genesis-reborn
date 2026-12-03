@@ -15,7 +15,7 @@
                 <li>
                     <h3>{{ order.quantity|number_format(0, ',', ' ') }} × {{ ships[order.shipSlug].name|default(order.shipSlug) }} · {{ ranks[order.sourceTier] }} → {{ ranks[order.targetTier] }}</h3>
                     {% if order.dueAt > now %}
-                        <p>En travaux jusqu’au <time datetime="{{ order.dueAt|date('c', 'UTC') }}">{{ order.dueAt|date('d/m/Y H:i:s', 'UTC') }} UTC</time>.</p>
+                        <p>En travaux jusqu’au <time datetime="{{ order.dueAt|date('c', 'UTC') }}">{{ order.dueAt|date('d/m/Y H:i:s', player_timezone()) }} {{ player_timezone() }}</time>.</p>
                     {% else %}
                         <p>Échéance atteinte. Si la remise automatique n’a pas abouti, récupérez ce lot sans repayer.</p>
                         {% if colonies is empty %}<p>Aucune colonie personnelle disponible.</p>{% else %}
@@ -41,7 +41,7 @@
             <ul>
             {% for order in completed %}
                 <li>{{ order.quantity|number_format(0, ',', ' ') }} × {{ ships[order.shipSlug].name|default(order.shipSlug) }} · {{ ranks[order.targetTier] }} ·
-                    <time datetime="{{ order.completedAt|date('c', 'UTC') }}">{{ order.completedAt|date('d/m/Y H:i:s', 'UTC') }} UTC</time>
+                    <time datetime="{{ order.completedAt|date('c', 'UTC') }}">{{ order.completedAt|date('d/m/Y H:i:s', player_timezone()) }} {{ player_timezone() }}</time>
                 </li>
             {% endfor %}
             </ul>

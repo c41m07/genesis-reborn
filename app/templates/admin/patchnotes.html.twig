@@ -18,14 +18,14 @@
     </div>
     <button class="secondary">Filtrer</button>
 </form>
-{# La liste publique ouvre une note dès publishedAt <= maintenant, en UTC. #}
+{# La liste publique ouvre une note dès que l’instant de publication est atteint. #}
 {% set publicationNow = date('now', 'UTC') %}
 <ul class="list-unstyled admin-patchnote-list p-0">
     {% for note in patchNotes %}
         <li><article class="panel patchnote-editor">
             <h2>{{ note.title }}</h2>
             <p class="badge">{{ note.version }} · {{ note.status != 'published' ? 'Brouillon' : (note.publishedAt and note.publishedAt > publicationNow ? 'Planifié' : 'Publié') }}</p>
-            {% if note.publishedAt %}<p>Publication (UTC) : {{ note.publishedAt|date('d/m/Y H:i', 'UTC') }}</p>{% endif %}
+            {% if note.publishedAt %}<p>Publication ({{ player_timezone() }}) : {{ note.publishedAt|date('d/m/Y H:i', player_timezone()) }}</p>{% endif %}
             <div class="admin-patchnote-actions">
                 <a class="secondary" href="{{ path('app_admin_patchnote_edit', {id: note.id}) }}">Modifier la patchnote<span class="sr-only"> {{ note.title }}</span></a>
                 <a class="secondary" href="{{ path('app_admin_patchnote_remove', {id: note.id}) }}">Supprimer la patchnote<span class="sr-only"> {{ note.title }}</span></a>

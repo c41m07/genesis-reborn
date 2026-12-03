@@ -42,7 +42,7 @@ final readonly class GuildDockView
                     || $definition === null || !($definition['mobile'] ?? true) || isset($definition['economic_unit'])) {
                     continue;
                 }
-                $choices[] = ['slug' => $stock->slug, 'name' => $definition['name'] ?? $stock->slug, 'tier' => $stock->tier, 'quantity' => $stock->quantity];
+                $choices[] = ['slug' => $stock->slug, 'name' => $definition['name'] ?? 'Vaisseau archivé', 'tier' => $stock->tier, 'quantity' => $stock->quantity];
             }
         }
 

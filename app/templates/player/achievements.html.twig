@@ -19,14 +19,14 @@
 {% else %}<p>Quatre paliers atteints dans cet univers.</p>{% endif %}
 {% if track.creditedToday %}<p>Votre livraison d’aujourd’hui a été comptée.</p>{% endif %}
 <ol>{% for level in track.levels %}<li class="my-compact">{{ level.label }} · {{ level.threshold|number_format(0, ',', ' ') }}{% if awards[level.code] is defined %}
-<small> · Acquis le {{ (awards[level.code].awarded_at ~ ' UTC')|date('d/m/Y', app.user.preferences.timezone|default('Europe/Paris')) }}</small>{% endif %}</li>{% endfor %}</ol>
+<small> · Acquis le {{ (awards[level.code].awarded_at ~ ' UTC')|date('d/m/Y', player_timezone()) }}</small>{% endif %}</li>{% endfor %}</ol>
 </section>
 {% endfor %}
 <section class="card card-body d-block bg-gradient"><h2>Campagnes pirates</h2>
 <ul>{% for code, title in pirateTitles %}<li class="my-compact"><strong>{{ title.label }}</strong> · {{ title.description }}
-{% if awards[code] is defined %}<small>Acquis le {{ (awards[code].awarded_at ~ ' UTC')|date('d/m/Y', app.user.preferences.timezone|default('Europe/Paris')) }}</small>{% endif %}</li>{% endfor %}</ul></section>
+{% if awards[code] is defined %}<small>Acquis le {{ (awards[code].awarded_at ~ ' UTC')|date('d/m/Y', player_timezone()) }}</small>{% endif %}</li>{% endfor %}</ul></section>
 <section class="card card-body d-block bg-gradient"><h2>Titres spéciaux</h2><strong>AlphaTesteur</strong><p>Rejoignez l’univers AlphaTest.</p>
-{% if awards.achievement_alpha is defined %}<p>Acquis le {{ (awards.achievement_alpha.awarded_at ~ ' UTC')|date('d/m/Y', app.user.preferences.timezone|default('Europe/Paris')) }}</p>{% endif %}</section>
+{% if awards.achievement_alpha is defined %}<p>Acquis le {{ (awards.achievement_alpha.awarded_at ~ ' UTC')|date('d/m/Y', player_timezone()) }}</p>{% endif %}</section>
 </div>
 </div>
 {% endblock %}

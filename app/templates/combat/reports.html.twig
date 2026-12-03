@@ -103,7 +103,7 @@
     {% set title = 'Transport · '~report.snapshot.sender~' → '~report.snapshot.recipient %}
     {% set location = report.snapshot.destination %}
     {% set occurredAt = report.createdAt %}
-    {% set state = {traveling:'En route', delivered:'Livré', refused:'Refusé'}[report.status]|default(report.status) %}
+    {% set state = {traveling:'En route', delivered:'Livré', refused:'Refusé'}[report.status]|default('État historique') %}
     {% set stateClass = report.status == 'delivered' ? 'is-success' : (report.status == 'refused' ? 'is-risk' : '') %}
     {% set extra = '' %}
 {% endif %}

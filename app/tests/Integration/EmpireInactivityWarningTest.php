@@ -69,7 +69,7 @@ final class EmpireInactivityWarningTest extends KernelTestCase
         self::assertSame(0, $this->service()->run(true)['eligible']);
         self::assertCount(2, $this->messages);
         self::assertStringContainsString('Dernier avertissement', $this->messages[1]->getSubject());
-        self::assertStringContainsString('23/11/2026 à 23:00 UTC', $this->messages[0]->getTextBody());
+        self::assertStringContainsString('24/11/2026 à 00:00 (Europe/Paris)', $this->messages[0]->getTextBody());
         self::assertStringContainsString('https://game.example.test/univers', $this->messages[0]->getTextBody());
         self::assertStringContainsString('Warning warning', $this->messages[0]->getTextBody());
         self::assertSame('warning@example.test', $this->messages[0]->getTo()[0]->getAddress());
@@ -79,13 +79,14 @@ final class EmpireInactivityWarningTest extends KernelTestCase
 
     public function testLateProcessingSendsOnlyTheCurrentReminder(): void
     {
+        $this->membership->player->preferences['timezone'] = 'Asia/Kolkata';
         $this->membership->lastActivityAt = $this->clock->now()->modify('-28 days');
         $this->em->flush();
         self::assertSame(1, $this->service()->run(true)['sent']);
         self::assertSame(0, $this->service()->run(true)['sent']);
         $warning = $this->em->getRepository(EmpireInactivityWarning::class)->findOneBy([]);
         self::assertSame(27, $warning->thresholdDays);
-        self::assertStringContainsString('09/11/2026 à 23:00 UTC', $this->messages[0]->getTextBody());
+        self::assertStringContainsString('10/11/2026 à 04:30 (Asia/Kolkata)', $this->messages[0]->getTextBody());
     }
 
     public function testExpiredUnknownUnverifiedSuspendedAndClosedEmpiresAreExcluded(): void
@@ -202,7 +203,7 @@ final class EmpireInactivityWarningTest extends KernelTestCase
         self::assertSame(0, $this->service()->run(true)['eligible']);
         $this->clock->sleep(1);
         self::assertSame(1, $this->service()->run(true)['sent']);
-        $deadline = \App\Service\Player\EmpireConversionSchedule::atOrAfter($lastActivity->modify('+120 days'))->format('d/m/Y à H:i') . ' UTC';
+        $deadline = \App\Service\Player\EmpireConversionSchedule::atOrAfter($lastActivity->modify('+120 days'))->setTimezone(new \DateTimeZone('Europe/Paris'))->format('d/m/Y à H:i').' (Europe/Paris)';
         self::assertStringContainsString($deadline, $this->messages[0]->getTextBody());
         self::assertSame(0, $this->service()->run(true)['eligible']);
         $this->clock->sleep(13 * 86400 - 1);
@@ -246,7 +247,7 @@ final class EmpireInactivityWarningTest extends KernelTestCase
         $this->em->flush();
         $this->clock->sleep(2 * 86400);
         self::assertSame(1, $this->service()->run(true, 1)['sent']);
-        $deadline = \App\Service\Player\EmpireConversionSchedule::atOrAfter($lastActivity->modify('+32 days'))->format('d/m/Y à H:i') . ' UTC';
+        $deadline = \App\Service\Player\EmpireConversionSchedule::atOrAfter($lastActivity->modify('+32 days'))->setTimezone(new \DateTimeZone('Europe/Paris'))->format('d/m/Y à H:i').' (Europe/Paris)';
         self::assertStringContainsString($deadline, $this->messages[1]->getTextBody());
     }
 

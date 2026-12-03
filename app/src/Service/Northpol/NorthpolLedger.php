@@ -194,7 +194,7 @@ final readonly class NorthpolLedger
 
             $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
             // Doctrine hydrate les DATETIME sans fuseau ; leur valeur civile représente l’UTC.
-            $endsAt = new \DateTimeImmutable($wave->endsAt->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+            $endsAt = $wave->endsAt->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
             if ($now < $endsAt) {
                 throw new \DomainException('Cette vague ne peut pas être clôturée avant la fin du combat.');
             }

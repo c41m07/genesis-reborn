@@ -79,7 +79,7 @@ final class ForgottenEmpireJourneyTest extends WebTestCase
         $this->clock->sleep(14*86400);self::assertSame(1,$this->warnings()->run(true)['sent']);self::assertSame(0,$this->warnings()->run(true)['sent']);
         self::assertFalse(static::getContainer()->get(PlayerProtection::class)->status($former,0)['active']);
         $this->clock->sleep(13*86400);self::assertSame(1,$this->warnings()->run(true)['sent']);
-        self::assertCount(2,$this->messages);self::assertStringContainsString('08/12/2026 à 23:00 UTC',$this->messages[0]->getTextBody());
+        self::assertCount(2,$this->messages);self::assertStringContainsString('09/12/2026 à 00:00 (Europe/Paris)',$this->messages[0]->getTextBody());
         $this->clock->sleep(3*86400);static::getContainer()->get(EmpireActivityService::class)->assertCanControl($former);
         self::assertSame(0,static::getContainer()->get(EmpireConversionBatch::class)->run(true)['converted']);$this->clock->sleep(11*3600);
         self::assertSame(1,static::getContainer()->get(EmpireConversionBatch::class)->run(true)['converted']);
@@ -179,7 +179,7 @@ final class ForgottenEmpireJourneyTest extends WebTestCase
         foreach($resources->snapshot($this->planet) as $slug=>$stock) self::assertEqualsWithDelta($before[$slug]['stock'],$stock['stock'],0.00001);
         self::assertNotNull($this->em->find(QueueItem::class,$queue->id));$this->clock->sleep(1);self::assertFalse($period->isActiveAt($this->clock->now()));
         $this->clock->sleep(86400);self::assertSame(1,$this->warnings()->run(true)['sent']);
-        self::assertStringContainsString(\App\Service\Player\EmpireConversionSchedule::atOrAfter($lastActivity->modify('+120 days'))->format('d/m/Y à H:i').' UTC',$this->messages[0]->getTextBody());
+        self::assertStringContainsString(\App\Service\Player\EmpireConversionSchedule::atOrAfter($lastActivity->modify('+120 days'))->setTimezone(new \DateTimeZone('Europe/Paris'))->format('d/m/Y à H:i').' (Europe/Paris)',$this->messages[0]->getTextBody());
         $this->clock->sleep(13*86400);self::assertSame(1,$this->warnings()->run(true)['sent']);
         $this->clock->sleep(3*86400);self::assertSame(0,static::getContainer()->get(EmpireConversionBatch::class)->run(true)['converted']);$this->clock->sleep(11*3600);
         self::assertSame(1,static::getContainer()->get(EmpireConversionBatch::class)->run(true)['converted']);

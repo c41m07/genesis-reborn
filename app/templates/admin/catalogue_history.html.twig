@@ -9,7 +9,7 @@ Les règles globales, prérequis et bonus de colonie ne sont pas archivés ici :
 {% for version in page.rows %}
 <section class="panel">
 <header class="admin-design-panel-heading admin-design-panel-heading--split">
-    <h2>Trace #{{ version.id }} · {{ version.created_at|date('d/m/Y H:i', 'Europe/Paris') }}</h2>
+    <h2>Trace #{{ version.id }} · {{ version.created_at|date('d/m/Y H:i', player_timezone()) }}</h2>
     <p class="admin-design-badge{{ version.restorable ? '' : ' admin-design-badge--warning' }}">{{ version.restorable ? 'Version complète' : 'Trace de consultation' }}</p>
 </header>
 <p>{{ version.reason }}</p>

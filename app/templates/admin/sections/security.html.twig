@@ -18,7 +18,7 @@
             <tbody role="rowgroup">
                 {% for incident in securityIncidents|slice(0, 50) %}
                     <tr role="row" data-admin-filter-target="row" data-filter-authenticated="{{ incident.details.authenticated|default(false) ? 'yes' : 'no' }}">
-                        <th scope="row" role="rowheader">{{ incident.createdAt|date('d/m/Y H:i:s') }}</th>
+                        <th scope="row" role="rowheader">{{ incident.createdAt|date('d/m/Y H:i:s', player_timezone()) }}</th>
                         <td role="cell" data-label="Compte">{{ incident.actor ? incident.actor.username : 'Visiteur non connecté' }}</td>
                         <td role="cell" data-label="Méthode">{{ incident.details.method|default('—') }}</td>
                         <td role="cell" data-label="Chemin demandé"><code>{{ incident.details.path|default('/admin') }}</code></td>

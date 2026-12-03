@@ -1,7 +1,7 @@
 {% extends 'admin/layout.html.twig' %}
 {% block title %}Gérer {{ universe.name }} · Administration{% endblock %}
 {% block body %}
-<div class="page-heading"><div><p class="eyebrow">Univers · {{ universe.slug }}</p><h1>Gérer {{ universe.name }}</h1><p>Configuration et calendrier de cet univers.</p></div><a class="secondary" href="{{ path('app_admin_universes') }}">Tous les univers</a></div>
+<div class="page-heading"><div><p class="eyebrow">Univers</p><h1>Gérer {{ universe.name }}</h1><p>Configuration et calendrier de cet univers.</p></div><a class="secondary" href="{{ path('app_admin_universes') }}">Tous les univers</a></div>
 {% set selectedSpeedProfile = 'custom' %}{% set selectedSpeedProfileLabel = 'Personnalisé' %}
 {% for profile in universeProfiles %}
   {% set profileDuration = (1 / profile.speed)|round(3) %}
@@ -15,13 +15,13 @@
 <article class="panel admin-universe-card admin-universe-manage" id="admin-universe-{{ universe.id }}" tabindex="-1" aria-labelledby="universe-title-{{ universe.id }}" data-admin-filter-target="row" data-filter-status="{{ isScheduled ? 'scheduled' : universe.status }}">
     <div class="panel admin-universe-summary">
         <div class="admin-universe-heading flex-wrap">
-            <div><h2 id="universe-title-{{ universe.id }}">{{ universe.name }}</h2><code>{{ universe.slug }}</code></div>
+            <div><h2 id="universe-title-{{ universe.id }}">{{ universe.name }}</h2></div>
             <span class="admin-status-badge admin-status-badge--{{ isScheduled ? 'scheduled' : universe.status }}">{{ isScheduled ? 'Planifié' : (universe.status == 'active' ? 'Ouvert' : 'Fermé') }}</span>
         </div>
         <div class="admin-universe-facts">
             <span><small>Joueurs</small><strong>{{ universePlayerCounts[universe.id]|default(0) }}</strong></span>
-            <span><small>Ouverture</small><strong>{{ universe.startsAt ? universe.startsAt|date('d/m/Y H:i', 'UTC') ~ ' UTC' : (universe.status == 'active' ? 'Immédiate' : 'Non définie') }}</strong></span>
-            <span><small>Fermeture</small><strong>{{ universe.endsAt ? universe.endsAt|date('d/m/Y H:i', 'UTC') ~ ' UTC' : 'Aucune' }}</strong></span>
+            <span><small>Ouverture</small><strong>{{ universe.startsAt ? universe.startsAt|date('d/m/Y H:i', player_timezone()) ~ ' ' ~ player_timezone() : (universe.status == 'active' ? 'Immédiate' : 'Non définie') }}</strong></span>
+            <span><small>Fermeture</small><strong>{{ universe.endsAt ? universe.endsAt|date('d/m/Y H:i', player_timezone()) ~ ' ' ~ player_timezone() : 'Aucune' }}</strong></span>
             <span><small>Profil</small><strong>{{ selectedSpeedProfileLabel }}</strong></span>
         </div>
         {% if isClosingSoon or universe.status == 'closed' or hasIncompleteConfig %}

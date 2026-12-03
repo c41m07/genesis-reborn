@@ -33,11 +33,11 @@
         {% if state.cocoon|default(false) %}<p>{% if state.rules.cocoon_drains_stocks|default(false) %}À la ponte, le cocon a absorbé le stock d’électricité et d’hydrogène. {% endif %}Le cocon doit être détruit pour achever la remise en état. Envoyez une flotte depuis la fiche de chasse.</p>{% endif %}
         {% if own and state.debris|default([]) %}
             <h3>Stocks retenus dans les débris</h3>
-            <ul>{% for slug, amount in state.debris %}<li>{{ resources[slug]|default(slug) }} · {{ amount|number_format(0, ',', ' ') }}</li>{% endfor %}</ul>
+            <ul>{% for slug, amount in state.debris %}<li>{{ resources[slug]|default(slug|catalog_label) }} · {{ amount|number_format(0, ',', ' ') }}</li>{% endfor %}</ul>
         {% endif %}
         {% if state.projects|default([]) %}
             <h3>Échéances des travaux</h3>
-            <ul>{% for project, due in state.projects %}<li>{{ {all:'Reconstruction complète',mines:'Mines',shipyard:'Chantier spatial'}[project]|default(resources[project]|default(project)) }} · <time datetime="{{ due|date('c', 'UTC') }}">{{ due|date('d/m/Y à H:i', zone) }}</time></li>{% endfor %}</ul>
+            <ul>{% for project, due in state.projects %}<li>{{ {all:'Reconstruction complète',mines:'Mines',shipyard:'Chantier spatial'}[project]|default(resources[project]|default(project|catalog_label)) }} · <time datetime="{{ due|date('c', 'UTC') }}">{{ due|date('d/m/Y à H:i', zone) }}</time></li>{% endfor %}</ul>
         {% endif %}
     </section>
     {% set tribute = own and state.stage == 'engaged' and state.bite == 1 and state.rules.first == 'tribute' and not state.paid|default(false) %}

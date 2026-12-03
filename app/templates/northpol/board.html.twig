@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 {% block title %}Défense de Northpol · Genesis Reborn{% endblock %}
 {% block body %}
-{% set zone = preferences.timezone|default('Europe/Paris') %}
+{% set zone = player_timezone() %}
 <div class="events-space event-redesign advent-board northpol-board" data-page-sections="disabled">
     <header class="page-heading advent-board-heading">
         <picture class="advent-heading-picture overflow-hidden" aria-hidden="true">
@@ -9,7 +9,7 @@
                  sizes="(max-width: 1020px) 100vw, calc(100vw - 260px)" alt="" width="1536" height="512" decoding="async">
         </picture>
         <div>
-            <p class="badge">{{ board.start|date('d/m', 'Europe/Paris') }}{% if board.start|date('Y-m-d', 'Europe/Paris') != board.last|date('Y-m-d', 'Europe/Paris') %} au {{ board.last|date('d/m', 'Europe/Paris') }}{% endif %} · Événement coopératif</p>
+            <p class="badge">{{ board.start|date('d/m', zone) }}{% if board.start|date('Y-m-d', zone) != board.last|date('Y-m-d', zone) %} au {{ board.last|date('d/m', zone) }}{% endif %} · Événement coopératif</p>
             <h1>Défense de Northpol</h1>
             <p>Northpol est l’alliée de tous les joueurs. Envoyez une flotte défendre une vague ou rester en orbite contre les pirates.</p>
         </div>
@@ -75,7 +75,7 @@
                     <p>Aucune destination valide actuellement.</p>
                 {% endif %}
                 {% if board.immediateConvoy %}<p>Livraison dès la résolution des douze vagues.</p>
-                {% else %}<p>Départ le <time datetime="{{ board.dispatch|date('c', 'UTC') }}">{{ board.dispatch|date('d/m à H:i', 'Europe/Paris') }}</time> · arrivée prévue le <time datetime="{{ board.arrival|date('c', 'UTC') }}">{{ board.arrival|date('d/m à H:i', 'Europe/Paris') }}</time>, heure de Paris.</p>{% endif %}
+                {% else %}<p>Départ le <time datetime="{{ board.dispatch|date('c', 'UTC') }}">{{ board.dispatch|date('d/m à H:i', player_timezone()) }}</time> · arrivée prévue le <time datetime="{{ board.arrival|date('c', 'UTC') }}">{{ board.arrival|date('d/m à H:i', player_timezone()) }}</time> ({{ player_timezone() }}).</p>{% endif %}
                 {% if board.pirateRewards and convoy.stage|default('') != 'delivered' %}<p>Votre convoi remet une boîte valable un an. Vous choisirez la colonie et les quantités à chaque retrait.</p>{% endif %}
                 {% set stage = convoy.stage|default(null) %}
                 {% if stage == 'processing' %}

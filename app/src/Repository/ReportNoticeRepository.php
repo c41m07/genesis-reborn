@@ -194,7 +194,7 @@ final readonly class ReportNoticeRepository
         // Rien n’est créé ici : même en cas de double consultation, la date originale reste.
         $changed = $this->em->getConnection()->executeStatement(
             'UPDATE report_notice AS n SET consulted_at = :consulted WHERE n.consulted_at IS NULL AND '.$criteria,
-            $parameters + ['consulted' => $now->format('Y-m-d H:i:s')],
+            $parameters + ['consulted' => $now->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s')],
         );
         return $changed > 0 || $this->available($membership, $kind, $id, unreadOnly: false);
     }

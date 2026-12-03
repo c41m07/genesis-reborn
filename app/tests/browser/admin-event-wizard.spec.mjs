@@ -1,3 +1,4 @@
+import { localFormTime } from './support/local-form-time.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { execFileSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
@@ -32,10 +33,10 @@ async function post(page, url, form) {
   return page.evaluate(async ({url,form}) => (await fetch(url,{method:'POST',body:new URLSearchParams(form)})).status,{url,form});
 }
 
-const future=minutes=>new Date(Date.now()+minutes*60000).toISOString().slice(0,16);
+const future=minutes=>localFormTime(new Date(Date.now() + minutes * 60000));
 async function define(page,model,own,name) {
   await page.goto(`/admin/events/assistant?model=${model}`);await page.getByLabel('Nom de l’événement').fill(name);await page.getByLabel('Description pour les joueurs').fill('Événement préparé avec aperçu.');
-  await page.getByLabel('Univers concerné').selectOption(String(own.universeId));await page.getByLabel('Début (UTC)').fill(future(10));await page.getByLabel('Fin (UTC)').fill(future(60));
+  await page.getByLabel('Univers concerné').selectOption(String(own.universeId));await page.getByLabel('Début (Europe/Paris)').fill(future(10));await page.getByLabel('Fin (Europe/Paris)').fill(future(60));
 }
 
 test('Assistant : défi, aperçu sans publication, contributions et boîte attribuée automatiquement',async({page,browser},testInfo)=>{
@@ -146,7 +147,8 @@ test('Rotations : créer, activer, suivre depuis son univers et annuler sans rec
       const after=await page.locator('.resource-event-stack').boundingBox(),mainAfter=await page.locator('main').boundingBox();
       expect(Math.abs(after.height-before.height)).toBeLessThan(1);expect(Math.abs(mainAfter.y-mainBefore.y)).toBeLessThan(1);
       await expect(drawer).toContainText(name);await expect(drawer).toContainText('Découvrir de nouveaux systèmes');await expect(drawer).toContainText('#2');
-      await expect(drawer).toContainText('2,00');await expect(drawer).toContainText('5,00 / 10,00');
+      await expect(drawer.locator('dt').filter({ hasText: 'Votre contribution' }).locator('+ dd')).toHaveText('2');
+      await expect(drawer.locator('dt').filter({ hasText: 'Objectif global' }).locator('+ dd')).toHaveText('5 / 10');
       const universeName=queryIsolatedSql(project,`SELECT name FROM universe WHERE id=${own.universeId}`);await expect(drawer).not.toContainText(universeName);
       expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

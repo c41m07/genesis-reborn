@@ -153,7 +153,7 @@ final class AdminEventPlanner
     private function date(string $raw): \DateTimeImmutable
     {
         $date=\DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$raw,new \DateTimeZone('UTC'));
-        if (!$date || $date->format('Y-m-d\TH:i')!==$raw) throw new \DomainException('Date invalide. Renseignez une date et une heure en UTC.');
+        if (!$date || $date->format('Y-m-d\TH:i')!==$raw) throw new \DomainException('Date invalide. Renseignez une date et une heure valides.');
         return $date;
     }
     private function number(mixed $raw,float $minimum,float $maximum,string $label): float

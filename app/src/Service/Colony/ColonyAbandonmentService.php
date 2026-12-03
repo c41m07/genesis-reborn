@@ -141,6 +141,6 @@ final class ColonyAbandonmentService
     private function label(PlayerUniverse $member,string $group,string $slug,string $tier): string
     {
         $definition=$this->catalog->forUniverse($member->universe)['catalog'][$group][$slug]??null;
-        return $definition!==null && in_array($tier,GameCatalog::TIERS,true)?$this->catalog->withTier($definition,$tier)['label']:str_replace('_',' ',$slug);
+        return $definition!==null && in_array($tier,GameCatalog::TIERS,true)?$this->catalog->withTier($definition,$tier)['label']:$this->catalog->displayLabel($slug);
     }
 }

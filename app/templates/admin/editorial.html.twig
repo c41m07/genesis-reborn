@@ -10,8 +10,8 @@
 {% elseif source.content.art is defined %}<img class="editorial-preview" src="{{ asset(source.content.art) }}" style="--art-crop:{{ source.content.desktop }}%;--art-mobile:{{ source.content.mobile }}%" alt="">{% endif %}
 {% if kind == 'title' %}<strong>Commandant</strong><div class="ranking-badges"><span class="ranking-label ranking-label--title editorial-{{ source.content.color }}">{{ source.content.label }}</span><span class="ranking-label ranking-label--title">Gardien des étoiles</span><span class="ranking-label ranking-label--guild">Même guilde</span></div>{% endif %}
 {% if kind != 'page' %}<p>{{ source.content.description }}</p>{% endif %}
-{% if source.publishAt %}<p>Publication le {{ source.publishAt|date('d/m/Y H:i','UTC') }} UTC.</p>{% else %}
-<form method="post"><input type="hidden" name="_token" value="{{ csrf_token('editorial_'~kind~'_'~source.id) }}"><label>Publication différée (UTC) <input type="datetime-local" name="when"></label><button class="primary" name="action" value="publish">Publier cette version</button></form>{% endif %}
+{% if source.publishAt %}<p>Publication le {{ source.publishAt|date('d/m/Y H:i', player_timezone()) }} {{ player_timezone() }}.</p>{% else %}
+<form method="post"><input type="hidden" name="time_basis" value="{{ player_timezone() }}"><input type="hidden" name="_token" value="{{ csrf_token('editorial_'~kind~'_'~source.id) }}"><label>Publication différée ({{ player_timezone() }}) <input type="datetime-local" name="when"></label><button class="primary" name="action" value="publish">Publier cette version</button></form>{% endif %}
 </section>{% endif %}
 <div class="console-editor-grid"><section class="panel"><h2>{{ source ? 'Préparer une nouvelle version' : 'Créer un brouillon' }}</h2>
 <form method="post" enctype="multipart/form-data" class="console-edit-form d-grid gap-3"><input type="hidden" name="_token" value="{{ csrf_token('editorial_'~kind~'_'~(source.id|default(0))) }}">
@@ -26,6 +26,6 @@
 {% for device,label in {desktop:'ordinateur',mobile:'mobile'} %}<label>Position verticale sur {{ label }} (%) <input name="{{ device }}" type="number" min="0" max="100" value="{{ attribute(fields,device)|default(50) }}" required></label>{% endfor %}
 {% endif %}
 <button class="primary" name="action" value="draft">{{ source and source.publishAt ? 'Restaurer cette version en brouillon' : 'Enregistrer et prévisualiser' }}</button></form></section>
-<section class="panel console-version-list"><h2>Historique des versions</h2><ul>{% for v in history %}<li><a href="{{ (v.kind == 'pirate' ? path('app_admin_pirate_missions',{id:v.universe.id,version:v.id}) : path('app_admin_editorial',{version:v.id})) }}">{{ v.content.label }} · version {{ v.id }}</a> · {{ v.universe.name|default('Tous les comptes') }} · {{ v.author.username|default('Ancien administrateur') }} · {{ v.publishAt ? v.publishAt|date('d/m/Y H:i','UTC')~' UTC' : 'Brouillon' }}</li>{% else %}<li>Aucune version.</li>{% endfor %}</ul>
+<section class="panel console-version-list"><h2>Historique des versions</h2><ul>{% for v in history %}<li><a href="{{ (v.kind == 'pirate' ? path('app_admin_pirate_missions',{id:v.universe.id,version:v.id}) : path('app_admin_editorial',{version:v.id})) }}">{{ v.content.label }} · version {{ v.id }}</a> · {{ v.universe.name|default('Tous les comptes') }} · {{ v.author.username|default('Ancien administrateur') }} · {{ v.publishAt ? v.publishAt|date('d/m/Y H:i', player_timezone())~' '~player_timezone() : 'Brouillon' }}</li>{% else %}<li>Aucune version.</li>{% endfor %}</ul>
 {% if page>1 %}<a href="{{ path('app_admin_editorial',{page:page-1}) }}">Précédent</a>{% endif %} {% if more %}<a href="{{ path('app_admin_editorial',{page:page+1}) }}">Suivant</a>{% endif %}</section></div>
 {% endblock %}

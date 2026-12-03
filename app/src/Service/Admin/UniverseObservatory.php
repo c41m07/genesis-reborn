@@ -34,7 +34,7 @@ final class UniverseObservatory
         $from = $today->modify('-'.($days - 1).' days');
         $from = $periodStart === null ? $from : max($from, $periodStart);
         $until = $periodEnd ?? $now->modify('+1 second');
-        $range = [$from->format('Y-m-d H:i:s'), $until->format('Y-m-d H:i:s')];
+        $range = [$from->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'), $until->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s')];
 
         return match ($tab) {
             'audience' => $this->audience((int) $universe->id, $range, $from, $today, $periodEnd),
@@ -47,7 +47,7 @@ final class UniverseObservatory
     /** @return array<string,int> */
     public function comparisonCounts(Universe $universe, string $tab, \DateTimeImmutable $from, \DateTimeImmutable $until): array
     {
-        $range = [$from->format('Y-m-d H:i:s'), $until->format('Y-m-d H:i:s')];
+        $range = [$from->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'), $until->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s')];
         $universeId = (int) $universe->id;
 
         return match ($tab) {
@@ -131,7 +131,7 @@ final class UniverseObservatory
             ],
             'confirmations' => (int) array_sum($confirmed),
             'entries' => (int) array_sum($joined),
-            'activeToday' => $today->format('Y-m-d') === $this->clock->now()->format('Y-m-d') ? ($series[array_key_last($series)]['active'] ?? null) : null,
+            'activeToday' => $today->format('Y-m-d') === $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d') ? ($series[array_key_last($series)]['active'] ?? null) : null,
         ];
     }
 

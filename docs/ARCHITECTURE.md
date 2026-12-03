@@ -1,5 +1,22 @@
 # Architecture et parcours applicatifs
 
+## Horodatage et libellés
+
+MariaDB démarre en UTC. Chaque connexion Doctrine fixe aussi sa session à décalage zéro. Les types DBAL
+`datetime` et `datetime_immutable` convertissent les écritures en UTC et lisent les colonnes
+sans fuseau comme des instants UTC. Une colonne `DATE` conserve le jour civil de sa règle.
+
+Le jeu et l’administration utilisent le fuseau IANA du compte, avec Europe/Paris en repli.
+Les formulaires de planification valident la date locale, y compris au passage à l’heure
+d’été, avant de la convertir pour le service métier. Les journées de classement et
+les ouvertures de portes de l’Avent suivent le calendrier de Paris. Les agrégats historiques
+de présence par jour UTC conservent leur découpage. Les anciens partages HTML sans instant
+exploitable conservent l’heure de leur capture.
+
+Les formulaires présentent les noms du catalogue ou de leur instantané et les actions en
+français. La création administrative d’un univers génère sa clé une seule fois. Les routes,
+les sélections de formulaire et les associations en base utilisent toujours les clés stables.
+
 ## Unités économiques et livraisons en défense
 
 `EconomicUnitCapacity` dérive les stocks et réservations à partir des FleetShip,
@@ -778,7 +795,7 @@ fournies. Les limites de flotte sont écrites en entier, sans abréviation à d�
 Les formulaires, champs, contrôleurs de visibilité du mot de passe, thèmes d’erreur,
 CSRF, réponses neutres, redirections et services restent ceux de l’existant. Les
 messages de résultat sont affichés par le socle commun au-dessus du contenu. Les
-calendriers UTC et le bandeau de fermeture à 24 heures gardent leurs contrôleurs,
+calendriers saisis dans le fuseau du compte et le bandeau de fermeture à 24 heures gardent leurs contrôleurs,
 leur horloge serveur et leur actualisation. Les métadonnées publiques et les
 réponses techniques ne sont pas modifiées.
 
@@ -1188,7 +1205,7 @@ acceptés ; les nouvelles destinations GET ont une navigation active et un fil
 d’Ariane. Liste et formulaires chargent seulement les données de leur page.
 `PatchNoteEditor` prépare le brouillon et valide tous les champs avant de modifier
 l’entité gérée par Doctrine : champs requis, limites 160/40/500, statut et date
-UTC stricte (minutes ou secondes). Une date impossible ou mal formée est refusée
+convertie en UTC après lecture dans le fuseau du compte (minutes ou secondes). Une date impossible ou mal formée est refusée
 avec une réponse 422, sans mutation ni audit de réussite ; le formulaire conserve
 ses valeurs. Brouillon sans date, publication immédiate si date vide, visibilité
 à l’échéance si date future : contrats existants conservés. La confirmation GET

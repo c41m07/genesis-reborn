@@ -2,7 +2,7 @@
 {% block title %}Aperçu de l’Avent · Administration{% endblock %}
 {% block body %}
     {% include 'admin/_seasonal_events_navigation.html.twig' %}
-    <div class="page-heading console-advent-hero"><div><h1>Aperçu : {{ draft.name }}</h1><p>{{ draft.universeName }} · Visible du {{ draft.from|replace({'T':' à '}) }} au {{ draft.until|replace({'T':' à '}) }}, heure de Paris. La page ferme à l’heure indiquée.</p></div><a class="secondary" href="{{ path('app_admin_game_event_advent', {edit: 1}) }}">Modifier avant publication</a></div>
+    <div class="page-heading console-advent-hero"><div><h1>Aperçu : {{ draft.name }}</h1><p>{{ draft.universeName }} · Visible du {{ draft.from|replace({'T':' à '}) }} au {{ draft.until|replace({'T':' à '}) }} ({{ player_timezone() }}). La page ferme à l’heure indiquée.</p></div><a class="secondary" href="{{ path('app_admin_game_event_advent', {edit: 1}) }}">Modifier avant publication</a></div>
     <div class="console-advent"><nav class="panel console-doors" aria-label="Choisir une porte" hidden>
         <h2>Portes de l’Avent</h2>
         <div class="console-days">{% for day in draft.doors|keys %}<button type="button" data-door="{{ day }}" aria-label="Porte {{ day }}" aria-pressed="{{ loop.first ? 'true' : 'false' }}">J{{ day }}</button>{% endfor %}</div>

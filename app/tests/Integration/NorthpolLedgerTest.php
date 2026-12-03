@@ -1148,6 +1148,8 @@ final class NorthpolLedgerTest extends KernelTestCase
         $fixtureTwig->addFunction(new \Twig\TwigFunction('path', static fn (string $route, array $params = []): string => '/'.$route.($params ? '?'.http_build_query($params) : '')));
         $fixtureTwig->addFunction(new \Twig\TwigFunction('asset', static fn (string $name): string => '/'.$name));
         $fixtureTwig->addFunction(new \Twig\TwigFunction('csrf_token', static fn (string $id): string => $id));
+        $fixtureTwig->addExtension($twig->getExtension(\App\Twig\PlayerTimeExtension::class));
+        $fixtureTwig->addFilter(new \Twig\TwigFilter('catalog_label', $container->get(\App\Service\Catalog\GameCatalog::class)->displayLabel(...)));
         $fixtureTwig->addFilter(new \Twig\TwigFilter('quantity', 'strval'));
         $render = fn (?array $convoy): string => $fixtureTwig->render('northpol/board.html.twig', [
             'board' => $view, 'colonies' => [$colony], 'destination' => $colony, 'member' => $this->member, 'convoy' => $convoy,

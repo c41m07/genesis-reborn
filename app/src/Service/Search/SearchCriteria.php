@@ -11,7 +11,10 @@ final class SearchCriteria
     {
         foreach(['q'=>150,'planet'=>80,'participant'=>80,'from'=>10,'until'=>10] as $key=>$limit) {
             $value=$query[$key]??'';
-            if(!is_string($value) || mb_strlen($value)>$limit) throw new \DomainException('Filtre invalide ou trop long : '.$key.'.');
+            if (!is_string($value) || mb_strlen($value) > $limit) {
+                $labels = ['q' => 'Recherche', 'planet' => 'Planète', 'participant' => 'Participant', 'from' => 'Date de début', 'until' => 'Date de fin'];
+                throw new \DomainException('Filtre invalide ou trop long pour le champ « '.$labels[$key].' ».');
+            }
             $this->values[$key]=trim($value);
         }
         $zone=new \DateTimeZone($timezone);$utc=new \DateTimeZone('UTC');$dates=[];

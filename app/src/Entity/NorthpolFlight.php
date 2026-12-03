@@ -27,7 +27,7 @@ class NorthpolFlight
     public function canRecallAt(Fleet $fleet, \DateTimeImmutable $now): bool
     {
         $utc = new \DateTimeZone('UTC');
-        $arrival = new \DateTimeImmutable($this->dueAt->format('Y-m-d H:i:s'), $utc);
+        $arrival = $this->dueAt->setTimezone($utc)->setMicrosecond(0);
         if ($fleet->status === 'traveling') {
             return $this->wave->resolvedAt === null && $this->composition === null && $now < $arrival;
         }
@@ -37,7 +37,7 @@ class NorthpolFlight
         }
 
         return $this->composition === [] || $this->wave->resolvedAt !== null
-            || $now < new \DateTimeImmutable($this->wave->startsAt->format('Y-m-d H:i:s'), $utc);
+            || $now < $this->wave->startsAt->setTimezone($utc)->setMicrosecond(0);
     }
 
     public function __construct(

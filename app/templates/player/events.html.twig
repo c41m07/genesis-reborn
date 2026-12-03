@@ -25,7 +25,7 @@
         {% include 'events/_illustration.html.twig' with {kind:creature ? 'voraclys' : event.type} only %}
         <div class="event-description-column">
         <h3 id="event-{{ event.type }}-{{ event.id }}-title">{{ event.name }}</h3>
-        <div class="event-meta"><span class="badge {{ upcoming ? '' : 'event-active' }}">{{ upcoming ? 'À venir' : 'En cours' }}</span><span class="muted">{{ typeLabels[event.type]|default(event.type|replace({'_':' '})|capitalize) }} · {{ event.universe ? event.universe.name : 'Tous les univers' }}</span></div>
+        <div class="event-meta"><span class="badge {{ upcoming ? '' : 'event-active' }}">{{ upcoming ? 'À venir' : 'En cours' }}</span><span class="muted">{{ typeLabels[event.type]|default('Événement spécial') }} · {{ event.universe ? event.universe.name : 'Tous les univers' }}</span></div>
         {% if event.description %}<p class="event-description">{{ event.description|length > 180 ? event.description|slice(0,177) ~ '…' : event.description }}</p>{% elseif creature %}<p>Un Léviathan traverse votre galaxie. Suivez sa trace{{ event.parameters.voraclys.rules|default(null) ? ' ou rassemblez une flotte pour la chasse' }}.</p>{% endif %}
         {% if event.type == 'production_bonus' %}<p class="event-effect">Production des ressources : <strong>+{{ event.parameters.percentage }} %</strong></p>{% endif %}
         {% if event.type == 'northpol' %}<a class="inline-link" href="{{ path('app_northpol',{id:event.id}) }}">Ouvrir le tableau de défense</a>

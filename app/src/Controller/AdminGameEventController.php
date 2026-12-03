@@ -2,6 +2,8 @@
 
 namespace App\Controller;
 
+use App\Service\Player\PlayerTime;
+
 use App\Entity\{GameEvent, Player, Universe};
 use App\Repository\GameRepository;
 use App\Service\Event\GameEventService;
@@ -42,7 +44,7 @@ final class AdminGameEventController extends AbstractController
             }
             $draft = array_replace($draft, $request->request->all());
             try {
-                $events->save($this->admin(), null, $draft + ['parameters' => ['percentage' => $draft['percentage'] ?? null]]);
+                $events->save($this->admin(), null, PlayerTime::submitted($request, $this->getUser(), $draft, ['starts_at', 'ends_at']) + ['parameters' => ['percentage' => $draft['percentage'] ?? null]]);
                 $this->addFlash('success', 'Événement créé.');
                 return $this->redirectToRoute('app_admin_game_events');
             } catch (\DomainException $error) {
@@ -68,8 +70,8 @@ final class AdminGameEventController extends AbstractController
         }
         $draft = [
             'name' => $event->name, 'description' => $event->description, 'type' => $event->type,
-            'status' => $event->status, 'starts_at' => $event->startsAt->format('Y-m-d\TH:i'),
-            'ends_at' => $event->endsAt->format('Y-m-d\TH:i'), 'universe_id' => $event->universe?->id ?? 0,
+            'status' => $event->status, 'starts_at' => $event->startsAt->setTimezone(new \DateTimeZone(PlayerTime::timezone($this->getUser())))->format('Y-m-d\TH:i'),
+            'ends_at' => $event->endsAt->setTimezone(new \DateTimeZone(PlayerTime::timezone($this->getUser())))->format('Y-m-d\TH:i'), 'universe_id' => $event->universe?->id ?? 0,
             'percentage' => $event->parameters['percentage'] ?? '', 'visible' => $event->visibleToPlayers,
         ];
         if ($request->isMethod('POST')) {
@@ -78,7 +80,7 @@ final class AdminGameEventController extends AbstractController
             }
             $draft = array_replace($draft, $request->request->all(), ['visible' => $request->request->getBoolean('visible')]);
             try {
-                $events->save($this->admin(), $id, $request->request->all() + ['parameters' => ['percentage' => $request->request->get('percentage')]]);
+                $events->save($this->admin(), $id, PlayerTime::submitted($request, $this->getUser(), $request->request->all(), ['starts_at', 'ends_at'], original: ['starts_at' => $event->startsAt, 'ends_at' => $event->endsAt]) + ['parameters' => ['percentage' => $request->request->get('percentage')]]);
                 $this->addFlash('success', 'Événement modifié.');
                 return $this->redirectToRoute('app_admin_game_events');
             } catch (\DomainException $error) {
