@@ -3,7 +3,7 @@
 {% block body %}
 {% set statusLabels = {'draft': 'Brouillon', 'planned': 'Planifié', 'active': 'En cours', 'finished': 'Terminé', 'cancelled': 'Annulé'} %}
 <section class="page-heading"><div><h1>Événements</h1><p>Planifiez des événements globaux ou associés à un univers.</p></div><div class="admin-event-actions admin-event-heading-actions"><a class="primary" href="{{ path('app_admin_event_wizard') }}">Créer un événement guidé</a><a class="secondary" href="{{ path('app_admin_game_event_new') }}">Création avancée</a><a class="secondary" href="{{ path('app_admin_challenges') }}">Suivre les défis et contributions</a></div></section>
-<p><a class="secondary" href="{{ path('app_admin_game_event_advent') }}">Préparer le calendrier de l’Avent</a></p>
+{% include 'admin/_seasonal_events_navigation.html.twig' %}
 <nav class="admin-page-navigation flex-wrap admin-event-list-navigation d-grid" aria-label="Listes des événements"><a href="{{ path('app_admin_game_events') }}"{% if not archived %} aria-current="page"{% endif %}>Événements courants</a><a href="{{ path('app_admin_game_events',{archived:1}) }}"{% if archived %} aria-current="page"{% endif %}>Historique des retraits</a></nav>
 <h2>{{ archived ? 'Historique des retraits' : 'Événements enregistrés' }}</h2>
 <div class="admin-events-list">
@@ -11,13 +11,13 @@
     <article class="panel">
         {% if archived %}
             <h3>{{ event.name }}</h3><p class="admin-case-text">{{ event.description }}</p>
-            <p>Retiré le {{ event.parameters.archived_at|date('d/m/Y H:i','UTC') }} UTC. Historique conservé.</p>
+            <p>Retiré le {{ event.parameters.archived_at|date('d/m/Y H:i', player_timezone()) }} {{ player_timezone() }}. Historique conservé.</p>
         {% elseif event.parameters.guided_key|default('') %}
             {% include 'admin/_guided_event.html.twig' %}
         {% else %}
             <h3>{{ event.name }}</h3><p class="admin-case-text">{{ event.description }}</p>
-            <p><span class="badge">{{ statusLabels[event.status]|default(event.status) }}</span> · {{ event.visibleToPlayers ? 'Visible aux joueurs' : 'Masqué aux joueurs' }}</p>
-            <p>Univers : {{ event.universe ? event.universe.name : 'Global' }} · {{ event.startsAt|date('d/m/Y H:i') }} → {{ event.endsAt|date('d/m/Y H:i') }}</p>
+            <p><span class="badge">{{ statusLabels[event.status]|default('État historique') }}</span> · {{ event.visibleToPlayers ? 'Visible aux joueurs' : 'Masqué aux joueurs' }}</p>
+            <p>Univers : {{ event.universe ? event.universe.name : 'Global' }} · {{ event.startsAt|date('d/m/Y H:i', player_timezone()) }} → {{ event.endsAt|date('d/m/Y H:i', player_timezone()) }}</p>
             <div class="admin-event-actions">
                 <a class="secondary" href="{{ path('app_admin_game_event_edit', {id: event.id}) }}">Modifier {{ event.name }}</a>
                 {% if event.status in ['planned', 'active'] %}
@@ -28,7 +28,7 @@
             </div>
         {% endif %}
         {% if not archived and not event.parameters.challenge_id|default(null) %}
-            {% include 'admin/_event_removal.html.twig' with {challengeRemoval: false, removalId: event.id, draftRemoval: event.status == 'draft'} only %}
+            {% include 'admin/_event_removal.html.twig' with {challengeRemoval: false, removalName: event.name, removalId: event.id, draftRemoval: event.status == 'draft'} only %}
         {% endif %}
     </article>
 {% else %}<p class="panel">Aucun événement pour le moment.</p>{% endfor %}

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Report;
 
-use App\Entity\{CombatLog, CombatParticipant, EspionageReport, PlayerUniverse, ReportNotice, TransportReport};
+use App\Entity\{CombatLog, CombatParticipant, EspionageReport, NorthpolReward, PlayerUniverse, ReportNotice, TransportReport};
 use App\Manager\GameManager;
 
 /** Enregistre la naissance d’un rapport dans la transaction de jeu qui le crée. */
@@ -35,8 +35,13 @@ final readonly class ReportNoticeWriter
         $this->record($report, $report->sender->universe->id, [$report->sender, $report->recipient]);
     }
 
+    public function northpolDelivered(NorthpolReward $reward): void
+    {
+        $this->record($reward, $reward->edition->universe->id, [$reward->membership]);
+    }
+
     /** @param list<?PlayerUniverse> $readers */
-    private function record(CombatLog|EspionageReport|TransportReport $report, int $universeId, array $readers): void
+    private function record(CombatLog|EspionageReport|TransportReport|NorthpolReward $report, int $universeId, array $readers): void
     {
         $seen = [];
         foreach ($readers as $reader) {

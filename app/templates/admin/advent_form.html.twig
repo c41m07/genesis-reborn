@@ -1,16 +1,17 @@
 {% extends 'admin/layout.html.twig' %}
 {% block title %}Calendrier de l’Avent · Administration{% endblock %}
 {% block body %}
+    {% include 'admin/_seasonal_events_navigation.html.twig' %}
     <div class="page-heading"><div><h1>Préparer le calendrier de l’Avent</h1><p>Choisissez où et quand afficher le calendrier. Les portes s’ouvrent du 1er au 24 décembre à minuit, heure de Paris.</p></div><a class="secondary" href="{{ path('app_admin_game_events') }}">Liste des événements</a></div>
     {% if published %}
         <section class="panel" aria-labelledby="advent-published"><h2 id="advent-published">Calendriers programmés</h2><ul>
-            {% for window in published %}<li>{{ window.universe.name }} · {{ window.name }} · du {{ window.visibleFrom|date('d/m/Y H:i', 'Europe/Paris') }} au {{ window.visibleUntil|date('d/m/Y H:i', 'Europe/Paris') }} (heure de Paris)</li>{% endfor %}
+            {% for window in published %}<li>{{ window.universe.name }} · {{ window.name }} · du {{ window.visibleFrom|date('d/m/Y H:i', player_timezone()) }} au {{ window.visibleUntil|date('d/m/Y H:i', player_timezone()) }} ({{ player_timezone() }})</li>{% endfor %}
         </ul></section>
     {% endif %}
     {% if readouts %}
         <section class="panel" aria-labelledby="advent-readouts">
             <h2 id="advent-readouts">Relevés de progression à l’ouverture</h2>
-            <p>Un relevé par édition, commun aux univers programmés. Les heures sont affichées en heure de Paris.</p>
+            <p>Un relevé par édition, commun aux univers programmés. Fuseau affiché · {{ player_timezone() }}.</p>
             <ul>
                 {% for readout in readouts %}
                     {% set edition = readout.edition %}
@@ -19,10 +20,10 @@
                         {% if readout.state == 'legacy' %}
                             <p>Ancien format : aucun relevé de cohorte à reprendre.</p>
                         {% else %}
-                            <p>Ouverture prévue : <time datetime="{{ edition.startsAt|date('c', 'UTC') }}">{{ edition.startsAt|date('d/m/Y H:i:s', 'Europe/Paris') }}</time></p>
+                            <p>Ouverture prévue : <time datetime="{{ edition.startsAt|date('c', 'UTC') }}">{{ edition.startsAt|date('d/m/Y H:i:s', player_timezone()) }}</time></p>
                             {% if readout.state in ['captured', 'captured_late'] %}
                                 <p><strong>{{ readout.state == 'captured_late' ? 'Relevé effectué tardivement' : 'Relevé effectué' }}</strong> :
-                                    <time datetime="{{ edition.cohortCapturedAt|date('c', 'UTC') }}">{{ edition.cohortCapturedAt|date('d/m/Y H:i:s', 'Europe/Paris') }}</time>.
+                                    <time datetime="{{ edition.cohortCapturedAt|date('c', 'UTC') }}">{{ edition.cohortCapturedAt|date('d/m/Y H:i:s', player_timezone()) }}</time>.
                                     {% if readout.state == 'captured_late' %}Cet horaire ne représente pas l’ouverture.{% endif %}
                                 </p>
                             {% elseif readout.state == 'scheduled' %}
@@ -43,15 +44,15 @@
         </section>
     {% endif %}
     <form class="admin-event-form admin-rotation-form" method="post" action="{{ path('app_admin_game_event_advent') }}">
-        <input type="hidden" name="_token" value="{{ csrf_token('admin_advent_preview') }}">
+        <input type="hidden" name="time_basis" value="{{ player_timezone() }}"><input type="hidden" name="_token" value="{{ csrf_token('admin_advent_preview') }}">
         <section class="panel" aria-labelledby="advent-dates-title">
             <h2 id="advent-dates-title">Édition et calendrier</h2>
             <div class="admin-rotation-fields">
                 <div class="admin-rotation-field d-grid"><label for="advent-name">Nom de l’édition</label><input id="advent-name" name="name" maxlength="120" value="{{ draft.name }}" required></div>
                 <div class="admin-rotation-field d-grid"><label for="advent-universe">Univers</label><select id="advent-universe" name="universe" required><option value="">Choisir un univers</option>{% for universe in universes %}<option value="{{ universe.id }}"{% if draft.universe == universe.id %} selected{% endif %}>{{ universe.name }}</option>{% endfor %}</select></div>
                 <div class="admin-rotation-field d-grid"><label for="advent-season">Année des 24 portes</label><input id="advent-season" name="season" type="number" min="2000" max="2099" value="{{ draft.season }}" required></div>
-                <div class="admin-rotation-field d-grid"><label for="advent-from">Visible à partir du (Paris)</label><input id="advent-from" name="from" type="datetime-local" value="{{ draft.from }}" required></div>
-                <div class="admin-rotation-field d-grid"><label for="advent-until">Fermer le (Paris)</label><input id="advent-until" name="until" type="datetime-local" value="{{ draft.until }}" required></div>
+                <div class="admin-rotation-field d-grid"><label for="advent-from">Visible à partir du ({{ player_timezone() }})</label><input id="advent-from" name="from" type="datetime-local" value="{{ draft.from }}" required></div>
+                <div class="admin-rotation-field d-grid"><label for="advent-until">Fermer le ({{ player_timezone() }})</label><input id="advent-until" name="until" type="datetime-local" value="{{ draft.until }}" required></div>
             </div>
         </section>
         <section class="panel" aria-labelledby="advent-lots-title">

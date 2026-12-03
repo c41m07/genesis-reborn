@@ -29,7 +29,7 @@
                 {% for fleet in fleets %}
                     {% set deadline = combat_events[fleet.id].resolveAt|default(fleet.arrivalAt) %}
                     <tr role="row">
-                        <th scope="row" role="rowheader"><a href="{{ path('app_admin_mission', {id: fleet.id}) }}">n° {{ fleet.id }} · {{ missions[fleet.mission]|default(fleet.mission) }}</a></th>
+                        <th scope="row" role="rowheader"><a href="{{ path('app_admin_mission', {id: fleet.id}) }}">n° {{ fleet.id }} · {{ missions[fleet.mission]|default(constant('App\\Service\\Fleet\\FleetVisibility::MISSIONS')[fleet.mission]|default('Mission archivée')) }}</a></th>
                         <td role="cell" data-label="Univers"><span>{{ fleet.playerUniverse.universe.name }}</span></td>
                         <td role="cell" data-label="Commandant origine"><span>{{ fleet.playerUniverse.displayName }}</span></td>
                         <td role="cell" data-label="Origine → destination"><span>
@@ -49,7 +49,7 @@
                                 Sans propriétaire (système)
                             {% endif %}
                         </span></td>
-                        <td role="cell" data-label="Statut"><span>{{ statuses[fleet.status]|default(fleet.status) }}</span></td>
+                        <td role="cell" data-label="Statut"><span>{{ statuses[fleet.status]|default('État historique') }}</span></td>
                         <td role="cell" data-label="Dernier départ"><span>{% if fleet.departureAt %}<time datetime="{{ fleet.departureAt|date('c') }}">{{ fleet.departureAt|date('d/m/Y H:i:s', preferences.timezone) }}</time>{% else %}—{% endif %}</span></td>
                         <td role="cell" data-label="Échéance"><span>
                             {% if deadline %}

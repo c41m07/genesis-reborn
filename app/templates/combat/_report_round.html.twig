@@ -16,7 +16,7 @@
                         <tbody>
                         {% for row in round[side] %}
                             <tr>
-                                <th scope="row">{{ row.unit }}<small>{{ row.label }} · {{ tier_labels[row.tier]|default(row.tier) }}</small></th>
+                                <th scope="row">{{ row.unit }}<small>{{ row.label }} · {{ tier_labels[row.tier]|default(row.tier|catalog_label) }}</small></th>
                                 <td data-label="Début">{{ row.start|quantity(0) }}</td>
                                 <td data-label="Pertes" class="{{ row.round_lost ? 'report-loss' : 'muted' }}">{{ row.round_lost ? '−' : '' }}{{ row.round_lost|quantity(0) }}</td>
                                 <td data-label="Fin" class="{{ row.end ? 'report-survivors' : 'muted' }}">{{ row.end|quantity(0) }}</td>

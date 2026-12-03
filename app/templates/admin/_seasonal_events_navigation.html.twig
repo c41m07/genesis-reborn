@@ -1,0 +1,6 @@
+<nav class="admin-page-navigation flex-wrap admin-seasonal-events-navigation" aria-label="Événements saisonniers">
+    {% set current = app.request.attributes.get('_route') %}
+    {% for route, label in {app_admin_game_event_advent: 'Calendrier de l’Avent', app_admin_game_event_northpol: 'Défense de Northpol'} %}
+        <a href="{{ path(route) }}"{% if current starts with route %} aria-current="{{ current == route ? 'page' : 'location' }}"{% endif %}>{{ label }}</a>
+    {% endfor %}
+</nav>

@@ -201,3 +201,103 @@ body.admin-console.admin-events-workspace .report-facts dt {
         font-size: 16px;
     }
 }
+
+.admin-events-workspace .admin-seasonal-events-navigation {
+    display: flex;
+    gap: 8px 14px;
+    margin-block: 0 18px;
+}
+
+.admin-events-workspace .admin-seasonal-events-navigation > a,
+.admin-events-workspace .admin-northpol-save-actions > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}
+
+.admin-northpol-form-action {
+    align-self: end;
+    justify-self: start;
+}
+
+body.admin-console.admin-events-workspace .admin-northpol-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 42px;
+    padding-inline-start: 44px;
+}
+
+.admin-northpol-steps [aria-current="step"] {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.admin-northpol-facts,
+.admin-northpol-preview-grid {
+    display: grid;
+    gap: 16px;
+}
+
+.admin-northpol-facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.admin-northpol-preview-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    margin-block: 16px;
+}
+
+.admin-northpol-preview-grid > .panel,
+.admin-northpol-save p,
+.admin-northpol-save-actions form {
+    margin: 0;
+}
+
+.admin-northpol-facts dd,
+.admin-northpol-convoy dd {
+    margin-inline-start: 0;
+    font-weight: 700;
+}
+
+.admin-northpol-convoy > div + div {
+    margin-block-start: 16px;
+}
+
+.admin-northpol-table {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.admin-northpol-table caption {
+    caption-side: top;
+}
+
+.admin-northpol-save,
+.admin-northpol-save-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.admin-northpol-save {
+    justify-content: space-between;
+}
+
+@media (max-width: 860px) {
+    .admin-northpol-preview-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-northpol-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.voraclys-choice { margin-block: 0 1rem; }
+.voraclys-choice .voraclys-choice-effect { margin: .4rem 0 0; color: var(--text); line-height: 1.5; }
+.voraclys-choice .voraclys-choice-effect:empty { margin: 0; }
+.voraclys-choice summary { width: fit-content; min-height: 44px; align-content: center; padding-block: .5rem; color: var(--accent); cursor: pointer; }
+.voraclys-choice dl { margin: 0; padding: .5rem 1rem; border-inline-start: 2px solid var(--line); }
+.voraclys-choice dt { margin-top: .5rem; font-weight: 700; }
+.voraclys-choice dd { margin: .15rem 0 .65rem; }

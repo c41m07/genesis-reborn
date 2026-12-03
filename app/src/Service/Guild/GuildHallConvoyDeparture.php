@@ -134,7 +134,7 @@ final readonly class GuildHallConvoyDeparture
             $stocks = $this->resources->snapshot($origin, observedAt: $now);
             foreach ($costs as $slug => $amount) {
                 if (($stocks[$slug]['stock'] ?? 0) + 0.000001 < $amount) {
-                    throw new \DomainException('Stock insuffisant : '.($stocks[$slug]['label'] ?? $slug).'.');
+                    throw new \DomainException('Stock insuffisant : '.($stocks[$slug]['label'] ?? 'Unité archivée').'.');
                 }
             }
             $quote = $route['movement'];

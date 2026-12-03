@@ -36,6 +36,22 @@ La rétention s’exécute uniquement après création et vérification d’une 
 
 Le statut JSON privé `status-<projet>.json` conserve dernière tentative, dernier succès et nom de la dernière archive. Une panne ne fait pas disparaître le dernier succès. Les erreurs sont remontées par le code de sortie et les journaux ; les fichiers temporaires de la tentative sont nettoyés.
 
+## Demandes du tableau de bord
+
+Un administrateur ouvre **Admin → Sauvegardes**. Une demande acceptée crée une entrée dans le journal avec son auteur. Le serveur réalise le dump avec le même script, les mêmes contrôles et la même rétention que `make backup`. La page affiche le résultat des demandes du panneau et la date de leur dernier succès. Les sauvegardes périodiques autonomes restent suivies par `make backup-status`.
+
+Pour activer le bouton sur une instance, l’exploitant installe un passage par minute de `bash scripts/admin-backup.sh` sur l’hôte Docker, depuis le dépôt déployé. Fournir explicitement les quatre variables du job. Utiliser le même dossier privé pour tous les passages de ce projet et pour les archives à conserver ensemble. Exemple à adapter dans la crontab de l’exploitant avec sortie vers son journal privé :
+
+```cron
+* * * * * cd /chemin/du/projet && GENESIS_PROJECT=genesis_reborn_prod GENESIS_COMPOSE_FILE=compose.prod.yaml GENESIS_ENV_FILE=.env.prod BACKUP_DIR=/chemin/prive/sauvegardes bash scripts/admin-backup.sh >> /chemin/prive/sauvegardes.log 2>&1
+```
+
+Le premier passage rend la demande disponible. Chaque passage relève au plus une demande. Le verrou hôte reste pris jusqu’au résultat de l’archive. Une même demande est consommée une fois. Le service web enregistre uniquement la demande et lit un petit état dans le volume privé `operations_state`. Les archives et les accès Docker restent sur l’hôte.
+
+Après trois minutes sans relevé, l’interface suspend les nouvelles demandes. À la reprise, une demande restée en attente pendant l’interruption expire. Une tentative démarrée dont le résultat a été perdu est signalée comme inconnue. Vérifier les archives avec `make backup-status` avant de redemander une sauvegarde. Pour désactiver la fonction, retirer le passage du planificateur et laisser finir la tentative en cours.
+
+Le panneau affiche la réussite après vérification de l’archive par le script. Les médias sur disque et le broker ont leur propre procédure. Toute restauration suit la procédure isolée ci-dessous. Planification non vérifiable depuis le dépôt.
+
 ## Automatisation et détection des échecs
 
 Exemple à adapter au vrai projet, aux chemins et aux permissions, chaque jour à 03 h 15 selon le fuseau du serveur. Le projet indiqué correspond à la valeur déclarée dans compose.prod.yaml, pas à une vérification de l’Alpha :

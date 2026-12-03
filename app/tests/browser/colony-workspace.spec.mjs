@@ -28,12 +28,19 @@ async function assertGuideBelowAction(page, control) {
   const guide = await openFirstStepsGuide(page);
   await expect(guide.locator('.first-steps-popup-mount')).toBeVisible();
   await control.scrollIntoViewIfNeeded();
-  const [action, help] = await Promise.all([control.boundingBox(), guide.boundingBox()]);
-  expect(help.y).toBeGreaterThanOrEqual(action.y + action.height);
-  expect(await control.evaluate(el => {
-    const { x, y, width, height } = el.getBoundingClientRect();
-    return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
-  })).toBe(true);
+  // Observer l’aide et le lien dans le même rendu après défilement, y compris si un fragment se rafraîchit.
+  await expect.poll(() => control.evaluate(el => {
+    const popup = document.querySelector('.first-steps-popup-enhanced[open]');
+    const panel = popup?.querySelector('[data-first-steps-guide-fragment]');
+    if (!popup || !panel?.checkVisibility()) return { below: false, reachable: false };
+    const action = el.getBoundingClientRect();
+    const help = popup.getBoundingClientRect();
+    const target = document.elementFromPoint(action.x + action.width / 2, action.y + action.height / 2);
+    return {
+      below: help.height > 0 && help.y >= action.bottom,
+      reachable: el.contains(target),
+    };
+  })).toEqual({ below: true, reachable: true });
 }
 
 async function capture(page, info, key, theme, width, audit = true) {

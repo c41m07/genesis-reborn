@@ -30,7 +30,7 @@
                 <p class="guild-control-context">{{ selectedRank ? 'Modifier un grade existant.' : 'Définir les permissions d’un nouveau grade.' }}</p>
                 {% include 'player/_guild_rank_form.html.twig' with {rank:selectedRank,formKey:selectedRank ? 'rank-'~selectedRank.id : 'rank-new'} %}
             {% elseif selectedRank %}
-                <ul>{% for permission in selectedRank.permissions %}<li>{{ rankPermissionLabels[permission]|default(permission) }}</li>{% else %}<li>Aucune permission déléguée.</li>{% endfor %}</ul>
+                <ul>{% for permission in selectedRank.permissions %}<li>{{ rankPermissionLabels[permission]|default('Permission archivée') }}</li>{% else %}<li>Aucune permission déléguée.</li>{% endfor %}</ul>
             {% else %}
                 <p>Aucun grade personnalisé.</p>
             {% endif %}

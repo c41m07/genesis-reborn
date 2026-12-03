@@ -37,6 +37,11 @@ final class GameplayAccessTest extends WebTestCase
         $this->client->request('GET', '/admin/rubriques/players');
         self::assertResponseRedirects('/acces-refuse');
 
+        foreach (['GET', 'POST'] as $method) {
+            $this->client->request($method, '/admin/sauvegardes');
+            self::assertResponseRedirects('/acces-refuse');
+        }
+
         $this->em = static::getContainer()->get(EntityManagerInterface::class);
         $player = $this->em->find(Player::class, $player->id);
         $player->lockedAt = new \DateTimeImmutable();

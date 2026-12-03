@@ -232,3 +232,47 @@ test('Inventaire sans JavaScript : ouverture native et contrôles serveur conser
     expect(queryIsolatedSql(project, "SELECT status FROM player_boost WHERE source_key='no-js-boost'")).toBe('used');
   } finally { await context.close(); }
 });
+
+test('Northpol : retraits choisis sur deux colonies et disparition de la boîte vide', async ({page}) => {
+  const own = await enter(page);
+  const project = process.env.BROWSER_ROUTER;
+  const second = Number(queryIsolatedSql(project, `SELECT p.id FROM planet p JOIN solar_system s ON s.id=p.solar_system_id JOIN galaxy g ON g.id=s.galaxy_id WHERE g.universe_id=${own.universeId} AND p.owner_id IS NULL AND p.npc_planet=0 ORDER BY p.id LIMIT 1`));
+  runIsolatedSql(project, `UPDATE planet SET owner_id=${own.memberId}, name='Seconde colonie' WHERE id=${second}`);
+  runIsolatedSql(project, `INSERT INTO planet_resource (planet_id,resource_type,current_stock,production_rate,last_updated_at)
+    SELECT ${second},resource_type,0,0,UTC_TIMESTAMP() FROM planet_resource WHERE planet_id=${own.planetId}
+    ON DUPLICATE KEY UPDATE current_stock=0,last_updated_at=UTC_TIMESTAMP()`);
+  const payload = {format:'northpol',label:'Boîte de Northpol',resources:{metal:600,nano:25}};
+  runIsolatedSql(project, `INSERT INTO player_boost (player_universe_id,source_type,source_key,status,earned_at,kind,payload)
+    VALUES (${own.memberId},'northpol_convoy','northpol-browser','available',UTC_TIMESTAMP(),'resource_box',
+    JSON_SET('${JSON.stringify(payload)}','$.expires_at',UNIX_TIMESTAMP(UTC_TIMESTAMP() + INTERVAL 1 YEAR)))`);
+  runIsolatedSql(project, `UPDATE planet_resource SET current_stock=0,last_updated_at=UTC_TIMESTAMP() WHERE planet_id=${own.planetId} AND resource_type IN ('metal','nano')`);
+  await page.goto('/inventaire/boites');
+  const box = page.locator('.resource-box-card').filter({has:page.getByRole('heading',{name:'Boîte de Northpol'})});
+  for (const [width,theme] of [[1440,'dark'],[390,'light']]) {
+    runIsolatedSql(project, `UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE id=${own.playerId}`);
+    await page.setViewportSize({width,height:900});
+    await page.reload();
+    await expect(box.getByRole('group',{name:'Quantités à retirer'})).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    expect((await new AxeBuilder({page}).include('.resource-box-card').analyze()).violations).toEqual([]);
+  }
+  await box.getByLabel('Colonie de destination').selectOption(String(own.planetId));
+  await box.getByLabel('Métal',{exact:true}).fill('291');
+  const form = box.locator('form');
+  const submitted = await form.evaluate(f => Object.fromEntries(new FormData(f)));
+  const action = await form.getAttribute('action');
+  await box.getByRole('button',{name:'Retirer les quantités'}).press('Enter');
+  await expect(page.locator('.flash.success')).toContainText('291 Métal');
+  await post(page,action,submitted);
+  const balance = () => JSON.parse(queryIsolatedSql(project, "SELECT JSON_EXTRACT(payload,'$.resources') FROM player_boost WHERE source_key='northpol-browser'"));
+  expect(balance()).toEqual({metal:309,nano:25});
+  await box.getByLabel('Colonie de destination').selectOption(String(second));
+  await box.getByLabel('Nano',{exact:true}).fill('5');
+  await box.getByRole('button',{name:'Retirer les quantités'}).click();
+  await expect(page.locator('.flash.success')).toContainText('5 Nano');
+  expect(balance()).toEqual({metal:309,nano:20});
+  await box.getByLabel('Colonie de destination').selectOption(String(second));
+  await box.getByRole('button',{name:'Retirer le maximum disponible'}).press('Enter');
+  await expect(box).toHaveCount(0);
+  expect(queryIsolatedSql(project,"SELECT status FROM player_boost WHERE source_key='northpol-browser'")).toBe('used');
+});

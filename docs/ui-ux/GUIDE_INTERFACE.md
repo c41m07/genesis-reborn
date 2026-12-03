@@ -6,6 +6,8 @@ La préparation de mission, le choix de l’escorte pirate et la page Flotte de 
 
 Dans le récapitulatif en lecture seule, les en-têtes, noms longs et effectifs peuvent revenir à la ligne sur mobile. La dernière colonne ne réserve pas la largeur des boutons d’action du tableau générique. Les commandes des tableaux de préparation restent inchangées.
 
+Northpol et la campagne pirate emploient Composition, Destination et Confirmation. Le premier panneau garde les rangs, les stocks et les boutons Max. La destination dépend de la mission. La confirmation affiche le devis serveur et permet de reprendre la composition. Sans JavaScript, les deux premiers panneaux sont présents dans le formulaire natif.
+
 ## Ordre des champs de ressources
 
 - Le bandeau, la saisie du fret, les dons (Hall et projets collectifs) et les réglages administratifs correspondants présentent les ressources dans l’ordre de `ResourceService::DISPLAY_ORDER` : métal, nano, hydrogène, antimatière, électricité. L’ordre du DOM sert aussi à la navigation au clavier et n’est pas modifié en CSS. Les prix, les détails unitaires et les ressources manquantes des quatre catalogues reprennent ce même ordre, y compris après recalcul de la quantité.

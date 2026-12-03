@@ -53,7 +53,8 @@ final class AdminEventRemovalService
                 if (!empty($event->parameters['archived_at'])) return false;
                 $unused=($event->status==='draft' || ($event->startsAt>$this->clock->now() && $event->status!=='active')) && empty($event->parameters['production_history']);
                 if (!$unused) {
-                    if (in_array($event->status,['planned','active'],true) && $event->endsAt>$this->clock->now()) {
+                    $huntActive = in_array($event->parameters['voraclys']['phase'] ?? '', \App\Service\Voraclys\VoraclysSorties::ACTIVE_PHASES, true);
+                    if (in_array($event->status,['planned','active'],true) && ($event->endsAt>$this->clock->now() || $huntActive)) {
                         // Annuler fige aussi le bonus déjà produit ; le retrait archive ensuite la fiche.
                         $this->events->cancel($actor,$event->id,$reason,true);
                     }

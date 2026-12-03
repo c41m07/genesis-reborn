@@ -22,6 +22,18 @@ final readonly class GuildRelayTraffic
     ) {
     }
 
+    /** Sur la carte, une approche identifiée dont le trajet est connu remplace son écho local. */
+    public function forMap(PlayerUniverse $viewer, Galaxy $galaxy, array $flights): ?array
+    {
+        $visibleIds = [];
+        foreach ($flights as $flight) {
+            if (($flight['watchApproach'] ?? false) && $flight['originSystemId'] !== null) {
+                $visibleIds[] = $flight['id'];
+            }
+        }
+        return $this->observe($viewer, $galaxy, $visibleIds);
+    }
+
     /**
      * @param list<int> $visibleIds Flottes déjà visibles avec un trajet précis sur la carte.
      * @return array{systemId:int,contacts:list<array>,limited:bool}|null

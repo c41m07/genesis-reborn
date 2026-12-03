@@ -17,7 +17,7 @@ final class ReportNoticeExtension extends AbstractExtension
     public function getFunctions(): array
     {
         return [
-            new TwigFunction('report_notice_count', [$this->notices, 'count']),
+            new TwigFunction('report_notice_summary', [$this->notices, 'summary']),
             new TwigFunction('report_notice_unread', [$this->notices, 'unread']),
         ];
     }

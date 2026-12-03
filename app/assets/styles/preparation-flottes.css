@@ -38,3 +38,12 @@
 @media (max-width:1199px) {
     .fleet-redesign .fleet-wizard-ready .core-fleet-recap { order: -1; }
 }
+
+/* Sans Stimulus, les deux panneaux restent accessibles et le devis se soumet directement. */
+.event-step-control, .event-departure-recap { display: none; }
+.event-departure-steps { flex: 2 1 32rem; min-width: 0; }
+.fleet-wizard-ready .event-departure-recap { display: block; flex: 1 1 16rem; min-width: 0; }
+.fleet-wizard-ready .event-step-control { display: inline-flex; }
+.event-ship-table { position: relative; }
+.event-ship-table .fleet-ship-group { min-width: 32rem; }
+.event-ship-table:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

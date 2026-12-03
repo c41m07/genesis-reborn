@@ -121,6 +121,7 @@ test('Barre haute : suit le prochain prérequis, garde le contexte et ne déplac
         expect(topbarOpen.height).toBe(topbarBefore.height);
         const drawerBox = await drawer.locator('.event-drawer-list').boundingBox();
         expect(drawerBox.y).toBeGreaterThanOrEqual(topbarOpen.y + topbarOpen.height - 1);
+        if (width > 1250) expect(drawerBox.x).toBeCloseTo(trigger.x, 0);
         expect(drawerBox.x).toBeGreaterThanOrEqual(0);
         expect(drawerBox.x + drawerBox.width).toBeLessThanOrEqual(width);
         expect(stackOpen.height).toBeCloseTo(stackBefore.height, 0);

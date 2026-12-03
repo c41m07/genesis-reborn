@@ -12,7 +12,7 @@
       <select name="measure_period">
         <option value="0"{% if periodId == 0 %} selected{% endif %}>Période actuelle</option>
         {% for start in selection.starts %}
-          <option value="{{ start.timestamp }}"{% if periodId == start.timestamp %} selected{% endif %}>Depuis le {{ start|date('d/m/Y à H:i', 'Europe/Paris') }}</option>
+          <option value="{{ start.timestamp }}"{% if periodId == start.timestamp %} selected{% endif %}>Depuis le {{ start|date('d/m/Y à H:i', player_timezone()) }}</option>
         {% endfor %}
         {% if selection.starts is not empty %}<option value="-1"{% if periodId == -1 %} selected{% endif %}>Avant la première période disponible</option>{% endif %}
       </select>
@@ -21,17 +21,17 @@
       <label>Repère à comparer
         <select name="release">
           {% if selection.start is not null %}<option value="-1"{% if comparePeriod %} selected{% endif %}>Début de la période affichée</option>{% endif %}
-          {% for note in releases.notes %}<option value="{{ note.id }}"{% if not comparePeriod and note.id == releases.selected.id %} selected{% endif %}>{{ note.version }} · {{ note.title }} · {{ note.publishedAt|date('d/m/Y à H:i', 'Europe/Paris') }}</option>{% endfor %}
+          {% for note in releases.notes %}<option value="{{ note.id }}"{% if not comparePeriod and note.id == releases.selected.id %} selected{% endif %}>{{ note.version }} · {{ note.title }} · {{ note.publishedAt|date('d/m/Y à H:i', player_timezone()) }}</option>{% endfor %}
         </select>
       </label>
     {% endif %}
     <button type="submit" class="button">Appliquer</button>
   </form>
   {% if selection.pending is not null %}
-    <p>Nouvelle période prévue le {{ selection.pending|date('d/m/Y à H:i', 'Europe/Paris') }}, heure de Paris.</p>
+    <p>Nouvelle période prévue le {{ selection.pending|date('d/m/Y à H:i', player_timezone()) }} ({{ player_timezone() }}).</p>
   {% endif %}
   {% if selection.start is not null %}
-    <p>Période affichée : depuis le {{ selection.start|date('d/m/Y à H:i', 'Europe/Paris') }}{% if selection.end %} jusqu’au {{ selection.end|date('d/m/Y à H:i', 'Europe/Paris') }}{% endif %}.</p>
+    <p>Période affichée : depuis le {{ selection.start|date('d/m/Y à H:i', player_timezone()) }}{% if selection.end %} jusqu’au {{ selection.end|date('d/m/Y à H:i', player_timezone()) }}{% endif %}.</p>
   {% endif %}
   {% if releases.notes is empty and not comparePeriod %}
     <p>Aucune note publiée à comparer.</p>

@@ -163,7 +163,7 @@ test('Univers : sélection actuelle, ouverture datée sans JS et accès fermé',
   await expect(page.locator('.universe-card--current').getByRole('button')).toContainText('Reprendre mon empire');
   const planned = page.locator('.universe-card').filter({ has: page.getByRole('timer') });
   await expect(planned).toContainText('OUVERTURE PROGRAMMÉE');
-  await expect(planned.locator('time')).toContainText('UTC');
+  await expect(planned.locator('time')).toContainText('Europe/Paris');
   await expect(planned.getByRole('button')).toHaveCount(0);
   await expect(page.getByRole('timer')).not.toContainText('Calcul');
   await page.setViewportSize({ width: 390, height: 900 });
@@ -171,7 +171,7 @@ test('Univers : sélection actuelle, ouverture datée sans JS et accès fermé',
   const context = await browser.newContext({ javaScriptEnabled: false, storageState: await page.context().storageState() });
   const fallback = await context.newPage();
   await fallback.goto('/univers');
-  await expect(fallback.getByRole('timer')).toContainText('UTC');
+  await expect(fallback.getByRole('timer')).toContainText('Europe/Paris');
   await context.close();
   runIsolatedSql(project, `UPDATE universe SET status='closed',starts_at=NULL WHERE id=${otherId}`);
   await page.reload();

@@ -19,10 +19,10 @@ final class UniverseCreationService
     ) {
     }
 
-    public function create(string $name, string $slug, string $profile, int $galaxyCount, int $systemsPerGalaxy): Universe
+    public function create(string $name, ?string $slug, string $profile, int $galaxyCount, int $systemsPerGalaxy): Universe
     {
         $name = trim($name);
-        $slug = strtolower(trim($slug));
+        $slug = $slug === null ? 'univers-'.bin2hex(random_bytes(12)) : strtolower(trim($slug));
 
         if (mb_strlen($name) < 3 || mb_strlen($name) > 100) {
             throw new \DomainException('Le nom de l’univers doit contenir entre 3 et 100 caractères.');

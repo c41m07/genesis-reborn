@@ -10,12 +10,12 @@
             <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Date</th><th scope="col" role="columnheader">Administrateur</th><th scope="col" role="columnheader">Action</th><th scope="col" role="columnheader">Cible</th><th scope="col" role="columnheader">Détails</th></tr></thead>
             <tbody role="rowgroup">
                 {% for entry in auditLogs %}
-                    {% set details = entry.details|json_encode(constant('JSON_UNESCAPED_UNICODE')) %}
+                    {% set details = entry.details|audit_details(player_timezone()) %}
                     <tr role="row" data-admin-filter-target="row" data-filter-action="{{ entry.action }}">
-                        <th scope="row" role="rowheader"><time datetime="{{ entry.createdAt|date('c') }}">{{ entry.createdAt|date('d/m/Y H:i:s') }}</time></th>
+                        <th scope="row" role="rowheader"><time datetime="{{ entry.createdAt|date('c') }}">{{ entry.createdAt|date('d/m/Y H:i:s', player_timezone()) }}</time></th>
                         <td role="cell" data-label="Administrateur">{{ entry.actor ? entry.actor.username : 'Compte supprimé' }}</td>
-                        <td role="cell" data-label="Action">{{ entry.action }}</td>
-                        <td role="cell" data-label="Cible">{{ entry.targetType }} #{{ entry.targetId }}</td>
+                        <td role="cell" data-label="Action">{{ entry.action|audit_action }}</td>
+                        <td role="cell" data-label="Cible">{{ entry.targetType|audit_target }} #{{ entry.targetId }}</td>
                         <td role="cell" data-label="Détails" data-csv-value="{{ details|e('html_attr') }}">
                             {% if entry.action == 'admin_surveillance_settings' and entry.details.before is defined and entry.details.after is defined %}
                             <details><summary>Comparer avant et après</summary>

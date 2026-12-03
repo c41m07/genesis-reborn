@@ -1477,7 +1477,7 @@ Contrôles réussis :
   Top 3 et classement personnel, transport sans objectif global, planification,
   objectif collectif manqué, minimum individuel manqué, objet disponible/en attente/
   utilisé et objet acquis avant annulation vérifiés. Clavier, focus, historique et
-  rechargement conservés. Les dates UTC des fiches et le fuseau des listes restent distincts.
+  rechargement conservés. Les fiches et les listes affichent désormais les dates dans le fuseau du lecteur.
 
 **66 captures réelles finales**, indexées dans
 `output/playwright/event-workspace/captures-jeu-L6-A/` et `captures-jeu-L6-A/` près
@@ -3560,7 +3560,7 @@ enregistré et affiché sur le plan A dans la fenêtre Figcraft de bureau contr�
 Contrats actuels à conserver : liste paginée par 50 ; nom 3–100 caractères, code
 unique de 64 au maximum, profils Normal/x2–x10/Alpha ×40/Beta ×20 ; une à cinq
 galaxies, un à cent systèmes et neuf positions par système. La création ouvre
-immédiatement l’univers, avec le calendrier dans sa fiche. Dates en UTC, retrait
+immédiatement l’univers, avec le calendrier dans sa fiche. Dates dans le fuseau de l’Admin, retrait
 de la fermeture par champ vide, univers fermé non rouvert. Cinq vitesses ×0,01–×40,
 limites de colonies/vaisseaux, fonctionnalités et valeurs historiques hors plage
 conservées sans ajustement automatique. Les brouillons, POST, CSRF et audits
@@ -4219,7 +4219,7 @@ Dans le même document Figcraft de bureau :
   lorsqu’il y a de nombreux participants. Retour dans le fil sous 1200 px.
 
 Recommandation **A** pour conserver une lecture efficace des cinquante
-contributions par page. Les deux gardent objectif, dates UTC prévues/effectives,
+contributions par page. Les deux gardent objectif, dates prévues/effectives dans le fuseau du lecteur,
 progression, minimum individuel guidé, contenu figé des boîtes et conditions
 propres aux rotations. Un défi en cours ne montre pas des récompenses déjà
 attribuées par anticipation. Les états terminés illustrent disponible, attente
@@ -4362,7 +4362,7 @@ Dans le document Figcraft de bureau :
 
 Recommandation **A** pour la rédaction de notes longues. Les deux conservent les
 six champs : titre (160), version (40), résumé (500), contenu en texte simple,
-statut et date UTC. Brouillon sans date conservée ; publié sans date immédiatement
+statut et date de publication dans le fuseau de l’Admin. Brouillon sans date conservée ; publié sans date immédiatement
 visible, avec date future visible à partir de celle-ci. Recherche titre/version,
 filtre d’état et pagination de cinquante conservés. Le lien joueur `/patchnotes`
 ouvre les notes effectivement publiées et peut les marquer lues ; ce n’est pas
@@ -4396,7 +4396,7 @@ n’est plus replié par `admin_editors` ; le sommaire automatique est désactiv
 Navigation de groupe active et fil d’Ariane complétés pour les nouvelles pages.
 
 `PatchNoteEditor` partage la préparation et la validation entre création/édition.
-Champs obligatoires, longueurs 160/40/500, statut et date UTC sont contrôlés avant
+Champs obligatoires, longueurs 160/40/500, statut et date de publication sont contrôlés avant
 mutation de l’entité. Dates impossibles, mal formées ou avec caractère nul
 produisent un refus compréhensible ; les autres saisies restent dans le formulaire
 avec réponse 422. Brouillon sans date conservée ; publié avec date vide immédiatement

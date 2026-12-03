@@ -33,12 +33,12 @@ final class TechnologyEffectCalculator
             if(($effect['type']??null)!=='stat_bonus')continue;
             $stats=$effect['stats']??[$effect['stat']??null];$stats=array_values(array_filter($stats,'is_string'));
             $cap=$effect['max_bonus']??null;$formula=$effect['formula']??'flat';
-            if(!is_numeric($cap)||!is_finite((float)$cap)||!in_array($formula,['flat','percent'],true))throw new \DomainException('Effet technologique invalide : '.$slug.'.');
+            if(!is_numeric($cap)||!is_finite((float)$cap)||!in_array($formula,['flat','percent'],true))throw new \DomainException('Effet technologique invalide pour '.$definition['label'].'.');
             $bonus=$this->catalog->researchBonus($rankLevels,(float)$cap,$maxLevel);
             foreach($units as &$unit){
                 if(($effect['targets']??null)==='combat_ships'&&(float)($unit['base_attack']??0)<=0)continue;
                 foreach($stats as $stat){
-                    if(!array_key_exists($stat,$unit)||!is_numeric($unit[$stat]))throw new \DomainException('Statistique absente pour l’effet technologique : '.$slug.'.');
+                    if(!array_key_exists($stat,$unit)||!is_numeric($unit[$stat]))throw new \DomainException('Statistique absente pour la technologie '.$definition['label'].'.');
                     if($formula==='percent'){$direction=($effect['direction']??'increase')==='decrease'?-1:1;$unit[$stat]=(float)$unit[$stat]*(1+$direction*$bonus);}else{$unit[$stat]=(float)$unit[$stat]+$bonus;}
                 }
                 if(in_array('base_attack',$stats,true)&&isset($unit['secondary_attack']))$unit['secondary_attack']=(float)$unit['secondary_attack']*(1+$bonus);

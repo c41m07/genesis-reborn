@@ -207,7 +207,7 @@
         {% for trial in result.trials %}
         <tr>
             <th scope="row"><a href="#simulation-trial-{{ loop.index }}">Combat {{ loop.index }}</a></th>
-            <td><span class="simulation-outcome-label simulation-outcome--{{ trial.outcome }}">{{ outcome_labels[trial.outcome]|default(trial.outcome) }}</span></td>
+            <td><span class="simulation-outcome-label simulation-outcome--{{ trial.outcome }}">{{ outcome_labels[trial.outcome]|default('Issue archivée') }}</span></td>
             <td>{{ trial.report.attacker.initial|quantity(0) }}</td>
             <td>{{ trial.report.attacker.remaining|quantity(0) }}</td>
             <td>{{ trial.report.attacker.lost|quantity(0) }}</td>
@@ -219,7 +219,7 @@
 <h3>Détails par combat</h3>
 {% for trial in result.trials %}
 <details class="simulation-trial" data-simulation-seed="{{ trial.seed }}">
-<summary id="simulation-trial-{{ loop.index }}">Combat {{ loop.index }} · {{ outcome_labels[trial.outcome]|default(trial.outcome) }} · graine {{ trial.seed }}</summary>
+<summary id="simulation-trial-{{ loop.index }}">Combat {{ loop.index }} · {{ outcome_labels[trial.outcome]|default('Issue archivée') }} · graine {{ trial.seed }}</summary>
 {% include 'combat/_simulation_trial.html.twig' with {trial:trial,unit_labels:unit_labels,unit_icons:unit_icons,tier_labels:tier_labels} only %}
 </details>
 {% endfor %}

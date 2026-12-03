@@ -8,6 +8,7 @@ une seule référence par sujet ; les anciens bilans ne décrivent pas l’état
 
 | Besoin | Référence |
 | --- | --- |
+| Utiliser le tableau de bord, les graphiques et les sauvegardes | [Tableau de bord](EDITEURS_ADMIN.md#tableau-de-bord) et [relais de sauvegarde](SAUVEGARDES.md#demandes-du-tableau-de-bord) |
 | Éditer les titres, bannières, guides, missions et récompenses ou gérer un empire | [Éditeurs du panneau admin](EDITEURS_ADMIN.md) |
 | Suivre la fiabilité, les devis et l’historique du catalogue admin | [Catalogue administratif](ADMIN_CATALOGUE_FIABILITE.md) |
 | Suivre le diagnostic complémentaire des relais admin | [Exploitation administrative](ADMIN_EXPLOITATION_DIAGNOSTIC.md) |
@@ -30,6 +31,8 @@ une seule référence par sujet ; les anciens bilans ne décrivent pas l’état
 | Préparer la refonte de la console et ses récompenses | [Cadrage de l’administration, brouillon](REFONTE_ADMINISTRATION.md) |
 | Suivre les évolutions des interfaces et flottes | [Lots et décisions ouvertes](EVOLUTIONS_INTERFACES_FLOTTES.md) |
 | Suivre les campagnes pirates et leurs récompenses | [Dossier, progression et titres](CAMPAGNE_PIRATE_PILOTE_LOCAL.md) |
+| Programmer une chasse à Voraclys, engager une flotte et reconstruire la colonie | [Voraclys](VORACLYS.md) |
+| Préparer l’événement coopératif Défense de Northpol | [Contrat et état du chantier](DEFENSE_NORTHPOL.md) |
 | Comprendre les arrivées étrangères et leur visibilité | [Flottes entrantes](FLOTTES_ENTRANTES.md) |
 | Consulter le lot parcours UI/UX et ses validations locales | [Suivi des parcours](PARCOURS_UI_UX.md) |
 | Choisir une destination, déplacer une base et reprendre un stationnement | [Destinations et Stationnement](DESTINATIONS_STATIONNEMENT.md) |

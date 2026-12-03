@@ -37,7 +37,7 @@
                             <ul>
                                 {% for slug,tiers in composition.ships %}
                                     {% for tier,count in tiers %}
-                                        <li>{{ catalog[slug].label|default(slug) }} · {{ {basic:'Basique',intermediate:'Intermédiaire',superior:'Supérieur'}[tier] }} : {{ count|quantity(0) }}</li>
+                                        <li>{{ catalog[slug].label|default(slug|catalog_label) }} · {{ {basic:'Basique',intermediate:'Intermédiaire',superior:'Supérieur'}[tier] }} : {{ count|quantity(0) }}</li>
                                     {% endfor %}
                                 {% endfor %}
                             </ul>

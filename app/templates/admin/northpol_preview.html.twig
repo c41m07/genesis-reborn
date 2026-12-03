@@ -1,0 +1,50 @@
+{% extends 'admin/layout.html.twig' %}
+{% block title %}Aperçu de Northpol · Administration{% endblock %}
+{% block body %}
+    {% include 'admin/_seasonal_events_navigation.html.twig' %}
+    {% set paris = 'Europe/Paris' %}
+    {% set schedule = draft.schedule %}
+    <section class="page-heading">
+        <div><h1>Défense de Northpol</h1><p>Vérifiez les douze vagues et le trajet du convoi avant d’enregistrer l’édition.</p></div>
+        <span class="badge">Brouillon privé · Non enregistré</span>
+    </section>
+    <ol class="admin-northpol-steps panel" aria-label="Étapes de programmation">
+        <li>Configuration</li>
+        <li aria-current="step">Aperçu et enregistrement</li>
+    </ol>
+    <dl class="panel admin-northpol-facts">
+        <div><dt>Univers</dt><dd>{{ draft.universeName }}</dd></div>
+        <div><dt>Système</dt><dd>{{ draft.systemLabel }}</dd></div>
+        <div><dt>Journée de l’événement</dt><dd><time datetime="{{ draft.firstDay }}">{{ schedule.waves[1]|date('d/m/Y', paris) }}</time></dd></div>
+        <div><dt>Objectif collectif</dt><dd>{{ victoriesRequired }} vagues sur {{ schedule.waves|length }}</dd></div>
+    </dl>
+    <div class="admin-northpol-preview-grid">
+        <section class="panel" aria-labelledby="northpol-waves">
+            <h2 id="northpol-waves">Calendrier des vagues</h2>
+            <table class="table admin-northpol-table">
+                <caption>Heures dans le fuseau {{ player_timezone() }}</caption>
+                <thead><tr><th scope="col">Vague</th><th scope="col">Heure locale</th></tr></thead>
+                <tbody>
+                    {% for number, at in schedule.waves %}
+                        <tr data-northpol-wave="{{ number }}"><th scope="row">Vague {{ number }}</th><td><time datetime="{{ at|date('c', paris) }}">{{ at|date('d/m à H:i', player_timezone()) }}</time></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+        <section class="panel" aria-labelledby="northpol-convoy">
+            <h2 id="northpol-convoy">Convoi de récompenses</h2>
+            <p>Départ et livraison dès la résolution des douze vagues, au plus tôt à {{ schedule.deliveryAt|date('H:i', player_timezone()) }} ({{ player_timezone() }}).</p>
+            <p><strong>Contributeurs uniquement</strong><br>Après neuf victoires collectives et au moins deux vagues créditées, chaque joueur reçoit le coût intégral des pirates détruits sur ses vagues créditées.</p>
+        </section>
+    </div>
+    <div class="panel admin-northpol-save console-decision">
+        <div><strong>Aucun effet pour les joueurs à cette étape.</strong><p>Les vagues ne sont pas programmées. La publication sera distincte.</p></div>
+        <div class="admin-northpol-save-actions">
+            <a class="secondary" href="{{ path('app_admin_game_event_northpol', {edit: 1}) }}">Modifier</a>
+            <form method="post" action="{{ path('app_admin_game_event_northpol_preview', {key: key}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('admin_northpol_preview_' ~ key) }}">
+                <button class="primary">Enregistrer le brouillon</button>
+            </form>
+        </div>
+    </div>
+{% endblock %}

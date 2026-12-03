@@ -65,9 +65,9 @@
                                 <input id="{{ inputId }}" type="number" min="0" max="{{ min(quantity, fleetLimit) }}" step="1" value="{{ quantity > 0 ? selected : 0 }}"
                                        aria-label="Quantité · {{ label }} · {{ rank }}" aria-describedby="{{ stockId }}{% if targets %} {{ hintId }}{% endif %}"
                                        data-available="{{ quantity }}" data-ship-label="{{ label }}" data-ship-family="{{ definition.label }}" data-ship-type="{{ slug }}" data-ship-tier="{{ tier }}"
-                                       data-fleet-quantity-target="ship" data-action="input->fleet-quantity#clampShip"
+                                       data-fleet-wizard-target="quantity" data-fleet-quantity-target="ship" data-action="input->fleet-quantity#clampShip"
                                        {% if not isEscort %}
-                                           data-fleet-wizard-target="quantity" data-ship-ranked-name="{{ rankedName }}"
+                                           data-ship-ranked-name="{{ rankedName }}"
                                            {% if basicAlias %}data-ship-basic-alias="{{ basicAlias }}"{% endif %}
                                        {% elseif quantity > 0 %}required{% endif %}
                                        {# Un rang indisponible n’a pas de clé de formulaire ; le devis peut le réactiver via type/rang. #}

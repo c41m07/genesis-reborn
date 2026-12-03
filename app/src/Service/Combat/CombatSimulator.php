@@ -336,7 +336,7 @@ final class CombatSimulator
         return max(15.0,min(95.0,$counterChance+30*($attackerTier-$targetTier)));
     }
 
-    private function counterMultiplier(array $attacker,array $target,array $modifiers):float
+    public function counterMultiplier(array $attacker,array $target,array $modifiers):float
     {
         $relations=$modifiers[$attacker['slug']]??[];
         // Une relation précise prime ; les défenses partagent sinon leur famille générique.

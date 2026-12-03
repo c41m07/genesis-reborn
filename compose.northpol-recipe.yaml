@@ -1,0 +1,19 @@
+# À utiliser seulement après compose.browser-test.yaml, avec un projet de recette distinct.
+x-northpol-recipe-env: &northpol-recipe-env
+  APP_ENV: dev
+  DATABASE_URL: "mysql://genesis:${DB_PASSWORD:?Configuration locale requise}@database:3306/genesis_northpol_recipe?serverVersion=11.8.0-MariaDB&charset=utf8mb4"
+
+services:
+  app:
+    environment: *northpol-recipe-env
+  worker:
+    environment: *northpol-recipe-env
+  simulation-worker:
+    environment: *northpol-recipe-env
+  relay:
+    environment: *northpol-recipe-env
+  notifier:
+    environment: *northpol-recipe-env
+  database:
+    environment:
+      MARIADB_DATABASE: genesis_northpol_recipe

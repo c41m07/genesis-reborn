@@ -12,7 +12,7 @@
             Hydrogène réservé : {{ review.fuel|number_format(2, ',', ' ') }} H sur le stock du Hall.</p>
         <ul>
             {% for slug, selected in review.ships %}
-                {% set name = slug %}
+                {% set name = slug|catalog_label %}
                 {% for ship in delivery.ships %}{% if ship.slug == slug %}{% set name = ship.name %}{% endif %}{% endfor %}
                 {% for rank, quantity in selected %}
                     <li>{{ quantity|number_format(0, ',', ' ') }} × {{ name }} · {{ ranks[rank] }}</li>
@@ -87,7 +87,7 @@
                     {% if shipment.recipient is not null %} · {{ shipment.recipient }}{% endif %}
                     · {{ states[shipment.status]|default('État indisponible') }}
                     {% if shipment.status in ['outbound', 'returning'] %}
-                        · Arrivée prévue le <time datetime="{{ shipment.arrival_at|date('c', 'UTC') }}">{{ shipment.arrival_at|date('d/m/Y à H:i', 'UTC') }} UTC</time>
+                        · Arrivée prévue le <time datetime="{{ shipment.arrival_at|date('c', 'UTC') }}">{{ shipment.arrival_at|date('d/m/Y à H:i', player_timezone()) }} {{ player_timezone() }}</time>
                     {% endif %}
                 </li>
             {% endfor %}

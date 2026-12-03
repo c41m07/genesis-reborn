@@ -98,7 +98,8 @@ export default class extends Controller {
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = 'genesis-admin-journal-' + new Date().toISOString().slice(0, 10) + '.csv';
+        const day = new Intl.DateTimeFormat('sv-SE', { timeZone: document.body.dataset.timezone }).format(new Date());
+        link.download = 'genesis-admin-journal-' + day + '.csv';
         link.click();
         URL.revokeObjectURL(url);
     }

@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 namespace App\Service\Report;
 
-use App\Entity\PlayerUniverse;
+use App\Entity\{Player, PlayerUniverse};
+use App\Service\Player\PlayerTime;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\{JsonResponse, RedirectResponse, RequestStack, Response};
@@ -42,7 +43,7 @@ final readonly class ReportShare
         $path = $this->directory.'/'.$key.'.html';
         if (!is_file($path)) {
             $this->files->mkdir($this->directory, 0700);
-            $content = $this->twig->load($template)->renderBlock('body', ['shared_report' => true, 'preferences' => ['timezone' => $member->player->preferences['timezone'] ?? 'Europe/Paris']] + $view);
+            $content = $this->twig->load($template)->renderBlock('body', ['shared_report' => true, 'preferences' => ['timezone' => PlayerTime::timezone($member->player)]] + $view);
             // Publier un fichier complet en une opération. Deux clics concurrents conservent le premier instantané.
             $temporary = $this->files->tempnam($this->directory, 'creation-');
             try {
@@ -60,13 +61,22 @@ final readonly class ReportShare
             : new RedirectResponse($url, Response::HTTP_SEE_OTHER, $headers);
     }
 
-    public function read(string $key): Response
+    public function read(string $key, ?Player $viewer = null): Response
     {
         $path = $this->directory.'/'.$key.'.html';
         if (!preg_match('/^[a-f0-9]{64}$/D', $key) || !is_file($path)) {
             throw new NotFoundHttpException();
         }
-        return new Response($this->twig->render('combat/shared_report.html.twig', ['report_content' => $this->files->readFile($path)]), headers: [
+        $zone = new \DateTimeZone(PlayerTime::timezone($viewer));
+        // Le fichier reste figé. Seules les balises d’heure écrites par nos fiches sont adaptées à la lecture.
+        $content = preg_replace_callback(
+            '~(<time datetime="(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00)" data-report-instant>)[^<]*(</time>)~',
+            static fn (array $match): string => $match[1].(new \DateTimeImmutable($match[2]))
+                ->setTimezone($zone)->format('d/m/Y à H:i T').$match[3],
+            $this->files->readFile($path),
+        );
+
+        return new Response($this->twig->render('combat/shared_report.html.twig', ['report_content' => $content]), headers: [
             'Content-Type' => 'text/html; charset=UTF-8',
             'Cache-Control' => 'private, no-store',
             'Referrer-Policy' => 'no-referrer',

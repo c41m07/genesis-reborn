@@ -8,7 +8,7 @@ final class PreferencesService
     public const DEFAULTS=['timezone'=>'Europe/Paris','reducedMotion'=>false,'realtimeNotifications'=>true,'theme'=>'dark','showLockedItems'=>false,'galaxySpySpeed'=>1.0,'galaxyColonizeSpeed'=>1.0,'transportReception'=>'allies','firstStepsGuide'=>true];
     public function __construct(private GameManager $manager){}
     private function preferencesFor(Player $player):array
-    { return array_replace(self::DEFAULTS,isset($player->preferences)?$player->preferences:[]); }
+    { return array_replace(self::DEFAULTS, $player->preferences ?? [], ['timezone' => PlayerTime::timezone($player)]); }
     public function hydrate(Player $player,PreferencesData $data):void
     { $prefs=$this->preferencesFor($player);$data->transportReception=$prefs['transportReception'];$data->timezone=$prefs['timezone'];$data->theme=$prefs['theme'];$data->reducedMotion=(bool)$prefs['reducedMotion'];$data->realtimeNotifications=(bool)$prefs['realtimeNotifications'];$data->showLockedItems=(bool)$prefs['showLockedItems'];$data->galaxySpySpeed=(float)$prefs['galaxySpySpeed'];$data->galaxyColonizeSpeed=(float)$prefs['galaxyColonizeSpeed']; }
     public function save(Player $player,PreferencesData $data):void

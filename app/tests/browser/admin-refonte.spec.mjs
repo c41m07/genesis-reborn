@@ -1,5 +1,9 @@
 import { test, expect } from './support/isolated-test.mjs';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
 import AxeBuilder from '@axe-core/playwright';
 import { queryIsolatedSql, runIsolatedSql } from './support/game-fixtures.mjs';
 
@@ -126,4 +130,81 @@ test('Console A : erreur de recherche lisible, saisie conservée et filtres sans
     await expect(nativePage.locator('tbody')).toContainText('Aucun compte joueur.');
     expect(queryIsolatedSql(process.env.BROWSER_ROUTER, "SELECT COUNT(*) FROM admin_audit_log WHERE action IN ('player_promote_admin','player_suspend')")).toBe('0');
     await fallback.close();
+});
+
+test('Dashboard : activité, gestion par univers et demande de sauvegarde vérifiée', async ({ page, browser }, testInfo) => {
+    test.setTimeout(120000);
+    const project = process.env.BROWSER_ROUTER;
+    const directory = mkdtempSync(join(tmpdir(), 'genesis-panel-backup-'));
+    const env = { ...process.env, GENESIS_PROJECT: project, GENESIS_COMPOSE_FILE: 'compose.yaml',
+        GENESIS_ENV_FILE: '.env.local', BACKUP_DIR: directory };
+    const run = promisify(execFile);
+    const poll = () => run('bash', ['scripts/admin-backup.sh'], { env });
+    try {
+        const guest = await browser.newContext();
+        const guestPage = await guest.newPage();
+        await guestPage.goto('/admin/sauvegardes');
+        await expect(guestPage).toHaveURL(/connexion/);
+        await guest.close();
+        const email = await enter(page);
+        await page.locator('article.universe-card').first().getByRole('button').click();
+        await expect(page).toHaveURL(/planetes\/\d+$/);
+        runIsolatedSql(project, `INSERT INTO fleet (player_universe_id,home_planet_id,mission,status,speed_ratio,cargo,
+            reserved_fuel,orbit_fuel,orbit_duration_seconds,travel_seconds,dispatch_token)
+            SELECT planet.owner_id, planet.id, 'explore', 'returning', 1, '{}', 0, 0, 0, 3600, UUID()
+            FROM planet JOIN player ON player.current_player_universe_id=planet.owner_id WHERE player.email='${email}' LIMIT 1`);
+        // Une série connue distingue les jours sans action des valeurs non nulles.
+        runIsolatedSql(project, `INSERT INTO admin_audit_log (action,target_type,target_id,details,created_at)
+            VALUES ('test_dashboard','universe',0,'{}',UTC_DATE() - INTERVAL 2 DAY + INTERVAL 12 HOUR),
+                   ('test_dashboard','universe',0,'{}',UTC_DATE() - INTERVAL 2 DAY + INTERVAL 12 HOUR),
+                   ('test_dashboard','universe',0,'{}',UTC_DATE() - INTERVAL 4 DAY + INTERVAL 12 HOUR)`);
+        await page.setViewportSize({ width:1920, height:1080 });
+        await page.goto('/admin');
+        const plot = page.getByRole('list', { name:'Nombre d’actions par jour' });
+        await expect(plot.getByRole('listitem')).toHaveCount(7);
+        await expect(plot.locator('strong')).toContainText(['2']);
+        await page.screenshot({path:testInfo.outputPath('dashboard-1920.png'), animations:'disabled'});
+        await page.getByRole('list', {name:'Répartition des missions actives'}).getByRole('link', {name:/Retour.*1/}).click();
+        await expect(page).toHaveURL(/status=returning/);
+        await page.goBack();
+        const universe = page.getByRole('region', {name:'Gérer un univers'}).getByRole('listitem').first();
+        const catalogue = universe.getByRole('link', {name:/^Catalogue de /});
+        const catalogueUrl = await catalogue.getAttribute('href');
+        await catalogue.press('Enter');
+        await expect(page).toHaveURL(url => url.pathname === catalogueUrl);
+        await page.goBack();
+        await page.getByLabel('Pseudo ou adresse e-mail').fill(email);
+        await page.getByRole('button', {name:'Rechercher', exact:true}).click();
+        await expect(page.locator('tbody')).toContainText(email);
+        await page.goto('/admin');
+        await page.setViewportSize({ width:390, height:844 });
+        await page.screenshot({path:testInfo.outputPath('dashboard-390.png'), animations:'disabled'});
+        await page.locator('#admin-heading').getByRole('link', {name:'Sauvegardes'}).click();
+        await expect(page.getByRole('heading', {name:'Sauvegardes', exact:true})).toBeVisible();
+        await poll();
+        await page.getByRole('link', {name:'Actualiser l’état'}).click();
+        const form = page.locator('form[action="/admin/sauvegardes"]');
+        const ticket = await form.locator('[name=ticket]').inputValue();
+        const csrf = await form.locator('[name=_token]').inputValue();
+        const submit = token => page.evaluate(async fields => {
+            const response = await fetch('/admin/sauvegardes', {method:'POST', body:new URLSearchParams(fields)});
+            return {status:response.status, path:new URL(response.url).pathname};
+        }, {ticket, _token:token});
+        const invalid = await submit('incorrect');
+        expect(invalid.path === '/acces-refuse' || invalid.status === 403).toBe(true);
+        expect(queryIsolatedSql(project, "SELECT COUNT(*) FROM admin_audit_log WHERE action='database_backup_requested'")).toBe('0');
+        await form.getByRole('button', {name:'Demander une sauvegarde'}).press('Enter');
+        await expect(page.getByText('Demande en attente du prochain passage du serveur.')).toBeVisible();
+        await Promise.all([poll(), poll()]);
+        await page.reload();
+        await expect(page.getByText('Archive vérifiée', {exact:true})).toBeVisible();
+        await submit(csrf);
+        await poll();
+        expect(readdirSync(directory).filter(name=>name.endsWith('.sql.gz'))).toHaveLength(1);
+        expect(queryIsolatedSql(project, "SELECT COUNT(*) FROM admin_audit_log WHERE action='database_backup_requested'")).toBe('1');
+        await page.getByRole('link', {name:'Consulter le journal des demandes'}).click();
+        await expect(page.locator('tbody')).toContainText('Sauvegarde demandée');
+    } finally {
+        rmSync(directory, {recursive:true, force:true});
+    }
 });

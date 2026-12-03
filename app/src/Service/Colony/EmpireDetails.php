@@ -65,7 +65,7 @@ final class EmpireDetails
                 continue;
             }
             $key = $ship->slug . ':' . $ship->tier;
-            $ships[$key] ??= ['label' => $definitions[$ship->slug]['label'] ?? str_replace('_', ' ', $ship->slug), 'tier' => $this->catalog->tiers()[$ship->tier]['label'] ?? $ship->tier, 'quantity' => 0];
+            $ships[$key] ??= ['label' => $definitions[$ship->slug]['label'] ?? $this->catalog->displayLabel($ship->slug), 'tier' => $this->catalog->tiers()[$ship->tier]['label'] ?? 'Rang archivé', 'quantity' => 0];
             $ships[$key]['quantity'] += $ship->quantity;
         }
         return array_values($ships);

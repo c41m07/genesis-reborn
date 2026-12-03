@@ -24,7 +24,7 @@ final class AdminSurveillanceService
             $fleet=$this->em->find(Fleet::class,(int)$row['id']);
             if (!$fleet) continue;
             $alerts[]=['key'=>'late:'.$fleet->id,'type'=>'Mission en retard','title'=>'Échéance dépassée · Flotte n° '.$fleet->id,
-                'description'=>'Échéance attendue : '.$row['deadline'].' UTC. Vérifier le traitement avant toute conclusion.',
+                'description'=>'Vérifier le traitement de la flotte à l’échéance indiquée.',
                 'membership'=>$fleet->playerUniverse,'fleet'=>$fleet,'latest_at'=>new \DateTimeImmutable($row['deadline'],new \DateTimeZone('UTC'))];
         }
         $transfers=$connection->fetchAllAssociative("SELECT LEAST(sender_id,recipient_id) AS first_member,GREATEST(sender_id,recipient_id) AS second_member,COUNT(*) AS total,MAX(departed_at) AS latest_at FROM fleet_mission_trace WHERE universe_id=:universe AND mission='transport' AND departed_at>=:cutoff AND departed_at<=:now AND target_was_player=1 AND sender_id<>recipient_id GROUP BY first_member,second_member HAVING total>=:threshold ORDER BY latest_at DESC LIMIT 100",['universe'=>$universe->id,'cutoff'=>$cutoff,'now'=>$now->format('Y-m-d H:i:s'),'threshold'=>$settings['transport_count']]);

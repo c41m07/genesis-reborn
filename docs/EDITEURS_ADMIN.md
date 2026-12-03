@@ -2,9 +2,25 @@
 
 Dans le jeu, ouvrez Wiki → Guide des éditeurs. Le même guide est accessible depuis Animation → Contenus du jeu avec un compte administrateur.
 
+## Tableau de bord
+
+Depuis **Admin → Vue d’ensemble**, les indicateurs ouvrent les comptes, les univers, les missions ou la file de modération. La zone **Créer et gérer** ouvre directement la rédaction d’une patchnote, l’assistant d’événement, l’éditeur de contenus ou la création d’un univers.
+
+Dans une patchnote, **Relire la patchnote** affiche la saisie en cours avec ses sauts de ligne. Le statut, la date et l’enregistrement sont regroupés dans le panneau Publication. La confirmation de suppression rappelle le titre, la version, le statut et le résumé.
+
+Sur une fiche joueur, chaque correction de stock rappelle le commandant, l’univers et la colonie près du bouton de validation. Les quantités à ajouter ou à retirer se mettent à jour pendant la saisie. Pour une transmission, l’aperçu présente le message et le nombre de comptes joignables avant l’envoi.
+
+Le graphique présente les entrées du journal sur les sept derniers jours civils, aujourd’hui compris, dans le fuseau de votre compte. La répartition des missions compte les flottes actives au moment du relevé. Sélectionnez un état pour ouvrir la liste filtrée.
+
+Dans **Gérer un univers**, utilisez les liens de la ligne concernée pour modifier la configuration, le catalogue ou les boîtes, examiner son économie et ses alertes. Dans **Retrouver un joueur**, saisissez son pseudo ou son adresse e-mail, puis ouvrez sa fiche pour retrouver ses participations et les interventions disponibles.
+
+**Sauvegardes** ouvre la demande d’archive de toute la base. Le serveur doit avoir activé le relevé des demandes. Le [guide d’exploitation](SAUVEGARDES.md#demandes-du-tableau-de-bord) précise le périmètre et les résultats affichés.
+
+Les quatre rubriques donnent un accès direct à une tâche courante. **Joueurs et modération** ouvre la recherche de comptes, **Univers et activité** la création d’un univers, **Animation** la préparation d’un événement et **Exploitation** le diagnostic. Depuis une fiche, le fil d’Ariane permet de remonter au compte, à l’univers ou à la rubrique concernée. Dans le diagnostic, les barres montrent la répartition des relais en attente par nature au moment du relevé.
+
 ## Animation → Contenus du jeu
 
-Choisir **Titre de commandant**, **Bannière de profil**, **Bandeau de page** ou **Étape du guide**. Enregistrer le brouillon pour voir son aperçu. **Publier cette version** la rend disponible immédiatement, ou à la date UTC saisie. L’historique donne l’auteur et la portée de chaque version. Ouvrir une ancienne version, la reprendre en brouillon puis la publier pour restaurer un texte ou une illustration.
+Choisir **Titre de commandant**, **Bannière de profil**, **Bandeau de page** ou **Étape du guide**. Enregistrer le brouillon pour voir son aperçu. **Publier cette version** la rend disponible immédiatement, ou à la date saisie dans le fuseau des préférences du compte administrateur. L’historique donne l’auteur et la portée de chaque version. Ouvrir une ancienne version, la reprendre en brouillon puis la publier pour restaurer un texte ou une illustration.
 
 Les titres et bannières de profil entrent dans le catalogue des comptes. Le texte d’obtention décrit la récompense. L’attribution se fait depuis la fiche du joueur ou un défi. Les bannières acceptent un visuel du jeu ou un PNG, JPEG ou WebP (5 Mo et 8 mégapixels maximum), avec des positions de cadrage ordinateur et mobile. Les images importées sont réencodées en WebP et sauvegardées en base.
 

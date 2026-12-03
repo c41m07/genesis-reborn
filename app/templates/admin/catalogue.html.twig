@@ -44,11 +44,10 @@
                     <th scope="row" role="rowheader">
                         {% set focusKey = family ~ ':' ~ entry.slug %}
                         <a class="admin-design-preview-link" href="{{ path('app_admin_catalogue_group', catalogueLink|merge({focus: focusKey})) }}#catalogue-selection" aria-label="Aperçu de {{ entry.label }}"{% if selection and selection.key == focusKey %} aria-current="true"{% endif %}>{{ entry.label }}</a>
-                        <small><code>{{ entry.slug }}</code></small>
                     </th>
                     <td role="cell" data-label="Famille">{{ groupLabels[family] }}</td>
                     <td role="cell" data-label="Rangs disponibles">
-                        <ul class="list-unstyled admin-design-ranks flex-wrap p-0">{% for rank, label in entry.tier_labels %}<li><strong>{{ rankLabels[rank]|default(rank) }}</strong> : {{ label }}</li>{% endfor %}</ul>
+                        <ul class="list-unstyled admin-design-ranks flex-wrap p-0">{% for rank, label in entry.tier_labels %}<li><strong>{{ rankLabels[rank]|default('Rang archivé') }}</strong> : {{ label }}</li>{% endfor %}</ul>
                     </td>
                     <td role="cell" class="admin-design-table-action">
                         <a class="admin-design-row-link d-inline-flex align-items-center" href="{{ path('app_admin_catalogue_edit', {id: universe.id, group: family, slug: entry.slug}) }}">Modifier {{ entry.label }}</a>
@@ -69,7 +68,7 @@
         <p>{{ universe.name }} · {{ groupLabels[selection.family] }}</p>
         <ul class="list-unstyled admin-design-ranks flex-wrap p-0">
             {% for rank, label in selection.entry.tier_labels %}
-                <li><strong>{{ rankLabels[rank]|default(rank) }}</strong> : {{ label }}</li>
+                <li><strong>{{ rankLabels[rank]|default('Rang archivé') }}</strong> : {{ label }}</li>
             {% endfor %}
         </ul>
         {% set itemLink = {id: universe.id, group: selection.family, slug: selection.entry.slug} %}

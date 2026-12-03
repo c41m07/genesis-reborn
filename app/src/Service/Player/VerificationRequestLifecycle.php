@@ -47,7 +47,7 @@ final class VerificationRequestLifecycle implements VerificationRecoveryDelivery
             if ($request->state !== 'recovery_reserved') {
                 return ['result' => 'unavailable'];
             }
-            $now = $this->clock->now();
+            $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
             if ($request->claimHash !== null || $request->leaseExpiresAt !== null || $request->resolvedAt !== null) {
                 // Un reçu incohérent pourrait avoir été remis. Ne pas relancer
                 // ni affirmer qu'aucun transport n'a été possible.
@@ -113,7 +113,7 @@ final class VerificationRequestLifecycle implements VerificationRecoveryDelivery
                 return [];
             }
             $db = $this->em->getConnection();
-            $now = $this->clock->now();
+            $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
             $row = $db->fetchAssociative(
                 'SELECT version, algorithm, key_id, nonce, expires_at, fingerprint, recipient_fingerprint, state FROM player_verification_generation WHERE player_id = ? FOR UPDATE',
                 [$player->id],
@@ -164,7 +164,7 @@ final class VerificationRequestLifecycle implements VerificationRecoveryDelivery
                 // Un autre appel possédant la même clé peut déjà être en transport.
                 return ['result' => 'unavailable'];
             }
-            $now = $this->clock->now();
+            $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
             $original = VerificationRecoveryOrigin::lock($db, (int) $event['original_request_id'], $player->id);
             $row = $db->fetchAssociative(
                 'SELECT version, algorithm, key_id, nonce, expires_at, fingerprint, recipient_fingerprint, state FROM player_verification_generation WHERE player_id = ? FOR UPDATE',

@@ -3,6 +3,7 @@ namespace App\Service\Fleet;
 
 use App\Entity\{Fleet,GuildHallConvoy,OutboxMessage};
 use App\Service\Guild\GuildCommandSortieDeparture;
+use App\Service\Northpol\NorthpolFlights;
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
 use Symfony\Component\Uid\Uuid;
@@ -12,7 +13,7 @@ final class FleetDispatch
     public function __construct(private GameManager $manager, private OrbitRequestState $orbits, private GameRepository $repo) {}
 
     /** L'appelant conserve la transaction et les verrous de la flotte. */
-    public function schedule(Fleet $fleet, ?GuildHallConvoy $newConvoy = null): void
+    public function schedule(Fleet $fleet, ?GuildHallConvoy $newConvoy = null, ?\DateTimeImmutable $publishAt = null): void
     {
         if ($fleet->arrivalAt === null) throw new \LogicException('Échéance de flotte absente.');
         $token = Uuid::v4()->toRfc4122();
@@ -31,10 +32,14 @@ final class FleetDispatch
         $this->orbits->reschedule($fleet);
         $fleet->dispatchToken = $token;
         $message = new OutboxMessage();
-        $message->kind = in_array($fleet->mission, [GuildHallConvoy::MISSION, GuildCommandSortieDeparture::MISSION], true)
-            ? OutboxMessage::HALL_FLEET : 'fleet';
+        $message->kind = match ($fleet->mission) {
+            GuildHallConvoy::MISSION, GuildCommandSortieDeparture::MISSION => OutboxMessage::HALL_FLEET,
+            NorthpolFlights::MISSION => OutboxMessage::NORTHPOL_FLEET,
+            default => 'fleet',
+        };
         $message->targetId = $fleet->id;
-        $message->token = $fleet->dispatchToken;$message->dueAt = $fleet->arrivalAt;
+        $message->token = $fleet->dispatchToken;
+        $message->dueAt = $publishAt ?? $fleet->arrivalAt;
         $this->manager->save($message);
     }
 }

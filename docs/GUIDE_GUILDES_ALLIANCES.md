@@ -37,6 +37,10 @@ Voir [les destinations et la transition](NAVIGATION_PAGES_DEDIEES.md).
 
 Les relations restent limitées au même univers. Les projets et les grades nécessitent une guilde et l’activation de la fonctionnalité guildes dans l’univers. Les relations personnelles ne nécessitent pas de guilde.
 
+## Suivre une attaque
+
+Avec un relais construit dans le Hall, les membres voient dans **Guilde → Colonies menacées** les attaques détectées contre les autres membres. Depuis **Vue générale → Alertes urgentes**, « Voir sur Galaxie » centre la carte sur le vol. « Préparer une défense » ouvre le choix des renforts pour la planète visée. Un système encore inconnu doit d’abord être exploré. [Surveillance et orbites](REGLES.md#surveillance-des-colonies-menacées).
+
 ## Grades et permissions
 
 Le dirigeant crée ou modifie un grade depuis **Guildes → Grades et permissions**. Il choisit son nom, sa priorité et ses permissions. Un nombre de priorité plus petit représente un grade supérieur ; le nom seul ne donne aucun pouvoir. Un membre sans grade personnalisé ne possède aucune permission déléguée.

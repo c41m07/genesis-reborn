@@ -84,7 +84,7 @@ test('Premiers pas : conseil facultatif et progression après la fin réelle de 
     await expect(explore).toContainText('en construire une autre au chantier pour l’espionnage');
     await expect(explore.getByRole('link', { name: 'Préparer une exploration', exact: true })).toHaveAttribute('href', /\/flottes\/preparer\?mission=explore&origin=\d+$/);
     const espionage = guide.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Premier rapport d’espionnage PNJ', exact: true }) });
-    await expect(espionage).toContainText('Un rapport « Détecté » ne contient aucun renseignement');
+    await expect(espionage).toContainText('Une sonde détectée relève les stocks et la présence de forces');
     await expect(espionage).toContainText('La sonde envoyée est consommée à l’arrivée');
     await expect(espionage.getByRole('link', { name: 'Consulter les rapports d’espionnage', exact: true })).toHaveAttribute('href', '/rapports?type=espionage');
     await espionage.getByRole('link', { name: 'Préparer un espionnage PNJ', exact: true }).click();

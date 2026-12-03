@@ -1,5 +1,37 @@
 # Synthèse de conception
 
+## Voraclys dans Galaxie
+
+Pendant son créneau d’apparition, les membres de l’univers peuvent observer Voraclys depuis la carte ou la liste des systèmes. Le signal est public dans cet univers, y compris en secteur inexploré. La découverte des planètes reste personnelle. L’apparition commence à pleine vie. Pendant le repos, la récupération est continue à **1 % de la vie maximale par heure**, plafonnée au maximum. Elle est suspendue pendant les combats et une créature morte reste à zéro. L’administrateur choisit entre une observation et une chasse ouverte.
+
+Sans cible, Voraclys reste **60 minutes** dans le système de son apparition puis migre pendant **10 minutes** vers le système suivant de la même galaxie, dans l’ordre des coordonnées, en boucle. Il y séjourne de nouveau une heure. Tous les joueurs de l’univers voient le trajet sur Galaxie. Pendant le transit, un nouvel assaut ne peut pas partir. Une flotte qui arrive pendant la migration ou dans un système déjà quitté rentre sans engager le Léviathan. Le premier contact valide arrête la migration. Dans une galaxie à système unique, Voraclys reste sur place.
+
+Dans une chasse, le premier assaut arrivé à destination désigne la colonie de départ comme cible. Un rappel avant contact laisse la colonie en sécurité. Si Voraclys survit, il poursuit cette colonie même si la flotte qui l’a réveillé a été détruite. Les alliés peuvent envoyer des secours. Le devis décrit les conséquences de l’édition et estime la part des PV restants que la flotte seule pourrait retirer au cours du combat. Le port visé voit la poursuite dans Flottes entrantes. Chaque engagement produit un rapport personnel consultable dans Rapports → Combat.
+
+Pour une nouvelle chasse, l’assistant propose **1 milliard de PV**, un **Souffle de 10 %** et **10 h de poursuite**, calibrés pour une flotte mixte de 10 000 vaisseaux T3. L’administrateur peut modifier ces trois valeurs avant publication.
+
+Pour les nouvelles chasses, Voraclys riposte après les tirs des joueurs s’il est encore vivant. Le **Fouet de queue** porte **25 coups** aux tours **1, 4, 7 et 10**. La **Morsure des crocs violets** porte **12 coups** aux tours **2, 5 et 8**. Chaque coup tire un modèle au hasard parmi les modèles engagés, avec la même probabilité et la possibilité de retoucher le même. Chaque impact vaut respectivement **1/25** ou **1/12** du pourcentage du Souffle, appliqué à l’effectif du modèle touché au début de la salve. Aux tours **3, 6 et 9**, le **Souffle du Léviathan** frappe une fois la classe de plus grande valeur totale, à **10 %** par défaut. Les pertes de toute la salve sont arrondies une seule fois au vaisseau supérieur. Le cocon reste passif. Les apparitions déjà publiées conservent leur rythme.
+
+En poursuite, les nouvelles chasses permettent à tout commandant de l’univers d’intercepter Voraclys sur l’approche du système, même inexploré. Le combat ne retarde pas l’impact. Seul le Souffle frappe, aux tours 3, 6 et 9. À la victoire, les dégâts d’interception comptent comme dégâts de défense. Les survivants rentrent à la clôture de l’engagement (dix tours maximum) ou à l’impact, avant tout tir simultané. Les secours envoyés à la colonie prennent alors le relais.
+
+L’administrateur choisit les trois morsures, le sort de la colonie et sa remise en état à chaque apparition. Les réglages confirmés figurent dans le devis. Une victoire à temps vaut **Brise-croc de Voraclys** à l’initiateur s’il a infligé des dégâts et **Garde du dernier rempart** à chaque autre commandant ayant infligé des dégâts en défense. Détruire le cocon après la dévoration permet de libérer la colonie. [Guide de la chasse et de la reconstruction](VORACLYS.md).
+
+Le **Parasite violet** peut viser le métal, le nano, l’hydrogène, l’antimatière et l’électricité. Chaque heure entière, il prélève le débit fixé pour chaque ressource dans la limite des unités entières disponibles. Un manque dans une réserve ne se reporte pas sur une autre. La Mue rend les PV prévus par unité réellement absorbée, électricité comprise, jusqu’au maximum de Voraclys.
+
+À sa ponte, le **Cocon de Voraclys** des nouvelles apparitions absorbe tous les stocks présents d’électricité et d’hydrogène. Les apports ultérieurs restent disponibles selon les règles de la colonie. Le monde infesté conserve son taux de production. Le cocon est visible dans Galaxie et sur l’orbite de la planète porteuse, y compris pour un commandant qui n’a pas exploré le système.
+
+## Surveillance des colonies menacées
+
+La poursuite de Voraclys figure dans les alertes urgentes du propriétaire dès son départ et jusqu’à l’impact. Dans la vue générale, « À surveiller » signale son arrivée vers un système où le commandant possède une colonie, puis sa présence pendant son stationnement. Le départ retire le signal de présence.
+
+Le radar de la colonie attaquée détermine le début du préavis. Un relais de surveillance terminé dans un Hall placé transmet ce préavis aux membres actuels de sa guilde, même hors du système du Hall et lorsque la cible est déconnectée. Les contacts anonymes observés localement par le relais gardent leur fonctionnement.
+
+Une flotte en orbite auprès d’un allié reçoit le même préavis pour cette planète. Chez un joueur neutre ou ennemi, elle peut constater le combat si elle était déjà sur place à son ouverture. Deux flottes du même commandant, ou le cumul du relais et de l’orbite, donnent une seule alerte par vol. La présence et les liens diplomatiques sont revérifiés à chaque actualisation.
+
+Le triangle jaune de Vue générale et l’encart Alertes urgentes suivent les menaces actives de l’univers. Les colonies du joueur précèdent les autres. Le rappel retire le vol et l’ouverture effective du combat affiche « Combat en cours ». Galaxie dessine le vol détecté en rouge depuis son origine découverte ou sur un court segment d’approche pour une origine inconnue. L’onglet Liste des systèmes affiche les mouvements hostiles détectés dans la galaxie sélectionnée et ouvre leur tracé. Le relais partage le commandant attaquant, la cible et l’impact. Les effectifs et le fret de la flotte ennemie restent privés pour le simple observateur. Préparer une défense exige toujours un système exploré. Son devis compare l’arrivée des renforts à l’impact actuel.
+
+Lors d’un espionnage détecté, chaque commandant allié ayant des vaisseaux présents en orbite ou en Défense reçoit un avis privé dans Rapports → Espionnage. Une seule fiche indique le lieu et l’heure, même en cas de rejeu de l’arrivée. Le compteur de Rapports est rouge jusqu’à consultation ou archivage du dernier rapport non lu de combat ou d’espionnage. Une mission d’espionnage seule ne déclenche pas le triangle.
+
 ## Partage volontaire des rapports
 
 Le joueur qui a accès à un rapport peut en créer une copie consultable par lien, depuis sa fiche. Toute personne possédant ce lien peut lire l’instantané sans compte. Le point de vue, les renseignements révélés et l’heure affichée correspondent au joueur qui l’a partagé. Le lien ouvre une lecture seule et reste valable si le joueur archive sa propre fiche. Le partage ne confère aucun droit sur l’univers, les flottes ou les autres rapports.
@@ -794,8 +826,7 @@ Aucun coût, temps de voyage ou effet de boost n’est modifié par cette lectur
 La cible, l’échéance/compte à rebours, le commandant, le nombre de vaisseaux
 et leurs points sont visibles dès détection. L’origine n’est affichée que si son
 système est découvert ; aucun identifiant, nom ou coordonnée d’origine inconnue
-n’est transmis. La composition, le fret, le suivi technique et l’heure de départ
-d’une attaque entrante restent privés. Une arrivée en retard de traitement reste
+n’est transmis. La composition et le fret restent privés. Galaxie utilise le départ pour animer la trajectoire lorsque son origine est connue. Pour une origine inconnue, l’approche est animée à partir de la détection. Une arrivée en retard de traitement reste
 signalée comme imminente tant que la flotte est encore à l’aller.
 Une flotte rappelée ou passée en combat n’est plus une attaque entrante en trajet ;
 les affichages existants du combat et des retours sont conservés.
@@ -938,9 +969,9 @@ réel n’est appliqué. Les scénarios volumineux validés passent en calcul di
 [suivi technique](CADRAGE_OUTILS_STRATEGIQUES.md).
 
 Seuls ses vaisseaux disponibles et un rapport d’espionnage encore accessible
-peuvent être repris automatiquement. Le rapport est daté ; ses catégories absentes
-restent inconnues, même si le formulaire propose des hypothèses à zéro. Une
-modification de ses valeurs est présentée comme une hypothèse.
+peuvent être repris automatiquement. Le rapport est daté. Un groupe dont l’absence
+est confirmée vaut zéro. Une quantité inconnue reste à renseigner. Le joueur
+peut confirmer une hypothèse pour cet essai.
 
 Un empire peut enregistrer 20 compositions au maximum dans son univers, avec
 nom, types, rangs et quantités, puis les charger depuis une de ses colonies.
@@ -959,23 +990,45 @@ absent. Les résultats sont paginés par 50 et les dates utilisent le fuseau cho
 
 ## Espionnage
 
-Décision du 14 novembre 2026 : ces valeurs sont une base d’essais Alpha, pas un équilibrage confirmé par les joueurs. Configuration : `app/config/game/espionage.yaml`.
+Équilibrage du 3 décembre 2026. Les paramètres se trouvent dans `app/config/game/espionage.yaml`.
 
 Dans la liste des renseignements et dans le rapport, l’expéditeur voit le propriétaire observé à l’arrivée. Pour les anciens rapports, le nom est affiché lorsque la date d’acquisition confirme la possession de la planète. Les coordonnées du rapport ouvrent son système sur la carte. Dans un nouveau rapport de détection reçu, le défenseur voit le nom de l’expéditeur si le système d’origine lui était connu lors de la détection.
 
 Depuis les deux vues de Galaxie, l’envoi rapide permet de combiner les rangs dans la limite de 100 sondes au total et de la taille de flotte autorisée. Le stock de la colonie de départ est vérifié pour chaque rang au départ.
 
-Le risque de détection de base vaut 50 % pour une sonde Basique, 40 % pour une Intermédiaire et 30 % pour une Supérieure. Pour plusieurs rangs, prendre la moyenne pondérée par leurs quantités, sans arrondi intermédiaire. Le rang n’ajoute aucun renseignement.
+Le risque de détection de base vaut 50 % pour une sonde Basique, 40 % pour une Intermédiaire et 30 % pour une Supérieure. Pour plusieurs rangs, prendre la moyenne pondérée par leurs quantités, sans arrondi intermédiaire.
 
 Le bonus défensif vaut `min(20, floor(sondes présentes / 5))` points : 0 à 4 sondes donnent 0 point ; 5 donnent 1 ; 99 donnent 19 ; 100 ou davantage donnent 20. Chaque sonde compte pour une unité, quel que soit son rang. Le périmètre reste celui du moteur : sondes dans les flottes inactives de la planète, en défense ou en orbite sur elle ; les trajets ne sont pas ajoutés. Une planète PNJ sans propriétaire conserve le décompte de sa garnison de sondes et ses recherches PNJ.
 
-`Détection brute = base pondérée + 10 × Discipline du secret adverse − 10 × Écran de brouillage de l’espion + (sondes envoyées − 1) + bonus défensif`.
+`Détection brute = base pondérée + 5 × Discipline du secret adverse − 5 × Écran de brouillage de l’espion + (sondes envoyées − 1) + bonus défensif`.
 
 Les niveaux effectifs conservent la somme pondérée des rangs par 1 / 1,25 / 1,5625, arrondie comme auparavant. Limiter ensuite la détection brute entre 5 et 95 %, puis arrondir une seule fois à l’entier le plus proche. La chance de réussite vaut `100 − détection finale` : aucun investissement ne garantit automatiquement le verdict.
 
 Exemples à technologies égales : une sonde Supérieure face à 100 sondes défensives donne 30 + 20 = 50 % de détection et 50 % de réussite. Quatre Basiques et une Supérieure donnent une base de 46 %, puis 50 % de détection après les quatre sondes supplémentaires, sans défense locale.
 
-Le score reste `1 + Analyse tactique de l’espion − Analyse tactique adverse + sondes supplémentaires`, avec plancher nul et cinq catégories au maximum : ressources, bâtiments, recherches, flottes, défenses. Une détection ne révèle rien et avertit le propriétaire. Toutes les sondes envoyées sont consommées à l’arrivée, succès ou détection. Les coûts, prérequis, transports, permissions, vacances et protections restent inchangés. Les anciens rapports conservent le risque enregistré lors de leur résolution ; ils ne sont pas recalculés rétroactivement.
+Une détection alerte le propriétaire présent et livre à l’espion les stocks et deux indications de présence (flotte, défenses). À l’arrivée discrète, comparer les deux scores effectifs d’Analyse tactique. Le complet part à 10 / 30 / 50 % pour Basique / Intermédiaire / Supérieure, avec la moyenne des bases pondérée par les quantités. Ajouter 10 points par point effectif d’avance, borner à 0–100 % et arrondir à l’entier le plus proche. Seul un rapport complet inclut production, capacités, bâtiments et recherches. La composition exacte ajoute aux stocks les quantités des vaisseaux et des défenses par type et rang.
+
+Après un échec au tirage du complet, la composition est exacte jusqu’à deux points de retard inclus. Dès trois points de retard, la probabilité de la masquer vaut 10 % puis augmente de 10 points par point de retard, jusqu’à 100 %. Si la composition est masquée, deux sondes ou plus bénéficient d’un unique tirage de rattrapage à 50 % pour obtenir la composition exacte. Le nombre seul ne donne jamais le complet. Toute information absente du relevé reste inconnue dans le simulateur. Une absence de forces explicitement observée confirme un zéro.
+
+Chaque nouveau vol possède ses propres tirages, y compris à la même minute vers la même colonie. La série privée du vol reste stable lors d’une reprise du worker après annulation de transaction. Une arrivée déjà résolue conserve son effet unique. Toutes les sondes envoyées sont consommées à l’arrivée. La reconnaissance dédiée de la campagne pirate conserve son rapport complet même en cas de détection. Premiers pas conserve sa sonde Basique, sa cible admissible et la restitution unique prévue. Les archives restent lisibles avec les seules catégories historiquement relevées.
+
+### Probabilités par mission avant et après
+
+Une seule sonde, aucune sonde défensive locale. Le même écart effectif vaut ici pour les deux oppositions technologiques. Avant, toute détection donnait zéro information. Après, toute détection donne le relevé minimal. Les trois dernières colonnes totalisent 100 %. Dans ces exemples, aucun masquage après passage discret.
+
+| Rang | Écart | Avant, détectée | Avant, issue discrète et probabilité par mission | Après, détectée | Après, composition seule | Après, complet |
+| --- | ---: | ---: | --- | ---: | ---: | ---: |
+| Basique | −2 | 70 % | Sans renseignement 30 % | 60 % | 40 % | 0 % |
+| Basique | 0 | 50 % | Stocks et production 50 % | 50 % | 45 % | 5 % |
+| Basique | +2 | 30 % | Ressources, bâtiments, recherches 70 % | 40 % | 42 % | 18 % |
+| Intermédiaire | −2 | 60 % | Sans renseignement 40 % | 50 % | 45 % | 5 % |
+| Intermédiaire | 0 | 40 % | Stocks et production 60 % | 40 % | 42 % | 18 % |
+| Intermédiaire | +2 | 20 % | Ressources, bâtiments, recherches 80 % | 30 % | 35 % | 35 % |
+| Supérieure | −2 | 50 % | Sans renseignement 50 % | 40 % | 42 % | 18 % |
+| Supérieure | 0 | 30 % | Stocks et production 70 % | 30 % | 35 % | 35 % |
+| Supérieure | +2 | 10 % | Ressources, bâtiments, recherches 90 % | 20 % | 24 % | 56 % |
+
+À égalité, même au plafond, 70 % des Supérieures passent et la moitié de ces passages donnent le complet. À +2 dans les deux domaines, 80 % passent et 70 % de ces passages aboutissent au complet, soit 56 % par mission.
 
 ## Profils des joueurs et pages de guildes — 14 novembre 2026
 
@@ -1021,6 +1074,18 @@ de séjour, transfert ou perte automatique. Notification unique ; une reprise
 manuelle après devis utilise seulement la réserve existante et une colonie
 possédée et découverte. Sans solution, l’attente persiste.
 
+## Défense de Northpol
+
+Le tiroir Événements annonce la prochaine vague ouverte de l’univers actif. **Voir la flotte pirate** ouvre son rapport de détection. La formation révélée provient du plan publié pour cette vague. Les vagues suivantes sont révélées à leur tour. En campagne pirate, le rapport d’espionnage reste accessible après la reconnaissance de la mission.
+
+Northpol accueille tout joueur de l’univers en allié. Le point de rendez-vous ne peut pas être attaqué ni déclaré ennemi. Depuis le tableau, ouvrez **Préparer une flotte**. Une durée de 0 heure engage la flotte sur la vague choisie. Une orbite de 1 à 168 heures réserve aussi son carburant de stationnement. Les survivants défendent ensemble chaque vague qui commence entre leur arrivée incluse et la fin d’orbite exclue. Ils rentrent à l’expiration de l’orbite. Un rappel entre les combats consomme le carburant d’orbite au prorata du temps passé.
+
+Les douze vagues reprennent les flottes des missions pirates T1 1 à 12 dans l’univers de l’édition. Elles débutent toutes les deux heures, de 00 h 30 à 22 h 30 le même jour, heure de Paris. Les journées de changement d’heure ne permettent pas cette cadence et sont exclues de la programmation.
+
+Après résolution des douze vagues, il faut neuf victoires collectives et au moins deux vagues créditées au joueur. Seuls les dégâts effectivement infligés aux pirates donnent un crédit, une fois par joueur et par vague. Chaque bénéficiaire reçoit la valeur catalogue intégrale des pirates détruits sur chacune de ses vagues créditées, y compris les défaites. Les matériaux et les prix unitaires sont ceux de la publication. Par exemple, si deux joueurs éligibles ont contribué à une vague où les pirates détruits valent 300 métal et 100 nano, chacun ajoute 300 métal et 100 nano à son convoi. Une vague sans pirate détruit rapporte zéro.
+
+Le convoi part et peut être livré dès le dernier résultat, sans durée de trajet supplémentaire. La colonie par défaut est la plus ancienne encore possédée. Le joueur peut désigner une autre de ses colonies avant le départ prévu. Si sa destination est perdue, le joueur peut récupérer le convoi sur une autre colonie possédée. À la livraison, le joueur reçoit une **Boîte de Northpol** dans **Inventaire → Boîtes**, même si les entrepôts de cette colonie sont pleins. Si l’inventaire est plein, la boîte figure dans les récompenses en attente. À chaque retrait, le joueur choisit une de ses colonies et les quantités de chaque matériau, ou le maximum disponible. Seules les unités entières qui tiennent dans les entrepôts sont retirées. Le reliquat peut être envoyé à une autre colonie plus tard. La boîte disparaît une fois vide ou un an après la livraison effective, y compris si elle est en attente. [Guide Northpol](DEFENSE_NORTHPOL.md).
+
 ## Calendrier de l’Avent
 
 L’administration choisit la période de visibilité dans chaque univers. Les portes du 1er au 24 décembre s’ouvrent à minuit à Paris. Chaque compte peut rattraper les jours passés pendant la période et obtenir un lot par porte pour toute la saison. À l’heure de fermeture, la page et les portes ferment. Les nouveaux lots de matériaux et de vaisseaux deviennent des boîtes à ouvrir depuis l’inventaire, jusqu’au 31 décembre inclus en heure de Paris. Les matériaux d’une boîte de l’Avent peuvent dépasser la capacité des entrepôts ; les dépôts habituels restent plafonnés. Les anciens lots déjà réservés conservent leur retrait sans cette nouvelle échéance. [Détail du calendrier et des réservations](CALENDRIER_AVENT.md).
@@ -1065,7 +1130,7 @@ Les rapports privés de reconnaissance et de combat de la campagne rejoignent le
 
 Les nouvelles boîtes de convoi pirate et de surplus de Bourse expirent exactement 24 heures après leur livraison, même en attente ou pendant les vacances. À l’échéance, le contenu non retiré est perdu. Chaque boîte porte sa propre date limite. Les boîtes déjà attribuées sans échéance gardent leurs conditions.
 
-Une boîte de convoi pirate devient nouvelle lors de sa livraison effective. Toute nouvelle boîte suit cette règle de signalement, quelle que soit sa provenance. Un objet reçu lorsque l’inventaire est plein est signalé dans les récompenses en attente. Son éventuelle promotion conserve son état de lecture. La consultation de l’onglet Boîtes marque les boîtes affichées comme vues sans les ouvrir. Un premier retrait réussi, même partiel pour l’Avent, ou un marquage comme vu retire le signal de la boîte. Les stocks antérieurs conservent leur état de lecture.
+Une boîte de convoi pirate devient nouvelle lors de sa livraison effective. Toute nouvelle boîte suit cette règle de signalement, quelle que soit sa provenance. Un objet reçu lorsque l’inventaire est plein est signalé dans les récompenses en attente. Son éventuelle promotion conserve son état de lecture. La consultation de l’onglet Boîtes marque les boîtes affichées comme vues sans les ouvrir. Un premier retrait réussi, même partiel pour l’Avent ou Northpol, ou un marquage comme vu retire le signal de la boîte. Les stocks antérieurs conservent leur état de lecture.
 
 Le badge Flottes compte les demandes d’orbite reçues qui attendent encore une réponse sur les colonies du joueur dans son univers. Le lien ouvre la colonie de la demande à l’échéance la plus proche. Les anciennes demandes à traiter après l’arrivée restent accessibles.
 

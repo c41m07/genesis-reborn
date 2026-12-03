@@ -42,7 +42,7 @@ final class JournalService
                         ->select('MAX(n.journalAvailableAt)')->from(Notification::class, 'n')
                         ->where('n.recipient = :member')->setParameter('member', $membership)
                         ->getQuery()->getSingleScalarResult();
-                    $batchAt = new \DateTimeImmutable($now->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+                    $batchAt = $now->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
                     if (is_string($last) && $last >= $batchAt->format('Y-m-d H:i:s')) {
                         $batchAt = (new \DateTimeImmutable($last, new \DateTimeZone('UTC')))->modify('+1 second');
                     }

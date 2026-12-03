@@ -1,5 +1,45 @@
 # Roadmap Genesis Reborn
 
+## Tableau de bord administrateur — 3 décembre 2026
+
+L’accueil relie les interventions aux formulaires et présente le journal sur sept jours et les missions par état. Les quatre rubriques partagent leurs repères visuels avec les listes, fiches, éditeurs et confirmations. La demande de sauvegarde passe par le script hôte existant. Le contrôle d’exploitation restant consiste à configurer son relevé périodique sur l’instance de livraison et à constater une première archive vérifiée depuis le panneau. Planification non vérifiable depuis le dépôt. [Parcours](EDITEURS_ADMIN.md#tableau-de-bord) · [Mise en service](SAUVEGARDES.md#demandes-du-tableau-de-bord).
+
+## Tiroir Événements — 3 décembre 2026
+
+Depuis la barre du jeu, un clic sur **Événements** ouvre les opérations et défis de l’univers. Chaque fiche regroupe son échéance, la progression disponible et ses actions. Sur grand écran, le tiroir suit son bouton. En disposition compacte, il s’ouvre sous les deux rangées de la barre. Les liens vers les listes restent en pied de panneau. Le joueur peut localiser Northpol ou Voraclys sur Galaxie et entrer dans leur système pour observer la planète en orbite ou le Léviathan en mouvement. La liste illustrée donne une URL individuelle à chaque annonce, bonus ou apparition publiée. Les défis et la défense de Northpol conservent leurs fiches dédiées. Le récit reste sur la fiche, tandis que le tiroir donne la prochaine échéance utile et les coordonnées. Voraclys alterne une heure dans le système et dix minutes de migration invulnérable visible sur la carte ouverte.
+
+## Morsures et alertes de Voraclys — 3 décembre 2026
+
+La ponte absorbe les stocks d’électricité et d’hydrogène des nouvelles chasses. Le repère de Galaxie suit la planète porteuse jusque dans un système inexploré. La vue générale reprend l’urgence personnelle dans le panneau existant et les passages dans les systèmes des colonies dans « À surveiller ».
+
+Le Parasite violet se règle dans l’assistant de chasse existant. L’aperçu, le devis et la situation de la colonie reprennent les débits choisis pour les cinq réserves. [Réglage des morsures](VORACLYS.md#ouvrir-une-chasse).
+
+## Interception de Voraclys — 3 décembre 2026
+
+La préparation de flotte propose une mission distincte sur l’approche du système. La recette couvre le départ depuis la fiche, le rapport personnel d’un commandant extérieur, le titre de défense, la fin au dixième tour et le relais au siège à l’impact. [Règles et simulation](VORACLYS.md#intercepter-la-poursuite).
+
+## Chasse à Voraclys — préparation et rapports du 3 décembre 2026
+
+Les nouvelles chasses figent le cycle de trois attaques dans l’aperçu Admin. Le devis de flotte et le rapport de combat reprennent les attaques de l’apparition. [Règles de combat](VORACLYS.md#engager-la-flotte-et-secourir-la-colonie).
+
+Le récit se poursuit dans les fiches des événements. La préparation reprend les étapes et le récapitulatif de Flottes. Les conséquences sont visibles dès le choix des vaisseaux et le devis chiffre les dégâts potentiels. Les flottes entrantes du propriétaire signalent la poursuite. Les rapports personnels des engagements rejoignent la catégorie Combat. [Parcours et migration](VORACLYS.md).
+
+## Voraclys — 3 décembre 2026
+
+Après l’observation sur Galaxie, le chantier étend l’assistant aux chasses configurables, au premier assaut, aux secours, aux morsures et à la reconstruction. Le [suivi de la chasse](VORACLYS.md) précise les règles et la recette.
+
+## Défense de Northpol — 3 décembre 2026
+
+En développement, l’administration peut reprogrammer un brouillon sur une journée et publier les douze vagues pirates T1. Le tiroir Événements ouvre le rapport de détection de la prochaine vague. La préparation Northpol et l’escorte pirate reprennent les trois étapes de Flottes. Chaque commandant peut défendre Northpol, alliée de tous, ou entrer en orbite pour plusieurs vagues. Après les douze résultats, le convoi remet les matériaux en boîte personnelle valable un an. Les retraits se répartissent entre les colonies dans la limite de leurs entrepôts. [Parcours Northpol](DEFENSE_NORTHPOL.md).
+
+## Surveillance des colonies menacées — 3 décembre 2026
+
+Le relais construit et les orbites alliées transmettent les attaques détectées à Vue générale et à Galaxie. Les avis d’espionnage reçus sur place rejoignent Rapports. [Règles de surveillance](REGLES.md#surveillance-des-colonies-menacées).
+
+## Équilibrage de l’espionnage — 3 décembre 2026
+
+Lot en branche dédiée. Le rapport existant distingue stocks, présence de forces et composition précise. Son lien vers le simulateur conserve les informations inconnues et l’audience privée. La recette couvre aussi les arrivées concurrentes et les rapports historiques. [Règles et probabilités](REGLES.md#espionnage).
+
 ## Retours des joueurs — 1er décembre 2026
 
 Le sélecteur d’escorte indique les contres propres à la formation pirate révélée. Les cartes de Mes colonies affichent les points de bâtiments de chaque planète au propriétaire. Dans les conversations, les boutons appliquent la mise en forme et les captures peuvent être collées ou jointes. La livraison des images sur une autre instance nécessite la migration documentée dans le [guide de la messagerie](MESSAGERIE_MARKDOWN.md).
@@ -2263,9 +2303,7 @@ de récompense. Espionnage, colonisation et entraînement restent hors lot.
 ### Premiers pas : rapport d’espionnage PNJ et première colonisation
 
 Le premier rapport d’une vraie mission d’espionnage arrivée sur un monde PNJ
-natif sans propriétaire valide la découverte du parcours. Un rapport
-« détecté » ne fournit aucun renseignement ; même sans détection, les
-informations peuvent être partielles ou absentes. Le guide explique de viser
+natif sans propriétaire valide la découverte du parcours. Le contenu du rapport suit les [règles d’espionnage](REGLES.md#espionnage). Le guide explique de viser
 une planète connue, de prévoir une sonde consommée, et de retenter avec une
 nouvelle sonde si nécessaire. Il ne présélectionne aucune destination et ne
 lance aucune mission.
@@ -2321,9 +2359,7 @@ un PNJ natif connu, jamais un joueur ni un empire oublié. Si la cible cesse
 d’être éligible avant l’arrivée, la mission guidée n’exécute pas l’espionnage.
 Un rapport effectivement produit avec perte réelle de la sonde restaure une
 sonde au hangar de départ, détectée ou non, une seule fois par compte.
-Un rapport « détecté » peut ne contenir aucun renseignement ; le pilote ne
-change pas les résultats tactiques, les sondes consommées en dehors du guide
-ni la campagne à venir. Aucun barème de progression cible n’est mesuré ici.
+Le guide utilise le résultat tactique de la mission. Aucun barème de progression cible n’est mesuré ici.
 
 Déploiement local futur : appliquer normalement en base dédiée la migration
 additive `Version20261120000830` (drapeaux à faux pour les actions existantes,

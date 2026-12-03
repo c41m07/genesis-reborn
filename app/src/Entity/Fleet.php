@@ -5,6 +5,8 @@ use Doctrine\ORM\Mapping as ORM;
 
 class Fleet
 {
+    public const int MAX_ORBIT_HOURS = 168;
+
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public ?int $id = null;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable: false)]

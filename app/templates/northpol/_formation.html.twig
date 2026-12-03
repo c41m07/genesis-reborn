@@ -1,0 +1,16 @@
+<div class="northpol-formation">
+    {% if wave.formation %}
+        <ul class="list-unstyled mb-2">
+            {% for unit in wave.formation %}
+                {% set ship = catalog[unit.slug]|default(null) %}
+                <li class="d-flex align-items-center gap-2 py-1">
+                    {% if ship %}<img width="64" height="42" alt="" src="{{ asset('images/catalog/ships/' ~ unit.slug ~ '__' ~ unit.tier ~ '.webp') }}">{% endif %}
+                    <span><strong>{{ unit.quantity|quantity(0) }} × {{ ship.tier_labels[unit.tier]|default(ship.label|default(unit.slug|catalog_label)) }}</strong>
+                    · {{ {basic:'Basique', intermediate:'Intermédiaire', superior:'Supérieur'}[unit.tier]|default(unit.tier|catalog_label) }}</span>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>La composition de cette vague est inconnue.</p>
+    {% endif %}
+</div>

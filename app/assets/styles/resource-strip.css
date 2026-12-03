@@ -25,36 +25,72 @@ body[data-theme="light"] .resource-strip .resource-protection-legend{color:#2263
 .app-frame:has(> .resource-event-stack > .resource-strip){--resource-stack-height:88px}
 .event-drawer summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .topbar > .event-drawer-wrap{flex:none;--event-padding-inline:14px;--event-label-gap:9px}
-.event-drawer{border:0 solid #397b82;border-radius:6px;background:#10272d;color:#e7f5f4}
-.event-drawer summary{list-style:none;cursor:pointer;gap:14px;padding:10px var(--event-padding-inline);font-size:11px;font-weight:700;letter-spacing:.04em;color:#a7ece5}
-.event-drawer summary::-webkit-details-marker{display:none}
-.event-drawer summary>span:first-child{gap:var(--event-label-gap)}
-.event-drawer summary i{width:7px;height:7px;border-radius:50%;background:#77d5c8;box-shadow:0 0 9px #77d5c899}
-.event-drawer-count{display:grid;place-items:center;min-width:21px;height:21px;border-radius:50%;background:#21494f;color:#d5faf5;font-size:10px}
-/* Rattaché à la topbar, le panneau recouvre les ressources sans passer derrière ni modifier le flux. */
-.event-drawer-list{position:absolute;top:100%;right:24px;z-index:1;width:min(420px,calc(100% - 48px));max-height:min(55dvh,480px);overflow:auto;padding:2px 14px 11px;border:1px solid #397b82;border-radius:6px;background:#10272d;box-shadow:0 8px 22px #02081066}
-.event-drawer-item{display:block;padding:11px 0;border-bottom:1px solid #397b823d}
-.event-drawer-item>div{min-width:0}
-.event-drawer-item strong{display:block;overflow-wrap:anywhere}
-.event-drawer-item strong{font-size:11px;color:#effafa}
-.event-drawer-item small{margin-top:4px;font-size:9px;color:#99b9bc}
-.event-drawer-item p{margin:6px 0;font-size:11px;line-height:1.5;color:#c1d7d9;overflow-wrap:anywhere}
-.event-drawer-item time{font-size:11px;font-weight:700;color:#8de2d7;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.event-drawer-link{display:inline-block;margin-top:11px;font-size:10px;color:#8de2d7}
-.event-drawer-list > .event-drawer-link{margin-inline-end:12px}
-.event-drawer summary{min-height:44px;border:1px solid;border-color:inherit;border-radius:inherit}
-.event-drawer-arrow{font-size:20px;line-height:1;color:#a7ece5;transition:transform .18s ease}
-.event-drawer[open] .event-drawer-arrow{transform:rotate(180deg)}
-body[data-theme="light"] .event-drawer-arrow{color:#174d4b}
-body[data-theme="light"] :is(.event-drawer,.event-drawer-list){background:#e8f7f5;border-color:#74b9b2;color:#183439}
-body[data-theme="light"] .event-drawer summary,body[data-theme="light"] .event-drawer-item strong{color:#174d4b}
-body[data-theme="light"] .event-drawer-item small,body[data-theme="light"] .event-drawer-item p{color:#526d70}
-@media(max-width:740px){
-    .topbar > .event-drawer-wrap{--event-padding-inline:8px}
-    .event-drawer summary{gap:6px}
-    .event-drawer-list{right:10px;width:min(420px,calc(100% - 20px))}
-    .event-drawer-item{gap:8px}.event-drawer-item time{font-size:10px}
+.event-drawer { color: var(--text); }
+body[data-theme="light"] .event-drawer { --accent: #175c64; --gold: #80551b; --muted: #4e626f; }
+.event-drawer summary {
+    min-height: 44px;
+    gap: 10px;
+    padding: 6px var(--event-padding-inline);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
 }
+.event-drawer[open] summary { border-color: var(--accent); }
+.event-drawer summary::-webkit-details-marker { display: none; }
+.event-drawer-title { gap: var(--event-label-gap); }
+.event-drawer-title i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.event-drawer-count { min-width: 21px; padding: 2px 6px; border-radius: 1em; background: var(--line); color: var(--text); text-align: center; }
+.event-drawer-arrow { font-size: 18px; line-height: 1; }
+.event-drawer[open] .event-drawer-arrow { transform: rotate(180deg); }
+
+/* En deux rangées, ancrer le panneau sous toute la barre pour garder les raccourcis accessibles. */
+.event-drawer-list {
+    position: absolute;
+    z-index: 1;
+    top: 100%;
+    right: 8px;
+    box-sizing: border-box;
+    width: min(420px, calc(100% - 16px));
+    max-height: min(65dvh, 640px, calc(100dvh - var(--topbar-height) - 16px));
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-top: 2px solid var(--accent);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--text);
+    box-shadow: 0 8px 22px #02081055;
+}
+@media (min-width: 1251px) {
+    .topbar > .event-drawer-wrap { position: relative; align-self: stretch; display: flex; align-items: center; }
+    .event-drawer-list { left: 0; right: auto; width: 420px; }
+}
+@media (max-width: 740px) {
+    .topbar > .event-drawer-wrap { --event-padding-inline: 8px; }
+    .event-drawer summary { gap: 6px; }
+}
+.event-drawer-item { padding: 14px 0 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.event-drawer-kind { color: var(--accent); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.event-drawer-kind--challenge { color: var(--gold); }
+.event-drawer-item h2 { margin: 4px 0; font-size: 18px; line-height: 1.25; color: var(--text); }
+.event-drawer-item p { margin: 6px 0; font-size: 13px; line-height: 1.5; color: var(--text); }
+.event-drawer-item .event-drawer-date, .event-drawer-countdown { color: var(--muted); font-size: 13px; }
+.event-drawer-countdown { gap: 0 .35em; }
+.event-drawer-item time, .event-drawer-stats dd { font-variant-numeric: tabular-nums; }
+.event-drawer-item .event-drawer-stats { margin: 8px 0 4px; }
+.event-drawer-stats > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; border: 0; padding: 0; }
+.event-drawer-stats dt, .event-drawer-stats dd { margin: 0; font-size: 12px; color: var(--text); }
+.event-drawer-item .challenge-progress { display: block; width: 100%; height: 6px; accent-color: var(--gold); }
+.event-drawer-list .event-drawer-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+.event-drawer-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.event-drawer-footer { column-gap: 16px; padding-block: 4px; }
+.event-drawer-footer a { font-size: 12px; }
 
 .resource-strip .resource-protection-duration{display:block;color:var(--green);margin-top:2px}
 body[data-theme="light"] .resource-strip .resource-protection-duration{color:#226344}
@@ -91,13 +127,6 @@ body[data-theme="light"] .player-protection-shield{color:#226344}
        Sans contrôleur actif, les deux zones restent consultables avec leurs commandes natives. */
 }
 
-.event-drawer-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;margin:8px 0;font-size:11px}
-.event-drawer-stats div{min-width:0}.event-drawer-stats dt{color:#b3cdd0}.event-drawer-stats dd{margin:2px 0;color:#effafa;font-weight:700;overflow-wrap:anywhere}
-.event-drawer-countdown{gap:8px;margin-top:9px;color:#b3cdd0;font-size:10px}.event-drawer-countdown time{white-space:nowrap}
-body[data-theme="light"] .event-drawer-item p,body[data-theme="light"] .event-drawer-stats dt,body[data-theme="light"] .event-drawer-countdown{color:#365b60}
-body[data-theme="light"] .event-drawer-stats dd{color:#174d4b}
-body[data-theme="light"] .event-drawer-link,body[data-theme="light"] .event-drawer-countdown time{color:#175c64}
-
 .resource-strip .resource-planet{min-width:0}
 .resource-strip .resource-planet>div{flex:1;min-width:0;max-width:100%}
 .resource-strip .resource-planet strong{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -120,3 +149,5 @@ body[data-theme="light"] .event-drawer-link,body[data-theme="light"] .event-draw
 .resource-economy .resource-economy-cost-row,.resource-economy .resource-economy-net{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .resource-economy .economy-input-values{list-style:none;padding:0;margin:0;text-align:right}.resource-economy .economy-input-values li{margin:0}
 .resource-economy-consumers{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:12px;margin-top:14px}.resource-economy-consumers caption{text-align:left;font-weight:700;padding:0 0 8px;color:var(--text)}.resource-economy-consumers th,.resource-economy-consumers td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right}.resource-economy-consumers th:first-child{text-align:left;overflow-wrap:anywhere}.resource-economy-consumers td{white-space:nowrap}.resource-economy-consumers thead th{font-size:11px}.resource-economy details{margin-top:12px}.resource-economy summary{cursor:pointer}
+.event-drawer-actions { display: flex; flex-wrap: wrap; column-gap: .9rem; }
+.event-drawer-item > a + a { margin-inline-start: .7rem; }

@@ -26,6 +26,11 @@ framework:
             'App\Message\AdventCaptureDue': async
             'App\Message\QueueItemFinished': async
             'App\Message\FleetArrived': async
+            'App\Message\NorthpolConvoyDue': async
+            'App\Message\NorthpolRewardsDue': async
+            'App\Message\VoraclysDue': async
+            'App\Message\VoraclysColonyDue': async
+            'App\Message\NorthpolWaveDue': async
             'App\Message\MarketConvoyDue': async
             'App\Message\PirateReconnaissanceDue': async
             'App\Message\PirateAttackDue': async

@@ -1,0 +1,132 @@
+{% extends 'base.html.twig' %}
+{% block title %}Défense de Northpol · Genesis Reborn{% endblock %}
+{% block body %}
+{% set zone = player_timezone() %}
+<div class="events-space event-redesign advent-board northpol-board" data-page-sections="disabled">
+    <header class="page-heading advent-board-heading">
+        <picture class="advent-heading-picture overflow-hidden" aria-hidden="true">
+            <img src="{{ asset('images/events/northpol-720.webp') }}" srcset="{{ asset('images/events/northpol-720.webp') }} 720w, {{ asset('images/events/northpol-1536.webp') }} 1536w"
+                 sizes="(max-width: 1020px) 100vw, calc(100vw - 260px)" alt="" width="1536" height="512" decoding="async">
+        </picture>
+        <div>
+            <p class="badge">{{ board.start|date('d/m', zone) }}{% if board.start|date('Y-m-d', zone) != board.last|date('Y-m-d', zone) %} au {{ board.last|date('d/m', zone) }}{% endif %} · Événement coopératif</p>
+            <h1>Défense de Northpol</h1>
+            <p>Northpol est l’alliée de tous les joueurs. Envoyez une flotte défendre une vague ou rester en orbite contre les pirates.</p>
+        </div>
+        <div class="advent-links"><a class="secondary" href="{{ path('app_game_events') }}">Retour aux événements</a></div>
+    </header>
+
+    <section class="panel mb-3" aria-labelledby="northpol-lore">
+        <h2 id="northpol-lore">Les feux de Northpol</h2>
+        <p>Sur Northpol, on apprend aux enfants à compter par trois. C’est le nombre de feux bleus qu’un pilote doit voir ensemble pour savoir que ses patins sont dans l’axe de la piste. La lampe orange, tout au bout, se distingue à peine derrière la neige. Pourtant, de toutes les lampes du port, c’est la seule que les mécaniciens rentrent au chaud pour la réparer eux-mêmes.</p>
+        <p>Elle vient du <i>Sterne</i>. Le premier hiver, ce cargo s’était posé sur le ventre. Ses mécaniciens découpèrent la balise dans la coque et la dressèrent au bord de la glace pour guider un vaisseau de secours. À l’ouverture du sas, la cheffe de quart reconnut sur les manteaux l’emblème d’un empire en guerre avec le sien. Dans le registre, à la ligne réservée au pavillon, elle écrivit « quarante-sept couchettes à préparer ». La page est encore au bureau des arrivées.</p>
+        <details><summary>Lire la transmission des veilleurs</summary>
+            <p>La première nuit des raids, un apprenti avait déjà la main sur le coupe-circuit. Du ciel, les pirates devaient voir les pistes à des milliers de kilomètres. Sur la fréquence d’approche, une voix demanda qu’on laisse la lumière encore un peu. Un remorqueur descendait avec du givre sur sa verrière. Son pilote distinguait deux feux bleus. Il cherchait le troisième.</p>
+            <p>La cheffe de quart écarta la main du garçon et lui passa le micro. Il guida le remorqueur jusqu’à la lampe orange. Puis il lut sur la même fréquence les silhouettes et l’heure d’arrivée de la première vague pirate. Un commandant répondit qu’il pouvait couvrir cette vague avant de rentrer. Un autre avait embarqué assez de carburant pour rester en orbite. Il demanda les horaires des suivantes.</p>
+            <p>Le registre de ce jour-là tient sur deux pages. À gauche, les douze vagues pirates, chacune avec son heure de passage. À droite, les indicatifs de ceux qui viendraient tenir le ciel. Le pilote du remorqueur ajouta le sien tout en bas, puis expliqua, un peu gêné, qu’il n’avait pas de canon. L’apprenti lui tendit les clés de l’atelier. Il restait des couchettes à monter.</p>
+        </details>
+    </section>
+
+    <div class="row g-3">
+        <div class="col-12 col-lg-7">
+            <section class="panel h-100" aria-labelledby="northpol-progress">
+                <h2 id="northpol-progress">Progression de la défense</h2>
+                <p><strong>{{ board.wins }} / {{ board.waves|length }}</strong> victoires · Objectif : {{ board.goal }} victoires</p>
+                <p><strong>{{ board.credits }}</strong> contribution{{ board.credits == 1 ? '' : 's' }}{% if board.tier and not board.pirateRewards %} · Palier {{ board.tier }}{% endif %}</p>
+                {% if board.pirateRewards %}<p>Après neuf victoires collectives et deux vagues créditées, votre convoi rapporte 100 % du coût des pirates détruits sur chacune de vos vagues créditées.</p>{% endif %}
+                <ol class="d-flex flex-wrap gap-2 list-unstyled" aria-label="Résultat des vagues">
+                    {% for wave in board.waves %}
+                        <li><span class="badge northpol-wave" data-result="{{ {'Victoire':'won', 'Défaite':'lost', 'À venir':'upcoming', 'Résultat en attente':'processing'}[wave.label] }}" aria-label="Vague {{ wave.waveNumber }}, {{ wave.label }}">
+                            {{ wave.waveNumber }} · {{ {'Victoire':'✓', 'Défaite':'×', 'À venir':'›', 'Résultat en attente':'…'}[wave.label] }}
+                        </span></li>
+                    {% endfor %}
+                </ol>
+                {% if board.success %}
+                    <p>Northpol est sauvée.</p>
+                {% elseif board.resolved == board.waves|length and board.resolved > 0 %}
+                    <p>Objectif non atteint. Aucun convoi ne partira pour cette édition.</p>
+                {% else %}
+                    <p>{{ board.resolved }} vague{{ board.resolved == 1 ? '' : 's' }} résolue{{ board.resolved == 1 ? '' : 's' }}. Le résultat final est confirmé après les douze résultats.</p>
+                {% endif %}
+            </section>
+        </div>
+        <div class="col-12 col-lg-5">
+            <section class="panel h-100" id="northpol-detection" aria-labelledby="northpol-next" tabindex="-1">
+                <h2 id="northpol-next">{% if board.next %}Vague {{ board.next.number }}{% if board.next.number == board.waves|length %} · Dernière vague{% endif %}{% else %}Prochaine vague{% endif %}</h2>
+                {% if board.next %}
+                    <p><strong><time datetime="{{ board.next.startsAt|date('c', 'UTC') }}">{{ board.next.startsAt|date('d/m à H:i', zone) }}</time></strong> · {{ zone }}</p>
+                    <h3>Rapport de détection</h3>
+                    {% include 'northpol/_formation.html.twig' with {wave:board.next, catalog:ships} only %}
+                    <p>La flotte doit arriver au plus tard au début de la vague.</p>
+                    <a class="primary" href="{{ path('app_northpol_fleet', {id: board.id, wave: board.next.id}) }}">Préparer une flotte</a>
+                {% elseif board.pending %}
+                    <p>Les résultats des vagues en cours de traitement ne sont pas encore confirmés.</p>
+                {% else %}
+                    <p>Aucune prochaine vague annoncée.</p>
+                {% endif %}
+            </section>
+        </div>
+        <div class="col-12">
+            <section class="panel" id="northpol-convoi" aria-labelledby="northpol-convoi-title">
+                <h2 id="northpol-convoi-title">Destination du convoi</h2>
+                {% if destination %}
+                    <p><strong>{{ destination.name }} · {{ destination.coordinates }}</strong></p>
+                {% elseif convoy %}
+                    <p>Aucune destination valide actuellement.</p>
+                {% endif %}
+                {% if board.immediateConvoy %}<p>Livraison dès la résolution des douze vagues.</p>
+                {% else %}<p>Départ le <time datetime="{{ board.dispatch|date('c', 'UTC') }}">{{ board.dispatch|date('d/m à H:i', player_timezone()) }}</time> · arrivée prévue le <time datetime="{{ board.arrival|date('c', 'UTC') }}">{{ board.arrival|date('d/m à H:i', player_timezone()) }}</time> ({{ player_timezone() }}).</p>{% endif %}
+                {% if board.pirateRewards and convoy.stage|default('') != 'delivered' %}<p>Votre convoi remet une boîte valable un an. Vous choisirez la colonie et les quantités à chaque retrait.</p>{% endif %}
+                {% set stage = convoy.stage|default(null) %}
+                {% if stage == 'processing' %}
+                    <p class="northpol-state" data-state="processing"><strong>Traitement en cours.</strong> Le convoi n’a pas encore été remis. Aucun rapport n’est disponible pour l’instant.</p>
+                {% elseif stage == 'recoverable' %}
+                    <p class="northpol-state" data-state="recoverable"><strong>Lot à récupérer.</strong> {{ convoy.reason == 'destination' ? 'La destination n’est plus disponible.' : 'La colonie ne peut pas recevoir le lot entier.' }} La cargaison est conservée.</p>
+                {% elseif stage == 'delivered' %}
+                    <p class="northpol-state" data-state="delivered"><strong>Livraison confirmée.</strong></p>
+                    {% if convoy.boxed|default(false) %}<a class="secondary" href="{{ path('app_inventory_boxes') }}">Voir mes boîtes</a>{% endif %}
+                    {% if convoy.reportAvailable %}
+                        <a class="secondary" href="{{ path('app_northpol_report', {id: convoy.id}) }}">Ouvrir le rapport privé</a>
+                    {% endif %}
+                {% elseif stage == 'traveling' %}
+                    <p data-controller="pirate-countdown" data-pirate-countdown-deadline-value="{{ board.arrival|date('c', 'UTC') }}" data-pirate-countdown-server-value="{{ board.now|date('c', 'UTC') }}">
+                        <strong>Convoi en route.</strong><span data-pirate-countdown-target="remaining" hidden></span>
+                    </p>
+                {% elseif stage == 'scheduled' %}
+                    <p><strong>Convoi programmé.</strong></p>
+                {% elseif board.tier and board.pirateRewards and not board.hasCreditedLosses %}
+                    <p>Aucun pirate détruit sur vos vagues créditées. Aucun convoi à recevoir.</p>
+                {% elseif board.tier %}
+                    <p><strong>Récompense en préparation.</strong> Aucun convoi n’est encore programmé.</p>
+                {% else %}
+                    <p>Un convoi est prévu si Northpol est sauvée et si vous avez contribué à au moins deux vagues.</p>
+                {% endif %}
+
+                {% if convoy.cargo is defined %}
+                    <details class="rr-fold mb-3">
+                        <summary>Cargaison du convoi</summary>
+                        {% include 'northpol/_cargo.html.twig' with {cargo: convoy.cargo} %}
+                    </details>
+                {% endif %}
+                {% set preselect = board.immediateConvoy and not convoy and board.now < board.dispatch %}
+                {% if colonies and (preselect or convoy.canChooseDestination|default(false) or convoy.canRecover|default(false)) %}
+                    <form class="d-flex flex-wrap align-items-end gap-2" method="post" action="{{ path('app_northpol_destination', {id: board.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('northpol-' ~ board.id ~ '-' ~ member.id) }}">
+                        <div>
+                            <label for="northpol-colony">Choisir une colonie</label>
+                            <select class="form-select" id="northpol-colony" name="colony" required>
+                                {% for colony in colonies %}
+                                    <option value="{{ colony.id }}"{% if destination and destination.id == colony.id %} selected{% endif %}>{{ colony.name }} · {{ colony.coordinates }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <button class="primary" type="submit" name="action" value="{{ preselect ? 'preselect' : (convoy.canRecover|default(false) ? 'recover' : 'choose') }}">{{ convoy.canRecover|default(false) ? 'Récupérer le lot entier' : 'Enregistrer la destination' }}</button>
+                    </form>
+                {% elseif convoy.canRecover|default(false) %}
+                    <p>Le lot reste disponible. Revenez lorsque vous posséderez une colonie pouvant le recevoir.</p>
+                {% endif %}
+            </section>
+        </div>
+    </div>
+</div>
+{% endblock %}

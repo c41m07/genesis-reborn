@@ -83,6 +83,48 @@ test('Renseignements : rangs actuels, ancien format, ressources et détection', 
   await expect(page.getByRole('table')).toHaveCount(0);
 });
 
+test('Composition exacte : le simulateur reprend les rangs et laisse les recherches inconnues', async ({ page }) => {
+  const email = await enter(page);
+  const project = process.env.BROWSER_ROUTER;
+  const snapshot = {
+    detail: 'exact',
+    resources: { metal: { label: 'Métal', stock: 12000 } },
+    fleets: {
+      'fighter:basic': { label: 'Escadre basique', tier: 'basic', quantity: 12 },
+      'fighter:superior': { label: 'Escadre supérieure', tier: 'superior', quantity: 31 },
+    },
+    defenses: { 'ground_turret_anti_light:intermediate': { label: 'Tourelle', tier: 'intermediate', quantity: 7 } },
+  };
+  runIsolatedSql(project, `INSERT INTO espionage_report (sender_id,target_id,result,created_at,probes_sent,intel_categories,detection_chance,sender_espionage_level,target_espionage_level,target_counter_espionage_level,snapshot)
+    SELECT pu.id, planet.id,'success',UTC_TIMESTAMP(),1,3,30,19,19,19,${quote(JSON.stringify(snapshot))}
+    FROM player_universe pu JOIN player p ON p.id=pu.player_id JOIN planet ON planet.owner_id=pu.id
+    WHERE p.email=${quote(email)} LIMIT 1`);
+  const id = Number(queryIsolatedSql(project, 'SELECT MAX(id) FROM espionage_report'));
+  for (const [theme, width] of [['dark', 1920], ['light', 390]]) {
+    if (theme === 'light') {
+      await page.goto('/profil/preferences');
+      await page.getByLabel('Thème de l’interface').selectOption('light');
+      await page.getByRole('button', { name: 'Enregistrer les paramètres' }).click();
+    }
+    await page.setViewportSize({width, height: 900});
+    await page.goto('/rapports/espionnage/' + id);
+    await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
+    await expect(page.getByText('Renseignement · Composition exacte', {exact: true})).toBeVisible();
+    for (const label of ['Flottes', 'Défenses fixes']) {
+      await page.locator('.rr-fold summary').filter({ hasText: label }).press('Enter');
+    }
+    for (const [unit, rank, count] of [['Escadre basique','T1','12'], ['Escadre supérieure','T3','31'], ['Tourelle','T2','7']]) {
+      await expect(page.getByRole('row').filter({hasText:unit}).getByRole('cell')).toHaveText([rank, count]);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.getByRole('link', {name:'Ouvrir dans le simulateur'}).press('Enter');
+    await expect(page.locator('#sim-defender-ships-fighter-superior')).toHaveValue('31');
+    await expect(page.locator('#sim-defender-defenses-ground_turret_anti_light-intermediate')).toHaveValue('7');
+    await expect(page.locator('#sim-defender-research-weapons_engineering-basic')).toHaveValue('');
+    await expect(page.locator('#sim-defender-fortress-fortress-basic')).toHaveValue('');
+  }
+});
+
 test('Combats : filtre économique, pertes lisibles et défilement clavier', async ({ page }, testInfo) => {
   const email = await enter(page);
   const project = process.env.BROWSER_ROUTER;
@@ -164,10 +206,14 @@ test('Combats : filtre économique, pertes lisibles et défilement clavier', asy
   await expect(reconstruction.getByRole('row').filter({hasText:'Tourelle ionique · Intermédiaire'}).getByRole('cell')).toHaveText(['10','3','7']);
   for (const width of [1920,1440,768,390,320]) {
     await page.setViewportSize({width,height:900});
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    const [left,right] = await Promise.all([camps.first().boundingBox(),camps.last().boundingBox()]);
-    if (width >= 1440) expect(right.x).toBeGreaterThanOrEqual(left.x+left.width);
-    else expect(right.y).toBeGreaterThanOrEqual(left.y+left.height);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    // Mesurer les deux camps dans la même mise en page, après le redimensionnement.
+    await expect.poll(() => camps.evaluateAll((elements, viewport) => {
+      if (elements.length !== 2) return false;
+      const [left, right] = elements.map(element => element.getBoundingClientRect());
+      const ordered = viewport >= 1440 ? right.left >= left.right : right.top >= left.bottom;
+      return document.documentElement.scrollWidth <= viewport && ordered && left.width > 0 && right.width > 0;
+    }, width), { message: `Camps alignés sans débordement à ${width} px` }).toBe(true);
     await page.screenshot({path:testInfo.outputPath(`rapport-combat-${width}.png`),fullPage:true,animations:'disabled'});
   }
   await summary.press('Enter');

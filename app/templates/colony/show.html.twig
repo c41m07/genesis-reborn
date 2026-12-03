@@ -37,9 +37,15 @@
   <img class="pont-paysage" src="{{ asset('art/horizon-colonie.webp') }}" alt="">
   <div class="pont-legende"><div><p>Commandement <span>/</span> Vue générale</p>
    <h1 id="pont-colonie">{{ planet.name }}</h1>
+   {% for appearance, damage in planet.voraclysDamage|default([]) %}
+       {% if damage.owner == membership.id %}
+           <a class="secondary" href="{{ path('app_voraclys_colony', {id: planet.id, event: appearance}) }}">Voraclys · {{ damage.stage == 'scar' ? 'Monde balafré' : 'Situation de la colonie' }}</a>
+       {% endif %}
+   {% endfor %}
    <div class="pont-position">{{ ui.icon('galaxy') }} {{ planet.coordinates() }} <span>·</span> {{ chrome.vacation ? 'Colonie en vacances' : 'Colonie active' }}</div>
   </div><a class="pont-carte" href="{{ path('app_map_v2') }}">{{ ui.icon('galaxy') }} Explorer la galaxie <span aria-hidden="true">↗</span></a></div>
 </section>
+<div data-watch-panel>{% include 'ui/fleet_alerts.html.twig' with {alerts:chrome.fleetAlerts|default([]), timezone:preferences.timezone} only %}</div>
 <div class="pont-travail">
 <div class="pont-local">
 <section class="pont-empire-bloc"><h2>Votre empire</h2>    <div class="pont-empire">
@@ -70,6 +76,7 @@
 <aside class="core-empire-watch panel" aria-labelledby="core-empire-watch-title">
     <h2 id="core-empire-watch-title">{{ ui.icon('notifications') }} À surveiller</h2>
     <p>Prochaines échéances de votre empire · {{ membership.universe.name }}</p>
+    <div data-voraclys-visits>{% include 'colony/_voraclys_visits.html.twig' with {visits:voraclys_visits,timezone:preferences.timezone} only %}</div>
     {% include 'colony/_overview_deadlines.html.twig' %}
     {% include 'colony/_overview_attention.html.twig' %}
 </aside>

@@ -48,8 +48,10 @@
                 <small id="box-reason-help">Obligatoire · 1 000 caractères maximum</small>
             </div>
             {# Une correction conserve le choix soumis ; le serveur vérifie toujours la confirmation. #}
-            <label class="admin-intervention-confirm"><input type="checkbox" name="confirmed" value="1"{% if draft.confirmed|default('') == '1' %} checked{% endif %} required> Je confirme ces modèles et leurs plafonds pour {{ universe.name }}.</label>
-            <button class="primary">Enregistrer les modèles de boîtes</button>
+            <div class="console-decision">
+                <label class="admin-intervention-confirm"><input type="checkbox" name="confirmed" value="1"{% if draft.confirmed|default('') == '1' %} checked{% endif %} required> Je confirme ces modèles et leurs plafonds pour {{ universe.name }}.</label>
+                <button class="primary">Enregistrer les modèles de boîtes</button>
+            </div>
         </div>
     </fieldset>
 </form>

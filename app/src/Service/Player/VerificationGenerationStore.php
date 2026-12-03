@@ -36,7 +36,7 @@ final class VerificationGenerationStore
         return $this->withPendingPlayer($playerId, function (array $player) use ($playerId, $keyId, $expiry, $keys): array {
             // Un lien historique encore valide ne peut pas être reproduit ;
             // ne pas réinterpréter, supprimer ou remplacer son empreinte.
-            $now = $this->clock->now();
+            $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
             $legacy = $this->db->fetchOne('SELECT id FROM player_email_verification_token WHERE player_id = ? AND expires_at > ? LIMIT 1 FOR UPDATE', [$playerId, $now->format('Y-m-d H:i:s')]);
             if ($legacy !== false) {
                 return $this->preparation('legacy_active');
@@ -112,7 +112,7 @@ final class VerificationGenerationStore
             // La validation du compte et l'épuisement du lien sont atomiques.
             // Les empreintes historiques, même expirées, ne sont pas supprimées.
             $this->db->update('player_verification_generation', ['state' => 'consumed'], ['player_id' => $playerId]);
-            $this->db->update('player', ['email_verified_at' => $this->clock->now()->format('Y-m-d H:i:s')], ['id' => $playerId]);
+            $this->db->update('player', ['email_verified_at' => $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s')], ['id' => $playerId]);
             return true;
         }) ?? false;
     }
@@ -134,7 +134,7 @@ final class VerificationGenerationStore
             if ($existing !== false) {
                 return hash_equals($existing, $keyHash) ? 'replayed' : 'blocked';
             }
-            $now = $this->clock->now();
+            $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
             $zone = $now->getTimezone();
             $resolved = new \DateTimeImmutable($request['resolved_at'], $zone);
             $cooldown = new \DateTimeImmutable($request['cooldown_until'], $zone);

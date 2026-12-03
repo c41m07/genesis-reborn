@@ -136,6 +136,8 @@ test('Avent : ouvrir sans JavaScript une boîte après la clôture du calendrier
 });
 
 test('Avent consolidé : tranche avant choix, élection et versement clavier en format mobile', async ({ page, browser, baseURL }) => {
+    // Le même empire parcourt les cadeaux au clavier puis dix présentations du calendrier.
+    test.setTimeout(180_000);
     const project = process.env.BROWSER_ROUTER;
     const now = Date.now();
     const doors = Object.fromEntries(Array.from({ length: 24 }, (_, index) => [index + 1, {
@@ -236,8 +238,11 @@ test('Avent consolidé : tranche avant choix, élection et versement clavier en 
             await openAdventDocument(page, '/evenements/avent/' + edition + '#advent-door-6');
             // À l’arrivée, le guide est replié. Une fois ouvert, il réserve sa place au-dessus des portes.
             if (width === 1920) {
-                await page.evaluate(() => { window.scrollTo(0, 0); });
-                await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+                await page.evaluate(() => document.fonts.ready.then(() => undefined));
+                await expect.poll(() => page.evaluate(() => {
+                    window.scrollTo({ top: 0, behavior: 'instant' });
+                    return window.scrollY;
+                })).toBe(0);
                 const calendarTop = await page.locator('.advent-calendar').evaluate((calendar) => calendar.getBoundingClientRect().top);
                 expect(calendarTop).toBeLessThan(635);
             }

@@ -6,7 +6,7 @@
                 <dt>{{ event.label }}</dt>
                 <dd{% if event.countdown %} data-controller="pirate-countdown" data-pirate-countdown-deadline-value="{{ event.at }}"
                     data-pirate-countdown-server-value="{{ date()|date('c','UTC') }}"{% endif %}>
-                    <time datetime="{{ event.at }}">{{ event.at|date('d/m/Y à H:i:s', 'UTC') }} UTC</time>
+                    <time datetime="{{ event.at }}">{{ event.at|date('d/m/Y à H:i:s', player_timezone()) }} {{ player_timezone() }}</time>
                     {% if event.countdown %}<span data-pirate-countdown-target="remaining" hidden></span>{% endif %}
                 </dd>
             </div>
