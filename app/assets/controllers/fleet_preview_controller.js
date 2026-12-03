@@ -37,7 +37,21 @@ export default class extends Controller {
         if (this.submitButton) {
             this.submitButton.disabled = true;
         }
-        this.timer = setTimeout(() => this.estimate(), 300);
+        this.timer = setTimeout(() => {
+            // Les listes arrivent de façon asynchrone et peuvent signaler un
+            // champ encore vide. Le devis n'a de sens qu'après un choix réel.
+            if (!this.hasDestination()) {
+                if (this.hasResultTarget) this.resultTarget.textContent = 'Choisissez une destination pour estimer le trajet.';
+                return;
+            }
+            this.estimate();
+        }, 300);
+    }
+
+    hasDestination() {
+        const mode = this.element.querySelector('[name="destination_mode"]:checked')?.value || 'custom';
+        const destination = this.element.elements.namedItem(mode === 'custom' ? 'coordinates' : mode + '_destination');
+        return Boolean(destination && !destination.disabled && destination.value.trim());
     }
 
     async estimate(event) {
