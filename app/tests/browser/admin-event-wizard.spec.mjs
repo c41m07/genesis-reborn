@@ -562,7 +562,7 @@ test('Voraclys chiffre le tribut selon les choix de l’assistant avec et sans J
   const admin = await enter(page, true, 'Omega');
   const name = 'Tribut de Voraclys';
   const coordinate = queryIsolatedSql(process.env.BROWSER_ROUTER, `SELECT CONCAT(REPLACE(g.name,'Galaxie ',''),':',1+10*(s.coord_y DIV 3)+(s.coord_x DIV 3)) FROM planet p JOIN solar_system s ON s.id=p.solar_system_id JOIN galaxy g ON g.id=s.galaxy_id WHERE p.id=${admin.planetId}`);
-  const native = await browser.newContext({javaScriptEnabled:false, storageState:await page.context().storageState()});
+  const native = await browser.newContext({javaScriptEnabled:false, viewport:{width:390,height:844}, storageState:await page.context().storageState()});
   try {
     for (const [view,withJs] of [[page,true],[await native.newPage(),false]]) {
       await define(view,'voraclys',admin,name);
@@ -570,6 +570,9 @@ test('Voraclys chiffre le tribut selon les choix de l’assistant avec et sans J
       const tribute = view.locator('input[name="rules[tribute_metal]"]');
       if (withJs) await expect(tribute).toBeHidden();
       await view.getByLabel('Ouvrir les assauts pour cette apparition').check();
+      for (const [field, expected] of Object.entries({max_health:1000000000, breath_percent:10, pursuit_hours:10})) {
+        await expect(view.locator(`input[name="rules[${field}]"]`)).toHaveValue(String(expected));
+      }
       const choices = {first:'tribute',second:'breach',third:'moult',colony:'ravaged',repair:'free'};
       for (const [key,value] of Object.entries(choices)) await view.locator(`select[name="rules[${key}]"]`).selectOption(value);
       await expect(tribute).toBeVisible();
@@ -590,6 +593,12 @@ test('Voraclys chiffre le tribut selon les choix de l’assistant avec et sans J
       await expect(terms).toContainText('570');
       await expect(terms).toContainText('Répit après le tribut (heures)');
       await expect(terms).not.toContainText('Points de vie du cocon');
+      const edit = view.getByRole('link', {name:'Modifier les réglages'});
+      await edit.focus();
+      await view.keyboard.press('Enter');
+      for (const [field, expected] of Object.entries(fields)) {
+        await expect(view.locator(`input[name="rules[${field}]"]`)).toHaveValue(String(expected));
+      }
     }
   } finally { await native.close(); }
 });

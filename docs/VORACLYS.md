@@ -20,6 +20,20 @@ Dans le même assistant, cocher **Ouvrir les assauts pour cette apparition**. Ch
 
 L’aperçu refuse une fracture du noyau associée à une colonie immédiatement fonctionnelle ou rationnée. Un monde infesté et une reconquête en deux étapes nécessitent un cocon. Le cocon est incompatible avec un monde immédiatement fonctionnel. Par exemple, **Tribut → Chant gravitationnel → Cocon** fonctionne avec **Monde infesté** et **Reconquête en deux étapes**.
 
+## Calibrage T3
+
+L’assistant propose **1 000 000 000 PV**, un **Souffle de 10 %** et **10 h de poursuite**. Ce sont les valeurs initiales du formulaire. L’aperçu indique les valeurs choisies pour l’apparition.
+
+Sur Oméga, la flotte de référence comprend 6 000 chasseurs de patrouille, 2 000 croiseurs, 1 200 destroyers, 600 cuirassés et 200 vaisseaux capitaux, tous de rang supérieur. Les huit recherches de combat sont au niveau 25 dans chacun des trois rangs. Les essais utilisent le moteur de Voraclys sur des données synthétiques, avec 24 tirages identiques entre barèmes. Une première flotte attaque seule. Après 10 h de régénération, le siège oppose la créature soit aux survivants, soit à deux ou trois flottes neuves de même composition. Chaque défense dure au maximum dix rounds. Les essais excluent les défenses fixes, les départs supplémentaires et les morsures.
+
+| PV au départ | Premier assaut | Survivants seuls au siège | Deux flottes neuves au siège | Trois flottes neuves au siège |
+| --- | --- | --- | --- | --- |
+| 1 million | Victoire au round 1 | — | — | — |
+| 750 millions | 456 M PV restants | 261 M PV restants | Victoire au round 9 | Victoire au round 6 |
+| 1 milliard | 706 M PV restants | 536 M PV restants | 216 M PV restants | Victoire au round 9 |
+
+Les PV indiqués sont les médianes arrondies. Les victoires indiquées se produisent dans les 24 tirages. Au barème proposé, la première flotte perd 542 vaisseaux. La régénération rend ensuite 100 millions de PV à la créature. Les trois flottes victorieuses perdent au total 1 140 vaisseaux au siège. La composition des flottes et les défenses planétaires peuvent changer l’issue d’une apparition en jeu.
+
 ## Engager la flotte et secourir la colonie
 
 1. Dans la fiche du système sur **Galaxie**, ouvrir **Préparer un assaut**. Choisir sa colonie, ses vaisseaux et leur vitesse. Le devis indique la consommation, le port de départ et les effets qu’il risque de subir.

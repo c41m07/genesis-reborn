@@ -6,6 +6,8 @@ Pour chaque apparition, l’administrateur choisit séparément la première, la
 
 Les titres suivent la règle E pour toutes les chasses. En cas de victoire à temps, **Brise-croc de Voraclys** revient à l’initiateur s’il a personnellement infligé des dégâts. **Garde du dernier rempart** revient à chacun des autres commandants ayant infligé des dégâts en défense. Le dernier tir et la seule présence sur place ne donnent aucun droit. La destruction ultérieure d’un cocon relève de la remise en état de la colonie.
 
+Le propriétaire retient une flotte de référence de 10 000 vaisseaux T3 mixtes et des réglages préremplis, modifiables par apparition. L’assistant propose 1 milliard de PV, un Souffle de 10 % et une poursuite de 10 h. Le scénario de référence et les résultats figurent dans le [calibrage T3](VORACLYS.md#calibrage-t3).
+
 ## Voraclys — décision du 3 décembre 2026
 
 Le propriétaire ouvre le chantier du Léviathan sur dev. Voraclys doit être visible dans Galaxie. L’engagement est volontaire et la colonie de départ du premier assaillant devient la cible si le Léviathan survit. La récompense prévue est un titre. Le propriétaire fixe la régénération hors combat à 1 % de la vie maximale par heure. Le premier lot a ouvert l’observation. La décision de chasse ci-dessus précise désormais comment choisir les valeurs de combat, les conséquences économiques et la reconstruction pour chaque apparition. [Suivi de Voraclys](VORACLYS.md).

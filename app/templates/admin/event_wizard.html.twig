@@ -38,7 +38,7 @@
                 <fieldset class="admin-event-wide" data-controller="voraclys-rules" data-action="change->voraclys-rules#update">
                     <legend>Chasse au Léviathan</legend>
                     <label><input type="checkbox" name="hunt" data-voraclys-rules-target="open" value="1" {{ draft.hunt|default(false) ? 'checked' }}> Ouvrir les assauts pour cette apparition</label>
-                    <p>Pour ouvrir la chasse, choisissez un effet par étape et renseignez les valeurs correspondantes. L’aperçu affichera les réglages retenus pour cette apparition.</p>
+                    <p>Les PV, le Souffle et la poursuite sont préremplis pour une flotte mixte de 10 000 vaisseaux T3. Vous pouvez les modifier et choisir les effets de cette apparition.</p>
                     {% set choices = constant('App\\Service\\Voraclys\\VoraclysRules::CHOICES') %}
                     {% set conditions = constant('App\\Service\\Voraclys\\VoraclysRules::FIELD_CONDITIONS') %}
                     <div data-voraclys-rules-target="settings">

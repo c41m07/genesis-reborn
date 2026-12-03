@@ -6,6 +6,12 @@ namespace App\Service\Voraclys;
 
 final class VoraclysRules
 {
+    public const LATE_GAME_DEFAULTS = [
+        'max_health' => 1_000_000_000,
+        'breath_percent' => 10,
+        'pursuit_hours' => 10,
+    ];
+
     /** Bornes de saisie technique. Le barème effectif est choisi lors de chaque publication. */
     public const FIELDS = [
         'max_health' => ['Points de vie maximum', 1, 1000000000000],

@@ -6,6 +6,8 @@ Pendant son créneau d’apparition, les membres de l’univers peuvent observer
 
 Dans une chasse, le premier assaut arrivé à destination désigne la colonie de départ comme cible. Un rappel avant contact laisse la colonie en sécurité. Si Voraclys survit, il poursuit cette colonie même si la flotte qui l’a réveillé a été détruite. Les alliés peuvent envoyer des secours. Le devis indique les conséquences de l’édition avant le départ.
 
+Pour une nouvelle chasse, l’assistant propose **1 milliard de PV**, un **Souffle de 10 %** et **10 h de poursuite**, calibrés pour une flotte mixte de 10 000 vaisseaux T3. L’administrateur peut modifier ces trois valeurs avant publication.
+
 L’administrateur choisit les trois morsures, le sort de la colonie et sa remise en état à chaque apparition. Les réglages confirmés figurent dans le devis. Une victoire à temps vaut **Brise-croc de Voraclys** à l’initiateur s’il a infligé des dégâts et **Garde du dernier rempart** à chaque autre commandant ayant infligé des dégâts en défense. Détruire le cocon après la dévoration permet de libérer la colonie. [Guide de la chasse et de la reconstruction](VORACLYS.md).
 
 ## Surveillance des colonies menacées
