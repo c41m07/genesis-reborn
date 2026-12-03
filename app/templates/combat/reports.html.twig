@@ -50,7 +50,15 @@
 <div class="report-archive-entry d-grid align-items-center">
 <label class="report-select d-flex align-items-center justify-content-center m-0" for="report-select-{{ entry.key }}"><input type="checkbox" id="report-select-{{ entry.key }}" name="selected[]" data-report-selection-target="item" data-action="change->report-selection#update" value="{{ entry.key }}"><span class="visually-hidden">Sélectionner le rapport {{ reportKinds[entry.kind]|default(reportFilters[entry.kind]) }} n° {{ report.id }}</span></label>
 {% set entryNew = unread_report_keys[entry.key]|default(false) %}
-{% if entry.route == 'app_northpol_report' %}
+{% if entry.route == 'app_voraclys_report' %}
+    {% set routeName = entry.route %}
+    {% set title = constant('App\\Entity\\VoraclysReport::PHASES')[report.phase] %}
+    {% set location = report.location %}
+    {% set occurredAt = date(report.created_at, 'UTC') %}
+    {% set state = constant('App\\Entity\\VoraclysReport::OUTCOMES')[report.outcome] %}
+    {% set stateClass = report.outcome in ['defeated','freed'] ? 'is-success' : '' %}
+    {% set extra = 'Rapport de chasse' %}
+{% elseif entry.route == 'app_northpol_report' %}
     {% set routeName = entry.route %}
     {% set title = 'Convoi de Northpol' %}
     {% set location = report.location %}

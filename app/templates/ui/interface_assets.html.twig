@@ -6,7 +6,7 @@
 {% elseif campaignPage %}{% set entries = entries|merge(['campaign-interface']) %}
 {% elseif route in ['app_guilds','app_guild_applications','app_guild_hall','app_guild_hall_service','app_guild_hall_command'] %}{% set entries = entries|merge(['guild-interface']) %}
 {% endif %}
-{% if route in ['app_boosts','app_inventory_boxes','app_inventory_pending','app_combat_reports','app_combat_report','app_transport_report','app_diplomatic_report','app_espionage_report','app_pirate_mission_report','app_pirate_recon_report'] %}
+{% if route in ['app_boosts','app_inventory_boxes','app_inventory_pending','app_combat_reports','app_combat_report','app_voraclys_report','app_transport_report','app_diplomatic_report','app_espionage_report','app_pirate_mission_report','app_pirate_recon_report'] %}
     {% set entries = entries|merge(['inventory-interface','report-interface']) %}
 {% endif %}
 {% for entry in entries %}

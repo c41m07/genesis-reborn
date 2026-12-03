@@ -19,6 +19,16 @@ final class VoraclysFleetController extends AbstractController
 {
     private const QUOTES = 'voraclys_quotes';
 
+    #[Route('/rapports/voraclys/{id}', name: 'app_voraclys_report', requirements: ['id' => '[1-9][0-9]{0,9}'], methods: ['GET'])]
+    public function report(int $id, UniverseContext $context, \App\Repository\VoraclysReportRepository $reports): Response
+    {
+        $report = $reports->forReader($context->membership(), $id);
+        if (!$report) {
+            throw $this->createNotFoundException();
+        }
+        return $this->render('voraclys/report.html.twig', ['report' => $report])->setPrivate()->setCache(['no_store' => true]);
+    }
+
     #[Route('/evenements/voraclys/{id}/position', name: 'app_voraclys_position', requirements: ['id' => '[1-9][0-9]{0,9}'], methods: ['GET'])]
     public function locate(int $id, UniverseContext $context, GameRepository $game, VoraclysSorties $sorties, VoraclysRoaming $roaming, ClockInterface $clock): Response
     {

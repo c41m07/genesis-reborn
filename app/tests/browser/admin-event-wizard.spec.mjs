@@ -459,7 +459,11 @@ test('Voraclys conserve les cinq choix, publie la chasse et remet le titre aprè
     WHERE player_id=${admin.playerId} AND code='voraclys_fangbreaker'`)), {timeout:140000, intervals:[1500,3000,5000]}).toBe(1);
   await page.goto('/profil');
   await expect(page.locator('main')).toContainText('Brise-croc de Voraclys');
-
+  await page.goto('/rapports?type=combat');
+  await page.getByRole('link', {name:/Assaut contre Voraclys.*Rapport de chasse/}).click();
+  await expect(page.getByRole('heading', {name:'Assaut contre Voraclys'})).toBeVisible();
+  await expect(page.locator('main')).toContainText('Voraclys vaincu');
+  await expect(page.getByRole('heading', {name:'Vos tirs et vos pertes'})).toBeVisible();
 });
 
 test('Voraclys en poursuite garde sa trajectoire et réserve la colonie aux secours autorisés', async ({page, browser}) => {

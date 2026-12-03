@@ -222,6 +222,23 @@ final class VoraclysHuntTest extends WebTestCase
             self::assertSame($round, $state['round']);
         }
         self::assertSame('pursuit', $state['phase']);
+        $reports = $this->em->getRepository(\App\Entity\VoraclysReport::class)->findBy(['appearanceId' => $this->event->id]);
+        self::assertCount(2, $reports, 'Un rapport par commandant malgré le rejeu de chaque round.');
+        foreach ($reports as $report) {
+            self::assertSame('pursuit', $report->outcome);
+            self::assertCount(10, $report->rounds);
+            self::assertSame($state['losses'][$report->membership->id], array_sum(array_column($report->rounds, 'losses')));
+            self::assertEqualsWithDelta($state['damage_attack'][$report->membership->id], array_sum(array_column($report->rounds, 'damage')), 0.00001);
+            $reader = self::getContainer()->get(\App\Repository\VoraclysReportRepository::class);
+            self::assertNotNull($reader->forReader($report->membership, $report->id));
+            $peer = $report->membership->id === $second->owner->id ? $this->colony->owner : $second->owner;
+            self::assertNull($reader->forReader($peer, $report->id));
+        }
+        $traffic = self::getContainer()->get(\App\Service\Fleet\FleetVisibility::class);
+        $pursuits = static fn ($viewer) => array_values(array_filter($traffic->incoming($viewer),
+            static fn (array $row) => $row['mission'] === 'voraclys_pursuit'));
+        self::assertSame($this->colony->id, $pursuits($this->colony->owner)[0]['destinationPlanetId']);
+        self::assertSame([], $pursuits($second->owner));
         self::assertGreaterThan(0, $state['losses'][$firstFlight->playerUniverse->id]);
         self::assertLessThan(81, $state['health']);
         $secondFlight = $this->em->find(Fleet::class, $secondFlight->id);
@@ -230,6 +247,7 @@ final class VoraclysHuntTest extends WebTestCase
         self::assertSame(10.0, $secondFlight->reservedFuel);
         self::assertSame(1, $this->em->getRepository(FleetFuelExpense::class)->count(['fleetId' => $secondFlight->id, 'phase' => 'combat_orbit']));
         self::assertSame('siege', $this->advance()['phase']);
+        self::assertSame([], $pursuits($this->colony->owner));
         for ($i = 0; $i < 38; ++$i) {
             $state = $this->advance();
             if ($state['phase'] === 'devoured') {

@@ -476,7 +476,7 @@ continue à exclure les planètes sans propriétaire. Aucun coût ou durée modi
 
 ## Archives des rapports et attribution de vaisseaux (lot E)
 
-ReportArchiveService compose les trois sources autorisées (UNION ALL DBAL avec
+ReportArchiveService compose les sources autorisées (UNION ALL DBAL avec
 paramètres liés) et filtre les états personnels avant COUNT/tri/pagination.
 L’ordre commun utilise date décroissante, identifiant décroissant, puis type.
 Les mutations vérifient tous les éléments avant écriture, dans une transaction
@@ -485,6 +485,8 @@ POST /rapports/archives est protégé par session, CSRF et permissions de lectur
 La table report_archive est unique sur participation/type/id ; archived_at nullable
 conserve l’état restauré. Aucun rapport source supprimé ou modifié. Les vues
 administratives et preuves restent indépendantes de ce filtrage personnel.
+
+Pour la chasse à Voraclys, le worker conserve les rounds de l’engagement sous le verrou de l’apparition. À la clôture, il crée un rapport par participation et son avis de lecture dans la même transaction. L’unicité porte sur l’apparition, le jeton du début de l’engagement et le destinataire. Les rapports projettent uniquement les dégâts et pertes de ce dernier. Le filtre Combat les réunit aux combats de flottes. La poursuite visible dans les arrivées du propriétaire dérive de l’impact programmé sur la colonie dont l’acquisition est toujours valide.
 
 Depuis L7D A, `CombatReportPresenter` enrichit sa présentation avec `rows_by_side`,
 les totaux engagés/perdus/restants par camp et les décomptes de tirs/pertes du round.

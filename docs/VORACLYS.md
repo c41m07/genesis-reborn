@@ -47,6 +47,8 @@ Les PV indiqués sont les médianes arrondies. Les victoires indiquées se produ
 
 Les dégâts potentiels sont exprimés en PV et en pourcentage des **PV restants au moment du devis**. La projection utilise la composition retenue, ses recherches, la précision, les armes compatibles et les tirs supplémentaires. Elle applique le Souffle après les tirs des rounds 3, 6 et 9, jusqu’au dernier round disponible. Le cocon utilise ses propres PV et ne souffle pas. Les renforts, les défenses au sol, les explosions critiques et les changements de situation pendant le trajet sortent de cette estimation. Un devis peut être modifié avant la confirmation.
 
+Dans **Rapports → Combat**, chaque engagement terminé conserve un bilan personnel des tirs, pertes, rounds et de la vitalité de la cible. Une défense inclut le propriétaire de la colonie. Le rapport du premier assaut situe le système de contact. L’accès et l’archivage sont propres à chaque empire. Les combats achevés avant l’installation restent dans le journal de l’époque. La migration `Version20261203171000` crée les rapports et leurs avis de lecture. Sur une base existante, appliquer après sauvegarde vérifiée et accord explicite.
+
 La régénération est continue, à **1 % de la vie maximale par heure hors combat**. Douze heures de repos font passer une créature à 40 % de vitalité à 52 %. Les rounds suspendent la récupération. Le cocon possède ses propres PV.
 
 ## Victoire, dévoration et remise en état

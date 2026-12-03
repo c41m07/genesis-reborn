@@ -24,6 +24,7 @@ final readonly class VoraclysHunt
         private VoraclysSchedule $schedule,
         private VoraclysRoaming $roaming,
         private VoraclysCombat $combat,
+        private VoraclysBattleReports $reports,
         private VoraclysColonyEffects $effects,
         private VoraclysSorties $sorties,
         private FleetDispatch $dispatch,
@@ -243,10 +244,12 @@ final readonly class VoraclysHunt
         foreach ($fleets as $fleet) {
             $this->fuel->consumeCombatOrbitLocked($fleet);
         }
+        $healthBefore = $state['health'];
         $result = $this->combat->strike($event, $fleets, $phase === 'assault' ? null : $planet, $at->getTimestamp());
         if (!$result['present'] && $idle !== null) {
             $state['health'] = VoraclysHealth::percentageAt($before, new \DateTimeImmutable('@'.$idle), $at);
         }
+        $this->reports->record($event, $planet, $fleets, $result, $healthBefore, $at);
         $column = $phase === 'assault' ? 'damage_attack' : ($phase === 'cocoon' ? 'damage_cocoon' : 'damage_defense');
         foreach ($result['damage'] as $member => $damage) {
             if ($damage > 0) {
@@ -269,6 +272,7 @@ final readonly class VoraclysHunt
             $state['round_due'] = $at->getTimestamp() + self::ROUND_SECONDS;
             return;
         }
+        $this->reports->close($event, $at, $phase === 'assault' ? 'pursuit' : 'survived');
         unset($state['round_due']);
         $state['resting_since'] = $phase === 'cocoon' ? null : $at->getTimestamp();
         if ($phase === 'assault') {
@@ -320,6 +324,7 @@ final readonly class VoraclysHunt
             $state['resting_since'] = $at->getTimestamp();
             $consumed = $planet->voraclysDamage[$event->id]['consumed'] ?? 0;
             $state['health'] = min(100, $state['health'] + 100 * $consumed * $state['rules']['moult_health_per_unit'] / $state['rules']['max_health']);
+            $this->reports->close($event, $at, 'moult');
             $state['phase'] = 'moult';
             $this->openDefense($event, $planet, $at);
             $state['bite_due'] = $at->getTimestamp() + self::MAX_ROUNDS * self::ROUND_SECONDS;
@@ -331,9 +336,11 @@ final readonly class VoraclysHunt
             $fleets = $this->fleetsLocked($event, $at, $planet);
             $result = $this->combat->strike($event, $fleets, null, $at->getTimestamp(), true);
             $this->recordLosses($event, $result['losses']);
+            $this->reports->record($event, $planet, $fleets, $result, $state['health'], $at, true);
         }
         $this->effects->endLocked($event, $planet, false, $at);
         if ($third === 'cocoon') {
+            $this->reports->close($event, $at, 'devoured');
             $state['phase'] = 'cocoon';
             $state['health'] = 100;
             $state['resting_since'] = null;
@@ -403,6 +410,7 @@ final readonly class VoraclysHunt
             $release = max($at->getTimestamp(), $state['fleets'][$fleet->id]);
             $this->release($event, $fleet, new \DateTimeImmutable('@'.$release));
         }
+        $this->reports->close($event, $at, $cocoonKilled ? 'freed' : $phase);
         $state['phase'] = $phase;
         $state['resting_since'] = null;
         unset($state['round_due'], $state['bite_due'], $state['impact_at']);
