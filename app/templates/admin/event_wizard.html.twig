@@ -6,7 +6,7 @@
     <section class="panel">
         <h2>Choisir un modèle</h2>
         <p>Chaque modèle propose ses réglages, puis un aperçu avant la planification.</p>
-        {% set modelHelp = {'bonus': 'Production des ressources augmentée sur une période définie.', 'announcement': 'Un message visible pendant la période choisie, global ou par univers.', 'challenge': 'Un objectif commun, une contribution minimale et une récompense par participant éligible.'} %}
+        {% set modelHelp = {'voraclys': 'Signaler le Léviathan dans un système de Galaxie pendant la période choisie.', 'bonus': 'Production des ressources augmentée sur une période définie.', 'announcement': 'Un message visible pendant la période choisie, global ou par univers.', 'challenge': 'Un objectif commun, une contribution minimale et une récompense par participant éligible.'} %}
         <div class="admin-event-model-choices">
             {% for value, label in models %}
                 <article>
@@ -21,13 +21,72 @@
         <h2>Régler : {{ models[model] }}</h2>
         <p><a class="secondary" href="{{ path('app_admin_event_wizard') }}">Choisir un autre modèle</a></p>
         <form method="post" class="admin-event-wizard-form">
-            <input type="hidden" name="_token" value="{{ csrf_token('admin_event_preview') }}">
+            <input type="hidden" name="time_basis" value="{{ player_timezone() }}"><input type="hidden" name="_token" value="{{ csrf_token('admin_event_preview') }}">
             <div class="admin-event-field admin-event-wide">
-                <label for="guided-name">Nom de l’événement</label><input id="guided-name" name="name" value="{{ draft.name|default('') }}" maxlength="120" required>
+                <label for="guided-name">Nom de l’événement</label><input id="guided-name" name="name" value="{{ draft.name|default(model == 'voraclys' ? 'Voraclys, le Dévoreur de mondes' : '') }}" maxlength="120" required>
             </div>
             <div class="admin-event-field admin-event-wide">
                 <label for="guided-description">Description pour les joueurs</label><textarea id="guided-description" name="description" maxlength="5000">{{ draft.description|default('') }}</textarea>
             </div>
+            {% if model == 'voraclys' %}
+                <div class="admin-event-field">
+                    <label for="guided-coordinates">Coordonnées du système</label>
+                    <input id="guided-coordinates" name="coordinates" placeholder="A:12" maxlength="90" value="{{ draft.coordinates|default('') }}" required>
+                </div>
+            {% endif %}
+            {% if model == 'voraclys' %}
+                <fieldset class="admin-event-wide" data-controller="voraclys-rules" data-action="change->voraclys-rules#update">
+                    <legend>Chasse au Léviathan</legend>
+                    <label><input type="checkbox" name="hunt" data-voraclys-rules-target="open" value="1" {{ draft.hunt|default(false) ? 'checked' }}> Ouvrir les assauts pour cette apparition</label>
+                    <p>Les PV, le Souffle et la poursuite sont préremplis pour une flotte mixte de 10 000 vaisseaux T3. Vous pouvez les modifier et choisir les effets de cette apparition.</p>
+                    {% set choices = constant('App\\Service\\Voraclys\\VoraclysRules::CHOICES') %}
+                    {% set descriptions = constant('App\\Service\\Voraclys\\VoraclysRules::DESCRIPTIONS') %}
+                    {% set conditions = constant('App\\Service\\Voraclys\\VoraclysRules::FIELD_CONDITIONS') %}
+                    <div data-voraclys-rules-target="settings">
+                    {% for key, group in choices %}
+                        <div class="voraclys-choice">
+                            <label for="voraclys-{{ key }}">{{ group[0] }}</label>
+                            <select id="voraclys-{{ key }}" name="rules[{{ key }}]" data-voraclys-rules-target="choice" data-choice="{{ key }}" aria-describedby="effect-{{ key }}">
+                                <option value="">Choisir</option>
+                                {% for code, label in group[1] %}
+                                    <option value="{{ code }}" {{ draft.rules[key]|default('') == code ? 'selected' }}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                            <p id="effect-{{ key }}" class="voraclys-choice-effect" role="status"></p>
+                            <details>
+                                <summary>Comparer les cinq effets<span class="visually-hidden"> · {{ group[0] }}</span></summary>
+                                <dl>
+                                    {% for code, label in group[1] %}
+                                        <dt>{{ label }}</dt>
+                                        <dd id="effect-{{ key }}-{{ code }}">{{ descriptions[code] }}{% if code == 'cocoon' %} {{ constant('App\\Service\\Voraclys\\VoraclysRules::COCOON_STOCK_EFFECT') }}{% endif %}</dd>
+                                    {% endfor %}
+                                </dl>
+                            </details>
+                        </div>
+                    {% endfor %}
+                    <fieldset data-voraclys-rules-target="field" data-conditions='[{"first":["parasite"]}]' aria-describedby="parasite-help">
+                        <legend>Réserves du Parasite violet</legend>
+                        <p id="parasite-help">Saisissez un débit par heure pour chaque réserve visée. Zéro ou un champ vide épargne la réserve.</p>
+                        {% for resource, label in constant('App\\Service\\Voraclys\\VoraclysRules::PARASITE_RESOURCES') %}
+                            {% set key = 'parasite_' ~ resource ~ '_hour' %}
+                            <label>{{ label }} (unités/h)<input data-optional type="number" step="1" min="0" max="{{ constant('App\\Service\\Voraclys\\VoraclysRules::MAX_PARASITE_RATE') }}" name="rules[{{ key }}]" value="{{ draft.rules[key]|default(0) }}"></label>
+                        {% endfor %}
+                    </fieldset>
+                    {% for key, field in constant('App\\Service\\Voraclys\\VoraclysRules::FIELDS')|merge(constant('App\\Service\\Voraclys\\VoraclysRules::EXTRA_FIELDS')) %}
+                        <div data-voraclys-rules-target="field" data-conditions="{{ conditions[key]|default([])|json_encode|e('html_attr') }}">
+                            <label>{{ field[0] }}<input type="number" step="1" min="{{ field[1] }}" max="{{ field[2] }}" name="rules[{{ key }}]" value="{{ draft.rules[key]|default('') }}"></label>
+                            {% if conditions[key] is defined %}
+                                <small data-voraclys-rules-target="hint">Requis pour
+                                    {% for alternatives in conditions[key] %}
+                                        {% for choice, codes in alternatives %}{% for code in codes %}{{ choices[choice][1][code] }}{{ loop.last ? '' : ' ou ' }}{% endfor %}{{ loop.last ? '' : ' ou ' }}{% endfor %}{{ loop.last ? '.' : ', avec ' }}
+                                    {% endfor %}
+                                </small>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                    </div>
+                </fieldset>
+            {% endif %}
             {% if model == 'bonus' %}
                 <div class="admin-event-field admin-event-wide">
                     <label for="guided-percentage">Bonus de production (%)</label><input id="guided-percentage" name="percentage" type="number" min="0.01" max="500" step="0.01" value="{{ draft.percentage|default(10) }}" required>
@@ -55,15 +114,15 @@
                 <p class="admin-event-wide">Durée : une minute à trente jours. Une annonce accompagne la publication. La limite existante de défis simultanés s’applique : le démarrage peut attendre une place, sans décaler la fin annoncée.</p>
             {% endif %}
             <div class="admin-event-field admin-event-wide">
-                <label for="guided-universe">Univers concerné</label><select id="guided-universe" name="universe_id" required>{% if model != 'challenge' %}<option value="0">Tous les univers</option>{% endif %}{% for universe in universes %}<option value="{{ universe.id }}" {{ draft.universe_id|default(0) == universe.id ? 'selected' : '' }}>{{ universe.name }}</option>{% endfor %}</select>
+                <label for="guided-universe">Univers concerné</label><select id="guided-universe" name="universe_id" required>{% if model not in ['challenge','voraclys'] %}<option value="0">Tous les univers</option>{% endif %}{% for universe in universes %}<option value="{{ universe.id }}" {{ draft.universe_id|default(0) == universe.id ? 'selected' : '' }}>{{ universe.name }}</option>{% endfor %}</select>
             </div>
             <div class="admin-event-field">
-                <label for="guided-start">Début (UTC)</label><input id="guided-start" type="datetime-local" name="starts_at" value="{{ draft.starts_at|default(default_start) }}" required>
+                <label for="guided-start">Début ({{ player_timezone() }})</label><input id="guided-start" type="datetime-local" name="starts_at" value="{{ draft.starts_at|default(default_start) }}" required>
             </div>
             <div class="admin-event-field">
-                <label for="guided-end">Fin (UTC)</label><input id="guided-end" type="datetime-local" name="ends_at" value="{{ draft.ends_at|default(default_end) }}" required>
+                <label for="guided-end">Fin ({{ player_timezone() }})</label><input id="guided-end" type="datetime-local" name="ends_at" value="{{ draft.ends_at|default(default_end) }}" required>
             </div>
-            <p class="admin-event-wide">Le début doit encore être à venir lors de la confirmation. Les horaires sont en UTC.</p>
+            <p class="admin-event-wide">Le début doit encore être à venir lors de la confirmation. Les horaires sont dans le fuseau {{ player_timezone() }}.</p>
             <button class="primary admin-event-wide">Voir l’aperçu</button>
         </form>
     </section>

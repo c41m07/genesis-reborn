@@ -56,19 +56,19 @@
             <g class="observatory-axis">
               <text x="2" y="34" text-anchor="end">{{ report.chart.max }}</text>
               <text x="2" y="214" text-anchor="end">0</text>
-              <text x="11" y="233">{{ (report.rows|first).date|date('d/m', 'UTC') }}</text>
-              <text x="750" y="233" text-anchor="end">{{ (report.rows|last).date|date('d/m', 'UTC') }}</text>
+              <text x="11" y="233">{{ ((report.rows|first).date ~ ' 00:00 UTC')|date('d/m H:i', player_timezone()) }}</text>
+              <text x="750" y="233" text-anchor="end">{{ ((report.rows|last).date ~ ' 00:00 UTC')|date('d/m H:i', player_timezone()) }}</text>
             </g>
-            {% for marker in report.chart.markers %}<line x1="{{ marker.x }}" x2="{{ marker.x }}" y1="30" y2="210" class="observatory-release-marker"><title>{{ marker.note.version }} · {{ marker.note.publishedAt|date('d/m à H:i', 'Europe/Paris') }}</title></line>{% endfor %}
+            {% for marker in report.chart.markers %}<line x1="{{ marker.x }}" x2="{{ marker.x }}" y1="30" y2="210" class="observatory-release-marker"><title>{{ marker.note.version }} · {{ marker.note.publishedAt|date('d/m à H:i', player_timezone()) }}</title></line>{% endfor %}
             {% for series, line in report.chart.paths %}<path d="{{ line }}" class="observatory-series observatory-series--{{ series }}"/>{% endfor %}
           </svg>
-          {% if report.chart.markers is not empty %}<p>Repères de publication : {% for marker in report.chart.markers %}{{ marker.note.version }} · {{ marker.note.publishedAt|date('d/m à H:i', 'Europe/Paris') }}{% if not loop.last %} ; {% endif %}{% endfor %} (heure de Paris).</p>{% endif %}
+          {% if report.chart.markers is not empty %}<p>Repères de publication : {% for marker in report.chart.markers %}{{ marker.note.version }} · {{ marker.note.publishedAt|date('d/m à H:i', player_timezone()) }}{% if not loop.last %} ; {% endif %}{% endfor %} ({{ player_timezone() }}).</p>{% endif %}
           <p class="observatory-legend"><span>Confirmations (site)</span><span>Entrées (univers)</span><span>Activité (univers)</span></p>
           <details>
             <summary>Données du graphique</summary>
             <div class="observatory-table"><table>
-              <thead><tr><th scope="col">Date UTC</th><th scope="col">Confirmations</th><th scope="col">Entrées</th><th scope="col">Participations actives</th></tr></thead>
-              <tbody>{% for row in report.rows %}<tr><th scope="row">{{ row.date }}</th><td>{{ row.confirmed }}</td><td>{{ row.joined }}</td><td>{{ row.active ?? 'Non disponible' }}</td></tr>{% endfor %}</tbody>
+              <thead><tr><th scope="col">Début du jour ({{ player_timezone() }})</th><th scope="col">Confirmations</th><th scope="col">Entrées</th><th scope="col">Participations actives</th></tr></thead>
+              <tbody>{% for row in report.rows %}<tr><th scope="row">{{ (row.date ~ ' 00:00 UTC')|date('d/m/Y H:i', player_timezone()) }}</th><td>{{ row.confirmed }}</td><td>{{ row.joined }}</td><td>{{ row.active ?? 'Non disponible' }}</td></tr>{% endfor %}</tbody>
             </table></div>
           </details>
         </section>

@@ -5,7 +5,7 @@
     {% include 'market/_banner.html.twig' with {destination:'station',world:member.universe,cents:account.cents|default(0),banner:banner} only %}
     {% include 'market/_navigation.html.twig' %}
     {% set mode = draft.operation|default('barter') %}
-    {% set zone = member.player.preferences.timezone|default('Europe/Paris') %}
+    {% set zone = player_timezone() %}
     {% if not market or not market.enabled %}
         <p class="panel">La Bourse n’accepte pas de nouveaux départs dans cet univers. Les convois engagés terminent leur trajet.</p>
     {% else %}
@@ -113,7 +113,7 @@
         {% for trade in trades %}
             <article class="market-trip" id="market-trade-{{ trade.id }}">
                 <div>
-                    <strong>Convoi n°{{ trade.id }} · {{ statusLabels[trade.status]|default(trade.status) }}</strong>
+                    <strong>Convoi n°{{ trade.id }} · {{ statusLabels[trade.status]|default('État historique') }}</strong>
                     {% if trade.operation != 'barter' %}<span>{{ operations[trade.operation] }} · {{ max(trade.payQuantity, trade.receiveQuantity)|quantity(0) }} {{ labels[trade.payResource] }}{% if trade.creditCents %} · {{ (trade.creditCents / 100)|number_format(2, ',', ' ') }} crédits{% endif %}{{ trade.recalled ? ' · Rappelé' : '' }}</span>{% else %}
                     <span>{{ trade.payQuantity|number_format(0, ',', ' ') }} {{ labels[trade.payResource] }} → {{ trade.receiveQuantity|number_format(0, ',', ' ') }} {{ labels[trade.receiveResource] }}{{ trade.recalled ? ' · Rappelé, sans échange' : '' }}</span>{% endif %}
                     {% if trade.dueAt %}<span>Arrivée prévue le <time datetime="{{ trade.dueAt|date('c', 'UTC') }}">{{ trade.dueAt|date('d/m à H:i T', zone) }}</time></span>{% endif %}

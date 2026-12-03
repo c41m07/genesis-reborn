@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
-use App\Entity\{NorthpolContribution, NorthpolEdition, NorthpolWave, PlayerUniverse};
+use App\Entity\{Galaxy, NorthpolContribution, NorthpolEdition, NorthpolWave, PlayerUniverse};
 use App\Service\Northpol\{NorthpolOutcome, NorthpolPirateWaves};
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\QueryBuilder;
 use Psr\Clock\ClockInterface;
 
 final readonly class NorthpolBoardRepository
@@ -38,12 +39,9 @@ final readonly class NorthpolBoardRepository
         if (!$member->isPlayerControlled() || !$member->universe->isAccessible($now)) {
             return null;
         }
-        $wave = $this->em->createQueryBuilder()
-            ->select('e.id AS edition, w.waveNumber AS number, w.startsAt')
-            ->from(NorthpolWave::class, 'w')->join('w.edition', 'e')
-            ->where('e.universe = :universe AND e.publishedAt <= :now AND e.destinationSystem IS NOT NULL')
-            ->andWhere('w.startsAt > :now AND w.workToken IS NOT NULL AND w.resolvedAt IS NULL')
-            ->setParameter('universe', $member->universe)->setParameter('now', $now->setTimezone(new \DateTimeZone('UTC')))
+        $wave = $this->publishedWaveQuery($member, $now)
+            ->select('e.id AS edition, w.waveNumber AS number, w.startsAt, s.id AS system, g.id AS galaxy')
+            ->andWhere('w.startsAt > :now')
             ->orderBy('w.startsAt', 'ASC')->addOrderBy('e.id', 'DESC')->setMaxResults(1)
             ->getQuery()->getOneOrNullResult();
         if ($wave !== null) {
@@ -51,6 +49,37 @@ final readonly class NorthpolBoardRepository
         }
 
         return $wave;
+    }
+
+    /** Une édition reste repérable pendant sa dernière vague, même si les départs sont clos. */
+    public function mapSignals(PlayerUniverse $member, Galaxy $galaxy): array
+    {
+        $now = $this->clock->now();
+        if (!$member->isPlayerControlled() || !$member->universe->isAccessible($now) || $galaxy->universe->id !== $member->universe->id) {
+            return [];
+        }
+
+        $editions = $this->publishedWaveQuery($member, $now)
+            ->select('DISTINCT s.id AS system, e.id AS edition')
+            ->andWhere('g = :galaxy AND w.endsAt > :now')
+            ->setParameter('galaxy', $galaxy)
+            ->orderBy('s.id', 'ASC')->addOrderBy('e.id', 'ASC')
+            ->getQuery()->getArrayResult();
+        $signals = [];
+        foreach ($editions as $edition) {
+            $signals[$edition['system']][] = $edition['edition'];
+        }
+
+        return $signals;
+    }
+
+    private function publishedWaveQuery(PlayerUniverse $member, \DateTimeImmutable $now): QueryBuilder
+    {
+        return $this->em->createQueryBuilder()->from(NorthpolWave::class, 'w')
+            ->join('w.edition', 'e')->join('e.destinationSystem', 's')->join('s.galaxy', 'g')
+            ->where('e.universe = :universe AND g.universe = :universe AND e.publishedAt <= :now')
+            ->andWhere('w.workToken IS NOT NULL AND w.resolvedAt IS NULL')
+            ->setParameter('universe', $member->universe)->setParameter('now', $now->setTimezone(new \DateTimeZone('UTC')));
     }
 
     /** Aucun profil de combat ni crédit des autres joueurs n’entre dans cette projection. */
@@ -125,6 +154,6 @@ final readonly class NorthpolBoardRepository
 
     private static function utc(\DateTimeImmutable $date): \DateTimeImmutable
     {
-        return new \DateTimeImmutable($date->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+        return $date->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
     }
 }

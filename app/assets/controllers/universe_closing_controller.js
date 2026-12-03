@@ -2,7 +2,7 @@ import { Controller } from '@hotwired/stimulus';
 
 export default class extends Controller {
   static targets = ['label', 'time', 'date', 'error'];
-  static values = { url: String, state: Object };
+  static values = { url: String, state: Object, timezone: String };
 
   connect() {
     this.active = true;
@@ -31,7 +31,7 @@ export default class extends Controller {
     this.serverNow = serverNow;
     this.endsAt = endsAt;
     this.observedAt = performance.now();
-    this.dateTarget.textContent = endsAt === null ? '' : `Échéance : ${new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(endsAt))} UTC.`;
+    this.dateTarget.textContent = endsAt === null ? '' : `Échéance : ${new Intl.DateTimeFormat('fr-FR', { timeZone: this.timezoneValue, dateStyle: 'short', timeStyle: 'medium' }).format(new Date(endsAt))} ${this.timezoneValue}.`;
     this.tick();
   }
 

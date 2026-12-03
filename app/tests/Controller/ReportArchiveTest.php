@@ -41,6 +41,41 @@ final class ReportArchiveTest extends WebTestCase
         $this->client->loginUser($this->player);
     }
 
+    public function testHuntReportsStayPersonalUntilRemovedFromArchives(): void
+    {
+        $member = $this->player->currentPlayerUniverse;
+        $report = new \App\Entity\VoraclysReport($member, 7, 'engagement', 'assault', 'pursuit', 'A:12',
+            new \DateTimeImmutable('2026-12-03T14:00:00Z'), [['round' => 1, 'breath' => false,
+                'time' => 1796306400, 'damage' => 123, 'losses' => 2, 'before' => 100, 'after' => 82]]);
+        $this->em->persist($report);
+        $this->em->persist(new \App\Entity\ReportNotice($member, $report));
+        $this->em->flush();
+        $url = '/rapports/voraclys/'.$report->id;
+        $this->client->request('GET', '/rapports?type=combat&participant=Voraclys');
+        self::assertSelectorTextContains('.report-row', 'Assaut contre Voraclys');
+        self::assertSelectorExists('.report-risk-label');
+        $page = $this->client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.rr-card', '2 vaisseaux perdus');
+        $this->client->submit($page->selectButton('Marquer ce rapport comme lu')->form());
+        self::assertResponseRedirects($url);
+        foreach ([$this->outsider, $this->foreign] as $stranger) {
+            $this->client->loginUser($stranger);
+            $this->client->request('GET', $url);
+            self::assertResponseStatusCodeSame(404);
+            $this->client->request('GET', '/rapports?type=combat&participant=Voraclys');
+            self::assertSelectorNotExists('.report-row');
+        }
+        $this->client->loginUser($this->player);
+        $page = $this->client->request('GET', '/rapports?type=combat&participant=Voraclys');
+        $this->client->submit($page->filter('button[name="single"]')->form());
+        $page = $this->client->request('GET', '/rapports?type=combat&view=archives');
+        self::assertSelectorTextContains('.report-row', 'Poursuite engagée');
+        $this->client->submit($page->filter('button[name="remove"][value="voraclys:'.$report->id.'"]')->form());
+        $this->client->request('GET', $url);
+        self::assertResponseStatusCodeSame(404);
+    }
+
     public function testOrbitalSpyNoticeIsRedPrivateAndFiledWithEspionage(): void
     {
         $member = $this->outsider->currentPlayerUniverse;
@@ -69,6 +104,8 @@ final class ReportArchiveTest extends WebTestCase
 
     public function testSharePublishesOnlyTheAuthorizedViewAndCanBeReadWithoutLogin(): void
     {
+        $this->foreign->preferences['timezone'] = 'America/Toronto';
+        $this->em->flush();
         $id = (int) explode(':', $this->keys[2])[1];
         $private = '/rapports/transport/'.$id;
         $page = $this->client->request('GET', $private);
@@ -83,9 +120,13 @@ final class ReportArchiveTest extends WebTestCase
         $this->client->loginUser($this->foreign);
         $this->client->request('POST', $private, $form->getPhpValues());
         self::assertResponseStatusCodeSame(404);
+        $this->client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('time[data-report-instant]', '12/11/2026 à 08:00');
         $this->client->restart();
         $this->client->request('GET', $url);
         self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('time[data-report-instant]', '12/11/2026 à 14:00');
         self::assertSelectorTextContains('main', 'ArchiveRecipient');
         self::assertSelectorNotExists('form');
         self::assertSelectorNotExists('a[href^="/profil"]');

@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace App\Controller;
 
+use App\Service\Player\PlayerTime;
+
 use App\Entity\{EditorialRevision, Universe};
 use App\Repository\EditorialRepository;
 use App\Service\Admin\EditorialLibrary;
@@ -30,7 +32,7 @@ final class AdminEditorialController extends AbstractController
             $fields = $request->request->all();
             try {
                 if ($request->request->getString('action') === 'publish' && $source) {
-                    $library->publish($this->getUser(),$source,$request->request->getString('when'));
+                    $library->publish($this->getUser(),$source,PlayerTime::submitted($request, $this->getUser(), ['when' => $request->request->getString('when')], ['when'])['when']);
                 } else {
                     $universeId = $request->request->getInt('universe');
                     $universe = $universeId ? $em->find(Universe::class,$universeId) : null;

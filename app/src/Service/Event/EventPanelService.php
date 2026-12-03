@@ -1,21 +1,31 @@
 <?php
 namespace App\Service\Event;
 
-use App\Entity\PlayerUniverse;
+use App\Entity\{PlayerUniverse, SolarSystem};
 use App\Repository\{GameRepository, NorthpolBoardRepository};
+use App\Service\Voraclys\VoraclysRoaming;
 use Psr\Clock\ClockInterface;
 
 final class EventPanelService
 {
-    public function __construct(private GameEventService $events,private ChallengeQueryService $challenges,private GameRepository $repo,private ClockInterface $clock, private NorthpolBoardRepository $northpol) {}
+    public function __construct(private GameEventService $events,private ChallengeQueryService $challenges,private GameRepository $repo,private ClockInterface $clock, private NorthpolBoardRepository $northpol, private VoraclysRoaming $roaming) {}
 
     public function forPlayer(PlayerUniverse $membership): array
     {
         $wave = $this->northpol->nextOpenWave($membership);
+        if ($wave !== null) {
+            $system = $this->repo->find(SolarSystem::class, $wave['system']);
+            $wave['coordinate'] = $system->galaxy->coordinateCode().':'.$system->number();
+        }
         $items = $wave === null ? [] : [['northpol' => $wave]];
         foreach ($this->events->visibleFor($membership) as $event) {
             if (!empty($event->parameters['challenge_id'])) continue;
-            $items[]=['name'=>$event->name,'description'=>mb_substr($event->description,0,220),'startsAt'=>$event->startsAt,'endsAt'=>$event->endsAt,
+            $signal = null;
+            if ($event->type === 'special' && $event->universe?->id === $membership->universe->id
+                && $event->startsAt <= $this->clock->now() && isset($event->parameters['guided_key'], $event->parameters['voraclys'])) {
+                $signal = $this->roaming->signal($event, $this->clock->now());
+            }
+            $items[]=['id' => $event->id, 'voraclys' => $signal, 'name'=>$event->name,'description'=>mb_substr($event->description,0,220),'startsAt'=>$event->startsAt,'endsAt'=>$event->endsAt,
                 'pending'=>false,'challenge'=>null,'bonus'=>$event->type==='production_bonus'?($event->parameters['percentage'] ?? null):null];
         }
         // Le panneau garde toutes ses occurrences en cours ou programmées, avec les mêmes critères que la liste.

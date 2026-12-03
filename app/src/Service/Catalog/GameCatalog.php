@@ -33,10 +33,33 @@ final class GameCatalog
         $this->data['combat_modifiers']['modifiers']=$this->expandCounterGroups($this->data['combat_modifiers']['relations'],$this->data['combat_modifiers']['target_groups']??[]);
     }
     public function all(string $group): array { return $this->data[$group] ?? []; }
+    /** Libellé de repli des anciens rapports dont l’instantané ne portait pas de nom. */
+    public function displayLabel(string $key, ?string $recorded = null): string
+    {
+        if ($recorded !== null && $recorded !== '' && $recorded !== $key && $recorded !== explode(':', $key, 2)[0]) {
+            return $recorded;
+        }
+
+        return $this->knownLabel($key) ?? 'Élément du catalogue archivé';
+    }
+
+    public function knownLabel(string $key): ?string
+    {
+        [$slug, $tier] = array_pad(explode(':', $key, 2), 2, null);
+        foreach (['ships', 'defenses', 'buildings', 'technologies'] as $group) {
+            $definition = $this->data[$group][$slug] ?? null;
+            if ($definition !== null) {
+                return $definition['tier_labels'][$tier] ?? $definition['label'];
+            }
+        }
+
+        return $this->rules()['resources'][$slug] ?? $this->tiers()[$slug]['label'] ?? null;
+    }
+
     /** Nom de famille stable, commun aux trois rangs et aux relations de contre. */
     public function combatLabel(string $slug):string
     {
-        return $this->data['combat_modifiers']['target_groups'][$slug]['label']??$this->data['combat_modifiers']['labels'][$slug]??$this->data['ships'][$slug]['label']??$slug;
+        return $this->data['combat_modifiers']['target_groups'][$slug]['label']??$this->data['combat_modifiers']['labels'][$slug]??$this->displayLabel($slug);
     }
     /** Développe les classes de cible pour le moteur et ses instantanés de combat. */
     private function expandCounterGroups(array $relations,array $groups):array
@@ -236,7 +259,7 @@ final class GameCatalog
         // Une référence utilise son devis entier, sans taxe électrique ni remise personnelle.
         $key = $operationGroup.'/'.$definition['slug'].'/'.$tier;
         if (isset($ancestors[$key])) {
-            throw new \DomainException('Cycle de calcul du prix de rang : '.$key);
+            throw new \DomainException('Cycle de calcul du prix de rang : '.$this->displayLabel($definition['slug'].':'.$tier, $definition['tier_labels'][$tier] ?? $definition['label'] ?? null));
         }
         $ancestors[$key] = true;
         $reference = null;
@@ -256,7 +279,7 @@ final class GameCatalog
         if ($reference !== null) {
             $profileValue = self::materialValue($base);
             if ($profileValue <= 0) {
-                throw new \DomainException('Profil de matériaux vide pour '.$key);
+                throw new \DomainException('Profil de matériaux vide pour '.$this->displayLabel($definition['slug'].':'.$tier, $definition['tier_labels'][$tier] ?? $definition['label'] ?? null));
             }
             return ($reference * $this->rules()['rank_entry_material_percent']) / ($profileValue * 100);
         }

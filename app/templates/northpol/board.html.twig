@@ -1,20 +1,31 @@
 {% extends 'base.html.twig' %}
 {% block title %}Défense de Northpol · Genesis Reborn{% endblock %}
 {% block body %}
-{% set zone = preferences.timezone|default('Europe/Paris') %}
+{% set zone = player_timezone() %}
 <div class="events-space event-redesign advent-board northpol-board" data-page-sections="disabled">
     <header class="page-heading advent-board-heading">
         <picture class="advent-heading-picture overflow-hidden" aria-hidden="true">
-            <img src="{{ asset('art/genesis-avent-panorama-720.webp') }}" srcset="{{ asset('art/genesis-avent-panorama-720.webp') }} 720w, {{ asset('art/genesis-avent-panorama-1536.webp') }} 1536w"
+            <img src="{{ asset('images/events/northpol-720.webp') }}" srcset="{{ asset('images/events/northpol-720.webp') }} 720w, {{ asset('images/events/northpol-1536.webp') }} 1536w"
                  sizes="(max-width: 1020px) 100vw, calc(100vw - 260px)" alt="" width="1536" height="512" decoding="async">
         </picture>
         <div>
-            <p class="badge">{{ board.start|date('d/m', 'Europe/Paris') }}{% if board.start|date('Y-m-d', 'Europe/Paris') != board.last|date('Y-m-d', 'Europe/Paris') %} au {{ board.last|date('d/m', 'Europe/Paris') }}{% endif %} · Événement coopératif</p>
+            <p class="badge">{{ board.start|date('d/m', zone) }}{% if board.start|date('Y-m-d', zone) != board.last|date('Y-m-d', zone) %} au {{ board.last|date('d/m', zone) }}{% endif %} · Événement coopératif</p>
             <h1>Défense de Northpol</h1>
             <p>Northpol est l’alliée de tous les joueurs. Envoyez une flotte défendre une vague ou rester en orbite contre les pirates.</p>
         </div>
         <div class="advent-links"><a class="secondary" href="{{ path('app_game_events') }}">Retour aux événements</a></div>
     </header>
+
+    <section class="panel mb-3" aria-labelledby="northpol-lore">
+        <h2 id="northpol-lore">Les feux de Northpol</h2>
+        <p>Sur Northpol, on apprend aux enfants à compter par trois. C’est le nombre de feux bleus qu’un pilote doit voir ensemble pour savoir que ses patins sont dans l’axe de la piste. La lampe orange, tout au bout, se distingue à peine derrière la neige. Pourtant, de toutes les lampes du port, c’est la seule que les mécaniciens rentrent au chaud pour la réparer eux-mêmes.</p>
+        <p>Elle vient du <i>Sterne</i>. Le premier hiver, ce cargo s’était posé sur le ventre. Ses mécaniciens découpèrent la balise dans la coque et la dressèrent au bord de la glace pour guider un vaisseau de secours. À l’ouverture du sas, la cheffe de quart reconnut sur les manteaux l’emblème d’un empire en guerre avec le sien. Dans le registre, à la ligne réservée au pavillon, elle écrivit « quarante-sept couchettes à préparer ». La page est encore au bureau des arrivées.</p>
+        <details><summary>Lire la transmission des veilleurs</summary>
+            <p>La première nuit des raids, un apprenti avait déjà la main sur le coupe-circuit. Du ciel, les pirates devaient voir les pistes à des milliers de kilomètres. Sur la fréquence d’approche, une voix demanda qu’on laisse la lumière encore un peu. Un remorqueur descendait avec du givre sur sa verrière. Son pilote distinguait deux feux bleus. Il cherchait le troisième.</p>
+            <p>La cheffe de quart écarta la main du garçon et lui passa le micro. Il guida le remorqueur jusqu’à la lampe orange. Puis il lut sur la même fréquence les silhouettes et l’heure d’arrivée de la première vague pirate. Un commandant répondit qu’il pouvait couvrir cette vague avant de rentrer. Un autre avait embarqué assez de carburant pour rester en orbite. Il demanda les horaires des suivantes.</p>
+            <p>Le registre de ce jour-là tient sur deux pages. À gauche, les douze vagues pirates, chacune avec son heure de passage. À droite, les indicatifs de ceux qui viendraient tenir le ciel. Le pilote du remorqueur ajouta le sien tout en bas, puis expliqua, un peu gêné, qu’il n’avait pas de canon. L’apprenti lui tendit les clés de l’atelier. Il restait des couchettes à monter.</p>
+        </details>
+    </section>
 
     <div class="row g-3">
         <div class="col-12 col-lg-7">
@@ -64,7 +75,7 @@
                     <p>Aucune destination valide actuellement.</p>
                 {% endif %}
                 {% if board.immediateConvoy %}<p>Livraison dès la résolution des douze vagues.</p>
-                {% else %}<p>Départ le <time datetime="{{ board.dispatch|date('c', 'UTC') }}">{{ board.dispatch|date('d/m à H:i', 'Europe/Paris') }}</time> · arrivée prévue le <time datetime="{{ board.arrival|date('c', 'UTC') }}">{{ board.arrival|date('d/m à H:i', 'Europe/Paris') }}</time>, heure de Paris.</p>{% endif %}
+                {% else %}<p>Départ le <time datetime="{{ board.dispatch|date('c', 'UTC') }}">{{ board.dispatch|date('d/m à H:i', player_timezone()) }}</time> · arrivée prévue le <time datetime="{{ board.arrival|date('c', 'UTC') }}">{{ board.arrival|date('d/m à H:i', player_timezone()) }}</time> ({{ player_timezone() }}).</p>{% endif %}
                 {% if board.pirateRewards and convoy.stage|default('') != 'delivered' %}<p>Votre convoi remet une boîte valable un an. Vous choisirez la colonie et les quantités à chaque retrait.</p>{% endif %}
                 {% set stage = convoy.stage|default(null) %}
                 {% if stage == 'processing' %}

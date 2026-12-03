@@ -1,0 +1,32 @@
+{% set cocoon = signal.phase == 'cocoon' %}
+<section class="gv2-voraclys-sighting" data-event-id="{{ signal.event }}">
+    <div class="d-flex align-items-center gap-2">
+        <img src="{{ asset(cocoon ? 'images/map/voraclys-cocon.webp' : 'images/map/voraclys.webp') }}" class="object-fit-contain" width="78" height="52" alt="">
+        <div>
+            <h3 tabindex="-1">{{ cocoon ? 'Cocon de Voraclys' : 'Voraclys, le Dévoreur de mondes' }}</h3>
+            <p class="m-0">Vitalité {{ signal.health|number_format(1, ',', ' ') }} %</p>
+        </div>
+    </div>
+    {% if cocoon %}
+        {% if signal.cocoon_orbit is defined %}<p>Le cocon est en orbite autour de la planète en position {{ signal.cocoon_orbit }}.</p>{% endif %}
+    {% else %}
+    <p>Hors combat, Voraclys récupère {{ constant('App\\Service\\Voraclys\\VoraclysHealth::RECOVERY_PER_HOUR') }} % de sa vie maximale par heure.</p>
+    {% endif %}
+    {% if signal.next_move|default(null) %}
+        <p>Prochaine migration à <time datetime="{{ signal.next_move|date('c','UTC') }}">{{ signal.next_move|date('H:i', player_timezone()) }}</time>.</p>
+    {% endif %}
+    {% if signal.phase == 'migrating' %}
+        <p>En migration · {{ signal.from }} → {{ signal.to }}. Voraclys est invulnérable jusqu’à son arrivée à <time datetime="{{ signal.due|date('c','UTC') }}">{{ signal.due|date('H:i', player_timezone()) }}</time>.</p>
+    {% elseif signal.hunt %}
+        <p>{{ constant('App\\Service\\Voraclys\\VoraclysSorties::PHASES')[signal.phase] }}
+            {% if signal.phase == 'pursuit' and signal.from and signal.to %} · {{ signal.from }} → {{ signal.to }}{% endif %}
+            {% if signal.due %} · Prochaine échéance le <time datetime="{{ signal.due|date('c','UTC') }}">{{ signal.due|date('d/m à H:i:s', player_timezone()) }}</time>{% endif %}
+            {% if signal.bite %} · Morsures subies : {{ signal.bite }}/3{% endif %}</p>
+        {% if signal.interception|default(false) %}
+            <a class="secondary" href="{{ path('app_voraclys_hunt', {id:signal.event,colony:map_origin.id|default(null),operation:'intercept'}) }}">Intercepter Voraclys</a>
+        {% endif %}
+        <a class="secondary" href="{{ path('app_voraclys_hunt', {id:signal.event,colony:map_origin.id|default(null)}) }}">{{ signal.phase in ['resting','assault'] ? 'Préparer un assaut' : 'Suivre la défense' }}</a>
+    {% else %}
+        <p>Cette apparition est réservée à l’observation.</p>
+    {% endif %}
+</section>

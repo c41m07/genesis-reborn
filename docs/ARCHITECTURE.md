@@ -1,5 +1,22 @@
 # Architecture et parcours applicatifs
 
+## Horodatage et libellés
+
+MariaDB démarre en UTC. Chaque connexion Doctrine fixe aussi sa session à décalage zéro. Les types DBAL
+`datetime` et `datetime_immutable` convertissent les écritures en UTC et lisent les colonnes
+sans fuseau comme des instants UTC. Une colonne `DATE` conserve le jour civil de sa règle.
+
+Le jeu et l’administration utilisent le fuseau IANA du compte, avec Europe/Paris en repli.
+Les formulaires de planification valident la date locale, y compris au passage à l’heure
+d’été, avant de la convertir pour le service métier. Les journées de classement et
+les ouvertures de portes de l’Avent suivent le calendrier de Paris. Les agrégats historiques
+de présence par jour UTC conservent leur découpage. Les anciens partages HTML sans instant
+exploitable conservent l’heure de leur capture.
+
+Les formulaires présentent les noms du catalogue ou de leur instantané et les actions en
+français. La création administrative d’un univers génère sa clé une seule fois. Les routes,
+les sélections de formulaire et les associations en base utilisent toujours les clés stables.
+
 ## Unités économiques et livraisons en défense
 
 `EconomicUnitCapacity` dérive les stocks et réservations à partir des FleetShip,
@@ -476,7 +493,7 @@ continue à exclure les planètes sans propriétaire. Aucun coût ou durée modi
 
 ## Archives des rapports et attribution de vaisseaux (lot E)
 
-ReportArchiveService compose les trois sources autorisées (UNION ALL DBAL avec
+ReportArchiveService compose les sources autorisées (UNION ALL DBAL avec
 paramètres liés) et filtre les états personnels avant COUNT/tri/pagination.
 L’ordre commun utilise date décroissante, identifiant décroissant, puis type.
 Les mutations vérifient tous les éléments avant écriture, dans une transaction
@@ -485,6 +502,8 @@ POST /rapports/archives est protégé par session, CSRF et permissions de lectur
 La table report_archive est unique sur participation/type/id ; archived_at nullable
 conserve l’état restauré. Aucun rapport source supprimé ou modifié. Les vues
 administratives et preuves restent indépendantes de ce filtrage personnel.
+
+Pour la chasse à Voraclys, le worker conserve les rounds de l’engagement sous le verrou de l’apparition. À la clôture, il crée un rapport par participation et son avis de lecture dans la même transaction. L’unicité porte sur l’apparition, le jeton du début de l’engagement et le destinataire. Les rapports projettent uniquement les dégâts et pertes de ce dernier. Le filtre Combat les réunit aux combats de flottes. La poursuite visible dans les arrivées du propriétaire dérive de l’impact programmé sur la colonie dont l’acquisition est toujours valide.
 
 Depuis L7D A, `CombatReportPresenter` enrichit sa présentation avec `rows_by_side`,
 les totaux engagés/perdus/restants par camp et les décomptes de tirs/pertes du round.
@@ -776,7 +795,7 @@ fournies. Les limites de flotte sont écrites en entier, sans abréviation à d�
 Les formulaires, champs, contrôleurs de visibilité du mot de passe, thèmes d’erreur,
 CSRF, réponses neutres, redirections et services restent ceux de l’existant. Les
 messages de résultat sont affichés par le socle commun au-dessus du contenu. Les
-calendriers UTC et le bandeau de fermeture à 24 heures gardent leurs contrôleurs,
+calendriers saisis dans le fuseau du compte et le bandeau de fermeture à 24 heures gardent leurs contrôleurs,
 leur horloge serveur et leur actualisation. Les métadonnées publiques et les
 réponses techniques ne sont pas modifiées.
 
@@ -1001,6 +1020,8 @@ commun : annonces/bonus applicables et occurrences en cours ou programmées.
 Il conserve toutes ses informations, son compteur fermé et ses comptes à rebours ;
 il ne charge aucun historique de défis. Les pages n’ajoutent pas de sondage.
 
+Le calendrier joueur fusionne les éditions publiées de Northpol et les événements applicables à l’univers avant le tri et la pagination. Une défense entre dans **En cours** dès l’appel aux renforts. Chaque fiche générale a une URL privée. Northpol conserve son tableau interactif comme fiche détaillée. Sur la carte animée, la surveillance de flotte transporte aussi la position publique du Léviathan. La carte et le worker calculent la même position à l’instant du signal ou de l’arrivée nominale.
+
 La fiche d’un défi existant réserve le classement aux participations de
 l’univers ayant une contribution positive dans ce défi. Le contrôle et le
 classement paginé sont réalisés côté serveur sur la même lecture ; un score
@@ -1184,7 +1205,7 @@ acceptés ; les nouvelles destinations GET ont une navigation active et un fil
 d’Ariane. Liste et formulaires chargent seulement les données de leur page.
 `PatchNoteEditor` prépare le brouillon et valide tous les champs avant de modifier
 l’entité gérée par Doctrine : champs requis, limites 160/40/500, statut et date
-UTC stricte (minutes ou secondes). Une date impossible ou mal formée est refusée
+convertie en UTC après lecture dans le fuseau du compte (minutes ou secondes). Une date impossible ou mal formée est refusée
 avec une réponse 422, sans mutation ni audit de réussite ; le formulaire conserve
 ses valeurs. Brouillon sans date, publication immédiate si date vide, visibilité
 à l’échéance si date future : contrats existants conservés. La confirmation GET

@@ -107,7 +107,7 @@ final readonly class PirateMissionEditor
     {
         if ($value === '') return null;
         $date = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$value,new \DateTimeZone('UTC'));
-        if (!$date || $date->format('Y-m-d\TH:i') !== $value) throw new \DomainException('Date UTC invalide.');
+        if (!$date || $date->format('Y-m-d\TH:i') !== $value) throw new \DomainException('Date invalide.');
         return $date;
     }
 }

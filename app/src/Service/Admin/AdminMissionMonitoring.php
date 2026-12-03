@@ -41,6 +41,7 @@ final class AdminMissionMonitoring
             'universes'=>$this->em->getRepository(Universe::class)->findBy([], ['name'=>'ASC']),
             'missions'=>self::MISSIONS, 'statuses'=>self::STATUSES, 'captured_at'=>$this->clock->now(),
             'combat_events'=>$this->pendingCombats($fleets),
+            'countsByStatus' => $counts,
             'summary'=>[
                 'active'=>(int) array_sum(array_intersect_key($counts, array_flip(self::ACTIVE))),
                 'combat'=>(int) ($counts['attacking'] ?? 0) + (int) ($counts['defending'] ?? 0),

@@ -1,5 +1,7 @@
 <?php
 namespace App\Service\Fleet;
+use App\Entity\GameEvent;
+use App\Service\Voraclys\{VoraclysDamageForecast, VoraclysHunt, VoraclysRoaming, VoraclysSorties};
 use App\Service\Report\DiplomaticReportWriter;
 use App\Service\Guild\{GuildCommandSortieArrival, GuildCommandSortieDeparture, GuildCommandSortieReturn, GuildHallConvoyWorker, GuildJumpLink};
 use App\Entity\{Fleet,FleetShip,GuildHallConvoy,Planet,PlayerUniverse,SolarSystem,PlayerDiscovery,PlayerTechnology};
@@ -21,14 +23,21 @@ final class FleetService
 {
     public const QUICK_SPY_LIMIT = 100;
 
-    public function __construct(private GameRepository $repo,private GameManager $manager,private ActionGuard $guard,private ResourceService $resources,private GameCatalog $catalog,private MovementCalculator $calculator,private NotificationService $notifications,private ClockInterface $clock,private \App\Service\Queue\QueueService $queues,private \App\Service\Combat\CombatEventService $combats,private EspionageService $espionage,private BoostGrantService $boostGrants,private BoostEventService $boostEvents,private \App\Service\Universe\PlanetNameGenerator $planetNames,private \App\Service\Combat\TechnologyEffectCalculator $technologyEffects,private TransportService $transports,private VacationCalendar $vacations,private \App\Service\Combat\OccupationService $occupations, private \App\Service\Admin\FleetMissionTraceService $traces,private FleetNavigation $navigation,private OrbitPolicy $orbitPolicy,private OrbitRequestState $orbitRequests,private FleetRecallPlanner $recallPlanner,private \App\Service\Colony\ColonizationKitPolicy $colonizationKits,private FleetHold $hold,private FleetDispatch $dispatch,private FleetStationing $stationing,private \App\Service\Colony\EconomicUnitCapacity $economicUnits,private \App\Service\Colony\EconomicUnitDeployment $economicDeployment, private FirstSteps $firstSteps, private DiplomaticReportWriter $diplomaticReports, private FleetFuelExpenseRecorder $fuelExpenses, private TimedBoostEffects $timedBoosts, private GuildHallConvoyWorker $hallConvoys, private GuildJumpLink $jumps, private GuildCommandSortieArrival $sortieArrival, private GuildCommandSortieReturn $sortieReturn, private \App\Service\Player\Achievements $achievements, private NorthpolArrival $northpolArrival, private NorthpolFlights $northpolFlights) {}
+    public function __construct(private GameRepository $repo,private GameManager $manager,private ActionGuard $guard,private ResourceService $resources,private GameCatalog $catalog,private MovementCalculator $calculator,private NotificationService $notifications,private ClockInterface $clock,private \App\Service\Queue\QueueService $queues,private \App\Service\Combat\CombatEventService $combats,private EspionageService $espionage,private BoostGrantService $boostGrants,private BoostEventService $boostEvents,private \App\Service\Universe\PlanetNameGenerator $planetNames,private \App\Service\Combat\TechnologyEffectCalculator $technologyEffects,private TransportService $transports,private VacationCalendar $vacations,private \App\Service\Combat\OccupationService $occupations, private \App\Service\Admin\FleetMissionTraceService $traces,private FleetNavigation $navigation,private OrbitPolicy $orbitPolicy,private OrbitRequestState $orbitRequests,private FleetRecallPlanner $recallPlanner,private \App\Service\Colony\ColonizationKitPolicy $colonizationKits,private FleetHold $hold,private FleetDispatch $dispatch,private FleetStationing $stationing,private \App\Service\Colony\EconomicUnitCapacity $economicUnits,private \App\Service\Colony\EconomicUnitDeployment $economicDeployment, private FirstSteps $firstSteps, private DiplomaticReportWriter $diplomaticReports, private FleetFuelExpenseRecorder $fuelExpenses, private TimedBoostEffects $timedBoosts, private GuildHallConvoyWorker $hallConvoys, private GuildJumpLink $jumps, private GuildCommandSortieArrival $sortieArrival, private GuildCommandSortieReturn $sortieReturn, private \App\Service\Player\Achievements $achievements, private NorthpolArrival $northpolArrival, private NorthpolFlights $northpolFlights, private VoraclysSorties $hunts, private VoraclysHunt $huntArrival, private VoraclysDamageForecast $huntForecast) {}
     private function coords(SolarSystem $s,?int $position): array { return [$s->id,$s->galaxy->id,$s->coordX,$s->coordY,$position]; }
-    public function quote(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo=[],float $orbitHours=0, bool $requireUnexplored = false, bool $jumpPoint = false): array
+    public function quote(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo=[],float $orbitHours=0, bool $requireUnexplored = false, bool $jumpPoint = false, ?GameEvent $hunt = null): array
     {
         if($origin->owner?->id!==$m->id || $origin->solarSystem->galaxy->universe->id!==$m->universe->id) throw new \DomainException('Planète inaccessible.');
         $this->vacations->assertCanSendFleet($m);
-        if(!in_array($mission,DestinationCatalogue::MISSIONS,true)) throw new \DomainException('Mission indisponible.');
-        $target=$this->repo->find($mission==='explore'?SolarSystem::class:Planet::class,$targetId);
+        if ($hunt !== null) {
+            if ($hunt->id !== $targetId || !in_array($mission, VoraclysSorties::MISSIONS, true) || $jumpPoint || $cargo !== []) {
+                throw new \DomainException('Mission indisponible.');
+            }
+            $target = $this->hunts->destination($m, $origin, $mission, $hunt);
+        } else {
+            if(!in_array($mission,DestinationCatalogue::MISSIONS,true)) throw new \DomainException('Mission indisponible.');
+            $target=$this->repo->find($mission==='explore'?SolarSystem::class:Planet::class,$targetId);
+        }
         if(!$target) throw new \DomainException('Destination inconnue.');
         $system=$target instanceof Planet?$target->solarSystem:$target;
         if($system->galaxy->universe->id!==$m->universe->id) throw new \DomainException('Destination hors de cet univers.');
@@ -37,8 +46,8 @@ final class FleetService
         if ($requireUnexplored && $mission === 'explore' && $known) {
             throw new \DomainException(DestinationCatalogue::UNEXPLORED_SYSTEM_UNAVAILABLE);
         }
-        if($mission!=='explore' && !$known) throw new \DomainException('Explorez ce système avant de cibler une planète.');
-        if($target instanceof Planet && $target->id===$origin->id) throw new \DomainException('Choisissez une autre planète.');
+        if($hunt === null && $mission!=='explore' && !$known) throw new \DomainException('Explorez ce système avant de cibler une planète.');
+        if($mission !== VoraclysSorties::DEFEND && $target instanceof Planet && $target->id===$origin->id) throw new \DomainException('Choisissez une autre planète.');
         if($target instanceof Planet && $target->owner!==null && $this->vacations->isActive($target->owner)) throw new \DomainException('Cet empire est protégé par le mode vacances.');
         if($mission==='spy' && (!$target instanceof Planet || $target->owner?->id===$m->id)) throw new \DomainException('L’espionnage cible une planète occupée par un autre joueur ou un monde PNJ connu.');
         if($mission==='station' && $target->owner?->id!==$m->id) throw new \DomainException('Le stationnement exige une colonie de votre empire.');
@@ -60,9 +69,13 @@ final class FleetService
             $requested=filter_var($amount,FILTER_VALIDATE_INT);if($requested===false||$requested<0)throw new \DomainException('Quantité de vaisseaux invalide.');
             $n=min($requested,$stock[$slug][$tier]??0,$remaining);$remaining-=$n;$adjusted=$adjusted||$n!==$requested;if(!$n)continue;
             $ship=$this->catalog->getTierForUniverse($m->universe,'ships',(string)$slug,(string)$tier);$ship['quantity']=$n;$ship['tier']=$tier;
-            if (($ship['mobile']??true)===false || (isset($ship['allowed_missions']) && !in_array($mission,$ship['allowed_missions'],true))) throw new \DomainException($ship['label'].' ne peut pas participer à cette mission.');
+            $role = $hunt === null ? $mission : ($mission === VoraclysSorties::DEFEND ? 'defend' : 'attack');
+            if (($ship['mobile']??true)===false || (isset($ship['allowed_missions']) && !in_array($role,$ship['allowed_missions'],true))) throw new \DomainException($ship['label'].' ne peut pas participer à cette mission.');
             $ships[]=$ship;$valid[$slug][$tier]=$n;
         }}
+        if ($hunt !== null && !array_filter($ships, static fn (array $ship): bool => ($ship['base_attack'] ?? 0) > 0)) {
+            throw new \DomainException('Ajoutez au moins un vaisseau armé.');
+        }
         if($mission==='station') $this->economicUnits->allocate($target,$valid);
         $fleetSize=0;foreach($valid as $ranks)foreach($ranks as $amount)$fleetSize+=$amount;if($fleetSize>$config['limits']['max_fleet_size'])throw new \DomainException('Flotte trop grande.');
         $hasSlug=static fn(string $slug):bool=>array_sum($valid[$slug]??[])>0;
@@ -71,7 +84,7 @@ final class FleetService
         if($mission==='spy' && (empty($valid['probe']) || count(array_filter($valid,static fn($ranks)=>array_sum($ranks)>0))!==1)) throw new \DomainException('Une mission d’espionnage exige une ou plusieurs sondes, sans escorte.');
         if(in_array($mission,['colonize','conquer'],true) && !$hasSlug('colony_ship')) throw new \DomainException('Un vaisseau colonie survivant est nécessaire à cette mission.');
         $reinforcement=$mission==='defend' && $target instanceof Planet && $this->occupations->activeFor($target)!==null;
-        $windowHours=$reinforcement?$this->occupations->reinforcementHours($target):($mission==='conquer' && $this->occupations->isEnabled()?\App\Service\Combat\OccupationPolicy::DURATION_SECONDS/3600:(in_array($mission,['attack','conquer','defend'],true)?((int)($this->catalog->rules()['combat_window_seconds']??600)/3600):($mission==='orbit'?$orbitHours:0)));
+        $windowHours=$reinforcement?$this->occupations->reinforcementHours($target):($mission==='conquer' && $this->occupations->isEnabled()?\App\Service\Combat\OccupationPolicy::DURATION_SECONDS/3600:(($hunt !== null || in_array($mission,['attack','conquer','defend'],true))?((int)($this->catalog->rules()['combat_window_seconds']??600)/3600):($mission==='orbit'?$orbitHours:0)));
         $techLevels=$this->repo->levelsByTier(PlayerTechnology::class,['playerUniverse'=>$m]);
         $ships=$this->technologyEffects->applyToShips($ships,$techLevels,$m->universe);
         // Les missions ordinaires figent le tarif de l’aller dans la navigation.
@@ -120,6 +133,19 @@ final class FleetService
         foreach($this->catalog->rules()['resources'] as $resource=>$label) {
             $available[$resource]=(int)floor(min(100000000,max(0,($snapshot[$resource]['stock']??0)-($resource==='hydrogen'?$fuelSource['planet_fuel']:0))));
         }
+        if ($hunt !== null) {
+            if ($adjusted || $fuelSource['planet_fuel'] > ($snapshot['hydrogen']['stock'] ?? 0)) {
+                throw new \DomainException('Les vaisseaux ou l’hydrogène disponibles ne suffisent pas pour ce départ.');
+            }
+            if ($mission === VoraclysSorties::INTERCEPT
+                && $this->clock->now()->getTimestamp() + $quote['seconds'] >= $hunt->parameters['voraclys']['impact_at']) {
+                throw new \DomainException('Votre flotte atteindrait le système après la fermeture de l’interception.');
+            }
+            if ($hunt->parameters['voraclys']['phase'] === 'resting'
+                && $this->clock->now()->getTimestamp() + $quote['seconds'] >= $hunt->endsAt->getTimestamp()) {
+                throw new \DomainException('Cette flotte arriverait après la fin de l’apparition.');
+            }
+        }
         foreach($requestedCargo as $resource=>$requested) {
             $n=(int)min($requested,$available[$resource],max(0,floor($space)));
             $adjusted=$adjusted||$n!==$requested;
@@ -131,6 +157,22 @@ final class FleetService
         return $quote+$fuelSource+['movement_ships'=>$ships,'target'=>$target,'system'=>$system,'composition'=>$valid,'freight'=>$freight,'idle'=>$idle,'cargo_available'=>$available,'cargo_maximum'=>$maximum,'ship_available'=>$stock,'ship_adjusted'=>$shipsAdjusted,'adjusted'=>$adjusted];
     }
 
+    /** L’univers est déjà verrouillé. Relire la cible avant les contrôles d’acquisition et de diplomatie. */
+    private function lockHuntForQuote(GameEvent $hunt, PlayerUniverse $member): void
+    {
+        if ($hunt->universe?->id !== $member->universe->id) {
+            throw new \DomainException('Apparition inaccessible.');
+        }
+        $this->manager->lockCurrent($hunt);
+        $targetId = $hunt->parameters['voraclys']['target'] ?? null;
+        if ($targetId !== null) {
+            $planet = $this->repo->find(Planet::class, $targetId);
+            if ($planet && $planet->solarSystem->galaxy->universe->id === $member->universe->id) {
+                $this->manager->lockCurrent($planet);
+            }
+        }
+    }
+
     private function planetLimit(PlayerUniverse $membership,array $config): int
     {
         $definition=$config['catalog']['technologies']['colonial_expansion']??null;$effect=$definition['effect']??null;
@@ -139,19 +181,35 @@ final class FleetService
         return max(0,GameCatalog::colonyLimit($ranks,$effect,(int)$config['limits']['max_planets'])-$this->occupations->reservedSlots($membership));
     }
 
-    public function preview(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo=[],float $orbitHours=0, bool $jumpPoint = false): array
+    public function preview(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo=[],float $orbitHours=0, bool $jumpPoint = false, ?GameEvent $hunt = null): array
     {
-        return $this->manager->transaction(function()use($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$orbitHours,$jumpPoint){
-            $this->guard->lock($m,$origin,currentReads: $jumpPoint);$this->queues->synchronize($m);
-            $q=$this->quote($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$orbitHours, requireUnexplored: true, jumpPoint: $jumpPoint);
-            return ['arrival_at'=>$this->clock->now()->modify('+'.$q['seconds'].' seconds')->format(DATE_ATOM)]+array_intersect_key($q,array_flip(['distance','normal_distance','hyper_distance','seconds','one_way_fuel','orbit_fuel','total_fuel','stored_fuel_used','planet_fuel','fuel_capacity','cargo_capacity','freight_capacity','composition','freight','cargo_available','cargo_maximum','ship_available','ship_adjusted','adjusted','jump_point']));
+        return $this->manager->transaction(function()use($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$orbitHours,$jumpPoint,$hunt){
+            $this->guard->lock($m,$origin,currentReads: $jumpPoint || $hunt !== null);
+            if ($hunt !== null) {
+                $this->lockHuntForQuote($hunt, $m);
+            }
+            $this->queues->synchronize($m);
+            $q=$this->quote($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$orbitHours, requireUnexplored: true, jumpPoint: $jumpPoint, hunt: $hunt);
+            // La projection décrit cette lecture. Seules les conditions du devis engagent le départ.
+            $review = $hunt === null ? [] : [
+                'hunt_review' => $this->hunts->review($hunt, $origin, $q),
+                'damage_forecast' => $this->huntForecast->estimate($hunt->parameters['voraclys'], $q['movement_ships'], $this->clock->now(), $mission === VoraclysSorties::INTERCEPT, $q['seconds']),
+            ];
+            return $review + ['arrival_at'=>$this->clock->now()->modify('+'.$q['seconds'].' seconds')->format(DATE_ATOM)]+array_intersect_key($q,array_flip(['distance','normal_distance','hyper_distance','seconds','one_way_fuel','orbit_fuel','total_fuel','stored_fuel_used','planet_fuel','fuel_capacity','cargo_capacity','freight_capacity','composition','freight','cargo_available','cargo_maximum','ship_available','ship_adjusted','adjusted','jump_point']));
         });
     }
-    public function send(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo,string $key,float $orbitHours=0,bool $requireExactComposition=false, bool $tutorialSpy=false, bool $jumpPoint = false): bool
+    public function send(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo,string $key,float $orbitHours=0,bool $requireExactComposition=false, bool $tutorialSpy=false, bool $jumpPoint = false, ?GameEvent $hunt = null, ?array $huntReview = null): bool
     {
-        return $this->manager->transaction(function()use($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$key,$orbitHours,$requireExactComposition,$tutorialSpy,$jumpPoint){
-            $this->guard->lock($m,$origin,currentReads: $jumpPoint);$this->queues->synchronize($m);if(!$this->guard->receipt($m,$key)) return false;
-            $q=$this->quote($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$orbitHours, requireUnexplored: true, jumpPoint: $jumpPoint);
+        return $this->manager->transaction(function()use($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$key,$orbitHours,$requireExactComposition,$tutorialSpy,$jumpPoint,$hunt,$huntReview){
+            $this->guard->lock($m,$origin,currentReads: $jumpPoint || $hunt !== null);
+            if ($hunt !== null) {
+                $this->lockHuntForQuote($hunt, $m);
+            }
+            $this->queues->synchronize($m);if(!$this->guard->receipt($m,$key)) return false;
+            $q=$this->quote($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$orbitHours, requireUnexplored: true, jumpPoint: $jumpPoint, hunt: $hunt);
+            if ($hunt !== null && $huntReview !== $this->hunts->review($hunt, $origin, $q)) {
+                throw new \DomainException('La situation ou le coût de la flotte a changé. Vérifiez le nouveau devis.');
+            }
             if($requireExactComposition && $q['ship_adjusted']) throw new \DomainException('La composition n’est plus disponible exactement. Vérifiez à nouveau les quantités avant envoi.');
             if($q['target'] instanceof Planet) $this->manager->lock($q['target']);
             if ($tutorialSpy) {
@@ -171,6 +229,10 @@ final class FleetService
                 $m->recoveryProtectedUntil = null;
             }
             $f->firstStepsSpy = $tutorialSpy;
+            if ($hunt !== null) {
+                $f->navigation['voraclys_event'] = $hunt->id;
+                $f->navigation['voraclys_origin_acquisition'] = $origin->acquisitionKey();
+            }
             if ($jumpPoint) {
                 $f->navigation['jump_point'] = true;
             }
@@ -349,16 +411,16 @@ final class FleetService
         $this->manager->transaction(function()use($id,$token){
             $f=$this->repo->find(Fleet::class,$id);if(!$f) return;
             $m=$f->playerUniverse;
-            $northpol = $f->mission === NorthpolFlights::MISSION;
-            $this->guard->lockMembershipForProcessing($m, currentReads: $northpol);
-            if ($northpol) {
+            $currentReads = $f->mission === 'transport' || $f->mission === NorthpolFlights::MISSION || in_array($f->mission, VoraclysSorties::MISSIONS, true);
+            $this->guard->lockMembershipForProcessing($m, currentReads: $currentReads);
+            if ($currentReads) {
                 $this->manager->lockCurrent($f);
             } else {
                 $this->manager->lock($f);
             }
             $arrival = $f->arrivalAt;
-            if ($f->mission === NorthpolFlights::MISSION && $arrival !== null) {
-                $arrival = new \DateTimeImmutable($arrival->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+            if ($currentReads && $arrival !== null) {
+                $arrival = $arrival->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
             }
             if(!in_array($f->status,['traveling','returning','defending','orbiting'],true) || !hash_equals($f->dispatchToken,$token) || !$arrival || $arrival>$this->clock->now()) return;
             if ($f->mission === GuildCommandSortieDeparture::MISSION) {
@@ -371,6 +433,41 @@ final class FleetService
             }
             if($f->mission==='station') { $this->queues->synchronize($m);$this->stationing->arriveLocked($f);return; }
             $processingPlanet=$f->status==='returning'?($f->returnPlanet??$f->homePlanet):$f->homePlanet;
+            if (in_array($f->mission, VoraclysSorties::MISSIONS, true)) {
+                $this->manager->lockCurrent($processingPlanet);
+                if ($processingPlanet->owner?->id !== $m->id) {
+                    // L’origine peut changer de mains en vol. Le retour rejoint le mécanisme de
+                    // repli du stationnement, qui conserve les vaisseaux même sans port accessible.
+                    if ($f->status === 'traveling') {
+                        $outbound = max(0, ($f->reservedFuel - $f->orbitFuel) / 2);
+                        $this->fuelExpenses->burnLocked($f, $outbound, 'outbound');
+                        $f->reservedFuel -= $outbound;
+                        $f->releaseOrbitFuel();
+                        $this->startReturn($f, $arrival);
+                    } else {
+                        $f->mission = 'station';
+                        $f->navigation['station']['leg_fuel'] = $f->reservedFuel;
+                        $this->stationing->arriveLocked($f);
+                    }
+                    return;
+                }
+            }
+            if ($f->mission === VoraclysSorties::ASSAULT && $f->status === 'traveling') {
+                $hunt = $this->repo->find(GameEvent::class, (int) ($f->navigation['voraclys_event'] ?? 0));
+                if ($hunt instanceof GameEvent && $hunt->universe?->id === $m->universe->id) {
+                    $this->manager->lockCurrent($hunt);
+                    $age = $arrival->getTimestamp() - $hunt->startsAt->getTimestamp();
+                    if (($hunt->parameters['voraclys']['phase'] ?? '') === 'resting' && $age >= VoraclysRoaming::STAY_SECONDS) {
+                        // Une arrivée nominale antérieure peut encore fixer le premier contact dans le système précédent.
+                        // La différer avant tout débit conserve le trajet et son heure nominale.
+                        $beforeArrival = $arrival->modify('-1 second');
+                        if ($this->repo->hasPendingVoraclysArrival($hunt, $beforeArrival)) {
+                            $this->dispatch->schedule($f, publishAt: $this->clock->now()->modify('+5 seconds'));
+                            return;
+                        }
+                    }
+                }
+            }
             $this->guard->lockForCompletion($m,$processingPlanet);$this->queues->synchronize($m);
             if ($f->mission === NorthpolFlights::MISSION && $f->status === 'orbiting') {
                 if ($this->northpolFlights->awaitsOrbitalBattleLocked($f)) {
@@ -408,6 +505,19 @@ final class FleetService
             if($f->mission!=='transport' && ($this->vacations->isActive($m) || ($f->destination?->owner!==null && $this->vacations->isActive($f->destination->owner)))) {
                 $f->releaseOrbitFuel();$this->startReturn($f,$f->arrivalAt);
                 $this->notifications->enqueue($m,'Mission annulée : un empire concerné est en vacances. Votre flotte rentre.',journalKind:'arrival');
+                return;
+            }
+            if (in_array($f->mission, VoraclysSorties::MISSIONS, true)) {
+                $event = $this->repo->find(GameEvent::class, (int) ($f->navigation['voraclys_event'] ?? 0));
+                if ($event instanceof GameEvent && $event->universe?->id === $m->universe->id) {
+                    $this->manager->lockCurrent($event);
+                    if (($f->navigation['voraclys_origin_acquisition'] ?? null) === $f->homePlanet->acquisitionKey()
+                        && $this->huntArrival->arriveLocked($event, $f, $arrival)) {
+                        return;
+                    }
+                }
+                $f->releaseOrbitFuel();
+                $this->startReturn($f, $arrival);
                 return;
             }
             if(in_array($f->mission,['attack','conquer'],true)) {

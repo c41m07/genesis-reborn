@@ -4,6 +4,34 @@
 
 Le lot prépare l’installation du jeu depuis le navigateur Android ou iPhone. L’accueil public explique le geste dans une aide dépliable. [Installation et lancement](../README.md#installer-le-jeu-sur-mobile).
 
+## Tableau de bord administrateur — 3 décembre 2026
+
+L’accueil relie les interventions aux formulaires et présente le journal sur sept jours et les missions par état. Les quatre rubriques partagent leurs repères visuels avec les listes, fiches, éditeurs et confirmations. La demande de sauvegarde passe par le script hôte existant. Le contrôle d’exploitation restant consiste à configurer son relevé périodique sur l’instance de livraison et à constater une première archive vérifiée depuis le panneau. Planification non vérifiable depuis le dépôt. [Parcours](EDITEURS_ADMIN.md#tableau-de-bord) · [Mise en service](SAUVEGARDES.md#demandes-du-tableau-de-bord).
+
+## Tiroir Événements — 3 décembre 2026
+
+Depuis la barre du jeu, un clic sur **Événements** ouvre les opérations et défis de l’univers. Chaque fiche regroupe son échéance, la progression disponible et ses actions. Sur grand écran, le tiroir suit son bouton. En disposition compacte, il s’ouvre sous les deux rangées de la barre. Les liens vers les listes restent en pied de panneau. Le joueur peut localiser Northpol ou Voraclys sur Galaxie et entrer dans leur système pour observer la planète en orbite ou le Léviathan en mouvement. La liste illustrée donne une URL individuelle à chaque annonce, bonus ou apparition publiée. Les défis et la défense de Northpol conservent leurs fiches dédiées. Le récit reste sur la fiche, tandis que le tiroir donne la prochaine échéance utile et les coordonnées. Voraclys alterne une heure dans le système et dix minutes de migration invulnérable visible sur la carte ouverte.
+
+## Morsures et alertes de Voraclys — 3 décembre 2026
+
+La ponte absorbe les stocks d’électricité et d’hydrogène des nouvelles chasses. Le repère de Galaxie suit la planète porteuse jusque dans un système inexploré. La vue générale reprend l’urgence personnelle dans le panneau existant et les passages dans les systèmes des colonies dans « À surveiller ».
+
+Le Parasite violet se règle dans l’assistant de chasse existant. L’aperçu, le devis et la situation de la colonie reprennent les débits choisis pour les cinq réserves. [Réglage des morsures](VORACLYS.md#ouvrir-une-chasse).
+
+## Interception de Voraclys — 3 décembre 2026
+
+La préparation de flotte propose une mission distincte sur l’approche du système. La recette couvre le départ depuis la fiche, le rapport personnel d’un commandant extérieur, le titre de défense, la fin au dixième tour et le relais au siège à l’impact. [Règles et simulation](VORACLYS.md#intercepter-la-poursuite).
+
+## Chasse à Voraclys — préparation et rapports du 3 décembre 2026
+
+Les nouvelles chasses figent le cycle de trois attaques dans l’aperçu Admin. Le devis de flotte et le rapport de combat reprennent les attaques de l’apparition. [Règles de combat](VORACLYS.md#engager-la-flotte-et-secourir-la-colonie).
+
+Le récit se poursuit dans les fiches des événements. La préparation reprend les étapes et le récapitulatif de Flottes. Les conséquences sont visibles dès le choix des vaisseaux et le devis chiffre les dégâts potentiels. Les flottes entrantes du propriétaire signalent la poursuite. Les rapports personnels des engagements rejoignent la catégorie Combat. [Parcours et migration](VORACLYS.md).
+
+## Voraclys — 3 décembre 2026
+
+Après l’observation sur Galaxie, le chantier étend l’assistant aux chasses configurables, au premier assaut, aux secours, aux morsures et à la reconstruction. Le [suivi de la chasse](VORACLYS.md) précise les règles et la recette.
+
 ## Défense de Northpol — 3 décembre 2026
 
 En développement, l’administration peut reprogrammer un brouillon sur une journée et publier les douze vagues pirates T1. Le tiroir Événements ouvre le rapport de détection de la prochaine vague. La préparation Northpol et l’escorte pirate reprennent les trois étapes de Flottes. Chaque commandant peut défendre Northpol, alliée de tous, ou entrer en orbite pour plusieurs vagues. Après les douze résultats, le convoi remet les matériaux en boîte personnelle valable un an. Les retraits se répartissent entre les colonies dans la limite de leurs entrepôts. [Parcours Northpol](DEFENSE_NORTHPOL.md).

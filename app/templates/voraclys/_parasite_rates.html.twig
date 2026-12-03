@@ -1,0 +1,6 @@
+{% set rates = [] %}
+{% for resource, label in constant('App\\Service\\Voraclys\\VoraclysRules::PARASITE_RESOURCES') %}
+    {% set rate = rules['parasite_' ~ resource ~ '_hour']|default(0) %}
+    {% if rate > 0 %}{% set rates = rates|merge([rate|number_format(0, ',', ' ') ~ ' ' ~ label|lower ~ '/h']) %}{% endif %}
+{% endfor %}
+{{- rates|join(', ', ' et ') -}}

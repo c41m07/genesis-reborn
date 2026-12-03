@@ -13,7 +13,7 @@
     <header class="report-heading">
         <p class="report-eyebrow">COMBAT · N° {{ report.id }}</p>
         <h1>Rapport de combat</h1>
-        <p>{% if campaign_location is defined %}Campagne pirate · {{ campaign_location }} · {{ report.snapshot.location_code }}{% else %}{{ report.combatEvent.planet.name }} · {{ report.combatEvent.planet.coordinates() }}{% endif %} · {{ report.resolvedAt|date('d/m/Y H:i') }}</p>
+        <p>{% if campaign_location is defined %}Campagne pirate · {{ campaign_location }} · {{ report.snapshot.location_code }}{% else %}{{ report.combatEvent.planet.name }} · {{ report.combatEvent.planet.coordinates() }}{% endif %} · <time datetime="{{ report.resolvedAt|date('c', 'UTC') }}" data-report-instant>{{ report.resolvedAt|date('d/m/Y H:i', player_timezone()) }}</time></p>
     </header>
 {% if campaign_report_id is defined %}{% include 'ui/report_notice_form.html.twig' with {report_notice_kind:'campaign'} %}{% elseif app.request.attributes.get('_route') == 'app_combat_report' %}{% include 'ui/report_notice_form.html.twig' with {report_notice_kind:'combat'} %}{% endif %}
     {% if not playerBoard %}    <section class="panel report-summary {{ defeated ? 'report-summary--defeat' : '' }}" aria-labelledby="combat-result">

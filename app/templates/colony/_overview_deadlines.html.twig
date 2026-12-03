@@ -1,14 +1,14 @@
 {# Seuls les délais réels déjà connus sont repris ; jamais de départ, effectif ou fret hostile. #}
 {% set now = overview_time|date('U') %}
 {% set incoming = chrome.incomingAttacks|default([])|filter(fleet => fleet.status == 'traveling' and fleet.arrivalAt and fleet.arrivalAt|date('U') > now) %}
-{% set hostile = incoming|filter(fleet => fleet.mission in ['attack', 'conquer'])|first %}
+{% set hostile = incoming|filter(fleet => fleet.mission in ['attack', 'conquer', 'voraclys_pursuit'])|first %}
 {% set other = [] %}
 {% for queue in overview_deadlines %}
     {% set section = {building:'buildings', research:'technologies', shipyard:'ships'}[queue.kind] %}
     {% set next = {kind:{building:'Fin de construction',research:'Fin de recherche',shipyard:'Fin au chantier'}[queue.kind], name:queue.label ~ (queue.level ? ' · niveau ' ~ queue.level : (queue.quantity ? ' × ' ~ queue.quantity : '')), colony:queue.planet.name, deadline:queue.deadline, href:path('app_colony', {id:queue.planet.id, section:section})} %}
     {% set other = other|merge([next]) %}
 {% endfor %}
-{% for fleet in incoming|filter(fleet => fleet.mission not in ['attack', 'conquer'])|slice(0, 2) %}
+{% for fleet in incoming|filter(fleet => fleet.mission not in ['attack', 'conquer', 'voraclys_pursuit'])|slice(0, 2) %}
     {% set other = other|merge([{kind:'Arrivée de flotte', name:fleet.missionLabel, colony:fleet.destinationName, deadline:fleet.arrivalAt, href:path('app_fleets', {_fragment:'incoming-attacks-heading'})}]) %}
 {% endfor %}
 {% set other = other|sort((left, right) => left.deadline|date('U') <=> right.deadline|date('U'))|slice(0, 2) %}
@@ -17,7 +17,7 @@
         <ol class="core-empire-deadlines d-grid p-0">
             {% if hostile %}
                 <li class="core-empire-deadline is-hostile" data-empire-watch-kind="hostile">
-                    <div><strong>Attaque entrante</strong><a href="#incoming-attacks-heading">{{ hostile.destinationName }}</a></div>
+                    <div><strong>{{ hostile.mission == 'voraclys_pursuit' ? 'Poursuite de Voraclys' : 'Attaque entrante' }}</strong><a href="#incoming-attacks-heading">{{ hostile.destinationName }}</a></div>
                     {% include 'colony/_overview_timing.html.twig' with {at:hostile.arrivalAt, now:now, timezone:preferences.timezone} only %}
                 </li>
             {% endif %}

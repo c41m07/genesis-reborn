@@ -43,6 +43,7 @@ final class AdminReadRepositoryTest extends KernelTestCase
         $em->flush();
 
         $reads = self::getContainer()->get(AdminReadRepository::class);
+        self::assertSame(1, $reads->audit(['q' => 'Incident d’accès examiné', 'action' => ''], 1)['total']);
         self::assertSame(74, $reads->securityIncidentCount());
         self::assertCount(50, $reads->securityIncidents());
         self::assertNotContains($incidents[0], $reads->securityIncidents());

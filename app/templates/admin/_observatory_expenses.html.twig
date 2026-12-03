@@ -19,10 +19,10 @@
   </form>
   {% if expenses.options is empty %}<p>Aucun commandant correspondant dans cet univers.</p>{% endif %}
   {% if expenses.requestedId > 0 and not expenses.selected %}<p>Le commandant sélectionné n’est pas disponible dans cet univers.</p>{% endif %}
-  <p>{{ expenses.from|date('d/m/Y à H:i', 'UTC') }} → {{ expenses.until|date('d/m/Y à H:i', 'UTC') }} UTC · Fin exclue.</p>
+  <p>{{ expenses.from|date('d/m/Y à H:i', player_timezone()) }} → {{ expenses.until|date('d/m/Y à H:i', player_timezone()) }} {{ player_timezone() }} · Fin exclue.</p>
   <div class="observatory-expense-coverage">
     <strong>{{ expenses.partial ? 'Couverture partielle ou indisponible sur cette période' : 'Couverture complète sur la période' }}</strong>
-    <p>Collecte catalogue : {{ expenses.starts.catalogue ? expenses.starts.catalogue|date('d/m/Y à H:i', 'UTC') ~ ' UTC' : 'non disponible' }} · Carburant : {{ expenses.starts.fuel ? expenses.starts.fuel|date('d/m/Y à H:i', 'UTC') ~ ' UTC' : 'non disponible' }}.</p>
+    <p>Collecte catalogue : {{ expenses.starts.catalogue ? expenses.starts.catalogue|date('d/m/Y à H:i', player_timezone()) ~ ' ' ~ player_timezone() : 'non disponible' }} · Carburant : {{ expenses.starts.fuel ? expenses.starts.fuel|date('d/m/Y à H:i', player_timezone()) ~ ' ' ~ player_timezone() : 'non disponible' }}.</p>
   </div>
   {% if expenses.selected and not expenses.valuesAvailable %}
     <p>Aucun historique collecté sur cette période.</p>

@@ -2,7 +2,7 @@
 {% for group in resource_boxes %}{% set item=group.item %}{% set partial = item.payload.format|default('') == constant('App\\Service\\Boost\\ResourceBoxPolicy::NORTHPOL') %}
 <article class="panel mission-card resource-box-card d-grid" data-box-id="{{ item.id }}" {{ timer.attributes(item, inventory_now) }}><div class="resource-box-description"><h3>{{ item.payload.label|default('Boîte de ressources') }}</h3>{% if group.unread %}<span class="inventory-new-label">{{ group.unread > 1 ? group.unread ~ ' nouveaux' : 'Nouveau' }}</span>{% endif %}{% if partial %}<p>Solde disponible</p>{% else %}<p>Quantité : {{ group.quantity|quantity }} · Contenu fixé lors de l’attribution.</p>{% endif %}
 {{ timer.deadline(item, inventory_now, preferences.timezone) }}
-<dl class="report-facts">{% for slug,amount in item.payload.resources|default({}) %}<div><dt>{{ box_resources[slug]|default(slug) }}</dt><dd>{{ amount|quantity(2) }}</dd></div>{% endfor %}</dl>
+<dl class="report-facts">{% for slug,amount in item.payload.resources|default({}) %}<div><dt>{{ box_resources[slug]|default(slug|catalog_label) }}</dt><dd>{{ amount|quantity(2) }}</dd></div>{% endfor %}</dl>
 </div><div class="resource-box-use">
 {% if vacation %}<p>Ouverture bloquée pendant les vacances.</p>{% elseif available_colonies is empty %}<p>Aucune colonie disponible dans cet univers.</p>{% else %}
 {% if not partial and overflow and overflow.id == item.id %}
@@ -15,7 +15,7 @@
     <button type="submit" name="confirm_loss" value="1" class="primary">Ouvrir et perdre le surplus</button>
 </form>
 {% endif %}
-<form method="post" action="{{ path('app_resource_box_open',{id:item.id}) }}" class="resource-box-form"{% if not partial %} data-action="submit->inventory-review#review" data-review-title="Vérifier l’ouverture" data-review-copy="{{ item.payload.label|default('Boîte de ressources') }} : ouvrir une boîte contenant {% for slug,amount in item.payload.resources|default({}) %}{{ box_resources[slug]|default(slug) }} : {{ amount|quantity(2) }}{{ not loop.last ? ' ; ' : '.' }}{% endfor %}" data-review-confirm="Ouvrir cette boîte"{% endif %}><input type="hidden" name="_token" value="{{ csrf_token('box_open_'~item.id) }}"><input type="hidden" name="request_key" value="{{ request_key() }}">
+<form method="post" action="{{ path('app_resource_box_open',{id:item.id}) }}" class="resource-box-form"{% if not partial %} data-action="submit->inventory-review#review" data-review-title="Vérifier l’ouverture" data-review-copy="{{ item.payload.label|default('Boîte de ressources') }} : ouvrir une boîte contenant {% for slug,amount in item.payload.resources|default({}) %}{{ box_resources[slug]|default(slug|catalog_label) }} : {{ amount|quantity(2) }}{{ not loop.last ? ' ; ' : '.' }}{% endfor %}" data-review-confirm="Ouvrir cette boîte"{% endif %}><input type="hidden" name="_token" value="{{ csrf_token('box_open_'~item.id) }}"><input type="hidden" name="request_key" value="{{ request_key() }}">
 <label for="box-planet-{{ item.id }}">Colonie de destination</label><select id="box-planet-{{ item.id }}" name="planet_id" required><option value="">Choisir une colonie du même univers</option>{% for colony in available_colonies %}<option value="{{ colony.id }}">{{ colony.name }} · {{ colony.coordinates() }}</option>{% endfor %}</select>
 {% if partial %}
     <fieldset>

@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Service\Queue;
+use App\Service\Voraclys\VoraclysProduction;
 
 use App\Entity\{PlayerUniverse, Planet, PlanetBuilding, PlayerTechnology, QueueItem, Fleet, FleetShip, OutboxMessage, PlanetDefense};
 use App\Manager\GameManager;
@@ -65,6 +66,9 @@ final class QueueService
         return $this->manager->transaction(function () use ($membership, $planet, $group, $slug, $quantity, $requestKey, $tier, $guided, $adventCreditId, $adventQuote) {
             $this->guard->lock($membership, $planet);
             $this->vacations->assertCanManageQueues($membership);
+            if (VoraclysProduction::queueClosed($planet, 'building')) {
+                throw new \DomainException('Les installations au sol sont évacuées. Ouvrez la remise en état de la colonie.');
+            }
             // Les niveaux et les stocks doivent tenir compte des commandes déjà échues avant tout nouvel achat.
             $this->settleMembershipLocked($membership);
             if (!$this->guard->receipt($membership, $requestKey)) {
@@ -545,6 +549,9 @@ final class QueueService
                         }
                         $queueHeads[$key] = true;
                     }
+                    if (VoraclysProduction::queueClosed($item->planet, $item->queueType)) {
+                        continue;
+                    }
                     if ($item->startedAt !== null && $item->finishAt() <= $until) {
                         $dueItems[] = $item;
                     }
@@ -566,6 +573,22 @@ final class QueueService
         // Seule une fin appliquée peut changer les niveaux depuis la capture initiale sous verrou.
         if ($completed) {
             $this->access->captureLocked($membership);
+        }
+    }
+
+    /** Une livraison échue pendant la fermeture repart à la réouverture, avant sa suivante. */
+    public function reopenVoraclysQueuesLocked(Planet $planet, array $closed, \DateTimeImmutable $at): void
+    {
+        foreach ($closed as $type) {
+            if (VoraclysProduction::queueClosed($planet, $type)) {
+                continue;
+            }
+            foreach ($this->repo->all(QueueItem::class, ['planet' => $planet, 'queueType' => $type]) as $item) {
+                if ($item->startedAt !== null && $item->finishAt() <= $at) {
+                    $item->durationSeconds = max(0, $at->getTimestamp() - $item->startedAt->getTimestamp());
+                    $this->schedule($item);
+                }
+            }
         }
     }
 

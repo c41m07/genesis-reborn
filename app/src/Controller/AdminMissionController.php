@@ -54,7 +54,7 @@ final class AdminMissionController extends AbstractController
         if (!$report || !$em->getRepository(CombatParticipant::class)->findOneBy(['fleet'=>$fleet, 'combatEvent'=>$report->combatEvent])) throw $this->createNotFoundException();
         $monitor->recordView($this->getUser(), $fleet, 'combat_report', $reportId);
         $loot = [];
-        foreach ($report->snapshot['loot']['fleets'][$fleet->id] ?? [] as $slug=>$amount) if ($amount > 0) $loot[] = ['label'=>$catalog->rules()['resources'][$slug] ?? $slug, 'amount'=>$amount];
+        foreach ($report->snapshot['loot']['fleets'][$fleet->id] ?? [] as $slug=>$amount) if ($amount > 0) $loot[] = ['label'=>$catalog->rules()['resources'][$slug] ?? 'Ressource archivée', 'amount'=>$amount];
         return $this->render('combat/report.html.twig', [
             'report'=>$report, 'membership'=>$fleet->playerUniverse, 'loot_rows'=>$loot, 'capture_state'=>$occupations->forReport($report),
             'report_layout'=>'admin/layout.html.twig', 'report_back_url'=>$this->generateUrl('app_admin_mission', ['id'=>$id]),

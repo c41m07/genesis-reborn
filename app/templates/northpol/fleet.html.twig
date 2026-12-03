@@ -1,8 +1,9 @@
 {% extends 'base.html.twig' %}
 {% block title %}Préparer une flotte pour Northpol · Genesis Reborn{% endblock %}
 {% block body %}
-{% set zone = preferences.timezone|default('Europe/Paris') %}
+{% set zone = player_timezone() %}
 <div class="events-space event-redesign fleet-redesign" data-page-sections="disabled">
+    {% include 'events/_illustration.html.twig' with {kind:'northpol'} only %}
     <header class="page-heading">
         <div>
             <p class="badge">Défense de Northpol</p>

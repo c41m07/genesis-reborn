@@ -1099,6 +1099,8 @@ final class NorthpolLedgerTest extends KernelTestCase
         $container = self::getContainer();
         $edition = $first->edition;
         $board = new NorthpolBoardRepository($this->em, $this->clock, new NorthpolOutcome());
+        $galaxy = $edition->destinationSystem->galaxy;
+        self::assertSame([], $board->mapSignals($this->member, $galaxy));
         self::assertNull($board->published($this->member));
         self::assertNull($board->board($this->member, $edition->id));
         $edition->publishedAt = $this->clock->now()->modify('+1 second');
@@ -1113,6 +1115,8 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame(1, $view['next']['number']);
         self::assertSame([['slug' => 'raider', 'tier' => 'basic', 'quantity' => 1]], $view['next']['formation']);
         self::assertSame($edition->id, $board->nextOpenWave($this->member)['edition']);
+        self::assertSame([$edition->destinationSystem->id => [$edition->id]], $board->mapSignals($this->member, $galaxy));
+        self::assertSame([], $board->mapSignals($this->otherMember, $galaxy));
         self::assertNull($board->nextOpenWave($this->otherMember));
         self::assertArrayNotHasKey('formation', $view['waves'][1]);
         self::assertSame(0, $view['wins']);
@@ -1144,6 +1148,8 @@ final class NorthpolLedgerTest extends KernelTestCase
         $fixtureTwig->addFunction(new \Twig\TwigFunction('path', static fn (string $route, array $params = []): string => '/'.$route.($params ? '?'.http_build_query($params) : '')));
         $fixtureTwig->addFunction(new \Twig\TwigFunction('asset', static fn (string $name): string => '/'.$name));
         $fixtureTwig->addFunction(new \Twig\TwigFunction('csrf_token', static fn (string $id): string => $id));
+        $fixtureTwig->addExtension($twig->getExtension(\App\Twig\PlayerTimeExtension::class));
+        $fixtureTwig->addFilter(new \Twig\TwigFilter('catalog_label', $container->get(\App\Service\Catalog\GameCatalog::class)->displayLabel(...)));
         $fixtureTwig->addFilter(new \Twig\TwigFilter('quantity', 'strval'));
         $render = fn (?array $convoy): string => $fixtureTwig->render('northpol/board.html.twig', [
             'board' => $view, 'colonies' => [$colony], 'destination' => $colony, 'member' => $this->member, 'convoy' => $convoy,

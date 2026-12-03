@@ -3,6 +3,7 @@
 namespace App\Repository;
 
 use App\Entity\{AdminAuditLog, MessageReport, NorthpolEdition, NorthpolWave, Player, PlayerReport};
+use App\Service\Admin\AdminDisplayLabels;
 use App\Service\Search\SearchCriteria;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -55,6 +56,30 @@ final class AdminReadRepository
     public function recentActions(): array
     {
         return $this->em->createQueryBuilder()->select('e', 'actor')->from(AdminAuditLog::class, 'e')->leftJoin('e.actor', 'actor')->orderBy('e.createdAt', 'DESC')->addOrderBy('e.id', 'DESC')->setMaxResults(5)->getQuery()->getResult();
+    }
+
+    /** @return array<string,int> Nombre d’entrées du journal par jour civil, dans le fuseau fourni. */
+    public function auditWeek(\DateTimeImmutable $today): array
+    {
+        $day = $today->setTime(0, 0)->modify('-6 days');
+        $utc = new \DateTimeZone('UTC');
+        $columns = [];
+        $bounds = [];
+        $days = [];
+        // Deux minuits locaux peuvent être séparés de 23 ou 25 heures.
+        for ($i = 0; $i < 7; ++$i) {
+            $days[] = $day->format('Y-m-d');
+            $bounds['day'.$i] = $day->setTimezone($utc)->format('Y-m-d H:i:s');
+            $next = $i + 1;
+            $columns[] = "COUNT(CASE WHEN created_at >= :day$i AND created_at < :day$next THEN 1 END)";
+            $day = $day->modify('+1 day');
+        }
+        $bounds['day7'] = $day->setTimezone($utc)->format('Y-m-d H:i:s');
+        $row = $this->em->getConnection()->executeQuery(
+            'SELECT '.implode(', ', $columns).' FROM admin_audit_log WHERE created_at >= :day0 AND created_at < :day7',
+            $bounds,
+        )->fetchNumeric();
+        return array_combine($days, array_map('intval', $row));
     }
 
     public function players(array $filters, int $page): array
@@ -234,7 +259,15 @@ final class AdminReadRepository
     {
         $query = $this->em->createQueryBuilder()->select('e', 'actor')->from(AdminAuditLog::class, 'e')->leftJoin('e.actor', 'actor');
         if ($filters['q'] !== '') {
-            $query->andWhere("LOWER(CONCAT(COALESCE(actor.username, 'Compte supprimé'), ' ', e.action, ' ', e.targetType, ' #', e.targetId, ' ', e.details)) LIKE :query ESCAPE '!'")->setParameter('query', SearchCriteria::pattern($filters['q']));
+            $matches = $query->expr()->orX("LOWER(CONCAT(COALESCE(actor.username, 'Compte supprimé'), ' ', e.action, ' ', e.targetType, ' #', e.targetId, ' ', e.details)) LIKE :query ESCAPE '!'");
+            foreach (['action' => AdminDisplayLabels::ACTIONS, 'targetType' => AdminDisplayLabels::TARGETS] as $field => $labels) {
+                $keys = array_keys(array_filter($labels, static fn (string $label): bool => mb_stripos($label, $filters['q']) !== false));
+                if ($keys !== []) {
+                    $matches->add($query->expr()->in('e.'.$field, ':'.$field.'Matches'));
+                    $query->setParameter($field.'Matches', $keys);
+                }
+            }
+            $query->andWhere($matches)->setParameter('query', SearchCriteria::pattern($filters['q']));
         }
         if ($filters['action'] !== '') {
             $query->andWhere('e.action = :action')->setParameter('action', $filters['action']);

@@ -12,6 +12,10 @@ Base de travail : dev après le calendrier de l’Avent (#134). Les planches de 
 | 10 | Exploitation, sécurité, journal, permissions | En-têtes et alternance lisible des lignes des tables existantes ; le diagnostic demeure consultatif. Un rôle partiel aperçu sur une maquette ne serait pas un nouveau droit. |
 | 11, 13 | Confirmation de suppression, restauration, mobile et clair | Confirmation de patchnote : retour non destructif en premier, conséquence et commande irréversible dans le même panneau. Hors de cette page et de la restauration, aucune variante n’ajoute de confirmation à un flux qui en a déjà une. Le refus d’accès reste indépendant du shell administrateur. |
 
+## Console et pages de travail
+
+Chaque rubrique possède un bandeau illustré, un raccourci et des cartes qui décrivent leurs destinations. Ses pages reprennent le même repère visuel jusque dans les outils propres à un joueur ou un univers. La rubrique active est aussi indiquée dans le menu et le fil d’Ariane. Les filtres précèdent les résultats. Sur les écrans Contenus du jeu et Sauvegardes, la zone de travail et l’historique ou le résultat se lisent côte à côte sur ordinateur puis dans cet ordre sur mobile. Les aperçus, restaurations et confirmations conservent leurs URL et leurs formulaires.
+
 ## Recette reproductible
 
 Captures d’application séparées des planches statiques. Dimensions CSS attendues : 1920 × 1080 (capture du viewport, échelle CSS 1), 1440 × 900, 768 × 900 et 390 × 900. Vérifier le thème sombre et le clair, les titres et actions visibles, les tableaux sémantiques, l’absence de débordement horizontal de la page et le parcours au clavier. Les recettes navigateur du catalogue et des patchnotes ajoutent ces contrôles sans remplacer les validations existantes (refus, annulation, vrais enregistrements sur base jetable, sauvegarde et retour natifs sans JS). Sur la restauration, l’annulation doit laisser les réglages intacts. Les autres écrans sont couverts par leurs parcours existants ou revus structurellement ; ne pas présenter cette liste de conception comme une exécution exhaustive de toutes les routes et variantes de rôles.

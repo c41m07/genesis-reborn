@@ -1,6 +1,28 @@
 # Synthèse de conception
 
+## Voraclys dans Galaxie
+
+Pendant son créneau d’apparition, les membres de l’univers peuvent observer Voraclys depuis la carte ou la liste des systèmes. Le signal est public dans cet univers, y compris en secteur inexploré. La découverte des planètes reste personnelle. L’apparition commence à pleine vie. Pendant le repos, la récupération est continue à **1 % de la vie maximale par heure**, plafonnée au maximum. Elle est suspendue pendant les combats et une créature morte reste à zéro. L’administrateur choisit entre une observation et une chasse ouverte.
+
+Sans cible, Voraclys reste **60 minutes** dans le système de son apparition puis migre pendant **10 minutes** vers le système suivant de la même galaxie, dans l’ordre des coordonnées, en boucle. Il y séjourne de nouveau une heure. Tous les joueurs de l’univers voient le trajet sur Galaxie. Pendant le transit, un nouvel assaut ne peut pas partir. Une flotte qui arrive pendant la migration ou dans un système déjà quitté rentre sans engager le Léviathan. Le premier contact valide arrête la migration. Dans une galaxie à système unique, Voraclys reste sur place.
+
+Dans une chasse, le premier assaut arrivé à destination désigne la colonie de départ comme cible. Un rappel avant contact laisse la colonie en sécurité. Si Voraclys survit, il poursuit cette colonie même si la flotte qui l’a réveillé a été détruite. Les alliés peuvent envoyer des secours. Le devis décrit les conséquences de l’édition et estime la part des PV restants que la flotte seule pourrait retirer au cours du combat. Le port visé voit la poursuite dans Flottes entrantes. Chaque engagement produit un rapport personnel consultable dans Rapports → Combat.
+
+Pour une nouvelle chasse, l’assistant propose **1 milliard de PV**, un **Souffle de 10 %** et **10 h de poursuite**, calibrés pour une flotte mixte de 10 000 vaisseaux T3. L’administrateur peut modifier ces trois valeurs avant publication.
+
+Pour les nouvelles chasses, Voraclys riposte après les tirs des joueurs s’il est encore vivant. Le **Fouet de queue** porte **25 coups** aux tours **1, 4, 7 et 10**. La **Morsure des crocs violets** porte **12 coups** aux tours **2, 5 et 8**. Chaque coup tire un modèle au hasard parmi les modèles engagés, avec la même probabilité et la possibilité de retoucher le même. Chaque impact vaut respectivement **1/25** ou **1/12** du pourcentage du Souffle, appliqué à l’effectif du modèle touché au début de la salve. Aux tours **3, 6 et 9**, le **Souffle du Léviathan** frappe une fois la classe de plus grande valeur totale, à **10 %** par défaut. Les pertes de toute la salve sont arrondies une seule fois au vaisseau supérieur. Le cocon reste passif. Les apparitions déjà publiées conservent leur rythme.
+
+En poursuite, les nouvelles chasses permettent à tout commandant de l’univers d’intercepter Voraclys sur l’approche du système, même inexploré. Le combat ne retarde pas l’impact. Seul le Souffle frappe, aux tours 3, 6 et 9. À la victoire, les dégâts d’interception comptent comme dégâts de défense. Les survivants rentrent à la clôture de l’engagement (dix tours maximum) ou à l’impact, avant tout tir simultané. Les secours envoyés à la colonie prennent alors le relais.
+
+L’administrateur choisit les trois morsures, le sort de la colonie et sa remise en état à chaque apparition. Les réglages confirmés figurent dans le devis. Une victoire à temps vaut **Brise-croc de Voraclys** à l’initiateur s’il a infligé des dégâts et **Garde du dernier rempart** à chaque autre commandant ayant infligé des dégâts en défense. Détruire le cocon après la dévoration permet de libérer la colonie. [Guide de la chasse et de la reconstruction](VORACLYS.md).
+
+Le **Parasite violet** peut viser le métal, le nano, l’hydrogène, l’antimatière et l’électricité. Chaque heure entière, il prélève le débit fixé pour chaque ressource dans la limite des unités entières disponibles. Un manque dans une réserve ne se reporte pas sur une autre. La Mue rend les PV prévus par unité réellement absorbée, électricité comprise, jusqu’au maximum de Voraclys.
+
+À sa ponte, le **Cocon de Voraclys** des nouvelles apparitions absorbe tous les stocks présents d’électricité et d’hydrogène. Les apports ultérieurs restent disponibles selon les règles de la colonie. Le monde infesté conserve son taux de production. Le cocon est visible dans Galaxie et sur l’orbite de la planète porteuse, y compris pour un commandant qui n’a pas exploré le système.
+
 ## Surveillance des colonies menacées
+
+La poursuite de Voraclys figure dans les alertes urgentes du propriétaire dès son départ et jusqu’à l’impact. Dans la vue générale, « À surveiller » signale son arrivée vers un système où le commandant possède une colonie, puis sa présence pendant son stationnement. Le départ retire le signal de présence.
 
 Le radar de la colonie attaquée détermine le début du préavis. Un relais de surveillance terminé dans un Hall placé transmet ce préavis aux membres actuels de sa guilde, même hors du système du Hall et lorsque la cible est déconnectée. Les contacts anonymes observés localement par le relais gardent leur fonctionnement.
 

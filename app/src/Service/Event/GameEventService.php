@@ -5,6 +5,7 @@ namespace App\Service\Event;
 use App\Entity\{AdminAuditLog, GameEvent, Player, PlayerUniverse};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
+use App\Service\Voraclys\{VoraclysSchedule, VoraclysSorties};
 use Psr\Clock\ClockInterface;
 
 final class GameEventService
@@ -12,7 +13,12 @@ final class GameEventService
     public const TYPES = ['production_bonus', 'construction_speed', 'research_speed', 'fleet_speed', 'special', 'reward', 'announcement'];
     public const STATUSES = ['draft', 'planned', 'active', 'finished', 'cancelled'];
 
-    public function __construct(private GameRepository $repo, private GameManager $manager, private ClockInterface $clock) {}
+    public function __construct(private GameRepository $repo, private GameManager $manager, private ClockInterface $clock, ?VoraclysSchedule $voraclys = null)
+    {
+        $this->voraclys = $voraclys ?? new VoraclysSchedule($manager, $clock);
+    }
+
+    private readonly VoraclysSchedule $voraclys;
 
     public function save(Player $actor, ?int $id, array $data): GameEvent
     {
@@ -82,7 +88,8 @@ final class GameEventService
                     return;
                 }
                 $now = $this->clock->now();
-                if ($guided && $event->endsAt <= $now) {
+                $huntActive = in_array($event->parameters['voraclys']['phase'] ?? '', VoraclysSorties::ACTIVE_PHASES, true);
+                if ($guided && $event->endsAt <= $now && !$huntActive) {
                     throw new \DomainException('L’événement est déjà terminé.');
                 }
                 if ($event->type === 'production_bonus' && in_array($event->status, ['planned', 'active'], true)) {
@@ -99,6 +106,9 @@ final class GameEventService
                     }
                 }
                 $event->status = 'cancelled';
+                if ($huntActive) {
+                    $this->voraclys->armLocked($event, $now->getTimestamp());
+                }
                 $this->audit($actor, 'game_event_cancelled', $event, $guided ? ['reason' => $reason] : []);
             });
             return;

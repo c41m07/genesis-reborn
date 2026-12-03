@@ -72,7 +72,7 @@
     {% endif %}
     {% if claim and claim.deliveredAt %}<p>Le cadeau de cette porte a déjà été versé.</p>{% endif %}
     {% if not claim and not actionable %}
-        {% if not door.open %}<p>Cette porte ouvrira le {{ door.opensAt|date('d/m/Y', 'Europe/Paris') }}, heure de Paris.</p>
+        {% if not door.open %}<p>Cette porte ouvrira le {{ door.opensAt|date('d/m/Y à H:i', player_timezone()) }} ({{ player_timezone() }}).</p>
         {% elseif not destinationsAllowed %}<p>Vérifiez l’univers choisi pour cette édition avant de sélectionner un cadeau.</p>
         {% elseif not colonies %}<p>Aucune colonie ne peut recevoir ce cadeau dans cet univers.</p>
         {% else %}<p>Aucun cadeau n’est proposé pour cette porte dans votre tranche.</p>{% endif %}

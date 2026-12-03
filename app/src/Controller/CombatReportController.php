@@ -1,6 +1,8 @@
 <?php
 namespace App\Controller;
 
+use App\Service\Player\PlayerTime;
+
 use App\Service\Report\ReportShare;
 
 use App\Entity\CombatLog;
@@ -25,7 +27,7 @@ final class CombatReportController extends AbstractController
         $archived = $request->query->getString('view') === 'archives';
         $error=null;$status=200;
         try {
-            $criteria=new \App\Service\Search\SearchCriteria($request->query->all(),$membership->player->preferences['timezone']??'Europe/Paris');
+            $criteria=new \App\Service\Search\SearchCriteria($request->query->all(),PlayerTime::timezone($membership->player));
             $data=$archives->page($membership,$filter,$archived,$request->query->getInt('page',1),$criteria);
         } catch(\DomainException $e) {
             $error=$e->getMessage();$status=422;$criteria=new \App\Service\Search\SearchCriteria([]);$data=['entries'=>[],'report_count'=>0,'page'=>1,'pages'=>1];
@@ -62,7 +64,7 @@ final class CombatReportController extends AbstractController
                 $this->addFlash('success', $operation === 'archive' ? 'Rapports archivés. Vous pouvez les restaurer depuis les archives.' : 'Rapports restaurés dans votre liste.');
             }
         } catch (\DomainException $error) { $this->addFlash('error', $error->getMessage()); }
-        try {$criteria=new \App\Service\Search\SearchCriteria($request->request->all(),$member->player->preferences['timezone']??'Europe/Paris');$extra=$criteria->url();} catch(\DomainException) {$extra=[];}
+        try {$criteria=new \App\Service\Search\SearchCriteria($request->request->all(),PlayerTime::timezone($member->player));$extra=$criteria->url();} catch(\DomainException) {$extra=[];}
         return $this->redirectToRoute('app_combat_reports', $extra+['type'=>$filter, 'view'=>$view, 'page'=>max(1, $request->request->getInt('page', 1))]);
     }
 
@@ -88,7 +90,7 @@ final class CombatReportController extends AbstractController
         $lootRows = [];
         foreach ($ownLoot as $slug => $amount) {
             if ($amount > 0) {
-                $lootRows[] = ['label' => $catalog->rules()['resources'][$slug] ?? $slug, 'amount' => $amount];
+                $lootRows[] = ['label' => $catalog->rules()['resources'][$slug] ?? 'Ressource archivée', 'amount' => $amount];
             }
         }
 

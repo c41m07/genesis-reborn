@@ -9,7 +9,7 @@
             {% for point in jumps.points %}
                 <li data-point="{{ point.colony }}" data-ready="{{ point.ready ? 1 : 0 }}">{{ point.owner }} · {{ point.colony }} ·
                     {% if point.ready %}Actif{% else %}En construction jusqu’au
-                        <time datetime="{{ point.ready_at|date('c', 'UTC') }}">{{ point.ready_at|date('d/m/Y H:i:s', 'UTC') }} UTC</time>
+                        <time datetime="{{ point.ready_at|date('c', 'UTC') }}">{{ point.ready_at|date('d/m/Y H:i:s', player_timezone()) }} {{ player_timezone() }}</time>
                     {% endif %}
                 </li>
             {% endfor %}

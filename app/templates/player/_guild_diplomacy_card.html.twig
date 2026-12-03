@@ -2,7 +2,7 @@
 {% set proposal=row.relation.proposal|default(row.status=='pending' ? 'allies' : null) %}
 {% set treatyPermissions={allies:'diplomacy.alliance',non_aggression:'diplomacy.non_aggression',defense:'diplomacy.defense',neutral:'diplomacy.neutral'} %}
 <article class="panel guild-card{% if own %} guild-card--{{ row.status }}{% endif %}{{ proposal and own and row.relation.proposer.id!=own.id ? ' received-proposals' : '' }}">
-    <span class="badge guild-card-status">{{ own ? ((row.status=='pending' ? 'État actuel : ' : 'Relation actuelle : ') ~ relation_labels[row.status]|default(row.status)) : 'Recrutement ouvert' }}</span>
+    <span class="badge guild-card-status">{{ own ? ((row.status=='pending' ? 'État actuel : ' : 'Relation actuelle : ') ~ relation_labels[row.status]|default('État historique')) : 'Recrutement ouvert' }}</span>
     <header class="guild-card-heading"><h3><a class="public-profile-link" href="{{ path('app_guild_public_profile',{id:g.id}) }}">{{ g.name }}</a></h3>
     <p class="guild-result-meta d-flex flex-wrap"><span>Commandement : {{ g.leader.displayName }}</span><span>{{ row.members|length }} membre{{ row.members|length > 1 ? 's' : '' }}</span></p></header>
     {% if not own %}
@@ -65,7 +65,7 @@
         {% if row.history|default([]) %}
             <details><summary>Historique des traités · 10 dernières actions maximum</summary>
                 {% set actionLabels={propose:'Proposition',accept:'Signature',decline:'Refus ou retrait',break:'Rupture',hostile:'Déclaration d’hostilité'} %}
-                <ol>{% for event in row.history %}<li><time datetime="{{ event.occurredAt|date('c') }}">{{ event.occurredAt|date('d/m/Y H:i', 'UTC') }} UTC</time> · {{ event.actorGuildId==own.id ? 'Votre guilde' : g.name }} · {{ actionLabels[event.action] }} · {{ event.proposal ? (event.proposal=='neutral' ? 'Paix proposée' : relation_labels[event.proposal]) : relation_labels[event.status]|default(event.status) }} · commandant #{{ event.actorId }}</li>{% endfor %}</ol>
+                <ol>{% for event in row.history %}<li><time datetime="{{ event.occurredAt|date('c') }}">{{ event.occurredAt|date('d/m/Y H:i', player_timezone()) }} {{ player_timezone() }}</time> · {{ event.actorGuildId==own.id ? 'Votre guilde' : g.name }} · {{ actionLabels[event.action] }} · {{ event.proposal ? (event.proposal=='neutral' ? 'Paix proposée' : relation_labels[event.proposal]) : relation_labels[event.status]|default('État historique') }} · commandant #{{ event.actorId }}</li>{% endfor %}</ol>
             </details>
         {% endif %}
         </div>

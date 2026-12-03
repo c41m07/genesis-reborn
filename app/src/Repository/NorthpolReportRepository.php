@@ -149,6 +149,6 @@ final readonly class NorthpolReportRepository
 
     private static function storedUtc(\DateTimeImmutable $date): \DateTimeImmutable
     {
-        return new \DateTimeImmutable($date->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+        return $date->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
     }
 }

@@ -37,6 +37,7 @@ export default class extends Controller {
             if (document.querySelector('[data-controller~="orbit-requests"]')) url.searchParams.set('orbits', '1');
             const colony = document.querySelector('.fleet-page-layout[data-fleet-colony]')?.dataset.fleetColony;
             if (colony && colony !== '0') url.searchParams.set('colony', colony);
+            if (document.querySelector('[data-voraclys-visits]')) url.searchParams.set('voraclysVisits', '1');
             const alerts = document.querySelector('[data-watch-panel]');
             if (alerts) {
                 url.searchParams.set('alerts', '1');
@@ -61,6 +62,7 @@ export default class extends Controller {
             }
             if (this.failed) { this.statusTarget.textContent = ''; this.statusTarget.classList.add('visually-hidden'); this.failed = false; }
             this.offset = Date.parse(data.serverNow) - Date.now();
+            this.updateVisits(data.visitsHtml);
             if (typeof data.hasUrgent === 'boolean') this.updateAlerts(data.hasUrgent, data.alertHtml);
             if (data.html !== this.lastHtml) {
                 const next = document.createElement('template');
@@ -114,7 +116,16 @@ export default class extends Controller {
         if (focusedLink) Array.from(panel.querySelectorAll('a')).find(link => link.getAttribute('href') === focusedLink)?.focus();
     }
 
+    updateVisits(html) {
+        const panel = document.querySelector('[data-voraclys-visits]');
+        if (!panel || typeof html !== 'string' || panel.innerHTML === html) return;
+        const href = panel.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
+        panel.innerHTML = html;
+        if (href) Array.from(panel.querySelectorAll('a')).find(link => link.getAttribute('href') === href)?.focus();
+    }
+
     clearPrivateTraffic() {
+        this.updateVisits('');
         this.updateAlerts(false, '');
         this.syncCampaignRows();
         this.lastHtml = null;

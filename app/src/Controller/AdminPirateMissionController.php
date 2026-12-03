@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace App\Controller;
 
+use App\Service\Player\PlayerTime;
+
 use App\Entity\{EditorialRevision,Universe};
 use App\Service\Admin\PirateMissionEditor;
 use App\Service\Catalog\GameCatalog;
@@ -32,7 +34,7 @@ final class AdminPirateMissionController extends AbstractController
                 if ($revision && $request->request->getString('action')==='publish') $editor->publish($this->getUser(),$universe,$revision);
                 else {
                     $fields = $request->request->all();
-                    $revision = $editor->prepare($this->getUser(),$universe,$fields);
+                    $revision = $editor->prepare($this->getUser(),$universe, PlayerTime::submitted($request, $this->getUser(), $fields, ['starts', 'ends']));
                 }
                 return $this->redirectToRoute('app_admin_pirate_missions',['id'=>$universe->id,'version'=>$revision->id],303);
             } catch (\DomainException $e) { $this->addFlash('error',$e->getMessage()); }

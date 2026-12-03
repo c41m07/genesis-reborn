@@ -51,7 +51,7 @@ final readonly class GuildHallConvoyView
                 foreach ($available[$slug] as $tier => $quantity) {
                     $selection[] = ['slug' => $slug, 'tier' => $tier, 'quantity' => $quantity];
                 }
-                $rows[] = ['slug' => $slug, 'name' => $ship['label'] ?? $slug, 'ranks' => $available[$slug]];
+                $rows[] = ['slug' => $slug, 'name' => $ship['label'] ?? 'Unité archivée', 'ranks' => $available[$slug]];
             }
         }
 
@@ -80,7 +80,7 @@ final readonly class GuildHallConvoyView
             $ships = [];
             foreach ($receipt->deliveredShips ?? [] as $slug => $quantities) {
                 foreach ($quantities as $rank => $quantity) {
-                    $ships[] = ['name' => $catalogue[$slug]['label'] ?? $slug, 'rank' => $ranks[$rank] ?? $rank, 'quantity' => $quantity];
+                    $ships[] = ['name' => $catalogue[$slug]['label'] ?? 'Unité archivée', 'rank' => $ranks[$rank] ?? 'Rang archivé', 'quantity' => $quantity];
                 }
             }
             $rows[] = ['ships' => $ships];

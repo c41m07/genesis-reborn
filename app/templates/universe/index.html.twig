@@ -41,7 +41,7 @@
       {% if current %}<span class="badge universe-current">Univers actuel</span>{% endif %}
       </div>
       <h2 id="universe-{{ u.id }}-title">{{ u.name }}</h2>
-      {% if opensLater %}<p class="universe-availability">Ouverture le <time datetime="{{ u.startsAt|date('c', 'UTC') }}">{{ u.startsAt|date('d/m/Y à H:i', 'UTC') }} UTC</time>.</p>{% endif %}
+      {% if opensLater %}<p class="universe-availability">Ouverture le <time datetime="{{ u.startsAt|date('c', 'UTC') }}">{{ u.startsAt|date('d/m/Y à H:i', player_timezone()) }} {{ player_timezone() }}</time>.</p>{% endif %}
 
       {% include 'universe/_closing.html.twig' with {universe: u} %}
       <section class="universe-rules" aria-label="Règles de {{ u.name }}">
@@ -71,7 +71,7 @@
       {% elseif opensLater %}
         <div class="universe-opening-timer" data-controller="universe-opening" data-universe-opening-opens-at-value="{{ u.startsAt|date('c') }}" role="timer" aria-label="Compte à rebours avant l’ouverture de {{ u.name }}">
           <span>OUVERTURE DANS</span>
-          <strong data-universe-opening-target="time">{{ u.startsAt|date('d/m/Y à H:i', 'UTC') }} UTC</strong>
+          <strong data-universe-opening-target="time">{{ u.startsAt|date('d/m/Y à H:i', player_timezone()) }} {{ player_timezone() }}</strong>
         </div>
       {% else %}
         <p class="universe-availability">Cet univers n’est pas accessible actuellement.</p>

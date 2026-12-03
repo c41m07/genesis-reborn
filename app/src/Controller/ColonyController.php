@@ -3,7 +3,7 @@
 namespace App\Controller;
 
 use App\Entity\{Planet, PlanetBuilding, PlayerTechnology, PlayerDiscovery, Fleet, FleetShip};
-use App\Repository\{EmpireFleetRepository, GameRepository, GuildHallRepository, ResourceMarketRepository};
+use App\Repository\{EmpireFleetRepository, GameRepository, GuildHallRepository, NorthpolBoardRepository, ResourceMarketRepository};
 use App\Service\Universe\UniverseContext;
 use App\Service\Notification\JournalService;
 use App\Service\Colony\{CatalogueInsights, CatalogueItemLink, ColonyComparisonActivities, ColonyView, GameShell, ResourceService, LiveRegionResponse};
@@ -39,6 +39,8 @@ final class ColonyController extends AbstractController
         private GuildHallFunding $hallFunding,
         private GuildRelayTraffic $guildRelay,
         private ResourceMarketRepository $markets,
+        private NorthpolBoardRepository $northpol,
+        private \App\Service\Voraclys\VoraclysColonyActions $voraclysColonies,
     )
     {
     }
@@ -128,6 +130,7 @@ final class ColonyController extends AbstractController
         \App\Service\Colony\EmpireDetails $details,
         FirstStepsView $firstSteps,
         ColonyComparisonActivities $comparison,
+        \App\Service\Voraclys\VoraclysRoaming $roaming,
         ClockInterface $clock,
     ): Response
     {
@@ -173,6 +176,9 @@ final class ColonyController extends AbstractController
             rememberSelection: !$isLiveJson,
             resourceSnapshot: $section === 'overview' ? null : $data['resources'],
         );
+        if ($section === 'overview' && !$isLiveJson) {
+            $data['voraclys_visits'] = $roaming->visitsFor($m, $data['overview_time'], $data['chrome']['events'], $data['chrome']['planets']);
+        }
         if ($isLiveJson) {
             return $this->liveRegions($request, $data + ['section' => $section]);
         }
@@ -516,14 +522,27 @@ final class ColonyController extends AbstractController
             throw $this->createNotFoundException('Galaxie inaccessible dans cet univers.');
         }
         $systems = array_values(array_filter($systems, fn(array $row): bool => $selectedGalaxy !== null && $row['system']->galaxy->id === $selectedGalaxy->id));
+        $northpolSignals = $selectedGalaxy ? $this->northpol->mapSignals($m, $selectedGalaxy) : [];
+        $signals = [];
+        foreach ($chrome['events'] as $event) {
+            $signal = $event['voraclys'] ?? null;
+            if ($signal && $signal['galaxy'] === $selectedGalaxy?->id && !in_array($signal['phase'], ['defeated', 'devoured', 'withdrawn'], true)) {
+                $signals[$signal['system']][] = $signal;
+            }
+        }
         $planetsBySystem = [];
         $systemIds = array_map(static fn(array $row): int => $row['system']->id, $systems);
-        foreach ($this->repo->discoveredPlanets($m, $systemIds) as $planet) {
+        $discoveredPlanets = $this->repo->discoveredPlanets($m, $systemIds);
+        foreach ($discoveredPlanets as $planet) {
             $planetsBySystem[$planet->solarSystem->id][] = $planet;
         }
         $claims = $this->hallFunding->availableIn($m->universe)
             ? $this->guildHalls->claimsForKnownSystems($m, $systemIds) : [];
         foreach ($systems as &$row) {
+            $row['northpol'] = $northpolSignals[$row['system']->id] ?? [];
+            $row['voraclysSignals'] = $signals[$row['system']->id] ?? [];
+            $row['voraclys'] = $row['voraclysSignals'] !== [];
+            $row['cocoon'] = in_array('cocoon', array_column($row['voraclysSignals'], 'phase'), true);
             $row['hall'] = $claims[$row['system']->id] ?? null;
             $row['planets'] = $planetsBySystem[$row['system']->id] ?? [];
         }
@@ -634,6 +653,8 @@ final class ColonyController extends AbstractController
                     'physical' => $this->galaxyGeometry->position($system->coordX, $system->coordY),
                     'distanceFromOrigin' => $distanceFromOrigin,
                     'known' => $row['known'],
+                    'voraclys' => $row['voraclys'], 'cocoon' => $row['cocoon'],
+                    'northpol' => $row['northpol'] !== [],
                     'planets' => array_map(fn(Planet $planet): array => [
                         'id' => $planet->id,
                         'name' => $planet->name,
@@ -696,8 +717,11 @@ final class ColonyController extends AbstractController
             'galaxies' => $galaxies,
             'selected_galaxy' => $selectedGalaxy,
             'galaxy_v2_json' => $galaxyV2Json,
+            'voraclys_signals' => $signals,
+            'northpol_signals' => $northpolSignals,
             'market_station_coordinate' => $marketCoordinate,
             'map_planet_relations' => $mapPlanetRelations,
+            'map_voraclys_recoveries' => $this->voraclysColonies->mapRecoveries($m, $discoveredPlanets),
             'galaxy_v2_flights' => $flights,
             'galaxy_campaign_traffic' => $campaignTraffic,
             'galaxy_market_traffic' => $marketTraffic,

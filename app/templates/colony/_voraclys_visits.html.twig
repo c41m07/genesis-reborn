@@ -1,0 +1,8 @@
+{% for visit in visits %}
+    <article class="core-empire-deadline" data-voraclys-visit="{{ visit.event }}">
+        <div><strong>{{ visit.stationary ? 'Voraclys stationne dans votre système' : 'Voraclys arrive dans votre système' }}</strong>
+            <a href="{{ path('app_map_v2', {galaxy:visit.galaxy,system:visit.system}) }}">Système {{ visit.coordinate }}</a>
+            <small>{{ visit.stationary ? 'Présent jusqu’au' : 'Arrivée le' }} <time datetime="{{ visit.deadline|date('c','UTC') }}">{{ visit.deadline|date('d/m à H:i:s',timezone) }}</time></small>
+        </div>
+    </article>
+{% endfor %}

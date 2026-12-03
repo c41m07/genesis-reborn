@@ -11,7 +11,10 @@
         <input type="hidden" name="_token" value="{{ csrf_token((challengeRemoval ? 'admin_challenge_remove_' : 'game_event_remove_')~removalId) }}">
         <label for="remove-reason-{{ removalId }}">{{ draftRemoval ? 'Motif du retrait' : 'Motif de suppression' }}</label>
         <textarea id="remove-reason-{{ removalId }}" name="reason" maxlength="1000" required></textarea>
+        <div class="console-decision console-decision--danger">
+        <strong>{{ removalName }}</strong>
         <label for="remove-confirmed-{{ removalId }}"><input id="remove-confirmed-{{ removalId }}" type="checkbox" name="confirmed" value="1" required> {{ draftRemoval ? 'Je confirme le retrait de ce brouillon.' : 'Je confirme la suppression ou le retrait de cet élément.' }}</label>
         <button type="submit" class="danger">{{ draftRemoval ? 'Confirmer le retrait' : (challengeRemoval ? 'Supprimer le défi' : 'Supprimer l’événement') }}</button>
+        </div>
     </form>
 </details>

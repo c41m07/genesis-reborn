@@ -35,7 +35,8 @@ test('Événements : pages, thèmes, navigation, anciens liens et accès sans Ja
   }
   const challengeId = Number(queryIsolatedSql(project, `SELECT id FROM boost_event WHERE event_key='guided-${id}'`));
   const detail = `/evenements/defis/${challengeId}`;
-  const pages = [['/evenements', 'Événements et bonus'], ['/evenements/defis', 'Défis et rotations'], [detail, name]];
+  const bonusId = Number(queryIsolatedSql(project, `SELECT id FROM game_event WHERE name='Bonus ${id} en cours'`));
+  const pages = [[`/evenements/${bonusId}`, `Bonus ${id} en cours`], ['/evenements', 'Événements et bonus'], ['/evenements/defis', 'Défis et rotations'], [detail, name]];
   for (const theme of ['dark', 'light']) {
     runIsolatedSql(project, `UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE email='${email}'`);
     for (const width of [1440, 390, 320]) {
@@ -46,7 +47,11 @@ test('Événements : pages, thèmes, navigation, anciens liens et accès sans Ja
         await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
         await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
         await expect(page.locator('.sidebar a[href="/evenements"]')).toHaveAttribute('aria-current', 'page');
-        if (width <= 600) await page.locator('.event-redesign .space-navigation-menu > summary').click();
+        if (width <= 600) {
+          const menu = page.locator('.event-redesign .space-navigation-menu');
+          await expect(menu).toHaveJSProperty('open', false);
+          await menu.locator('summary').click();
+        }
         await expect(page.getByRole('navigation', { name: 'Navigation des événements', exact: true }).locator('[aria-current]')).toHaveCount(1);
         await expect(page.locator('.page-contents')).toHaveCount(0);
         await expect(page.locator('.event-drawer-title')).toBeVisible();

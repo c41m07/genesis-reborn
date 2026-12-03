@@ -14,6 +14,8 @@ class OutboxMessage
         self::HALL_FLEET,
         self::NORTHPOL_FLEET,
         \App\Message\NorthpolRewardsDue::KIND,
+        \App\Message\VoraclysDue::KIND,
+        \App\Message\VoraclysColonyDue::KIND,
         \App\Message\NorthpolWaveDue::KIND,
         \App\Message\NorthpolConvoyDue::DEPARTURE,
         \App\Message\NorthpolConvoyDue::DELIVERY,
@@ -38,6 +40,8 @@ class OutboxMessage
     public const HELD_UNTIL_DUE = [
         self::HALL_FLEET,
         self::NORTHPOL_FLEET,
+        \App\Message\VoraclysDue::KIND,
+        \App\Message\VoraclysColonyDue::KIND,
         \App\Message\NorthpolWaveDue::KIND,
         \App\Message\NorthpolConvoyDue::DEPARTURE,
         \App\Message\NorthpolConvoyDue::DELIVERY,

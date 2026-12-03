@@ -36,7 +36,7 @@ final readonly class NorthpolArrival
                 || !hash_equals($fleet->dispatchToken, $token) || $fleet->arrivalAt === null) {
                 return;
             }
-            $arrival = new \DateTimeImmutable($fleet->arrivalAt->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+            $arrival = $fleet->arrivalAt->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
             if ($this->clock->now() < $arrival) {
                 return;
             }
@@ -64,7 +64,7 @@ final readonly class NorthpolArrival
                 $this->navigation->beginLeg($fleet, $arrival);
                 $this->dispatch->schedule($fleet);
                 $receipt->dispatchToken = $fleet->dispatchToken;
-                if ($fleet->arrivalAt <= new \DateTimeImmutable($receipt->wave->startsAt->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'))) {
+                if ($fleet->arrivalAt <= $receipt->wave->startsAt->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0)) {
                     $receipt->composition = [];
                 }
             } else {

@@ -1,0 +1,14 @@
+{% set phase = signal.phase %}
+<p class="event-signal-status"><strong>{{ constant('App\\Service\\Voraclys\\VoraclysSorties::PHASES')[phase] }}</strong>
+    {% if phase in ['migrating','pursuit'] %} · {{ signal.from }} → {{ signal.to }}
+    {% elseif signal.to %} · {{ signal.to }}{% endif %}
+    · Vitalité {{ signal.health|number_format(1, ',', ' ') }} %</p>
+{% if phase == 'migrating' %}
+    <p>Invulnérable en trajet. Arrivée à <time datetime="{{ signal.due|date('c','UTC') }}">{{ signal.due|date('H:i', zone) }}</time>.</p>
+{% elseif phase == 'resting' %}
+    <p>{{ signal.hunt ? 'Assaut possible sur place.' : 'Observation uniquement.' }}
+        {% if signal.next_move %}Départ à <time datetime="{{ signal.next_move|date('c','UTC') }}">{{ signal.next_move|date('H:i',zone) }}</time>.{% endif %}</p>
+{% elseif signal.due %}
+    <p>{{ phase == 'pursuit' ? 'Arrivée prévue' : 'Prochaine échéance' }} le <time datetime="{{ signal.due|date('c','UTC') }}">{{ signal.due|date('d/m à H:i', zone) }}</time>.
+        {% if signal.bite %}Morsures subies · {{ signal.bite }}/3.{% endif %}</p>
+{% endif %}

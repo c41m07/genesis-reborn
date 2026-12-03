@@ -1,5 +1,6 @@
 <?php
 namespace App\Service\Colony;
+use App\Service\Voraclys\VoraclysProduction;
 use App\Entity\{Planet,PlanetResource,PlanetBuilding,PlayerUniverse};
 use App\Service\Event\ProductionTimeline;
 use App\Repository\GameRepository;
@@ -86,7 +87,8 @@ final class ResourceService
         // par les effectifs ni déduire les pertes de stockage d’un aperçu par unité active.
         return (float) $economic['production_per_hour'][$tier] / 3600
             * $this->positionFactor($planet, $economic['resource'])
-            * (float) $universe['multipliers']['resource_production'] * $eventMultiplier;
+            * (float) $universe['multipliers']['resource_production'] * $eventMultiplier
+            * VoraclysProduction::factor($planet, $economic['resource'], at: $this->clock->now()->getTimestamp());
     }
 
     private function tierLevel(int|array $levels,string $tier):int
@@ -133,8 +135,9 @@ final class ResourceService
         }
         $factories=[];
         $eventMultiplier=$productionMultiplier??$this->productionMultiplier($planet,$at??$this->clock->now());
-        foreach($base as $slug=>$rate)$base[$slug]*=$eventMultiplier;
-        foreach($civilSources as &$sources)foreach($sources as &$rate)$rate*=$eventMultiplier;
+        $damageAt = ($at ?? $this->clock->now())->getTimestamp();
+        foreach($base as $slug=>$rate)$base[$slug]*=$eventMultiplier * VoraclysProduction::factor($planet, $slug, at: $damageAt);
+        foreach($civilSources as $slug => &$sources)foreach($sources as &$rate)$rate*=$eventMultiplier * VoraclysProduction::factor($planet, $slug, at: $damageAt);
         unset($sources,$rate);
         foreach ($universe['catalog']['buildings'] as $building) {
             $resource = $building['production_resource'] ?? null;
@@ -153,7 +156,7 @@ final class ResourceService
                 continue;
             }
             // L’électricité dépend des niveaux de chaque rang. Le réacteur prélève son hydrogène selon le débit produit.
-            $location = $this->positionFactor($planet, $resource) * $mult;
+            $location = $this->positionFactor($planet, $resource) * $mult * VoraclysProduction::factor($planet, $resource, $building['slug'], $damageAt);
             $rate = $outputLevels * ($building['production_per_level'] ?? $rules['mine_production_per_level']) * $location * $eventMultiplier;
             $electricity = $resource === 'electricity' ? 0.0 : $powerLevels * ($building['electricity_use_per_level'] ?? $rules['factory_electricity_use_per_level']) * $location;
             $hydrogen = $resource === 'antimatter' ? $rate * ($building['hydrogen_per_output'] ?? $rules['antimatter_hydrogen_per_unit']) : 0.0;
@@ -232,6 +235,15 @@ final class ResourceService
         $economicInventory ??= $this->economicUnits->inventory($planet);
         $timeline ??= $this->events->productionTimeline($universe);
         $points = $timeline->changePoints($from, $to);
+        // Une lecture des stocks peut précéder le traitement d'un message déjà échu.
+        // Découper aux réouvertures évite de perdre la production acquise entre les deux.
+        foreach ($planet->voraclysDamage ?? [] as $damage) {
+            foreach ($damage['projects'] ?? [] as $deadline) {
+                if ($deadline > $from->getTimestamp() && $deadline < $to->getTimestamp()) {
+                    $points[] = new \DateTimeImmutable('@'.$deadline);
+                }
+            }
+        }
         $points[] = $to;
         $periods ??= $planet->owner !== null ? $this->vacations->periods($planet->owner) : [];
         $windows ??= $this->timedBoosts->windows($planet->owner, $from, $to, TimedBoostEffects::PRODUCTION);
@@ -355,9 +367,10 @@ final class ResourceService
         $simulation = $this->simulateRange($planet, $levels, $stocks, $from, $now, $economicInventory, $windows, $timeline, $periods);
         foreach($this->catalog->rules()['resources'] as $slug=>$label){
             $result[$slug]['stock']=max(0.0,(float)($simulation['stocks'][$slug]??0));
-            $result[$slug]['rate']=(float)($simulation['rates'][$slug]??0.0);
-            $rate = $result[$slug]['rate'];
+            $rate = (float) ($simulation['rates'][$slug] ?? 0.0);
+            // Le solde affiché et son estimation partagent le même seuil de stabilité.
             if (abs($rate) > 1e-9) {
+                $result[$slug]['rate'] = $rate;
                 $stock = $result[$slug]['stock'];
                 $remaining = $rate > 0 ? max(0.0, $result[$slug]['capacity'] - $stock) : $stock;
                 $result[$slug]['estimateSeconds'] = (int) ceil($remaining / abs($rate));

@@ -83,8 +83,8 @@ final class EventPagesTest extends WebTestCase
             'description' => 'Fenêtre de production fixe.',
             'type' => 'production_bonus',
             'status' => $status,
-            'starts_at' => '2026-11-17T12:05',
-            'ends_at' => '2026-11-17T13:00',
+            'starts_at' => '2026-11-17T13:05',
+            'ends_at' => '2026-11-17T14:00',
             'universe_id' => (string) $membership->universe->id,
             'percentage' => '100',
             'visible' => '1',
@@ -223,6 +223,31 @@ final class EventPagesTest extends WebTestCase
         self::assertSelectorTextContains('section[aria-labelledby="events-upcoming"] .core-event-group-heading .badge', '27 événements');
     }
 
+    public function testNorthpolRecruitmentSharesCurrentListCountAndPaginationBeforeWaveOne(): void
+    {
+        $member = $this->player->currentPlayerUniverse;
+        $now = $this->clock->now();
+        $start = $now->modify('+5 days');
+        $edition = new \App\Entity\NorthpolEdition($member->universe, $start, $start->modify('+1 day'), $start->modify('+1 day'));
+        $edition->publishedAt = $now;
+        $this->em->persist($edition);
+        $draft = new \App\Entity\NorthpolEdition($member->universe, $now->modify('+9 days'), $now->modify('+10 days'), $now->modify('+10 days'));
+        $this->em->persist($draft);
+        for ($i = 1; $i <= 25; ++$i) {
+            $this->event('Calendrier '.$i);
+        }
+        $this->em->flush();
+        $this->client->request('GET', '/evenements');
+        self::assertSelectorTextContains('#events-current + .badge', '26 événements');
+        self::assertSelectorCount(25, '.player-event-period--current article');
+        self::assertSelectorNotExists('main .event-card a[href="/evenements/northpol/'.$edition->id.'"]');
+        $this->client->request('GET', '/evenements?current_page=2');
+        self::assertSelectorCount(1, '.player-event-period--current article');
+        self::assertSelectorTextContains('.player-event-period--current article', 'Première vague');
+        self::assertSelectorExists('main .event-card a[href="/evenements/northpol/'.$edition->id.'"]');
+        self::assertSelectorNotExists('main .event-card a[href="/evenements/northpol/'.$draft->id.'"]');
+    }
+
     public function testChallengePaginationFiltersBeforeItsLimitAndRootDoesNotHydrateHistory(): void
     {
         for ($i = 0; $i < 30; ++$i) $this->challenge('Historique '.$i, $i % 2 ? 'closed' : 'cancelled');
@@ -271,6 +296,29 @@ final class EventPagesTest extends WebTestCase
         $names = array_map(static fn(BoostEvent $event): string => $event->configuration['name'] ?? 'weekly', $challenges['rows']);
         self::assertEqualsCanonicalizing([...$expectedChallenges, 'weekly'], $names);
         self::assertSame([], $repo->playerChallengeEvents($actor, ['active']));
+    }
+
+    public function testEventCardOpensItsPublishedDetailAndRejectsOtherUniversesOrHiddenEvents(): void
+    {
+        $public = $this->event('Fenêtre de production', true);
+        $public->universe = null;
+        $public->type = 'production_bonus';
+        $public->parameters = ['percentage' => 25];
+        $private = $this->event('Brouillon privé');
+        $private->visibleToPlayers = false;
+        $foreign = $this->event('Autre univers');
+        $foreign->universe = $this->em->getRepository(Universe::class)->findOneBy(['slug' => 'turbo-1']);
+        $this->em->flush();
+        $list = $this->client->request('GET', '/evenements');
+        $this->client->click($list->filter('main .event-card a[href="/evenements/'.$public->id.'"]')->link());
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextSame('main h1', $public->name);
+        self::assertSelectorTextContains('main', '25 %');
+        self::assertSelectorExists('main .event-illustration img');
+        foreach ([$private, $foreign] as $hidden) {
+            $this->client->request('GET', '/evenements/'.$hidden->id);
+            self::assertResponseStatusCodeSame(404);
+        }
     }
 
     public function testVisibilityAndUniverseIsolationKeepArchivedDetailsAccessible(): void

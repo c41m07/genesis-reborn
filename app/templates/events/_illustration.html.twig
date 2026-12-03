@@ -1,0 +1,9 @@
+{% set images = {
+    northpol:'images/events/northpol-720.webp', voraclys:'images/events/voraclys-720.webp',
+    production_bonus:'art/horizon-batiments.webp', construction_speed:'art/horizon-chantier.webp',
+    research_speed:'art/horizon-recherche.webp', fleet_speed:'art/horizon-chantier.webp',
+    reward:'art/bourse-station.webp', challenge:'art/horizon-defenses.webp'
+} %}
+<div class="event-illustration event-illustration--{{ kind }}" aria-hidden="true">
+    <img src="{{ asset(images[kind]|default('art/horizon-colonie.webp')) }}" {% if kind in ['northpol','voraclys'] %}srcset="{{ asset('images/events/'~kind~'-720.webp') }} 720w, {{ asset('images/events/'~kind~'-1536.webp') }} 1536w" sizes="(max-width: 720px) 100vw, 75vw"{% endif %} alt="" decoding="async">
+</div>

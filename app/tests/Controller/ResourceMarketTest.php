@@ -533,6 +533,7 @@ final class ResourceMarketTest extends WebTestCase
                     PHP_BINARY, dirname(__DIR__).'/Support/concurrent_market_departure.php',
                     json_encode($order + [
                         'key' => str_repeat((string) ($i + 1), 32), 'ready' => $ready[$i], 'barrier' => $barrier,
+                        'now' => $this->clock->now()->format(DATE_ATOM),
                     ], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION),
                 ], timeout: 20);
                 $process->start();

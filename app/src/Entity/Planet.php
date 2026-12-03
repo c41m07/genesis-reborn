@@ -30,9 +30,14 @@ class Planet
     public ?\DateTimeImmutable $researchQueueStartedAt = null;
     #[ORM\Column(nullable: true)]
     public ?\DateTimeImmutable $shipyardQueueStartedAt = null;
+    /** Dégâts et réserves par apparition, rattachés à une acquisition continue de la planète. */
+    #[ORM\Column(type: 'json', nullable: true)]
+    public ?array $voraclysDamage = null;
+
     public function acquireBy(PlayerUniverse $owner, \DateTimeImmutable $at): void
     {
         if($this->owner===$owner || ($this->owner?->id!==null && $this->owner->id===$owner->id)) return;
+        $this->voraclysDamage = null;
         $this->owner=$owner;
         $this->acquiredAt=$at->setTimezone(new \DateTimeZone('UTC'));
     }

@@ -1,6 +1,8 @@
 <?php
 namespace App\Controller;
 
+use App\Service\Player\PlayerTime;
+
 use App\Service\Search\{SearchCriteria,MessageSearch};
 use App\Service\Universe\UniverseContext;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -14,7 +16,7 @@ final class MessageSearchController extends AbstractController
     {
         $owner=$context->membership();$error=null;$status=200;$channel=$request->query->getString('channel','all');$peer=$request->query->getInt('with');
         try {
-            $criteria=new SearchCriteria($request->query->all(),$owner->player->preferences['timezone']??'Europe/Paris');
+            $criteria=new SearchCriteria($request->query->all(),PlayerTime::timezone($owner->player));
             $data=$search->page($owner,$criteria,$channel,$peer,$request->query->getInt('page',1));
         } catch(\DomainException $e) {
             $error=$e->getMessage();$status=422;$criteria=new SearchCriteria([]);$data=['entries'=>[],'count'=>0,'page'=>1,'pages'=>1];

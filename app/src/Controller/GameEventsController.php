@@ -31,8 +31,27 @@ final class GameEventsController extends AbstractController
             $repository->playerChallengeEvents($membership, ['active'], 2),
         );
 
-        return $this->render('player/events.html.twig', ['membership' => $membership, 'eventGroups' => $groups, 'activeChallenges' => $activeChallenges, 'northpol' => $northpol->published($membership),
+        $lastNorthpol = $northpol->published($membership);
+        return $this->render('player/events.html.twig', ['membership' => $membership, 'eventGroups' => $groups, 'activeChallenges' => $activeChallenges, 'pastNorthpol' => $lastNorthpol && $lastNorthpol->deliveryAt <= $now ? $lastNorthpol : null,
             'pirateCampaignAvailable' => $pirateCampaign->admits($player instanceof Player ? $player : null, $membership, $now)]);
+    }
+
+    #[Route('/evenements/{id}', name: 'app_game_event_detail', requirements: ['id' => '[1-9][0-9]{0,9}'], methods: ['GET'])]
+    public function detail(int $id, UniverseContext $context, GameRepository $repository, ClockInterface $clock, \App\Service\Voraclys\VoraclysRoaming $roaming): Response
+    {
+        $member = $context->membership();
+        $now = $clock->now();
+        $event = $repository->playerGameEvent($member, $now, $id);
+        if (!$event) {
+            throw $this->createNotFoundException();
+        }
+        $upcoming = $event->startsAt > $now;
+        $voraclys = $event->type === 'special' && $event->universe?->id === $member->universe->id
+            && isset($event->parameters['guided_key'], $event->parameters['voraclys']);
+        return $this->render('player/event_detail.html.twig', [
+            'event' => $event, 'upcoming' => $upcoming, 'kind' => $voraclys ? 'voraclys' : $event->type,
+            'signal' => $voraclys && !$upcoming ? $roaming->signal($event, $now) : null,
+        ])->setPrivate()->setCache(['no_store' => true]);
     }
 
     #[Route('/evenements/defis', name: 'app_game_challenges', methods: ['GET'])]

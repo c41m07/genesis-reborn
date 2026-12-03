@@ -8,17 +8,18 @@
     <h2><span aria-hidden="true">⚠</span> {{ title }}</h2>
     <ul class="list-unstyled mb-0">
         {% for a in visible %}
-        <li class="d-flex flex-wrap gap-2 justify-content-between align-items-center" data-watch-key="{{ a.flight ? 'vol-'~a.flight : 'combat-'~a.battle }}">
+        <li class="d-flex flex-wrap gap-2 justify-content-between align-items-center" data-watch-key="{{ a.appearance is defined ? 'voraclys-'~a.appearance : (a.flight ? 'vol-'~a.flight : 'combat-'~a.battle) }}">
             <div>
-                <strong>{{ a.battle ? 'Combat en cours' : (a.own ? 'Votre colonie est attaquée' : 'Colonie alliée attaquée') }} · {{ a.name }}</strong>
+                <strong>{{ a.appearance is defined ? 'Poursuite de Voraclys' : (a.battle ? 'Combat en cours' : (a.own ? 'Votre colonie est attaquée' : 'Colonie alliée attaquée')) }} · {{ a.name }}</strong>
                 <div>{{ a.coordinates }}{% if not a.own and a.owner %} · {{ a.owner }}{% endif %}
-                    {% if a.attacker %} · Attaquant : {{ a.attacker }}{% endif %}
+                    {% if a.attacker and a.appearance is not defined %} · Attaquant : {{ a.attacker }}{% endif %}
                     {% if a.orbit %} · Votre flotte est sur place{% endif %}
                     {% if a.arrival %} · <span>Impact prévu le <time datetime="{{ a.arrival }}" data-watch-impact>{{ a.arrival|date('d/m à H:i:s', timezone) }}</time></span>{% endif %}
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-3">
                 <a href="{{ path('app_map_v2', {galaxy:a.galaxy, system:a.system, vol:a.flight, _fragment:'alerte'}) }}">Voir sur Galaxie</a>
+                {% if a.appearance is defined %}<a href="{{ path('app_voraclys_hunt', {id:a.appearance,colony:a.planet}) }}">Suivre la défense</a>{% endif %}
                 {% if a.exploreFirst %}<a href="{{ path('app_fleet_prepare', {mission:'explore', system:a.system}) }}">Explorer le système pour préparer une défense</a>
                 {% elseif a.canDefend %}<a href="{{ path('app_fleet_prepare', {mission:'defend', planet:a.planet, menace:a.flight}) }}">Préparer une défense</a>{% endif %}
                 {% if a.orbit %}<a href="{{ path('app_fleets', {fleet:a.orbit, _fragment:'fleet-'~a.orbit}) }}">Voir ma flotte</a>{% endif %}

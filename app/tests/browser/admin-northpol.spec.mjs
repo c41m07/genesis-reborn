@@ -49,9 +49,11 @@ test('Northpol admin : brouillon privé, réouverture et publication de test', a
     await page.getByRole('button', { name: 'Vérifier le calendrier' }).click();
     await expect(page).toHaveURL(/\/northpol\/apercu\/[a-f0-9]{32}$/);
     const old = page.url();
+    const [, month, dayOfMonth] = day.split('-');
+    const localDay = dayOfMonth + '/' + month;
     await expect(page.locator('[data-northpol-wave]')).toHaveCount(12);
-    await expect(page.getByRole('cell', { name: '00:30', exact: true })).toBeVisible();
-    await expect(page.getByRole('cell', { name: '22:30', exact: true })).toBeVisible();
+    await expect(page.getByRole('cell', { name: localDay + ' à 00:30', exact: true })).toBeVisible();
+    await expect(page.getByRole('cell', { name: localDay + ' à 22:30', exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Convoi de récompenses' })).toContainText('résolution des douze vagues');
     await expect(page.getByRole('button', { name: /publier/i })).toHaveCount(0);
     expect(Number(queryIsolatedSql(project, 'SELECT COUNT(*) FROM northpol_edition'))).toBe(0);

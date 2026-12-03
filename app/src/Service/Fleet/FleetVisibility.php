@@ -10,12 +10,12 @@ use Psr\Clock\ClockInterface;
 
 final class FleetVisibility
 {
-    public const MISSIONS=['explore'=>'Exploration','spy'=>'Espionnage','colonize'=>'Colonisation','transport'=>'Transport','attack'=>'Attaque','conquer'=>'Conquête JcE','defend'=>'Défense','orbit'=>'Mise en orbite','station'=>'Stationnement',GuildHallConvoy::MISSION=>'Convoi du Hall de guilde',GuildCommandSortieDeparture::MISSION=>'Sortie de guilde'];
+    public const MISSIONS=['explore'=>'Exploration','spy'=>'Espionnage','colonize'=>'Colonisation','transport'=>'Transport','attack'=>'Attaque','conquer'=>'Conquête JcE','defend'=>'Défense','orbit'=>'Mise en orbite','station'=>'Stationnement','voraclys_assault'=>'Assaut contre Voraclys','voraclys_defend'=>'Secours contre Voraclys','voraclys_intercept'=>'Interception de Voraclys',GuildHallConvoy::MISSION=>'Convoi du Hall de guilde',GuildCommandSortieDeparture::MISSION=>'Sortie de guilde'];
     private const STATUSES=['traveling'=>'En vol','returning'=>'Retour','attacking'=>'Combat','defending'=>'Défense','orbiting'=>'En orbite','occupying'=>'Occupation JcE','orbit_pending'=>'Demande d’orbite','station_waiting'=>'Stationnement en attente'];
 
     public function __construct(private GameRepository $repo,private RelationResolver $relations,private AttackDetection $detection,
         private GameCatalog $catalog,private LeaderboardService $leaderboard,private ClockInterface $clock,
-        private TransportService $transports, private OrbitPolicy $orbitPolicy, private OrbitRequestState $orbitRequests, private FleetWatch $watch) {}
+        private TransportService $transports, private OrbitPolicy $orbitPolicy, private OrbitRequestState $orbitRequests, private FleetWatch $watch, private \App\Service\Voraclys\VoraclysSorties $hunts) {}
 
     /** @return array{flights:list<array>, guildFilterAvailable:bool} */
     public function forMap(PlayerUniverse $viewer, ?Galaxy $galaxy, ?array $alerts = null): array
@@ -195,7 +195,8 @@ final class FleetVisibility
             // univers, espionnage privé et préavis des attaques restent autoritaires.
             if ($this->visible($viewer, $fleet, $known, $level, $now, false)) $visible[] = $fleet;
         }
-        if ($visible === []) return [];
+        $hunts = $this->hunts->incomingPursuits($viewer, $now);
+        if (!$visible && !$hunts) return [];
         // Les attaques détectées restent prioritaires quand les transports s’ajoutent au panneau.
         usort($visible, static function (Fleet $left, Fleet $right): int {
             $leftHostile = AttackDetection::isAttackMission($left->mission);
@@ -238,6 +239,13 @@ final class FleetVisibility
             }
             $rows[] = $row;
         }
+        if (!$hunts) return $rows;
+        $rows = [...$hunts, ...$rows];
+        usort($rows, static function (array $left, array $right): int {
+            $hostile = ['attack', 'conquer', 'voraclys_pursuit'];
+            return (in_array($right['mission'], $hostile, true) <=> in_array($left['mission'], $hostile, true))
+                ?: strcmp($left['arrivalAt'] ?? '9999', $right['arrivalAt'] ?? '9999');
+        });
         return $rows;
     }
 
@@ -409,7 +417,7 @@ final class FleetVisibility
             $preparedShips,
             static fn (FleetShip $ship): bool => $ship->quantity > 0,
         ));
-        $shipsSummary = $isOwnFleet ? implode(' · ', array_map(fn (FleetShip $ship): string => $ship->quantity.' × '.str_replace('_', ' ', $ship->slug).' ('.$this->catalog->tiers()[$ship->tier]['label'].')', $ships)) : null;
+        $shipsSummary = $isOwnFleet ? implode(' · ', array_map(fn (FleetShip $ship): string => $ship->quantity.' × '.($m->universe->gameSettings['catalog_overrides']['ships'][$ship->slug]['label'] ?? $this->catalog->displayLabel($ship->slug)).' ('.$this->catalog->tiers()[$ship->tier]['label'].')', $ships)) : null;
         $relationLabel = $isOwnFleet ? 'Votre empire' : ($targetsOwnColony ? 'Flotte entrante' : 'Allié');
         $recallRoute=null;
         if(isset($fleet->navigation['recall']) && $fleet->status==='returning') {

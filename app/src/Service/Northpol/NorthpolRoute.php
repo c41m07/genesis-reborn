@@ -46,7 +46,7 @@ final readonly class NorthpolRoute
         $departure = self::secondsUtc($now);
         $arrival = $departure->modify('+'.$quote['seconds'].' seconds');
         // Une vague est persistée à la seconde, comme la date d’arrivée.
-        $cutoff = new \DateTimeImmutable($wave->startsAt->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+        $cutoff = $wave->startsAt->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
         if (($enforceCutoff && $arrival > $cutoff) || $wave->resolvedAt !== null) {
             throw new \DomainException('La flotte arriverait après le début de la vague.');
         }

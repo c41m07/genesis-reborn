@@ -1,5 +1,39 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Cocon et alertes de Voraclys — décisions du 3 décembre 2026
+
+À la ponte, un cocon des nouvelles chasses absorbe en une fois le stock d’électricité et d’hydrogène de sa planète. Le sort de la colonie continue de déterminer sa production. Tout l’univers voit le système et le numéro d’orbite du cocon même sans exploration. Ce signal n’accorde aucune découverte, donnée privée ou permission de secours.
+
+Une poursuite déclenche l’alerte urgente du commandant visé. Dans « À surveiller », l’approche et le stationnement du Léviathan sont signalés à tout commandant ayant une colonie dans le système concerné.
+
+## Parasite violet — décision du 3 décembre 2026
+
+Pour chaque nouvelle chasse, choisir entre une et cinq réserves à parasiter et fixer leur débit horaire indépendamment. La Mue compte chaque unité réellement absorbée, électricité comprise. Le barème des apparitions déjà publiées reste celui de leur édition.
+
+## Intercepter Voraclys — décision du 3 décembre 2026
+
+Pour les nouvelles chasses, le propriétaire ouvre l’interception à tout commandant de l’univers. Le système d’approche est public. La colonie garde ses droits habituels. Le trajet continue pendant le combat et l’impact est prioritaire sur un tour simultané. Voraclys riposte seulement avec son Souffle aux tours 3, 6 et 9. Les dégâts d’interception comptent pour les titres de défense. [Parcours et règle](VORACLYS.md#intercepter-la-poursuite).
+
+## Trois attaques de flotte pour Voraclys — décision du 3 décembre 2026
+
+Pour les nouvelles chasses, Voraclys riposte après les tirs des joueurs s’il est encore vivant. Le **Fouet de queue** porte **25 coups** aux tours **1, 4, 7 et 10**. La **Morsure des crocs violets** porte **12 coups** aux tours **2, 5 et 8**. Chaque coup tire un modèle au hasard parmi les modèles engagés, avec la même probabilité et la possibilité de retoucher le même. Chaque impact vaut respectivement **1/25** ou **1/12** du pourcentage du Souffle, appliqué à l’effectif du modèle touché au début de la salve. Aux tours **3, 6 et 9**, le **Souffle du Léviathan** frappe une fois la classe de plus grande valeur totale, à **10 %** par défaut. Les pertes de toute la salve sont arrondies une seule fois au vaisseau supérieur. Le cocon reste passif. Les apparitions déjà publiées conservent leur rythme.
+
+## Migration de Voraclys — décision du 3 décembre 2026
+
+Le propriétaire retient une heure entière dans chaque système puis dix minutes de transit invulnérable, soit deux départs espacés de 70 minutes. Le déplacement est public pour tous les joueurs de l’univers, même hors des systèmes explorés. Le cycle s’applique tant que le Léviathan est sans cible. L’heure nominale du contact décide de l’engagement, même si le worker traite une arrivée en retard.
+
+## Chasse de Voraclys — décisions du 3 décembre 2026
+
+Pour chaque apparition, l’administrateur choisit séparément la première, la deuxième et la troisième morsure, le sort de la colonie et sa remise en état. Chacun de ces cinq choix offre cinq variantes. Les valeurs de combat, les délais et les pertes sont également propres à l’apparition. L’aperçu conserve les sélections et bloque les combinaisons incompatibles, avec leur motif. Les réglages confirmés constituent la règle de cette édition.
+
+Les titres suivent la règle E pour toutes les chasses. En cas de victoire à temps, **Brise-croc de Voraclys** revient à l’initiateur s’il a personnellement infligé des dégâts. **Garde du dernier rempart** revient à chacun des autres commandants ayant infligé des dégâts en défense. Le dernier tir et la seule présence sur place ne donnent aucun droit. La destruction ultérieure d’un cocon relève de la remise en état de la colonie.
+
+Le propriétaire retient une flotte de référence de 10 000 vaisseaux T3 mixtes et des réglages préremplis, modifiables par apparition. L’assistant propose 1 milliard de PV, un Souffle de 10 % et une poursuite de 10 h. Le scénario de référence et les résultats figurent dans le [calibrage T3](VORACLYS.md#calibrage-t3).
+
+## Voraclys — décision du 3 décembre 2026
+
+Le propriétaire ouvre le chantier du Léviathan sur dev. Voraclys doit être visible dans Galaxie. L’engagement est volontaire et la colonie de départ du premier assaillant devient la cible si le Léviathan survit. La récompense prévue est un titre. Le propriétaire fixe la régénération hors combat à 1 % de la vie maximale par heure. Le premier lot a ouvert l’observation. La décision de chasse ci-dessus précise désormais comment choisir les valeurs de combat, les conséquences économiques et la reconstruction pour chaque apparition. [Suivi de Voraclys](VORACLYS.md).
+
 ## Défense de Northpol — décision du 3 décembre 2026
 
 Le propriétaire valide le rapport de détection public aux commandants de l’univers concerné pour la prochaine vague ouverte d’une édition publiée. Il donne le type, le rang et l’effectif des pirates. La campagne pirate garde sa reconnaissance privée. Pour les deux opérations, le départ reprend les étapes Composition, Destination et Confirmation de Flottes.

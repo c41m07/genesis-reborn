@@ -48,7 +48,7 @@ final readonly class GuildHallAccess
             // d'univers le tient déjà dans son propre ordre de verrouillage.
             $participation = $conn->fetchOne('SELECT current_player_universe_id FROM player
                 WHERE id = ? AND locked_at IS NULL AND email_verified_at <= ? FOR UPDATE NOWAIT',
-                [$actor->player?->id, $this->clock->now()->format('Y-m-d H:i:s')]);
+                [$actor->player?->id, $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s')]);
         } catch (LockWaitTimeoutException) {
             throw new \DomainException('Le compte est occupé. Rechargez la page avant de réessayer.');
         }

@@ -52,20 +52,23 @@ final class FleetRecallPlanner
             }
             $utc = new \DateTimeZone('UTC');
             $now = $now->setTimezone($utc);
-            $dueAt = new \DateTimeImmutable($receipt->dueAt->format('Y-m-d H:i:s'), $utc);
+            $dueAt = $receipt->dueAt->setTimezone($utc)->setMicrosecond(0);
             if ($fleet->status === 'orbiting') {
                 $dueAt = $dueAt->modify('+'.$fleet->orbitDurationSeconds.' seconds');
             }
-            $arrival = $fleet->arrivalAt === null ? null : new \DateTimeImmutable($fleet->arrivalAt->format('Y-m-d H:i:s'), $utc);
+            $arrival = $fleet->arrivalAt === null ? null : $fleet->arrivalAt->setTimezone($utc)->setMicrosecond(0);
             if ($arrival != $dueAt || $now >= $dueAt) {
                 throw new \DomainException('L’échéance est atteinte ou a changé : la flotte doit rejoindre Northpol.');
             }
-            // Le plan ne modifie pas l’entité gérée ; ses dates sans fuseau
-            // sont interprétées en UTC pour le calcul de progression.
+            // Le plan utilise la précision à la seconde du trajet enregistré sur une copie.
             $fleet = clone $fleet;
             $fleet->arrivalAt = $dueAt;
             if ($fleet->departureAt !== null) {
-                $fleet->departureAt = new \DateTimeImmutable($fleet->departureAt->format('Y-m-d H:i:s'), $utc);
+                $fleet->departureAt = $fleet->departureAt->setTimezone($utc)->setMicrosecond(0);
+            }
+        } elseif (in_array($fleet->mission, \App\Service\Voraclys\VoraclysSorties::MISSIONS, true)) {
+            if ($fleet->status !== 'traveling' || empty($fleet->navigation['voraclys_event'])) {
+                throw new \DomainException('Cette flotte a déjà rejoint le combat contre Voraclys.');
             }
         } elseif (!in_array($fleet->mission, DestinationCatalogue::MISSIONS, true)) {
             throw new \DomainException('Mission non rappelable.');

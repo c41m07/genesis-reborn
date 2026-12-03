@@ -38,7 +38,7 @@ class NorthpolEdition
 
     public function hasDailySchedule(): bool
     {
-        $start = new \DateTimeImmutable($this->startsAt->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+        $start = $this->startsAt->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
 
         return $start->setTimezone(new \DateTimeZone('Europe/Paris'))->format('H:i') === '00:30'
             && $this->dispatchAt == $this->deliveryAt;

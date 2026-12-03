@@ -1,12 +1,12 @@
         <dl class="rr-facts">
             {% for slug in ['metal', 'nano', 'hydrogen', 'antimatter', 'electricity'] %}
                 {% if cargo.resources[slug] is defined %}
-                    <div><dt>{{ resources[slug]|default(slug) }}</dt><dd>{{ cargo.resources[slug]|quantity }}</dd></div>
+                    <div><dt>{{ resources[slug]|default(slug|catalog_label) }}</dt><dd>{{ cargo.resources[slug]|quantity }}</dd></div>
                 {% endif %}
             {% endfor %}
             {% for slug, ranks in cargo.ships %}
                 {% for rank, count in ranks %}
-                    <div><dt>{{ ships[slug].tier_labels[rank]|default(ships[slug].label|default(slug)) }} · {{ {'basic':'Basique', 'intermediate':'Intermédiaire', 'superior':'Supérieur'}[rank]|default(rank) }}</dt><dd>{{ count|quantity }}</dd></div>
+                    <div><dt>{{ ships[slug].tier_labels[rank]|default(ships[slug].label|default(slug|catalog_label)) }} · {{ {'basic':'Basique', 'intermediate':'Intermédiaire', 'superior':'Supérieur'}[rank]|default('Rang archivé') }}</dt><dd>{{ count|quantity }}</dd></div>
                 {% endfor %}
             {% endfor %}
         </dl>
