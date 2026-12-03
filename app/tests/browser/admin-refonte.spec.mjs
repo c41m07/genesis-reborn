@@ -203,7 +203,7 @@ test('Dashboard : activité, gestion par univers et demande de sauvegarde vérif
         expect(readdirSync(directory).filter(name=>name.endsWith('.sql.gz'))).toHaveLength(1);
         expect(queryIsolatedSql(project, "SELECT COUNT(*) FROM admin_audit_log WHERE action='database_backup_requested'")).toBe('1');
         await page.getByRole('link', {name:'Consulter le journal des demandes'}).click();
-        await expect(page.locator('tbody')).toContainText('database_backup_requested');
+        await expect(page.locator('tbody')).toContainText('Sauvegarde demandée');
     } finally {
         rmSync(directory, {recursive:true, force:true});
     }

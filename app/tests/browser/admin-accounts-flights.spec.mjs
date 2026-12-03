@@ -292,7 +292,7 @@ test('Relais admin : échéance, retard, nature inconnue et lecture mobile sans 
     if(width===390) {
       // La fiche mobile conserve les six colonnes, diagnostic compris.
       await expect(row.locator('th, td')).toHaveCount(6);
-      await expect(row.locator('[data-label="Nature"]')).toContainText('diagnostic_test');
+      await expect(row.locator('[data-label="Nature"]')).toContainText('Autres traitements');
       await expect(row.locator('[data-label="Cible"]')).toContainText('#987654');
       expect(await row.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     }

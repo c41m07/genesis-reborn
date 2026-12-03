@@ -77,7 +77,7 @@ test('Exploitation A : sept pages, tableaux et fiches, thèmes et confidentialit
                 }
                 if (index === 1) {
                     await page.getByText('Consulter les relais en attente', { exact: true }).click();
-                    await expect(page.locator('.admin-operations details')).toContainText('diagnostic_ui_ops');
+                    await expect(page.locator('.admin-operations details')).toContainText('Autres traitements');
                     await expect(page.locator('.admin-operations')).not.toContainText(own.token);
                 }
                 if (index >= 3) {

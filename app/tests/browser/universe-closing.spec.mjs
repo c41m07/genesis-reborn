@@ -31,7 +31,7 @@ test('Fermeture : vues joueur, date serveur, actualisation, échéance, mobile e
   await expect(banner).toBeVisible();
   await expect(banner).toContainText('Fermeture dans');
   await expect(banner.getByRole('timer')).toContainText(/1 h 59 min/);
-  await expect(banner).toContainText('UTC');
+  await expect(banner).toContainText('Europe/Paris');
   const response = await page.evaluate(async url => {
     const response = await fetch(url);
     return { cache: response.headers.get('cache-control'), data: await response.json() };

@@ -183,7 +183,7 @@ test('Premier accès : trois états universitaires dans le viewport de la maquet
       await expect(current.getByRole('button', { name: /Reprendre mon empire/ })).toBeVisible();
       const closing = current.locator('.universe-closing');
       await expect(closing).toBeVisible();
-      await expect(closing.locator('[data-universe-closing-target=date]')).toContainText('UTC');
+      await expect(closing.locator('[data-universe-closing-target=date]')).toContainText('Europe/Paris');
       await capture(page, testInfo, '09-univers-reprise-fermeture', 1920, 1080);
       await capture(page, testInfo, '09-univers-reprise-fermeture', 390, 844);
       await current.getByRole('button', { name: /Reprendre mon empire/ }).click();
