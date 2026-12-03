@@ -50,6 +50,10 @@ L’orientation confirmée est une stratégie au rythme modéré ; les durées d
 
 La [revue de l’interface Horizon](docs/REFONTE_VISUELLE_INTERFACES.md) décrit les parcours joueur et admin, les panoramas et le partage volontaire des rapports par lien.
 
+## Installer le jeu sur mobile
+
+Ouvrez le jeu en HTTPS. Dans Chrome sur Android, choisissez l’installation dans le menu ⋮. Dans Safari sur iPhone, touchez **Partager**, **Sur l’écran d’accueil**, puis **Ajouter**, avec **Ouvrir comme app web** activé si cette option est proposée. L’icône Genesis Reborn lance le jeu dans sa propre fenêtre. Jouer nécessite une connexion Internet.
+
 ## État du projet
 
 - Les [règles de protection et de riposte](docs/REGLES.md#protection-après-pertes-et-riposte) s’appliquent aux combats entre joueurs. Le centre de rapports permet de marquer la sélection comme lue et présente les détections de sondes. Le simulateur permet de charger une colonie en défense et d’inverser les camps hors scénario pirate. La colonie et le rapport suivent leur rôle, avec l’attaquant toujours à gauche et le défenseur à droite sur ordinateur.

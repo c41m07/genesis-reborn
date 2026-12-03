@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Installation mobile — 3 décembre 2026
+
+Le lot prépare l’installation du jeu depuis le navigateur Android ou iPhone. L’accueil public explique le geste dans une aide dépliable. [Installation et lancement](../README.md#installer-le-jeu-sur-mobile).
+
 ## Défense de Northpol — 3 décembre 2026
 
 En développement, l’administration peut reprogrammer un brouillon sur une journée et publier les douze vagues pirates T1. Le tiroir Événements ouvre le rapport de détection de la prochaine vague. La préparation Northpol et l’escorte pirate reprennent les trois étapes de Flottes. Chaque commandant peut défendre Northpol, alliée de tous, ou entrer en orbite pour plusieurs vagues. Après les douze résultats, le convoi remet les matériaux en boîte personnelle valable un an. Les retraits se répartissent entre les colonies dans la limite de leurs entrepôts. [Parcours Northpol](DEFENSE_NORTHPOL.md).
