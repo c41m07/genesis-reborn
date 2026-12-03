@@ -136,6 +136,8 @@ test('Avent : ouvrir sans JavaScript une boîte après la clôture du calendrier
 });
 
 test('Avent consolidé : tranche avant choix, élection et versement clavier en format mobile', async ({ page, browser, baseURL }) => {
+    // Le même empire parcourt les cadeaux au clavier puis dix présentations du calendrier.
+    test.setTimeout(180_000);
     const project = process.env.BROWSER_ROUTER;
     const now = Date.now();
     const doors = Object.fromEntries(Array.from({ length: 24 }, (_, index) => [index + 1, {
