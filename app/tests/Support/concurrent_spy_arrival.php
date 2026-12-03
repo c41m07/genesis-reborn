@@ -3,6 +3,8 @@
 require dirname(__DIR__).'/bootstrap.php';
 
 use App\Kernel;
+use App\Service\Fleet\EspionageMissionRandom;
+use App\Tests\Support\FixedEspionageRandom;
 use App\Message\FleetArrived;
 use App\MessageHandler\FleetArrivedHandler;
 use Doctrine\ORM\EntityManagerInterface;
@@ -18,8 +20,8 @@ if (($params['host'] ?? '') !== 'database-test' || ($params['dbname'] ?? '') !==
     throw new RuntimeException('Base de recette non isolée.');
 }
 $container->set('clock', new MockClock($now));
-$random = new Random\Randomizer(new Random\Engine\Mt19937((int) $seed));
-$container->set(Random\Randomizer::class, $random);
+$random = new FixedEspionageRandom((int) $seed);
+$container->set(EspionageMissionRandom::class, $random);
 $handler = $container->get(FleetArrivedHandler::class);
 echo "ready\n";
 flush();
@@ -31,5 +33,4 @@ while (!is_file($barrier)) {
     usleep(10000);
 }
 $handler(new FleetArrived((int) $fleet, $token));
-// Le premier nombre encore disponible prouve aussi qu’un doublon n’a rien tiré.
-echo $random->getInt(1, 100)."\n";
+echo $random->calls."\n";

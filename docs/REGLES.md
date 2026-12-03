@@ -979,7 +979,7 @@ Une détection alerte le propriétaire présent et livre à l’espion les stock
 
 Après un échec au tirage du complet, la composition est exacte jusqu’à deux points de retard inclus. Dès trois points de retard, la probabilité de la masquer vaut 10 % puis augmente de 10 points par point de retard, jusqu’à 100 %. Si la composition est masquée, deux sondes ou plus bénéficient d’un unique tirage de rattrapage à 50 % pour obtenir la composition exacte. Le nombre seul ne donne jamais le complet. Toute information absente du relevé reste inconnue dans le simulateur. Une absence de forces explicitement observée confirme un zéro.
 
-Chaque nouveau vol possède ses propres tirages, y compris à la même minute vers la même colonie. Une arrivée déjà résolue conserve son effet unique. Toutes les sondes envoyées sont consommées à l’arrivée. La reconnaissance dédiée de la campagne pirate conserve son rapport complet même en cas de détection. Premiers pas conserve sa sonde Basique, sa cible admissible et la restitution unique prévue. Les archives restent lisibles avec les seules catégories historiquement relevées.
+Chaque nouveau vol possède ses propres tirages, y compris à la même minute vers la même colonie. La série privée du vol reste stable lors d’une reprise du worker après annulation de transaction. Une arrivée déjà résolue conserve son effet unique. Toutes les sondes envoyées sont consommées à l’arrivée. La reconnaissance dédiée de la campagne pirate conserve son rapport complet même en cas de détection. Premiers pas conserve sa sonde Basique, sa cible admissible et la restitution unique prévue. Les archives restent lisibles avec les seules catégories historiquement relevées.
 
 ### Probabilités par mission avant et après
 

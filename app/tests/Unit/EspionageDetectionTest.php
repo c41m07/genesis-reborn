@@ -76,6 +76,15 @@ final class EspionageDetectionTest extends TestCase
         return \App\Service\Fleet\EspionageIntelligence::detail($probes, $lead, $this->settings(), new \Random\Randomizer($engine));
     }
 
+    public function testOnePrivateRandomSequencePerMissionSurvivesWorkerRestart(): void
+    {
+        $firstWorker = new \App\Service\Fleet\EspionageMissionRandom('secret-de-recette');
+        $nextWorker = new \App\Service\Fleet\EspionageMissionRandom('secret-de-recette');
+        $original = $firstWorker->forMission(11)->getBytes(32);
+        self::assertSame($original, $nextWorker->forMission(11)->getBytes(32));
+        self::assertNotSame($original, $firstWorker->forMission(12)->getBytes(32));
+    }
+
     public function testValuesComeFromConfiguration():void
     {
         $settings=$this->settings();$settings['base_detection_by_tier']['superior']=12;

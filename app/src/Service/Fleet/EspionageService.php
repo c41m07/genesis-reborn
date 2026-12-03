@@ -14,7 +14,7 @@ use App\Service\Player\VacationCalendar;
 
 final class EspionageService
 {
-    public function __construct(private GameRepository $repo, private GameManager $manager, private GameCatalog $catalog, private ResourceService $resources, private PlanetNpcSeeder $npcSeeder, private NotificationService $notifications, private ReportNoticeWriter $reportNotices, private ClockInterface $clock, private \Random\Randomizer $randomizer, private VacationCalendar $vacations) {}
+    public function __construct(private GameRepository $repo, private GameManager $manager, private GameCatalog $catalog, private ResourceService $resources, private PlanetNpcSeeder $npcSeeder, private NotificationService $notifications, private ReportNoticeWriter $reportNotices, private ClockInterface $clock, private EspionageMissionRandom $missionRandom, private VacationCalendar $vacations) {}
 
     /** Résout une mission d'espionnage dans la transaction d'arrivée de flotte. */
     public function resolve(Fleet $fleet, int $probeCount): EspionageReport
@@ -37,7 +37,9 @@ final class EspionageService
         $detectionChance = EspionageDetection::chance(
             $probesByTier, $targetCounter, $senderStealth, $this->repo->espionageLocalProbeCount($target), $settings,
         );
-        $detected = $this->randomizer->getInt(1, 100) <= $detectionChance;
+        // Le jeton et l’état du vol ont déjà été vérifiés sous verrou par l’arrivée.
+        $random = $this->missionRandom->forMission($fleet->id);
+        $detected = $random->getInt(1, 100) <= $detectionChance;
         $report = new EspionageReport();
         $report->sender = $fleet->playerUniverse;
         $report->target = $target;
@@ -49,7 +51,7 @@ final class EspionageService
         $report->targetEspionageLevel = $targetTech;
         $report->targetCounterEspionageLevel = $targetCounter;
         $report->result = $detected ? 'detected' : 'success';
-        $detail = $detected ? 'masked' : EspionageIntelligence::detail($probesByTier, $senderTech - $targetTech, $settings, $this->randomizer);
+        $detail = $detected ? 'masked' : EspionageIntelligence::detail($probesByTier, $senderTech - $targetTech, $settings, $random);
         $report->snapshot = $this->snapshot($target, $detail);
         $report->intelCategories = count(array_intersect(['resources', 'fleets', 'defenses', 'buildings', 'research'], array_keys($report->snapshot)));
         if ($detected) {

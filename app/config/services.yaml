@@ -60,8 +60,6 @@ services:
 
     App\Integration\Mercure\PublisherInterface: '@App\Integration\Mercure\MercurePublisher'
 
-    Random\Randomizer: ~
-
 when@test:
     services:
         App\Service\Guild\GuildHallService:
