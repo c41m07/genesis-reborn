@@ -97,15 +97,21 @@ final class TransportTest extends WebTestCase
     public function testReportNoticeMigrationMatchesMappingWithoutBackfill(): void
     {
         $tool = new SchemaTool($this->em);
-        // Rejouer le chemin historique auquel s’ajoute l’extension diplomatique.
-        $tool->dropSchema([
-            $this->em->getClassMetadata(ReportNotice::class),
-            $this->em->getClassMetadata(DiplomaticReport::class),
-            $this->em->getClassMetadata(\App\Entity\PirateMissionReport::class),
+        // Repartir avant les migrations de notices, y compris les tables que Northpol recrée.
+        $metadata = array_map($this->em->getClassMetadata(...), [
+            ReportNotice::class,
+            DiplomaticReport::class,
+            \App\Entity\PirateMissionReport::class,
+            \App\Entity\NorthpolFlight::class,
+            \App\Entity\NorthpolContribution::class,
+            \App\Entity\NorthpolWave::class,
+            \App\Entity\NorthpolReward::class,
+            \App\Entity\NorthpolEdition::class,
         ]);
+        $tool->dropSchema($metadata);
         $connection = $this->em->getConnection();
         try {
-            foreach (['Version20261122010100', 'Version20261124083000', 'Version20261127130000'] as $version) {
+            foreach (['Version20261122010100', 'Version20261124083000', 'Version20261127130000', 'Version20261201142000'] as $version) {
                 require_once dirname(__DIR__, 2).'/migrations/'.$version.'.php';
                 $class = 'DoctrineMigrations\\'.$version;
                 $migration = new $class($connection, new \Psr\Log\NullLogger());
@@ -117,9 +123,10 @@ final class TransportTest extends WebTestCase
 
             self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM report_notice'));
             self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM diplomatic_report'));
+            self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM northpol_reward'));
             self::assertSame([], $tool->getUpdateSchemaSql($this->em->getMetadataFactory()->getAllMetadata()));
 
-            // Le schéma réellement migré doit accepter le quatrième type et en exiger un seul.
+            // Même après l’ajout de Northpol, une notice diplomatique reste valide et ne désigne qu’un rapport.
             $recipient = $this->recipient->currentPlayerUniverse;
             $report = new DiplomaticReport($recipient, $this->sender->currentPlayerUniverse, 'orbit', 'requested', null, null, $this->clock->now());
             $this->em->persist($report);
@@ -134,7 +141,7 @@ final class TransportTest extends WebTestCase
                  WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'report_notice' AND CONSTRAINT_NAME = 'report_notice_one_report'",
             );
             self::assertSame(
-                ['combat_log_id', 'espionage_report_id', 'transport_report_id', 'diplomatic_report_id', 'pirate_mission_report_id'],
+                ['combat_log_id', 'espionage_report_id', 'transport_report_id', 'diplomatic_report_id', 'pirate_mission_report_id', 'northpol_reward_id'],
                 array_column((static function (string $clause): array {
                     preg_match_all('/`?(\w+)`?\s+is\s+not\s+null/i', $clause, $parts, PREG_SET_ORDER);
                     return $parts;
@@ -148,14 +155,10 @@ final class TransportTest extends WebTestCase
             }
         } finally {
             // Rétablir les noms de contraintes du SchemaTool pour les recettes suivantes.
-            $connection->executeStatement('DROP TABLE IF EXISTS report_notice');
-            $connection->executeStatement('DROP TABLE IF EXISTS diplomatic_report');
-            $connection->executeStatement('DROP TABLE IF EXISTS pirate_mission_report');
-            $tool->createSchema([
-                $this->em->getClassMetadata(DiplomaticReport::class),
-                $this->em->getClassMetadata(\App\Entity\PirateMissionReport::class),
-                $this->em->getClassMetadata(ReportNotice::class),
-            ]);
+            foreach (['report_notice', 'diplomatic_report', 'pirate_mission_report', 'northpol_flight', 'northpol_contribution', 'northpol_wave', 'northpol_reward', 'northpol_edition'] as $table) {
+                $connection->executeStatement('DROP TABLE IF EXISTS '.$table);
+            }
+            $tool->createSchema($metadata);
         }
     }
 
