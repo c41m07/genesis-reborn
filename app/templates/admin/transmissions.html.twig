@@ -1,0 +1,48 @@
+{% extends 'admin/layout.html.twig' %}
+{% block title %}Transmissions du Centre de commandement · Administration{% endblock %}
+{% block body %}
+<h1>Transmissions du Centre de commandement</h1>
+<p>Compte officiel : <strong>{{ centre ? centre.username ~ ' (#' ~ centre.id ~ ')' : 'Aucun compte désigné' }}</strong></p>
+<nav class="ui-tabs" aria-label="Transmissions">
+    {% for value, label in {all:'Tous les joueurs', single:'Un joueur précis', centre:'Désigner le compte officiel'} %}
+        <a href="{{ path('app_admin_transmissions', {scope:value}) }}" {% if scope == value %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+</nav>
+{% if scope != 'all' %}
+<section class="panel">
+    <h2>{{ scope == 'centre' ? 'Rechercher le compte officiel existant' : 'Rechercher un destinataire' }}</h2>
+    <form method="get" class="admin-search flex-wrap">
+        <input type="hidden" name="scope" value="{{ scope }}">
+        <label for="command-search">Pseudo du joueur</label>
+        <input id="command-search" type="search" name="q" maxlength="40" value="{{ q }}" required>
+        <button>Rechercher</button>
+    </form>
+    {% if q and not players %}<p role="status">Aucun autre compte trouvé.</p>{% endif %}
+    {% if players|length == 25 %}<p>Les 25 premiers résultats sont affichés. Précisez le pseudo si nécessaire.</p>{% endif %}
+</section>
+{% endif %}
+{% if (scope == 'all' and centre) or (players and (scope == 'centre' or centre)) %}
+<section class="panel">
+    <h2>{{ scope == 'centre' ? 'Association au Centre de commandement' : 'Rédiger la transmission' }}</h2>
+    <form method="post" class="d-grid gap-3" action="{{ scope == 'centre' ? path('app_admin_transmission_designate') : path('app_admin_transmissions', {scope:scope, q:q}) }}">
+        <input type="hidden" name="_token" value="{{ csrf_token(scope == 'centre' ? 'command_designate' : 'command_preview') }}">
+        {% if scope != 'all' %}
+            <fieldset><legend>{{ scope == 'centre' ? 'Compte à désigner' : 'Compte destinataire' }}</legend>
+                {% for player in players %}
+                    <label class="d-block"><input type="radio" name="target" value="{{ player.id }}" required {% if targetId == player.id %}checked{% endif %}> {{ player.username }} (#{{ player.id }})</label>
+                {% endfor %}
+            </fieldset>
+        {% endif %}
+        {% if scope == 'centre' %}
+            <input type="hidden" name="previous" value="{{ centre.id ?? 0 }}">
+            <p>Le compte sélectionné deviendra l’expéditeur des transmissions et sortira du classement.</p>
+            <button>Désigner ce compte</button>
+        {% else %}
+            <label for="command-content">Message privé (2 000 caractères maximum)</label>
+            <textarea id="command-content" name="content" rows="8" maxlength="2000" required>{{ content }}</textarea>
+            <button>Voir l’aperçu</button>
+        {% endif %}
+    </form>
+</section>
+{% endif %}
+{% endblock %}

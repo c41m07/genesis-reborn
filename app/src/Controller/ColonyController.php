@@ -97,7 +97,7 @@ final class ColonyController extends AbstractController
             'position_modifiers' => $positionModifiers,
             'comparison_activities' => $tableView ? $comparison->forPlanets($membership, $planets) : null,
             'table_view' => $tableView,
-            'planet_details' => $details->planets($membership),
+            'planet_details' => $details->planets($membership, $planets, withBuildingPoints: !$tableView),
         ]);
     }
     #[Route('/planetes/flotte', name: 'app_planets_fleet', methods: ['GET'])]
@@ -152,15 +152,11 @@ final class ColonyController extends AbstractController
                 'fleet_points' => 0,
                 'total_points' => 0,
             ];
-            $daily = $leaderboard->forUniverse($m);
-            $rank = null;
-            foreach ($daily['players'] as $row) {
-                if ($row['membership']->id === $m->id) {
-                    $rank = $row['ranks']['points'];
-                    $points = array_intersect_key($row, $points);
-                    $data['ranking_changes'] = $row;
-                    break;
-                }
+            $row = $leaderboard->forPlayer($m, $m)['player'];
+            $rank = $row['ranks']['points'] ?? null;
+            if ($row !== null) {
+                $points = array_intersect_key($row, $points);
+                $data['ranking_changes'] = $row;
             }
             $features = $catalog->forUniverse($m->universe)['features'] ?? [];
             $data['empire_points'] = $points;
@@ -170,6 +166,13 @@ final class ColonyController extends AbstractController
         } elseif ($request->query->has('tutorial')) {
             $data['training_hint'] = $firstSteps->catalogHint($request->query->getString('tutorial'), $section, $p, $data['building_levels'], $data['resources']);
         }
+        // Le catalogue et le bandeau affichent le même relevé de la colonie autorisée.
+        $data['chrome'] = $this->shell->get(
+            $this->getUser(),
+            $p,
+            rememberSelection: !$isLiveJson,
+            resourceSnapshot: $section === 'overview' ? null : $data['resources'],
+        );
         if ($isLiveJson) {
             return $this->liveRegions($request, $data + ['section' => $section]);
         }
@@ -179,7 +182,6 @@ final class ColonyController extends AbstractController
 
     private function liveRegions(Request $request, array $data): JsonResponse
     {
-        $data['chrome'] = $this->shell->get($this->getUser(), $data['planet'], rememberSelection: false);
         $data['preferences'] = array_replace(PreferencesService::DEFAULTS, $this->getUser()->preferences);
         $templates = [
             'colony-selector' => 'ui/colony_selector.html.twig',
@@ -309,7 +311,10 @@ final class ColonyController extends AbstractController
         $planet=$this->owned($id);$this->queueService->synchronize($this->context->membership());
         $snapshot=$resources->snapshot($planet,true);
         $snapshot['_vacation']=$vacations->isActive($this->context->membership());
-        foreach($leaderboard->forUniverse($this->context->membership()) as $row) if($row['membership']->id===$planet->owner->id) {$snapshot['_protection']=$row['protection'];break;}
+        $score = $leaderboard->scoreFor($this->context->membership());
+        if ($score !== null) {
+            $snapshot['_protection'] = $score['protection'];
+        }
         return $this->json($snapshot,200,['Cache-Control'=>'private, no-store']);
     }
     #[Route('/planetes/{id}/construction-maximum', name: 'app_construction_maximum', methods: ['GET'], requirements: ['id' => '\d+'])]
@@ -331,19 +336,23 @@ final class ColonyController extends AbstractController
         }
     }
     #[Route('/planetes/{id}/construire', name: 'app_queue_add', methods: ['POST'], requirements: ['id' => '\d+'])]
-    public function add(int $id, Request $request, QueueService $service): Response
+    public function add(int $id, Request $request, QueueService $service, ColonyView $view): Response
     {
         $p = $this->owned($id);
         if (!$this->isCsrfTokenValid('build' . $id, $request->request->get('_token'))) {
             throw $this->createAccessDeniedException('Formulaire expiré.');
         }
+        $section = $this->section($request->request->getString('section', 'overview'));
+        $fragment = $section !== 'overview' && !$request->request->getBoolean('guided_first_step')
+            && $request->headers->get('X-Genesis-Live') === '1' && $request->getPreferredFormat() === 'json';
+        $membership = $this->context->membership();
         $quantity = filter_var($request->request->get('quantity', 1), FILTER_VALIDATE_INT);
         try {
             if ($quantity === false) {
                 throw new \DomainException('Quantité invalide.');
             }
             $actualQuantity = $service->add(
-                $this->context->membership(),
+                $membership,
                 $p,
                 (string) $request->request->get('group'),
                 (string) $request->request->get('slug'),
@@ -352,11 +361,31 @@ final class ColonyController extends AbstractController
                 (string) $request->request->get('tier', 'basic'),
                 guided: $request->request->getBoolean('guided_first_step'),
             );
-            $this->addFlash('success', 'Commande enregistrée dans la file.' . ($actualQuantity > 0 && $actualQuantity < $quantity ? ' Quantité ajustée au maximum constructible : ' . $actualQuantity . '.' : ''));
+            $type = 'success';
+            $message = 'Commande enregistrée dans la file.' . ($actualQuantity > 0 && $actualQuantity < $quantity ? ' Quantité ajustée au maximum constructible : ' . $actualQuantity . '.' : '');
         } catch (\DomainException $e) {
-            $this->addFlash('error', $e->getMessage());
+            if ($fragment) {
+                return $this->json(['message' => $e->getMessage()], 422, ['Cache-Control' => 'private, no-store']);
+            }
+            $type = 'error';
+            $message = $e->getMessage();
         }
-        $section = $this->section($request->request->getString('section', 'overview'));
+        if ($fragment) {
+            $showLocked = $request->request->getBoolean('showLockedItems');
+            $data = $view->data($membership, $p, $showLocked, $section, productionOnly: true);
+            if ($request->request->has('showLockedItems')) {
+                $data['show_locked_items'] = $showLocked;
+            }
+            $data['section'] = $section;
+            $data['preferences'] = array_replace(PreferencesService::DEFAULTS, $this->getUser()->preferences);
+            $data['chrome'] = $this->shell->resourceStrip($membership, $p, $data['resources']);
+            return $this->liveResponses->create($request, [
+                'resources' => $this->renderView('ui/resource_strip.html.twig', $data),
+                'queues' => $this->renderView('ui/colony_queues.html.twig', $data),
+                'catalog' => $this->renderView('colony/_catalog.html.twig', $data),
+            ], ['membership' => $membership->id, 'planet' => $p->id, 'section' => $section, 'message' => $message]);
+        }
+        $this->addFlash($type, $message);
         $slug = $request->request->getString('slug');
         $tier = $request->request->getString('tier', 'basic');
         $return = ['id' => $id, 'section' => $section, '_fragment' => 'item-'.$slug.'-'.$tier];

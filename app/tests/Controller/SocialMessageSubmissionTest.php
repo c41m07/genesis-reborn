@@ -76,6 +76,98 @@ final class SocialMessageSubmissionTest extends WebTestCase
         self::assertSame('markdown', $message->contentFormat);
     }
 
+    #[DataProvider('channels')]
+    public function testImageOnlyMessageRespectsAudienceModerationAndReplay(string $channel): void
+    {
+        [$url, $data] = $this->form($channel);
+        $data['content'] = '';
+        $path = tempnam(sys_get_temp_dir(), 'social-image');
+        try {
+            imagepng(imagecreatetruecolor(4, 4), $path);
+            $files = ['image' => new \Symfony\Component\HttpFoundation\File\UploadedFile($path, 'capture.png', test: true)];
+            if ($channel === 'guild') {
+                $stale = array_replace($data, ['guild_id' => 0]);
+                $this->client->request('POST', $url, $stale, $files);
+                $this->client->followRedirect();
+                self::assertSelectorTextContains('.flash.error', 'guilde a changé');
+                self::assertSame(0, $this->em()->getRepository(SocialMessage::class)->count());
+            }
+            $this->client->request('POST', $url, $data, $files);
+            $page = $this->client->followRedirect();
+            $imageUrl = $page->filter('.message-image img')->attr('src');
+            $this->client->request('POST', $url, $data, $files);
+            self::assertSame(1, $this->em()->getRepository(SocialMessage::class)->count());
+            $this->client->request('GET', $imageUrl);
+            self::assertResponseIsSuccessful();
+            self::assertResponseHeaderSame('Content-Type', 'image/webp');
+            self::assertSame('WEBP', substr($this->client->getResponse()->getContent(), 8, 4));
+
+            imagepng(imagecreatetruecolor(5, 5), $path);
+            $this->client->request('POST', $url, $data, $files);
+            $this->client->followRedirect();
+            self::assertSelectorTextContains('.flash.error', 'déjà servi');
+            $foreign = $this->player('ImageForeign', 'turbo-1');
+            $this->client->loginUser($foreign);
+            $this->client->request('GET', $imageUrl);
+            self::assertResponseStatusCodeSame(404);
+            $stranger = $this->player('ImageStranger');
+            $this->client->loginUser($stranger);
+            $this->client->request('GET', $imageUrl);
+            self::assertResponseStatusCodeSame($channel === 'global' ? 200 : 404);
+
+            $peer = $this->em()->find(\App\Entity\PlayerUniverse::class, $this->peerId);
+            $this->client->loginUser($peer->player);
+            $this->client->request('GET', $imageUrl);
+            self::assertResponseIsSuccessful();
+            if ($channel === 'private') {
+                $conversation = $this->client->request('GET', '/messages?with='.$this->sender->currentPlayerUniverse->id);
+                $this->client->submit($conversation->selectButton('Signaler')->form(['reason' => 'Image à vérifier']));
+                self::assertResponseRedirects();
+                $report = $this->em()->getRepository(\App\Entity\MessageReport::class)->findOneBy(['reporter' => $this->peerId]);
+                $adminUrl = '/admin/moderation/'.$report->id.'/image';
+                $this->client->request('GET', $adminUrl);
+                self::assertResponseRedirects('/acces-refuse');
+                $admin = $this->player('ImageModerator');
+                $admin->roles = ['ROLE_ADMIN'];
+                $this->em()->flush();
+                $this->client->loginUser($admin);
+                $this->client->request('GET', $adminUrl);
+                self::assertResponseIsSuccessful();
+                self::assertSame(1, $this->em()->getRepository(\App\Entity\AdminAuditLog::class)->count(['action' => 'message_report_view', 'targetId' => $report->id]));
+                $this->em()->getConnection()->executeStatement("UPDATE message_report SET status = 'dismissed' WHERE id = ?", [$report->id]);
+                $this->client->request('GET', $adminUrl);
+                self::assertResponseStatusCodeSame(404);
+            }
+            if ($channel === 'guild') {
+                $this->em()->getConnection()->executeStatement('DELETE FROM guild_member WHERE player_universe_id = ?', [$this->peerId]);
+                $this->client->request('GET', $imageUrl);
+                self::assertResponseStatusCodeSame(404);
+            }
+            $this->em()->getConnection()->executeStatement('UPDATE social_message SET moderated_at = UTC_TIMESTAMP()');
+            $this->client->loginUser($this->sender);
+            $this->client->request('GET', $imageUrl);
+            self::assertResponseStatusCodeSame(404);
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function testUnreadableAttachmentIsRefusedWithoutSavingTheMessage(): void
+    {
+        [$url, $data] = $this->form('private');
+        $path = tempnam(sys_get_temp_dir(), 'social-image');
+        try {
+            file_put_contents($path, 'Document texte');
+            $file = new \Symfony\Component\HttpFoundation\File\UploadedFile($path, 'capture.png', 'image/png', test: true);
+            $this->client->request('POST', $url, $data, ['image' => $file]);
+            $this->client->followRedirect();
+            self::assertSelectorTextContains('.flash.error', 'PNG, JPEG ou WebP');
+            self::assertSame(0, $this->em()->getRepository(SocialMessage::class)->count());
+        } finally {
+            unlink($path);
+        }
+    }
+
     public function testSameTextInTwoNewFormsIsStillTwoIntentionalMessages(): void
     {
         [$url, $data] = $this->form('global');

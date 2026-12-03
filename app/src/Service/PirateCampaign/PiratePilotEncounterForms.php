@@ -65,7 +65,21 @@ final readonly class PiratePilotEncounterForms
             $catalog[$slug] = $definitions[$slug];
         }
 
+        // Les contres d’une rencontre restent ceux du rapport, même après un changement de catalogue.
+        $scenario = $state['scenario'];
+        $effectiveTargets = [];
+        foreach (array_keys($catalog) as $slug) {
+            foreach ($scenario['units'] as $target) {
+                $targetSlug = $target['slug'];
+                if (($scenario['modifiers'][$slug][$targetSlug] ?? 1) > 1) {
+                    $targetDefinition = $definitions[$targetSlug];
+                    $effectiveTargets[$slug][] = $targetDefinition['tier_labels'][$target['tier']] ?? $targetDefinition['label'];
+                }
+            }
+        }
+
         return [
+            'effective_targets' => $effectiveTargets,
             'kind' => 'selection', 'action' => PiratePilotCommandAction::Attack->value,
             'ships' => $ships, 'catalog' => $catalog, 'total_limit' => $options->fleetLimit,
             'token' => $this->csrf->getToken($this->previewId($origin, $mission, $state))->getValue(),

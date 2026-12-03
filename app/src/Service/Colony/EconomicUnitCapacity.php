@@ -16,37 +16,44 @@ final class EconomicUnitCapacity
      */
     public function inventory(Planet $planet, ?int $excludeFleetId = null): array
     {
-        $inventory = ['present'=>[], 'incoming'=>[], 'construction'=>[]];
-        // À l'inscription, la planète existe avant l'enregistrement de sa nouvelle participation.
-        if ($planet->id === null || $planet->owner === null || $planet->owner->id === null) return $inventory;
-        $definitions = array_filter($this->catalog->forUniverse($planet->solarSystem->galaxy->universe)['catalog']['ships'],
+        // À l’inscription, la planète peut précéder l’enregistrement de sa participation.
+        if ($planet->id === null || $planet->owner?->id === null) return self::EMPTY_INVENTORY;
+        return $this->inventories($planet->owner, [$planet], $excludeFleetId)[$planet->id];
+    }
+
+    private const EMPTY_INVENTORY = ['present' => [], 'incoming' => [], 'construction' => []];
+
+    /** @param list<Planet> $planets Colonies du même propriétaire. */
+    public function inventories(\App\Entity\PlayerUniverse $owner, array $planets, ?int $excludeFleetId = null): array
+    {
+        $inventories = array_fill_keys(array_column($planets, 'id'), self::EMPTY_INVENTORY);
+        if ($inventories === []) return [];
+        $definitions = array_filter($this->catalog->forUniverse($owner->universe)['catalog']['ships'],
             static fn(array $definition): bool => isset($definition['economic_unit']));
-        foreach ($this->repo->economicUnitStocks($planet, array_keys($definitions)) as $ship) {
+        foreach ($this->repo->economicUnitStocks($owner, $planets, array_keys($definitions)) as $ship) {
             $fleet = $ship->fleet;
-            if ($fleet->homePlanet->id === $planet->id && ($fleet->status === 'idle'
-                || ($fleet->status === 'defending' && $fleet->departureAt === null))) {
+            if ($fleet->status === 'idle' || ($fleet->status === 'defending' && $fleet->departureAt === null)) {
                 // Une garnison engagée continue à produire jusqu'à l'application des pertes à la clôture.
-                $inventory['present'][$ship->slug][$ship->tier] = ($inventory['present'][$ship->slug][$ship->tier] ?? 0) + $ship->quantity;
+                $inventories[$fleet->homePlanet->id]['present'][$ship->slug][$ship->tier] = ($inventories[$fleet->homePlanet->id]['present'][$ship->slug][$ship->tier] ?? 0) + $ship->quantity;
                 continue;
             }
             if ($fleet->id === $excludeFleetId) continue;
             $reservation = $fleet->navigation['economic_slots'] ?? null;
-            if (!is_array($reservation) || ($reservation['planet_id'] ?? null) !== $planet->id
-                || ($reservation['owner_id'] ?? null) !== $planet->owner->id) continue;
+            if (!is_array($reservation) || ($reservation['owner_id'] ?? null) !== $owner->id) continue;
             $destination = $fleet->status === 'returning' ? ($fleet->returnPlanet ?? $fleet->homePlanet) : $fleet->destination;
-            if ($destination?->id !== $planet->id) continue;
+            if ($destination === null || !isset($inventories[$destination->id]) || ($reservation['planet_id'] ?? null) !== $destination->id) continue;
             $quantity = $reservation['quantities'][$ship->slug][$ship->tier] ?? 0;
             if (!is_int($quantity) || $quantity < 0 || $quantity > $ship->quantity) {
                 throw new \DomainException('Réservation d’unités économiques incohérente.');
             }
-            $inventory['incoming'][$ship->slug][$ship->tier] = ($inventory['incoming'][$ship->slug][$ship->tier] ?? 0) + $quantity;
+            $inventories[$destination->id]['incoming'][$ship->slug][$ship->tier] = ($inventories[$destination->id]['incoming'][$ship->slug][$ship->tier] ?? 0) + $quantity;
         }
-        foreach ($this->repo->all(QueueItem::class, ['planet'=>$planet, 'playerUniverse'=>$planet->owner, 'queueType'=>'shipyard']) as $item) {
+        foreach ($this->repo->all(QueueItem::class, ['planet'=>$planets, 'playerUniverse'=>$owner, 'queueType'=>'shipyard']) as $item) {
             $definition = $definitions[$item->itemSlug] ?? null;
             if ($definition === null || ($definition['mobile'] ?? true)) continue;
-            $inventory['construction'][$item->itemSlug][$item->tier] = ($inventory['construction'][$item->itemSlug][$item->tier] ?? 0) + $item->quantity;
+            $inventories[$item->planet->id]['construction'][$item->itemSlug][$item->tier] = ($inventories[$item->planet->id]['construction'][$item->itemSlug][$item->tier] ?? 0) + $item->quantity;
         }
-        return $inventory;
+        return $inventories;
     }
 
     /**

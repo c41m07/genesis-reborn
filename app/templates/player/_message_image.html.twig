@@ -1,0 +1,4 @@
+{% set url = path('app_message_image', {id: message.id}) %}
+<a class="message-image" href="{{ url }}" target="_blank" rel="noopener">
+    <img src="{{ url }}" alt="Agrandir l’image jointe par {{ message.sender.displayName }}" loading="lazy">
+</a>

@@ -1,0 +1,6 @@
+{# Conserver l’ordre de la cascade avant le thème et Bootstrap sur les deux layouts. #}
+{{ encore_entry_link_tags('app') }}
+{% if mapPage|default(false) %}{{ encore_entry_link_tags('galaxy-map') }}{% endif %}
+{{ encore_entry_link_tags('game-pages') }}
+{% if adminPage|default(false) %}{{ encore_entry_link_tags('admin-workspaces') }}{% endif %}
+{{ encore_entry_link_tags('wiki-market-styles') }}

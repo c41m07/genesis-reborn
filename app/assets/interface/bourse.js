@@ -1,5 +1,47 @@
 (() => {
     const format = new Intl.NumberFormat('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    const historyPanel = document.querySelector('.market-history[data-history-membership]');
+    const historyContent = historyPanel?.querySelector('[data-market-history-content]');
+    if (historyContent) {
+        const link = historyContent.querySelector('a');
+        const status = historyContent.querySelector('[role="status"]');
+        let pending;
+        const loadHistory = async () => {
+            if (!historyPanel.open) {
+                pending?.abort();
+                return;
+            }
+            if (!historyContent.isConnected || (pending && !pending.signal.aborted)) return;
+            const request = pending = new AbortController();
+            historyContent.setAttribute('aria-busy', 'true');
+            status.textContent = 'Chargement des cours…';
+            try {
+                const response = await fetch(link.href, {signal: request.signal, headers: {'X-Genesis-History': '1'}});
+                if (!response.ok || response.redirected || response.headers.get('X-Genesis-Membership') !== historyPanel.dataset.historyMembership) {
+                    throw new Error();
+                }
+                const body = await response.text();
+                if (request.signal.aborted || !historyPanel.open || !historyPanel.isConnected) return;
+                // Le lien de repli reste utilisable au clavier pendant la lecture.
+                const linkFocused = document.activeElement === link;
+                const template = document.createElement('template');
+                template.innerHTML = body;
+                historyContent.replaceWith(template.content);
+                if (linkFocused) historyPanel.querySelector('summary').focus();
+            } catch {
+                if (!request.signal.aborted) status.textContent = 'Lecture interrompue. Le lien permet de réessayer.';
+            } finally {
+                if (pending === request) {
+                    pending = null;
+                    historyContent.removeAttribute('aria-busy');
+                }
+            }
+        };
+        historyPanel.addEventListener('toggle', loadHistory);
+        window.addEventListener('pagehide', () => pending?.abort());
+        window.addEventListener('pageshow', loadHistory);
+    }
+
     const book = document.querySelector('#market-offers');
     book?.addEventListener('input', event => {
         const quantity = event.target;

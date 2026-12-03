@@ -1,6 +1,8 @@
 <?php
 namespace App\Controller;
 
+use App\Service\Media\WebpEncoder;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use App\Service\Boost\InventoryGiftNotices;
 use App\Service\Notification\JournalService;
 use App\Entity\{Guild,GuildMember,PlayerUniverse};
@@ -11,6 +13,7 @@ use App\Service\Universe\UniverseContext;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\{Request,Response};
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Uid\Uuid;
 
 final class SocialMessageController extends AbstractController
@@ -19,13 +22,16 @@ final class SocialMessageController extends AbstractController
     public function unread(Request $request, UniverseContext $context, SocialMessageService $messages, GameRepository $repo, JournalService $journal, PreferencesService $preferences, GuildRecruitmentView $recruitment, InventoryGiftNotices $gifts, \App\Service\Player\Achievements $achievements, \Psr\Clock\ClockInterface $clock): Response
     {
         $membership = $context->membership();
+        $conversations = $request->query->getString('conversations', '1');
+        if (!in_array($conversations, ['0', '1'], true)) {
+            throw new BadRequestHttpException('Mode de lecture des conversations invalide.');
+        }
         $unreadGuild = $messages->unreadGuildCount($membership);
         $guildMember = $repo->one(GuildMember::class, ['playerUniverse' => $membership]);
-        $guild = $guildMember?->guild;
         // Cette actualisation existe déjà dans le menu. Le signal Mercure réveille la lecture,
         // mais ne prouve pas qu’un événement relayé tardivement reste non consulté.
         $giftSummary = $gifts->summary($membership);
-        return $this->json([
+        $summary = [
             'unread' => $messages->unreadPrivateCount($membership) + $unreadGuild,
             'achievementUnread' => $achievements->unread($membership->player),
             'guildRecruitmentCount' => $recruitment->unread($membership, $guildMember),
@@ -34,15 +40,19 @@ final class SocialMessageController extends AbstractController
             'orbitDecisions' => $repo->orbitDecisionsDue($membership, $clock->now()),
             'journalUnread' => $journal->unreadCount($membership) > 0,
             'membership' => $membership->id,
-            'conversations' => $this->renderView('player/_message_contacts.html.twig', [
+        ];
+        if ($conversations === '1') {
+            $guild = $guildMember?->guild;
+            $summary['conversations'] = $this->renderView('player/_message_contacts.html.twig', [
                 'contacts' => $repo->messageContacts($membership),
                 'preferences' => $preferences->for($membership->player),
                 'guild' => $guild?->archivedAt === null ? $guild : null,
                 'unreadGuild' => $unreadGuild,
                 'peer' => $repo->find(PlayerUniverse::class, $request->query->getInt('with')),
                 'activeChannel' => in_array($request->query->getString('channel'), ['global', 'guild'], true) ? $request->query->getString('channel') : 'private',
-            ]),
-        ], headers: ['Cache-Control' => 'private, no-store']);
+            ]);
+        }
+        return $this->json($summary, headers: ['Cache-Control' => 'private, no-store']);
     }
 
     #[Route('/messages', name: 'app_messages', methods: ['GET', 'POST'])]
@@ -62,18 +72,24 @@ final class SocialMessageController extends AbstractController
                     $this->addFlash('success', 'Signalement transmis à la modération.');
                     return $this->redirectToRoute('app_messages', ['with' => (int) $request->request->get('with')]);
                 }
+                $file = $request->files->get('image');
+                if ($file !== null && !$file instanceof UploadedFile) {
+                    throw new \DomainException('Choisissez une seule image.');
+                }
+                $image = $file === null ? null : WebpEncoder::encode($file, 2 * 1024 * 1024, 9_000_000);
                 if ($action === 'private') {
                     $peerId = (int) $request->request->get('recipient');
-                    $messages->sendPrivate($membership, $peerId, (string) $request->request->get('content'), $request->request->getString('submission_id'));
+                    $messages->sendPrivate($membership, $peerId, (string) $request->request->get('content'), $request->request->getString('submission_id'), $image);
                     $this->addFlash('success', 'Message privé envoyé.');
                     return $this->redirectToRoute('app_messages', ['with' => $peerId]);
                 }
                 if ($action === 'global') {
-                    $messages->sendGlobal($membership, (string) $request->request->get('content'), $request->request->getString('submission_id'));
+                    $messages->sendGlobal($membership, (string) $request->request->get('content'), $request->request->getString('submission_id'), $image);
                     return $this->redirectToRoute('app_messages', ['channel' => 'global']);
                 }
                 if ($action === 'guild') {
-                    $messages->sendGuild($membership, (string) $request->request->get('content'), $request->request->getString('submission_id'));
+                    $expectedGuildId = $request->request->has('guild_id') || $image !== null ? $request->request->getInt('guild_id') : null;
+                    $messages->sendGuild($membership, (string) $request->request->get('content'), $request->request->getString('submission_id'), $image, $expectedGuildId);
                     $this->addFlash('success', 'Message envoyé à la guilde.');
                     return $this->redirectToRoute('app_messages', ['channel' => 'guild']);
                 } else {
@@ -83,7 +99,11 @@ final class SocialMessageController extends AbstractController
                 $this->addFlash('error', $exception->getMessage());
             }
 
-            return $this->redirectToRoute('app_messages', $action === 'global' ? ['channel' => 'global'] : []);
+            return $this->redirectToRoute('app_messages', match ($action) {
+                'global', 'guild' => ['channel' => $action],
+                'private' => ['with' => $request->request->getInt('recipient')],
+                default => [],
+            });
         }
 
         $activeChannel = in_array($request->query->getString('channel'), ['global', 'guild'], true) ? $request->query->getString('channel') : 'private';

@@ -73,6 +73,37 @@ test('Les quantités du Chantier et des Défenses restent lisibles au clavier', 
     }
 });
 
+test('Max réutilise le devis en cours quand la quantité vient de changer', async ({ page }) => {
+    const { planet, project } = await enter(page);
+    runIsolatedSql(project, `INSERT INTO planet_building (planet_id,slug,tier,level) VALUES (${planet},'shipyard','basic',1)`);
+    await page.goto(`/planetes/${planet}?section=ships`);
+    const panel = page.locator('#item-probe-basic');
+    const input = panel.getByRole('spinbutton');
+    let requests = 0;
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    await page.route('**/construction-maximum?**', async route => {
+        requests++;
+        await pending;
+        await route.continue();
+    });
+    await input.fill('291');
+    await input.press('Tab');
+    await expect.poll(() => requests).toBe(1);
+    const response = page.waitForResponse(r => r.url().includes('/construction-maximum'));
+    try {
+        await panel.getByRole('button', { name: /^Max :/ }).click();
+    } finally {
+        release();
+    }
+    const quote = await (await response).json();
+    expect(quote.maximum).toBeGreaterThan(291);
+    await expect(input).toHaveValue(String(quote.maximum));
+    const metal = panel.locator('[data-construction-quantity-target="cost"][data-resource="metal"]');
+    expect((await metal.getAttribute('title')).replace(/\D/g, '')).toBe(String(quote.maximumPlan.costs.metal));
+    expect(requests).toBe(1);
+});
+
 test('Construction : Max dépasse 100, ajuste la saisie et refuse un achat lorsque le maximum devient nul', async ({ page, browser }, info) => {
     test.setTimeout(120000);
     const { email, planet, project } = await enter(page);
@@ -150,7 +181,17 @@ test('Construction : Max dépasse 100, ajuste la saisie et refuse un achat lorsq
     await nativePage.goto(`/planetes/${planet}?section=ships`);
     const nativePanel = nativePage.locator('#item-probe-basic');
     await nativePanel.getByLabel('Quantité', { exact: true }).fill('999999');
-    await nativePanel.getByRole('button', { name: /Construire/ }).click();
+    const [submission] = await Promise.all([
+        nativePage.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === `/planetes/${planet}/construire`),
+        nativePanel.getByRole('button', { name: /Construire/ }).click(),
+    ]);
+    expect(submission.status()).toBe(302);
+    expect(submission.request().isNavigationRequest()).toBe(true);
+    const target = new URL(submission.headers().location, submission.url());
+    expect(target.pathname).toBe(`/planetes/${planet}`);
+    expect(target.searchParams.get('section')).toBe('ships');
+    expect(target.hash).toBe('#item-probe-basic');
+    await expect(nativePage).toHaveURL(target.href);
     await expect(nativePage.locator('.flash.success')).toContainText('Quantité ajustée au maximum constructible');
     await expect.poll(() => Number(queryIsolatedSql(project, `SELECT COALESCE(MAX(quantity),0) FROM queue_item WHERE planet_id=${planet} AND item_slug='probe'`))).toBeGreaterThan(100);
     expect(queryIsolatedSql(project, `SELECT COUNT(*) FROM planet_resource WHERE planet_id=${planet} AND current_stock<0`)).toBe('0');
@@ -269,4 +310,110 @@ test('Flotte et fret : Max conserve les autres champs, réserve le carburant et 
     await page.screenshot({ path: info.outputPath('fret-max-390.png'), fullPage: true, animations: 'disabled' });
     await form.getByRole('button', { name: /Vérifier la mission/ }).click();
     await expect(form.getByRole('button', { name: /Envoyer la flotte/ })).toBeEnabled();
+});
+
+test('Construire actualise la file une seule fois et préserve la saisie des autres cartes', async ({ page }) => {
+    const { planet, project } = await enter(page);
+    runIsolatedSql(project, `INSERT INTO planet_building (planet_id,slug,tier,level) VALUES (${planet},'shipyard','basic',1)`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/planetes/${planet}?section=ships`);
+    const url = page.url();
+    const probe = page.locator('#item-probe-basic .catalog-build-action');
+    const fighterQuantity = page.locator('#item-fighter-basic [name="quantity"]');
+    const queue = page.locator('[data-queue-type="shipyard"]');
+    await expect(probe).toBeEnabled();
+    await expect(queue).toHaveAttribute('data-queue-occupied', 'false');
+
+    let release, posted;
+    const pending = new Promise(resolve => { release = resolve; });
+    const recorded = new Promise(resolve => { posted = resolve; });
+    let requests = 0;
+    await page.route('**/construire', async route => {
+        ++requests;
+        const url = new URL(route.request().url());
+        const response = await route.fetch({
+            url: 'http://127.0.0.1' + url.pathname,
+            headers: { ...route.request().headers(), host: url.host },
+            maxRedirects: 0,
+        });
+        posted({ response, request: route.request() });
+        await pending;
+        await route.fulfill({ response });
+    });
+    try {
+        await probe.focus();
+        await page.keyboard.press('Enter');
+        const submission = await recorded;
+        expect(submission.request.isNavigationRequest()).toBe(false);
+        expect(submission.request.headers()['x-genesis-live']).toBe('1');
+        expect(submission.response.status()).toBe(200);
+        // Une deuxième activation du même bouton précède la réception de la confirmation.
+        await probe.evaluate(button => button.click());
+        await fighterQuantity.fill('2');
+    } finally {
+        release();
+    }
+    await expect(page.getByText('Commande enregistrée dans la file.', { exact: true })).toBeVisible();
+    await expect(queue).toHaveAttribute('data-queue-occupied', 'true');
+    await expect(fighterQuantity).toBeFocused();
+    await expect(fighterQuantity).toHaveValue('2');
+    expect(requests).toBe(1);
+    expect(page.url()).toBe(url);
+    const countOrders = () => Number(queryIsolatedSql(project, `SELECT COUNT(*) FROM queue_item WHERE planet_id=${planet} AND item_slug='probe'`));
+    expect(countOrders()).toBe(1);
+    await page.unroute('**/construire');
+    // L’action est permise au rendu mais le stock est dépensé avant le deuxième POST.
+    await expect(probe).toBeEnabled();
+    runIsolatedSql(project, `UPDATE planet_resource SET current_stock=0,last_updated_at=UTC_TIMESTAMP() WHERE planet_id=${planet}`);
+    const refused = page.waitForResponse(response => new URL(response.url()).pathname === `/planetes/${planet}/construire`);
+    await probe.click();
+    const response = await refused;
+    expect(response.status()).toBe(422);
+    const { message } = await response.json();
+    await expect(page.getByText(message, { exact: true })).toBeVisible();
+    expect(page.url()).toBe(url);
+    expect(countOrders()).toBe(1);
+    await expect(fighterQuantity).toHaveValue('2');
+});
+
+test('Construire conserve le filtre et écarte une confirmation arrivée après un changement de rubrique', async ({ page }) => {
+    const { planet, project } = await enter(page);
+    runIsolatedSql(project, `INSERT INTO planet_building (planet_id,slug,tier,level) VALUES (${planet},'shipyard','basic',1)`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/planetes/${planet}?section=ships`);
+    const panel = page.locator('#item-probe-basic');
+    const order = panel.locator('.catalog-build-action');
+    const category = await panel.evaluate(element => element.closest('[data-category]').dataset.category);
+    const filter = page.locator('.catalog-filters button[data-category="' + category + '"]');
+    await filter.click();
+    await expect(filter).toHaveAttribute('aria-pressed', 'true');
+    await order.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await order.focus();
+    const buttonTop = await order.evaluate(button => button.getBoundingClientRect().top);
+    await page.keyboard.press('Enter');
+    const notice = page.locator('[data-colony-live-target="notice"]');
+    await expect(notice).toHaveText('Commande enregistrée dans la file.');
+    await expect(filter).toHaveAttribute('aria-pressed', 'true');
+    await expect(order).toBeFocused();
+    await expect(page).toHaveURL(url => url.hash === '#item-probe-basic');
+    // La confirmation laisse le bouton sous le doigt, à moins d’une hauteur de contrôle de sa position.
+    const position = await order.boundingBox();
+    expect(Math.abs(position.y - buttonTop)).toBeLessThan(position.height);
+
+    // Le navigateur change de rubrique pendant que le POST suivant attend sa réponse.
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    await page.route('**/construire', async route => {
+        await pending;
+        await route.continue();
+    });
+    try {
+        await page.keyboard.press('Enter');
+        await expect(order.locator('xpath=ancestor::form')).toHaveAttribute('aria-busy', 'true');
+        await page.evaluate(() => history.pushState({}, '', '?section=defenses'));
+    } finally {
+        release();
+    }
+    await expect(order.locator('xpath=ancestor::form')).not.toHaveAttribute('aria-busy', 'true');
+    await expect(notice).not.toHaveText('Commande enregistrée dans la file.');
 });

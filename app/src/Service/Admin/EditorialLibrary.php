@@ -6,6 +6,7 @@ use App\Entity\{EditorialImage, EditorialRevision, Player, Universe};
 use App\Manager\GameManager;
 use App\Service\Player\FirstStepsView;
 use Psr\Clock\ClockInterface;
+use App\Service\Media\WebpEncoder;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 final readonly class EditorialLibrary
@@ -102,20 +103,7 @@ final readonly class EditorialLibrary
 
     private function image(UploadedFile $file): EditorialImage
     {
-        if (!$file->isValid() || $file->getSize() > 5_000_000) throw new \DomainException('Image PNG, JPEG ou WebP de 5 Mo maximum attendue.');
-        $size = @getimagesize($file->getPathname());
-        if (!$size || !in_array($size[2],[IMAGETYPE_PNG,IMAGETYPE_JPEG,IMAGETYPE_WEBP],true) || $size[0]*$size[1]>8_000_000) {
-            throw new \DomainException('Format non pris en charge ou image supérieure à 8 mégapixels.');
-        }
-        $bitmap = @imagecreatefromstring(file_get_contents($file->getPathname()));
-        if (!$bitmap) throw new \DomainException('Image illisible.');
-        ob_start();
-        try {
-            if (!imagewebp($bitmap, null, 85)) throw new \DomainException('La conversion WebP a échoué.');
-            $bytes = ob_get_contents();
-        } finally {
-            ob_end_clean();
-        }
+        $bytes = WebpEncoder::encode($file, 5_000_000, 8_000_000);
         $image = new EditorialImage();
         $image->encoded = base64_encode($bytes);
         return $image;

@@ -1,7 +1,7 @@
 <?php
 namespace App\Tests\Integration;
 
-use App\Entity\{Fleet,FleetShip,Guild,GuildMember,LeaderboardSnapshot,Planet,PlayerUniverse,Universe};
+use App\Entity\{CommandCentre,Fleet,FleetShip,Guild,GuildMember,LeaderboardSnapshot,Planet,PlayerUniverse,Universe};
 use App\Service\Player\{DailyLeaderboard,LeaderboardService,RegistrationService};
 use App\Service\Queue\QueueService;
 use App\Service\Universe\{UniverseImporter,UniverseService};
@@ -73,6 +73,45 @@ final class DailyLeaderboardTest extends KernelTestCase
         self::assertSame([$zulu->id, $alpha->id], array_map(static fn (array $row) => $row['membership']->id, $rows));
         self::assertSame(['points' => 1, 'buildings' => 2, 'research' => 2, 'fleet' => 1, 'planets' => 2], $rows[0]['ranks']);
         self::assertSame(['points' => 2, 'buildings' => 1, 'research' => 1, 'fleet' => 2, 'planets' => 1], $rows[1]['ranks']);
+    }
+
+    public function testOfficialAccountLeavesFrozenRanksWithoutRefreshingScoresOrCombatProtection(): void
+    {
+        $centre = $this->join('CentreTest');
+        $viewer = $this->join('TestAdmin');
+        $forgotten = $this->join('DepartTest');
+        $viewer->player->roles = ['ROLE_ADMIN'];
+        $this->ship($centre, 100000);
+        $this->ship($forgotten, 5);
+        $ship = $this->ship($viewer, 1);
+        $daily = self::getContainer()->get(DailyLeaderboard::class);
+        $original = $daily->forUniverse($viewer);
+        self::assertSame(3, $this->row($original, $viewer)['ranks']['points']);
+        $setting = new CommandCentre();
+        $setting->player = $centre->player;
+        $this->em->persist($setting);
+        $forgotten->detachPlayer($this->clock->now());
+        $ship->quantity = 10;
+        $this->em->flush();
+        $this->clock->sleep(1);
+
+        $filtered = $daily->forUniverse($viewer);
+        $row = $this->row($filtered, $viewer);
+        self::assertEquals($original['updated_at'], $filtered['updated_at']);
+        self::assertSame($this->row($original, $viewer)['total_points'], $row['total_points']);
+        self::assertSame([1], array_values(array_unique($row['ranks'])));
+        self::assertNull($daily->forPlayer($viewer, $centre)['player']);
+        self::assertSame($row['ranks'], $daily->forPlayer($viewer, $viewer)['player']['ranks']);
+
+        $live = self::getContainer()->get(LeaderboardService::class)->forUniverse($viewer);
+        self::assertSame($centre->id, $live[0]['membership']->id);
+        self::assertFalse($live[0]['protection']['active']);
+        $this->clock->sleep(1);
+        self::assertSame(1, $daily->tick());
+        $snapshot = $this->em->getRepository(LeaderboardSnapshot::class)->findOneBy(['universe' => $viewer->universe]);
+        self::assertSame([$viewer->id], array_column($snapshot->players, 'membership_id'));
+        self::assertSame([1], array_values(array_unique($snapshot->players[0]['ranks'])));
+        self::assertSame(0, $snapshot->players[0]['rank_changes']['points']);
     }
 
     public function testScoresAndRanksStayFrozenUntilParisMidnightWithSignedChanges(): void

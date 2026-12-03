@@ -15,21 +15,29 @@ final class ChallengeQueryService
 
     public function view(BoostEvent $event,?PlayerUniverse $membership=null,bool $includePersonalRank=true): array
     {
-        $guided=(bool)($event->configuration['guided'] ?? false);$objective=AdminEventPlanner::OBJECTIVES[$event->templateKey] ?? ['label'=>$event->templateKey,'help'=>''];
         $score=$membership ? $this->repo->boostEventContributionTotal($event,$membership) : 0;
-        $reward=$event->configuration['reward'] ?? ['kind'=>'boost'];
-        $status=self::STATUSES[$event->status] ?? $event->status;
-        if ($event->status==='scheduled' && $event->scheduledAt<=$this->clock->now()) $status='En attente de démarrage';
-        if ($event->status==='active' && $event->endsAt && $event->endsAt<=$this->clock->now()) $status='Clôture en cours';
         $rank=null;
         if ($includePersonalRank && $membership && $score>0 && $event->rewardMode==='top3') {
             $rank=1+(int)$this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM (SELECT SUM(value) AS score FROM boost_event_contribution WHERE event_id=:event GROUP BY player_universe_id HAVING SUM(value)>:score) ranked',['event'=>$event->id,'score'=>$score]);
         }
+        $view = $this->panelView($event, $score, $rank);
+        $reward = $view['reward'];
+        $view['earned'] = $membership && ($reward['kind'] ?? '') === 'cosmetics' ? $this->em->find(\App\Entity\ChallengeCosmeticAward::class,['event'=>$event,'membership'=>$membership]) : ($membership ? $this->em->getRepository(PlayerBoost::class)->findOneBy(['sourceKey'=>'event-'.$event->eventKey.'-player-'.$membership->id]) : null);
+        return $view;
+    }
+
+    /** Le tiroir affiche les scores et les conditions du défi. L’attribution individuelle est lue sur sa fiche. */
+    public function panelView(BoostEvent $event, float $score, ?int $rank): array
+    {
+        $guided=(bool)($event->configuration['guided'] ?? false);$objective=AdminEventPlanner::OBJECTIVES[$event->templateKey] ?? ['label'=>$event->templateKey,'help'=>''];
+        $reward=$event->configuration['reward'] ?? ['kind'=>'boost'];
+        $status=self::STATUSES[$event->status] ?? $event->status;
+        if ($event->status==='scheduled' && $event->scheduledAt<=$this->clock->now()) $status='En attente de démarrage';
+        if ($event->status==='active' && $event->endsAt && $event->endsAt<=$this->clock->now()) $status='Clôture en cours';
         return ['event'=>$event,'guided'=>$guided,'weekly'=>str_starts_with($event->eventKey,'weekly-'),'rank'=>$rank,'name'=>$event->configuration['name'] ?? 'Rotation hebdomadaire · '.$objective['label'],
             'description'=>$event->configuration['description'] ?? '', 'objective'=>$objective,'status_label'=>$status,
             'goal'=>$event->globalGoal,'minimum'=>(float)($event->configuration['minimum_contribution'] ?? 0),'score'=>$score,
             'reward'=>$reward,'reward_label'=>$reward['label'] ?? (($reward['kind'] ?? 'boost')==='resource_box' ? $reward['box']['label'] : 'Un boost de réduction de durée'),
-            'earned'=>$membership && ($reward['kind'] ?? '') === 'cosmetics' ? $this->em->find(\App\Entity\ChallengeCosmeticAward::class,['event'=>$event,'membership'=>$membership]) : ($membership ? $this->em->getRepository(PlayerBoost::class)->findOneBy(['sourceKey'=>'event-'.$event->eventKey.'-player-'.$membership->id]) : null),
             'goal_reached'=>$event->globalGoal!==null && $event->totalContribution >= $event->globalGoal,
             'progress'=>$event->globalGoal>0 ? min(100,100*$event->totalContribution/$event->globalGoal) : 0,
             'expected_end'=>$event->endsAt ?? $event->scheduledAt->modify('+'.$event->durationSeconds.' seconds')];

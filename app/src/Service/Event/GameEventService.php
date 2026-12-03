@@ -125,30 +125,29 @@ final class GameEventService
 
     public function productionMultiplier(\App\Entity\Universe $universe, ?\DateTimeImmutable $at = null): float
     {
-        $at ??= $this->clock->now();
-        $multiplier = 1.0;
-        foreach ($this->repo->all(GameEvent::class, ['type' => 'production_bonus']) as $event) {
-            foreach ($this->history($event) as $segment) if (($segment['universe_id']===null || $segment['universe_id']===$universe->id) && $segment['from']<=$at && $segment['until']>$at) $multiplier*=1+$segment['percentage']/100;
-            if (!in_array($event->status, ['active', 'planned'], true) || ($event->universe !== null && $event->universe->id !== $universe->id) || $event->startsAt > $at || $event->endsAt <= $at) continue;
-            $multiplier *= 1 + ((float) ($event->parameters['percentage'] ?? 0) / 100);
-        }
-        return $multiplier;
+        return $this->productionTimeline($universe)->multiplier($at ?? $this->clock->now());
     }
 
     /** @return list<\DateTimeImmutable> */
     public function productionChangePoints(\App\Entity\Universe $universe, \DateTimeImmutable $after, \DateTimeImmutable $before): array
     {
-        $points = [];
+        return $this->productionTimeline($universe)->changePoints($after, $before);
+    }
+
+    public function productionTimeline(\App\Entity\Universe $universe): ProductionTimeline
+    {
+        $segments = [];
         foreach ($this->repo->all(GameEvent::class, ['type' => 'production_bonus']) as $event) {
             foreach ($this->history($event) as $segment) {
-                if ($segment['universe_id']!==null && $segment['universe_id']!==$universe->id) continue;
-                foreach ([$segment['from'],$segment['until']] as $point) if ($point>$after && $point<$before) $points[$point->getTimestamp()]=$point;
+                if ($segment['universe_id'] === null || $segment['universe_id'] === $universe->id) {
+                    $segments[] = $segment;
+                }
             }
-            if (!in_array($event->status, ['active', 'planned'], true) || ($event->universe !== null && $event->universe->id !== $universe->id)) continue;
-            foreach ([$event->startsAt, $event->endsAt] as $point) if ($point > $after && $point < $before) $points[$point->getTimestamp()] = $point;
+            if (in_array($event->status, ['active', 'planned'], true) && ($event->universe === null || $event->universe->id === $universe->id)) {
+                $segments[] = ['from' => $event->startsAt, 'until' => $event->endsAt, 'percentage' => (float) ($event->parameters['percentage'] ?? 0)];
+            }
         }
-        ksort($points);
-        return array_values($points);
+        return new ProductionTimeline($segments);
     }
 
     private function date(string $raw): \DateTimeImmutable

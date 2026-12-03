@@ -31,6 +31,8 @@
         {% for slug, family in families %}
             {% set definition = family.definition %}
             {% set availableByTier = family.tiers %}
+            {% set targets = effectiveTargets[slug]|default([]) %}
+            {% set hintId = headingId ~ '-' ~ slug ~ '-targets' %}
             <tr>
                 <th scope="row">
                     <span class="fleet-composition-name">{% if foldGroups %}<img src="{{ asset('images/catalog/ships/' ~ slug ~ '__basic.webp') }}" alt="" width="64" height="42" loading="lazy">{% else %}{{ ui.icon(ship_category_icon(definition)) }}{% endif %} {{ definition.label }}</span>
@@ -61,7 +63,7 @@
                             </span>
                             <div class="fleet-composition-control">
                                 <input id="{{ inputId }}" type="number" min="0" max="{{ min(quantity, fleetLimit) }}" step="1" value="{{ quantity > 0 ? selected : 0 }}"
-                                       aria-label="Quantité · {{ label }} · {{ rank }}" aria-describedby="{{ stockId }}"
+                                       aria-label="Quantité · {{ label }} · {{ rank }}" aria-describedby="{{ stockId }}{% if targets %} {{ hintId }}{% endif %}"
                                        data-available="{{ quantity }}" data-ship-label="{{ label }}" data-ship-family="{{ definition.label }}" data-ship-type="{{ slug }}" data-ship-tier="{{ tier }}"
                                        data-fleet-quantity-target="ship" data-action="input->fleet-quantity#clampShip"
                                        {% if not isEscort %}
@@ -79,6 +81,11 @@
                     {% endif %}
                 {% endfor %}
             </tr>
+            {% if targets %}
+                <tr class="pirate-escort-targets">
+                    <td colspan="4" id="{{ hintId }}"><strong>Efficace contre</strong> · {{ targets|join(' · ') }}</td>
+                </tr>
+            {% endif %}
         {% endfor %}
     </tbody>
     {% if foldGroups %}</table></details>{% endif %}

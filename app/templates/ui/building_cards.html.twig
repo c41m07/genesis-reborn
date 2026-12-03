@@ -173,7 +173,7 @@
                         {% set wait = not queueFull ? card.payment.paymentWait : null %}
                         {% set estimate = wait ? card.payment.paymentEstimate : null %}
                         {% set actionLabel = group=='buildings' ? 'Améliorer au niveau '~card.target : (group=='technologies' ? 'Rechercher le niveau '~card.target : ((currentQueue ? 'Ajouter à la file' : 'Construire') ~ ' : ' ~ d.label ~ ' × 1')) %}
-                        <form method="post" action="{{ path('app_queue_add', {id: planet.id}) }}"{% if not leveled %} id="{{ orderFormId }}" data-construction-quantity-target="form"{% endif %}>
+                        <form data-action="submit->colony-live#order" method="post" action="{{ path('app_queue_add', {id: planet.id}) }}"{% if not leveled %} id="{{ orderFormId }}" data-construction-quantity-target="form"{% endif %}>
                             <input type="hidden" name="_token" value="{{ csrf_token('build'~planet.id) }}">
                             <input type="hidden" name="request_key" value="{{ request_key() }}">
                             <input type="hidden" name="group" value="{{ group }}">

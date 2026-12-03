@@ -18,6 +18,7 @@ une seule référence par sujet ; les anciens bilans ne décrivent pas l’état
 | Retrouver toutes les routes, gabarits, interactions et variantes à examiner | [Inventaire des interfaces](INVENTAIRE_INTERFACES.md) |
 | Suivre le nettoyage progressif et reprendre le chantier | [Rework V1](REWORK_V1.md) |
 | Consulter les mesures de refactorisation et reprendre le prochain lot | [Audit et mesures](AUDIT_REFACTORISATION.md) · [Suivi de reprise](SUIVI_REFACTORISATION.md) |
+| Analyser une attente après un clic dans Flottes ou en production | [Mesures, protections et pistes de diagnostic](LATENCE_PARCOURS_JOUEURS.md) |
 | Utiliser les crédits, le dépôt et les offres entre joueurs | [Bourse de ressources](BOURSE_DE_RESSOURCES.md) |
 | Comprendre les règles actuelles | [REGLES](REGLES.md) |
 | Comprendre la détection des sondes et les essais Alpha | [Espionnage](REGLES.md#espionnage) |
@@ -33,6 +34,7 @@ une seule référence par sujet ; les anciens bilans ne décrivent pas l’état
 | Comprendre les arrivées étrangères et leur visibilité | [Flottes entrantes](FLOTTES_ENTRANTES.md) |
 | Consulter le lot parcours UI/UX et ses validations locales | [Suivi des parcours](PARCOURS_UI_UX.md) |
 | Choisir une destination, déplacer une base et reprendre un stationnement | [Destinations et Stationnement](DESTINATIONS_STATIONNEMENT.md) |
+| Désigner le Centre de commandement et transmettre un MP officiel | [Procédure administrateur](MESSAGERIE_MARKDOWN.md#transmissions-du-centre-de-commandement) |
 | Utiliser Ctrl + Entrée et Markdown dans les nouveaux messages | [Messagerie et historique](MESSAGERIE_MARKDOWN.md) |
 | Consulter les profils et personnaliser une guilde | [Profils et présentations](PROFILS_JOUEURS_GUILDES.md) |
 | Utiliser le simulateur par dix combats, les compositions et la recherche avancée | [Cadrage des outils stratégiques](CADRAGE_OUTILS_STRATEGIQUES.md) |

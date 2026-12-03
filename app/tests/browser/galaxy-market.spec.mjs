@@ -157,7 +157,9 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
     try {
         const native = await withoutScripts.newPage();
         await native.goto('/bourse?operation=deposit');
+        await expect(native.locator('.market-series')).toHaveCount(0);
         await native.locator('.market-history > summary').click();
+        await native.getByRole('link', {name:'Afficher les cours détaillés'}).click();
         await native.getByRole('radio', {name:'30 jours'}).check();
         await expect(native.locator('.market-chart:visible')).toHaveAttribute('data-days', '30');
         await native.getByRole('spinbutton', {name:/Basique/}).fill('1');
@@ -178,6 +180,22 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
         await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
         const history = page.locator('details.market-history');
         await expect(history).not.toHaveAttribute('open', '');
+        await expect(history.locator('.market-series')).toHaveCount(0);
+        let releaseHistory;
+        let requestedHistory;
+        const requested = new Promise(resolve => { requestedHistory = resolve; });
+        const release = new Promise(resolve => { releaseHistory = resolve; });
+        await page.route(/historique=1/, async route => {
+            requestedHistory();
+            await release;
+            await route.continue().catch(() => {});
+        }, {times: 1});
+        await history.locator('summary').first().press('Enter');
+        await requested;
+        await history.locator('summary').first().press('Enter');
+        await expect(history).not.toHaveAttribute('open', '');
+        releaseHistory();
+        await expect(history.locator('.market-series')).toHaveCount(0);
         await history.locator('summary').first().press('Enter');
         const week = history.getByRole('radio', {name:'7 jours'});
         await expect(week).toBeChecked();

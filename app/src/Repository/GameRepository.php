@@ -112,17 +112,17 @@ final class GameRepository
     }
 
     /** @return list<FleetShip> Stocks civils locaux et flottes de stationnement entrantes uniquement. */
-    public function economicUnitStocks(Planet $planet, array $slugs): array
+    public function economicUnitStocks(PlayerUniverse $owner, array $planets, array $slugs): array
     {
-        if ($planet->owner === null || $slugs === []) return [];
+        if (!$planets || !$slugs) return [];
         return $this->em->createQueryBuilder()->select('ship', 'fleet')->from(FleetShip::class, 'ship')
             ->join('ship.fleet', 'fleet')->where('ship.slug IN (:slugs)')->andWhere('ship.quantity > 0')
             ->andWhere('fleet.playerUniverse = :owner')
-            ->andWhere('((fleet.homePlanet = :planet AND fleet.status IN (:local)) OR '
-                .'(fleet.mission = :station AND ((fleet.status = :outbound AND fleet.destination = :planet) OR '
-                .'(fleet.status = :returning AND (fleet.returnPlanet = :planet OR '
-                .'(fleet.returnPlanet IS NULL AND fleet.homePlanet = :planet))))))')
-            ->setParameter('slugs', $slugs)->setParameter('owner', $planet->owner)->setParameter('planet', $planet)
+            ->andWhere('((fleet.homePlanet IN (:planets) AND fleet.status IN (:local)) OR '
+                .'(fleet.mission = :station AND ((fleet.status = :outbound AND fleet.destination IN (:planets)) OR '
+                .'(fleet.status = :returning AND (fleet.returnPlanet IN (:planets) OR '
+                .'(fleet.returnPlanet IS NULL AND fleet.homePlanet IN (:planets)))))))')
+            ->setParameter('slugs', $slugs)->setParameter('owner', $owner)->setParameter('planets', $planets)
             ->setParameter('local', ['idle', 'defending'])->setParameter('station', 'station')
             ->setParameter('outbound', 'traveling')->setParameter('returning', 'returning')
             ->orderBy('fleet.id', 'ASC')->getQuery()->getResult();
@@ -241,9 +241,86 @@ final class GameRepository
         return $this->em->getRepository($class)->findBy($criteria, $order);
     }
 
+    /** Les cinq notifications affichées dans le bandeau privé de cette participation. */
+    public function latestNotifications(PlayerUniverse $recipient): array
+    {
+        return $this->em->getRepository(\App\Entity\Notification::class)->findBy(['recipient' => $recipient], ['id' => 'DESC'], 5);
+    }
+
     public function count(string $class, array $criteria = []): int
     {
         return $this->em->getRepository($class)->count($criteria);
+    }
+
+    /** @param list<PlayerUniverse> $members @return list<\App\Entity\VacationPeriod> */
+    public function vacationsForActivity(array $members, \DateTimeImmutable $at): array
+    {
+        if (!$members) return [];
+        return $this->em->createQueryBuilder()
+            ->select('v')->from(\App\Entity\VacationPeriod::class, 'v')->join('v.membership', 'm')
+            ->where('m IN (:members)')
+            ->andWhere('v.scheduledEndAt > :at OR v.scheduledEndAt > m.lastActivityAt')
+            ->orderBy('v.startedAt', 'ASC')->addOrderBy('v.id', 'ASC')
+            ->setParameter('members', $members)->setParameter('at', $at)
+            ->getQuery()->getResult();
+    }
+
+    /** @return list<\App\Entity\VacationPeriod> */
+    public function vacationPeriodsAt(PlayerUniverse $member, \DateTimeImmutable $at): array
+    {
+        $at = $at->setTimezone(new \DateTimeZone('UTC'));
+        $class = \App\Entity\VacationPeriod::class;
+        $work = $this->em->getUnitOfWork();
+        $query = $this->em->createQueryBuilder()->select('v')->from($class, 'v')
+            ->where('v.membership = :member AND v.startedAt <= :at AND v.scheduledEndAt > :at')
+            ->andWhere('v.endedAt IS NULL OR v.endedAt > :at')
+            ->setParameter('member', $member)->setParameter('at', $at, Types::DATETIME_IMMUTABLE)
+            ->orderBy('v.startedAt', 'ASC')->addOrderBy('v.id', 'ASC');
+        // Une suppression détache déjà l'objet. Ne pas le réhydrater avant sa suppression SQL.
+        $removed = [];
+        foreach ($work->getScheduledEntityDeletions() as $period) {
+            if ($period instanceof \App\Entity\VacationPeriod && $period->membership->id === $member->id) {
+                $removed[] = $period->id;
+            }
+        }
+        if ($removed) {
+            $query->andWhere('v.id NOT IN (:removed)')->setParameter('removed', $removed);
+        }
+
+        // Une période peut être déplacée, écourtée ou créée dans la transaction avant son flush.
+        // Réconcilier les candidats SQL avec ces seules modifications locales, y compris les chevauchements historiques.
+        $candidates = [];
+        foreach ($query->getQuery()->getResult() as $period) {
+            $candidates[spl_object_id($period)] = $period;
+        }
+        foreach ($work->getIdentityMap()[$class] ?? [] as $period) {
+            if (isset($candidates[spl_object_id($period)]) || $work->isUninitializedObject($period) || $period->membership->id !== $member->id) {
+                continue;
+            }
+            $original = $work->getOriginalEntityData($period);
+            if ($original && ($original['startedAt'] !== $period->startedAt || $original['scheduledEndAt'] !== $period->scheduledEndAt
+                || $original['endedAt'] !== $period->endedAt || $original['membership'] !== $period->membership)) {
+                $candidates[spl_object_id($period)] = $period;
+            }
+        }
+        foreach ($work->getScheduledEntityInsertions() as $period) {
+            if ($period instanceof \App\Entity\VacationPeriod && $period->membership->id === $member->id) {
+                $candidates[spl_object_id($period)] = $period;
+            }
+        }
+        $active = array_filter($candidates, static fn ($period): bool =>
+            $period->membership->id === $member->id && !$work->isScheduledForDelete($period) && $period->isActiveAt($at));
+        usort($active, static fn ($a, $b): int => ($a->startedAt <=> $b->startedAt) ?: (($a->id ?? PHP_INT_MAX) <=> ($b->id ?? PHP_INT_MAX)));
+        return $active;
+    }
+
+    /** @return array<int,string> Pseudos actuels pour les égalités des anciens relevés et l’API. */
+    public function leaderboardNames(Universe $universe): array
+    {
+        return $this->em->getConnection()->fetchAllKeyValue(
+            'SELECT m.id, p.username FROM player_universe m JOIN player p ON p.id = m.player_id
+             WHERE m.universe_id = ? AND m.forgotten_at IS NULL', [$universe->id],
+        );
     }
 
     /** Identités complètes, y compris les anciens membres, limitées à l’univers demandé. */
@@ -259,15 +336,29 @@ final class GameRepository
         return $query->getQuery()->getResult();
     }
 
-    public function personalContracts(PlayerUniverse $viewer): array
+    public function personalContracts(PlayerUniverse $viewer, ?array $peers = null): array
     {
-        return $this->em->createQueryBuilder()->select('contract', 'a', 'b', 'playerA', 'playerB')->from(\App\Entity\AllianceContract::class, 'contract')->join('contract.playerA', 'a')->join('contract.playerB', 'b')->leftJoin('a.player', 'playerA')->leftJoin('b.player', 'playerB')->where('a = :viewer OR b = :viewer')->andWhere('a.universe = :universe AND b.universe = :universe')->setParameter('viewer', $viewer)->setParameter('universe', $viewer->universe)->orderBy('contract.id', 'ASC')->getQuery()->getResult();
+        if ($peers === []) {
+            return [];
+        }
+        $query = $this->em->createQueryBuilder()->select('contract', 'a', 'b', 'playerA', 'playerB')->from(\App\Entity\AllianceContract::class, 'contract')->join('contract.playerA', 'a')->join('contract.playerB', 'b')->leftJoin('a.player', 'playerA')->leftJoin('b.player', 'playerB')->where('a = :viewer OR b = :viewer')->andWhere('a.universe = :universe AND b.universe = :universe')->setParameter('viewer', $viewer)->setParameter('universe', $viewer->universe)->orderBy('contract.id', 'ASC');
+        if ($peers !== null) {
+            $query->andWhere('(a = :viewer AND b IN (:peers)) OR (b = :viewer AND a IN (:peers))')->setParameter('peers', $peers);
+        }
+        return $query->getQuery()->getResult();
     }
 
     /** @return array<int,\App\Entity\GuildRelation> */
-    public function guildRelations(\App\Entity\Guild $guild): array
+    public function guildRelations(\App\Entity\Guild $guild, ?array $peers = null): array
     {
-        $relations = $this->em->createQueryBuilder()->select('relation', 'a', 'b')->from(\App\Entity\GuildRelation::class, 'relation')->join('relation.guildA', 'a')->join('relation.guildB', 'b')->where('a = :guild OR b = :guild')->andWhere('a.universe = :universe AND b.universe = :universe')->setParameter('guild', $guild)->setParameter('universe', $guild->universe)->getQuery()->getResult();
+        if ($peers === []) {
+            return [];
+        }
+        $query = $this->em->createQueryBuilder()->select('relation', 'a', 'b')->from(\App\Entity\GuildRelation::class, 'relation')->join('relation.guildA', 'a')->join('relation.guildB', 'b')->where('a = :guild OR b = :guild')->andWhere('a.universe = :universe AND b.universe = :universe')->setParameter('guild', $guild)->setParameter('universe', $guild->universe);
+        if ($peers !== null) {
+            $query->andWhere('(a = :guild AND b IN (:peers)) OR (b = :guild AND a IN (:peers))')->setParameter('peers', $peers);
+        }
+        $relations = $query->getQuery()->getResult();
         $byPeer = [];
         foreach ($relations as $relation) {
             $byPeer[$relation->guildA->id === $guild->id ? $relation->guildB->id : $relation->guildA->id] = $relation;
@@ -788,11 +879,14 @@ final class GameRepository
             ->setMaxResults(1)->getQuery()->getOneOrNullResult();
     }
 
-    public function planets(Universe $u, ?PlayerUniverse $owner = null, bool $freeOnly = false): array
+    public function planets(Universe $u, ?PlayerUniverse $owner = null, bool $freeOnly = false, ?array $owners = null): array
     {
         $q = $this->em->createQueryBuilder()->select('p', 's', 'g')->from(Planet::class, 'p')->join('p.solarSystem', 's')->join('s.galaxy', 'g')->where('g.universe = :u')->setParameter('u', $u)->orderBy('p.id', 'ASC');
         if ($owner) {
             $q->andWhere('p.owner = :owner')->setParameter('owner', $owner)->orderBy('p.acquiredAt', 'ASC')->addOrderBy('p.id', 'ASC');
+        }
+        if ($owners !== null) {
+            $q->andWhere('p.owner IN (:owners)')->setParameter('owners', $owners);
         }
         if ($freeOnly) {
             $q->andWhere('p.owner IS NULL');
@@ -811,17 +905,34 @@ final class GameRepository
         return $this->em->createQueryBuilder()->select('s', 'g')->from(SolarSystem::class, 's')->join('s.galaxy', 'g')->where('g.universe = :u')->setParameter('u', $u)->orderBy('s.id', 'ASC')->getQuery()->getResult();
     }
 
+    /** Identités des seuls commandants dont au moins une colonie est découverte dans cet univers. */
+    public function discoveredCommanders(PlayerUniverse $viewer): array
+    {
+        return $this->em->createQueryBuilder()
+            ->select('DISTINCT owner.id AS id', 'player.username AS username')
+            ->from(Planet::class, 'p')->join('p.owner', 'owner')->join('owner.player', 'player')
+            ->join('p.solarSystem', 's')->join('s.galaxy', 'g')
+            ->join(PlayerDiscovery::class, 'd', 'WITH', 'd.solarSystem = s AND d.playerUniverse = :viewer')
+            ->where('g.universe = :universe')->andWhere('owner.universe = :universe')
+            ->setParameter('universe', $viewer->universe)->setParameter('viewer', $viewer)
+            ->getQuery()->getArrayResult();
+    }
+
     /**
      * @param list<int>|null $systemIds
+     * @param list<int>|null $ownerIds
      * @return list<Planet>
      */
-    public function discoveredPlanets(PlayerUniverse $membership, ?array $systemIds = null): array
+    public function discoveredPlanets(PlayerUniverse $membership, ?array $systemIds = null, ?array $ownerIds = null): array
     {
-        if ($systemIds === []) {
+        if ($systemIds === [] || $ownerIds === []) {
             return [];
         }
         // La découverte et l’univers sont filtrés en base, avant toute sérialisation.
         $query = $this->em->createQueryBuilder()->select('p', 's', 'g', 'owner', 'player', 'former')->from(Planet::class, 'p')->join('p.solarSystem', 's')->join('s.galaxy', 'g')->leftJoin('p.owner', 'owner')->leftJoin('owner.player', 'player')->leftJoin('owner.formerPlayer', 'former')->join(PlayerDiscovery::class, 'd', 'WITH', 'd.solarSystem = s AND d.playerUniverse = :membership')->where('g.universe = :universe')->setParameter('membership', $membership)->setParameter('universe', $membership->universe);
+        if ($ownerIds !== null) {
+            $query->andWhere('owner.id IN (:owners)')->andWhere('owner.universe = :universe')->setParameter('owners', $ownerIds);
+        }
         if ($systemIds !== null) {
             $query->andWhere('s.id IN (:systems)')->setParameter('systems', $systemIds);
         }
@@ -938,9 +1049,9 @@ final class GameRepository
         return $row ? ['count' => (int) $row['total'], 'colony' => (int) $row['colony']] : ['count' => 0, 'colony' => null];
     }
 
-    public function activeFleetsInUniverse(Universe $universe): array
+    public function activeFleetsInUniverse(Universe $universe, ?Galaxy $galaxy = null): array
     {
-        return $this->em->createQueryBuilder()->select(
+        $query = $this->em->createQueryBuilder()->select(
             'f',
             'pu',
             'fleetOwner',
@@ -961,7 +1072,15 @@ final class GameRepository
             'orbit_pending',
             'occupying',
             'station_waiting',
-        ])->orderBy('f.arrivalAt', 'ASC')->getQuery()->getResult();
+        ]);
+        if ($galaxy !== null) {
+            // Les stationnements et les sorties du Centre peuvent partir d’un système enregistré dans la navigation.
+            // FleetVisibility résout leurs véritables extrémités, y compris les anciens formats.
+            $query->andWhere('(homeGalaxy = :galaxy OR destinationGalaxy = :galaxy OR directGalaxy = :galaxy OR f.mission IN (:specialMissions))')
+                ->setParameter('galaxy', $galaxy)
+                ->setParameter('specialMissions', ['station', \App\Service\Guild\GuildCommandSortieDeparture::MISSION]);
+        }
+        return $query->orderBy('f.arrivalAt', 'ASC')->addOrderBy('f.id', 'ASC')->getQuery()->getResult();
     }
 
     /** @return array<int,\App\Entity\CombatEvent> */
@@ -1252,6 +1371,52 @@ final class GameRepository
     public function boostEventContributionTotal(BoostEvent $event, PlayerUniverse $membership): float
     {
         return (float) $this->em->createQueryBuilder()->select('COALESCE(SUM(c.value), 0)')->from(BoostEventContribution::class, 'c')->where('c.event = :event')->andWhere('c.playerUniverse = :membership')->setParameter('event', $event)->setParameter('membership', $membership)->getQuery()->getSingleScalarResult();
+    }
+
+    /**
+     * @param list<BoostEvent> $events Défis du panneau déjà filtrés pour ce joueur.
+     * @return array<int,array{score:float,rank:?int}>
+     */
+    public function panelChallengeStandings(PlayerUniverse $viewer, array $events): array
+    {
+        if ($events === [] || !$viewer->isPlayerControlled()) {
+            return [];
+        }
+        $db = $this->em->getConnection();
+        $scores = $db->fetchAllKeyValue(
+            'SELECT c.event_id, SUM(c.value)
+             FROM boost_event_contribution c JOIN boost_event e ON e.id = c.event_id
+             WHERE c.player_universe_id = :viewer AND e.universe_id = :universe AND e.id IN (:events)
+             GROUP BY c.event_id',
+            ['viewer' => $viewer->id, 'universe' => $viewer->universe->id, 'events' => array_column($events, 'id')],
+            ['events' => ArrayParameterType::INTEGER],
+        );
+        $standings = [];
+        $rankedIds = [];
+        foreach ($events as $event) {
+            $score = (float) ($scores[$event->id] ?? 0);
+            $standings[$event->id] = ['score' => $score, 'rank' => null];
+            if ($score > 0 && $event->rewardMode === 'top3') {
+                $rankedIds[] = $event->id;
+            }
+        }
+        if ($rankedIds !== []) {
+            // Le filtre du joueur intervient après RANK pour conserver les ex æquo et les places sautées.
+            $ranks = $db->fetchAllKeyValue(
+                'SELECT event_id, position FROM (
+                    SELECT event_id, player_universe_id,
+                           RANK() OVER (PARTITION BY event_id ORDER BY SUM(value) DESC) AS position
+                    FROM boost_event_contribution WHERE event_id IN (:events)
+                    GROUP BY event_id, player_universe_id
+                 ) ranked WHERE player_universe_id = :viewer',
+                ['events' => $rankedIds, 'viewer' => $viewer->id],
+                ['events' => ArrayParameterType::INTEGER],
+            );
+            foreach ($ranks as $id => $rank) {
+                $standings[$id]['rank'] = (int) $rank;
+            }
+        }
+        return $standings;
     }
 
     public function boostEventContributions(BoostEvent $event): array

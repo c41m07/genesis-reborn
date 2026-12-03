@@ -389,6 +389,39 @@ final class GuildTagPlayerReportTest extends WebTestCase
         self::assertResponseStatusCodeSame(403);
     }
 
+    public function testLeaderboardKeepsGlobalPositionAndBoundsReadsForFiftyRows(): void
+    {
+        $viewer = $this->reporter->currentPlayerUniverse;
+        for ($i = 0; $i < 50; ++$i) {
+            $player = new Player();
+            $player->username = sprintf('ZRanking%02d', $i);
+            $player->email = strtolower($player->username).'@example.test';
+            $player->password = $this->reporter->password;
+            $membership = new \App\Entity\PlayerUniverse();
+            $membership->universe = $viewer->universe;
+            $membership->player = $player;
+            $membership->joinedAt = new \DateTimeImmutable('2026-11-12T10:00:00Z');
+            $this->em->persist($player);
+            $this->em->persist($membership);
+        }
+        $this->em->flush();
+        $rank = self::getContainer()->get(DailyLeaderboard::class)->forPlayer($viewer, $viewer)['player']['ranks']['points'];
+        $db = $this->em->getConnection();
+        $reads = [];
+        foreach ([2 => 3, 1 => 50] as $page => $size) {
+            $this->em->clear();
+            $before = (int) $db->fetchNumeric("SHOW SESSION STATUS LIKE 'Com_select'")[1];
+            $this->client->request('GET', '/classement?page='.$page);
+            $reads[$page] = (int) $db->fetchNumeric("SHOW SESSION STATUS LIKE 'Com_select'")[1] - $before;
+            self::assertResponseIsSuccessful();
+            self::assertSelectorCount($size, '.ranking-table tbody tr');
+            self::assertSelectorTextContains('.ranking-board-own', '#'.$rank);
+            self::assertSelectorTextNotContains('.ranking-table', 'ReportForeign');
+        }
+        // La lecture d’une page de 50 identités tolère quelques requêtes fixes supplémentaires.
+        self::assertLessThanOrEqual($reads[2] + 8, $reads[1]);
+    }
+
     public function testPersonalRelationsArePagedWithoutHidingIndependentSearch(): void
     {
         $viewer = $this->reporter->currentPlayerUniverse;

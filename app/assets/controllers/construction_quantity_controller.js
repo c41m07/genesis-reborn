@@ -21,12 +21,20 @@ export default class extends Controller {
         this.invalidate();
         this.refresh(false);
     }
-    maximum() { this.refresh(true); }
+    maximum() {
+        // La perte de focus peut déjà avoir envoyé le devis de la quantité saisie.
+        if (this.pendingQuote && !this.abort.signal.aborted) {
+            this.pendingQuote.maximize = true;
+            return;
+        }
+        this.refresh(true);
+    }
 
     async refresh(maximize) {
         this.abort?.abort();
         const abort = this.abort = new AbortController();
-        this.maxTarget.disabled = true;
+        const selection = this.pendingQuote = { maximize };
+        this.maxTarget.disabled = this.maximumUnavailable;
         this.submitTarget.disabled = true;
         this.statusTarget.textContent = 'Calcul du coût et du maximum…';
         this.updateWait(null);
@@ -38,6 +46,14 @@ export default class extends Controller {
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Maximum indisponible. Réessayez.');
             if (abort.signal.aborted || this.abort !== abort || !this.element.isConnected) return false;
+            maximize = selection.maximize;
+            // Un onglet peut encore dialoguer avec la version précédente pendant une livraison.
+            if (maximize && data.quantity < data.maximum && !data.maximumPlan) return this.refresh(true);
+            if (maximize && data.maximumPlan) {
+                data.quantity = data.maximum;
+                data.displayCosts = data.maximumPlan.costs;
+                data.displayDuration = data.maximumPlan.duration;
+            }
             const requested = Number(this.inputTarget.value);
             const maximum = data.maximum;
             this.maximumUnavailable = maximum === 0;
@@ -81,7 +97,10 @@ export default class extends Controller {
             }
             return false;
         } finally {
-            if (this.abort === abort) this.maxTarget.disabled = this.maximumUnavailable;
+            if (this.abort === abort) {
+                this.pendingQuote = null;
+                this.maxTarget.disabled = this.maximumUnavailable;
+            }
         }
     }
 

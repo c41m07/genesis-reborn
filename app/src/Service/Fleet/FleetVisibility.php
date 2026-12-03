@@ -26,10 +26,12 @@ final class FleetVisibility
         $known = $this->knownSystems($viewer);
         $level = $this->detection->level($viewer);
         $now = $this->clock->now();
-        $fleets = $this->repo->activeFleetsInUniverse($viewer->universe);
+        $fleets = $this->repo->activeFleetsInUniverse($viewer->universe, $galaxy);
         $guilds = $this->mapGuilds($viewer, $fleets);
         $viewerGuild = $guilds[$viewer->id] ?? null;
-        $rows = [];
+        $visible = [];
+        $withComposition = [];
+        $guildTracks = [];
         $allies = [];
         foreach ($fleets as $fleet) {
             $origin = $this->sortieSystem($fleet, 'origin') ?? $this->origin($fleet)->solarSystem;
@@ -46,8 +48,19 @@ final class FleetVisibility
                 continue;
             }
 
-            // Le contact de guilde n'emprunte pas le chargement des effectifs du radar.
-            $row = $this->row($viewer, $fleet, $known, shareGuildTrack: $guildFlight);
+            $visible[] = $fleet;
+            if ($guildFlight) {
+                $guildTracks[$fleet->id] = true;
+            } else {
+                $withComposition[] = $fleet;
+            }
+        }
+
+        // Un contact partagé par la guilde autorise uniquement la lecture du trajet.
+        $shipsByFleet = $this->shipsByFleet($withComposition);
+        $rows = [];
+        foreach ($visible as $fleet) {
+            $row = $this->row($viewer, $fleet, $known, $shipsByFleet[$fleet->id] ?? [], isset($guildTracks[$fleet->id]));
             // Une attaque détectée ne révèle ni son départ ni sa progression précise.
             $row['localLegs'] = $row['departureAt'] && !($row['recallRoute']['hidden'] ?? false)
                 ? $this->localLegs($fleet, $known, $row['ownedByCurrentPlayer']) : [];
@@ -139,10 +152,7 @@ final class FleetVisibility
                 ?: ($left->id <=> $right->id);
         });
         // Charger les effectifs seulement pour les flottes visibles, en une lecture ciblée.
-        $shipsByFleet = [];
-        foreach ($this->repo->all(FleetShip::class, ['fleet'=>$visible]) as $ship) {
-            $shipsByFleet[$ship->fleet->id][] = $ship;
-        }
+        $shipsByFleet = $this->shipsByFleet($visible);
         $transportIds = [];
         foreach ($visible as $fleet) {
             if ($fleet->mission === 'transport') {
@@ -317,15 +327,30 @@ final class FleetVisibility
         return $planet && $planet->solarSystem->galaxy->universe->id===$fleet->playerUniverse->universe->id?$planet:$fleet->homePlanet;
     }
 
-    /** @param list<FleetShip>|null $preparedShips */
-    private function row(PlayerUniverse $m,Fleet $fleet,array $known,?array $preparedShips=null, bool $shareGuildTrack = false): array
+    /**
+     * @param list<Fleet> $fleets
+     * @return array<int,list<FleetShip>>
+     */
+    private function shipsByFleet(array $fleets): array
+    {
+        $ships = [];
+        foreach (array_chunk($fleets, 250) as $batch) {
+            foreach ($this->repo->all(FleetShip::class, ['fleet' => $batch]) as $ship) {
+                $ships[$ship->fleet->id][] = $ship;
+            }
+        }
+        return $ships;
+    }
+
+    /** @param list<FleetShip> $preparedShips */
+    private function row(PlayerUniverse $m,Fleet $fleet,array $known,array $preparedShips, bool $shareGuildTrack = false): array
     {
         $originPlanet=$this->origin($fleet);
         $originSystem=$this->sortieSystem($fleet, 'origin') ?? $originPlanet->solarSystem;
         $destinationSystem=$this->sortieSystem($fleet, 'target') ?? $fleet->destination?->solarSystem ?? $fleet->destinationSystem;
         $isOwnFleet=$fleet->playerUniverse->id===$m->id;$targetsOwnColony=$fleet->destination?->owner?->id===$m->id;
         $ships = $shareGuildTrack ? [] : array_values(array_filter(
-            $preparedShips ?? $this->repo->all(FleetShip::class, ['fleet' => $fleet]),
+            $preparedShips,
             static fn (FleetShip $ship): bool => $ship->quantity > 0,
         ));
         $shipsSummary = $isOwnFleet ? implode(' · ', array_map(fn (FleetShip $ship): string => $ship->quantity.' × '.str_replace('_', ' ', $ship->slug).' ('.$this->catalog->tiers()[$ship->tier]['label'].')', $ships)) : null;

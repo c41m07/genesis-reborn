@@ -94,7 +94,7 @@ final class PirateAttackService
         return $this->start($membership, $origin, $missionKey, $expectedPreviousAttempt, $composition, null, true, true, true, $admission);
     }
 
-    /** @return array{attempt:int, options:PiratePilotCommandOptions}|null */
+    /** @return array{attempt:int, options:PiratePilotCommandOptions, scenario:array}|null */
     public function pilotAttackOptionsLocked(PlayerUniverse $member, Planet $origin, string $key, PiratePilotGate $admission): ?array
     {
         $state = $this->pilotAttackReadyLocked($member, $origin, $key, $admission);
@@ -127,7 +127,11 @@ final class PirateAttackService
             return null;
         }
 
-        return ['attempt' => $state['attempt'], 'options' => PiratePilotCommandOptions::escort($availability, $limit)];
+        return [
+            'attempt' => $state['attempt'],
+            'options' => PiratePilotCommandOptions::escort($availability, $limit),
+            'scenario' => $state['scenario'],
+        ];
     }
 
     /**
