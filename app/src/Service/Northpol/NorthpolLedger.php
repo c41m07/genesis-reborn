@@ -98,6 +98,30 @@ final readonly class NorthpolLedger
         return $this->outcome->rewardTier($resolved, $credits);
     }
 
+    /** @return array<string,int> Somme des seules vagues créditées au bénéficiaire, douze au maximum. */
+    public function creditedPirateValue(NorthpolEdition $edition, PlayerUniverse $member): array
+    {
+        $waves = $this->em->createQueryBuilder()
+            ->select('w.destroyedPirateValue AS value')->from(NorthpolContribution::class, 'c')->join('c.wave', 'w')
+            ->where('w.edition = :edition AND c.membership = :member AND w.resolvedAt IS NOT NULL')
+            ->setParameter('edition', $edition)->setParameter('member', $member)->getQuery()->getArrayResult();
+        $total = [];
+        foreach ($waves as $wave) {
+            if ($wave['value'] === null) {
+                throw new \LogicException('Une vague créditée ne dispose pas de son résultat économique.');
+            }
+            foreach ($wave['value'] as $resource => $amount) {
+                $sum = ($total[$resource] ?? 0) + $amount;
+                if (!is_int($sum)) {
+                    throw new \DomainException('La cargaison Northpol dépasse la capacité de stockage numérique.');
+                }
+                $total[$resource] = $sum;
+            }
+        }
+
+        return $total;
+    }
+
     /** Une édition perdue ou incomplète ne peut réserver aucune cargaison. */
     public function survived(NorthpolEdition $edition): bool
     {
@@ -158,9 +182,9 @@ final readonly class NorthpolLedger
      * @param list<int> $contributingMembershipIds Empires dont les dégâts contre les PNJ ont été vérifiés par le moteur.
      * @return bool Vrai seulement lors du premier enregistrement de cette vague.
      */
-    public function record(NorthpolWave $wave, bool $victory, array $contributingMembershipIds): bool
+    public function record(NorthpolWave $wave, bool $victory, array $contributingMembershipIds, ?array $destroyedValue = null): bool
     {
-        return $this->manager->transaction(function () use ($wave, $victory, $contributingMembershipIds): bool {
+        return $this->manager->transaction(function () use ($wave, $victory, $contributingMembershipIds, $destroyedValue): bool {
             // Le résultat et tous ses crédits valident ou échouent ensemble. Une
             // redélivrance concurrente attend ici puis relit le résultat déjà enregistré.
             $this->manager->lockCurrent($wave);
@@ -191,6 +215,7 @@ final readonly class NorthpolLedger
                 $this->manager->save(new NorthpolContribution($wave, $membership));
             }
 
+            $wave->destroyedPirateValue = $destroyedValue;
             $wave->victory = $victory;
             $wave->resolvedAt = $now;
 

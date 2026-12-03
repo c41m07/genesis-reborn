@@ -24,7 +24,7 @@ final readonly class NorthpolRewardLedger
      * Vérifie le palier côté serveur et réserve un seul droit, sans livrer ni
      * écrire dans la colonie. Le barème est fourni par l'édition, pas le joueur.
      *
-     * @param array<int,array{resources?:array<string,int>,ships?:array<string,array<string,int>>}> $packages
+     * @param array<int,array{resources?:array<string,int>,ships?:array<string,array<string,int>>}>|array{mode:string} $packages
      */
     public function reserve(NorthpolEdition $edition, PlayerUniverse $member, array $packages): ?NorthpolReward
     {
@@ -51,7 +51,15 @@ final readonly class NorthpolRewardLedger
             if ($tier === null) {
                 return null;
             }
-            $cargo = $this->cargo($member->universe, $packages[$tier] ?? []);
+            if ($edition->rewardPackages === NorthpolPirateWaves::REWARD) {
+                $resources = $this->outcome->creditedPirateValue($edition, $member);
+                if ($resources === []) {
+                    return null;
+                }
+                $cargo = ['resources' => $resources, 'ships' => []];
+            } else {
+                $cargo = $this->cargo($member->universe, $packages[$tier] ?? []);
+            }
             $created = new NorthpolReward($edition, $member, $tier, $cargo, $this->clock->now()->setTimezone(new \DateTimeZone('UTC')));
             $this->manager->save($created);
 

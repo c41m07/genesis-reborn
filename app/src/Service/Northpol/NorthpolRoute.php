@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Northpol;
 
-use App\Entity\{NorthpolWave, Planet};
+use App\Entity\{Fleet, NorthpolWave, Planet};
 use App\Service\Fleet\{FleetNavigation, MovementCalculator};
 
 /** Devis pour une mission d’événement, sans créer de cible dans le catalogue PvP. */
@@ -14,7 +14,7 @@ final readonly class NorthpolRoute
 
     /**
      * @param list<array<string,mixed>> $ships Composition et statistiques de déplacement validées côté serveur.
-     * @return array{movement: array<string,mixed>, navigation: array<string,mixed>, arrival: \DateTimeImmutable, latestDeparture: \DateTimeImmutable}
+     * @return array{movement: array<string,mixed>, navigation: array<string,mixed>, arrival: \DateTimeImmutable, orbitEnd: ?\DateTimeImmutable, latestDeparture: \DateTimeImmutable}
      */
     public function quote(
         NorthpolWave $wave,
@@ -25,7 +25,11 @@ final readonly class NorthpolRoute
         string $fuelPolicy,
         \DateTimeImmutable $now,
         bool $enforceCutoff = true,
+        int $orbitHours = 0,
     ): array {
+        if ($orbitHours < 0 || $orbitHours > Fleet::MAX_ORBIT_HOURS) {
+            throw new \DomainException('Choisissez une durée d’orbite de 1 à 168 heures ou 0 pour une défense ponctuelle.');
+        }
         $from = $origin->solarSystem;
         $destination = $wave->edition->destinationSystem;
         $universeId = $wave->edition->universe->id;
@@ -38,7 +42,7 @@ final readonly class NorthpolRoute
         // identifiant de planète ne permet de faire passer ce vol en PvP.
         $start = [$from->id, $from->galaxy->id, $from->coordX, $from->coordY, $origin->position];
         $end = [$destination->id, $destination->galaxy->id, $destination->coordX, $destination->coordY, null];
-        $quote = $this->movement->quote($start, $end, $ships, $ratio, $timeMultiplier, $fuelPolicy);
+        $quote = $this->movement->quote($start, $end, $ships, $ratio, $timeMultiplier, $fuelPolicy, $orbitHours);
         $departure = self::secondsUtc($now);
         $arrival = $departure->modify('+'.$quote['seconds'].' seconds');
         // Une vague est persistée à la seconde, comme la date d’arrivée.
@@ -54,6 +58,7 @@ final readonly class NorthpolRoute
             'movement' => $quote,
             'navigation' => $this->navigation->freeze($start, $end, $ships, $ratio, $fuelPolicy, $quote, $departure),
             'arrival' => $arrival,
+            'orbitEnd' => $orbitHours > 0 ? $arrival->modify("+$orbitHours hours") : null,
             'latestDeparture' => $cutoff->modify('-'.$quote['seconds'].' seconds'),
         ];
     }

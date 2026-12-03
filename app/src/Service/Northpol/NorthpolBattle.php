@@ -13,6 +13,33 @@ final readonly class NorthpolBattle
 
     public function __construct(private CombatSimulator $simulator) {}
 
+    /** @return array<string,int> Coût des pirates détruits, hors pertes des défenseurs. */
+    public function destroyedPirateValue(array $raiders, array $losses): array
+    {
+        $value = [];
+        foreach ($raiders as $unit) {
+            $key = self::RAIDERS.':'.$unit['slug'].($unit['tier'] === 'basic' ? '' : ':'.$unit['tier']);
+            $lost = $losses[$key] ?? 0;
+            if ($lost === 0) {
+                continue;
+            }
+            if (!isset($unit['replacement_cost']) || $lost < 0 || $lost > $unit['quantity']) {
+                throw new \DomainException('Valeur ou pertes pirates incohérentes pour cette vague.');
+            }
+            foreach ($unit['replacement_cost'] as $resource => $price) {
+                if ($price > 0) {
+                    $total = ($value[$resource] ?? 0) + $lost * $price;
+                    if (!is_int($total)) {
+                        throw new \DomainException('Valeur des pertes pirates trop élevée.');
+                    }
+                    $value[$resource] = $total;
+                }
+            }
+        }
+
+        return $value;
+    }
+
     /**
      * @param list<array{fleetId: int, membershipId: int, units: list<array<string,mixed>>}> $defenders Flottes admissibles au moment de la coupure.
      * @param list<array<string,mixed>> $raiders Profils PNJ figés pour l’édition.
@@ -76,7 +103,6 @@ final readonly class NorthpolBattle
         }
         ksort($damage, SORT_NUMERIC);
 
-        // Le lot d’équilibrage fixera le seuil à partir des dégâts, pas de la présence.
         return ['victory' => $battle['outcome'] === 'defender_wins', 'damageByMembership' => $damage, 'battle' => $battle];
     }
 }

@@ -89,6 +89,14 @@ final class NorthpolBattleTest extends TestCase
         self::assertEqualsWithDelta($damage, $result['damageByMembership'][2], 1e-8);
     }
 
+    public function testOnlyDestroyedPiratesCountAtTheirFrozenMaterialPrice(): void
+    {
+        $battle = new NorthpolBattle(new CombatSimulator());
+        $pirate = $this->unit('fighter', 8, 200, 15) + ['replacement_cost' => ['metal' => 7, 'nano' => 3]];
+        self::assertSame([], $battle->destroyedPirateValue([$pirate], ['25:fighter' => 4]));
+        self::assertSame(['metal' => 21, 'nano' => 9], $battle->destroyedPirateValue([$pirate], ['northpol_raiders:fighter' => 3, '25:fighter' => 4]));
+    }
+
     private function unit(string $slug, int $count, int $hp, int $attack): array
     {
         $shots = $attack === 0 ? 0 : 1;

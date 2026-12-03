@@ -19,6 +19,10 @@ class NorthpolWave
     #[ORM\Column(nullable: true)]
     public ?\DateTimeImmutable $resolvedAt = null;
 
+    /** @var array<string,int>|null Valeur des pertes pirates par matériau, figée au règlement. */
+    #[ORM\Column(type: 'json', nullable: true)]
+    public ?array $destroyedPirateValue = null;
+
     /** Entrée du moteur figée avant le calcul, jamais fournie par un joueur. */
     #[ORM\Column(type: 'json', nullable: true)]
     public ?array $battleInput = null;

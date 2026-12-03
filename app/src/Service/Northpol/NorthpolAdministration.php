@@ -4,16 +4,13 @@ declare(strict_types=1);
 
 namespace App\Service\Northpol;
 
-use App\Entity\{AdminAuditLog, NorthpolEdition, Player, SolarSystem, Universe};
+use App\Entity\{AdminAuditLog, NorthpolEdition, NorthpolFlight, NorthpolWave, Player, SolarSystem, Universe};
 use App\Manager\GameManager;
 use App\Service\Catalog\GameCatalog;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
-/**
- * Prépare une édition sans calendrier joueur ni travail différé.
- * La publication et l'armement des vagues relèveront d'une autre opération.
- */
+/** Prépare ou reprogramme un brouillon privé sans armer de vague. */
 final readonly class NorthpolAdministration
 {
     public function __construct(
@@ -83,6 +80,55 @@ final readonly class NorthpolAdministration
             }
 
             return $edition;
+        });
+    }
+
+    /** Replanifie uniquement un brouillon intact, sous le même verrou que la publication. */
+    public function reschedule(Player $actor, NorthpolEdition $edition, string $firstDay, string $expectedCalendar): void
+    {
+        $this->manager->transaction(function () use ($actor, $edition, $firstDay, $expectedCalendar): void {
+            $this->manager->lockCurrent($actor);
+            $this->requireAdmin($actor);
+            $this->manager->lockCurrent($edition->universe);
+            $this->manager->lockCurrent($edition);
+            if ($edition->publishedAt !== null || $edition->rewardToken !== null || $edition->destinationSystem === null
+                || $edition->calendarVersion() !== $expectedCalendar) {
+                throw new \DomainException('Cette édition a changé. Rouvrez sa fiche.');
+            }
+            $schedule = $this->buildPreview($edition->universe, $edition->destinationSystem, $firstDay)['schedule'];
+            $conflict = $this->em->getRepository(NorthpolEdition::class)->findOneBy(['universe' => $edition->universe, 'startsAt' => $schedule->waves[1]]);
+            if ($conflict !== null && $conflict->id !== $edition->id) {
+                throw new \DomainException('Une édition existe déjà à cette date dans cet univers.');
+            }
+            $waves = $this->em->getRepository(NorthpolWave::class)->findBy(['edition' => $edition], ['waveNumber' => 'ASC']);
+            if (count($waves) !== NorthpolSchedule::WAVE_COUNT) {
+                throw new \DomainException('Le brouillon doit comporter douze vagues.');
+            }
+            $receipts = $this->em->createQueryBuilder()->select('COUNT(f.id)')->from(NorthpolFlight::class, 'f')
+                ->join('f.wave', 'w')->where('w.edition = :edition')->setParameter('edition', $edition)->getQuery()->getSingleScalarResult();
+            if ((int) $receipts > 0) {
+                throw new \DomainException('Une flotte est déjà engagée sur ce calendrier.');
+            }
+            foreach ($waves as $index => $wave) {
+                $this->manager->lockCurrent($wave);
+                if ($wave->waveNumber !== $index + 1 || $wave->workToken !== null || $wave->battleInput !== null || $wave->resolvedAt !== null) {
+                    throw new \DomainException('Une vague est déjà engagée. Sa date est conservée.');
+                }
+                $wave->startsAt = $schedule->waves[$wave->waveNumber];
+                $wave->endsAt = $wave->startsAt->modify('+'.$schedule->combatWindowSeconds.' seconds');
+            }
+
+            $edition->startsAt = $schedule->waves[1];
+            $edition->dispatchAt = $schedule->dispatchAt;
+            $edition->deliveryAt = $schedule->deliveryAt;
+            $audit = new AdminAuditLog();
+            $audit->actor = $actor;
+            $audit->action = 'northpol_draft_rescheduled';
+            $audit->targetType = 'northpol_edition';
+            $audit->targetId = $edition->id;
+            $audit->createdAt = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
+            $audit->details = ['starts_at' => $edition->startsAt->format(DATE_ATOM)];
+            $this->manager->save($audit);
         });
     }
 

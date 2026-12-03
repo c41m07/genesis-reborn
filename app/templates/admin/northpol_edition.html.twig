@@ -1,0 +1,48 @@
+{% extends 'admin/layout.html.twig' %}
+{% block title %}Northpol · Édition n° {{ edition.id }}{% endblock %}
+{% block body %}
+    {% include 'admin/_seasonal_events_navigation.html.twig' %}
+    {% set paris = 'Europe/Paris' %}
+    <section class="page-heading">
+        <div><h1>Défense de Northpol · Édition n° {{ edition.id }}</h1>
+            <p>{{ edition.universe.name }} · {{ edition.destinationSystem.name ?? 'Destination à définir' }}</p>
+        </div>
+        <span class="badge">{{ edition.publishedAt ? 'Publiée' : 'Brouillon privé' }}</span>
+    </section>
+    <section class="panel" aria-labelledby="northpol-calendar">
+        <h2 id="northpol-calendar">Calendrier des vagues</h2>
+        <ol>{% for wave in waves %}<li value="{{ wave.waveNumber }}">{{ wave.startsAt|date('d/m/Y à H:i', paris) }} (Paris)</li>{% endfor %}</ol>
+        {% if edition.dailySchedule %}<p>Le convoi est livré dès la résolution des douze vagues.</p>
+        {% else %}<p>Le convoi de récompenses part le {{ edition.dispatchAt|date('d/m/Y à H:i', paris) }} et arrive le {{ edition.deliveryAt|date('d/m/Y à H:i', paris) }} (Paris).</p>{% endif %}
+    </section>
+    <section class="panel" aria-labelledby="northpol-publication">
+        <h2 id="northpol-publication">Publication</h2>
+        {% if edition.publishedAt %}
+            <p>Édition publiée le {{ edition.publishedAt|date('d/m/Y à H:i', paris) }} (Paris).</p>
+            <a href="{{ path('app_northpol', {id: edition.id}) }}">Voir l’événement dans le jeu</a>
+        {% elseif (not edition.dailySchedule or edition.startsAt <= date()) and edition.destinationSystem %}
+            <p>Choisissez une journée dont le premier créneau de 00 h 30 est encore à venir. Les douze vagues se dérouleront toutes les deux heures jusqu’à 22 h 30, heure de Paris.</p>
+            <form method="post" action="{{ path('app_admin_game_event_northpol_edition', {id: edition.id}) }}">
+                <input type="hidden" name="action" value="reschedule">
+                <input type="hidden" name="calendar" value="{{ edition.calendarVersion }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('northpol_reschedule_' ~ edition.id ~ '_' ~ edition.calendarVersion) }}">
+                <label for="northpol-day">Journée de l’événement (Paris)</label>
+                <input type="date" id="northpol-day" name="firstDay" required>
+                <button class="primary">Enregistrer la journée</button>
+            </form>
+        {% elseif not edition.destinationSystem %}
+            <p>Choisissez un système dans la configuration de cette édition avant sa publication.</p>
+        {% elseif testPublication %}
+            <p>La publication rendra l’événement visible dans {{ edition.universe.name }} et programmera les douze premières rencontres pirates T1, dans l’ordre.</p>
+            <p>Après neuf victoires collectives, chaque joueur crédité sur au moins deux vagues recevra 100 % du coût des pirates détruits sur chacune de ses vagues créditées.</p>
+            <form method="post" action="{{ path('app_admin_game_event_northpol_edition', {id: edition.id}) }}">
+                <input type="hidden" name="calendar" value="{{ edition.calendarVersion }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('northpol_publish_' ~ edition.id ~ '_' ~ edition.calendarVersion) }}">
+                <button class="primary">Publier l’édition de test</button>
+            </form>
+        {% else %}
+            <p>Cette édition pilote se publie en développement.</p>
+        {% endif %}
+        <a href="{{ path('app_admin_game_event_northpol', {universe: edition.universe.id}) }}">Retour aux brouillons</a>
+    </section>
+{% endblock %}

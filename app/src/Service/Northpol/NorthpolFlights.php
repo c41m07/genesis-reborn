@@ -31,6 +31,17 @@ final readonly class NorthpolFlights
 
         return $this->manager->transaction(function () use ($wave, $fleet): NorthpolFlight {
             $this->manager->lockCurrent($fleet);
+            // En orbite, toutes les vagues couvertes comptent, même si le joueur
+            // a ouvert le formulaire depuis une vague ultérieure.
+            if ($fleet->orbitDurationSeconds > 0 && $fleet->arrivalAt !== null) {
+                $wave = $this->em->createQuery('SELECT w FROM '.NorthpolWave::class.' w
+                    WHERE w.edition = :edition AND w.startsAt >= :arrival AND w.waveNumber <= :number
+                    ORDER BY w.waveNumber')
+                    ->setParameter('edition', $wave->edition)
+                    ->setParameter('arrival', self::storedUtc($fleet->arrivalAt))
+                    ->setParameter('number', $wave->waveNumber)
+                    ->setMaxResults(1)->getOneOrNullResult() ?? $wave;
+            }
             $this->manager->lockCurrent($wave);
             $existing = $this->receiptFor($fleet->id);
             if ($existing instanceof NorthpolFlight) {
@@ -131,9 +142,8 @@ final readonly class NorthpolFlights
             if ($receipt === null || $receipt->wave->id !== $wave->id
                 || $receipt->membership->id !== $fleet->playerUniverse->id
                 || !hash_equals($receipt->dispatchToken, $token) || !hash_equals($fleet->dispatchToken, $token)
-                || $fleet->mission !== self::MISSION || $fleet->status !== 'traveling'
-                || $wave->resolvedAt !== null || $receipt->composition !== null || $receipt->withdrawnAt !== null
-                || $now >= self::storedUtc($receipt->dueAt)) {
+                || $fleet->mission !== self::MISSION || $receipt->withdrawnAt !== null
+                || !$receipt->canRecallAt($fleet, $now)) {
                 return false;
             }
             $receipt->withdrawnAt = $now;
@@ -156,6 +166,14 @@ final readonly class NorthpolFlights
                 return null;
             }
 
+            // Une vague programmée doit rendre ses survivants avant le gel de la suivante.
+            if ($wave->waveNumber > 1 && (int) $this->em->createQuery('SELECT COUNT(p.id) FROM '.NorthpolWave::class.' p
+                WHERE p.edition = :edition AND p.waveNumber = :previous AND p.workToken IS NOT NULL AND p.resolvedAt IS NULL')
+                ->setParameter('edition', $wave->edition)
+                ->setParameter('previous', $wave->waveNumber - 1)->getSingleScalarResult() > 0) {
+                return null;
+            }
+
             $receipts = $this->em->createQuery('SELECT f FROM '.NorthpolFlight::class.' f WHERE f.wave = :wave ORDER BY f.fleetId')
                 ->setParameter('wave', $wave)
                 ->setLockMode(LockMode::PESSIMISTIC_WRITE)
@@ -163,7 +181,7 @@ final readonly class NorthpolFlights
                 ->getResult();
             $lineup = [];
             foreach ($receipts as $receipt) {
-                if ($receipt->withdrawnAt !== null) {
+                if ($receipt->withdrawnAt !== null || $receipt->composition === []) {
                     continue;
                 }
                 if ($receipt->composition === null) {
@@ -187,6 +205,17 @@ final readonly class NorthpolFlights
         $receipt = $this->em->getRepository(NorthpolFlight::class)->findOneBy(['fleetId' => $fleet->id]);
 
         return $receipt instanceof NorthpolFlight && $this->withdraw($receipt->wave, $fleet, $fleet->dispatchToken);
+    }
+
+    /** La flotte est verrouillée. Une composition vide libère l’orbite après la dernière vague couverte. */
+    public function awaitsOrbitalBattleLocked(Fleet $fleet): bool
+    {
+        $receipt = $this->receiptFor($fleet->id);
+        if ($receipt === null) {
+            throw new \RuntimeException('Engagement orbital Northpol introuvable.');
+        }
+
+        return $receipt->withdrawnAt === null && $receipt->composition !== [];
     }
 
     private function receiptFor(int $fleetId): ?NorthpolFlight

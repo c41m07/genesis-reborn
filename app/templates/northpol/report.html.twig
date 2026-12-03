@@ -14,7 +14,7 @@
     <section class="rr-card" aria-labelledby="northpol-cargo">
         <h2 id="northpol-cargo">Cargaison remise</h2>
         {% include 'northpol/_cargo.html.twig' with {cargo: receipt.cargo} %}
-        <p>Palier {{ receipt.tier }}</p>
+        <p>Participation à au moins {{ receipt.tier }} vagues créditées</p>
     </section>
     {% set listParams = {type: 'economy'} %}
     {% for key in ['type', 'view', 'page', 'planet', 'participant', 'from', 'until'] %}

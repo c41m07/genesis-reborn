@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace App\Service\Northpol;
 
-use App\Entity\{NorthpolWave, OutboxMessage};
+use App\Entity\NorthpolWave;
 use App\Manager\GameManager;
-use App\Message\NorthpolWaveDue;
 use App\Repository\GameRepository;
 use Psr\Clock\ClockInterface;
-use Symfony\Component\Uid\Uuid;
 
 /** Planifie la résolution et réveille une vague si une arrivée attendue est traitée. */
 final readonly class NorthpolWaveWork
@@ -19,6 +17,7 @@ final readonly class NorthpolWaveWork
         private GameRepository $repository,
         private NorthpolBattleSnapshot $snapshots,
         private NorthpolWaveResolution $resolution,
+        private NorthpolWaveDispatch $dispatch,
         private ClockInterface $clock,
     ) {}
 
@@ -37,7 +36,7 @@ final readonly class NorthpolWaveWork
 
             NorthpolBattleSnapshot::validatePlan($raiders, $rounds, $recharge, $minimumDamage);
             $wave->workPlan = compact('raiders', 'modifiers', 'rounds', 'seed', 'recharge', 'minimumDamage');
-            $this->publishLocked($wave, self::storedUtc($wave->endsAt));
+            $this->dispatch->publishLocked($wave, self::storedUtc($wave->endsAt));
 
             return true;
         });
@@ -69,33 +68,6 @@ final readonly class NorthpolWaveWork
             // verrou ci-dessus. Deux ouvriers peuvent calculer, mais pas payer deux fois.
             $this->resolution->close($wave);
         }
-    }
-
-    /** À appeler dans la transaction d'arrivée après l'admission. */
-    public function wakeOnArrival(NorthpolWave $wave): void
-    {
-        $this->manager->transaction(function () use ($wave): void {
-            // Le verrou est réentrant : l’admission le conserve déjà dans la
-            // transaction qui inscrit la composition et consomme le carburant.
-            $this->manager->lockCurrent($wave);
-            if ($wave->workToken === null || $wave->resolvedAt !== null || !$wave->awaitingArrivals) {
-                return;
-            }
-
-            $wave->awaitingArrivals = false;
-            $this->publishLocked($wave, $this->clock->now()->setTimezone(new \DateTimeZone('UTC')));
-        });
-    }
-
-    private function publishLocked(NorthpolWave $wave, \DateTimeImmutable $dueAt): void
-    {
-        $wave->workToken = Uuid::v4()->toRfc4122();
-        $outbox = new OutboxMessage();
-        $outbox->kind = NorthpolWaveDue::KIND;
-        $outbox->targetId = $wave->id;
-        $outbox->token = $wave->workToken;
-        $outbox->dueAt = $dueAt;
-        $this->manager->save($outbox);
     }
 
     private static function storedUtc(\DateTimeImmutable $date): \DateTimeImmutable

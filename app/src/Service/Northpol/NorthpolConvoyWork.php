@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Northpol;
 
-use App\Entity\{NorthpolReward, OutboxMessage, Planet, PlayerUniverse};
+use App\Entity\{NorthpolEdition, NorthpolReward, OutboxMessage, Planet, PlayerUniverse};
 use App\Manager\GameManager;
 use App\Message\NorthpolConvoyDue;
 use App\Repository\GameRepository;
@@ -46,6 +46,26 @@ final readonly class NorthpolConvoyWork
 
             $reward->targetPlanetId = $target->id;
             $this->publish($reward, NorthpolConvoyDue::DEPARTURE, self::storedUtc($reward->edition->dispatchAt));
+
+            return true;
+        });
+    }
+
+    /** Le convoi immédiat exige de choisir sa colonie avant la création du droit. */
+    public function preselectDestination(PlayerUniverse $member, NorthpolEdition $edition, Planet $target): bool
+    {
+        return $this->manager->transaction(function () use ($member, $edition, $target): bool {
+            $this->manager->lockCurrent($member);
+            $this->manager->lockCurrent($member->universe);
+            $this->manager->lockCurrent($target);
+            $this->manager->lockCurrent($edition);
+            $now = $this->clock->now();
+            if (!$member->isPlayerControlled() || !$this->owns($member, $target) || !$member->universe->isAccessible($now)
+                || $edition->universe->id !== $member->universe->id || $edition->publishedAt === null || $edition->publishedAt > $now
+                || !$edition->hasDailySchedule() || $now >= $edition->dispatchAt) {
+                return false;
+            }
+            $edition->rewardDestinations[$member->id] = $target->id;
 
             return true;
         });

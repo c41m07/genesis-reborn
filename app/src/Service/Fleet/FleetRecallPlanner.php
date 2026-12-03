@@ -44,8 +44,8 @@ final class FleetRecallPlanner
         } elseif ($fleet->mission === NorthpolFlights::MISSION) {
             $receipt = $this->repo->one(NorthpolFlight::class, ['fleetId' => $fleet->id]);
             $target = $fleet->navigation['target'] ?? null;
-            if ($fleet->status !== 'traveling' || !$receipt instanceof NorthpolFlight || $receipt->membership->id !== $member->id
-                || $receipt->withdrawnAt !== null || $receipt->composition !== null || !hash_equals($receipt->dispatchToken, $fleet->dispatchToken)
+            if (!$receipt instanceof NorthpolFlight || $receipt->membership->id !== $member->id
+                || $receipt->withdrawnAt !== null || !$receipt->canRecallAt($fleet, $now) || !hash_equals($receipt->dispatchToken, $fleet->dispatchToken)
                 || $fleet->destinationSystem === null || !is_array($target) || ($target[0] ?? null) !== $fleet->destinationSystem->id
                 || !array_key_exists(4, $target) || $target[4] !== null) {
                 throw new \DomainException('Le trajet documenté ne permet pas de rappeler cette flotte Northpol.');
@@ -53,6 +53,9 @@ final class FleetRecallPlanner
             $utc = new \DateTimeZone('UTC');
             $now = $now->setTimezone($utc);
             $dueAt = new \DateTimeImmutable($receipt->dueAt->format('Y-m-d H:i:s'), $utc);
+            if ($fleet->status === 'orbiting') {
+                $dueAt = $dueAt->modify('+'.$fleet->orbitDurationSeconds.' seconds');
+            }
             $arrival = $fleet->arrivalAt === null ? null : new \DateTimeImmutable($fleet->arrivalAt->format('Y-m-d H:i:s'), $utc);
             if ($arrival != $dueAt || $now >= $dueAt) {
                 throw new \DomainException('L’échéance est atteinte ou a changé : la flotte doit rejoindre Northpol.');

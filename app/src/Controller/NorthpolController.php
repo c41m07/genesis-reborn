@@ -26,10 +26,11 @@ final class NorthpolController extends AbstractController
         $right = $game->one(NorthpolReward::class, ['edition' => $id, 'membership' => $member]);
         $colonies = $game->planets($member->universe, $member);
         $selected = $colonies[0] ?? null;
-        if ($right instanceof NorthpolReward && $right->targetPlanetId !== null) {
+        $targetId = $right?->targetPlanetId ?? $board['preferredColony'];
+        if ($targetId !== null) {
             $selected = null;
             foreach ($colonies as $colony) {
-                if ($colony->id === $right->targetPlanetId) {
+                if ($colony->id === $targetId) {
                     $selected = $colony;
                     break;
                 }
@@ -48,7 +49,8 @@ final class NorthpolController extends AbstractController
     public function destination(int $id, Request $request, UniverseContext $context, NorthpolBoardRepository $boards, NorthpolConvoyWork $convoys, GameRepository $game): Response
     {
         $member = $context->membership();
-        if ($boards->published($member, $id) === null) {
+        $edition = $boards->published($member, $id);
+        if ($edition === null) {
             throw $this->createNotFoundException();
         }
         if (!$this->isCsrfTokenValid('northpol-'.$id.'-'.$member->id, $request->request->getString('_token'))) {
@@ -56,12 +58,15 @@ final class NorthpolController extends AbstractController
         }
         $right = $game->one(NorthpolReward::class, ['edition' => $id, 'membership' => $member]);
         $colony = $game->find(Planet::class, $request->request->getInt('colony'));
-        if (!$right instanceof NorthpolReward || !$colony instanceof Planet) {
+        if (!$colony instanceof Planet || $colony->owner?->id !== $member->id
+            || $colony->solarSystem->galaxy->universe->id !== $member->universe->id
+            || (!$right instanceof NorthpolReward && $request->request->getString('action') !== 'preselect')) {
             throw $this->createNotFoundException();
         }
 
         $action = $request->request->getString('action');
         $ok = match ($action) {
+            'preselect' => $convoys->preselectDestination($member, $edition, $colony),
             'choose' => $convoys->chooseDestination($member, $right->id, $colony),
             'recover' => $convoys->recover($member, $right->id, $colony),
             default => false,

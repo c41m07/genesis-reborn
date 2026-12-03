@@ -24,8 +24,12 @@
                 <dl>
                     <dt>Arrivée estimée</dt><dd><time datetime="{{ review.arrival|date('c', 'UTC') }}">{{ review.arrival|date('d/m à H:i:s', zone) }}</time></dd>
                     <dt>Dernier départ possible pour cette composition</dt><dd><time datetime="{{ review.latestDeparture|date('c', 'UTC') }}">{{ review.latestDeparture|date('d/m à H:i:s', zone) }}</time></dd>
-                    <dt>Carburant aller-retour</dt><dd>{{ review.movement.total_fuel|number_format(2, ',', ' ') }} H</dd>
+                    {% if review.orbitEnd %}<dt>Fin de l’orbite de {{ orbitHours }} h</dt><dd><time datetime="{{ review.orbitEnd|date('c', 'UTC') }}">{{ review.orbitEnd|date('d/m à H:i:s', zone) }}</time></dd>{% endif %}
+                    <dt>{{ orbitHours ? 'Carburant aller-retour et orbite' : 'Carburant aller-retour' }}</dt><dd>{{ review.movement.total_fuel|number_format(2, ',', ' ') }} H</dd>
                 </dl>
+                {% if review.orbitEnd %}
+                    <p>{{ review.coveredWaves ? 'Vagues pendant votre orbite : ' ~ review.coveredWaves|join(', ') ~ '.' : 'Aucune vague ne commence pendant cette orbite.' }}</p>
+                {% endif %}
                 <p class="muted">Horaires affichés dans votre fuseau : {{ zone }}.</p>
                 {% if suggested %}
                     <p>Avec ce trajet, vous pouvez encore viser la <strong>vague {{ suggested.waveNumber }}</strong>, le <time datetime="{{ suggested.startsAt|date('c', 'UTC') }}">{{ suggested.startsAt|date('d/m à H:i', zone) }}</time>. Vérifiez de nouveau avant de confirmer.</p>
@@ -39,7 +43,7 @@
                             {% endfor %}
                         {% endfor %}
                     </ul>
-                    <p>Les vaisseaux peuvent être perdus au combat ; les survivants reviendront sur leur colonie de départ.</p>
+                    <p>{{ orbitHours ? 'Les survivants défendent chaque vague qui commence pendant leur orbite, puis rentrent à la colonie.' : 'Après cette vague, les survivants rentrent à la colonie.' }}</p>
                     <form method="post" action="{{ path('app_northpol_fleet', {id: board.id}) }}">
                         <input type="hidden" name="_token" value="{{ csrf_token(csrf) }}">
                         <input type="hidden" name="quote" value="{{ quoteKey }}">
@@ -80,6 +84,11 @@
                                     <option value="{{ wave.id }}"{% if (suggested and suggested.id == wave.id) or (not suggested and waveId == wave.id) %} selected{% endif %}>Vague {{ wave.waveNumber }} · {{ wave.startsAt|date('d/m à H:i', zone) }}</option>
                                 {% endfor %}
                             </select>
+                        </div>
+                        <div>
+                            <label for="northpol-orbit">Durée d’orbite (heures)</label>
+                            <input class="form-control" type="number" id="northpol-orbit" name="orbitHours" min="0" max="{{ constant('App\\Entity\\Fleet::MAX_ORBIT_HOURS') }}" step="1" value="{{ orbitHours }}" required aria-describedby="northpol-orbit-help">
+                            <small id="northpol-orbit-help">0 pour défendre la vague choisie. De 1 à 168 pour rester en orbite dès l’arrivée.</small>
                         </div>
                         <div>
                             <label for="northpol-fleet-speed">Vitesse</label>

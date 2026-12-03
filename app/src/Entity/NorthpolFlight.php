@@ -13,12 +13,32 @@ class NorthpolFlight
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public ?int $id = null;
 
-    /** @var list<array{slug: string, tier: string, quantity: int}>|null */
+    /**
+     * Null avant admission. En orbite, la composition suit les survivants sur la
+     * prochaine vague couverte ; une liste vide libère la flotte pour son retour.
+     * @var list<array{slug: string, tier: string, quantity: int}>|null
+     */
     #[ORM\Column(type: 'json', nullable: true)]
     public ?array $composition = null;
 
     #[ORM\Column(nullable: true)]
     public ?\DateTimeImmutable $withdrawnAt = null;
+
+    public function canRecallAt(Fleet $fleet, \DateTimeImmutable $now): bool
+    {
+        $utc = new \DateTimeZone('UTC');
+        $arrival = new \DateTimeImmutable($this->dueAt->format('Y-m-d H:i:s'), $utc);
+        if ($fleet->status === 'traveling') {
+            return $this->wave->resolvedAt === null && $this->composition === null && $now < $arrival;
+        }
+        if ($fleet->status !== 'orbiting' || $this->composition === null || $fleet->orbitDurationSeconds <= 0
+            || $now >= $arrival->modify('+'.$fleet->orbitDurationSeconds.' seconds')) {
+            return false;
+        }
+
+        return $this->composition === [] || $this->wave->resolvedAt !== null
+            || $now < new \DateTimeImmutable($this->wave->startsAt->format('Y-m-d H:i:s'), $utc);
+    }
 
     public function __construct(
         #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]

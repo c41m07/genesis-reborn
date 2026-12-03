@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\{NorthpolContribution, NorthpolEdition, NorthpolWave, PlayerUniverse};
-use App\Service\Northpol\NorthpolOutcome;
+use App\Service\Northpol\{NorthpolOutcome, NorthpolPirateWaves};
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
@@ -43,9 +43,9 @@ final readonly class NorthpolBoardRepository
             ->from(NorthpolWave::class, 'w')->where('w.edition = :edition')
             ->setParameter('edition', $edition)->orderBy('w.waveNumber', 'ASC')->getQuery()->getArrayResult();
         $creditRows = $this->em->createQueryBuilder()
-            ->select('w.waveNumber')->from(NorthpolContribution::class, 'c')->join('c.wave', 'w')
+            ->select('w.waveNumber, w.destroyedPirateValue')->from(NorthpolContribution::class, 'c')->join('c.wave', 'w')
             ->where('w.edition = :edition AND c.membership = :member AND w.resolvedAt IS NOT NULL AND w.victory IS NOT NULL')
-            ->setParameter('edition', $edition)->setParameter('member', $member)->getQuery()->getScalarResult();
+            ->setParameter('edition', $edition)->setParameter('member', $member)->getQuery()->getArrayResult();
         $credits = array_map('intval', array_column($creditRows, 'waveNumber'));
         $now = $this->clock->now();
         $result = [];
@@ -81,6 +81,10 @@ final readonly class NorthpolBoardRepository
             'dispatch' => self::utc($edition->dispatchAt), 'arrival' => self::utc($edition->deliveryAt),
             'now' => $now, 'waves' => $w, 'next' => $next, 'pending' => $pending,
             'resolved' => count($result), 'wins' => count(array_filter($result)), 'credits' => count($credits),
+            'immediateConvoy' => $edition->hasDailySchedule(),
+            'preferredColony' => $edition->rewardDestinations[$member->id] ?? null,
+            'pirateRewards' => $edition->rewardPackages === NorthpolPirateWaves::REWARD,
+            'hasCreditedLosses' => (bool) array_filter(array_column($creditRows, 'destroyedPirateValue')),
             'goal' => NorthpolOutcome::VICTORIES_REQUIRED, 'tier' => $this->outcome->rewardTier($result, $credits),
             'success' => $this->outcome->survived($result),
         ];

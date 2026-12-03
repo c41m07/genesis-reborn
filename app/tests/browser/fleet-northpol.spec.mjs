@@ -125,6 +125,11 @@ test('Northpol : devis au clavier sur mobile, départ unique et arrivée visible
         await expect(ship).toHaveAccessibleName(/Quantité · .* · Basique/);
         await ship.press('ArrowUp');
         await expect(ship).toHaveValue('1');
+        const duration = mobile.getByLabel('Durée d’orbite (heures)');
+        await duration.fill('3');
+        await mobile.getByRole('button', { name: 'Vérifier le trajet', exact: true }).press('Enter');
+        await expect(mobile.getByRole('region', { name: 'Confirmer le départ' })).toContainText('Fin de l’orbite de 3 h');
+        await duration.fill('0');
         await mobile.getByRole('button', { name: 'Vérifier le trajet', exact: true }).press('Enter');
         const review = mobile.getByRole('region', { name: 'Confirmer le départ' });
         await expect(review).toBeVisible();
@@ -174,6 +179,21 @@ test('Northpol : devis au clavier sur mobile, départ unique et arrivée visible
 
         await page.goto('/planetes/' + origin);
         await expect(page.locator('[data-live-region="active-flights"] #fleet-' + fleet)).toContainText(waiting);
+
+        await page.goto(flightPath);
+        await page.locator('input[name="ships[fighter][basic]"]').fill('1');
+        await page.getByLabel('Durée d’orbite (heures)').fill('72');
+        await page.getByRole('button', { name: 'Vérifier le trajet' }).click();
+        const orbit = page.getByRole('region', { name: 'Confirmer le départ' });
+        await expect(orbit).toContainText('Vagues pendant votre orbite : 1');
+        await orbit.getByRole('button', { name: 'Envoyer la flotte' }).click();
+        await expect(page.getByText('Flotte envoyée vers Northpol. Carburant du trajet et de l’orbite réservé.')).toBeVisible();
+        const orbiter = Number(queryIsolatedSql(project, 'SELECT MAX(fleet_id) FROM northpol_flight'));
+        expect(orbiter).toBeGreaterThan(fleet);
+        makeArrivalDue(project, orbiter);
+        await expect.poll(() => queryIsolatedSql(project, 'SELECT status FROM fleet WHERE id = ' + orbiter), { timeout: 25000 }).toBe('orbiting');
+        await page.goto('/flottes?fleet=' + orbiter);
+        await expect(page.locator('#fleet-' + orbiter)).toContainText('EN ORBITE');
     } finally {
         await context.close();
     }

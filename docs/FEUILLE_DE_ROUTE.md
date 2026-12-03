@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Défense de Northpol — 3 décembre 2026
+
+En développement, l’administration peut reprogrammer un brouillon sur une journée et publier les douze vagues pirates T1. Chaque commandant peut défendre Northpol, alliée de tous, ou entrer en orbite pour plusieurs vagues. Les convois immédiats cumulent les pirates détruits sur les vagues créditées à chaque bénéficiaire. [Parcours Northpol](DEFENSE_NORTHPOL.md).
+
 ## Surveillance des colonies menacées — 3 décembre 2026
 
 Le relais construit et les orbites alliées transmettent les attaques détectées à Vue générale et à Galaxie. Les avis d’espionnage reçus sur place rejoignent Rapports. [Règles de surveillance](REGLES.md#surveillance-des-colonies-menacées).

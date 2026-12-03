@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Northpol;
 
-use App\Entity\{Fleet, FleetShip, NorthpolWave, PlayerUniverse};
+use App\Entity\{Fleet, FleetShip, NorthpolFlight, NorthpolWave, PlayerUniverse};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
 use App\Service\Fleet\{FleetDispatch, FleetNavigation};
@@ -20,6 +20,8 @@ final readonly class NorthpolWaveResolution
         private GameRepository $repository,
         private FleetDispatch $dispatch,
         private FleetNavigation $navigation,
+        private NorthpolWaveDispatch $waveDispatch,
+        private \Psr\Clock\ClockInterface $clock,
     ) {}
 
     /** Retourne faux tant que la vague n’est pas préparée, ou si elle est déjà close. */
@@ -76,20 +78,30 @@ final readonly class NorthpolWaveResolution
             if ($wave->resolvedAt !== null || $wave->battleInput != $input) {
                 return false;
             }
+            $next = $this->repository->one(NorthpolWave::class, ['edition' => $wave->edition, 'waveNumber' => $wave->waveNumber + 1]);
+            if ($next instanceof NorthpolWave) {
+                $this->manager->lockCurrent($next);
+            }
             $at = new \DateTimeImmutable($wave->endsAt->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
             foreach ($input['defenders'] as $entry) {
                 $fleet = $flights[$entry['fleetId']];
                 if (!$fleet instanceof Fleet || $fleet->playerUniverse->id !== $entry['membershipId']
-                    || $fleet->playerUniverse->universe->id !== $world->id || $fleet->status !== NorthpolArrival::WAITING
+                    || $fleet->playerUniverse->universe->id !== $world->id || !in_array($fleet->status, [NorthpolArrival::WAITING, 'orbiting'], true)
                     || $fleet->mission !== NorthpolFlights::MISSION || $fleet->homePlanet->owner?->id !== $entry['membershipId']) {
                     // Sans solution de repli attestée, conserver la possibilité de reprendre cette vague.
                     throw new \RuntimeException('Une flotte de Northpol n’est plus disponible pour le règlement.');
                 }
-                $this->settleFleet($fleet, $entry['units'], $result['battle']['losses'], $at);
+                $this->settleFleet($fleet, $entry['units'], $result['battle']['losses'], $at, $wave, $next);
             }
 
-            if (!$this->ledger->record($wave, $result['victory'], $contributors)) {
+            $destroyedValue = $wave->edition->rewardPackages === NorthpolPirateWaves::REWARD
+                ? $this->battle->destroyedPirateValue($input['raiders'], $result['battle']['losses'])
+                : null;
+            if (!$this->ledger->record($wave, $result['victory'], $contributors, $destroyedValue)) {
                 throw new \LogicException('Un règlement Northpol partiel ne doit jamais être validé.');
+            }
+            if ($next instanceof NorthpolWave) {
+                $this->waveDispatch->wakeLocked($next);
             }
 
             return true;
@@ -100,13 +112,13 @@ final readonly class NorthpolWaveResolution
      * @param list<array<string,mixed>> $units
      * @param array<string,int> $losses
      */
-    private function settleFleet(Fleet $fleet, array $units, array $losses, \DateTimeImmutable $at): void
+    private function settleFleet(Fleet $fleet, array $units, array $losses, \DateTimeImmutable $at, NorthpolWave $wave, ?NorthpolWave $next): void
     {
         $admitted = [];
         foreach ($units as $unit) {
             $admitted[$unit['slug']][$unit['tier']] = $unit['quantity'];
         }
-        $survivors = 0;
+        $survivors = [];
         foreach ($this->repository->all(FleetShip::class, ['fleet' => $fleet]) as $ship) {
             $this->manager->lockCurrent($ship);
             $expected = $admitted[$ship->slug][$ship->tier] ?? 0;
@@ -120,17 +132,45 @@ final readonly class NorthpolWaveResolution
                 unset($admitted[$ship->slug]);
             }
             $ship->quantity -= $lost;
-            $survivors += $ship->quantity;
+            if ($ship->quantity > 0) {
+                $survivors[] = ['slug' => $ship->slug, 'tier' => $ship->tier, 'quantity' => $ship->quantity];
+            }
         }
         if ($admitted !== []) {
             throw new \RuntimeException('Il manque le stock d’un vaisseau admis à Northpol.');
         }
 
-        if ($survivors === 0) {
+        if ($survivors === []) {
             $fleet->status = 'completed';
             $fleet->reservedFuel = 0;
+            $fleet->orbitFuel = 0;
+            $fleet->arrivalAt = null;
             $fleet->cargo = [];
             $fleet->dispatchToken = Uuid::v4()->toRfc4122();
+
+            return;
+        }
+
+        if ($fleet->status === 'orbiting') {
+            $receipt = $this->repository->one(NorthpolFlight::class, ['fleetId' => $fleet->id]);
+            if (!$receipt instanceof NorthpolFlight || $fleet->arrivalAt === null) {
+                throw new \RuntimeException('Engagement orbital Northpol incohérent.');
+            }
+            $this->manager->lockCurrent($receipt);
+            if ($receipt->wave->id !== $wave->id || $receipt->withdrawnAt !== null) {
+                throw new \RuntimeException('Le reçu orbital ne correspond pas à la vague.');
+            }
+            $expiry = new \DateTimeImmutable($fleet->arrivalAt->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
+            $receipt->composition = [];
+            if ($next !== null && $next->startsAt->format('Y-m-d H:i:s') < $expiry->format('Y-m-d H:i:s')) {
+                $receipt->composition = $survivors;
+                $receipt->wave = $next;
+            } elseif ($this->clock->now() >= $expiry) {
+                // L’expiration a pu être traitée avant cette vague. Réarmer une seule
+                // échéance avec un nouveau jeton dans la transaction du dernier combat.
+                $this->dispatch->schedule($fleet);
+                $receipt->dispatchToken = $fleet->dispatchToken;
+            }
 
             return;
         }

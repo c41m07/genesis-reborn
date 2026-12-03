@@ -1052,9 +1052,15 @@ de séjour, transfert ou perte automatique. Notification unique ; une reprise
 manuelle après devis utilise seulement la réserve existante et une colonie
 possédée et découverte. Sans solution, l’attente persiste.
 
-## Défense de Northpol (en préparation)
+## Défense de Northpol
 
-Le bénéficiaire reçoit son convoi sur sa colonie principale, la plus ancienne encore possédée au moment de la programmation, sauf s’il a choisi une autre de ses colonies avant l’heure prévue du départ. Le convoi ne nécessite pas de connexion. Si la cargaison entière ne peut être livrée ou si la destination n’appartient plus au bénéficiaire, il peut récupérer le lot entier après l’heure d’arrivée sur une colonie à lui disposant de la place nécessaire. Aucun versement partiel ni envoi automatique vers une autre colonie. Voir le [suivi de l’événement](DEFENSE_NORTHPOL.md).
+Northpol accueille tout joueur de l’univers en allié. Le point de rendez-vous ne peut pas être attaqué ni déclaré ennemi. Depuis le tableau, ouvrez **Préparer une flotte**. Une durée de 0 heure engage la flotte sur la vague choisie. Une orbite de 1 à 168 heures réserve aussi son carburant de stationnement. Les survivants défendent ensemble chaque vague qui commence entre leur arrivée incluse et la fin d’orbite exclue. Ils rentrent à l’expiration de l’orbite. Un rappel entre les combats consomme le carburant d’orbite au prorata du temps passé.
+
+Les douze vagues reprennent les flottes des missions pirates T1 1 à 12 dans l’univers de l’édition. Elles débutent toutes les deux heures, de 00 h 30 à 22 h 30 le même jour, heure de Paris. Les journées de changement d’heure ne permettent pas cette cadence et sont exclues de la programmation.
+
+Après résolution des douze vagues, il faut neuf victoires collectives et au moins deux vagues créditées au joueur. Seuls les dégâts effectivement infligés aux pirates donnent un crédit, une fois par joueur et par vague. Chaque bénéficiaire reçoit la valeur catalogue intégrale des pirates détruits sur chacune de ses vagues créditées, y compris les défaites. Les matériaux et les prix unitaires sont ceux de la publication. Par exemple, si deux joueurs éligibles ont contribué à une vague où les pirates détruits valent 300 métal et 100 nano, chacun ajoute 300 métal et 100 nano à son convoi. Une vague sans pirate détruit rapporte zéro.
+
+Le convoi part et peut être livré dès le dernier résultat, sans durée de trajet supplémentaire. La colonie par défaut est la plus ancienne encore possédée. Le joueur peut désigner une autre de ses colonies avant le départ prévu. Si sa destination est perdue ou manque de place, le lot entier reste récupérable sur une colonie lui appartenant. [Guide Northpol](DEFENSE_NORTHPOL.md).
 
 ## Calendrier de l’Avent
 

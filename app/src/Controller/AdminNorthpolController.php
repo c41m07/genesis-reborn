@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Entity\{Player, Universe};
-use App\Repository\GameRepository;
-use App\Service\Northpol\{NorthpolAdministration, NorthpolOutcome};
+use App\Entity\{NorthpolEdition, Player, Universe};
+use App\Repository\{AdminReadRepository, GameRepository};
+use App\Service\Northpol\{NorthpolAdministration, NorthpolOutcome, NorthpolPirateWaves, NorthpolPublication};
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\{Request, Response};
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -18,7 +19,7 @@ final class AdminNorthpolController extends AbstractController
     private const PREVIEW = 'admin_northpol_preview';
 
     #[Route('/admin/events/northpol', name: 'app_admin_game_event_northpol', methods: ['GET', 'POST'])]
-    public function form(Request $request, GameRepository $game, NorthpolAdministration $northpol): Response
+    public function form(Request $request, GameRepository $game, NorthpolAdministration $northpol, AdminReadRepository $reads): Response
     {
         $actor = $this->actor();
         $session = $request->getSession();
@@ -64,6 +65,7 @@ final class AdminNorthpolController extends AbstractController
         return $this->privatePage('admin/northpol_form.html.twig', $values + [
             'universes' => $universes,
             'systems' => $systems,
+            'listing' => $reads->northpolDrafts($values['universeId'], $request->query->getInt('page', 1)),
         ], $status);
     }
 
@@ -101,6 +103,54 @@ final class AdminNorthpolController extends AbstractController
         ], $status);
     }
 
+    #[Route('/admin/events/northpol/editions/{id}', name: 'app_admin_game_event_northpol_edition', requirements: ['id' => '[1-9][0-9]{0,9}'], methods: ['GET', 'POST'])]
+    public function edition(
+        int $id,
+        Request $request,
+        AdminReadRepository $reads,
+        GameRepository $game,
+        NorthpolPublication $publication,
+        NorthpolPirateWaves $pirates,
+        NorthpolAdministration $administration,
+        #[Autowire('%kernel.environment%')] string $environment,
+    ): Response {
+        $actor = $this->actor();
+        $edition = $game->find(NorthpolEdition::class, $id);
+        if (!$edition instanceof NorthpolEdition) {
+            throw $this->createNotFoundException();
+        }
+
+        // La publication de cette version pilote reste réservée au dev et aux tests.
+        $testPublication = in_array($environment, ['dev', 'test'], true);
+        if ($request->isMethod('POST')) {
+            $calendar = $request->request->getString('calendar');
+            $action = $request->request->getString('action', 'publish');
+            if (!in_array($action, ['publish', 'reschedule'], true) || ($action === 'publish' && !$testPublication)
+                || !$this->isCsrfTokenValid('northpol_'.$action.'_'.$id.'_'.$calendar, $request->request->getString('_token'))) {
+                throw $this->createAccessDeniedException();
+            }
+            try {
+                if ($action === 'reschedule') {
+                    $administration->reschedule($actor, $edition, $request->request->getString('firstDay'), $calendar);
+                    $this->addFlash('success', 'Journée enregistrée. Vérifiez les douze horaires avant de publier.');
+                } else {
+                    $published = $publication->publish($actor, $edition, $pirates->plans(...), NorthpolPirateWaves::REWARD, $calendar);
+                    $this->addFlash('success', $published ? 'Édition de test publiée. Les douze vagues sont programmées.' : 'Cette édition est déjà publiée.');
+                }
+            } catch (\DomainException $error) {
+                $this->addFlash('error', $error->getMessage());
+            }
+
+            return $this->redirectToRoute('app_admin_game_event_northpol_edition', ['id' => $id], Response::HTTP_SEE_OTHER);
+        }
+
+        return $this->privatePage('admin/northpol_edition.html.twig', [
+            'edition' => $edition,
+            'waves' => $reads->northpolCalendar($edition),
+            'testPublication' => $testPublication,
+        ]);
+    }
+
     private function actor(): Player
     {
         $user = $this->getUser();
@@ -111,7 +161,7 @@ final class AdminNorthpolController extends AbstractController
         return $user;
     }
 
-    private function privatePage(string $template, array $parameters, int $status): Response
+    private function privatePage(string $template, array $parameters, int $status = Response::HTTP_OK): Response
     {
         $response = $this->render($template, $parameters, new Response(status: $status));
         $response->setPrivate();

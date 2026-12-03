@@ -11,7 +11,7 @@ async function login(page, email, password) {
     await expect(page).toHaveURL(/univers$/);
 }
 
-test('Northpol admin : onglets, aperçu privé et enregistrement sans armer les vagues', async ({ page, browser, baseURL }, info) => {
+test('Northpol admin : brouillon privé, réouverture et publication de test', async ({ page, browser, baseURL }, info) => {
     test.setTimeout(110000);
     const project = process.env.BROWSER_ROUTER;
     const suffix = crypto.randomUUID().slice(0, 8);
@@ -45,20 +45,20 @@ test('Northpol admin : onglets, aperçu privé et enregistrement sans armer les 
     await page.getByLabel('Univers', { exact: true }).selectOption(universe);
     await page.getByRole('button', { name: 'Afficher les systèmes' }).click();
     await page.getByLabel('Système de rendez-vous').selectOption(system);
-    await page.getByLabel('Premier jour des vagues').fill(day);
+    await page.getByLabel('Journée de l’événement').fill(day);
     await page.getByRole('button', { name: 'Vérifier le calendrier' }).click();
     await expect(page).toHaveURL(/\/northpol\/apercu\/[a-f0-9]{32}$/);
     const old = page.url();
     await expect(page.locator('[data-northpol-wave]')).toHaveCount(12);
-    await expect(page.getByRole('columnheader', { name: '12:30' })).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: '20:30' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Convoi de récompenses' })).toContainText('00:00');
+    await expect(page.getByRole('cell', { name: '00:30', exact: true })).toBeVisible();
+    await expect(page.getByRole('cell', { name: '22:30', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Convoi de récompenses' })).toContainText('résolution des douze vagues');
     await expect(page.getByRole('button', { name: /publier/i })).toHaveCount(0);
     expect(Number(queryIsolatedSql(project, 'SELECT COUNT(*) FROM northpol_edition'))).toBe(0);
     await page.screenshot({ path: info.outputPath('admin-northpol-1920.png'), fullPage: true });
 
     await page.getByRole('link', { name: 'Modifier', exact: true }).click();
-    await expect(page.getByLabel('Premier jour des vagues')).toHaveValue(day);
+    await expect(page.getByLabel('Journée de l’événement')).toHaveValue(day);
     await expect(page.getByLabel('Système de rendez-vous')).toHaveValue(system);
     await page.getByRole('button', { name: 'Vérifier le calendrier' }).click();
     await expect(page).not.toHaveURL(old);
@@ -91,4 +91,39 @@ test('Northpol admin : onglets, aperçu privé et enregistrement sans armer les 
     expect(Number(queryIsolatedSql(project, 'SELECT COUNT(*) FROM northpol_wave WHERE work_token IS NULL'))).toBe(12);
     expect(Number(queryIsolatedSql(project, "SELECT COUNT(*) FROM outbox_message WHERE kind LIKE 'northpol_%'"))).toBe(0);
     expect(Number(queryIsolatedSql(project, "SELECT COUNT(*) FROM admin_audit_log WHERE action='northpol_draft_prepared'"))).toBe(1);
+    // Un brouillon antérieur à la cadence journalière conserve son identité lors de la reprise.
+    runIsolatedSql(project, 'UPDATE northpol_edition SET starts_at=starts_at + INTERVAL 12 HOUR, delivery_at=delivery_at + INTERVAL 7 DAY');
+    runIsolatedSql(project, "UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END, '$.theme', 'light') WHERE email='" + email + "'");
+    await page.goto(root);
+    await expect(page.locator('body')).toHaveAttribute('data-theme', 'light');
+    await page.getByRole('link', { name: /Ouvrir le brouillon/ }).press('Enter');
+    const detail = page.url();
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Publier l’édition de test' })).toHaveCount(0);
+    await page.getByLabel('Journée de l’événement (Paris)').fill(day);
+    await page.getByRole('button', { name: 'Enregistrer la journée' }).click();
+    await expect(page.getByText('Journée enregistrée.', { exact: false })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Calendrier des vagues' }).getByRole('listitem')).toHaveCount(12);
+    const publish = page.getByRole('button', { name: 'Publier l’édition de test' });
+    const csrf = await publish.locator('..').locator('input[name="_token"]').inputValue();
+    const calendar = await publish.locator('..').locator('input[name="calendar"]').inputValue();
+    const denied = await page.request.post(detail, { form: { _token: 'invalid' }, maxRedirects: 0 });
+    expect(denied.headers().location).toBe('/acces-refuse');
+    expect(Number(queryIsolatedSql(project, 'SELECT COUNT(*) FROM northpol_edition WHERE published_at IS NOT NULL'))).toBe(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await publish.press('Enter');
+    await expect(page.getByText('Édition de test publiée. Les douze vagues sont programmées.')).toBeVisible();
+    await expect(publish).toHaveCount(0);
+    const replay = await page.request.post(detail, { form: { _token: csrf, calendar }, maxRedirects: 0 });
+    expect(replay.status()).toBe(303);
+    expect(Number(queryIsolatedSql(project, 'SELECT COUNT(*) FROM northpol_wave WHERE work_token IS NOT NULL'))).toBe(12);
+    expect(Number(queryIsolatedSql(project, "SELECT COUNT(*) FROM admin_audit_log WHERE action='northpol_edition_published'"))).toBe(1);
+    await page.getByRole('link', { name: 'Retour aux brouillons' }).click();
+    await expect(page.getByText('Aucun brouillon dans cet univers.')).toBeVisible();
+    await page.goto('/univers');
+    await page.locator('article.universe-card').filter({ has: page.getByRole('heading', { name: /Omega/ }) }).getByRole('button').click();
+    await page.goto('/evenements');
+    await page.getByRole('link', { name: 'Ouvrir le tableau de défense' }).click();
+    await expect(page.locator('.northpol-wave')).toHaveCount(12);
 });

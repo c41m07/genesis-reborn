@@ -68,12 +68,18 @@ final class NorthpolFleetController extends AbstractController
         $origin = $byId[$originId] ?? null;
         $available = $origin instanceof Planet ? $this->departure->available($member, $origin) : [];
         $composition = $retained['composition'] ?? [];
+        $orbitHours = (int) ($retained['orbitHours'] ?? 0);
         $speed = (int) ($retained['speed'] ?? 100);
         $error = $suggested = $review = $quoteKey = null;
 
         if ($request->isMethod('POST') && $origin instanceof Planet) {
             try {
                 $composition = $this->composition($posted->all('ships'), $catalog, $fleetLimit);
+                $duration = $posted->getString('orbitHours', '0');
+                if (!preg_match('/^(?:0|[1-9][0-9]{0,2})$/D', $duration)) {
+                    throw new \DomainException('Saisissez un nombre entier d’heures d’orbite.');
+                }
+                $orbitHours = (int) $duration;
                 $speed = $posted->getInt('speed');
                 if ($speed < 10 || $speed > 100 || $speed % 10 !== 0) {
                     throw new \DomainException('Choisissez une vitesse de 10 à 100 %.');
@@ -82,7 +88,12 @@ final class NorthpolFleetController extends AbstractController
                 if (!$wave instanceof NorthpolWave || $wave->edition->id !== $id) {
                     throw new \DomainException('Ce créneau est terminé ou indisponible. Choisissez une vague à venir.');
                 }
-                $review = $this->departure->preview($member, $origin, $wave, $composition, $speed / 100);
+                $review = $this->departure->preview($member, $origin, $wave, $composition, $speed / 100, $orbitHours);
+                if ($review['orbitEnd'] !== null) {
+                    $review['coveredWaves'] = array_column(array_filter($waves, static fn (array $candidate): bool =>
+                        $candidate['startsAt'] >= $review['arrival'] && $candidate['startsAt'] < $review['orbitEnd']
+                    ), 'waveNumber');
+                }
                 if ($review['arrival'] > $waves[$waveId]['startsAt']) {
                     $error = 'À cette vitesse, la flotte arriverait après le début de la vague.';
                     foreach ($waves as $candidate) {
@@ -98,7 +109,7 @@ final class NorthpolFleetController extends AbstractController
                     // La confirmation ne reçoit aucun coût, vaisseau ni identifiant de vague modifiable.
                     $quotes[$quoteKey] = [
                         'scope' => $scope, 'origin' => $originId, 'wave' => $waveId, 'composition' => $composition,
-                        'speed' => $speed, 'seconds' => $review['movement']['seconds'], 'fuel' => $review['movement']['total_fuel'],
+                        'speed' => $speed, 'orbitHours' => $orbitHours, 'seconds' => $review['movement']['seconds'], 'fuel' => $review['movement']['total_fuel'],
                     ];
                     $session->set(self::QUOTES, array_slice($quotes, -6, null, true));
                 }
@@ -109,7 +120,7 @@ final class NorthpolFleetController extends AbstractController
 
         $response = $this->render('northpol/fleet.html.twig', compact(
             'board', 'waves', 'colonies', 'origin', 'available', 'catalog', 'fleetLimit', 'waveId',
-            'speed', 'composition', 'error', 'review', 'suggested', 'quoteKey', 'csrf',
+            'speed', 'orbitHours', 'composition', 'error', 'review', 'suggested', 'quoteKey', 'csrf',
         ));
         $response->setPrivate();
         $response->headers->addCacheControlDirective('no-store');
@@ -135,7 +146,7 @@ final class NorthpolFleetController extends AbstractController
         try {
             $flight = $this->departure->send($member, $origin, $wave, $quote['composition'], $quote['speed'] / 100, $key, [
                 'seconds' => $quote['seconds'], 'fuel' => $quote['fuel'],
-            ]);
+            ], $quote['orbitHours'] ?? 0);
         } catch (\DomainException $failure) {
             $request->getSession()->set(self::DRAFT, $quote);
             $this->addFlash('error', $failure->getMessage());
@@ -145,7 +156,9 @@ final class NorthpolFleetController extends AbstractController
 
         $this->addFlash('success', $flight === null
             ? 'Ce départ était déjà enregistré. Aucun autre vaisseau n’a été envoyé.'
-            : 'Flotte envoyée pour défendre Northpol. Carburant aller-retour réservé.');
+            : (($quote['orbitHours'] ?? 0) > 0
+                ? 'Flotte envoyée vers Northpol. Carburant du trajet et de l’orbite réservé.'
+                : 'Flotte envoyée pour défendre Northpol. Carburant aller-retour réservé.'));
 
         return $this->redirectToRoute('app_northpol', ['id' => $id], Response::HTTP_SEE_OTHER);
     }

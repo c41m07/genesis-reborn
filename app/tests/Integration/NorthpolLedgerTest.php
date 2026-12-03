@@ -12,7 +12,7 @@ use App\MessageHandler\{FleetArrivedHandler, NorthpolConvoyDueHandler, NorthpolR
 use App\Service\Colony\ResourceService;
 use App\Service\Fleet\FleetRecallService;
 use App\Service\Notification\OutboxRelay;
-use App\Service\Northpol\{NorthpolAdministration, NorthpolArrival, NorthpolBattleSnapshot, NorthpolConvoyWork, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolPublication, NorthpolRecipe, NorthpolRewardLedger, NorthpolRewardsWork, NorthpolSchedule, NorthpolWaveResolution, NorthpolWaveWork};
+use App\Service\Northpol\{NorthpolAdministration, NorthpolArrival, NorthpolBattleSnapshot, NorthpolConvoyWork, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolPirateWaves, NorthpolPublication, NorthpolRecipe, NorthpolRewardLedger, NorthpolRewardsWork, NorthpolSchedule, NorthpolWaveResolution, NorthpolWaveWork};
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -20,6 +20,8 @@ use Symfony\Component\Clock\MockClock;
 
 final class NorthpolLedgerTest extends KernelTestCase
 {
+    use \App\Tests\Support\WaitsForDatabaseLock;
+
     private EntityManagerInterface $em;
     private MockClock $clock;
     private NorthpolLedger $ledger;
@@ -41,7 +43,14 @@ final class NorthpolLedgerTest extends KernelTestCase
         $tool->dropSchema($metadata);
         $tool->createSchema($metadata);
 
-        $this->schedule = NorthpolSchedule::startingOn('2026-12-18', 600);
+        // Les éditions déjà publiées conservent leurs horaires et leurs convois différés.
+        $waves = [];
+        $start = new \DateTimeImmutable('2026-12-18T11:30:00Z');
+        for ($day = 0; $day < 6; ++$day) {
+            $waves[count($waves) + 1] = $start->modify("+$day days");
+            $waves[count($waves) + 1] = $start->modify("+$day days +8 hours");
+        }
+        $this->schedule = NorthpolSchedule::fromCalendar($waves, 600, new \DateTimeImmutable('2026-12-24T08:00:00Z'), new \DateTimeImmutable('2026-12-24T23:00:00Z'));
         $this->clock = new MockClock('2026-12-18T11:40:00Z');
         $this->ledger = new NorthpolLedger($this->em, new GameManager($this->em), $this->clock, new NorthpolOutcome());
         $this->member = $this->createMembership('alpha');
@@ -67,9 +76,9 @@ final class NorthpolLedgerTest extends KernelTestCase
         [$admin, $system, $service] = $this->adminDraftFixture();
         $preview = $service->preview($admin, $this->member->universe->id, $system->id, '2026-12-19');
         self::assertCount(12, $preview['schedule']->waves);
-        self::assertSame('2026-12-19T11:30:00+00:00', $preview['schedule']->waves[1]->format(DATE_ATOM));
-        self::assertSame('2026-12-25T08:00:00+00:00', $preview['schedule']->dispatchAt->format(DATE_ATOM));
-        self::assertSame('2026-12-25T23:00:00+00:00', $preview['schedule']->deliveryAt->format(DATE_ATOM));
+        self::assertSame('2026-12-18T23:30:00+00:00', $preview['schedule']->waves[1]->format(DATE_ATOM));
+        self::assertSame('2026-12-19T21:40:00+00:00', $preview['schedule']->dispatchAt->format(DATE_ATOM));
+        self::assertSame('2026-12-19T21:40:00+00:00', $preview['schedule']->deliveryAt->format(DATE_ATOM));
         self::assertSame(0, $this->em->getRepository(NorthpolEdition::class)->count());
         self::assertSame(0, $this->em->getRepository(AdminAuditLog::class)->count());
 
@@ -91,7 +100,7 @@ final class NorthpolLedgerTest extends KernelTestCase
     {
         [$admin, $system, $service] = $this->adminDraftFixture();
         $world = $this->member->universe;
-        $world->endsAt = new \DateTimeImmutable('2026-12-25T22:59:59Z');
+        $world->endsAt = new \DateTimeImmutable('2026-12-19T21:39:59Z');
         $this->em->flush();
         foreach ([
             [$this->otherMember->player, $world->id, 'réservée à l’administration', '2026-12-19'],
@@ -337,6 +346,113 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertEqualsWithDelta($reserved / 2, $fleet->reservedFuel, 0.000001);
         self::assertSame(1, $this->em->getRepository(FleetFuelExpense::class)->count(['fleetId' => $fleet->id]));
         self::assertSame(2, $this->em->find(FleetShip::class, $shipId)->quantity);
+    }
+
+    public function testOrbitDefendsWithSurvivorsWhenWavesAndExpiryRunConcurrently(): void
+    {
+        $this->schedule = NorthpolSchedule::startingOn('2026-12-19', 600);
+        $this->clock = new MockClock('2026-12-18T23:40:00Z');
+        [$origin, $first, $stock] = $this->prepareDeparture();
+        $container = self::getContainer();
+        $waves = $this->em->getRepository(NorthpolWave::class)->findBy(['edition' => $first->edition], ['waveNumber' => 'ASC']);
+        $second = $waves[1];
+        $third = $waves[2];
+        $work = $container->get(NorthpolWaveWork::class);
+        foreach ([$first, $second, $third] as $wave) {
+            $work->schedule($wave, [$this->raider()], [], 1, 37, 5, 1);
+        }
+        $receipt = $container->get(NorthpolDeparture::class)->send(
+            $this->member, $origin, $second, ['fighter' => ['basic' => 3]], 1, str_repeat('a', 32), orbitHours: 3,
+        );
+        self::assertSame($first->id, $receipt->wave->id);
+        $fleet = $this->em->find(Fleet::class, $receipt->fleetId);
+        $outbound = new FleetArrived($fleet->id, $fleet->dispatchToken);
+        $arrival = $container->get(FleetArrivedHandler::class);
+        $this->clock->sleep($fleet->travelSeconds);
+        $arrival($outbound);
+        $arrival($outbound);
+        self::assertSame('orbiting', $fleet->status);
+        self::assertGreaterThan(0, $fleet->orbitFuel);
+        self::assertEquals($receipt->dueAt->modify('+3 hours'), $fleet->arrivalAt);
+        $expiry = new FleetArrived($fleet->id, $fleet->dispatchToken);
+        $this->clock->modify('+3 hours');
+        $work->process($second->id, $second->workToken);
+        self::assertNull($second->battleInput);
+        self::assertTrue($second->awaitingArrivals);
+        $arrival($expiry);
+        self::assertSame('orbiting', $fleet->status);
+        $work->process($first->id, $first->workToken);
+        self::assertSame($second->id, $receipt->wave->id);
+        self::assertSame(2, $receipt->composition[0]['quantity']);
+        self::assertFalse($second->awaitingArrivals);
+
+        // Les deux workers se présentent réellement sur le même verrou MariaDB.
+        $db = $this->em->getConnection();
+        $workers = [];
+        $db->beginTransaction();
+        try {
+            $db->fetchOne('SELECT id FROM player_universe WHERE id = ? FOR UPDATE', [$this->member->id]);
+            foreach ([['wave', $second->id, $second->workToken], ['expiry', $fleet->id, $expiry->dispatchToken]] as [$kind, $id, $token]) {
+                $worker = new \Symfony\Component\Process\Process([
+                    PHP_BINARY, dirname(__DIR__).'/Support/concurrent_northpol.php', $this->clock->now()->format(DATE_ATOM), $kind, (string) $id, $token,
+                ], timeout: 25);
+                $workers[] = $worker;
+                $worker->start();
+                $this->waitForLock($worker, 'player_universe');
+            }
+            $db->commit();
+            foreach ($workers as $worker) {
+                self::assertSame(0, $worker->wait(), $worker->getErrorOutput());
+            }
+        } finally {
+            if ($db->isTransactionActive()) {
+                $db->rollBack();
+            }
+            foreach ($workers as $worker) {
+                $worker->stop();
+            }
+        }
+        $this->em->refresh($second);
+        $this->em->refresh($fleet);
+        $this->em->refresh($receipt);
+        self::assertSame(2, $second->battleInput['defenders'][0]['units'][0]['quantity']);
+        self::assertSame([], $receipt->composition);
+        self::assertNotNull($second->resolvedAt);
+        $work->process($second->id, $second->workToken);
+        $arrival($expiry);
+        $arrival(new FleetArrived($fleet->id, $fleet->dispatchToken));
+        self::assertSame('returning', $fleet->status);
+        self::assertEquals(0, $fleet->orbitFuel);
+        $this->clock->modify('+2 hours');
+        $arrival(new FleetArrived($fleet->id, $fleet->dispatchToken));
+        $work->process($third->id, $third->workToken);
+        self::assertSame([], $third->battleInput['defenders']);
+        self::assertSame('completed', $fleet->status);
+        self::assertSame(2, $this->em->getRepository(NorthpolContribution::class)->count(['membership' => $this->member]));
+        self::assertSame(3, $this->em->getRepository(FleetFuelExpense::class)->count(['fleetId' => $fleet->id]));
+        self::assertSame(4, $stock->quantity);
+    }
+
+    public function testAnOrbiterCanRecallEarlyAndBurnsOnlyTheElapsedOrbit(): void
+    {
+        [$origin, $wave] = $this->prepareDeparture();
+        $container = self::getContainer();
+        $receipt = $container->get(NorthpolDeparture::class)->send(
+            $this->member, $origin, $wave, ['fighter' => ['basic' => 3]], 1, str_repeat('b', 32), orbitHours: 2,
+        );
+        $fleet = $this->em->find(Fleet::class, $receipt->fleetId);
+        $arrival = $container->get(FleetArrivedHandler::class);
+        $this->clock->sleep($fleet->travelSeconds);
+        $arrival(new FleetArrived($fleet->id, $fleet->dispatchToken));
+        $this->clock->sleep(120);
+        $recall = $container->get(FleetRecallService::class);
+        $quote = $recall->preview($this->member, $fleet);
+        self::assertEqualsWithDelta($fleet->orbitFuel / 60, $quote['spent_now'], 0.000001);
+        self::assertGreaterThan(0, $quote['unused_fuel']);
+        self::assertTrue($recall->recall($this->member, $fleet->id, null, $quote['version'], str_repeat('c', 32)));
+        self::assertNotNull($receipt->withdrawnAt);
+        $this->clock->modify('+1 hour');
+        self::assertSame([], $container->get(NorthpolFlights::class)->lineup($wave));
     }
 
     public function testAnArrivedNorthpolFleetStaysVisibleOnlyInItsOwnersMissions(): void
@@ -649,8 +765,14 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM admin_audit_log'));
     }
 
-    public function testNorthpolRecipePlaysFromPublicationToOneConvoyReceipt(): void
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    public function testNorthpolRecipePlaysFromPublicationToOneConvoyReceipt(bool $valueDestroyed): void
     {
+        if ($valueDestroyed) {
+            $this->schedule = NorthpolSchedule::startingOn('2026-12-19', 600);
+            $this->clock = new MockClock('2026-12-18T23:40:00Z');
+        }
         [$colony, $first, $ship, $hydrogen] = $this->prepareDeparture();
         $edition = $first->edition;
         $editionId = $edition->id;
@@ -666,7 +788,13 @@ final class NorthpolLedgerTest extends KernelTestCase
         $publication = $this->publication();
         $board = $container->get(NorthpolBoardRepository::class);
         self::assertNull($board->published($this->member));
-        self::assertTrue($publication->publish($actor, $edition, NorthpolRecipe::plans(), NorthpolRecipe::packages()));
+        $plans = NorthpolRecipe::plans();
+        if ($valueDestroyed) {
+            foreach (array_keys($plans) as $number) {
+                $plans[$number]['raiders'][0]['replacement_cost'] = ['metal' => 5];
+            }
+        }
+        self::assertTrue($publication->publish($actor, $edition, $plans, $valueDestroyed ? NorthpolPirateWaves::REWARD : NorthpolRecipe::packages()));
         self::assertFalse($publication->publish($actor, $edition, [], []));
         self::assertSame($editionId, $board->published($this->member)->id);
         self::assertNull($board->published($this->otherMember, $editionId));
@@ -704,6 +832,16 @@ final class NorthpolLedgerTest extends KernelTestCase
             $this->clock->sleep($delta);
         };
         $drain();
+        if ($valueDestroyed) {
+            $edition = $this->em->find(NorthpolEdition::class, $editionId);
+            $colony = $this->em->find(Planet::class, $colonyId);
+            $member = $this->em->find(PlayerUniverse::class, $memberId);
+            $other = $this->em->find(PlayerUniverse::class, $this->otherMember->id);
+            self::assertFalse($container->get(NorthpolConvoyWork::class)->preselectDestination($other, $edition, $colony));
+            self::assertTrue($container->get(NorthpolConvoyWork::class)->preselectDestination($member, $edition, $colony));
+            $this->em->refresh($edition);
+            self::assertSame($colonyId, $edition->rewardDestinations[$memberId]);
+        }
 
         foreach ($this->schedule->waves as $number => $start) {
             $edition = $this->em->find(NorthpolEdition::class, $editionId);
@@ -721,7 +859,17 @@ final class NorthpolLedgerTest extends KernelTestCase
                 $drain();
             }
             $advance($start->modify('+10 minutes'));
-            $drain();
+            if ($valueDestroyed && $number === 12) {
+                $this->metalAtClock($colonyId);
+                $metal = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $colonyId, 'resourceType' => 'metal']);
+                $metal->currentStock = 100.0;
+                $this->em->flush();
+                $beforeDelivery = $this->metalAtClock($colonyId);
+                $drain();
+                self::assertSame($beforeDelivery + 45, $this->metalAtClock($colonyId));
+            } else {
+                $drain();
+            }
             $advance($start->modify('+30 minutes'));
             $drain();
         }
@@ -733,6 +881,14 @@ final class NorthpolLedgerTest extends KernelTestCase
         $reward = $this->em->getRepository(NorthpolReward::class)->findOneBy(['edition' => $editionId, 'membership' => $memberId]);
         self::assertNotNull($reward);
         self::assertSame(4, $reward->tier);
+        self::assertSame($valueDestroyed ? 45 : 180, $reward->cargo['resources']['metal']);
+        if ($valueDestroyed) {
+            self::assertEquals($this->schedule->dispatchAt, $reward->dispatchedAt);
+            self::assertEquals($this->schedule->deliveryAt, $reward->deliveredAt);
+            self::assertSame(1, $this->em->getRepository(NorthpolReward::class)->count());
+            self::assertNotNull($reward->deliverySnapshot);
+            return;
+        }
         self::assertNull($reward->deliveredAt);
         $rewardId = $reward->id;
         $this->metalAtClock($colonyId);
@@ -752,6 +908,56 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame($before + $delivered->cargo['resources']['metal'], $this->metalAtClock($colonyId));
         self::assertSame(1, $this->em->getRepository(NorthpolReward::class)->count());
         self::assertNotNull($delivered->deliverySnapshot);
+    }
+
+    public function testPiratePlansUseTheTwelveCanonicalT1EncountersAndFrozenPrices(): void
+    {
+        $container = self::getContainer();
+        $catalog = $container->get(\App\Service\Catalog\GameCatalog::class);
+        $pirates = $container->get(\App\Service\PirateCampaign\PirateCampaignCatalogue::class);
+        $world = $this->member->universe;
+        $plans = (new NorthpolPirateWaves($pirates, $catalog))->plans($world);
+        self::assertSame(range(1, 12), array_keys($plans));
+        foreach (array_slice($pirates->campaignKeys(1), 0, 12) as $i => $key) {
+            $scenario = $pirates->prepareForServer($key, $world)->battleForServer()->snapshot();
+            $units = $plans[$i + 1]['raiders'];
+            foreach ($units as $index => $unit) {
+                self::assertSame('basic', $unit['tier']);
+                $definition = $catalog->getTierForUniverse($world, 'ships', $unit['slug'], 'basic');
+                self::assertSame($catalog->costs($definition, 1, 1, 'ships'), $unit['replacement_cost']);
+                unset($units[$index]['replacement_cost']);
+            }
+            self::assertSame($scenario['units'], $units);
+            foreach (['modifiers', 'rounds', 'recharge'] as $setting) {
+                self::assertSame($scenario[$setting], $plans[$i + 1][$setting]);
+            }
+        }
+    }
+
+    public function testEachMemberEarnsTheEntirePirateValueOfOnlyTheirCreditedWaves(): void
+    {
+        $second = $this->createMembership('wing', $this->member->universe);
+        $third = $this->createMembership('single', $this->member->universe);
+        $this->em->flush();
+        $edition = $this->ledger->prepare($this->member->universe, $this->schedule);
+        $edition->rewardPackages = NorthpolPirateWaves::REWARD;
+        $this->em->flush();
+        $this->clock->modify('+7 days');
+        $waves = $this->em->getRepository(NorthpolWave::class)->findBy(['edition' => $edition], ['waveNumber' => 'ASC']);
+        foreach ($waves as $wave) {
+            $contributors = match ($wave->waveNumber) {
+                1 => [$this->member->id, $second->id, $third->id],
+                2 => [$this->member->id],
+                3 => [$second->id],
+                default => [],
+            };
+            self::assertTrue($this->ledger->record($wave, $wave->waveNumber > 3, $contributors, ['nano' => 10 * $wave->waveNumber]));
+        }
+        $rewards = self::getContainer()->get(NorthpolRewardLedger::class);
+        self::assertSame(['nano' => 30], $rewards->reserve($edition, $this->member, $edition->rewardPackages)->cargo['resources']);
+        self::assertSame(['nano' => 40], $rewards->reserve($edition, $second, $edition->rewardPackages)->cargo['resources']);
+        self::assertNull($rewards->reserve($edition, $third, $edition->rewardPackages));
+        self::assertNull($rewards->reserve($edition, $this->otherMember, $edition->rewardPackages));
     }
 
     private function publication(): NorthpolPublication

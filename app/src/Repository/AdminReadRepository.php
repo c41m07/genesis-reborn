@@ -2,7 +2,7 @@
 
 namespace App\Repository;
 
-use App\Entity\{AdminAuditLog, MessageReport, Player, PlayerReport};
+use App\Entity\{AdminAuditLog, MessageReport, NorthpolEdition, NorthpolWave, Player, PlayerReport};
 use App\Service\Search\SearchCriteria;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -160,6 +160,29 @@ final class AdminReadRepository
     {
         $query = $this->em->createQueryBuilder()->select('d', 'u')->from(\App\Entity\GuildProjectDefinition::class, 'd')->join('d.universe', 'u');
         return $this->page($query, 'd', $page, ['d.id' => 'DESC']);
+    }
+
+    /** @return array{entries:list<array<string,mixed>>,total:int,page:int,pages:int} */
+    public function northpolDrafts(int $universeId, int $page): array
+    {
+        $query = $this->em->createQueryBuilder()
+            ->select('e.id, e.startsAt, u.name AS universeName, s.name AS systemName')
+            ->from(NorthpolEdition::class, 'e')->join('e.universe', 'u')
+            ->leftJoin('e.destinationSystem', 's')->where('e.publishedAt IS NULL');
+        if ($universeId !== 0) {
+            $query->andWhere('u.id = :universe')->setParameter('universe', $universeId);
+        }
+
+        return $this->page($query, 'e', $page, ['e.id' => 'DESC']);
+    }
+
+    /** @return list<array{waveNumber:int,startsAt:\DateTimeImmutable}> */
+    public function northpolCalendar(NorthpolEdition $edition): array
+    {
+        return $this->em->createQueryBuilder()
+            ->select('w.waveNumber, w.startsAt')->from(NorthpolWave::class, 'w')
+            ->where('w.edition = :edition')->setParameter('edition', $edition)
+            ->orderBy('w.waveNumber', 'ASC')->getQuery()->getArrayResult();
     }
 
     public function gameEvents(bool $archived, int $page): array

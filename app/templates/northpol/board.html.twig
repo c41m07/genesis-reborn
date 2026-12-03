@@ -1,6 +1,7 @@
 {% extends 'base.html.twig' %}
 {% block title %}Défense de Northpol · Genesis Reborn{% endblock %}
 {% block body %}
+{% set zone = preferences.timezone|default('Europe/Paris') %}
 <div class="events-space event-redesign advent-board northpol-board" data-page-sections="disabled">
     <header class="page-heading advent-board-heading">
         <picture class="advent-heading-picture overflow-hidden" aria-hidden="true">
@@ -8,9 +9,9 @@
                  sizes="(max-width: 1020px) 100vw, calc(100vw - 260px)" alt="" width="1536" height="512" decoding="async">
         </picture>
         <div>
-            <p class="badge">{{ board.start|date('d/m', 'Europe/Paris') }} au {{ board.last|date('d/m', 'Europe/Paris') }} · Événement coopératif</p>
+            <p class="badge">{{ board.start|date('d/m', 'Europe/Paris') }}{% if board.start|date('Y-m-d', 'Europe/Paris') != board.last|date('Y-m-d', 'Europe/Paris') %} au {{ board.last|date('d/m', 'Europe/Paris') }}{% endif %} · Événement coopératif</p>
             <h1>Défense de Northpol</h1>
-            <p>Défendez le système contre les vagues pirates.</p>
+            <p>Northpol est l’alliée de tous les joueurs. Envoyez une flotte défendre une vague ou rester en orbite contre les pirates.</p>
         </div>
         <div class="advent-links"><a class="secondary" href="{{ path('app_game_events') }}">Retour aux événements</a></div>
     </header>
@@ -20,7 +21,8 @@
             <section class="panel h-100" aria-labelledby="northpol-progress">
                 <h2 id="northpol-progress">Progression de la défense</h2>
                 <p><strong>{{ board.wins }} / {{ board.waves|length }}</strong> victoires · Objectif : {{ board.goal }} victoires</p>
-                <p><strong>{{ board.credits }}</strong> contribution{{ board.credits == 1 ? '' : 's' }}{% if board.tier %} · Palier {{ board.tier }}{% endif %}</p>
+                <p><strong>{{ board.credits }}</strong> contribution{{ board.credits == 1 ? '' : 's' }}{% if board.tier and not board.pirateRewards %} · Palier {{ board.tier }}{% endif %}</p>
+                {% if board.pirateRewards %}<p>Après neuf victoires collectives et deux vagues créditées, votre convoi rapporte 100 % du coût des pirates détruits sur chacune de vos vagues créditées.</p>{% endif %}
                 <ol class="d-flex flex-wrap gap-2 list-unstyled" aria-label="Résultat des vagues">
                     {% for wave in board.waves %}
                         <li><span class="badge northpol-wave" data-result="{{ {'Victoire':'won', 'Défaite':'lost', 'À venir':'upcoming', 'Résultat en attente':'processing'}[wave.label] }}" aria-label="Vague {{ wave.waveNumber }}, {{ wave.label }}">
@@ -41,7 +43,7 @@
             <section class="panel h-100" aria-labelledby="northpol-next">
                 <h2 id="northpol-next">{% if board.next %}Vague {{ board.next.number }}{% if board.next.number == board.waves|length %} · Dernière vague{% endif %}{% else %}Prochaine vague{% endif %}</h2>
                 {% if board.next %}
-                    <p><strong><time datetime="{{ board.next.startsAt|date('c', 'UTC') }}">{{ board.next.startsAt|date('d/m à H:i', 'Europe/Paris') }}</time></strong> · heure de Paris</p>
+                    <p><strong><time datetime="{{ board.next.startsAt|date('c', 'UTC') }}">{{ board.next.startsAt|date('d/m à H:i', zone) }}</time></strong> · {{ zone }}</p>
                     <p>La flotte doit arriver au plus tard au début de la vague.</p>
                     <a class="primary" href="{{ path('app_northpol_fleet', {id: board.id, wave: board.next.id}) }}">Préparer une flotte</a>
                 {% elseif board.pending %}
@@ -59,7 +61,8 @@
                 {% elseif convoy %}
                     <p>Aucune destination valide actuellement.</p>
                 {% endif %}
-                <p>Départ le <time datetime="{{ board.dispatch|date('c', 'UTC') }}">{{ board.dispatch|date('d/m à H:i', 'Europe/Paris') }}</time> · arrivée prévue le <time datetime="{{ board.arrival|date('c', 'UTC') }}">{{ board.arrival|date('d/m à H:i', 'Europe/Paris') }}</time>, heure de Paris.</p>
+                {% if board.immediateConvoy %}<p>Livraison dès la résolution des douze vagues.</p>
+                {% else %}<p>Départ le <time datetime="{{ board.dispatch|date('c', 'UTC') }}">{{ board.dispatch|date('d/m à H:i', 'Europe/Paris') }}</time> · arrivée prévue le <time datetime="{{ board.arrival|date('c', 'UTC') }}">{{ board.arrival|date('d/m à H:i', 'Europe/Paris') }}</time>, heure de Paris.</p>{% endif %}
                 {% set stage = convoy.stage|default(null) %}
                 {% if stage == 'processing' %}
                     <p class="northpol-state" data-state="processing"><strong>Traitement en cours.</strong> Le convoi n’a pas encore été remis. Aucun rapport n’est disponible pour l’instant.</p>
@@ -76,6 +79,8 @@
                     </p>
                 {% elseif stage == 'scheduled' %}
                     <p><strong>Convoi programmé.</strong></p>
+                {% elseif board.tier and board.pirateRewards and not board.hasCreditedLosses %}
+                    <p>Aucun pirate détruit sur vos vagues créditées. Aucun convoi à recevoir.</p>
                 {% elseif board.tier %}
                     <p><strong>Récompense en préparation.</strong> Aucun convoi n’est encore programmé.</p>
                 {% else %}
@@ -88,7 +93,8 @@
                         {% include 'northpol/_cargo.html.twig' with {cargo: convoy.cargo} %}
                     </details>
                 {% endif %}
-                {% if colonies and (convoy.canChooseDestination|default(false) or convoy.canRecover|default(false)) %}
+                {% set preselect = board.immediateConvoy and not convoy and board.now < board.dispatch %}
+                {% if colonies and (preselect or convoy.canChooseDestination|default(false) or convoy.canRecover|default(false)) %}
                     <form class="d-flex flex-wrap align-items-end gap-2" method="post" action="{{ path('app_northpol_destination', {id: board.id}) }}">
                         <input type="hidden" name="_token" value="{{ csrf_token('northpol-' ~ board.id ~ '-' ~ member.id) }}">
                         <div>
@@ -99,7 +105,7 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        <button class="primary" type="submit" name="action" value="{{ convoy.canRecover ? 'recover' : 'choose' }}">{{ convoy.canRecover ? 'Récupérer le lot entier' : 'Enregistrer la destination' }}</button>
+                        <button class="primary" type="submit" name="action" value="{{ preselect ? 'preselect' : (convoy.canRecover|default(false) ? 'recover' : 'choose') }}">{{ convoy.canRecover|default(false) ? 'Récupérer le lot entier' : 'Enregistrer la destination' }}</button>
                     </form>
                 {% elseif convoy.canRecover|default(false) %}
                     <p>Le lot reste disponible. Revenez lorsque vous posséderez une colonie pouvant le recevoir.</p>

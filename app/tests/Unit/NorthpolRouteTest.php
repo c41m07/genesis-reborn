@@ -23,6 +23,19 @@ final class NorthpolRouteTest extends TestCase
         self::assertEquals($result['movement']['one_way_fuel'], array_sum(array_column($result['navigation']['legs'], 'fuel')));
     }
 
+    public function testOrbitReservesFuelForTheWholeStayAndEnforcesItsLimit(): void
+    {
+        [$route, $wave, $planet] = $this->scenario();
+        $now = $wave->startsAt->modify('-1 minute');
+        $ships = $this->ships(200);
+        $ships[0]['fuel_orbit'] = 1;
+        $quote = $route->quote($wave, $planet, $ships, 1, 1, 'proportional', $now, orbitHours: 168);
+        self::assertEquals(178, $quote['movement']['total_fuel']);
+        self::assertEquals($wave->startsAt->modify('+168 hours'), $quote['orbitEnd']);
+        $this->expectExceptionMessage('168 heures');
+        $route->quote($wave, $planet, $ships, 1, 1, 'proportional', $now, orbitHours: 169);
+    }
+
     public function testOneSecondLateIsRefused(): void
     {
         [$route, $wave, $planet] = $this->scenario();
@@ -39,22 +52,22 @@ final class NorthpolRouteTest extends TestCase
         $route->quote($wave, $planet, $this->ships(9), 1, 1, 'proportional', new \DateTimeImmutable('2026-12-18T11:29:00Z'));
     }
 
-    public function testTheSameFleetCanBarelyReachTheEveningWaveAfterAnEqualDurationReturn(): void
+    public function testTheSameFleetCanBarelyReachTheNextWaveAfterAnEqualDurationReturn(): void
     {
-        [$route, $noon, $planet] = $this->scenario();
-        $evening = new NorthpolWave($noon->edition, 2, $noon->startsAt->modify('+8 hours'), $noon->endsAt->modify('+8 hours'));
-        $oneWay = 3 * 3600 + 55 * 60;
-        $returnedAt = $noon->endsAt->modify('+'.$oneWay.' seconds');
-        $exact = $route->quote($evening, $planet, $this->ships(), 1, 235, 'proportional', $returnedAt);
+        [$route, $first, $planet] = $this->scenario();
+        $next = new NorthpolWave($first->edition, 2, $first->startsAt->modify('+2 hours'), $first->endsAt->modify('+2 hours'));
+        $oneWay = 55 * 60;
+        $returnedAt = $first->endsAt->modify('+'.$oneWay.' seconds');
+        $exact = $route->quote($next, $planet, $this->ships(), 1, 55, 'proportional', $returnedAt);
         self::assertSame($oneWay, $exact['movement']['seconds']);
-        self::assertEquals($evening->startsAt, $exact['arrival']);
+        self::assertEquals($next->startsAt, $exact['arrival']);
         self::assertEquals($returnedAt, $exact['latestDeparture']);
 
-        $slowerReturn = $noon->endsAt->modify('+4 hours');
-        $missed = $route->quote($evening, $planet, $this->ships(), 1, 240, 'proportional', $slowerReturn, enforceCutoff: false);
-        self::assertEquals($evening->startsAt->modify('+10 minutes'), $missed['arrival']);
+        $slowerReturn = $first->endsAt->modify('+1 hour');
+        $missed = $route->quote($next, $planet, $this->ships(), 1, 60, 'proportional', $slowerReturn, enforceCutoff: false);
+        self::assertEquals($next->startsAt->modify('+10 minutes'), $missed['arrival']);
         $this->expectExceptionMessage('après le début de la vague');
-        $route->quote($evening, $planet, $this->ships(), 1, 240, 'proportional', $slowerReturn);
+        $route->quote($next, $planet, $this->ships(), 1, 60, 'proportional', $slowerReturn);
     }
 
     public function testASlowerUnitMovesTheLatestDepartureEarlierOnADistantRoute(): void

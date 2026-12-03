@@ -11,7 +11,7 @@ use App\Repository\GameRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
-/** Le serveur fige explicitement le barème ; aucun formulaire ne l'arme encore. */
+/** Fige le barème de l’édition et prépare les convois après résolution des douze vagues. */
 final readonly class NorthpolRewardsWork
 {
     public function __construct(
@@ -24,7 +24,7 @@ final readonly class NorthpolRewardsWork
     ) {}
 
     /**
-     * @param array<int,array{resources?:array<string,int>,ships?:array<string,array<string,int>>}> $packages
+     * @param array<int,array{resources?:array<string,int>,ships?:array<string,array<string,int>>}>|array{mode:string} $packages
      * @param array<int,int> $destinations Colonies explicitement fournies au service, par participation.
      */
     public function configure(NorthpolEdition $edition, array $packages, array $destinations): bool
@@ -44,7 +44,9 @@ final readonly class NorthpolRewardsWork
                 return false;
             }
 
-            $edition->rewardPackages = $this->rewards->validatePackages($edition->universe, $packages);
+            $edition->rewardPackages = $packages === NorthpolPirateWaves::REWARD
+                ? NorthpolPirateWaves::REWARD
+                : $this->rewards->validatePackages($edition->universe, $packages);
             $edition->rewardDestinations = $destinations;
             $edition->rewardToken = Uuid::v4()->toRfc4122();
             // Autorise la reprise d'une édition entièrement résolue avant que

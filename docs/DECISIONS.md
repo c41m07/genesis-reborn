@@ -1,5 +1,11 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Défense de Northpol — décision du 3 décembre 2026
+
+Le propriétaire fixe les douze vagues aux rencontres 1 à 12 de la campagne Pirate T1, dans leur ordre, sur une seule journée de Paris de 00 h 30 à 22 h 30, toutes les deux heures. Après résolution des douze vagues, neuf victoires collectives et deux vagues créditées au joueur ouvrent un convoi immédiat. Chaque vague créditée rapporte au joueur 100 % du coût de construction des pirates effectivement détruits par tous les défenseurs de cette vague. Chaque bénéficiaire reçoit la totalité de sa somme personnelle, même si d’autres joueurs ont aussi obtenu un crédit sur les mêmes vagues. Les anciens lots fixes et le calendrier sur six jours restent applicables aux éditions déjà publiées avec ces conditions. Le pilote demandé est accessible en développement.
+
+Northpol est une alliée permanente de chaque commandant de son univers. Toutes les flottes présentes y combattent ensemble contre les pirates, quelles que soient leurs relations entre empires. Le joueur peut défendre une vague ou choisir la durée d’une orbite. Les survivants combattent à chaque début de vague couvert par le carburant réservé, puis rentrent à leur colonie.
+
 ## Défense de Northpol — lancement du chantier le 1er décembre 2026
 
 L’événement coopératif se programme par univers depuis l’administration. Une édition compte douze vagues et exige neuf victoires pour expédier les récompenses. Seuls les joueurs ayant effectivement contribué à deux, trois ou quatre vagues reçoivent un convoi, y compris si certaines de leurs contributions ont eu lieu dans une défaite. Une édition incomplète ne déclenche pas de convoi. Voir [le contrat et l’état du chantier](DEFENSE_NORTHPOL.md) pour les horaires de Paris et les choix d’équilibrage encore ouverts. Cette décision n’active pas l’événement.

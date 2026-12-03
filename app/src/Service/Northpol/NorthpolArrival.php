@@ -8,7 +8,7 @@ use App\Entity\{Fleet, NorthpolFlight};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
 use App\Service\Colony\ActionGuard;
-use App\Service\Fleet\FleetFuelExpenseRecorder;
+use App\Service\Fleet\{FleetDispatch, FleetFuelExpenseRecorder, FleetNavigation};
 use Psr\Clock\ClockInterface;
 
 final readonly class NorthpolArrival
@@ -20,7 +20,9 @@ final readonly class NorthpolArrival
         private GameRepository $repository,
         private ActionGuard $guard,
         private NorthpolFlights $flights,
-        private NorthpolWaveWork $waveWork,
+        private NorthpolWaveDispatch $waveDispatch,
+        private FleetDispatch $dispatch,
+        private FleetNavigation $navigation,
         private FleetFuelExpenseRecorder $fuelExpenses,
         private ClockInterface $clock,
     ) {}
@@ -55,9 +57,21 @@ final readonly class NorthpolArrival
             }
             $this->fuelExpenses->burnLocked($fleet, $oneWay, 'outbound');
             $fleet->reservedFuel -= $oneWay;
-            $fleet->status = self::WAITING;
-            $fleet->arrivalAt = null;
-            $this->waveWork->wakeOnArrival($receipt->wave);
+            if ($fleet->orbitDurationSeconds > 0) {
+                $fleet->status = 'orbiting';
+                $fleet->departureAt = $arrival;
+                $fleet->arrivalAt = $arrival->modify('+'.$fleet->orbitDurationSeconds.' seconds');
+                $this->navigation->beginLeg($fleet, $arrival);
+                $this->dispatch->schedule($fleet);
+                $receipt->dispatchToken = $fleet->dispatchToken;
+                if ($fleet->arrivalAt <= new \DateTimeImmutable($receipt->wave->startsAt->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'))) {
+                    $receipt->composition = [];
+                }
+            } else {
+                $fleet->status = self::WAITING;
+                $fleet->arrivalAt = null;
+            }
+            $this->waveDispatch->wakeLocked($receipt->wave);
         });
     }
 }

@@ -6,11 +6,9 @@ namespace App\Service\Northpol;
 
 final readonly class NorthpolSchedule
 {
-    private const DAYS = 6;
-    private const WAVE_HOURS = [[12, 30], [20, 30]];
     private const TIMEZONE = 'Europe/Paris';
 
-    public const WAVE_COUNT = self::DAYS * 2;
+    public const WAVE_COUNT = 12;
 
     /** @param array<int, \DateTimeImmutable> $waves */
     private function __construct(
@@ -26,32 +24,33 @@ final readonly class NorthpolSchedule
         ?\DateTimeImmutable $dispatchAt = null,
         ?\DateTimeImmutable $deliveryAt = null,
     ): self {
-        if ($combatWindowSeconds < 1) {
-            throw new \DomainException('La fenêtre de combat doit être strictement positive.');
-        }
-
         $paris = new \DateTimeZone(self::TIMEZONE);
         $utc = new \DateTimeZone('UTC');
         $day = self::parseDay($firstDay, $paris);
+        if ($day->getOffset() !== $day->setTime(23, 59)->getOffset()) {
+            throw new \DomainException('Choisissez une journée sans changement d’heure pour espacer les douze vagues de deux heures.');
+        }
         $waves = [];
+        for ($number = 1; $number <= self::WAVE_COUNT; ++$number) {
+            $waves[$number] = $day->setTime(($number - 1) * 2, 30)->setTimezone($utc);
+        }
+        $end = $waves[self::WAVE_COUNT]->modify('+'.$combatWindowSeconds.' seconds');
 
-        // Calculer chaque créneau en heure civile de Paris, puis le figer en UTC.
-        // Une édition déplacée conserve ses heures locales au changement d’heure.
-        for ($offset = 0; $offset < self::DAYS; ++$offset) {
-            $waveDay = $day->modify('+'.$offset.' days');
-            foreach (self::WAVE_HOURS as [$hour, $minute]) {
-                $waves[count($waves) + 1] = $waveDay->setTime($hour, $minute)->setTimezone($utc);
-            }
+        return self::fromCalendar($waves, $combatWindowSeconds, $dispatchAt ?? $end, $deliveryAt ?? $dispatchAt ?? $end);
+    }
+
+    /** @param array<int,\DateTimeImmutable> $waves Créneaux UTC, y compris les anciens calendriers. */
+    public static function fromCalendar(array $waves, int $combatWindowSeconds, \DateTimeImmutable $dispatchAt, \DateTimeImmutable $deliveryAt): self
+    {
+        if ($combatWindowSeconds < 1 || array_keys($waves) !== range(1, self::WAVE_COUNT)) {
+            throw new \DomainException('La fenêtre de combat ou les douze créneaux sont invalides.');
+        }
+        $lastWaveEndsAt = $waves[self::WAVE_COUNT]->modify('+'.$combatWindowSeconds.' seconds');
+        if ($dispatchAt < $lastWaveEndsAt || $deliveryAt < $dispatchAt) {
+            throw new \DomainException('Le convoi exige la fin des douze combats et une livraison à partir du départ.');
         }
 
-        $dispatchAt ??= $day->modify('+6 days')->setTime(9, 0);
-        $deliveryAt ??= $day->modify('+7 days')->setTime(0, 0);
-        // Le dernier round et le départ ne doivent pas être dus au même instant :
-        // les traitements différés peuvent être exécutés dans un ordre différent.
-        $lastWaveEndsAt = $waves[self::WAVE_COUNT]->add(new \DateInterval('PT'.$combatWindowSeconds.'S'));
-        if ($dispatchAt <= $lastWaveEndsAt || $deliveryAt <= $dispatchAt) {
-            throw new \DomainException('Le convoi doit partir après la fin de la dernière vague et arriver après son départ.');
-        }
+        $utc = new \DateTimeZone('UTC');
 
         return new self($waves, $dispatchAt->setTimezone($utc), $deliveryAt->setTimezone($utc), $combatWindowSeconds);
     }

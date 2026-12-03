@@ -33,7 +33,7 @@ final readonly class NorthpolDeparture
     ) {}
 
     /** @param array<string,array<string,int>> $composition */
-    public function preview(PlayerUniverse $member, Planet $origin, NorthpolWave $wave, array $composition, float $ratio): array
+    public function preview(PlayerUniverse $member, Planet $origin, NorthpolWave $wave, array $composition, float $ratio, int $orbitHours = 0): array
     {
         $now = $this->clock->now();
         $this->assertPlayerWave($member, $wave, $now);
@@ -42,7 +42,7 @@ final readonly class NorthpolDeparture
             throw new \DomainException('Cette colonie ne vous appartient pas dans cet univers.');
         }
         $idle = $this->idle($member, $origin);
-        $route = $this->prepareRoute($member, $origin, $wave, $idle, $composition, $ratio, $now, false)['route'];
+        $route = $this->prepareRoute($member, $origin, $wave, $idle, $composition, $ratio, $now, false, $orbitHours)['route'];
         $fuel = $this->hold->departure($idle, $composition, $route['movement']['total_fuel'])['planet_fuel'];
         $available = $this->resources->snapshot($origin, observedAt: $now)['hydrogen']['stock'];
         $route['fuelMissing'] = max(0.0, $fuel - $available);
@@ -80,8 +80,9 @@ final readonly class NorthpolDeparture
         float $ratio,
         string $requestKey,
         ?array $review = null,
+        int $orbitHours = 0,
     ): ?NorthpolFlight {
-        return $this->manager->transaction(function () use ($member, $origin, $wave, $composition, $ratio, $requestKey, $review): ?NorthpolFlight {
+        return $this->manager->transaction(function () use ($member, $origin, $wave, $composition, $ratio, $requestKey, $review, $orbitHours): ?NorthpolFlight {
             $this->guard->lock($member, $origin, currentReads: true);
             $this->vacations->assertCanSendFleet($member);
             if ($wave->edition->universe->id !== $member->universe->id) {
@@ -97,7 +98,7 @@ final readonly class NorthpolDeparture
             }
             $idle = $this->idle($member, $origin);
             $this->manager->lockCurrent($idle);
-            $prepared = $this->prepareRoute($member, $origin, $wave, $idle, $composition, $ratio, $now, true);
+            $prepared = $this->prepareRoute($member, $origin, $wave, $idle, $composition, $ratio, $now, true, $orbitHours);
             $route = $prepared['route'];
             $orders = $prepared['orders'];
             $movement = $route['movement'];
@@ -115,6 +116,8 @@ final readonly class NorthpolDeparture
             $fleet->mission = NorthpolFlights::MISSION;
             $fleet->status = 'traveling';
             $fleet->speedRatio = $ratio;
+            $fleet->orbitDurationSeconds = $orbitHours * 3600;
+            $fleet->orbitFuel = $movement['orbit_fuel'];
             $fleet->reservedFuel = $movement['total_fuel'];
             $fleet->cargo = ['hydrogen' => $fleet->reservedFuel];
             $fleet->departureAt = $now->setTimestamp($now->getTimestamp());
@@ -175,7 +178,7 @@ final readonly class NorthpolDeparture
     }
 
     /** @param array<string,array<string,int>> $composition */
-    private function prepareRoute(PlayerUniverse $member, Planet $origin, NorthpolWave $wave, Fleet $idle, array $composition, float $ratio, \DateTimeImmutable $now, bool $reserve): array
+    private function prepareRoute(PlayerUniverse $member, Planet $origin, NorthpolWave $wave, Fleet $idle, array $composition, float $ratio, \DateTimeImmutable $now, bool $reserve, int $orbitHours): array
     {
         $config = $this->catalog->forUniverse($member->universe);
         [$ships, $orders] = $this->manifest($member, $idle, $composition, (int) $config['limits']['max_fleet_size'], $reserve);
@@ -187,7 +190,7 @@ final readonly class NorthpolDeparture
 
         return [
             'orders' => $orders,
-            'route' => $this->route->quote($wave, $origin, $ships, $ratio, $config['multipliers']['travel_time'], $this->catalog->rules()['fuel_ratio_policy'], $now, $reserve),
+            'route' => $this->route->quote($wave, $origin, $ships, $ratio, $config['multipliers']['travel_time'], $this->catalog->rules()['fuel_ratio_policy'], $now, $reserve, $orbitHours),
         ];
     }
 

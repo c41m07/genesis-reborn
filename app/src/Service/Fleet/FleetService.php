@@ -21,7 +21,7 @@ final class FleetService
 {
     public const QUICK_SPY_LIMIT = 100;
 
-    public function __construct(private GameRepository $repo,private GameManager $manager,private ActionGuard $guard,private ResourceService $resources,private GameCatalog $catalog,private MovementCalculator $calculator,private NotificationService $notifications,private ClockInterface $clock,private \App\Service\Queue\QueueService $queues,private \App\Service\Combat\CombatEventService $combats,private EspionageService $espionage,private BoostGrantService $boostGrants,private BoostEventService $boostEvents,private \App\Service\Universe\PlanetNameGenerator $planetNames,private \App\Service\Combat\TechnologyEffectCalculator $technologyEffects,private TransportService $transports,private VacationCalendar $vacations,private \App\Service\Combat\OccupationService $occupations, private \App\Service\Admin\FleetMissionTraceService $traces,private FleetNavigation $navigation,private OrbitPolicy $orbitPolicy,private OrbitRequestState $orbitRequests,private FleetRecallPlanner $recallPlanner,private \App\Service\Colony\ColonizationKitPolicy $colonizationKits,private FleetHold $hold,private FleetDispatch $dispatch,private FleetStationing $stationing,private \App\Service\Colony\EconomicUnitCapacity $economicUnits,private \App\Service\Colony\EconomicUnitDeployment $economicDeployment, private FirstSteps $firstSteps, private DiplomaticReportWriter $diplomaticReports, private FleetFuelExpenseRecorder $fuelExpenses, private TimedBoostEffects $timedBoosts, private GuildHallConvoyWorker $hallConvoys, private GuildJumpLink $jumps, private GuildCommandSortieArrival $sortieArrival, private GuildCommandSortieReturn $sortieReturn, private \App\Service\Player\Achievements $achievements, private NorthpolArrival $northpolArrival) {}
+    public function __construct(private GameRepository $repo,private GameManager $manager,private ActionGuard $guard,private ResourceService $resources,private GameCatalog $catalog,private MovementCalculator $calculator,private NotificationService $notifications,private ClockInterface $clock,private \App\Service\Queue\QueueService $queues,private \App\Service\Combat\CombatEventService $combats,private EspionageService $espionage,private BoostGrantService $boostGrants,private BoostEventService $boostEvents,private \App\Service\Universe\PlanetNameGenerator $planetNames,private \App\Service\Combat\TechnologyEffectCalculator $technologyEffects,private TransportService $transports,private VacationCalendar $vacations,private \App\Service\Combat\OccupationService $occupations, private \App\Service\Admin\FleetMissionTraceService $traces,private FleetNavigation $navigation,private OrbitPolicy $orbitPolicy,private OrbitRequestState $orbitRequests,private FleetRecallPlanner $recallPlanner,private \App\Service\Colony\ColonizationKitPolicy $colonizationKits,private FleetHold $hold,private FleetDispatch $dispatch,private FleetStationing $stationing,private \App\Service\Colony\EconomicUnitCapacity $economicUnits,private \App\Service\Colony\EconomicUnitDeployment $economicDeployment, private FirstSteps $firstSteps, private DiplomaticReportWriter $diplomaticReports, private FleetFuelExpenseRecorder $fuelExpenses, private TimedBoostEffects $timedBoosts, private GuildHallConvoyWorker $hallConvoys, private GuildJumpLink $jumps, private GuildCommandSortieArrival $sortieArrival, private GuildCommandSortieReturn $sortieReturn, private \App\Service\Player\Achievements $achievements, private NorthpolArrival $northpolArrival, private NorthpolFlights $northpolFlights) {}
     private function coords(SolarSystem $s,?int $position): array { return [$s->id,$s->galaxy->id,$s->coordX,$s->coordY,$position]; }
     public function quote(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo=[],float $orbitHours=0, bool $requireUnexplored = false, bool $jumpPoint = false): array
     {
@@ -47,7 +47,7 @@ final class FleetService
         if($mission==='conquer' && !$this->combats->canConquer($m,$target instanceof Planet?$target:null)) throw new \DomainException('La conquête n’est pas activée ou cette planète ne peut pas être prise.');
         if($mission==='defend' && !$this->combats->canDefend($m,$target instanceof Planet?$target:null)) throw new \DomainException('Cette planète ne peut pas être défendue depuis cet univers.');
         if($mission==='orbit' && !$this->orbitPolicy->canRequest($m,$target instanceof Planet?$target:null)) throw new \DomainException('L’orbite nécessite une planète alliée ou neutre appartenant à un joueur actif de cet univers.');
-        if(!is_finite($orbitHours) || $orbitHours<0 || $orbitHours>168 || ($mission==='orbit' && ($orbitHours<1 || floor($orbitHours)!==$orbitHours)) || ($mission!=='orbit' && $orbitHours!=0)) throw new \DomainException('Durée d’orbite invalide. Choisissez entre 1 et 168 heures.');
+        if(!is_finite($orbitHours) || $orbitHours<0 || $orbitHours>Fleet::MAX_ORBIT_HOURS || ($mission==='orbit' && ($orbitHours<1 || floor($orbitHours)!==$orbitHours)) || ($mission!=='orbit' && $orbitHours!=0)) throw new \DomainException('Durée d’orbite invalide. Choisissez entre 1 et 168 heures.');
         if($mission==='colonize' && ($target->owner!==null || $target->npcPlanet)) throw new \DomainException('Cette planète doit être conquise ou n’est pas vierge.');
         $config=$this->catalog->forUniverse($m->universe);$planetLimit=$this->planetLimit($m,$config);
         if($mission==='conquer' && count($this->repo->planets($m->universe,$m)) >= $planetLimit) throw new \DomainException('Limite de colonies atteinte; une planète conquise occupe un emplacement.');
@@ -260,6 +260,7 @@ final class FleetService
         if ($fleet->mission === GuildCommandSortieDeparture::MISSION) {
             throw new \DomainException('Le Centre gère le calendrier et le retour de cette sortie collective.');
         }
+        $this->withdrawNorthpolLocked($fleet);
         if (!in_array($fleet->status, ['traveling', 'orbiting', 'orbit_pending'], true)) throw new \DomainException('Cette mission ne peut plus être rappelée dans son état courant.');
         if ($fleet->status === 'traveling') {
             $oneWay = max(0, ($fleet->reservedFuel - $fleet->orbitFuel) / 2);
@@ -347,7 +348,14 @@ final class FleetService
 
         $this->manager->transaction(function()use($id,$token){
             $f=$this->repo->find(Fleet::class,$id);if(!$f) return;
-            $m=$f->playerUniverse;$this->guard->lockMembershipForProcessing($m);$this->manager->lock($f);
+            $m=$f->playerUniverse;
+            $northpol = $f->mission === NorthpolFlights::MISSION;
+            $this->guard->lockMembershipForProcessing($m, currentReads: $northpol);
+            if ($northpol) {
+                $this->manager->lockCurrent($f);
+            } else {
+                $this->manager->lock($f);
+            }
             $arrival = $f->arrivalAt;
             if ($f->mission === NorthpolFlights::MISSION && $arrival !== null) {
                 $arrival = new \DateTimeImmutable($arrival->format('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
@@ -364,6 +372,16 @@ final class FleetService
             if($f->mission==='station') { $this->queues->synchronize($m);$this->stationing->arriveLocked($f);return; }
             $processingPlanet=$f->status==='returning'?($f->returnPlanet??$f->homePlanet):$f->homePlanet;
             $this->guard->lockForCompletion($m,$processingPlanet);$this->queues->synchronize($m);
+            if ($f->mission === NorthpolFlights::MISSION && $f->status === 'orbiting') {
+                if ($this->northpolFlights->awaitsOrbitalBattleLocked($f)) {
+                    return;
+                }
+                $this->fuelExpenses->burnLocked($f, $f->orbitFuel, 'orbit');
+                $f->reservedFuel = max(0, $f->reservedFuel - $f->orbitFuel);
+                $f->orbitFuel = 0;
+                $this->startReturn($f, $arrival);
+                return;
+            }
             if(in_array($f->status,['defending','orbiting'],true)) {
                 $this->fuelExpenses->burnLocked($f, $f->orbitFuel, 'orbit');$f->reservedFuel=max(0,$f->reservedFuel-$f->orbitFuel);$f->orbitFuel=0;
                 $f->status='returning';$f->departureAt=$f->arrivalAt;$f->arrivalAt=$this->clock->now()->modify('+'.$f->travelSeconds.' seconds');$this->navigation->beginLeg($f,$f->departureAt);$this->schedule($f);return;
@@ -575,6 +593,7 @@ final class FleetService
             $this->manager->lock($fleet);
             $own=$fleet->playerUniverse->id===$membership->id;
             if(!$own && $fleet->destination?->owner?->id!==$membership->id) continue;
+            $this->withdrawNorthpolLocked($fleet);
             if($fleet->status==='traveling') {
                 $oneWay=max(0,($fleet->reservedFuel-$fleet->orbitFuel)/2);
                 $this->fuelExpenses->burnLocked($fleet, $oneWay, 'conversion_recall_outbound');$fleet->reservedFuel-=$oneWay;
@@ -591,6 +610,13 @@ final class FleetService
             $returned[]=$fleet->id;
         }
         return $returned;
+    }
+
+    private function withdrawNorthpolLocked(Fleet $fleet): void
+    {
+        if ($fleet->mission === NorthpolFlights::MISSION && !$this->northpolFlights->withdrawForRecall($fleet)) {
+            throw new \DomainException('Attendez la résolution de l’engagement Northpol avant de rappeler cette flotte.');
+        }
     }
 
     private function startReturn(Fleet $fleet, ?\DateTimeImmutable $at = null): void
