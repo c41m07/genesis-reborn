@@ -1,0 +1,73 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ planet.name }} · Dégâts de Voraclys{% endblock %}
+{% block body %}
+<article class="panel" aria-labelledby="voraclys-colony-title">
+    <h1 id="voraclys-colony-title">{{ planet.name }} face à Voraclys</h1>
+    <p>{{ appearance.name }} · {{ planet.coordinates() }}</p>
+    {% if own %}<a class="secondary" href="{{ path('app_colony', {id: planet.id}) }}">Retour à la colonie</a>{% endif %}
+    {% if state.stage == 'engaged' or state.cocoon|default(false) %}
+        <a class="secondary" href="{{ path('app_voraclys_hunt', {id: appearance.id}) }}">Rejoindre la chasse</a>
+    {% endif %}
+    <section aria-labelledby="voraclys-damage">
+        <h2 id="voraclys-damage">{{ {engaged:'État du siège', repair:'Reconstruction', scar:'Monde balafré', reserve:'Débris récupérables'}[state.stage] }}</h2>
+        {% if state.stage == 'engaged' %}
+            <p>{{ state.bite }} morsure(s) sur trois.</p>
+            <ol>
+                {% for group in ['first', 'second', 'third'] %}
+                    <li>{{ choices[group][1][state.rules[group]] }} · {{ loop.index <= state.bite ? 'subie' : 'à venir' }}</li>
+                {% endfor %}
+            </ol>
+        {% elseif state.stage == 'scar' %}
+            <p>La cicatrice reste visible. La colonie a repris son activité.</p>
+        {% elseif state.stage == 'repair' %}
+            <p>{{ choices.colony[1][state.rules.colony] }} · {{ choices.repair[1][state.rules.repair] }}</p>
+        {% endif %}
+        {% if state.output_percent is defined %}<p>Production disponible avant remise en état des secteurs : {{ state.output_percent }} %.</p>{% endif %}
+        {% if state.mines|default(false) %}<p>Les mines touchées fonctionnent au maximum à la moitié de leur rendement.</p>{% endif %}
+        {% if state.shipyard|default(false) %}<p>Les livraisons du chantier spatial sont suspendues.</p>{% endif %}
+        {% if state.evacuated|default(false) %}<p>Les installations au sol sont évacuées. Les flottes en orbite restent disponibles.</p>{% endif %}
+        {% if state.parasite_at is defined %}<p>Le parasite absorbe jusqu’à {{ state.rules.parasite_metal_hour }} métal par heure.</p>{% endif %}
+        {% if own and marked %}<p>{{ marked }} · {{ state.damaged_installation is defined ? 'installation neutralisée' : 'installation visée par la troisième morsure' }}.</p>{% endif %}
+        {% if own and state.defenses|default([]) %}<p>Une partie de la garnison est immobilisée jusqu’à la remise en état.</p>{% endif %}
+        {% if state.cocoon|default(false) %}<p>Le cocon doit être détruit pour achever la remise en état. Envoyez une flotte depuis la fiche de chasse.</p>{% endif %}
+        {% if own and state.debris|default([]) %}
+            <h3>Stocks retenus dans les débris</h3>
+            <ul>{% for slug, amount in state.debris %}<li>{{ resources[slug]|default(slug) }} · {{ amount|number_format(0, ',', ' ') }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if state.projects|default([]) %}
+            <h3>Échéances des travaux</h3>
+            <ul>{% for project, due in state.projects %}<li>{{ {all:'Reconstruction complète',mines:'Mines',shipyard:'Chantier spatial'}[project]|default(resources[project]|default(project)) }} · <time datetime="{{ due|date('c', 'UTC') }}">{{ due|date('d/m/Y à H:i', zone) }}</time></li>{% endfor %}</ul>
+        {% endif %}
+    </section>
+    {% set tribute = own and state.stage == 'engaged' and state.bite == 1 and state.rules.first == 'tribute' and not state.paid|default(false) %}
+    {% set start = own and state.stage == 'repair' and state.projects is not defined and (state.rules.repair != 'recapture' or not state.cocoon|default(false)) %}
+    {% set reserve = own and state.stage == 'reserve' %}
+    {% if tribute or start or reserve or (shipments and state.projects|default([])) %}
+        <form method="post" class="d-grid gap-2 my-3">
+            <input type="hidden" name="_token" value="{{ csrf_token(csrf_name) }}">
+            <input type="hidden" name="request_key" value="{{ request_key }}">
+            {% if tribute %}
+                <button type="submit" name="action" value="tribute">Verser {{ state.rules.tribute_metal }} métal pour retarder la morsure de {{ state.rules.tribute_hours }} h</button>
+            {% elseif start %}
+                {% if state.rules.repair == 'gradual' %}
+                    <label for="repair-priority">Production à rétablir en premier</label>
+                    <select id="repair-priority" name="selection">{% for resource in ['metal','nano','hydrogen','antimatter'] %}<option value="{{ resource }}">{{ resources[resource] }}</option>{% endfor %}</select>
+                {% endif %}
+                <button type="submit" name="action" value="start">Lancer la reconstruction gratuite ({{ state.rules.rebuild_hours }} h)</button>
+            {% elseif reserve %}
+                <button type="submit" name="action" value="claim">Récupérer les débris dans les dépôts disponibles</button>
+            {% else %}
+                <label for="repair-convoy">Transport de votre empire en route vers {{ planet.name }}</label>
+                <select id="repair-convoy" name="fleet">{% for fleet in shipments %}<option value="{{ fleet.id }}">Depuis {{ fleet.homePlanet.name }} · arrivée {{ fleet.arrivalAt|date('d/m à H:i', zone) }}</option>{% endfor %}</select>
+                <label for="repair-project">Chantier à ravitailler</label>
+                <select id="repair-project" name="selection">{% for project, due in state.projects %}<option value="{{ project }}">{{ {all:'Reconstruction complète',mines:'Mines',shipyard:'Chantier spatial'}[project] }}</option>{% endfor %}</select>
+                <p>Le chantier consommera à l’arrivée les matériaux nécessaires au temps restant. Le surplus sera livré aux dépôts. Un chantier entier demande {{ state.rules.aid_materials }} unités.</p>
+                <button type="submit" name="action" value="aid">Affecter ce fret au chantier</button>
+            {% endif %}
+        </form>
+    {% elseif state.stage == 'repair' and state.rules.repair in ['relief','works'] and state.projects|default([]) %}
+        <p>Envoyez un transport vers cette colonie puis affectez son fret au chantier sur cette page avant son arrivée.</p>
+        <a class="secondary" href="{{ path('app_fleet_prepare', {mission:'transport',planet:planet.id}) }}">Préparer un transport</a>
+    {% endif %}
+</article>
+{% endblock %}

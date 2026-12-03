@@ -6,7 +6,7 @@ L’accueil relie les interventions aux formulaires et présente le journal sur 
 
 ## Voraclys — 3 décembre 2026
 
-Premier lot sur dev : programmer une apparition, trouver le Léviathan sur Galaxie et consulter sa vitalité. Le [suivi de la chasse](VORACLYS.md) conserve les règles retenues, les arbitrages et les critères de recette des combats, de la poursuite, des morsures et des titres.
+Après l’observation sur Galaxie, le chantier étend l’assistant aux chasses configurables, au premier assaut, aux secours, aux morsures et à la reconstruction. Le [suivi de la chasse](VORACLYS.md) précise les règles et la recette.
 
 ## Défense de Northpol — 3 décembre 2026
 

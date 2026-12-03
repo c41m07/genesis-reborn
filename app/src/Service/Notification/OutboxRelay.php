@@ -73,6 +73,8 @@ final class OutboxRelay
                             GuildAtelierManufacturingDue::KIND => new GuildAtelierManufacturingDue($outboxMessage->targetId, $outboxMessage->token),
                             NorthpolConvoyDue::DEPARTURE, NorthpolConvoyDue::DELIVERY => new NorthpolConvoyDue($outboxMessage->targetId, $outboxMessage->token, $outboxMessage->kind),
                             NorthpolRewardsDue::KIND => new NorthpolRewardsDue($outboxMessage->targetId, $outboxMessage->token),
+                            \App\Message\VoraclysDue::KIND => new \App\Message\VoraclysDue($outboxMessage->targetId, $outboxMessage->token),
+                            \App\Message\VoraclysColonyDue::KIND => new \App\Message\VoraclysColonyDue($outboxMessage->targetId, $outboxMessage->token),
                             NorthpolWaveDue::KIND => new NorthpolWaveDue($outboxMessage->targetId, $outboxMessage->token),
                             'fleet', OutboxMessage::HALL_FLEET, OutboxMessage::NORTHPOL_FLEET => new FleetArrived($outboxMessage->targetId, $outboxMessage->token),
                             'combat' => new CombatEventDue($outboxMessage->targetId, $outboxMessage->token),

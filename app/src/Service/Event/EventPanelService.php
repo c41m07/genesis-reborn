@@ -20,8 +20,11 @@ final class EventPanelService
             if ($event->type === 'special' && $event->universe?->id === $membership->universe->id
                 && $event->startsAt <= $this->clock->now() && isset($event->parameters['guided_key'], $event->parameters['voraclys'])) {
                 $state = $event->parameters['voraclys'];
-                $signal = [
-                    'system' => $state['system'], 'galaxy' => $state['galaxy'],
+                $signal = \App\Service\Voraclys\VoraclysSorties::publicCoordinates($state) + [
+                    'event' => $event->id, 'phase' => $state['phase'] ?? 'resting', 'hunt' => !empty($state['rules']),
+                    'source_system' => $state['system'], 'source_galaxy' => $state['galaxy'],
+                    'started_at' => $state['started_at'] ?? null, 'due' => $state['due'] ?? null,
+                    'bite' => $state['bite'] ?? 0,
                     'health' => VoraclysHealth::percentageAt(
                         $state['health'], isset($state['resting_since']) ? new \DateTimeImmutable('@'.$state['resting_since']) : null,
                         $this->clock->now()

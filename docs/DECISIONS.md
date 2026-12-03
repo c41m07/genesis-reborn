@@ -1,8 +1,14 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Chasse de Voraclys — décisions du 3 décembre 2026
+
+Pour chaque apparition, l’administrateur choisit séparément la première, la deuxième et la troisième morsure, le sort de la colonie et sa remise en état. Chacun de ces cinq choix offre cinq variantes. Les valeurs de combat, les délais et les pertes sont également propres à l’apparition. L’aperçu conserve les sélections et bloque les combinaisons incompatibles, avec leur motif. Les réglages confirmés constituent la règle de cette édition.
+
+Les titres suivent la règle E pour toutes les chasses. En cas de victoire à temps, **Brise-croc de Voraclys** revient à l’initiateur s’il a personnellement infligé des dégâts. **Garde du dernier rempart** revient à chacun des autres commandants ayant infligé des dégâts en défense. Le dernier tir et la seule présence sur place ne donnent aucun droit. La destruction ultérieure d’un cocon relève de la remise en état de la colonie.
+
 ## Voraclys — décision du 3 décembre 2026
 
-Le propriétaire ouvre le chantier du Léviathan sur dev. Voraclys doit être visible dans Galaxie. L’engagement est volontaire et la colonie de départ du premier assaillant devient la cible si le Léviathan survit. La récompense prévue est un titre. Le propriétaire fixe la régénération hors combat à 1 % de la vie maximale par heure. Le premier lot ouvre l’observation. Les valeurs de combat, les conséquences économiques et les conditions de reconstruction restent à valider avant la chasse. [Suivi de Voraclys](VORACLYS.md).
+Le propriétaire ouvre le chantier du Léviathan sur dev. Voraclys doit être visible dans Galaxie. L’engagement est volontaire et la colonie de départ du premier assaillant devient la cible si le Léviathan survit. La récompense prévue est un titre. Le propriétaire fixe la régénération hors combat à 1 % de la vie maximale par heure. Le premier lot a ouvert l’observation. La décision de chasse ci-dessus précise désormais comment choisir les valeurs de combat, les conséquences économiques et la reconstruction pour chaque apparition. [Suivi de Voraclys](VORACLYS.md).
 
 ## Défense de Northpol — décision du 3 décembre 2026
 

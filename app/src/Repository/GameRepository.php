@@ -629,6 +629,18 @@ final class GameRepository
         return $this->nativeEntities($this->visibleGameEventsQuery($membership, $now)->orderBy('e.ends_at', 'ASC'), GameEvent::class);
     }
 
+    /** Les deux workers partagent le verrou univers. Une arrivée à l’échéance passe avant le round ou la morsure. */
+    public function hasPendingVoraclysArrival(GameEvent $event, \DateTimeImmutable $deadline): bool
+    {
+        return (bool) $this->em->getConnection()->fetchOne(
+            "SELECT f.id FROM fleet f JOIN player_universe m ON m.id = f.player_universe_id
+             WHERE m.universe_id = ? AND f.status = 'traveling' AND f.mission IN ('voraclys_assault', 'voraclys_defend')
+             AND f.arrival_at <= ? AND JSON_EXTRACT(f.navigation, '$.voraclys_event') = ? LIMIT 1",
+            [$event->universe->id, $deadline, $event->id],
+            [\Doctrine\DBAL\ParameterType::INTEGER, Types::DATETIME_IMMUTABLE, \Doctrine\DBAL\ParameterType::INTEGER],
+        );
+    }
+
     /** Le verrou d’univers précède cette lecture courante pour sérialiser deux publications concurrentes. */
     public function voraclysOverlapsUnderLock(Universe $universe, \DateTimeImmutable $start, \DateTimeImmutable $end): bool
     {
@@ -653,7 +665,11 @@ final class GameRepository
     private function visibleGameEventsQuery(PlayerUniverse $membership, \DateTimeImmutable $now): QueryBuilder
     {
         return $this->em->getConnection()->createQueryBuilder()->from('game_event', 'e')
-            ->where('e.status IN (:statuses)')->andWhere('e.visible_to_players = 1')->andWhere('e.ends_at > :now')
+            ->where('e.status IN (:statuses)')->andWhere('e.visible_to_players = 1')
+            ->andWhere("(e.ends_at > :now OR (e.universe_id = :universe AND e.type = 'special'
+                AND JSON_EXTRACT(e.parameters, '$.guided_key') IS NOT NULL
+                AND JSON_UNQUOTE(JSON_EXTRACT(e.parameters, '$.voraclys.phase')) IN (:huntPhases)))")
+            ->setParameter('huntPhases', \App\Service\Voraclys\VoraclysSorties::ACTIVE_PHASES, ArrayParameterType::STRING)
             ->andWhere('(e.universe_id IS NULL OR e.universe_id = :universe)')
             ->setParameter('statuses', ['active', 'planned'], ArrayParameterType::STRING)
             ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)->setParameter('universe', $membership->universe->id);

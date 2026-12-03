@@ -6,6 +6,13 @@
 <section class="panel" aria-labelledby="event-player-preview"><h2 id="event-player-preview">Contenu proposé aux joueurs</h2><h3>{{ draft.name }}</h3><p class="admin-case-text">{{ draft.description }}</p></section>
 <section class="panel" aria-labelledby="event-plan-review"><h2 id="event-plan-review">Portée et confirmation</h2><dl class="report-facts"><div><dt>Modèle</dt><dd>{{ models[draft.model] }}</dd></div><div><dt>Portée</dt><dd>{{ draft.universe_label }}</dd></div><div><dt>Début (UTC)</dt><dd>{{ draft.starts_at|date('d/m/Y H:i','UTC') }}</dd></div><div><dt>Fin (UTC)</dt><dd>{{ draft.ends_at|date('d/m/Y H:i','UTC') }}</dd></div>
 {% if draft.model == 'voraclys' %}<div><dt>Apparition dans Galaxie</dt><dd>{{ draft.coordinates }}</dd></div>{% endif %}
+{% if draft.model == 'voraclys' %}
+    <div><dt>Mode</dt><dd>{{ draft.hunt|default(false) ? 'Chasse ouverte' : 'Observation' }}</dd></div>
+    {% if draft.hunt|default(false) %}
+        {% include 'voraclys/_rules.html.twig' with {rules:draft.rules} only %}
+        <div><dt>Titres en cas de victoire à temps</dt><dd>Brise-croc de Voraclys pour l’initiateur ayant infligé des dégâts. Garde du dernier rempart pour les autres commandants ayant blessé Voraclys en défense.</dd></div>
+    {% endif %}
+{% endif %}
 {% if draft.model=='bonus' %}<div><dt>Effet</dt><dd>Production des ressources +{{ draft.percentage }} %</dd></div>{% endif %}
 {% if draft.model=='challenge' %}<div><dt>Objectif</dt><dd>{{ objectives[draft.objective].label }} · {{ draft.goal|quantity(2) }}</dd></div><div><dt>Participation individuelle</dt><dd>{% if draft.minimum_contribution>0 %}{{ draft.minimum_contribution|quantity(2) }}{% else %}Toute contribution positive{% endif %}</dd></div><div><dt>Récompense par participant éligible</dt><dd>{{ draft.reward_kind=='boost' ? 'Un boost' : (draft.reward.label|default(draft.reward.box.label|default(''))) }}</dd></div>{% endif %}</dl>
 {% if draft.model=='challenge' %}<p>{{ objectives[draft.objective].help }}</p><p>Le défi est collectif. La récompense est attribuée à chaque participant remplissant les conditions, à la clôture et si l’objectif global est atteint. Une annonce sera visible dès la publication ; la fin prévue reste fixe si le démarrage est retardé.</p>{% if draft.reward_kind=='resource_box' %}<h3>Contenu annoncé de la boîte</h3><dl class="report-facts">{% for slug,amount in draft.reward.box.resources %}<div><dt>{{ resources[slug] }}</dt><dd>{{ amount|quantity(2) }}</dd></div>{% endfor %}</dl><p>Ce contenu restera figé, même si le modèle de boîte change ensuite.</p>{% endif %}{% endif %}

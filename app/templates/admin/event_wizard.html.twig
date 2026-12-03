@@ -34,6 +34,37 @@
                     <input id="guided-coordinates" name="coordinates" placeholder="A:12" maxlength="90" value="{{ draft.coordinates|default('') }}" required>
                 </div>
             {% endif %}
+            {% if model == 'voraclys' %}
+                <fieldset class="admin-event-wide" data-controller="voraclys-rules" data-action="change->voraclys-rules#update">
+                    <legend>Chasse au Léviathan</legend>
+                    <label><input type="checkbox" name="hunt" data-voraclys-rules-target="open" value="1" {{ draft.hunt|default(false) ? 'checked' }}> Ouvrir les assauts pour cette apparition</label>
+                    <p>Pour ouvrir la chasse, choisissez un effet par étape et renseignez les valeurs correspondantes. L’aperçu affichera les réglages retenus pour cette apparition.</p>
+                    {% set choices = constant('App\\Service\\Voraclys\\VoraclysRules::CHOICES') %}
+                    {% set conditions = constant('App\\Service\\Voraclys\\VoraclysRules::FIELD_CONDITIONS') %}
+                    <div data-voraclys-rules-target="settings">
+                    {% for key, group in choices %}
+                        <label>{{ group[0] }}
+                            <select name="rules[{{ key }}]" data-voraclys-rules-target="choice" data-choice="{{ key }}">
+                                <option value="">Choisir</option>
+                                {% for code, label in group[1] %}<option value="{{ code }}" {{ draft.rules[key]|default('') == code ? 'selected' }}>{{ label }}</option>{% endfor %}
+                            </select>
+                        </label>
+                    {% endfor %}
+                    {% for key, field in constant('App\\Service\\Voraclys\\VoraclysRules::FIELDS')|merge(constant('App\\Service\\Voraclys\\VoraclysRules::EXTRA_FIELDS')) %}
+                        <div data-voraclys-rules-target="field" data-conditions="{{ conditions[key]|default([])|json_encode|e('html_attr') }}">
+                            <label>{{ field[0] }}<input type="number" step="1" min="{{ field[1] }}" max="{{ field[2] }}" name="rules[{{ key }}]" value="{{ draft.rules[key]|default('') }}"></label>
+                            {% if conditions[key] is defined %}
+                                <small data-voraclys-rules-target="hint">Requis pour
+                                    {% for alternatives in conditions[key] %}
+                                        {% for choice, codes in alternatives %}{% for code in codes %}{{ choices[choice][1][code] }}{{ loop.last ? '' : ' ou ' }}{% endfor %}{{ loop.last ? '' : ' ou ' }}{% endfor %}{{ loop.last ? '.' : ', avec ' }}
+                                    {% endfor %}
+                                </small>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                    </div>
+                </fieldset>
+            {% endif %}
             {% if model == 'bonus' %}
                 <div class="admin-event-field admin-event-wide">
                     <label for="guided-percentage">Bonus de production (%)</label><input id="guided-percentage" name="percentage" type="number" min="0.01" max="500" step="0.01" value="{{ draft.percentage|default(10) }}" required>

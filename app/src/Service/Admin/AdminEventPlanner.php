@@ -39,6 +39,10 @@ final class AdminEventPlanner
             }
             $system = $this->coordinates->system($universe, (string) ($input['coordinates'] ?? ''));
             $draft['coordinates'] = $system->galaxy->coordinateCode().':'.$system->number();
+            $draft['hunt'] = !empty($input['hunt']);
+            if ($draft['hunt']) {
+                $draft['rules'] = \App\Service\Voraclys\VoraclysRules::fromInput($input['rules'] ?? null);
+            }
             $draft['system_id'] = $system->id;
             $draft['galaxy_id'] = $system->galaxy->id;
         }
@@ -101,6 +105,7 @@ final class AdminEventPlanner
                     'universe_id' => $universe->id, 'visible' => true,
                     'parameters' => ['guided_key' => $key, 'voraclys' => [
                         'system' => $prepared['system_id'], 'galaxy' => $prepared['galaxy_id'],
+                        'rules' => $prepared['rules'] ?? null, 'phase' => 'resting',
                         'health' => 100, 'resting_since' => $this->date($prepared['starts_at'])->getTimestamp(),
                     ]],
                 ]);

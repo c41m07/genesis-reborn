@@ -105,7 +105,7 @@ final readonly class Achievements
         foreach ([ProfileCosmetics::PIRATE_HUNTER_TITLE, ProfileCosmetics::CONFIRMED_PIRATE_HUNTER_TITLE, ProfileCosmetics::SENIOR_PIRATE_HUNTER_TITLE] as $index => $code) {
             $pirateTitles[$code] = ProfileCosmetics::DEFINITIONS[$code] + ['description' => 'Remporter la finale de la campagne pirate T'.($index + 1).'.'];
         }
-        $titles += $pirateTitles;
+        $titles += $pirateTitles + ProfileCosmetics::VORACLYS_TITLES;
         $awards = $this->db->fetchAllAssociative(
             'SELECT id, code, awarded_at, achievement_unread FROM profile_cosmetic WHERE player_id=? AND code IN (?) ORDER BY awarded_at DESC, id DESC',
             [$member->player->id, array_keys($titles)], [\Doctrine\DBAL\ParameterType::INTEGER, ArrayParameterType::STRING]);

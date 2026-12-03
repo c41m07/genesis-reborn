@@ -562,17 +562,38 @@ export default class extends Controller {
     }
 
     placeVoraclys() {
-        const marker = this.voraclysTarget;
-        const system = this.systemById.get(Number(marker.dataset.systemId));
-        if (!system) return;
-        const point = this.galaxyPoint(system);
-        // Le repère reste à côté du système pour que les deux cibles soient sélectionnables.
-        this.placeGalaxyMarker(marker, point.x + 25, point.y - 22);
+        for (const marker of this.voraclysTargets) {
+            const system = this.systemById.get(Number(marker.dataset.systemId));
+            if (!system) continue;
+            const target = this.galaxyPoint(system);
+            let position = target;
+            const source = this.systemById.get(Number(marker.dataset.source));
+            if (source && marker.dataset.pursuit === '1' && this.mode === 'galaxy') {
+                const start = Number(marker.dataset.start);
+                const end = Number(marker.dataset.end);
+                const now = (Date.now() + this.serverClockOffset) / 1000;
+                const progress = end > start ? Math.max(0, Math.min(1, (now - start) / (end - start))) : 1;
+                const from = this.galaxyPoint(source);
+                const ctx = this.galaxyCanvasTarget.getContext('2d');
+                ctx.save();
+                ctx.strokeStyle = '#d1a2ff';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([6, 5]);
+                ctx.beginPath();
+                ctx.moveTo(from.x, from.y);
+                ctx.lineTo(target.x, target.y);
+                ctx.stroke();
+                ctx.restore();
+                position = {x: from.x + (target.x - from.x) * progress, y: from.y + (target.y - from.y) * progress};
+            }
+            this.placeGalaxyMarker(marker, position.x + 25 + Number(marker.dataset.stack) * 40, position.y - 22);
+        }
     }
 
-    inspectVoraclys() {
-        this.previewSystem(this.systemById.get(Number(this.voraclysTarget.dataset.systemId)), false);
-        const heading = this.systemContentTarget.querySelector('.gv2-voraclys-sighting h3');
+    inspectVoraclys(event) {
+        const marker = event.currentTarget;
+        this.previewSystem(this.systemById.get(Number(marker.dataset.systemId)), false);
+        const heading = this.systemContentTarget.querySelector('.gv2-voraclys-sighting[data-event-id="' + marker.dataset.eventId + '"] h3');
         if (heading) {
             heading.focus({ preventScroll: true });
             const panel = this.systemPanelTarget;

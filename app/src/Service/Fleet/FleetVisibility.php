@@ -10,7 +10,7 @@ use Psr\Clock\ClockInterface;
 
 final class FleetVisibility
 {
-    public const MISSIONS=['explore'=>'Exploration','spy'=>'Espionnage','colonize'=>'Colonisation','transport'=>'Transport','attack'=>'Attaque','conquer'=>'Conquête JcE','defend'=>'Défense','orbit'=>'Mise en orbite','station'=>'Stationnement',GuildHallConvoy::MISSION=>'Convoi du Hall de guilde',GuildCommandSortieDeparture::MISSION=>'Sortie de guilde'];
+    public const MISSIONS=['explore'=>'Exploration','spy'=>'Espionnage','colonize'=>'Colonisation','transport'=>'Transport','attack'=>'Attaque','conquer'=>'Conquête JcE','defend'=>'Défense','orbit'=>'Mise en orbite','station'=>'Stationnement','voraclys_assault'=>'Assaut contre Voraclys','voraclys_defend'=>'Secours contre Voraclys',GuildHallConvoy::MISSION=>'Convoi du Hall de guilde',GuildCommandSortieDeparture::MISSION=>'Sortie de guilde'];
     private const STATUSES=['traveling'=>'En vol','returning'=>'Retour','attacking'=>'Combat','defending'=>'Défense','orbiting'=>'En orbite','occupying'=>'Occupation JcE','orbit_pending'=>'Demande d’orbite','station_waiting'=>'Stationnement en attente'];
 
     public function __construct(private GameRepository $repo,private RelationResolver $relations,private AttackDetection $detection,

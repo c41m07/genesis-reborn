@@ -1,0 +1,7 @@
+{% for rule, group in constant('App\\Service\\Voraclys\\VoraclysRules::CHOICES') %}
+    <div><dt>{{ group[0] }}</dt><dd>{{ group[1][rules[rule]] }}. {{ constant('App\\Service\\Voraclys\\VoraclysRules::DESCRIPTIONS')[rules[rule]] }}</dd></div>
+{% endfor %}
+{% set fields = constant('App\\Service\\Voraclys\\VoraclysRules::FIELDS')|merge(constant('App\\Service\\Voraclys\\VoraclysRules::EXTRA_FIELDS')) %}
+{% for rule, field in fields %}
+    {% if rules[rule] is defined %}<div><dt>{{ field[0] }}</dt><dd>{{ rules[rule]|quantity }}</dd></div>{% endif %}
+{% endfor %}
