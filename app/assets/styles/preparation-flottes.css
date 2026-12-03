@@ -44,5 +44,5 @@
 .fleet-wizard-ready .event-departure-recap { display: block; }
 .fleet-wizard-ready .event-step-control { display: inline-flex; }
 .event-ship-table { position: relative; }
-.event-ship-table .fleet-ship-group { min-width: min-content; }
+.event-ship-table .fleet-ship-group { min-width: 32rem; }
 .event-ship-table:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

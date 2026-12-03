@@ -39,9 +39,9 @@ function preparePublishedBoard(project, origin) {
     `);
     runIsolatedSql(project, `
         INSERT INTO fleet_ship (fleet_id, slug, tier, quantity)
-        SELECT id, 'fighter', 'basic', 4 FROM fleet
+        SELECT id, 'fighter', 'basic', 320 FROM fleet
         WHERE home_planet_id = ${origin} AND status = 'idle'
-        ON DUPLICATE KEY UPDATE quantity = 4
+        ON DUPLICATE KEY UPDATE quantity = 320
     `);
     runIsolatedSql(project, `
         INSERT INTO northpol_edition (published_at, starts_at, dispatch_at, delivery_at, universe_id, destination_system_id)
@@ -151,7 +151,7 @@ test('Northpol : devis au clavier sur mobile, départ unique et arrivée visible
             SELECT fs.quantity FROM fleet_ship fs JOIN fleet f ON f.id = fs.fleet_id
             WHERE f.home_planet_id = ${origin} AND f.status = 'idle' AND fs.slug = 'fighter' AND fs.tier = 'basic'
         `);
-        expect(idleFighters()).toBe('4');
+        expect(idleFighters()).toBe('320');
         const countFlights = () => queryIsolatedSql(project, 'SELECT COUNT(*) FROM northpol_flight');
         expect(countFlights()).toBe('0');
         const [departure] = await Promise.all([
@@ -170,7 +170,7 @@ test('Northpol : devis au clavier sur mobile, départ unique et arrivée visible
         });
         expect(repeated.status()).toBe(303);
         expect(countFlights()).toBe('1');
-        expect(idleFighters()).toBe('3');
+        expect(idleFighters()).toBe('319');
         const fleet = Number(queryIsolatedSql(project, 'SELECT fleet_id FROM northpol_flight'));
         expect(fleet).toBeGreaterThan(0);
 
@@ -189,13 +189,25 @@ test('Northpol : devis au clavier sur mobile, départ unique et arrivée visible
         await page.goto('/planetes/' + origin);
         await expect(page.locator('[data-live-region="active-flights"] #fleet-' + fleet)).toContainText(waiting);
 
+        await page.setViewportSize({ width: 390, height: 844 });
         await page.goto(flightPath);
         await page.getByText('Rapport de détection · Vague 1', {exact:true}).click();
         await expect(page.locator('.northpol-formation')).toContainText('12 × Chasseur de patrouille');
         const orbitShips = page.locator('input[name="ships[fighter][basic]"]');
         await orbitShips.fill('291');
-        await page.getByRole('button', {name:/Max :.*Chasseur de patrouille · Basique/}).click();
-        await expect(orbitShips).toHaveValue('3');
+        await expect(orbitShips).toHaveValue('291');
+        await page.getByRole('button', { name: /Max :.*Chasseur de patrouille · Basique/ }).press('Enter');
+        await expect(orbitShips).toHaveValue('319');
+        await expectNoPageOverflow(page);
+        const headers = page.locator('.event-ship-table thead th');
+        expect(await headers.evaluateAll(cells => cells.every(cell => cell.scrollWidth <= cell.clientWidth + 1))).toBe(true);
+        expect(await orbitShips.evaluate(input => {
+            const style = getComputedStyle(input);
+            const context = document.createElement('canvas').getContext('2d');
+            context.font = style.fontSize + ' ' + style.fontFamily;
+            const available = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            return available >= context.measureText(input.value).width;
+        })).toBe(true);
         await orbitShips.fill('1');
         const nextStep = page.getByRole('button', {name:'Choisir la destination'});
         await nextStep.press('Enter');
