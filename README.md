@@ -682,9 +682,9 @@ Conquête JcE propose les PNJ et Stationnement mes planètes. Une destination
 personnalisée reste disponible pour chaque mission, sans contourner les droits
 serveur, la découverte ou les protections. Les recherches sont limitées à
 20 suggestions compatibles de cet univers. [Stationnement et reprise](docs/DESTINATIONS_STATIONNEMENT.md)
-déplacent la base à l’arrivée, sans retour automatique ; réserve et surplus de
-fret sont conservés à quai, avec déchargement explicite. Une migration est
-préparée pour ce stock, sans application à la base habituelle.
+déplacent la base à l’arrivée, sans retour automatique, même si les silos sont
+pleins. Le surplus reste dans **Flottes → À quai et stationnements → Fret à quai**
+jusqu’à son déchargement. Le carburant restant du trajet n’est pas récupéré.
 
 ### Rapports personnels et attribution administrative
 
@@ -696,9 +696,11 @@ Le centre de rapports mélange combats, renseignements et transports du plus ré
 au plus ancien, avant pagination (50 par page). Les filtres et le choix
 Rapports actifs / Archives personnelles restent conservés en navigation.
 L’archivage individuel ou par sélection est personnel et restaurable. Depuis
-les archives, la suppression individuelle ou par sélection retire le rapport
-de vos listes, de la consultation directe et du simulateur. Elle n’efface
-ni le rapport en base ni l’accès des autres joueurs autorisés.
+les archives, la suppression retire le rapport de vos listes, de la
+consultation directe et du simulateur. Dans **Archives personnelles → Tous**,
+sans filtre, **Tout supprimer** permet de retirer vos archives de cet univers,
+toutes pages confondues, après confirmation. Les rapports actifs, les originaux
+en base et l’accès des autres joueurs autorisés sont inchangés.
 
 La présentation A garde les effectifs par flotte, unité et rang, puis la comparaison
 des camps à chaque round. Le premier round est ouvert ; les suivants sont dépliables.

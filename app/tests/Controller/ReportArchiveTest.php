@@ -530,4 +530,75 @@ final class ReportArchiveTest extends WebTestCase
         self::assertSelectorNotExists('.report-row');
     }
 
+    public function testRemoveAllArchivesRequiresConfirmationAndOnlyHidesTheCurrentMembershipArchives(): void
+    {
+        $member = $this->player->currentPlayerUniverse;
+        $recipient = $this->recipient->currentPlayerUniverse;
+        $foreign = $this->foreign->currentPlayerUniverse;
+        $memberId = $member->id;
+        $recipientId = $recipient->id;
+        $foreignId = $foreign->id;
+        $archived = [$this->keys[0], $this->keys[2]];
+        $transport = explode(':', $this->keys[2])[1];
+        $extra = [];
+        for ($i = 0; $i < 52; ++$i) {
+            $extra[] = $this->transport($this->player, $this->recipient, '2026-11-13T10:00:00Z');
+        }
+        $foreignReport = $this->transport($this->foreign, $this->foreign, '2026-11-14T10:00:00Z');
+        $this->em->flush();
+        $archives = self::getContainer()->get(ReportArchiveService::class);
+        foreach (array_chunk([...$archived, ...array_map(static fn (TransportReport $report): string => 'economy:'.$report->id, $extra)], 50) as $selection) {
+            $archives->change($member, $selection, true);
+        }
+        $archives->change($recipient, [$this->keys[2]], true);
+        $archives->change($foreign, ['economy:'.$foreignReport->id], true);
+
+        foreach (['/rapports', '/rapports?view=archives&type=economy', '/rapports?view=archives&participant=ArchiveOwner'] as $url) {
+            $this->client->request('GET', $url);
+            self::assertResponseIsSuccessful();
+            self::assertSelectorNotExists('form[aria-label="Vider mes archives personnelles"]');
+        }
+
+        $page = $this->client->request('GET', '/rapports?view=archives&page=2');
+        self::assertResponseIsSuccessful();
+        self::assertCount(4, $page->filter('.report-row'));
+        $form = $page->selectButton('Confirmer la suppression')->form();
+        $values = $form->getPhpValues();
+        $invalidRequests = [
+            [array_replace($values, ['_token' => 'forged']), 403],
+            [array_replace($values, ['confirm' => '']), 302],
+            [array_replace($values, ['view' => '']), 302],
+            [array_replace($values, ['type' => 'economy']), 302],
+            [array_replace($values, ['participant' => 'ArchiveOwner']), 302],
+        ];
+        foreach ($invalidRequests as [$data, $status]) {
+            $this->client->request('POST', '/rapports/archives', $data);
+            self::assertResponseStatusCodeSame($status);
+        }
+        $page = $this->client->request('GET', '/rapports?view=archives&page=2');
+        self::assertCount(4, $page->filter('.report-row'));
+
+        $this->client->submit($page->selectButton('Confirmer la suppression')->form());
+        self::assertResponseRedirects('/rapports?type=all&view=archives&page=1');
+        $this->client->followRedirect();
+        self::assertSelectorNotExists('.report-row');
+        self::assertSelectorNotExists('form[aria-label="Vider mes archives personnelles"]');
+        $connection = self::getContainer()->get(EntityManagerInterface::class)->getConnection();
+        self::assertSame(54, (int) $connection->fetchOne('SELECT COUNT(*) FROM report_archive WHERE player_universe_id = ? AND removed_at IS NOT NULL', [$memberId]));
+        self::assertSame(54, (int) $connection->fetchOne('SELECT COUNT(*) FROM transport_report'));
+        self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM report_archive WHERE player_universe_id IN (?, ?) AND removed_at IS NOT NULL', [$recipientId, $foreignId]));
+
+        $this->client->request('POST', '/rapports/archives', $values);
+        self::assertResponseRedirects();
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('body', 'Aucun rapport à supprimer');
+        $this->client->request('GET', '/rapports');
+        self::assertSelectorTextContains('.report-row', 'Espionnage');
+        $this->client->request('GET', '/rapports/transport/'.$transport);
+        self::assertResponseStatusCodeSame(404);
+        $this->client->loginUser($this->recipient);
+        $this->client->request('GET', '/rapports/transport/'.$transport);
+        self::assertResponseIsSuccessful();
+    }
+
 }

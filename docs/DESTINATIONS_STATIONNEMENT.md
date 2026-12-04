@@ -79,7 +79,9 @@ restent préservées hors du lot. Destinations initialement 4/5, réévaluées �
 Les vaisseaux à quai sont regroupés dans une flotte inactive par colonie.
 FleetHold distingue le carburant réservé au voyage et l’hydrogène chargé en fret.
 La colonie paie tout le carburant au départ. Le reliquat du voyage est perdu à quai.
-Le fret resté en soute peut être déchargé explicitement.
+Le fret resté en soute peut être déchargé explicitement. Les silos pleins
+ne bloquent pas l’arrivée. Si ce trajet laisse du fret à quai, le message
+d’arrivée indique où le retrouver dans **Flottes → À quai et stationnements**.
 
 FleetStationing traite les arrivées avant le garde historique de la planète
 d’origine, car cette origine peut être perdue. Il consomme une seule fois le

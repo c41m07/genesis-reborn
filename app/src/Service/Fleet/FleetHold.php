@@ -65,8 +65,8 @@ final class FleetHold
         });
     }
 
-    /** Arrivée sous les verrous de participation, planète et flotte. */
-    public function install(Fleet $fleet, Planet $planet): void
+    /** Arrivée sous les verrous de participation, planète et flotte ; indique si du fret de ce trajet reste à quai. */
+    public function install(Fleet $fleet, Planet $planet): bool
     {
         if($planet->owner?->id!==$fleet->playerUniverse->id || $planet->solarSystem->galaxy->universe->id!==$fleet->playerUniverse->universe->id) {
             throw new \DomainException('La nouvelle base ne vous appartient pas dans cet univers.');
@@ -79,7 +79,14 @@ final class FleetHold
             $this->manager->save($idle);$this->manager->flush();
         } else $this->manager->lock($idle);
         $idle->storedFuel = 0;
-        foreach ($result['overflow'] as $slug => $amount) if ($amount > 0) $idle->cargo[$slug] = ($idle->cargo[$slug] ?? 0) + $amount;
+        $hasOverflow = false;
+        foreach ($result['overflow'] as $slug => $amount) {
+            if ($amount <= 0) {
+                continue;
+            }
+            $idle->cargo[$slug] = ($idle->cargo[$slug] ?? 0) + $amount;
+            $hasOverflow = true;
+        }
         foreach ($this->repo->all(FleetShip::class, ['fleet' => $fleet]) as $ship) {
             $stock = $this->repo->one(FleetShip::class, ['fleet' => $idle, 'slug' => $ship->slug, 'tier' => $ship->tier]) ?? new FleetShip();
             $stock->fleet = $idle;$stock->slug = $ship->slug;$stock->tier = $ship->tier;$stock->quantity += $ship->quantity;
@@ -91,5 +98,7 @@ final class FleetHold
         $this->manager->flush();
         $this->resources->refreshProduction($planet);
         $this->garrison->enlist($planet);
+
+        return $hasOverflow;
     }
 }

@@ -754,7 +754,7 @@ du plus récent au plus ancien, avec 50 résultats par page après tri et filtra
 L’archive est personnelle à la participation dans l’univers : retirer un rapport
 de sa liste n’affecte pas celle d’un autre participant. Archive/restauration
 individuelle ou par sélection, sans supprimer ni altérer les rapports d’origine.
-Le retrait définitif depuis les archives masque le rapport pour ce joueur dans les deux listes. Les autres destinataires conservent leur accès. L’archivage n’accorde aucun droit de consultation supplémentaire.
+Le retrait définitif depuis les archives masque le rapport pour ce joueur dans les deux listes. **Tout supprimer**, depuis les archives non filtrées, retire tous les rapports archivés de sa participation dans l’univers, toutes pages confondues. Les rapports actifs restent en place, et les autres destinataires conservent leur accès. L’archivage n’accorde aucun droit de consultation supplémentaire.
 
 Un administrateur actif peut attribuer un type/rang de vaisseaux existant au
 stock au sol d’une colonie du joueur désigné. Motif et confirmation obligatoires,
@@ -1063,8 +1063,10 @@ ou un repli. Dès l’installation à quai, le carburant restant est définitive
 Chaque nouveau départ prélève tout le carburant du devis sur sa colonie.
 
 L’hydrogène chargé comme fret suit les mêmes règles de dépôt que les autres
-ressources. Le surplus du stationnement reste en soute et peut être déchargé dans
-la limite du stockage disponible. Les vaisseaux laissés à quai doivent pouvoir porter ce fret.
+ressources. Des silos pleins ne bloquent pas le stationnement : les vaisseaux
+s'installent sur la colonie de destination et le surplus reste dans **Flottes →
+À quai et stationnements → Fret à quai**. Il peut être déchargé dès qu’il y a de
+la place. Les vaisseaux laissés à quai doivent pouvoir porter ce fret.
 
 Si la destination est perdue, repli vers l’origine si elle reste possédée et
 atteignable avec la réserve, sinon vers la colonie possédée atteignable au trajet

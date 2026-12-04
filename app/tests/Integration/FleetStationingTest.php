@@ -1,10 +1,13 @@
 <?php
 namespace App\Tests\Integration;
 
-use App\Entity\{Fleet,FleetShip,Planet,PlanetResource,Player,PlayerBoost,PlayerDiscovery,Universe};
+use App\Entity\{Fleet,FleetFuelExpense,FleetShip,Notification,Planet,PlanetResource,Player,PlayerBoost,PlayerDiscovery,Universe};
+use App\Message\FleetArrived;
+use App\MessageHandler\FleetArrivedHandler;
 use App\Service\Colony\ResourceService;
 use App\Service\Boost\{TimedBoostEffects, TimedBoostUseService};
 use App\Service\Fleet\{FleetHold,FleetRecallService,FleetService,FleetStationing};
+use App\Service\Notification\OutboxRelay;
 use App\Service\Player\RegistrationService;
 use App\Service\Universe\{UniverseImporter,UniverseService};
 use App\Validator\DTO\RegistrationData;
@@ -134,6 +137,78 @@ final class FleetStationingTest extends WebTestCase
         self::assertSame(0,(int)$this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM player_boost'));
     }
 
+    public function testWorkerInstallsAtDeadlineWhenSilosAreFullAndKeepsFreightAtDock(): void
+    {
+        $container = self::getContainer();
+        $destination = $this->target;
+        $idle = new Fleet();
+        $idle->homePlanet = $destination;
+        $idle->playerUniverse = $this->player->currentPlayerUniverse;
+        $idle->cargo = ['metal' => 25];
+        $ship = new FleetShip();
+        $ship->fleet = $idle;
+        $ship->slug = 'transport';
+        $ship->quantity = 1;
+        $this->em->persist($idle);
+        $this->em->persist($ship);
+        $this->em->flush();
+
+        $flight = $this->send(['metal' => 100, 'nano' => 75, 'hydrogen' => 50]);
+        $fleetId = $flight->id;
+        $idleId = $idle->id;
+        $token = $flight->dispatchToken;
+        $arrivalAt = $flight->arrivalAt;
+        $arrivalDelay = $arrivalAt->getTimestamp() - $this->clock->now()->getTimestamp();
+        $capacities = $container->get(ResourceService::class)->snapshot($destination);
+        $stocks = [];
+        foreach ($this->em->getRepository(PlanetResource::class)->findBy(['planet' => $destination]) as $resource) {
+            $resource->lastUpdatedAt = $arrivalAt;
+            $slug = $resource->resourceType;
+            if (!in_array($slug, ['metal', 'nano', 'hydrogen'], true)) {
+                continue;
+            }
+            // Le dépôt est rempli entre le départ et l’arrivée, pas seulement au moment du devis.
+            $resource->currentStock = $capacities[$slug]['capacity'] - ($slug === 'nano' ? 30 : 0);
+            $stocks[$slug] = $resource->id;
+        }
+        $this->em->flush();
+
+        $container->get(OutboxRelay::class)->run();
+        $messages = array_filter(
+            array_map(static fn ($envelope) => $envelope->getMessage(), $container->get('messenger.transport.async')->getSent()),
+            static fn ($message): bool => $message instanceof FleetArrived && $message->fleetId === $fleetId,
+        );
+        self::assertCount(1, $messages);
+        $message = reset($messages);
+        self::assertSame($token, $message->dispatchToken);
+        $handler = $container->get(FleetArrivedHandler::class);
+        $handler($message);
+        self::assertSame('traveling', $this->em->find(Fleet::class, $fleetId)->status);
+        $this->clock->sleep($arrivalDelay);
+        $handler($message);
+        $this->em->clear();
+        $handler($message);
+        $this->em->clear();
+
+        self::assertSame('completed', $this->em->find(Fleet::class, $fleetId)->status);
+        $idle = $this->em->find(Fleet::class, $idleId);
+        self::assertSame(3, $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $idle, 'slug' => 'transport'])->quantity);
+        self::assertEqualsWithDelta(125, $idle->cargo['metal'], 1e-8);
+        self::assertEqualsWithDelta(45, $idle->cargo['nano'], 1e-8);
+        self::assertEqualsWithDelta(50, $idle->cargo['hydrogen'], 1e-8);
+        self::assertEqualsWithDelta(0, $idle->storedFuel, 1e-8);
+        foreach ($stocks as $slug => $id) {
+            self::assertEqualsWithDelta($capacities[$slug]['capacity'], $this->em->find(PlanetResource::class, $id)->currentStock, 1e-8);
+        }
+        self::assertSame(1, $this->em->getRepository(FleetFuelExpense::class)->count(['fleetId' => $fleetId]));
+        $notices = $this->em->getRepository(Notification::class)->findBy(['recipient' => $idle->playerUniverse]);
+        $arrivals = array_values(array_filter($notices, static fn (Notification $notice): bool =>
+            str_starts_with($notice->message, 'Votre flotte est désormais basée')));
+        self::assertCount(1, $arrivals);
+        self::assertStringContainsString('Le surplus est conservé dans « Fret à quai »', $arrivals[0]->message);
+        self::assertStringNotContainsString('réserve', $arrivals[0]->message);
+    }
+
     public function testLegacyFuelCannotReducePlanetaryDepartureCost(): void
     {
         $this->idle->storedFuel=10;$this->em->flush();$service=self::getContainer()->get(FleetService::class);
@@ -156,6 +231,11 @@ final class FleetStationingTest extends WebTestCase
         $fleet = $this->send(['hydrogen' => 50]);
         $this->arrive($fleet);
         self::assertEqualsWithDelta(150, $stock->currentStock, 1e-8);
+        $notices = $this->em->getRepository(Notification::class)->findBy(['recipient' => $member]);
+        self::assertContains('Votre flotte est désormais basée sur '.$this->target->name.'.', array_map(
+            static fn (Notification $notice): string => $notice->message,
+            $notices,
+        ));
         $composition = ['transport' => 2];
         $quote = $fleets->preview($member, $this->target, 'station', $this->home->id, $composition, 1);
         $before = $stock->currentStock;

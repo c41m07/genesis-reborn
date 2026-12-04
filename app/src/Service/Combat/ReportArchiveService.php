@@ -187,6 +187,23 @@ final class ReportArchiveService
         $this->apply($member, $keys, 'remove');
     }
 
+    public function removeAllFromArchives(PlayerUniverse $member): int
+    {
+        return $this->manager->transaction(function () use ($member): int {
+            // Même verrou que les actions unitaires : ne modifier que les marqueurs personnels déjà archivés.
+            $this->manager->lock($member);
+
+            return $this->em->getConnection()->executeStatement(
+                'UPDATE report_archive SET removed_at = :removed
+                 WHERE player_universe_id = :member AND archived_at IS NOT NULL AND removed_at IS NULL',
+                [
+                    'removed' => $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'),
+                    'member' => $member->id,
+                ],
+            );
+        });
+    }
+
     private function apply(PlayerUniverse $member, array $keys, string $operation): void
     {
         $keys = array_values(array_unique($keys, SORT_REGULAR));

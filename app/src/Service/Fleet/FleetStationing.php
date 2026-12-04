@@ -149,8 +149,12 @@ final class FleetStationing
 
     private function install(Fleet $fleet,Planet $planet): void
     {
-        $this->hold->install($fleet,$planet);
-        $this->notifications->enqueue($fleet->playerUniverse,'Votre flotte est désormais basée sur '.$planet->name.'. La réserve et le fret non déchargé restent à bord.',journalKind:'arrival');
+        $hasOverflow = $this->hold->install($fleet, $planet);
+        $message = 'Votre flotte est désormais basée sur '.$planet->name.'.';
+        if ($hasOverflow) {
+            $message .= ' Le surplus est conservé dans « Fret à quai », dans Flottes → À quai et stationnements.';
+        }
+        $this->notifications->enqueue($fleet->playerUniverse, $message, journalKind: 'arrival');
     }
 
     private function coords(Planet $planet): array

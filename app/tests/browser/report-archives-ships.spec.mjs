@@ -37,6 +37,7 @@ test('Archives personnelles : sélection, restauration, ordre mixte, clavier et 
   await page.goto('/rapports');
   const entries = page.locator('.report-archive-entry');
   await expect(entries).toHaveCount(2);
+  await expect(page.getByText('Tout supprimer', { exact:true })).toHaveCount(0);
   await expect(entries.first().locator('.report-row')).toContainText('Transport');
   const checkbox = entries.first().getByRole('checkbox', { name: /Sélectionner le rapport/ });
   await expect(checkbox).toBeVisible();
@@ -71,6 +72,18 @@ test('Archives personnelles : sélection, restauration, ordre mixte, clavier et 
   await page.setViewportSize({ width:390, height:844 });
   await page.screenshot({ path:testInfo.outputPath('archives-mobile.png'), fullPage:true, animations:'disabled' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
+  const removeAll = page.getByText('Tout supprimer', { exact:true });
+  const confirmAll = page.getByRole('button', { name:'Confirmer la suppression', exact:true });
+  await expect(removeAll).toBeVisible();
+  await expect(confirmAll).toBeHidden();
+  await removeAll.focus();
+  await page.keyboard.press('Enter');
+  await expect(confirmAll).toBeVisible();
+  await expect(page.getByText(/sur toutes les pages/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
+  await removeAll.click();
+  await expect(confirmAll).toBeHidden();
+  await expect(entries).toHaveCount(2);
   await page.locator('.report-archive-entry').first().getByRole('button', { name: /Restaurer le rapport/ }).click();
   await expect(page.locator('.report-archive-entry')).toHaveCount(1);
   await page.getByRole('link', { name:'Rapports actifs', exact:true }).click();
@@ -94,6 +107,15 @@ test('Archives personnelles : sélection, restauration, ordre mixte, clavier et 
   expect(Number(queryIsolatedSql(project,"SELECT COUNT(*) FROM report_archive WHERE player_universe_id="+user.memberId+" AND removed_at IS NOT NULL"))).toBe(1);
   expect(Number(queryIsolatedSql(project,"SELECT COUNT(*) FROM espionage_report WHERE sender_id="+user.memberId))).toBe(1);
   expect((await page.goto(source)).status()).toBe(404);
+
+  await page.goto('/rapports');
+  await entries.getByRole('button', { name:/Archiver le rapport Transport/ }).click();
+  await page.getByRole('link', { name:'Archives personnelles', exact:true }).click();
+  await removeAll.click();
+  await confirmAll.click();
+  await expect(page.getByRole('heading', { name:'Aucun rapport archivé dans cette catégorie' })).toBeVisible();
+  expect(Number(queryIsolatedSql(project,"SELECT COUNT(*) FROM report_archive WHERE player_universe_id="+user.memberId+" AND removed_at IS NOT NULL"))).toBe(2);
+  expect(Number(queryIsolatedSql(project,"SELECT COUNT(*) FROM transport_report WHERE sender_id="+user.memberId))).toBe(1);
 });
 
 test('Administration : attribution de vaisseaux confirmée, auditée et sans double effet', async ({ page, browser }, testInfo) => {

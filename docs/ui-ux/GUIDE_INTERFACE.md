@@ -385,8 +385,10 @@ Les cartes suivent le même ordre que les filtres. Le pictogramme de catégorie 
 
 La suppression est proposée dans l’onglet Archives personnelles uniquement, dans
 le même formulaire que la restauration. Par ligne et par sélection, les actions
-ont des libellés distincts. La confirmation native précise le caractère définitif
-du retrait des archives. Le formulaire reste utilisable sans JavaScript ; la note
+ont des libellés distincts. **Tout supprimer** apparaît dans **Archives
+personnelles → Tous** sans filtre ; l’action vise toutes les pages archivées,
+pas les rapports actifs. La confirmation précise cette portée et le caractère
+définitif du retrait personnel. Le formulaire reste utilisable sans JavaScript ; la note
 d’aide précise l’effet. Les commandes se replient sous le rapport sur mobile.
 Seule la visibilité personnelle change : la fiche du rapport, les marqueurs
 administratifs et la visibilité des autres joueurs ne sont pas modifiés en base.

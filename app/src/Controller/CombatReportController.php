@@ -47,7 +47,17 @@ final class CombatReportController extends AbstractController
         try {
             $operation = $request->request->getString('operation');
             $removal = $request->request->getString('remove');
-            if ($request->request->has('read')) {
+            if ($operation === 'remove_all') {
+                $criteria = new \App\Service\Search\SearchCriteria($request->request->all(), PlayerTime::timezone($member->player));
+                if ($view !== 'archives' || $request->request->getString('type', 'all') !== 'all' || $criteria->url() !== []
+                    || $request->request->getString('confirm') !== 'remove_all') {
+                    throw new \DomainException('Confirmez cette action depuis l’onglet Tous de vos archives personnelles, sans filtre de recherche.');
+                }
+                $count = $archives->removeAllFromArchives($member);
+                $this->addFlash('success', $count === 0
+                    ? 'Aucun rapport à supprimer de vos archives personnelles.'
+                    : 'Tous les rapports ont été supprimés de vos archives personnelles.');
+            } elseif ($request->request->has('read')) {
                 $notices->consultSelection($member, $request->request->all('selected'), $clock->now());
                 $this->addFlash('success', 'Les rapports sélectionnés sont marqués comme lus.');
             } elseif ($removal !== '') {
