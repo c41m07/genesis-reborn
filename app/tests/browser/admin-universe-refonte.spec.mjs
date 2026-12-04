@@ -56,8 +56,10 @@ test('Univers B : fiches, création et gestion dans les deux thèmes et trois fo
                     await expect(page.locator('.admin-universe-summary')).toContainText('Normal');
                     await expect(page.locator('.admin-topbar')).toContainText('Univers : UniversInterstellaire');
                     await expect(page.locator('.admin-calendar-form')).toBeVisible();
-                    await expect(page.locator('.admin-settings-form')).toBeVisible();
-                    for (const checkbox of await page.locator('.admin-settings-form input[type="checkbox"]').all()) {
+                    const settings = page.locator('.admin-universe-configuration .admin-settings-form');
+                    await expect(settings).toBeVisible();
+                    await expect(page.getByRole('region', { name: 'Ajouter une galaxie' }).getByRole('button', { name: 'Aperçu de la galaxie' })).toBeVisible();
+                    for (const checkbox of await settings.locator('input[type="checkbox"]').all()) {
                         const bounds = await checkbox.boundingBox();
                         expect(bounds.width).toBe(18);
                         expect(bounds.height).toBe(18);
