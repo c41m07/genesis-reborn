@@ -37,6 +37,24 @@
             <div class="preference-toggle">{{ form_widget(form.showLockedItems) }}{{ form_label(form.showLockedItems) }}{{ form_errors(form.showLockedItems) }}</div>
         </fieldset>
     </section>
+    <section class="panel account-panel" id="reception-rapports">
+        <fieldset class="account-section" aria-describedby="reception-rapports-aide">
+            <legend>Réception des rapports</legend>
+            <p id="reception-rapports-aide"><strong>Normal</strong> : rapport et alerte comme d’habitude.
+                <strong>Silencieux</strong> : rapport actif sans alerte ni pastille Rapports.
+                <strong>Classé</strong> : rapport rangé à part, sans alerte ni pastille.</p>
+            <p>Les demandes à traiter, les défenses et les espionnages détectés chez vous restent visibles. Les autres alertes du jeu et le journal ne changent pas. Aucun rapport n’est supprimé.</p>
+            {% if chrome.membership %}
+                <p><a href="{{ path('app_combat_reports', {view: 'filtered'}) }}">Voir les rapports classés</a></p>
+            {% endif %}
+            {{ form_errors(form.reportReception) }}
+            <div class="account-grid d-grid">
+                {% for category in form.reportReception %}
+                    {{ form_row(category) }}
+                {% endfor %}
+            </div>
+        </fieldset>
+    </section>
     <button class="primary account-preferences-save">Enregistrer les paramètres</button>
     {% if settingsSuccess in preferenceFlashes.success|default([]) %}
         <p id="preferences-enregistrees" class="flash success account-preferences-confirmation" role="status" tabindex="-1">{{ settingsSuccess }}</p>

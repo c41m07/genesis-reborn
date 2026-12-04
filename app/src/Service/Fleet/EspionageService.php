@@ -60,9 +60,9 @@ final class EspionageService
             $report->detectedBy = $target->owner?->isPlayerControlled() ? $target->owner : null;
             $report->identifiedSenderName = $this->notifyTarget($fleet, $target);
             $this->notifyObservers($fleet, $target);
-            $this->notifications->enqueue($fleet->playerUniverse, 'Vos sondes ont été détectées sur ' . $target->name . '. Les stocks et la présence de forces ont été relevés.',journalKind:'spy');
+            $this->notifications->enqueue($fleet->playerUniverse, 'Vos sondes ont été détectées sur ' . $target->name . '. Les stocks et la présence de forces ont été relevés.',journalKind:'spy', reportCategory: 'spy');
         } else {
-            $this->notifications->enqueue($fleet->playerUniverse, 'Rapport d’espionnage disponible : ' . $target->name . '.',journalKind:'spy');
+            $this->notifications->enqueue($fleet->playerUniverse, 'Rapport d’espionnage disponible : ' . $target->name . '.',journalKind:'spy', reportCategory: 'spy');
         }
         $this->manager->save($report);
         $this->reportNotices->espionageCreated($report);

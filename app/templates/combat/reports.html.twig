@@ -1,21 +1,21 @@
 {% extends 'base.html.twig' %}
 {% import 'ui/macros.html.twig' as ui %}
 {% from 'ui/espionage_report_title.html.twig' import title as espionageTitle, commander as espionageCommander %}
-{% block title %}{{ archived ? 'Archives des rapports' : 'Rapports' }} · Genesis Reborn{% endblock %}
+{% block title %}{{ archived ? 'Archives des rapports' : (filed ? 'Rapports classés' : 'Rapports') }} · Genesis Reborn{% endblock %}
 {% block body %}
 <div class="reports-workspace player-report-board">
 {% set reportKinds = {combat:'Combat', espionage:'Espionnage', economy:'Transport', diplomatic:'Diplomatie'} %}
 {% set reportFilters = {all: 'Tous', combat: 'Combats', economy: 'Économie', espionage: 'Espionnage', diplomatic: 'Diplomatie'} %}
 {% set search_filters=search_filters|default({}) %}
-{% set view = archived ? 'archives' : '' %}
+{% set view = archived ? 'archives' : (filed ? 'filtered' : '') %}
 <header class="page-heading registre-hero">
     <img class="registre-panorama" alt="" src="{{ asset('images/catalog/technologies/tactical_intelligence__superior.webp') }}" fetchpriority="high">
-    <div class="registre-titres"><p>Opérations / Renseignement</p><h1>{{ archived ? 'Archives des rapports' : 'Rapports' }}</h1>
+    <div class="registre-titres"><p>Opérations / Renseignement</p><h1>{{ archived ? 'Archives des rapports' : (filed ? 'Rapports classés' : 'Rapports') }}</h1>
     <p>{{ membership.universe.name }} · {{ reportFilters[filter] }} · Page {{ page }}</p></div>
 </header>
 {% if search_error|default(null) %}<p class="flash error" role="alert">{{ search_error }}</p>{% endif %}
 <div class="player-report-nav">
-<nav class="report-tabs core-report-scope" aria-label="Liste ou archives des rapports"><a href="{{ path('app_combat_reports',search_filters|merge({type:filter})) }}" {{ not archived ? 'aria-current="page"' : '' }}>Rapports actifs</a><a href="{{ path('app_combat_reports',search_filters|merge({type:filter,view:'archives'})) }}" {{ archived ? 'aria-current="page"' : '' }}>Archives personnelles</a></nav>
+<nav class="report-tabs core-report-scope" aria-label="Espaces des rapports"><a href="{{ path('app_combat_reports',search_filters|merge({type:filter})) }}" {{ not archived and not filed ? 'aria-current="page"' : '' }}>Rapports actifs</a><a href="{{ path('app_combat_reports',search_filters|merge({type:filter,view:'filtered'})) }}" {{ filed ? 'aria-current="page"' : '' }}>Rapports classés</a><a href="{{ path('app_combat_reports',search_filters|merge({type:filter,view:'archives'})) }}" {{ archived ? 'aria-current="page"' : '' }}>Archives personnelles</a></nav>
 <nav class="report-tabs core-report-types" aria-label="Filtrer les rapports">{% for key,label in reportFilters %}<a href="{{ path('app_combat_reports',search_filters|merge({type:key,view:view})) }}" class="{{ filter == key ? 'active' : '' }}" {{ filter == key ? 'aria-current="page"' : '' }}>{{ label }}</a>{% endfor %}</nav>
 </div>
 {% set listParams = search_filters|merge({type:filter,view:view,page:page}) %}
@@ -24,7 +24,7 @@
 <div class="player-report-layout">
 <section class="panel report-center" aria-labelledby="report-center-title">
 <div class="report-center-heading"><h2 id="report-center-title">Centre de rapports</h2><span class="badge">{{ report_count }} disponible{{ report_count == 1 ? '' : 's' }}</span></div>
-<p class="player-report-subtitle">Les rapports les plus récents s’affichent en premier.</p>
+<p class="player-report-subtitle">{% if filed %}Rapports rangés ici selon vos <a href="{{ path('app_preferences', {_fragment:'reception-rapports'}) }}">préférences de réception</a>. Ils ne sont pas archivés.{% else %}Les rapports les plus récents s’affichent en premier.{% endif %}</p>
 <details class="review-report-filters"{% if search_filters or search_error %} open{% endif %}><summary>Rechercher un rapport</summary>
 <form method="get" class="panel search-filters report-search" role="search"><input type="hidden" name="type" value="{{ filter }}"><input type="hidden" name="view" value="{{ view }}"><label for="report-planet">Nom de planète<input id="report-planet" name="planet" maxlength="80" value="{{ criteria.planet|default('') }}"></label><label for="report-person">Nom du participant<input id="report-person" name="participant" maxlength="80" value="{{ criteria.participant|default('') }}"></label><label for="report-from">Du<input id="report-from" name="from" type="date" value="{{ criteria.from|default('') }}"></label><label for="report-until">Au<input id="report-until" name="until" type="date" value="{{ criteria.until|default('') }}"></label><div class="report-search-actions d-flex flex-wrap align-items-center"><button class="primary">Rechercher les rapports</button><a class="secondary" href="{{ path('app_combat_reports',{type:filter,view:view}) }}">Réinitialiser les filtres</a></div></form></details>
 {% if entries is not empty %}
@@ -59,8 +59,10 @@
 <div class="player-report-list-heading" aria-hidden="true"><span>Rapport</span><span>Type / état</span><span>Origine ou cible</span><span>Reçu</span><span></span></div>
 <div class="report-list">
 {% for entry in entries %}{% set report = entry.report %}
+{% set stationing = entry.route == 'app_transport_report' and report.status == 'stationed' %}
+{% set kindLabel = stationing ? 'Stationnement' : reportKinds[entry.kind]|default('Rapport') %}
 <div class="report-archive-entry d-grid align-items-center">
-<label class="report-select d-flex align-items-center justify-content-center m-0" for="report-select-{{ entry.key }}"><input type="checkbox" id="report-select-{{ entry.key }}" name="selected[]" data-report-selection-target="item" data-action="change->report-selection#update" value="{{ entry.key }}"><span class="visually-hidden">Sélectionner le rapport {{ reportKinds[entry.kind]|default(reportFilters[entry.kind]) }} n° {{ report.id }}</span></label>
+<label class="report-select d-flex align-items-center justify-content-center m-0" for="report-select-{{ entry.key }}"><input type="checkbox" id="report-select-{{ entry.key }}" name="selected[]" data-report-selection-target="item" data-action="change->report-selection#update" value="{{ entry.key }}"><span class="visually-hidden">Sélectionner le rapport {{ kindLabel }} n° {{ report.id }}</span></label>
 {% set entryNew = unread_report_keys[entry.key]|default(false) %}
 {% if entry.route == 'app_voraclys_report' %}
     {% set routeName = entry.route %}
@@ -110,6 +112,14 @@
     {% set state = report.outcomeLabel %}
     {% set stateClass = report.outcome == 'accepted' ? 'is-success' : (report.outcome == 'refused' ? 'is-risk' : '') %}
     {% set extra = '' %}
+{% elseif stationing %}
+    {% set routeName = 'app_transport_report' %}
+    {% set title = 'Stationnement · '~report.snapshot.destination %}
+    {% set location = report.snapshot.origin ~ ' → ' ~ report.snapshot.destination %}
+    {% set occurredAt = report.createdAt %}
+    {% set state = 'Installé' %}
+    {% set stateClass = 'is-success' %}
+    {% set extra = report.hasFreightLoss ? 'Fret excédentaire perdu à l’arrivée' : '' %}
 {% else %}
     {% set routeName = 'app_transport_report' %}
     {% set title = 'Transport · '~report.snapshot.sender~' → '~report.snapshot.recipient %}
@@ -128,7 +138,7 @@
    href="{{ detailUrl }}">
     <span class="report-copy"><strong>{{ title }}</strong>{% if entryNew %}<span class="report-new-label{{ entry.kind in ['espionage', 'combat'] ? ' report-risk-label' }}">Nouveau</span>{% endif %}{% if extra %}<small>{{ extra }}</small>{% endif %}</span>
     <span class="player-report-type">
-        <span class="player-report-kind">{{ reportKinds[entry.kind]|default('Rapport') }}</span>
+        <span class="player-report-kind">{{ kindLabel }}</span>
         <span class="badge core-report-state {{ stateClass }}">{{ state }}</span>
     </span>
     <span class="player-report-location">{{ location }}</span>
@@ -141,10 +151,10 @@
     {% if entry.route == 'app_espionage_report' and report.result != 'detected' %}<a href="{{ path('app_combat_simulation',{report:report.id}) }}">Importer dans le simulateur</a>{% endif %}
     <a href="{{ path(routeName,search_filters|merge({id:report.id,type:filter,view:view,page:page})) }}">Lire la fiche complète</a></div>
 </details>{% endif %}
-<button type="submit" class="secondary report-archive-action" name="single" value="{{ entry.key }}" aria-label="{{ archived ? 'Restaurer' : 'Archiver' }} le rapport {{ reportKinds[entry.kind]|default(reportFilters[entry.kind]) }} n° {{ report.id }}">{{ archived ? 'Restaurer' : 'Archiver' }}</button>
+<button type="submit" class="secondary report-archive-action" name="single" value="{{ entry.key }}" aria-label="{{ archived ? 'Restaurer' : 'Archiver' }} le rapport {{ kindLabel }} n° {{ report.id }}">{{ archived ? 'Restaurer' : 'Archiver' }}</button>
 {% if archived %}
     <button type="submit" class="secondary report-archive-action report-remove-action" name="remove" value="{{ entry.key }}"
-            aria-label="Supprimer le rapport {{ reportKinds[entry.kind] }} n° {{ report.id }} de mes archives"
+            aria-label="Supprimer le rapport {{ kindLabel }} n° {{ report.id }} de mes archives"
             data-controller="confirmation" data-action="confirmation#confirm"
             data-confirmation-message-value="Supprimer définitivement ce rapport de vos archives personnelles ?">Supprimer</button>
 {% endif %}
@@ -154,7 +164,7 @@
 </div>
 </form>
 {% else %}
-<div class="report-empty"><span class="report-kind">{{ ui.icon(filter == 'economy' ? 'storage' : 'clock') }}</span><div><h3>{% if archived %}Aucun rapport archivé dans cette catégorie{% elseif filter == 'economy' %}Aucun rapport économique{% else %}Aucun rapport dans cette catégorie{% endif %}</h3><p>{% if archived %}Les rapports que vous archivez apparaîtront ici et pourront être restaurés.{% elseif filter == 'economy' %}Les comptes rendus de transport et de production seront présentés ici.{% else %}Les rapports apparaîtront ici après la résolution de vos missions et combats.{% endif %}</p></div></div>
+<div class="report-empty"><span class="report-kind">{{ ui.icon(filter == 'economy' ? 'storage' : 'clock') }}</span><div><h3>{% if archived %}Aucun rapport archivé dans cette catégorie{% elseif filed %}Aucun rapport classé dans cette catégorie{% elseif filter == 'economy' %}Aucun rapport économique{% else %}Aucun rapport dans cette catégorie{% endif %}</h3><p>{% if archived %}Les rapports que vous archivez apparaîtront ici et pourront être restaurés.{% elseif filed %}Les catégories réglées sur « Classé » apparaîtront ici.{% elseif filter == 'economy' %}Les rapports de transport, de stationnement et de production apparaîtront ici.{% else %}Les rapports apparaîtront ici après la résolution de vos missions et combats.{% endif %}</p></div></div>
 {% endif %}
 {% if pages > 1 %}<nav class="report-pagination d-flex justify-content-between align-items-center flex-wrap" aria-label="Pagination des rapports">{% if page > 1 %}<a href="{{ path('app_combat_reports',search_filters|merge({type:filter,view:view,page:page-1})) }}">Page précédente</a>{% endif %}<span>Page {{ page }} / {{ pages }}</span>{% if page < pages %}<a href="{{ path('app_combat_reports',search_filters|merge({type:filter,view:view,page:page+1})) }}">Page suivante</a>{% endif %}</nav>{% endif %}
 </section>
@@ -172,7 +182,7 @@
 <details class="panel player-report-help"><summary>Portée des filtres</summary>
 
     <p>Les filtres restent actifs en consultant un rapport.</p>
-    <p>Les transports figurent dans le filtre Économie.</p>
+    <p>Les transports et les stationnements figurent dans le filtre Économie.</p>
     <dl>
         <div><dt>Planète</dt><dd>Cible des combats et des espionnages, origine ou destination des transports, nom indiqué dans le rapport d’orbite.</dd></div>
         <div><dt>Participant</dt><dd>Commandant associé au rapport.</dd></div>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\PlayerUniverse;
+use App\Service\Report\ReportReception;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
@@ -76,6 +77,7 @@ final readonly class ReportNoticeRepository
     public function summary(PlayerUniverse $membership): array
     {
         $eligible = [];
+        $reception = ReportReception::modes($membership);
         $parameters = $this->parameters($membership, northpol: true);
         foreach (self::LIST_KINDS as $listKind => $kind) {
             if ($kind === 'campaign' && !$this->campaigns->admitted($membership)) {
@@ -83,12 +85,15 @@ final readonly class ReportNoticeRepository
             }
             $column = self::COLUMNS[$kind];
             $parameter = 'archive_'.$kind;
+            $predicate = $reception === [] ? null : ReportReception::predicate($listKind, $reception, [ReportReception::FILED, ReportReception::SILENT]);
+            $quiet = $predicate === null ? '' : ' AND NOT EXISTS (SELECT 1 FROM '.ReportReception::TABLES[$listKind]
+                .' r WHERE r.id=n.'.$column.' AND ('.$predicate.'))';
             // Archivé ne veut pas dire lu : masquer du témoin sans modifier l’état de lecture.
             $eligible[] = '(' . self::VISIBLE[$kind] . ' AND NOT EXISTS (
                 SELECT 1 FROM report_archive archive
                 WHERE archive.player_universe_id = n.player_universe_id AND archive.kind = :' . $parameter . '
                   AND archive.report_id = n.' . $column . ' AND (archive.archived_at IS NOT NULL OR archive.removed_at IS NOT NULL)
-            ))';
+            )' . $quiet . ')';
             $parameters[$parameter] = $listKind;
         }
         $row = $this->em->getConnection()->fetchAssociative(

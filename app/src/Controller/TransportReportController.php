@@ -15,11 +15,14 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 final class TransportReportController extends AbstractController
 {
     #[Route('/rapports/transport/{id}', name: 'app_transport_report', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
-    public function show(int $id, ReportShare $shares, UniverseContext $context, GameRepository $repo, GameCatalog $catalog): Response
+    public function show(Request $request, int $id, ReportShare $shares, UniverseContext $context, GameRepository $repo, GameCatalog $catalog): Response
     {
         $member = $context->membership();
         $report = $repo->find(TransportReport::class, $id);
         if (!$report || !in_array($member->id, [$report->sender->id, $report->recipient->id], true)
+            || $report->sender->universe->id !== $member->universe->id
+            || $report->recipient->universe->id !== $member->universe->id
+            || ($report->isStationing() && !$request->isMethodSafe())
             || $repo->isReportRemoved($member, 'economy', $id)) {
             throw $this->createNotFoundException();
         }
