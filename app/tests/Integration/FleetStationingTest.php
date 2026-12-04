@@ -67,6 +67,14 @@ final class FleetStationingTest extends WebTestCase
 
     public function testOrdinaryTransportWithLostOriginSkipsDeliveryAndReturnsWithFrozenFuel(): void
     {
+        // La colonie initiale est tirée au sort. Placer le repli entre les deux
+        // extrémités garantit qu’il est atteignable avec la réserve du retour.
+        $planets = [$this->home, $this->target, $this->fallback];
+        usort($planets, static fn (Planet $a, Planet $b): int => $a->position <=> $b->position);
+        [$this->target, $this->fallback, $this->home] = $planets;
+        $this->idle->homePlanet = $this->home;
+        $this->em->flush();
+
         $service = self::getContainer()->get(FleetService::class);
         $member = $this->player->currentPlayerUniverse;
         $freight = ['metal' => 30, 'hydrogen' => 80];
