@@ -84,7 +84,8 @@ test('Événements A : cinq vues, annulation dépliable et lecture dans les deux
     await page.keyboard.press('Enter');
     await expect(guided.getByLabel('Motif d’annulation')).toBeVisible();
     await guided.getByLabel('Motif d’annulation').fill('Saisie en cours conservée');
-    await expect(guided).toContainText('La définition publiée est figée');
+    await expect(guided).toContainText('Les réglages du bonus sont verrouillés jusqu’au début de l’événement.');
+    await expect(guided.getByRole('link', { name: /Modifier le bonus/ })).toHaveCount(0);
     await summary.click();
     await summary.click();
     await expect(guided.getByLabel('Motif d’annulation')).toHaveValue('Saisie en cours conservée');

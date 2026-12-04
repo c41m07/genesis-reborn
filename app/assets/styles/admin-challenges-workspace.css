@@ -62,7 +62,7 @@ body.admin-console.admin-challenges-workspace :is(button, .admin-challenge-actio
     white-space: normal;
 }
 
-body.admin-console.admin-challenges-workspace .admin-challenge-cancel > summary {
+body.admin-console.admin-challenges-workspace :is(.admin-challenge-cancel, .admin-challenge-edit) > summary {
     min-height: 46px;
     padding: 12px;
     border: 1px solid var(--line);
@@ -70,7 +70,7 @@ body.admin-console.admin-challenges-workspace .admin-challenge-cancel > summary 
     cursor: pointer;
 }
 
-body.admin-console.admin-challenges-workspace .admin-challenge-cancel form {
+body.admin-console.admin-challenges-workspace :is(.admin-challenge-cancel, .admin-challenge-edit) form {
     display: grid;
     max-width: none;
     gap: 22px;
@@ -130,7 +130,7 @@ body.admin-console.admin-challenges-workspace .report-facts dt {
 body.admin-console.admin-challenges-workspace .admin-contribution-cards {
     display: none;
 }
-body.admin-console.admin-challenges-workspace :is(.admin-challenge-cancel form, .event-removal-form) {
+body.admin-console.admin-challenges-workspace :is(.admin-challenge-cancel form, .admin-challenge-edit form, .event-removal-form) {
     max-width: none;
     gap: 18px;
 }

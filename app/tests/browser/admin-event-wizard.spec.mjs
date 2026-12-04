@@ -593,8 +593,10 @@ test('Voraclys en poursuite garde sa trajectoire et réserve la colonie aux seco
     await expect(marker).toBeVisible();
     await marker.press('Enter');
     const sighting = peer.getByRole('complementary',{name:'Informations sur le système sélectionné'});
-    await expect(sighting).toContainText('planète en position '+orbit);
-    await expect(sighting).not.toContainText(home);
+    // La carte peut déjà connaître le nom de la planète ; le signal du cocon ne doit pas le révéler.
+    const cocoonSignal = sighting.locator('.gv2-voraclys-sighting');
+    await expect(cocoonSignal).toContainText('planète en position '+orbit);
+    await expect(cocoonSignal).not.toContainText(home);
     await sighting.getByRole('button',{name:'Entrer dans le système'}).press('Enter');
     await expect(marker).toBeVisible();
     await expect(marker).toHaveAttribute('data-cocoon-orbit',orbit);

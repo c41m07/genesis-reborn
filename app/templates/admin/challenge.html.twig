@@ -9,7 +9,7 @@
 <section class="panel">
     <h2>Modifier l’occurrence</h2>
     <p>L’objectif, les contributions et les récompenses annoncées sont conservés.</p>
-    <details class="admin-challenge-cancel"{% if app.request.method == 'POST' %} open{% endif %}>
+    <details class="admin-challenge-edit"{% if app.request.method == 'POST' %} open{% endif %}>
         <summary>Ouvrir les réglages de l’occurrence</summary>
         <form method="post" action="{{ path('app_admin_challenge_edit_published', {id: challenge.event.id}) }}" class="admin-intervention-form">
             <input type="hidden" name="_token" value="{{ csrf_token('admin_challenge_edit_' ~ challenge.event.id) }}">

@@ -6,6 +6,8 @@
     <div class="admin-event-actions"><a class="secondary" href="{{ path('app_admin_game_event_edit', {id: event.id}) }}">{{ event.type == 'production_bonus' ? 'Modifier le bonus ' : 'Modifier le texte de ' }}{{ event.name }}</a></div>
 {% elseif guided_voraclys_editable[event.id]|default(false) %}
     <div class="admin-event-actions"><a class="secondary" href="{{ path('app_admin_voraclys_mechanics', {id: event.id}) }}">Modifier les réglages de {{ event.name }}</a></div>
+{% elseif event.type == 'production_bonus' and effectiveStatus == 'Planifié' %}
+    <p>Les réglages du bonus sont verrouillés jusqu’au début de l’événement.</p>
 {% endif %}
 {% if event.parameters.challenge_id|default(null) %}<a class="secondary" href="{{ path('app_admin_challenge',{id:event.parameters.challenge_id}) }}">Gérer le défi collectif et son annonce</a>
 {% elseif event.status in ['planned','active'] and (event.endsAt>date() or huntActive) %}
