@@ -27,20 +27,24 @@ async function enter(page) {
 async function assertGuideBelowAction(page, control) {
   const guide = await openFirstStepsGuide(page);
   await expect(guide.locator('.first-steps-popup-mount')).toBeVisible();
-  await control.scrollIntoViewIfNeeded();
-  // Observer l’aide et le lien dans le même rendu après défilement, y compris si un fragment se rafraîchit.
-  await expect.poll(() => control.evaluate(el => {
-    const popup = document.querySelector('.first-steps-popup-enhanced[open]');
-    const panel = popup?.querySelector('[data-first-steps-guide-fragment]');
-    if (!popup || !panel?.checkVisibility()) return { below: false, reachable: false };
-    const action = el.getBoundingClientRect();
-    const help = popup.getBoundingClientRect();
-    const target = document.elementFromPoint(action.x + action.width / 2, action.y + action.height / 2);
-    return {
-      below: help.height > 0 && help.y >= action.bottom,
-      reachable: el.contains(target),
-    };
-  })).toEqual({ below: true, reachable: true });
+  // Les actualisations du tableau peuvent remplacer le lien entre le focus et le défilement.
+  // Reprendre l’interaction complète avec le locateur, sans relâcher la vérification visuelle.
+  await expect(async () => {
+    await control.scrollIntoViewIfNeeded({ timeout: 1000 });
+    const result = await control.evaluate(el => {
+      const popup = document.querySelector('.first-steps-popup-enhanced[open]');
+      const panel = popup?.querySelector('[data-first-steps-guide-fragment]');
+      if (!popup || !panel?.checkVisibility()) return { below: false, reachable: false };
+      const action = el.getBoundingClientRect();
+      const help = popup.getBoundingClientRect();
+      const target = document.elementFromPoint(action.x + action.width / 2, action.y + action.height / 2);
+      return {
+        below: help.height > 0 && help.y >= action.bottom,
+        reachable: el.contains(target),
+      };
+    });
+    expect(result).toEqual({ below: true, reachable: true });
+  }).toPass({ timeout: 5000 });
 }
 
 async function capture(page, info, key, theme, width, audit = true) {
