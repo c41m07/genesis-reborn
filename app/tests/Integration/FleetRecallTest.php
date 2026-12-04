@@ -224,6 +224,44 @@ final class FleetRecallTest extends WebTestCase
             self::assertSame([],$report->snapshot['delivered']);self::assertEqualsWithDelta(100,($report->snapshot['returned_deposited']['metal']??0)+($report->snapshot['return_overflow']['metal']??0),.000001);
         }
     }
+    #[\PHPUnit\Framework\Attributes\TestWith([false, false])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true, false])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false, true])]
+    public function testRecallReturnsUnusedFuelOnlyForEligibleFleetWithAnArrival(bool $legacy, bool $destroyed): void
+    {
+        $f = $this->send();
+        if ($legacy) {
+            unset($f->navigation[Fleet::PLANETARY_FUEL_REFUND]);
+            $this->em->flush();
+        }
+        $this->clock->sleep(max(1, intdiv($f->travelSeconds, 4)));
+        $member = $f->playerUniverse;
+        $service = self::getContainer()->get(FleetRecallService::class);
+        $quote = $service->preview($member, $f);
+        self::assertGreaterThan(0.0, $quote['unused_fuel']);
+        self::assertTrue($service->recall($member, $f->id, null, $quote['version'], str_repeat('b', 32)));
+        $stock = $this->em->getRepository(\App\Entity\PlanetResource::class)->findOneBy([
+            'planet' => $this->home, 'resourceType' => 'hydrogen',
+        ]);
+        $stock->currentStock = 100;
+        foreach ($this->em->getRepository(\App\Entity\PlanetResource::class)->findBy(['planet' => $this->home]) as $resource) {
+            $resource->lastUpdatedAt = $f->arrivalAt;
+        }
+        if ($destroyed) {
+            foreach ($this->em->getRepository(FleetShip::class)->findBy(['fleet' => $f]) as $ship) {
+                $this->em->remove($ship);
+            }
+            $f->status = 'destroyed';
+        }
+        $this->em->flush();
+        $token = $f->dispatchToken;
+        $fleets = self::getContainer()->get(FleetService::class);
+        $this->clock->sleep($f->travelSeconds);
+        $fleets->arrive($f->id, $token);
+        $fleets->arrive($f->id, $token);
+        self::assertEqualsWithDelta($destroyed ? 100.0 : ($legacy ? 150.0 : 150.0 + $quote['unused_fuel']), $stock->currentStock, 1e-8);
+    }
+
     public static function missions(): array { return array_map(fn($m)=>[$m],['explore','colonize','transport','attack','conquer','defend','orbit','spy']); }
 
     public function testHistoricallyBoostedFlightKeepsActualProgressAndOldMessagesAreObsolete(): void

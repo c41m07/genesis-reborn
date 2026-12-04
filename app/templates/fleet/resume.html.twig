@@ -1,9 +1,9 @@
 {% extends 'base.html.twig' %}
 {% import 'ui/macros.html.twig' as ui %}
-{% block title %}Reprendre le stationnement · Genesis Reborn{% endblock %}
+{% block title %}{{ port_recovery ? 'Reprendre le repli' : 'Reprendre le stationnement' }} · Genesis Reborn{% endblock %}
 {% block body %}
 <div class="fleet-redesign fleet-harbour fleet-resume-page fleet-decision" data-page-sections="disabled">
-    <div class="page-heading"><div><p class="fleet-decision-kicker">Flottes <span> / À quai et stationnements</span></p><h1>Reprendre le stationnement</h1><p>Les vaisseaux restent indisponibles jusqu’à leur installation sur une colonie possédée.</p></div></div>
+    <div class="page-heading"><div><p class="fleet-decision-kicker">Flottes <span> / À quai et stationnements</span></p><h1>{{ port_recovery ? 'Reprendre le repli' : 'Reprendre le stationnement' }}</h1><p>Les vaisseaux restent indisponibles jusqu’à leur installation sur une colonie possédée.</p></div></div>
     {% include 'ui/fleet_navigation.html.twig' %}
     <div class="fleet-decision-layout">
         <section class="panel fleet-decision-selection" aria-labelledby="station-resume-title">
@@ -23,7 +23,7 @@
         {% if quote %}
             <section class="panel fleet-decision-quote" aria-labelledby="station-quote-title">
                 <h2 id="station-quote-title">{{ ui.icon('clock') }} Devis de reprise</h2>
-                <p id="station-quote-destination">Destination du stationnement : <strong>{{ quote.target.name }}</strong>.</p>
+                <p id="station-quote-destination">{{ port_recovery ? 'Destination du repli' : 'Destination du stationnement' }} : <strong>{{ quote.target.name }}</strong>.</p>
                 <dl class="fleet-decision-facts d-grid">
                     <div><dt>Nouvelle base</dt><dd>{{ quote.target.name }} · {{ quote.target.coordinates() }}</dd></div>
                     <div><dt>Durée</dt><dd>{{ duration_label(quote.seconds) }}</dd></div>

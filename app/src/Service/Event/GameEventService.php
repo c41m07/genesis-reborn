@@ -38,7 +38,7 @@ final class GameEventService
         if ($end <= $start) throw new \DomainException('La date de fin doit être après la date de début.');
         $parameters = $data['parameters'] ?? [];
         if (!is_array($parameters)) throw new \DomainException('Paramètres invalides.');
-        unset($parameters['production_history']);
+        unset($parameters['production_history'], $parameters['production_effective_from']);
         if ($type === 'production_bonus' && (!isset($parameters['percentage']) || !is_numeric($parameters['percentage']) || (float) $parameters['percentage'] <= 0 || (float) $parameters['percentage'] > 500)) {
             throw new \DomainException('Le bonus de production doit être compris entre 0 et 500 %.');
         }
@@ -93,17 +93,7 @@ final class GameEventService
                     throw new \DomainException('L’événement est déjà terminé.');
                 }
                 if ($event->type === 'production_bonus' && in_array($event->status, ['planned', 'active'], true)) {
-                    // Le recalcul des colonies peut survenir plus tard. Figer seulement la fenêtre acquise,
-                    // avant de quitter l’état actif, sans la prolonger en cas d’annulation tardive ou répétée.
-                    $until = min($now, $event->endsAt);
-                    if ($event->startsAt < $until) {
-                        $event->parameters['production_history'] = [[
-                            'from' => $event->startsAt->format(DATE_ATOM),
-                            'until' => $until->format(DATE_ATOM),
-                            'percentage' => (float) $event->parameters['percentage'],
-                            'universe_id' => $event->universe?->id,
-                        ]];
-                    }
+                    $this->freezeProductionUntil($event, min($now, $event->endsAt));
                 }
                 $event->status = 'cancelled';
                 if ($huntActive) {
@@ -188,7 +178,7 @@ final class GameEventService
                 }
             }
             if (in_array($event->status, ['active', 'planned'], true) && ($event->universe === null || $event->universe->id === $universe->id)) {
-                $segments[] = ['from' => $event->startsAt, 'until' => $event->endsAt, 'percentage' => (float) ($event->parameters['percentage'] ?? 0)];
+                $segments[] = ['from' => $this->productionEffectiveFrom($event), 'until' => $event->endsAt, 'percentage' => (float) ($event->parameters['percentage'] ?? 0)];
             }
         }
         return new ProductionTimeline($segments);
@@ -201,11 +191,35 @@ final class GameEventService
         catch (\Throwable) { throw new \DomainException('Date d’événement invalide.'); }
     }
 
+    /** Appelé sous le verrou de l’événement. Les colonies qui n’ont pas encore
+     * synchronisé leurs stocks doivent conserver les taux réellement en vigueur. */
+    public function freezeProductionUntil(GameEvent $event, \DateTimeImmutable $until): void
+    {
+        $from = $this->productionEffectiveFrom($event);
+        if ($until <= $from) {
+            return;
+        }
+        $event->parameters['production_history'][] = [
+            'from' => $from->format(DATE_ATOM),
+            'until' => $until->format(DATE_ATOM),
+            'percentage' => (float) $event->parameters['percentage'],
+            'universe_id' => $event->universe?->id,
+        ];
+    }
+
+    private function productionEffectiveFrom(GameEvent $event): \DateTimeImmutable
+    {
+        $boundary = $event->parameters['production_effective_from'] ?? null;
+
+        return is_int($boundary) ? max($event->startsAt, new \DateTimeImmutable('@'.$boundary)) : $event->startsAt;
+    }
+
     private function history(GameEvent $event): array
     {
-        // Annuler et Retirer partagent la même fenêtre acquise, qu’elle soit guidée ou avancée.
-        // Un bonus encore actif est compté par sa définition, pas une seconde fois par son historique.
-        if ($event->status !== 'cancelled') {
+        // Les segments figés pendant un bonus en cours cessent à la frontière
+        // production_effective_from ; le taux actuel ne couvre que la suite.
+        // Les anciens historiques d’annulation restent lisibles tels quels.
+        if ($event->status !== 'cancelled' && !isset($event->parameters['production_effective_from'])) {
             return [];
         }
         $segments=[];

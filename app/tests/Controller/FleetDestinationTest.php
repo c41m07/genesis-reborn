@@ -1,8 +1,9 @@
 <?php
 namespace App\Tests\Controller;
 
-use App\Entity\{AllianceContract,Fleet,FleetShip,Planet,Player,PlayerDiscovery,PlayerUniverse,Universe};
+use App\Entity\{AllianceContract,Fleet,FleetShip,Planet,Player,PlayerBoost,PlayerDiscovery,PlayerUniverse,Universe};
 use App\Repository\GameRepository;
+use App\Service\Boost\TimedBoostEffects;
 use App\Service\Fleet\DestinationCatalogue;
 use App\Service\Player\RegistrationService;
 use App\Service\Universe\{UniverseImporter,UniverseService};
@@ -320,6 +321,121 @@ final class FleetDestinationTest extends WebTestCase
         self::assertSame(10, $this->em->getRepository(FleetShip::class)->findOneBy([
             'fleet' => $this->idle, 'slug' => 'probe', 'tier' => 'basic',
         ])->quantity);
+    }
+
+    public function testFleetReviewDisplaysFuelShortageAndCannotBeBypassedWithoutJavaScript(): void
+    {
+        $params = $this->departureParameters();
+        $clock = self::getContainer()->get('clock');
+        $this->em->getConnection()->executeStatement(
+            'UPDATE planet_resource SET current_stock = 0, last_updated_at = ? WHERE planet_id = ? AND resource_type = ?',
+            [$clock->now()->format('Y-m-d H:i:s'), $this->home->id, 'hydrogen'],
+        );
+        $this->em->clear();
+        $this->client->request('POST', '/flottes/estimer', $params);
+        self::assertResponseIsSuccessful();
+        $estimate = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(0, $estimate['hydrogen_stock']);
+        self::assertGreaterThan(0, $estimate['fuel_missing']);
+        self::assertArrayNotHasKey('departure_quote', $estimate);
+        self::assertArrayNotHasKey('hydrogen', $estimate['freight']);
+
+        $this->client->request('POST', '/flottes/envoyer', $params + ['departure_quote' => str_repeat('f', 32), 'planet_fuel' => '0']);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('[role="alert"]', 'Carburant insuffisant');
+        self::assertSelectorNotExists('.core-fleet-quote button.primary');
+        self::assertSame(0, (int) $this->em->getConnection()->fetchOne("SELECT COUNT(*) FROM fleet WHERE status = 'traveling'"));
+    }
+
+    public function testExpiredFuelBonusRequiresARefreshedConfirmationBeforeAnyDebit(): void
+    {
+        $params = $this->departureParameters();
+        $clock = self::getContainer()->get('clock');
+        $bonus = new PlayerBoost();
+        $bonus->playerUniverse = $this->player->currentPlayerUniverse;
+        $bonus->sourceType = 'daily_reward';
+        $bonus->sourceKey = 'fixture-fleet-approval';
+        $bonus->kind = TimedBoostEffects::KIND;
+        $bonus->payload = ['effect' => TimedBoostEffects::CIVIL_FUEL];
+        $bonus->earnedAt = $bonus->usedAt = $clock->now();
+        $bonus->status = 'used';
+        $bonus->operationType = TimedBoostEffects::CIVIL_FUEL;
+        $this->em->persist($bonus);
+        $this->em->flush();
+        $this->client->request('POST', '/flottes/estimer', $params);
+        self::assertResponseIsSuccessful();
+        $approved = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(5, $approved['freight']['hydrogen']);
+        self::assertArrayHasKey('departure_quote', $approved);
+        self::assertSame(0, $approved['fuel_missing']);
+
+        $clock->sleep(TimedBoostEffects::ACTIVE_SECONDS + 1);
+        $db = $this->em->getConnection();
+        $before = $this->quickMissionFuel();
+        $shipBefore = (int) $db->fetchOne("SELECT SUM(quantity) FROM fleet_ship WHERE slug = 'transport'");
+        $outboxBefore = (int) $db->fetchOne('SELECT COUNT(*) FROM outbox_message');
+        $this->client->request('POST', '/flottes/envoyer', $params + ['departure_quote' => $approved['departure_quote'], 'planet_fuel' => '0']);
+        self::assertResponseStatusCodeSame(303);
+        self::assertStringContainsString('/flottes/devis/', $this->client->getResponse()->headers->get('Location'));
+        self::assertSame($before, $this->quickMissionFuel());
+        self::assertSame($shipBefore, (int) $db->fetchOne("SELECT SUM(quantity) FROM fleet_ship WHERE slug = 'transport'"));
+        self::assertSame($outboxBefore, (int) $db->fetchOne('SELECT COUNT(*) FROM outbox_message'));
+        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM action_receipt WHERE request_key = ?', [$params['request_key']]));
+
+        $review = $this->client->followRedirect();
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('h1', 'Vérifier le départ de la flotte');
+        self::assertSelectorTextContains('body', 'Fret chargé, hors carburant');
+        $confirm = $review->selectButton('Confirmer le départ')->form();
+        $this->client->submit($confirm);
+        self::assertResponseRedirects('/flottes');
+        $reserved = (float) $db->fetchOne("SELECT reserved_fuel FROM fleet WHERE mission = 'station' AND status = 'traveling'");
+        self::assertEqualsWithDelta($approved['planet_fuel'] / 0.8, $reserved, 0.000001);
+        $loaded = json_decode($db->fetchOne("SELECT cargo FROM fleet WHERE mission = 'station' AND status = 'traveling'"), true, 512, JSON_THROW_ON_ERROR);
+        self::assertEqualsWithDelta($reserved + 5.0, $loaded['hydrogen'], 0.000001);
+        self::assertSame(1, (int) $db->fetchOne('SELECT COUNT(*) FROM action_receipt WHERE request_key = ?', [$params['request_key']]));
+        $this->client->submit($confirm);
+        self::assertResponseRedirects('/flottes');
+        self::assertSame(1, (int) $db->fetchOne("SELECT COUNT(*) FROM fleet WHERE status = 'traveling'"));
+        self::assertSame($outboxBefore + 1, (int) $db->fetchOne('SELECT COUNT(*) FROM outbox_message'));
+    }
+
+    public function testOlderQuoteOfTheSameOrderCannotAuthorizeAnUnreviewedDeparture(): void
+    {
+        $params = $this->departureParameters();
+        $this->client->request('POST', '/flottes/estimer', $params);
+        self::assertResponseIsSuccessful();
+        $old = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->client->request('POST', '/flottes/estimer', array_replace($params, ['cargo' => ['hydrogen' => 2]]));
+        self::assertResponseIsSuccessful();
+        $latest = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertNotSame($old['departure_quote'], $latest['departure_quote']);
+
+        $review = $this->client->request('POST', '/flottes/envoyer', $params + ['departure_quote' => $old['departure_quote']]);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('h1', 'Vérifier le départ de la flotte');
+        self::assertSame(0, (int) $this->em->getConnection()->fetchOne("SELECT COUNT(*) FROM fleet WHERE status = 'traveling'"));
+        $this->client->submit($review->selectButton('Confirmer le départ')->form());
+        self::assertResponseRedirects('/flottes');
+        self::assertSame(1, (int) $this->em->getConnection()->fetchOne("SELECT COUNT(*) FROM fleet WHERE status = 'traveling'"));
+    }
+
+    private function departureParameters(): array
+    {
+        $crawler = $this->client->request('GET', '/flottes/preparer', ['mission' => 'station', 'origin' => $this->home->id]);
+        $form = $crawler->filter('form[action="/flottes/envoyer"]');
+
+        return [
+            '_token' => $form->filter('input[name="_token"]')->attr('value'),
+            'request_key' => $form->filter('input[name="request_key"]')->attr('value'),
+            'origin' => $this->home->id,
+            'mission' => 'station',
+            'ratio' => '1',
+            'ships' => ['transport' => ['basic' => 1]],
+            'cargo' => ['hydrogen' => 5],
+            'destination_mode' => 'custom',
+            'coordinates' => $this->own->coordinates(),
+        ];
     }
 
     private function quickMissionForms(\Symfony\Component\DomCrawler\Crawler $map, string $mission, int $target): \Symfony\Component\DomCrawler\Crawler

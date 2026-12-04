@@ -286,6 +286,12 @@ final class CombatEventTest extends KernelTestCase
         self::assertSame(0.0, $externalDefense->orbitFuel);
         self::assertContains($externalOrbit->status, ['returning', 'completed']);
         self::assertSame(0.0, $externalOrbit->orbitFuel);
+        $fuelExpenses = $this->em->getRepository(\App\Entity\FleetFuelExpense::class);
+        foreach ([$externalDefense, $externalOrbit] as $legacyOrFixed) {
+            $entries = $fuelExpenses->findBy(['fleetId' => $legacyOrFixed->id, 'phase' => 'combat_orbit']);
+            self::assertCount(1, $entries);
+            self::assertSame(10.0, $entries[0]->hydrogen, 'Le forfait Défendre et les anciennes orbites incohérentes ne changent pas.');
+        }
         self::assertSame('idle', $garrison->status);
         self::assertGreaterThan(0, $garrisonShip->quantity);
         self::assertSame(0.0, $garrison->storedFuel);
@@ -1204,6 +1210,117 @@ final class CombatEventTest extends KernelTestCase
         self::assertTrue($combat->orbitAutoAccepted($sender->currentPlayerUniverse, $target));
     }
 
+    #[\PHPUnit\Framework\Attributes\TestWith([false, 10.0, 30.0])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true, 0.0, 40.0])]
+    public function testOrdinaryOrbitInterruptedByBattleOnlyPaysTimeActuallySpent(
+        bool $directCombat, float $expectedSpent, float $expectedUnused,
+    ): void {
+        $clock = $this->clock();
+        $start = $clock->now();
+        $host = $this->player('OrbitalHost');
+        $target = $this->join($host);
+        $guest = $this->player('OrbitalGuest');
+        $origin = $this->join($guest);
+        $attacker = $this->player('OrbitalRaider');
+        $attackOrigin = $this->join($attacker);
+
+        $guild = new Guild();
+        $guild->universe = $host->currentPlayerUniverse->universe;
+        $guild->leader = $host->currentPlayerUniverse;
+        $guild->name = 'Orbite de recette';
+        $this->em->persist($guild);
+        foreach ([$host->currentPlayerUniverse, $guest->currentPlayerUniverse] as $membership) {
+            $member = new GuildMember();
+            $member->guild = $guild;
+            $member->playerUniverse = $membership;
+            $this->em->persist($member);
+        }
+        // Un combat fixé sur plusieurs rounds vérifie aussi la conservation de la preuve entre deux messages.
+        $guild->universe->gameSettings['catalog_overrides']['ships']['fighter'] = ['hp' => 1000, 'base_attack' => 1];
+
+        $orbiter = $this->attackFleet($guest, $origin, $target, 'interrupted-orbit');
+        $orbiter->mission = 'orbit';
+        $orbiter->orbitDurationSeconds = 3600;
+        $orbiter->orbitFuel = 40;
+        $orbiter->reservedFuel = 80;
+        $orbiter->cargo = ['hydrogen' => 80];
+        $orbiter->navigation = [Fleet::PLANETARY_FUEL_REFUND => true];
+        $orbiter->departureAt = $directCombat ? $start->modify('+30 seconds') : $start->modify('-60 seconds');
+        $orbiter->arrivalAt = $orbiter->departureAt->modify('+60 seconds');
+
+        $raid = $this->attackFleet($attacker, $attackOrigin, $target, 'orbital-cutoff');
+        $raid->arrivalAt = $directCombat ? $start : $start->modify('+900 seconds');
+        $raid->departureAt = $raid->arrivalAt->modify('-60 seconds');
+        $this->em->flush();
+
+        $arrivals = self::getContainer()->get(FleetArrivedHandler::class);
+        $fleetService = self::getContainer()->get(\App\Service\Fleet\FleetService::class);
+        if ($directCombat) {
+            $arrivals(new FleetArrived($raid->id, $raid->dispatchToken));
+            $clock->sleep(90);
+        }
+        $arrivals(new FleetArrived($orbiter->id, $orbiter->dispatchToken));
+        self::assertSame('orbit_pending', $orbiter->status);
+        $fleetService->decideOrbit($host->currentPlayerUniverse, $orbiter->id, true);
+        $interruptedToken = $orbiter->dispatchToken;
+        if (!$directCombat) {
+            self::assertSame('orbiting', $orbiter->status);
+            self::assertEquals($start, $orbiter->departureAt);
+            // Le relais remet ce mouvement une minute après l’arrivée de la flotte attaquante.
+            $clock->sleep(960);
+            $arrivals(new FleetArrived($raid->id, $raid->dispatchToken));
+        }
+        self::assertSame('defending', $orbiter->status);
+        self::assertNull($orbiter->arrivalAt);
+
+        $event = $this->em->getRepository(CombatEvent::class)->findOneBy(['planet' => $target]);
+        self::assertNotNull($event);
+        $event->seed = 42;
+        $this->em->flush();
+        $worker = self::getContainer()->get(CombatEventDueHandler::class);
+        $firstMessage = new CombatEventDue($event->id, $event->dispatchToken);
+        $worker($firstMessage);
+        $worker($firstMessage);
+        self::assertSame('pending', $event->status);
+        self::assertGreaterThan(0, $event->currentRound);
+        self::assertSame(40.0, $orbiter->orbitFuel);
+
+        $clock->sleep($event->resolveAt->getTimestamp() - $clock->now()->getTimestamp());
+        $lastMessage = new CombatEventDue($event->id, $event->dispatchToken);
+        $worker($lastMessage);
+        $worker($lastMessage);
+        $arrivals(new FleetArrived($orbiter->id, $interruptedToken));
+
+        self::assertSame('resolved', $event->status);
+        self::assertSame('returning', $orbiter->status);
+        self::assertSame(0.0, $orbiter->orbitFuel);
+        self::assertSame(20.0, $orbiter->reservedFuel, 'La réserve de retour n’est pas recalculée.');
+        self::assertEqualsWithDelta(60 - $expectedSpent, $orbiter->cargo['hydrogen'], 1e-9);
+        self::assertEqualsWithDelta($expectedUnused, $orbiter->navigation['unused_fuel_at_dock'], 1e-9);
+        self::assertSame(0.0, $orbiter->freight()['hydrogen'], 'Le reliquat de carburant ne devient pas du fret.');
+        $expenses = $this->em->getRepository(\App\Entity\FleetFuelExpense::class)->findBy(['fleetId' => $orbiter->id, 'phase' => 'combat_orbit']);
+        self::assertCount($expectedSpent > 0 ? 1 : 0, $expenses);
+        if ($expenses !== []) {
+            self::assertEqualsWithDelta($expectedSpent, $expenses[0]->hydrogen, 1e-9);
+        }
+
+        $clock->sleep(max(0, $orbiter->arrivalAt->getTimestamp() - $clock->now()->getTimestamp()));
+        $resources = self::getContainer()->get(\App\Service\Colony\ResourceService::class);
+        $resources->materialize($origin);
+        $hydrogen = $this->em->getRepository(\App\Entity\PlanetResource::class)->findOneBy([
+            'planet' => $origin, 'resourceType' => 'hydrogen',
+        ]);
+        self::assertNotNull($hydrogen);
+        $hydrogen->currentStock = 250.0;
+        $this->em->flush();
+        $beforeLanding = $hydrogen->currentStock;
+        $returnMessage = new FleetArrived($orbiter->id, $orbiter->dispatchToken);
+        $arrivals($returnMessage);
+        $arrivals($returnMessage);
+        self::assertSame('completed', $orbiter->status);
+        self::assertEqualsWithDelta($beforeLanding + $expectedUnused, $hydrogen->currentStock, 1e-6);
+    }
+
     #[\PHPUnit\Framework\Attributes\TestWith([false])]
     #[\PHPUnit\Framework\Attributes\TestWith([true])]
     public function testWinningAttackLootProtectsStorageFloorAndSplitsBySurvivingCargoSpace(bool $timedShield): void
@@ -1277,6 +1394,7 @@ final class CombatEventTest extends KernelTestCase
         self::assertSame(1, $this->em->getRepository(\App\Entity\PlayerBoost::class)->count(['playerUniverse' => $attacker->currentPlayerUniverse, 'sourceType' => 'risk_mission']));
         $combatEvent = $this->em->getRepository(\App\Entity\BoostEvent::class)->findOneBy(['universe' => $attacker->currentPlayerUniverse->universe, 'templateKey' => 'combat', 'status' => 'active']);
         self::assertGreaterThan(0, $this->em->getRepository(\App\Entity\BoostEventContribution::class)->findOneBy(['event' => $combatEvent, 'playerUniverse' => $attacker->currentPlayerUniverse])->value);
+        self::assertSame($defender->currentPlayerUniverse->id, $log->snapshot['loot']['source_player_universe_id']);
         self::assertSame($protectedRatio, $log->snapshot['loot']['protected_storage_ratio']);
         self::assertSame(1.0, $log->snapshot['loot']['ratio']);
         $firstLoot = $log->snapshot['loot']['fleets'][$first->id] ?? [];
@@ -1305,6 +1423,121 @@ final class CombatEventTest extends KernelTestCase
         foreach ($resourceService->snapshot($origin) as $resource) {
             self::assertLessThanOrEqual($resource['capacity'], $resource['stock']);
         }
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith([false, false, 40, 0])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true, false, 40, 375])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true, true, 140, 349])]
+    public function testRaidLootUsesOnlySurvivingRankedBaysAndRetainsOnboardFuel(
+        bool $hasCargoBay, bool $loseCarrier, int $returnFuel, int $expectedLoot,
+    ): void {
+        $clock = $this->clock();
+        $defender = $this->player('RaidDepot');
+        $target = $this->join($defender);
+        // Écarter le ratio de classement de cette recette de capacité (les recherches sont volontairement maximales).
+        $defender->currentPlayerUniverse->manualInactiveAt = $clock->now()->modify('-1 day');
+        $attacker = $this->player('RaidSurvivants');
+        $origin = $this->join($attacker);
+        $universe = $attacker->currentPlayerUniverse->universe;
+        $universe->gameSettings['catalog_overrides'] = [
+            'ships' => [
+                'fighter' => ['hp' => 1000, 'base_attack' => 120, 'shots_min' => 1, 'shots_max' => 1,
+                    'cargo_capacity' => $hasCargoBay ? 200 : 0, 'fuel_capacity' => 60],
+                'transport' => ['hp' => 1, 'shield' => 0, 'evasion' => 0, 'signature' => 100000],
+            ],
+            'defenses' => [
+                'ground_turret_anti_light' => ['hp' => 400, 'shield' => 0, 'base_attack' => 40, 'precision' => 300],
+            ],
+            'technologies' => [
+                'cryogenic_reserves' => ['effect' => ['max_bonus' => .25]],
+            ],
+        ];
+
+        $lab = new PlanetBuilding();
+        $lab->planet = $target;
+        $lab->slug = 'lab';
+        $lab->level = 10;
+        $this->em->persist($lab);
+        foreach (['modular_cargo_bays', 'cryogenic_reserves'] as $slug) {
+            foreach (['basic', 'intermediate', 'superior'] as $tier) {
+                $technology = new PlayerTechnology();
+                $technology->playerUniverse = $attacker->currentPlayerUniverse;
+                $technology->slug = $slug;
+                $technology->tier = $tier;
+                $technology->level = 25;
+                $this->em->persist($technology);
+            }
+        }
+        foreach ($this->em->getRepository(PlanetResource::class)->findBy(['planet' => $target]) as $resource) {
+            $resource->currentStock = 25000;
+            $resource->lastUpdatedAt = $clock->now();
+        }
+
+        $fleet = $this->attackFleet($attacker, $origin, $target, 'loot-reservoirs');
+        $fighter = $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $fleet, 'slug' => 'fighter']);
+        $fighter->tier = 'superior';
+        $fleet->reservedFuel = $returnFuel * 2;
+        $fleet->cargo = ['hydrogen' => $fleet->reservedFuel];
+        if ($hasCargoBay) {
+            // Le manifeste d’une flotte peut déjà porter du fret et un reliquat d’orbite distinct.
+            $fleet->cargo = ['hydrogen' => $fleet->reservedFuel + 9 + 3, 'metal' => 7];
+            $fleet->navigation = ['unused_fuel_at_dock' => 3];
+        }
+        if ($loseCarrier) {
+            $carrier = new FleetShip();
+            $carrier->fleet = $fleet;
+            $carrier->slug = 'transport';
+            $carrier->quantity = 1;
+            $this->em->persist($carrier);
+            $turret = new PlanetDefense();
+            $turret->planet = $target;
+            $turret->slug = 'ground_turret_anti_light';
+            $turret->quantity = 1;
+            $this->em->persist($turret);
+        } else {
+            // Une présence réelle donne lieu à un combat, y compris face à une sonde désarmée.
+            $defending = new Fleet();
+            $defending->playerUniverse = $defender->currentPlayerUniverse;
+            $defending->homePlanet = $target;
+            $this->em->persist($defending);
+            $probe = new FleetShip();
+            $probe->fleet = $defending;
+            $probe->slug = 'probe';
+            $probe->quantity = 1;
+            $this->em->persist($probe);
+        }
+        $this->em->flush();
+
+        self::assertTrue(self::getContainer()->get(CombatEventService::class)->canAttack($attacker->currentPlayerUniverse, $target));
+        $arrivals = self::getContainer()->get(FleetArrivedHandler::class);
+        $arrivals(new FleetArrived($fleet->id, $fleet->dispatchToken));
+        $event = $this->em->getRepository(CombatEvent::class)->findOneBy(['planet' => $target]);
+        self::assertNotNull($event);
+        $event->seed = 42;
+        $this->em->flush();
+
+        $clock->sleep(600);
+        self::getContainer()->get(CombatEventDueHandler::class)(new CombatEventDue($event->id, $event->dispatchToken));
+
+        $log = $this->em->getRepository(CombatLog::class)->findOneBy(['combatEvent' => $event]);
+        self::assertNotNull($log);
+        self::assertSame('attacker_wins', $log->outcome);
+        self::assertSame(1, $fighter->quantity);
+        if ($loseCarrier) {
+            self::assertSame(1, $log->snapshot['losses'][$fleet->id.':transport'] ?? 0);
+            self::assertSame(0, $carrier->quantity);
+        }
+
+        // Soute supérieure 313 × 1,25 = 391,25 ; réservoir 94 × 1,25 = 117,5.
+        // Le fret de 16 et l’excès éventuel de 25,5 passent dans la seule soute restante.
+        $loot = $log->snapshot['loot']['fleets'][$fleet->id] ?? [];
+        self::assertSame($expectedLoot, array_sum($loot));
+        self::assertSame($expectedLoot, array_sum($log->snapshot['loot']['total']));
+        self::assertSame(0.1, $log->snapshot['loot']['protected_storage_ratio']);
+        self::assertSame((float) $returnFuel, $fleet->reservedFuel);
+        self::assertSame('returning', $fleet->status);
+        self::assertEqualsWithDelta(($hasCargoBay ? 9 : 0) + ($loot['hydrogen'] ?? 0), $fleet->freight()['hydrogen'], 1e-9);
+        self::assertEqualsWithDelta(($hasCargoBay ? 7 : 0) + ($loot['metal'] ?? 0), $fleet->freight()['metal'] ?? 0, 1e-9);
     }
 
     public function testWinningPveConquestKeepsProgressAndConsumesColonyShip(): void

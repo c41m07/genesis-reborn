@@ -38,6 +38,8 @@ use Symfony\Component\Uid\Uuid;
 
 final class CombatEventService
 {
+    private const ORBIT_SPENT_AT_CONTACT = 'orbit_spent_at_contact';
+
     public function __construct(
         private GameManager $manager,
         private GameRepository $repo,
@@ -296,6 +298,7 @@ final class CombatEventService
                     // Une arrivée traitée en retard ne rejoue aucun round déjà résolu.
                     $participant->arrivalRound = max($event->currentRound+1, $participant->arrivalRound);
                 }
+                $this->rememberOrbitAtContact($event, $fleet);
                 $this->manager->save($participant);
                 $this->notifyReinforcement($planet, $fleet);
             }
@@ -524,6 +527,10 @@ final class CombatEventService
                     'fleet_id' => $fleet->id,
                     'player_universe_id' => $membershipId,
                     'role' => $role,
+                    'report_origin_system_id' => (int) ($fleet->navigation['origin'][0] ?? $fleet->homePlanet->solarSystem->id),
+                    'report_origin_position' => $fleet->navigation !== null
+                        ? ($fleet->navigation['origin'][4] ?? null)
+                        : $fleet->homePlanet->position,
                     'camp' => $camp,
                     'arrival_at' => $participant->arrivalAt->format(DATE_ATOM),
                     'arrival_round' => $arrivalRound,
@@ -584,6 +591,9 @@ final class CombatEventService
             }
             $modifiers = $state['modifiers'] ?? ($this->catalog->all('combat_modifiers')['modifiers'] ?? []);
             $event->combatSnapshot = ['participants' => $snapshot, 'combat_participants' => $combatParticipants, 'defenses' => $defenseSnapshots, 'modifiers' => $modifiers];
+            if (isset($state[self::ORBIT_SPENT_AT_CONTACT])) {
+                $event->combatSnapshot[self::ORBIT_SPENT_AT_CONTACT] = $state[self::ORBIT_SPENT_AT_CONTACT];
+            }
             if($occupationContext!==null) { $event->combatSnapshot['occupation']=$occupationContext;$event->combatSnapshot['npc_snapshot_initialized']=true; }
             $checkpointMetadata = $state['round_checkpoint'] ?? null;
             $checkpoint = $this->roundCheckpoints->load($event->id, $checkpointMetadata);
@@ -702,7 +712,7 @@ final class CombatEventService
                     $this->achievements->record($ally, 'defense', distinct: $event->id);
                 }
             }
-            $loot = $this->collectLoot($participants, $result['outcome'], $event);
+            $loot = $this->collectLoot($participants, $result['outcome'], $event, $technologyLevels);
             $capture = $occupationContext!==null?$this->resolveOccupationBattle($participants,$result,$event):$this->capturePlanet($participants, $result['outcome'], $event, $result['losses']);
             $winningAttackerCamps = [];
             $occupationRewardCamp=$occupationContext!==null?($result['winner_camp']??null):null;
@@ -738,7 +748,9 @@ final class CombatEventService
                     if(in_array($participant->fleet->id,$occupationContext['fleet_ids']??[],true)) $this->releaseOccupationFuel($participant->fleet);
                     elseif($participant->fleet->mission==='conquer' && ($this->occupations->isEnabled() || $participant->fleet->orbitDurationSeconds===OccupationPolicy::DURATION_SECONDS)) {
                         $participant->fleet->releaseOrbitFuel();
-                    } else $this->fuelExpenses->consumeCombatOrbitLocked($participant->fleet);
+                    } else {
+                        $this->settleOrbitAfterCombat($event, $participant->fleet);
+                    }
                     $this->sendFleetHome($participant);
                 }
                 $this->notifications->enqueue(
@@ -781,7 +793,6 @@ final class CombatEventService
     }
 
 
-    /** Répartit le butin de façon déterministe dans les soutes encore libres des attaquants survivants. */
     private function accumulateDamage(array &$byMembership, array $memberships, int $round, int $fleetId, float $damage): void
     {
         $membership = $memberships[$fleetId] ?? null;
@@ -806,14 +817,22 @@ final class CombatEventService
         }
     }
 
-    private function collectLoot(array $participants, string $outcome, CombatEvent $event): array
+    /** Répartit le butin de façon déterministe dans les soutes encore libres des attaquants survivants. */
+    private function collectLoot(array $participants, string $outcome, CombatEvent $event, array $technologyLevels): array
     {
         $rules = $this->catalog->rules();
         $ratio = max(0.0, min(1.0, (float) ($rules['combat_loot_ratio'] ?? 1.0)));
         $protectedRatio = $this->timedBoosts->protectedRatio(
             $event->planet->owner, (float) ($rules['combat_loot_protected_storage_ratio'] ?? 0.1), $event->startedAt,
         );
-        $result = ['ratio' => $ratio, 'protected_storage_ratio' => $protectedRatio, 'fleets' => [], 'total' => []];
+        $result = [
+            'ratio' => $ratio,
+            'protected_storage_ratio' => $protectedRatio,
+            // Le propriétaire débité doit rester identifiable même si la planète change de mains ensuite.
+            'source_player_universe_id' => $event->planet->owner?->id,
+            'fleets' => [],
+            'total' => [],
+        ];
         if ($outcome !== 'attacker_wins' || !$event->planet->owner) {
             return $result;
         }
@@ -824,16 +843,9 @@ final class CombatEventService
                 continue;
             }
             if($participant->fleet->mission==='conquer' && ($this->occupations->isEnabled() || $participant->fleet->orbitDurationSeconds===OccupationPolicy::DURATION_SECONDS)) continue;
-            $capacity = 0.0;
-            foreach ($this->repo->all(FleetShip::class, ['fleet' => $participant->fleet], ['id' => 'ASC']) as $ship) {
-                if ($ship->quantity < 1) {
-                    continue;
-                }
-                $type = $this->catalog->getForUniverse($participant->playerUniverse->universe, 'ships', $ship->slug);
-                $capacity += (($type['cargo_capacity'] ?? 0) + ($type['fuel_capacity'] ?? 0)) * $ship->quantity;
-            }
-            $occupied = array_sum(array_map(static fn ($amount): float => max(0.0, (float) $amount), $participant->fleet->cargo));
-            $space = max(0, (int) floor($capacity - $occupied));
+            $membership = $participant->playerUniverse;
+            $levels = $technologyLevels[$membership->id] ??= $this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $membership]);
+            $space = $this->remainingLootSpace($participant->fleet, $levels);
             if ($space > 0) {
                 $fleets[(int) $participant->fleet->id] = ['fleet' => $participant->fleet, 'space' => $space];
             }
@@ -930,6 +942,31 @@ final class CombatEventService
         }
 
         return $result;
+    }
+
+    private function remainingLootSpace(Fleet $fleet, array $levels): int
+    {
+        $composition = [];
+        foreach ($this->repo->all(FleetShip::class, ['fleet' => $fleet], ['id' => 'ASC']) as $ship) {
+            if ($ship->quantity > 0) {
+                $composition[$ship->slug][$ship->tier] = $ship->quantity;
+            }
+        }
+
+        $cargoCapacity = 0.0;
+        $tankCapacity = 0.0;
+        foreach ($this->unitFactory->ships($fleet->playerUniverse->universe, $composition, $levels) as $ship) {
+            $cargoCapacity += ($ship['cargo_capacity'] ?? 0) * $ship['quantity'];
+            $tankCapacity += ($ship['fuel_capacity'] ?? 0) * $ship['quantity'];
+        }
+
+        // L’hydrogène de mission partage le manifeste avec le fret, mais utilise d’abord les réservoirs.
+        // La différence borne le calcul au carburant effectivement embarqué, reliquat d’orbite inclus.
+        $freight = $fleet->freight();
+        $occupied = array_sum(array_map(static fn ($amount): float => max(0.0, (float) $amount), $freight));
+        $onboardFuel = max(0.0, (float) ($fleet->cargo['hydrogen'] ?? 0) - (float) ($freight['hydrogen'] ?? 0));
+
+        return max(0, (int) floor($cargoCapacity - $occupied - max(0.0, $onboardFuel - $tankCapacity)));
     }
 
     /** Résout le transfert de planète à partir des vaisseaux colonie survivants. */
@@ -1225,6 +1262,56 @@ final class CombatEventService
         $fleet->orbitFuel -= $spent;
         $fleet->releaseOrbitFuel();
     }
+    /** Conserver le coût de l’orbite au contact avant que la défense efface son échéance. */
+    private function rememberOrbitAtContact(CombatEvent $event, Fleet $fleet): void
+    {
+        if ($fleet->mission !== 'orbit' || $fleet->orbitDurationSeconds < 1 || $fleet->orbitFuel <= 0
+            || isset($event->combatSnapshot['occupation'])) {
+            return;
+        }
+
+        if (in_array($fleet->status, ['traveling', 'orbit_pending'], true)) {
+            // Le vol ou la demande a abouti directement au combat, sans démarrer l’orbite.
+            $event->combatSnapshot[self::ORBIT_SPENT_AT_CONTACT][$fleet->id] = 0.0;
+            return;
+        }
+        if ($fleet->status !== 'orbiting' || $fleet->departureAt === null || $fleet->arrivalAt === null) {
+            return;
+        }
+
+        $start = $fleet->departureAt->getTimestamp();
+        $end = $fleet->arrivalAt->getTimestamp();
+        $scheduled = $end - $start;
+        $active = $fleet->navigation['active'] ?? null;
+        $documented = is_array($active) && ($active['status'] ?? null) === 'orbiting'
+            && is_int($active['at'] ?? null) && $active['at'] >= $start && $active['at'] <= $end;
+        // Une ancienne mission dépourvue d’attestation garde l’ancien débit si ses dates sont incohérentes.
+        // Une orbite documentée peut avoir une échéance modifiée, mais son tarif par seconde est inchangé.
+        if ($scheduled < 1 || (!$documented && abs($scheduled - $fleet->orbitDurationSeconds) > 1)) {
+            return;
+        }
+
+        // L’ouverture nominale du combat met fin à l’orbite, même si le worker est en retard.
+        $elapsed = max(0, min($end, $event->startedAt->getTimestamp()) - $start);
+        $event->combatSnapshot[self::ORBIT_SPENT_AT_CONTACT][$fleet->id] = $fleet->orbitFuel * min(1.0, $elapsed / $fleet->orbitDurationSeconds);
+    }
+
+    private function settleOrbitAfterCombat(CombatEvent $event, Fleet $fleet): void
+    {
+        $spent = $event->combatSnapshot[self::ORBIT_SPENT_AT_CONTACT][$fleet->id] ?? null;
+        if ($fleet->mission !== 'orbit' || !is_numeric($spent)) {
+            // Les forfaits des autres missions et les combats déjà ouverts restent inchangés.
+            $this->fuelExpenses->consumeCombatOrbitLocked($fleet);
+            return;
+        }
+
+        $spent = max(0.0, min($fleet->orbitFuel, (float) $spent));
+        $this->fuelExpenses->burnLocked($fleet, $spent, 'combat_orbit');
+        $fleet->reservedFuel = max(0.0, $fleet->reservedFuel - $spent);
+        $fleet->orbitFuel = max(0.0, $fleet->orbitFuel - $spent);
+        $fleet->releaseOrbitFuel();
+    }
+
     private function registerGarrison(CombatEvent $event, PlayerUniverse $defender): void
     {
         $waitingDefenders = [
@@ -1245,6 +1332,7 @@ final class CombatEventService
             $participant->role = 'defender';
             $participant->arrivalAt = $this->clock->now();
             $participant->arrivalRound = $this->arrivalRound($event, $participant->arrivalAt);
+            $this->rememberOrbitAtContact($event, $fleet);
             $this->manager->save($participant);
             $fleet->status = 'defending';
             $fleet->arrivalAt = null;

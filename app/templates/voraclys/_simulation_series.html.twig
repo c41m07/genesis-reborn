@@ -1,0 +1,72 @@
+{% set target = cocoon ? 'le cocon' : 'Voraclys' %}
+{% set labels = {victory: 'Cible détruite', survived: 'Cible encore en vie', fleet_lost: 'Flotte détruite', no_contact: 'Aucun round disponible'} %}
+<div class="rr-sheet">
+    <h3 id="hunt-damage">Dégâts potentiels {{ cocoon ? 'sur le cocon' : 'sur Voraclys' }}</h3>
+    <div class="rr-simulation-outcomes">
+        <section class="rr-card">
+            <h4>Victoires estimées</h4>
+            <strong class="rr-outcome-positive">{{ forecast.win_percent|quantity(0) }} %</strong>
+            <p>{{ forecast.outcomes.victory }} sur {{ forecast.count }} essais</p>
+        </section>
+        <section class="rr-card">
+            <h4>Cible non détruite</h4>
+            <strong class="rr-negative">{{ forecast.outcomes.survived + forecast.outcomes.fleet_lost }} sur {{ forecast.count }}</strong>
+        </section>
+        <section class="rr-card">
+            <h4>Sans combat</h4>
+            <strong>{{ forecast.outcomes.no_contact }} sur {{ forecast.count }}</strong>
+        </section>
+    </div>
+    <p><strong>{% if forecast.median_percent > 0 and forecast.median_percent < 0.01 %}Moins de 0,01{% elseif forecast.median_percent > 99.99 and forecast.median_percent < 100 %}Plus de 99,99{% else %}{{ forecast.median_percent|number_format(2, ',', ' ') }}{% endif %} % des PV restants</strong>
+        · dégâts médians : {{ forecast.median_damage|quantity }} PV sur {{ forecast.health|quantity }}.
+        · Vaisseaux perdus par essai : <strong>{{ forecast.min_lost|quantity(0) }}</strong>{% if forecast.min_lost != forecast.max_lost %} à <strong>{{ forecast.max_lost|quantity(0) }}</strong>{% endif %}.</p>
+    <p>Victoire si {{ target }} tombe à 0 PV.</p>
+    <p class="rr-muted">Estimation pour votre flotte seule, avec les PV observés au devis et la fenêtre disponible. Tirs estimés par groupe, hors explosions critiques. Les renforts, la situation à l’arrivée et les tirs réels peuvent changer l’issue. Aucun combat n’a été lancé.</p>
+    <h4>Rapports des combats simulés</h4>
+    {% for trial in forecast.trials %}
+        {% set board = combat_family_board({own: trial.units, enemy: []}, trial.round_history) %}
+        <details class="rr-fold" id="hunt-simulation-{{ trial.number }}">
+            <summary><strong>Combat {{ trial.number }} · {{ labels[trial.outcome] }}</strong><small>{{ trial.damage|quantity }} PV retirés · {{ trial.lost|quantity(0) }} perdu{{ trial.lost > 1 ? 's' }}</small></summary>
+            <div class="rr-pair">
+                <section class="rr-card rr-army">
+                    <h4>Attaquants</h4>
+                    <p class="rr-muted">Votre flotte · {{ trial.survivors|quantity(0) }} survivant{{ trial.survivors > 1 ? 's' }} · {{ trial.lost|quantity(0) }} perdu{{ trial.lost > 1 ? 's' }}</p>
+                    {% include 'combat/_review_families.html.twig' with {families:board.own.units, round:false, known:true} only %}
+                </section>
+                <section class="rr-card rr-army">
+                    <h4>{{ cocoon ? 'Cocon de Voraclys' : 'Voraclys' }}</h4>
+                    <dl class="rr-facts">
+                        <div><dt>PV au départ</dt><dd>{{ trial.health|quantity }}</dd></div>
+                        <div><dt>PV retirés</dt><dd>{{ trial.damage|quantity }}</dd></div>
+                        <div><dt>PV restants</dt><dd>{{ (trial.health - trial.damage)|quantity }}</dd></div>
+                    </dl>
+                </section>
+            </div>
+            {% if trial.round_history %}
+                <details class="rr-fold rr-log" data-simulation-rounds>
+                    <summary><strong>Détail du combat par round</strong><small>{{ trial.rounds }} round{{ trial.rounds > 1 ? 's' }}</small></summary>
+                    <p class="rr-kicker">Journal tactique</p>
+                    <p class="rr-muted">Choisissez un rang pour lire ses statistiques. Sélectionnez-le à nouveau pour retrouver le total.</p>
+                    {% set ripostes = {tail:'Fouet de queue', fangs:'Morsure des crocs violets', breath:'Souffle du Léviathan'} %}
+                    {% for round in trial.round_history %}
+                        <details class="rr-fold">
+                            <summary><strong>Round {{ round.number }}</strong><small>{{ round.damage|quantity }} PV retirés · {{ round.lost|quantity(0) }} perdu{{ round.lost > 1 ? 's' }}</small></summary>
+                            <div class="rr-pair">
+                                <section class="rr-card rr-army">
+                                    <h5>Attaquants</h5>
+                                    <p class="rr-muted">Tirs modélisés sur ce round</p>
+                                    {% include 'combat/_review_families.html.twig' with {families:board.own.rounds[round.number], round:true, known:true} only %}
+                                </section>
+                                <section class="rr-card rr-army">
+                                    <h5>{{ cocoon ? 'Cocon de Voraclys' : 'Voraclys' }}</h5>
+                                    <p>{{ round.health_remaining|quantity }} PV restants.</p>
+                                    {% if round.retaliation %}<p>{{ ripostes[round.retaliation] }}.</p>{% endif %}
+                                </section>
+                            </div>
+                        </details>
+                    {% endfor %}
+                </details>
+            {% endif %}
+        </details>
+    {% endfor %}
+</div>

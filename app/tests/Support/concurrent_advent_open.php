@@ -61,4 +61,5 @@ if (($input['action'] ?? 'open') === 'bind') {
 }
 
 $service = $container->get(AdventRewards::class);
-echo $service->open($player, $membership, $planet, $edition, 1, $input['choice'], reservationOnly: $input['reservation'] ?? false)['state']."\n";
+echo $service->open($player, $membership, $planet, $edition, $input['door'] ?? 1, $input['choice'],
+    reservationOnly: $input['reservation'] ?? false, offerRevision: $input['offerRevision'] ?? 0)['state']."\n";

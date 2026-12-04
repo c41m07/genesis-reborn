@@ -46,6 +46,7 @@ final class CombatSimulationView
                             'slug' => $slug,
                             'tier' => $tier,
                             'label' => $definition['label'],
+                            'family' => $choices[$category][$slug]['label'] ?? $slug,
                             'initial' => $quantity,
                             'arrival' => $category === 'defenses' ? 1 : (int) ($forces[$camp]['arrival'] ?? 1),
                         ];
@@ -68,7 +69,7 @@ final class CombatSimulationView
             }
             $report = [];
             foreach (['attacker', 'defender'] as $camp) {
-                $report[$camp] = ['rows' => [], 'initial' => 0, 'lost' => 0, 'remaining' => 0];
+                $report[$camp] = ['families' => [], 'initial' => 0, 'lost' => 0, 'remaining' => 0];
             }
             foreach ($initialRows as $row) {
                 $remaining = $survivors[$row['camp'].':'.$row['slug'].':'.$row['tier']] ?? 0;
@@ -77,15 +78,64 @@ final class CombatSimulationView
                 }
                 $row['remaining'] = $remaining;
                 $row['lost'] = $row['initial'] - $remaining;
-                $report[$row['camp']]['rows'][] = $row;
+                $camp = $row['camp'];
+                $slug = $row['slug'];
+                // Les anciens instantanés asynchrones ne contiennent que le nom de chaque rang.
+                $report[$camp]['families'][$slug] ??= ['label' => $row['family'] ?? null, 'tiers' => []];
+                $report[$camp]['families'][$slug]['tiers'][$row['tier']] = $row;
                 foreach (['initial', 'lost', 'remaining'] as $field) {
-                    $report[$row['camp']][$field] += $row[$field];
+                    $report[$camp][$field] += $row[$field];
                 }
             }
+            $trial['round_reports'] = $this->roundReports($trial['rounds'] ?? [], $report);
             $trial['report'] = $report;
         }
         unset($trial);
 
         return $batch;
+    }
+
+    /** Le seul détail disponible pour les anciennes tâches est le bilan global du round. */
+    private function roundReports(array $rounds, array &$report): array
+    {
+        $allRoundsDetailed = count(array_column($rounds, 'groups')) === count($rounds);
+        $lost = [];
+        $details = [];
+        foreach ($rounds as $round) {
+            $camps = null;
+            if ($allRoundsDetailed) {
+                $camps = [];
+                foreach ($report as $camp => &$campReport) {
+                    $camps[$camp] = ['families' => []];
+                    foreach ($campReport['families'] as $slug => &$family) {
+                        $family['statistics'] ??= ['shots' => 0, 'hits' => 0];
+                        foreach ($family['tiers'] as $tier => $row) {
+                            $key = $camp.':'.$slug.':'.$tier;
+                            $start = $row['initial'] - ($lost[$key] ?? 0);
+                            if ($row['arrival'] > $round['number'] || $start <= 0) {
+                                continue;
+                            }
+                            $statistics = $round['groups'][$key] ?? ['shots' => 0, 'hits' => 0, 'lost' => 0];
+                            $roundRow = array_replace($row, [
+                                'initial' => $start,
+                                'lost' => $statistics['lost'],
+                                'remaining' => $start - $statistics['lost'],
+                            ]);
+                            $lost[$key] = ($lost[$key] ?? 0) + $statistics['lost'];
+                            $camps[$camp]['families'][$slug] ??= ['label' => $family['label'], 'tiers' => [], 'statistics' => ['shots' => 0, 'hits' => 0]];
+                            $camps[$camp]['families'][$slug]['tiers'][$tier] = $roundRow;
+                            foreach (['shots', 'hits'] as $stat) {
+                                $family['statistics'][$stat] += $statistics[$stat];
+                                $camps[$camp]['families'][$slug]['statistics'][$stat] += $statistics[$stat];
+                            }
+                        }
+                    }
+                    unset($family);
+                }
+                unset($campReport);
+            }
+            $details[] = ['number' => $round['number'], 'shots' => $round['shots'], 'hits' => $round['hits'], 'destroyed' => $round['destroyed'], 'camps' => $camps];
+        }
+        return $details;
     }
 }

@@ -1,14 +1,18 @@
 # Synthèse de conception
 
+## Bonus temporaires de production
+
+La modification d’un bonus guidé en cours s’applique à partir de l’enregistrement administratif. Le taux de chaque période reste acquis, même si les stocks de la colonie n’ont pas encore été synchronisés. Une annulation ou un retrait arrête seulement le bonus à venir.
+
 ## Voraclys dans Galaxie
 
-Pendant son créneau d’apparition, les membres de l’univers peuvent observer Voraclys depuis la carte ou la liste des systèmes. Le signal est public dans cet univers, y compris en secteur inexploré. La découverte des planètes reste personnelle. L’apparition commence à pleine vie. Pendant le repos, la récupération est continue à **1 % de la vie maximale par heure**, plafonnée au maximum. Elle est suspendue pendant les combats et une créature morte reste à zéro. L’administrateur choisit entre une observation et une chasse ouverte.
+Pendant son créneau d’apparition, les membres de l’univers peuvent observer Voraclys depuis la carte ou la liste des systèmes. Le signal est public dans cet univers, y compris en secteur inexploré. La découverte des planètes reste personnelle. L’apparition commence à pleine vie par défaut. Pendant le repos, la récupération est continue à **1 % de la vie maximale par heure par défaut**, plafonnée au maximum. Le taux propre à l’apparition est indiqué dans Galaxie. Elle est suspendue pendant les combats et une créature morte reste à zéro. L’administrateur choisit entre une observation et une chasse ouverte.
 
 Sans cible, Voraclys reste **60 minutes** dans le système de son apparition puis migre pendant **10 minutes** vers le système suivant de la même galaxie, dans l’ordre des coordonnées, en boucle. Il y séjourne de nouveau une heure. Tous les joueurs de l’univers voient le trajet sur Galaxie. Pendant le transit, un nouvel assaut ne peut pas partir. Une flotte qui arrive pendant la migration ou dans un système déjà quitté rentre sans engager le Léviathan. Le premier contact valide arrête la migration. Dans une galaxie à système unique, Voraclys reste sur place.
 
 Dans une chasse, le premier assaut arrivé à destination désigne la colonie de départ comme cible. Un rappel avant contact laisse la colonie en sécurité. Si Voraclys survit, il poursuit cette colonie même si la flotte qui l’a réveillé a été détruite. Les alliés peuvent envoyer des secours. Le devis décrit les conséquences de l’édition et estime la part des PV restants que la flotte seule pourrait retirer au cours du combat. Le port visé voit la poursuite dans Flottes entrantes. Chaque engagement produit un rapport personnel consultable dans Rapports → Combat.
 
-S’il survit à la troisième morsure et que le créneau n’est pas terminé, Voraclys quitte le système de la colonie pour reprendre sa patrouille. La Mue conserve ses dix minutes de défense avant le départ ; le Cocon reste en orbite avec ses propres PV. Voraclys garde sa vitalité et récupère normalement hors combat. Le premier nouvel assaillant arrivé au contact désigne la cible suivante. Les morsures précédentes et la reconstruction ne sont pas annulées.
+S’il survit à la troisième morsure et que le créneau n’est pas terminé, Voraclys quitte le système de la colonie pour reprendre sa patrouille. La Mue conserve ses dix minutes de défense avant le départ ; le Cocon reste en orbite avec ses propres PV. Sans modification administrative en attente, Voraclys garde sa vitalité et récupère normalement hors combat. Une modification préparée peut recalculer la vitalité et le taux de récupération à la reprise de la patrouille, sans réécrire le siège précédent. Le premier nouvel assaillant arrivé au contact désigne la cible suivante. Les morsures précédentes et la reconstruction ne sont pas annulées.
 
 Pour une nouvelle chasse, l’assistant propose **1 milliard de PV**, un **Souffle de 10 %** et **10 h de poursuite**, calibrés pour une flotte mixte de 10 000 vaisseaux T3. L’administrateur peut modifier ces trois valeurs avant publication.
 
@@ -221,6 +225,15 @@ soutes et usages des unités déjà possédées restent conservés.
 
 UA universelle. Intra-système : abs(positionB-positionA) × 10. Inter-systèmes : sortie 100−positionA×10, hyperespace hypot(dx physique,dy physique)×100 selon la spirale réelle de `GalaxyGeometry`, entrée 100−positionB×10. Temps par segment = distance / (vitesse minimale de flotte × ratio). Ratio entre 0.1 et 1. Aller-retour symétrique. Carburant aller + stationnement + retour réservé avant départ. Consommation proportionnelle au ratio de vitesse. Chaque vaisseau possède un petit réservoir exclusivement pour le carburant ; les soutes cargo peuvent embarquer le fret et le carburant supplémentaire. Consommation d'orbite horaire indépendante du ratio. Navigation inter-galaxies non définie et refusée jusqu'à spécification.
 
+Si un combat interrompt une orbite ordinaire, seuls les instants passés en
+orbite avant son ouverture sont facturés, dans la limite de la durée réservée.
+Une flotte qui rejoint la défense directement à son arrivée ou à l’acceptation
+n’a pas commencé son orbite. Le carburant inutilisé reste distingué du fret
+et du carburant du retour. Les forfaits des missions d’attaque, de conquête et
+de défense ne changent pas, ni les orbites propres aux événements et à
+l’occupation. Pour une ancienne orbite dont l’horaire ne peut pas être vérifié,
+le débit réservé reste appliqué.
+
 Depuis la décision explicite du 18 novembre 2026, les nouveaux trajets utilisent
 la géographie physique en spirale. La grille est une disposition de repérage ;
 le choix de vue ne change aucun devis. Les coordonnées persistées restent des
@@ -355,6 +368,11 @@ Les capacités de fret basiques sans recherche, distinctes des réservoirs dédi
 
 Les rangs multiplient ces capacités par 1 / 1,25 / 1,5625 avec arrondi supérieur, puis la recherche Soute compartimentée apporte son bonus. La Sonde conserve une capacité nulle. Les cartes de vaisseaux affichent la capacité effective du rang, recherches comprises. La soute sert au fret et au butin ; le carburant de mission utilise d’abord les réservoirs dédiés et n’emprunte la soute que si leur capacité ne suffit pas.
 
+Après un combat, le butin est limité aux soutes libres des vaisseaux survivants,
+avec leurs rangs et recherches. Le fret existant et le carburant effectivement
+embarqué qui dépasse la capacité de leurs réservoirs diminuent ces soutes.
+Un réservoir vide ne peut jamais servir à emporter du butin.
+
 
 ## Kit de colonisation par rang — 5 novembre 2026
 
@@ -449,6 +467,13 @@ Le démarrage respecte la limite existante de deux événements de boosts simult
 par univers. Une attente ne décale pas la fin annoncée ; un défi dont la fenêtre
 est entièrement passée ne démarre pas tardivement. Les rotations hebdomadaires
 conservent leurs règles et récompenses existantes.
+
+Avant son échéance, un défi guidé peut être prolongé dans la limite de trente
+jours au total et du calendrier de l’univers. Les contributions déjà réalisées
+restent acquises et la récompense annoncée ne change pas. Le début et les critères
+d’éligibilité restent inchangés. Pour une occurrence de rotation, seuls le titre
+et la description peuvent être modifiés ; le classement et sa date de fin ne
+changent pas.
 
 #### Bonus et annonces guidés — 9 novembre 2026
 
@@ -754,7 +779,7 @@ du plus récent au plus ancien, avec 50 résultats par page après tri et filtra
 L’archive est personnelle à la participation dans l’univers : retirer un rapport
 de sa liste n’affecte pas celle d’un autre participant. Archive/restauration
 individuelle ou par sélection, sans supprimer ni altérer les rapports d’origine.
-Le retrait définitif depuis les archives masque le rapport pour ce joueur dans les deux listes. Les autres destinataires conservent leur accès. L’archivage n’accorde aucun droit de consultation supplémentaire.
+Le retrait définitif depuis les archives masque le rapport pour ce joueur dans les deux listes. **Tout supprimer**, depuis les archives non filtrées, retire tous les rapports archivés de sa participation dans l’univers, toutes pages confondues. Les rapports actifs restent en place, et les autres destinataires conservent leur accès. L’archivage n’accorde aucun droit de consultation supplémentaire.
 
 Un administrateur actif peut attribuer un type/rang de vaisseaux existant au
 stock au sol d’une colonie du joueur désigné. Motif et confirmation obligatoires,
@@ -801,10 +826,31 @@ aucun prélèvement dans le fret d’hydrogène ni à distance dans les stocks d
 Le refus est sans effet si le carburant ou une destination autorisée manque.
 
 Le rappel n’exécute pas la mission initiale et préserve les vaisseaux, le fret
-jusqu’au retour. Le carburant inutilisé est perdu à quai. Une nouvelle programmation invalide les anciens messages ;
+jusqu’au retour. Pour les nouveaux vols ordinaires, le carburant inutilisé est restitué au silo d’hydrogène de la colonie effectivement atteinte, après le fret. Le surplus de carburant est perdu et signalé séparément. Ni un rappel lancé, ni une flotte détruite ou sans débarquement ne peut déclencher de remboursement. Les vols antérieurs gardent leur règle. Une nouvelle programmation invalide les anciens messages ;
 une double confirmation ne crée aucun double retour. L’origine historique reste
 conservée ; propriété et univers de la colonie de retour sont revérifiés à l’arrivée.
 Le dépôt applique les capacités de stockage habituelles, avec débordement tracé.
+
+### Port d’origine ou de retour perdu
+
+Si, à l’échéance, le port d’origine n’appartient plus au commandant, une mission
+ordinaire n’exécute pas son action. Si le port est perdu pendant le retour, le
+trajet déjà effectué est pris en compte, mais ni vaisseau ni fret n’est livré à
+son nouveau propriétaire. Le système cherche une colonie possédée atteignable
+depuis le point d’arrivée, en privilégiant la plus courte durée puis l’identifiant
+de la colonie à durée égale.
+
+Seule la réserve de trajet encore utilisable finance le repli, d’après les tarifs
+embarqués au départ et sans Jump Point. Ni le fret d’hydrogène, ni les stocks
+distants, ni le carburant déjà marqué inutilisé ne la complètent. Si aucun port
+n’est atteignable, aucun coût de séjour ne s’ajoute : la flotte et son fret
+attendent dans **Flottes → À quai et stationnements**. La reprise demande un
+nouveau devis. Si le commandant récupère la colonie où attend précisément la
+flotte, elle peut y rentrer sans consommer d’hydrogène. Le repli ne relance pas
+la mission initiale ; les règles habituelles de dépôt s’appliquent.
+
+Le stationnement conserve son parcours propre, de même que les opérations de
+campagne pirate, Northpol, Voraclys, de guilde et de Bourse.
 
 Aucune donnée ancienne n’est inventée : sans progression et paramètres fiables,
 le rappel est indisponible avec explication et la mission continue normalement.
@@ -1059,12 +1105,15 @@ Les prochains départs utilisent la nouvelle base et les formules habituelles.
 
 Le stationnement réserve au départ deux fois le carburant aller, intégralement payé
 par la colonie de départ. La flotte utilise cette réserve pour le trajet, un rappel
-ou un repli. Dès l’installation à quai, le carburant restant est définitivement perdu.
+ou un repli. À l’installation des nouveaux vols, le carburant restant est restitué au silo de la colonie où les vaisseaux débarquent, dans la place restante après le fret.
 Chaque nouveau départ prélève tout le carburant du devis sur sa colonie.
 
 L’hydrogène chargé comme fret suit les mêmes règles de dépôt que les autres
-ressources. Le surplus du stationnement reste en soute et peut être déchargé dans
-la limite du stockage disponible. Les vaisseaux laissés à quai doivent pouvoir porter ce fret.
+ressources. Des silos pleins ne bloquent pas le stationnement : les vaisseaux
+s’installent et chaque silo reçoit ce qui tient. Le surplus du trajet est perdu
+à l’installation, y compris après un rappel ou un repli. La notification
+d’arrivée signale la perte. Le fret déjà à quai reste disponible au déchargement
+manuel. Ce changement ne concerne pas les missions Transport ou les convois de guilde.
 
 Si la destination est perdue, repli vers l’origine si elle reste possédée et
 atteignable avec la réserve, sinon vers la colonie possédée atteignable au trajet
@@ -1107,7 +1156,7 @@ Un retrait quotidien par **compte**, tous univers confondus. Le jour change à m
 | Jour | Cadeau | Effet |
 | --- | --- | --- |
 | 1 | Moteurs économes | −20 % de carburant de trajet au départ : transport, stationnement, exploration et colonisation ; la réserve et le profil de rappel sont figés. |
-| 2 | Soutes modulaires | +20 % de capacité de fret pour transport et stationnement, hors réservoir. Un excédent revenu n’est pas détruit ; il est à décharger avant de redéployer des vaisseaux si la réserve ne tient plus. |
+| 2 | Soutes modulaires | +20 % de capacité de fret pour transport et stationnement, hors réservoir. Chaque mission conserve ses propres règles de dépôt. Pour un stationnement, le surplus qui ne tient pas dans les silos à l’installation est perdu. |
 | 3 | Coffres renforcés | Part d’entrepôt protégée du pillage doublée, de 10 % à 20 % avec le réglage habituel, relevée au début d’un combat. |
 | 4 | Défense renforcée | +10 % de dégâts en défense PvP ; flotte et défenses au sol. |
 | 5 | Offensive renforcée | +10 % de dégâts en attaque PvP. |

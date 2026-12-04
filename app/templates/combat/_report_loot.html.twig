@@ -1,0 +1,16 @@
+{% if viewer_defends and not pirate %}
+    {% if not shared_report|default(false) %}
+        {% set pillaged = pillaged_rows ?? null %}
+        <div id="combat-loot" class="rr-rule">
+            <h3>Ressources pillées</h3>
+            <strong>{% if pillaged is null %}Détail indisponible{% elseif pillaged is empty %}Aucune ressource pillée{% else %}{% for item in pillaged %}{{ item.amount|quantity(0) }} {{ item.label }}{{ not loop.last ? ' · ' }}{% endfor %}{% endif %}</strong>
+            <p><small>{% if pillaged is null %}Le détail est réservé au propriétaire de la colonie au moment du combat, s’il est identifié dans le rapport.{% else %}Prélevées sur les stocks de ta colonie, hors coût de remplacement.{% endif %}</small></p>
+        </div>
+    {% endif %}
+{% else %}
+    <div id="combat-loot" class="rr-rule">
+        <h3>Butin embarqué</h3>
+        <strong>{% for item in loot_rows %}{{ item.amount|quantity(0) }} {{ item.label }}{{ not loop.last ? ' · ' }}{% else %}Aucun butin{% endfor %}</strong>
+        <p><small>Non déduit de la valeur des pertes.</small></p>
+    </div>
+{% endif %}

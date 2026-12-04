@@ -21,13 +21,14 @@
     {% endif %}
 {% endfor %}
 <section class="panel fleet-hold fleet-hold-waiting" aria-labelledby="held-fleets-title">
-    <h2 id="held-fleets-title">Stationnements en attente · tout l’empire</h2>
+    <h2 id="held-fleets-title">Flottes en attente · tout l’empire</h2>
     {% if held_fleets %}<p>Aucun coût de séjour. Les vaisseaux et les ressources sont conservés, sans nouveau combat.</p>{% endif %}
     <ul class="fleet-held-list">
         {% for fleet in held_fleets %}
             <li data-held-fleet="{{ fleet.id }}">
-                <h3>Flotte {{ fleet.id }} · {{ fleet.destination.coordinates() }}</h3>
-                <a class="secondary" href="{{ path('app_fleet_station_resume',{id:fleet.id}) }}">Reprendre le stationnement<span class="sr-only"> de la flotte {{ fleet.id }}</span></a>
+                {% set port_recovery = fleet.navigation.port_recovery is defined %}
+                <h3>Flotte {{ fleet.id }} · {{ port_recovery ? fleet.navigation.port_recovery.label|default('Position non documentée') : fleet.destination.coordinates() }}</h3>
+                <a class="secondary" href="{{ path('app_fleet_station_resume',{id:fleet.id}) }}">{{ port_recovery ? 'Reprendre le repli' : 'Reprendre le stationnement' }}<span class="sr-only"> de la flotte {{ fleet.id }}</span></a>
                 <details>
                     <summary>Composition et fret</summary>
                     <ul>{% for ship in held_details[fleet.id].ships %}<li>{{ ship.quantity|quantity }} × {{ ship.label }} · {{ ship.tier }}</li>{% endfor %}</ul>
@@ -36,7 +37,7 @@
                 </details>
             </li>
         {% else %}
-            <li>Aucun stationnement en attente dans votre empire.</li>
+            <li>Aucune flotte en attente dans votre empire.</li>
         {% endfor %}
     </ul>
 </section>

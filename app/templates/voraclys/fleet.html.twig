@@ -42,11 +42,7 @@
                     <ul>{% for ship in available %}{% if composition[ship.slug][ship.tier]|default(0) %}<li>{{ ship.label }} · {{ {basic:'Basique',intermediate:'Intermédiaire',superior:'Supérieur'}[ship.tier] }} × {{ composition[ship.slug][ship.tier]|quantity }}</li>{% endif %}{% endfor %}</ul>
                 </div>
                 <section class="panel mb-3" aria-labelledby="hunt-damage">
-                    {% set forecast = review.damage_forecast %}
-                    <h3 id="hunt-damage">Dégâts potentiels {{ state.phase == 'cocoon' ? 'sur le cocon' : 'sur Voraclys' }}</h3>
-                    <p><strong>{% if forecast.percent > 0 and forecast.percent < 0.01 %}Moins de 0,01{% elseif forecast.percent > 99.99 and forecast.percent < 100 %}Plus de 99,99{% else %}{{ forecast.percent|number_format(2, ',', ' ') }}{% endif %} % des PV restants</strong>
-                        · environ {{ forecast.damage|quantity }} PV sur {{ forecast.health|quantity }} PV au moment du devis.</p>
-                    <p>Projection sur {{ forecast.rounds }} round{{ forecast.rounds > 1 ? 's' }} avec votre flotte seule. Elle tient compte de vos technologies et de la précision moyenne des tirs{% if state.phase != 'cocoon' %}, ainsi que des pertes prévues pendant l’engagement{% endif %}. {% if not intercepting and state.rules.fleet_attacks is defined and state.phase != 'cocoon' %}Les cibles des petites frappes sont un exemple de tirage. {% endif %}Les tirs réels, les renforts et la vitalité à l’arrivée peuvent changer le résultat.</p>
+                    {% include 'voraclys/_simulation_series.html.twig' with {forecast:review.damage_forecast, cocoon:state.phase == 'cocoon'} only %}
                     {% if review.hunt_review.breath %}
                         <p>Si le Souffle frappe cette composition, il détruit <strong>{{ review.hunt_review.breath.loss|quantity }} sur {{ review.hunt_review.breath.count|quantity }}</strong> dans la classe {{ review.hunt_review.breath.label }}.</p>
                     {% endif %}

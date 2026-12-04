@@ -297,17 +297,19 @@ test('Simulateur : dix combats reproductibles, détails accessibles et aucune mu
  const result=page.locator('#simulation-result'),trials=result.locator('.simulation-trial');
  await expect(result.getByRole('heading',{name:'Estimation sur 10 combats'})).toBeVisible();
  await expect(trials).toHaveCount(10);
- const trialOverview=result.getByRole('table',{name:'Bilan de l’attaquant dans chaque combat'});
- await expect(trialOverview.locator('tbody tr')).toHaveCount(10);
+ await expect(result.getByRole('heading',{name:'Rapports de combat'})).toBeVisible();
+ for(const trialReport of await trials.all()){
+  await expect(trialReport.locator(':scope > summary')).toContainText('Pertes attaquant');
+  await expect(trialReport.locator(':scope > summary')).toContainText('Pertes défenseur');
+ }
  await page.setViewportSize({width:1920,height:1080});
  await result.evaluate(element=>element.scrollIntoView({block:'start',behavior:'instant'}));
  await page.screenshot({path:testInfo.outputPath('P21-resultat-reel-1920x1080.png'),animations:'disabled',scale:'css'});
  expect(await trials.evaluateAll(nodes=>nodes.map(node=>Number(node.dataset.simulationSeed)))).toEqual(Array.from({length:10},(_,index)=>42+index));
- const counts=(await result.locator('.simulation-outcomes dd:not(.simulation-outcome-sample)').allTextContents()).map(Number);
- expect(counts.reduce((total,count)=>total+count,0)).toBe(10);
- await expect(result.locator('.simulation-outcomes dt')).toHaveText(['Victoires de l’attaquant','Égalités','Défaites de l’attaquant','Combats non terminés']);
- const rowTotals=await trialOverview.locator('tbody tr').evaluateAll(rows=>rows.map(row=>[...row.querySelectorAll('td')].slice(1).map(cell=>Number(cell.textContent))));
- for(const [engaged,surviving,lost] of rowTotals) expect(engaged).toBe(surviving+lost);
+ const winCount=Number.parseInt(await result.locator('.simulation-report-win small').textContent(),10);
+ const otherCounts=(await result.locator('.simulation-outcomes dd:not(.simulation-report-win)').allTextContents()).map(Number);
+ expect(winCount+otherCounts.reduce((total,count)=>total+count,0)).toBe(10);
+ await expect(result.locator('.simulation-outcomes dt')).toHaveText(['Victoires','Défaites','Égalités']);
  const guide=page.locator('.first-steps-popup-enhanced');
  if(await guide.getAttribute('open')===null) await guide.locator(':scope > summary').press('Enter');
  await expect(guide).toHaveAttribute('open','');
@@ -317,24 +319,35 @@ test('Simulateur : dix combats reproductibles, détails accessibles et aucune mu
   return guide.top>=result.bottom;
  })).toBe(true);
 
- await expect(result.locator('strong').first()).toContainText(counts[0]*10+' %');
+ await expect(result.locator('strong').first()).toContainText(winCount*10+' %');
  await expect(result).toContainText('7 victoires donnent 70 %, sans garantir cette probabilité réelle');
  const first=await result.textContent(),trial=trials.first(),summary=trial.locator(':scope > summary');
  await summary.focus();await page.keyboard.press('Enter');await expect(trial).toHaveAttribute('open','');
- await expect(trial.getByRole('heading',{name:'Camp attaquant',exact:true})).toBeVisible();
- await expect(trial.getByRole('heading',{name:'Camp défenseur',exact:true})).toBeVisible();
- const campTables=trial.locator('.simulation-losses');
+ await expect(trial.getByRole('heading',{name:'Attaquants',exact:true})).toBeVisible();
+ await expect(trial.getByRole('heading',{name:'Défenseurs',exact:true})).toBeVisible();
+ const campTables=trial.locator(':scope > .simulation-versus .simulation-losses');
  await expect(campTables).toHaveCount(2);
  for(const table of await campTables.all()){
   await expect(table.locator('[data-simulation-unit="fighter"] th use')).toHaveAttribute('href', /#fleet$/);
-  await expect(table.getByRole('columnheader')).toHaveText(['Unité','Engagés','Survivants','Pertes']);
-  const unitTotals=await table.locator('tbody tr').evaluateAll(rows=>rows.map(row=>[...row.querySelectorAll('td')].map(cell=>Number(cell.textContent.replace('−','-')))));
+  await expect(table.getByRole('columnheader')).toHaveText(['Unité','T1 · Basique','T2 · Intermédiaire','T3 · Supérieur','Tirs et impacts']);
+  const unitTotals=await table.locator('td[data-simulation-tier]').evaluateAll(cells=>cells.map(cell=>
+   ['.simulation-rank-initial','.simulation-rank-remaining','.simulation-rank-loss']
+    .map(selector=>Number(cell.querySelector(selector).textContent.replace(/[^0-9−]/g,'').replace('−','-')))));
   expect(unitTotals.length).toBeGreaterThan(0);
   for(const [initial,remaining,lost] of unitTotals){
    expect(lost).toBeLessThanOrEqual(0);
    expect(initial).toBe(remaining-lost);
   }
  }
+ const journal=trial.locator('.simulation-report-journal');
+ await expect(journal.locator(':scope > summary')).toContainText('Détail du combat par round');
+ await expect(journal).not.toHaveAttribute('open','');
+ await journal.locator(':scope > summary').press('Enter');
+ const firstRound=journal.locator('details').first();
+ await firstRound.locator('summary').focus();await page.keyboard.press('Enter');
+ await expect(firstRound.getByRole('table',{name:/Attaquants/})).toBeVisible();
+ await expect(firstRound.getByRole('table',{name:/Défenseurs/})).toBeVisible();
+ await expect(firstRound.locator('.simulation-statistics').filter({hasText:'Précision'}).first()).toBeVisible();
  await trial.getByText('Structure détaillée des survivants',{exact:true}).focus();await page.keyboard.press('Space');
  await expect(trial.locator('ul').first()).toBeVisible();
  await summary.click();await expect(trial).not.toHaveAttribute('open','');
@@ -366,6 +379,11 @@ test('Simulateur : dix combats reproductibles, détails accessibles et aucune mu
     await page.screenshot({path:testInfo.outputPath(`P21-resultat-${theme}-${width}.png`),animations:'disabled',scale:'css'});
    }
    if(width===390) {
+    await trials.first().locator(':scope > summary').press('Enter');
+    const journal=trials.first().locator('.simulation-report-journal');
+    await journal.locator(':scope > summary').press('Enter');
+    await journal.locator('details summary').first().press('Enter');
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     expect((await new AxeBuilder({page}).include('#simulation-result').analyze()).violations).toEqual([]);
    }
   }

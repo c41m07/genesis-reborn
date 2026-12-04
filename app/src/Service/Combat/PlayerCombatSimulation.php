@@ -245,26 +245,79 @@ final class PlayerCombatSimulation
         if (isset($trial['rounds'][0]['total_shots'])) {
             $trial['grouped_survivors'] = true;
         }
-        $trial['rounds'] = array_map(static function (array $round): array {
+        $trial['rounds'] = $this->summarizeRounds($trial['rounds'], $scenario);
+
+        return $trial;
+    }
+
+    /**
+     * Le stockage reste borné par le nombre de groupes, pas d’unités ou de tirs.
+     * Clé d’un groupe : camp:type:rang. Un groupe sans action n’est pas écrit.
+     */
+    private function summarizeRounds(array $rounds, array $scenario): array
+    {
+        $byPrefix = [];
+        $camps = [];
+        foreach ($scenario['participants'] as $participant) {
+            $owner = $participant['id'];
+            $camps[$owner] = $participant['camp'];
+            foreach ($participant['units'] as $unit) {
+                $tier = $unit['tier'] ?? 'basic';
+                $suffix = $tier === 'basic' ? '' : ':'.$tier;
+                $byPrefix[$owner.':'.$participant['role'].':'.$unit['slug'].$suffix] = $participant['camp'].':'.$unit['slug'].':'.$tier;
+            }
+        }
+        foreach ($scenario['defenses'] as $unit) {
+            $owner = 'planet:'.$unit['id'];
+            $camps[$owner] = $unit['camp'];
+            $tier = $unit['tier'] ?? 'basic';
+            $suffix = $tier === 'basic' ? '' : ':'.$tier;
+            $byPrefix[$owner.':static_defense:'.$unit['slug'].$suffix] = $unit['camp'].':'.$unit['slug'].':'.$tier;
+        }
+
+        return array_map(static function (array $round) use ($byPrefix, $camps): array {
+            $groups = [];
+            $shots = 0;
+            $hits = 0;
+            $destroyed = 0;
             if (isset($round['total_shots'])) {
-                // Le moteur compact fournit des décomptes exacts sans stocker un objet par tir.
-                return [
-                    'number' => $round['number'],
-                    'shots' => $round['total_shots'],
-                    'hits' => $round['hits'],
-                    'destroyed' => $round['destroyed'],
-                ];
+                foreach ($round['groups'] as $group) {
+                    if ($group['shots'] === 0 && $group['lost'] === 0) {
+                        continue;
+                    }
+                    $key = $camps[$group['owner']].':'.$group['slug'].':'.$group['tier'];
+                    $groups[$key] = ['shots' => $group['shots'], 'hits' => $group['hits'], 'lost' => $group['lost']];
+                }
+                $shots = $round['total_shots'];
+                $hits = $round['hits'];
+                $destroyed = $round['destroyed'];
+            } else {
+                foreach ($round['shots'] as $shot) {
+                    $source = $byPrefix[substr($shot['attacker'], 0, (int) strrpos($shot['attacker'], ':'))];
+                    $groups[$source] ??= ['shots' => 0, 'hits' => 0, 'lost' => 0];
+                    ++$groups[$source]['shots'];
+                    ++$shots;
+                    if ($shot['hit']) {
+                        ++$groups[$source]['hits'];
+                        ++$hits;
+                    }
+                    if ($shot['destroyed']) {
+                        $target = $byPrefix[substr($shot['target'], 0, (int) strrpos($shot['target'], ':'))];
+                        $groups[$target] ??= ['shots' => 0, 'hits' => 0, 'lost' => 0];
+                        ++$groups[$target]['lost'];
+                        ++$destroyed;
+                    }
+                }
             }
 
             return [
                 'number' => $round['number'],
-                'shots' => count($round['shots']),
-                'hits' => count(array_filter($round['shots'], static fn(array $shot): bool => $shot['hit'])),
-                'destroyed' => count(array_filter($round['shots'], static fn(array $shot): bool => $shot['destroyed'])),
+                'shots' => $shots,
+                'hits' => $hits,
+                'destroyed' => $destroyed,
+                'groups' => $groups,
             ];
-        }, $trial['rounds']);
-
-        return $trial;
+        }, $rounds);
     }
 
     public function batch(array $trials): array

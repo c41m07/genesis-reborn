@@ -29,6 +29,22 @@ if ($argv[2] === 'withdraw') {
     );
     return;
 }
+if ($argv[2] === 'move-calendar') {
+    $em = $container->get(EntityManagerInterface::class);
+    $edition = $em->find(\App\Entity\NorthpolEdition::class, (int) $argv[3]);
+    $actor = $em->find(\App\Entity\Player::class, (int) $argv[4]);
+    try {
+        $container->get(\App\Service\Northpol\NorthpolPublishedCalendar::class)->move($actor, $edition, $argv[5], $argv[6]);
+        throw new RuntimeException('Le calendrier ne devait pas changer après le départ.');
+    } catch (DomainException $error) {
+        if (!str_contains($error->getMessage(), 'Une flotte a été engagée')) {
+            throw $error;
+        }
+        echo "engagement détecté\n";
+    }
+
+    return;
+}
 match ($argv[2]) {
     'wave' => $container->get(NorthpolWaveDueHandler::class)(new NorthpolWaveDue((int) $argv[3], $argv[4])),
     'expiry' => $container->get(FleetArrivedHandler::class)(new FleetArrived((int) $argv[3], $argv[4])),

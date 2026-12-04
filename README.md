@@ -10,7 +10,9 @@ au niveau 10 pour son Supérieur ; les accès déjà acquis sont conservés. Le 
 antimatière se débloque avec le producteur d’hydrogène niveau 5 et la recherche
 industrielle au niveau 5, tous deux du rang visé. Les [durées et
 consommations de carburant](docs/DUREES_CARBURANT.md) sont révisées par famille,
-avec conservation des commandes payées et des coefficients des missions lancées.
+avec conservation des commandes payées et des coefficients des missions lancées. Les missions ordinaires
+sans port de retour atteignable restent [en attente de repli](docs/REGLES.md#port-dorigine-ou-de-retour-perdu)
+sans consommer le fret ni les stocks des colonies.
 Les [unités économiques](docs/UNITES_ECONOMIQUES.md) ajoutent des récolteurs mobiles
 et des satellites fixes, avec places par rang, réservations et production locale.
 Chaque famille possède trois noms et trois illustrations propres aux rangs, selon la
@@ -57,6 +59,8 @@ Ouvrez le jeu en HTTPS. Dans Chrome sur Android, choisissez l’installation dan
 ## Voraclys dans Galaxie
 
 L’assistant d’événements permet de programmer une observation ou une chasse. La vue générale signale les passages dans les systèmes de vos colonies et la poursuite dans les alertes urgentes. Un cocon est visible sur la carte et autour de sa planète. Dans les nouvelles chasses, la ponte absorbe les stocks d’électricité et d’hydrogène. Pour le Parasite violet, il permet de régler séparément le prélèvement horaire de chaque réserve. Il décrit chaque morsure dès sa sélection et permet de comparer les cinq effets. Il propose un calibrage modifiable pour une flotte mixte de 10 000 vaisseaux T3. Les nouvelles chasses alternent Fouet de queue, Morsure des crocs violets et Souffle du Léviathan. En poursuite, tout commandant de l’univers peut intercepter Voraclys sur l’approche du système avant l’impact, avec seulement le Souffle en riposte. La page Événements ouvre les fiches illustrées et les récits de Voraclys et Northpol. La vue solaire montre Voraclys en mouvement et Northpol en orbite pendant sa défense. Sans cible, le Léviathan reste une heure par système et parcourt sa galaxie par trajets publics et invulnérables de dix minutes. Après chaque troisième morsure, s’il survit et que le créneau est encore ouvert, il reprend sa patrouille avec ses PV restants et peut poursuivre un nouvel assaillant. Depuis le repère du Léviathan dans Galaxie, les commandants choisissent leurs vaisseaux avec un avertissement sur les trois morsures et un devis de dégâts potentiels. Le port ciblé voit le Léviathan dans Flottes entrantes et les participants retrouvent leur bilan dans Rapports → Combat. [Observer Voraclys et suivre la chasse](docs/VORACLYS.md).
+
+L’administration peut ajuster les réglages d’une apparition déjà publiée avant tout engagement, ou préparer des réglages pour sa prochaine patrouille sans toucher au siège en cours.
 
 ## État du projet
 
@@ -133,7 +137,7 @@ Le code comprend :
   - Sur mobile, les cinq stocks restent visibles sur une seule ligne à droite de « Colonie active » sous forme compacte. Un clic sur la colonie déplie les stocks exacts, débits, rendements et jauges de stockage ; un second clic les replie.
   - Typographie du jeu harmonisée entre les thèmes : petits textes des catalogues et des files agrandis, champs de saisie à 16 px sur mobile et tablette, messages à 13 px. Les grands titres et les stocks mobiles compacts conservent leurs tailles.
   - Bâtiments, recherches, vaisseaux et défenses regroupés par famille avec trois onglets de rang. Le niveau ou la quantité figure aussi dans un badge à côté du rang, la flèche verte signale une commande disponible, et la fiche détaille les prérequis. Les éléments verrouillés restent filtrables localement. Les coûts sont abrégés en k/M (valeur exacte accessible). Quatre cartes par ligne sur grand écran, avec adaptation aux écrans plus étroits ; illustrations en noir et blanc pour les rangs verrouillés, en couleur au survol et au focus. « Prérequis manquants » déplie les liens vers les rangs requis sans agrandir la carte. Illustrations cadrées en 16/9 et affichées bord à bord sans bandes ; boutons d’amélioration, de recherche et de construction alignés en bas des cartes d’une même ligne. Les quantités à construire restent propres à chaque rang (1 à 100).
-- Carburant des flottes. Chaque départ prélève la totalité du carburant sur la colonie. Le reliquat est perdu à quai. L’hydrogène chargé comme fret reste livrable.
+- Carburant des flottes. Chaque départ ordinaire prélève la totalité du carburant sur la colonie. Au débarquement des nouveaux vols, le reliquat est crédité au silo de la colonie atteinte après le fret, dans la limite de sa capacité. Un avis distingue le carburant remboursé du carburant perdu.
 - Flottes, exploration, transport, colonisation, attaque, défense, mise en orbite, stationnement sur une autre colonie et espionnage ; combats persistés, conquête de planètes PNJ et rapports privés. Les rapports présentent un résumé puis les détails : tableaux de combat en vis-à-vis par round et type d’unité (effectifs, pertes et tirs), reconstruction des défenses après le verdict, renseignements d’espionnage en cadres par catégorie et bilan des transports. Les anciens combats sans historique de rounds conservent leur bilan disponible.
 - Galaxie V2 : deux dispositions au choix, Spirale réelle et Grille de repérage, avec préférence conservée par participation. La spirale fixe les distances des nouveaux devis et replis pour tous les joueurs ; changer de vue ne change ni durée ni carburant. Les vols déjà lancés gardent leurs valeurs figées. Zoom, déplacement, pincement, cadrage global et recentrage sur une colonie sont disponibles. Les numéros apparaissent au survol ou au focus clavier de la recherche ; les systèmes inconnus portent un grand « ? » jaune sur fond noir. Les quarts PNJ/allié/neutre/ennemi sont cumulables, la maison des colonies personnelles reste visible et les mouvements de flotte sont des flèches orientées. Les filtres et le journal restent autour de la carte. Sélectionner un système ouvre sa fiche sans déplacer ni zoomer la carte (à droite sur ordinateur, volet compact sur mobile) ; le bouton « Entrer dans le système » ouvre la vue orbitale d’un système cartographié. Les orbites animées du système solaire, les textures et les globes existants sont conservés ; le globe accepte rotation par glissement et zoom. Pause et mouvement réduit sont respectés. Les permissions et renseignements non découverts restent filtrés côté serveur. Voir la [décision de géographie](docs/DECISIONS.md) et le [suivi de recette locale](docs/REFONTE_VISUELLE_INTERFACES.md).
 - Grades personnalisés de guilde : création et modification par le dirigeant, priorités et permissions déléguées pour l’attribution des grades inférieurs et la diplomatie de guilde. Le transfert du commandement et la dissolution restent réservés au dirigeant ; les alliances personnelles restent indépendantes. Les migrations `Version20261111010000` et `Version20261111173000` réconcilient les historiques existants avant utilisation. Voir le [suivi guildes et alliances](docs/GESTION_GUILDES_ALLIANCES.md).
@@ -189,6 +193,8 @@ Le code comprend :
 - Modèles de boîtes : plafonds regroupés en tête, puis trois formats côte à côte sur ordinateur et l’un sous l’autre sur tablette et téléphone. Les vingt quantités, le motif et la confirmation restent dans un seul formulaire utilisable sans JavaScript ; une erreur conserve aussi la confirmation soumise. Les boîtes déjà gagnées et les récompenses annoncées gardent leur contenu.
 - Interventions administratives : ajout/retrait de ressources par colonie dans les capacités de stockage, ajustement des échéances et rappel des flottes éligibles. Motif, confirmation, contrôle des doubles envois et journal avant/après ; les combats et occupations restent protégés.
 - Événements administratifs : liste en pleine largeur, statuts et types en français, trois modèles guidés décrits et aperçu continu avant confirmation. Les réglages restent visibles dans leur page dédiée ; annulation guidée et retrait se déplient sur l’événement, avec leurs motifs et confirmations. Création avancée, historique et pagination restent utilisables sans JavaScript.
+- Une annonce, un bonus ou une chasse Voraclys guidée et en cours permet de corriger son titre et sa description, sans toucher à son calendrier ni à sa progression. La modification est journalisée.
+- Un bonus guidé en cours peut également changer de taux et de date de fin future. Le nouveau taux n’est appliqué qu’à partir de son enregistrement ; aucun stock n’a besoin d’être synchronisé d’abord.
 - L’annulation ou le retrait d’un bonus de production commencé préserve la production déjà acquise dans les colonies, y compris à leur prochaine synchronisation. Le bonus cesse à l’arrêt ; le retrait archive en outre la fiche.
 - [Éditeurs du panneau admin](docs/EDITEURS_ADMIN.md) : titres et bannières, attribution en lot, marquage des empires, missions pirates par univers, réglages commerciaux et publication datée des textes et visuels.
 - Administration → Animation → Transmissions du Centre de commandement : désignation du compte officiel existant, aperçu et envoi privé à un joueur ou à tous les comptes joignables. L’expéditeur est hors classement individuel. [Procédure et reçu de diffusion](docs/MESSAGERIE_MARKDOWN.md#transmissions-du-centre-de-commandement).
@@ -197,6 +203,7 @@ Le code comprend :
 - Défis administratifs : liste en pleine largeur avec filtres d’univers/état et historique des retraits. La fiche garde le suivi puis les contributions : tableau sur ordinateur, fiches sur tablette et mobile. Les deux listes restent paginées par cinquante. Les annulations se déplient avec motif et confirmation, également sans JavaScript ; les contributions et récompenses acquises sont conservées. [Réalisation L10L A et vérifications](docs/REFONTE_VISUELLE_INTERFACES.md).
 
 - Rotations hebdomadaires : liste en pleine largeur et formulaire dans le fil, avec identité, conditions d’attribution, puis durée et motif. L’activation rapide se déplie séparément et conserve le motif à l’ouverture/fermeture. Les formulaires restent utilisables sans JavaScript. `/admin/rotations` permet de créer des modèles par univers et de les activer/désactiver, sans changer les occurrences déjà programmées. L’annulation conserve la semaine réservée, les contributions et les récompenses acquises ; une occurrence annulée n’est pas recréée même si les modèles changent. Les paramètres existants restent le défaut tant qu’aucun réglage d’univers n’est enregistré.
+- Sur la fiche d’un défi ou d’une rotation planifiée ou en cours, l’extension « Modifier l’occurrence » corrige le texte sans changer les récompenses. Seuls les défis guidés peuvent être prolongés, sans perdre les contributions. Les modèles et les occurrences des rotations restent séparés.
 - Filtres des catalogues : bâtiments par fonction, recherches par effet, vaisseaux par classe/rôle (une soute ne les classe plus tous en transport), défenses par classe ciblée. Dans Bâtiments, Recherche et Chantier spatial, les cartes suivent l’ordre des filtres et chaque catégorie a son pictogramme. La préparation de mission et le choix de l’escorte pirate reprennent ceux du chantier. Le résumé redondant en tête de la liste des planètes est retiré.
 - Inventaire commun de 100 objets, boosts et boîtes confondus, avec attente dans l’ordre d’attribution. Un défi donne au maximum un objet par participant éligible : boost OU boîte. Le contenu annoncé est figé ; le joueur choisit une colonie du même univers. Les vacances bloquent l’ouverture. Si un entrepôt manque de place, le joueur peut accepter le surplus perdu après consultation du détail par ressource. Les modèles et plafonds de boîtes sont réglables par univers.
 - Le [cadrage de l’administration](docs/REFONTE_ADMINISTRATION.md) précise les règles, accès et contrôles. Quatre migrations additives, Version20261109010000 à Version20261109040000, préparent ces fonctions. Leur publication sur Dev ne vaut pas application sur une base existante ni déploiement.
@@ -682,9 +689,10 @@ Conquête JcE propose les PNJ et Stationnement mes planètes. Une destination
 personnalisée reste disponible pour chaque mission, sans contourner les droits
 serveur, la découverte ou les protections. Les recherches sont limitées à
 20 suggestions compatibles de cet univers. [Stationnement et reprise](docs/DESTINATIONS_STATIONNEMENT.md)
-déplacent la base à l’arrivée, sans retour automatique ; réserve et surplus de
-fret sont conservés à quai, avec déchargement explicite. Une migration est
-préparée pour ce stock, sans application à la base habituelle.
+déplacent la base à l’arrivée, sans retour automatique, même si les silos sont
+pleins. Seul le fret qui tient dans les silos est déposé ; le surplus de ce trajet
+est perdu. Le fret déjà à quai est conservé. Pour un nouveau vol, le carburant
+inutilisé est versé au silo après le fret, dans la limite de la place disponible.
 
 ### Rapports personnels et attribution administrative
 
@@ -696,9 +704,11 @@ Le centre de rapports mélange combats, renseignements et transports du plus ré
 au plus ancien, avant pagination (50 par page). Les filtres et le choix
 Rapports actifs / Archives personnelles restent conservés en navigation.
 L’archivage individuel ou par sélection est personnel et restaurable. Depuis
-les archives, la suppression individuelle ou par sélection retire le rapport
-de vos listes, de la consultation directe et du simulateur. Elle n’efface
-ni le rapport en base ni l’accès des autres joueurs autorisés.
+les archives, la suppression retire le rapport de vos listes, de la
+consultation directe et du simulateur. Dans **Archives personnelles → Tous**,
+sans filtre, **Tout supprimer** permet de retirer vos archives de cet univers,
+toutes pages confondues, après confirmation. Les rapports actifs, les originaux
+en base et l’accès des autres joueurs autorisés sont inchangés.
 
 La présentation A garde les effectifs par flotte, unité et rang, puis la comparaison
 des camps à chaque round. Le premier round est ouvert ; les suivants sont dépliables.

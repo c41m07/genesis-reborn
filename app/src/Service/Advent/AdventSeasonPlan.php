@@ -91,7 +91,7 @@ final readonly class AdventSeasonPlan
     /** @return list<array<string, mixed>> */
     private function choices(int $door, string $bracket, int $multiplier): array
     {
-        $budget = (self::MILESTONE_BUDGET_METAL[$door] ?? 0) * $multiplier;
+        $budget = self::milestoneBudget($door, $multiplier);
         $packs = self::PACKS[$door][$bracket] ?? null;
         if ($packs !== null) {
             $result = array_map(fn (array $pack): array => $this->pack($pack, $budget), $packs);
@@ -106,12 +106,7 @@ final readonly class AdventSeasonPlan
             return array_map(fn (string $slug): array => $this->voucher($slug, $budget), ['cruiser', 'battleship', 'capital']);
         }
 
-        $metal = match (true) {
-            $door <= 5 => 600,
-            $door <= 11 => 750,
-            $door <= 17 => 1520,
-            default => 1600,
-        } * $multiplier;
+        $metal = self::baseResourceMetal($door) * $multiplier;
 
         return [['kind' => 'resources', 'resources' => ['metal' => $metal, 'nano' => intdiv($metal, 2)]]];
     }
@@ -140,6 +135,21 @@ final readonly class AdventSeasonPlan
     private function voucher(string $slug, int $budget): array
     {
         return ['kind' => 'ship_voucher', 'slug' => $slug, 'tier' => 'basic', 'quantity' => 1, 'budget_metal' => $budget];
+    }
+
+    public static function milestoneBudget(int $door, int $multiplier): int
+    {
+        return (self::MILESTONE_BUDGET_METAL[$door] ?? 0) * $multiplier;
+    }
+
+    public static function baseResourceMetal(int $door): int
+    {
+        return match (true) {
+            $door <= 5 => 600,
+            $door <= 11 => 750,
+            $door <= 17 => 1520,
+            default => 1600,
+        };
     }
 
     /** @param array<string,int> $resources */

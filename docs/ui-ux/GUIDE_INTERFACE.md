@@ -108,6 +108,10 @@ Northpol et la campagne pirate emploient Composition, Destination et Confirmatio
 
 ## Rapports et suivi administrateur
 
+- Combat : le rapport privé nomme le commandant ciblé si le joueur a découvert le système défendu. En défense, chaque commandant attaquant est identifié si son système de départ est découvert par le lecteur, y compris après le combat. La coordonnée planétaire de destination ou de départ est affichée à côté du nom uniquement si le système est découvert et la position connue. Un départ depuis le Hall n’indique pas de position planétaire. Les noms et les coordonnées de ce bloc ne figurent pas dans la fiche partagée.
+- Combat : dans chaque case de rang, le chiffre des pertes est placé immédiatement sous le nombre engagé. Le détail par round reprend les pertes de ce round seulement.
+- Combat : les attaquants restent à gauche et les défenseurs à droite, avec le même ordre de lecture sur mobile. Sous les pertes des défenseurs, « Ressources pillées » indique au propriétaire débité les quantités prélevées sur la colonie, séparément du coût de remplacement des unités. « Butin embarqué » reste propre aux flottes du joueur attaquant. La fiche partagée n’affiche pas le détail privé du défenseur. Un relevé sans attribution fiable affiche un état indisponible, pas zéro.
+
 - Données numériques comparables : chiffres tabulaires, séparateurs de milliers et alignement à droite dans le tableau des pertes; l’unité est un en-tête de ligne.
 - Renseignements : cartes de rang avec titre, badge de rang et niveau; ressources dans une liste de définitions stock/production/capacité. Chaque catégorie garde son titre et son état vide.
 - Textarea de suivi : fond `--bg`, texte `--text`, bordure `--line`, hauteur minimale 10 rem, redimensionnement vertical; labels sans marges externes dans la grille du formulaire.
@@ -385,8 +389,10 @@ Les cartes suivent le même ordre que les filtres. Le pictogramme de catégorie 
 
 La suppression est proposée dans l’onglet Archives personnelles uniquement, dans
 le même formulaire que la restauration. Par ligne et par sélection, les actions
-ont des libellés distincts. La confirmation native précise le caractère définitif
-du retrait des archives. Le formulaire reste utilisable sans JavaScript ; la note
+ont des libellés distincts. **Tout supprimer** apparaît dans **Archives
+personnelles → Tous** sans filtre ; l’action vise toutes les pages archivées,
+pas les rapports actifs. La confirmation précise cette portée et le caractère
+définitif du retrait personnel. Le formulaire reste utilisable sans JavaScript ; la note
 d’aide précise l’effet. Les commandes se replient sous le rapport sur mobile.
 Seule la visibilité personnelle change : la fiche du rapport, les marqueurs
 administratifs et la visibilité des autres joueurs ne sont pas modifiés en base.

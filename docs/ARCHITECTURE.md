@@ -502,6 +502,9 @@ POST /rapports/archives est protégé par session, CSRF et permissions de lectur
 La table report_archive est unique sur participation/type/id ; archived_at nullable
 conserve l’état restauré. Aucun rapport source supprimé ou modifié. Les vues
 administratives et preuves restent indépendantes de ce filtrage personnel.
+La suppression de toutes les archives utilise le même verrou de participation
+et limite la mise à jour aux marqueurs archivés non encore retirés. Elle couvre
+toutes les pages de la participation courante, sans charger les rapports source.
 
 Pour la chasse à Voraclys, le worker conserve les rounds de l’engagement sous le verrou de l’apparition. À la clôture, il crée un rapport par participation et son avis de lecture dans la même transaction. L’unicité porte sur l’apparition, le jeton du début de l’engagement et le destinataire. Les rapports projettent uniquement les dégâts et pertes de ce dernier. Le filtre Combat les réunit aux combats de flottes. La poursuite visible dans les arrivées du propriétaire dérive de l’impact programmé sur la colonie dont l’acquisition est toujours valide.
 

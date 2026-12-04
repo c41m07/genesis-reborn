@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Controller;
 
 use App\Entity\{AdventClaim, AdventEdition, AdventWindow, Planet, Player, Universe};
-use App\Service\Advent\{AdventCohortCapture, AdventEditions, AdventParticipation, AdventQueueCredits, AdventRewards};
+use App\Service\Advent\{AdventCohortCapture, AdventEditions, AdventFutureOffers, AdventParticipation, AdventQueueCredits, AdventRewards};
 use App\Service\Universe\{UniverseImporter, UniverseService};
 use App\Service\Colony\ResourceService;
 use App\Service\Player\RegistrationService;
@@ -295,6 +295,357 @@ final class AdventTest extends WebTestCase
         $this->client->loginUser($this->em->find(Player::class, $player->id));
         $this->client->request('GET', '/evenements/avent');
         self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testAdminEditsOnlyLocalOpenAdventWindowAfterPreviewAndConfirmation(): void
+    {
+        $member = $this->player('AdventEditMember');
+        $admin = $this->player('AdventEditAdmin', admin: true);
+        $editionId = $this->publishConsolidated($admin, '2026-12-01T00:10');
+        $editions = static::getContainer()->get(AdventEditions::class);
+        $turbo = $this->em->getRepository(Universe::class)->findOneBy(['slug' => 'turbo-1']);
+        $otherWindow = $editions->publish($this->em->find(Player::class, $admin->id), $editions->prepare('Avent Turbo', 2026, $turbo->id, '2026-12-01T00:00', '2026-12-01T00:15'));
+        $this->clock->sleep(8 * 3600 + 1);
+        static::getContainer()->get(AdventCohortCapture::class)->capture($editionId);
+        $this->client->loginUser($member);
+        $url = '/evenements/avent/'.$editionId;
+        $crawler = $this->client->request('GET', $url);
+        $this->client->submit($crawler->filter('form[action$="/univers"]')->form());
+        $crawler = $this->client->followRedirect();
+        $this->client->submit($crawler->filter('#advent-door-1 form')->form(['choice' => '0']));
+        self::assertResponseRedirects($url.'#advent-door-1', 303);
+
+        $db = $this->em->getConnection();
+        $window = $db->fetchAssociative('SELECT * FROM advent_window WHERE universe_id = ?', [$admin->currentPlayerUniverse->universe->id]);
+        $otherBefore = $db->fetchAssociative('SELECT * FROM advent_window WHERE id = ?', [$otherWindow->id]);
+        $edition = $db->fetchAssociative('SELECT * FROM advent_edition WHERE id = ?', [$editionId]);
+        $claim = $db->fetchAssociative('SELECT * FROM advent_claim');
+        self::assertIsArray($claim);
+        self::assertSame('2026-12-31 23:00:00', $claim['box_expires_at']);
+        $outbox = $db->fetchAllAssociative("SELECT * FROM outbox_message WHERE kind = 'advent_capture' ORDER BY id");
+        $edit = '/admin/events/avent/'.$window['id'].'/modifier';
+        $this->client->request('GET', $edit);
+        self::assertResponseRedirects('/acces-refuse');
+
+        $this->client->loginUser($admin);
+        $crawler = $this->client->request('GET', '/admin/events/avent');
+        self::assertSelectorExists('a[href="'.$edit.'"]');
+        $crawler = $this->client->request('GET', $edit);
+        $form = $crawler->selectButton('Vérifier la modification')->form(['name' => 'Avent en sursis', 'until' => '2027-01-01T00:00']);
+        $this->client->request('POST', $form->getUri(), ['_token' => 'invalid'] + $form->getPhpValues());
+        self::assertResponseRedirects('/acces-refuse');
+        $this->client->followRedirect();
+        self::assertResponseStatusCodeSame(403);
+        $this->client->submit($form);
+        self::assertResponseStatusCodeSame(303);
+        $crawler = $this->client->followRedirect();
+        self::assertSelectorTextContains('main', 'Avent en sursis');
+        self::assertStringContainsString('no-store', $this->client->getResponse()->headers->get('Cache-Control'));
+        self::assertSame($window, $db->fetchAssociative('SELECT * FROM advent_window WHERE id = ?', [$window['id']]));
+        $confirm = $crawler->selectButton('Confirmer la modification')->form();
+        $this->client->request('POST', $confirm->getUri(), ['_token' => 'invalid'] + $confirm->getPhpValues());
+        self::assertResponseRedirects('/acces-refuse');
+        $this->client->followRedirect();
+        self::assertResponseStatusCodeSame(403);
+        $this->client->submit($confirm);
+        self::assertResponseRedirects('/admin/events/avent', 303);
+        $this->client->submit($confirm);
+        self::assertResponseStatusCodeSame(404);
+        self::assertSame(1, (int) $db->fetchOne("SELECT COUNT(*) FROM admin_audit_log WHERE action = 'advent_window_edited'"));
+        $window['name'] = 'Avent en sursis';
+        $window['visible_until'] = '2026-12-31 23:00:00';
+        $edition['closes_at'] = $window['visible_until'];
+        self::assertSame($window, $db->fetchAssociative('SELECT * FROM advent_window WHERE id = ?', [$window['id']]));
+        self::assertSame($otherBefore, $db->fetchAssociative('SELECT * FROM advent_window WHERE id = ?', [$otherWindow->id]));
+        self::assertSame($edition, $db->fetchAssociative('SELECT * FROM advent_edition WHERE id = ?', [$editionId]));
+        self::assertSame($claim, $db->fetchAssociative('SELECT * FROM advent_claim'));
+        self::assertSame($outbox, $db->fetchAllAssociative("SELECT * FROM outbox_message WHERE kind = 'advent_capture' ORDER BY id"));
+
+        // La même saison a effectivement plus de temps dans Omega, pas dans Turbo.
+        $this->clock->sleep(16 * 60);
+        $this->client->loginUser($member);
+        $this->client->request('GET', $url);
+        self::assertSelectorTextContains('h1', 'Avent en sursis');
+        $this->client->loginUser($this->select($member, 'turbo-1'));
+        $this->client->request('GET', $url);
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testAdminCannotExtendFutureAdventShortenOverlapOrReopenIt(): void
+    {
+        $admin = $this->player('AdventEditBoundsAdmin', admin: true);
+        $editionId = $this->publishConsolidated($admin, '2026-12-01T00:10');
+        $db = $this->em->getConnection();
+        $window = $db->fetchAssociative('SELECT * FROM advent_window');
+        $edit = '/admin/events/avent/'.$window['id'].'/modifier';
+        $crawler = $this->client->request('GET', $edit);
+        self::assertSelectorNotExists('input[name="until"]');
+        $form = $crawler->selectButton('Vérifier la modification')->form(['name' => 'Avent renommé']);
+        $this->client->request('POST', $edit, $form->getPhpValues() + ['until' => '2026-12-01T00:15']);
+        self::assertResponseStatusCodeSame(422);
+
+        $this->clock->sleep(8 * 3600 + 1);
+        $crawler = $this->client->request('GET', $edit);
+        foreach ([
+            ['name' => 'Avent renommé', 'until' => '2026-12-01T00:05'],
+            ['name' => 'Avent renommé', 'until' => '2027-01-01T00:01'],
+            ['name' => '  '],
+            ['name' => str_repeat('é', 121)],
+        ] as $invalid) {
+            $this->client->submit($crawler->selectButton('Vérifier la modification')->form($invalid));
+            self::assertResponseStatusCodeSame(422);
+        }
+
+        $this->client->submit($crawler->selectButton('Vérifier la modification')->form(['until' => '2026-12-01T00:20']));
+        $preview = $this->client->followRedirect();
+        // Une autre publication arrive entre l’aperçu et la confirmation.
+        $editions = static::getContainer()->get(AdventEditions::class);
+        $overlap = $editions->publish($this->em->find(Player::class, $admin->id), $editions->prepare('Avent plus tard', 2026, (int) $window['universe_id'], '2026-12-01T00:15', '2026-12-01T00:30'));
+        $this->client->submit($preview->selectButton('Confirmer la modification')->form());
+        self::assertResponseRedirects('/admin/events/avent', 303);
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('body', 'Un calendrier est déjà programmé sur cette période');
+        self::assertSame($window, $db->fetchAssociative('SELECT * FROM advent_window WHERE id = ?', [$window['id']]));
+
+        $crawler = $this->client->request('GET', $edit);
+        $this->client->submit($crawler->selectButton('Vérifier la modification')->form(['name' => 'Premier aperçu']));
+        $preview = $this->client->followRedirect();
+        $db->update('advent_window', ['name' => 'Autre administrateur'], ['id' => $window['id']]);
+        $this->client->submit($preview->selectButton('Confirmer la modification')->form());
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('body', 'Le calendrier a changé depuis votre aperçu');
+        self::assertSame('Autre administrateur', $db->fetchOne('SELECT name FROM advent_window WHERE id = ?', [$window['id']]));
+
+        $crawler = $this->client->request('GET', $edit);
+        // Une fermeture à l’instant du début de la prochaine fenêtre serait autorisée,
+        // mais pas si le calendrier d’origine expire pendant la confirmation.
+        $this->client->submit($crawler->selectButton('Vérifier la modification')->form(['until' => '2026-12-01T00:15']));
+        $preview = $this->client->followRedirect();
+        $this->clock->sleep(599);
+        $this->client->submit($preview->selectButton('Confirmer la modification')->form());
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('body', 'Ce calendrier est déjà fermé');
+        $this->client->request('GET', $edit);
+        self::assertResponseStatusCodeSame(404);
+        self::assertSame($window['visible_until'], $db->fetchOne('SELECT visible_until FROM advent_window WHERE id = ?', [$window['id']]));
+        self::assertSame('2026-11-30 23:30:00', $db->fetchOne('SELECT closes_at FROM advent_edition WHERE id = ?', [$editionId]));
+        self::assertSame('Avent plus tard', $db->fetchOne('SELECT name FROM advent_window WHERE id = ?', [$overlap->id]));
+        self::assertSame(0, (int) $db->fetchOne("SELECT COUNT(*) FROM admin_audit_log WHERE action = 'advent_window_edited'"));
+    }
+
+    public function testAdminEditsOnlyFutureAdventOfferAndPlayerConfirmsCurrentRevision(): void
+    {
+        $member = $this->player('AdventOfferMember');
+        $admin = $this->player('AdventOfferAdmin', admin: true);
+        $editionId = $this->publishConsolidated($admin);
+        $db = $this->em->getConnection();
+        $season = '/admin/events/avent/saison/'.$editionId.'/cadeaux';
+        $calendar = '/evenements/avent/'.$editionId;
+
+        $this->clock->sleep(8 * 3600 + 1);
+        static::getContainer()->get(AdventCohortCapture::class)->capture($editionId);
+        $this->client->loginUser($member);
+        $crawler = $this->client->request('GET', $calendar);
+        $this->client->submit($crawler->filter('form[action$="/univers"]')->form());
+        $crawler = $this->client->followRedirect();
+        self::assertSelectorNotExists('#advent-door-2 form');
+        $this->client->submit($crawler->filter('#advent-door-1 form')->form(['choice' => '0']));
+        self::assertResponseRedirects($calendar.'#advent-door-1', 303);
+        $firstClaim = $db->fetchAssociative('SELECT * FROM advent_claim WHERE door = 1');
+        self::assertIsArray($firstClaim);
+
+        $this->client->request('GET', $season.'/2');
+        self::assertResponseRedirects('/acces-refuse');
+        $this->client->loginUser($admin);
+        $this->client->request('GET', $season);
+        self::assertSelectorNotExists('a[href="'.$season.'/1"]');
+        self::assertSelectorExists('a[href="'.$season.'/2"]');
+        $this->client->request('GET', $season.'/1');
+        self::assertResponseStatusCodeSame(404);
+        $crawler = $this->client->request('GET', $season.'/2');
+        $form = $crawler->selectButton('Vérifier les cadeaux')->form(['values[metal]' => '500', 'reason' => 'Correction de la dotation']);
+        $this->client->request('POST', $form->getUri(), ['_token' => 'invalid'] + $form->getPhpValues());
+        self::assertResponseRedirects('/acces-refuse');
+        $this->client->submit($form);
+        self::assertResponseStatusCodeSame(303);
+        $preview = $this->client->followRedirect();
+        self::assertSelectorTextContains('main', 'Tous les univers');
+        self::assertSelectorTextContains('main', 'Correction de la dotation');
+        self::assertStringContainsString('no-store', $this->client->getResponse()->headers->get('Cache-Control'));
+        $before = $db->fetchAssociative('SELECT * FROM advent_edition WHERE id = ?', [$editionId]);
+        self::assertSame(0, (int) $db->fetchOne("SELECT COUNT(*) FROM admin_audit_log WHERE action = 'advent_future_offer_edited'"));
+        $confirm = $preview->selectButton('Confirmer les cadeaux de cette porte')->form();
+        $this->client->request('POST', $confirm->getUri(), ['_token' => 'invalid'] + $confirm->getPhpValues());
+        self::assertResponseRedirects('/acces-refuse');
+        $this->client->submit($confirm);
+        self::assertResponseRedirects($season, 303);
+        $this->client->submit($confirm);
+        self::assertResponseStatusCodeSame(404);
+
+        $after = $db->fetchAssociative('SELECT * FROM advent_edition WHERE id = ?', [$editionId]);
+        $doors = json_decode($after['doors'], true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(['metal' => 500, 'nano' => 250], $doors[2]['options']['beginner'][0]['resources']);
+        self::assertSame(['metal' => 3000, 'nano' => 1500], $doors[2]['options']['intermediate'][0]['resources']);
+        self::assertSame(['metal' => 12000, 'nano' => 6000], $doors[2]['options']['veteran'][0]['resources']);
+        self::assertSame(1, $doors[2]['revision']);
+        $oldDoors = json_decode($before['doors'], true, 512, JSON_THROW_ON_ERROR);
+        $doors[2]['options'] = $oldDoors[2]['options'];
+        unset($doors[2]['revision']);
+        self::assertSame($oldDoors, $doors);
+        self::assertSame(array_diff_key($before, ['doors' => true]), array_diff_key($after, ['doors' => true]));
+        self::assertSame($firstClaim, $db->fetchAssociative('SELECT * FROM advent_claim WHERE door = 1'));
+        $audit = json_decode($db->fetchOne("SELECT details FROM admin_audit_log WHERE action = 'advent_future_offer_edited'"), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('Correction de la dotation', $audit['reason']);
+        self::assertSame(2, $audit['day']);
+
+        $this->clock->sleep(86400);
+        $this->client->getCookieJar()->clear();
+        $this->client->loginUser($this->em->find(Player::class, $member->id));
+        $crawler = $this->client->request('GET', $calendar);
+        $claim = $crawler->filter('#advent-door-2 form')->form(['choice' => '0']);
+        self::assertSame('1', $claim->getPhpValues()['offer_revision']);
+        $this->client->request('POST', $claim->getUri(), ['offer_revision' => '0'] + $claim->getPhpValues());
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('body', 'Ce cadeau a changé');
+        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM advent_claim WHERE door = 2'));
+        $this->client->submit($claim);
+        self::assertResponseRedirects($calendar.'#advent-door-2', 303);
+        $newClaim = $db->fetchAssociative('SELECT resources, box_expires_at FROM advent_claim WHERE door = 2');
+        self::assertSame(['metal' => 500, 'nano' => 250], json_decode($newClaim['resources'], true, 512, JSON_THROW_ON_ERROR));
+        self::assertSame($firstClaim['box_expires_at'], $newClaim['box_expires_at']);
+    }
+
+    public function testAdventOfferRejectsInvalidEditStalePreviewAndExactOpening(): void
+    {
+        $admin = $this->player('AdventOfferBoundsAdmin', admin: true);
+        $editionId = $this->publishConsolidated($admin);
+        $this->clock->sleep(7 * 3600 + 3599);
+        $season = '/admin/events/avent/saison/'.$editionId.'/cadeaux';
+        $crawler = $this->client->request('GET', $season.'/1');
+        foreach ([
+            ['values[metal]' => '601', 'reason' => 'Ajustement soumis'],
+            ['values[metal]' => '500', 'reason' => ''],
+        ] as $invalid) {
+            $this->client->submit($crawler->selectButton('Vérifier les cadeaux')->form($invalid));
+            self::assertResponseStatusCodeSame(422);
+        }
+        $this->client->submit($crawler->selectButton('Vérifier les cadeaux')->form(['values[metal]' => '500', 'reason' => 'Ajustement soumis']));
+        $preview = $this->client->followRedirect();
+        $db = $this->em->getConnection();
+        $oldJson = $db->fetchOne('SELECT doors FROM advent_edition WHERE id = ?', [$editionId]);
+        $this->clock->sleep(1);
+        $this->client->submit($preview->selectButton('Confirmer les cadeaux de cette porte')->form());
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('body', 'Cette porte n’est plus modifiable');
+        self::assertSame($oldJson, $db->fetchOne('SELECT doors FROM advent_edition WHERE id = ?', [$editionId]));
+
+        $crawler = $this->client->request('GET', $season.'/2');
+        $this->client->submit($crawler->selectButton('Vérifier les cadeaux')->form(['values[metal]' => '500', 'reason' => 'Ajustement soumis']));
+        $preview = $this->client->followRedirect();
+        $edited = json_decode($oldJson, true, 512, JSON_THROW_ON_ERROR);
+        $edited[2]['revision'] = 1;
+        $db->update('advent_edition', ['doors' => json_encode($edited, JSON_THROW_ON_ERROR)], ['id' => $editionId]);
+        $this->client->submit($preview->selectButton('Confirmer les cadeaux de cette porte')->form());
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('body', 'Le barème a changé depuis votre aperçu');
+        self::assertSame(0, (int) $db->fetchOne("SELECT COUNT(*) FROM admin_audit_log WHERE action = 'advent_future_offer_edited'"));
+    }
+
+    public function testAdventOfferCapsAndExistingRewardKindsArePreserved(): void
+    {
+        $admin = $this->player('AdventOfferTypesAdmin', admin: true);
+        $editionId = $this->publishConsolidated($admin);
+        $edition = $this->em->find(AdventEdition::class, $editionId);
+        $offers = static::getContainer()->get(AdventFutureOffers::class);
+        $fields = $offers->fields($edition, 6);
+        $values = array_map(static fn (array $field): int => $field['value'], $fields);
+        $offer = $edition->doors[6]['options']['beginner'][0];
+        $values['beginner_0_unit_0'] = 10;
+        $values['beginner_1_budget'] = 5000;
+        $draft = $offers->prepare($edition, 6, $values, 'Ajustement de lot utilitaire');
+        self::assertSame(10, $draft['after']['options']['beginner'][0]['units'][0]['quantity']);
+        self::assertSame($offer['units'][0]['slug'], $draft['after']['options']['beginner'][0]['units'][0]['slug']);
+        self::assertSame($offer['units'][0]['tier'], $draft['after']['options']['beginner'][0]['units'][0]['tier']);
+        self::assertLessThan($offer['value_twice_metal'], $draft['after']['options']['beginner'][0]['value_twice_metal']);
+        self::assertSame('ship_voucher', $draft['after']['options']['beginner'][1]['kind']);
+        self::assertSame(5000, $draft['after']['options']['beginner'][1]['budget_metal']);
+        self::assertSame('transport', $draft['after']['options']['beginner'][1]['slug']);
+
+        $values = array_map(static fn (array $field): int => $field['value'], $offers->fields($edition, 12));
+        $values['veteran_0_budget'] -= 100;
+        $draft = $offers->prepare($edition, 12, $values, 'Ajustement du plafond de recherche');
+        self::assertSame(50, $draft['after']['options']['veteran'][0]['percent']);
+        self::assertSame('research_discount', $draft['after']['options']['veteran'][0]['kind']);
+        self::assertSame($values['veteran_0_budget'], $draft['after']['options']['veteran'][0]['budget_metal']);
+
+        $fields = $offers->fields($edition, 24);
+        $values = array_map(static fn (array $field): int => $field['value'], $fields);
+        foreach (['intermediate_0_unit_0', 'intermediate_0_unit_1', 'intermediate_0_unit_2'] as $name) {
+            $values[$name] = $fields[$name]['max'];
+        }
+        $this->expectExceptionMessage('dépasse son budget approuvé');
+        $offers->prepare($edition, 24, $values, 'Essai de lot hors budget');
+    }
+
+    public function testAdventClaimFailsClosedDuringFutureOfferEditAndRejectsAnOldRevision(): void
+    {
+        $member = $this->player('AdventOfferRaceMember');
+        $admin = $this->player('AdventOfferRaceAdmin', admin: true);
+        $editionId = $this->publishConsolidated($admin);
+        $this->clock->sleep(8 * 3600 + 1);
+        static::getContainer()->get(AdventCohortCapture::class)->capture($editionId);
+        $this->client->loginUser($member);
+        $crawler = $this->client->request('GET', '/evenements/avent/'.$editionId);
+        $this->client->submit($crawler->filter('form[action$="/univers"]')->form());
+
+        $db = $this->em->getConnection();
+        $directory = sys_get_temp_dir().'/genesis-advent-offer-'.bin2hex(random_bytes(8));
+        mkdir($directory, 0700);
+        $input = ['player' => $member->id, 'membership' => $member->currentPlayerUniverse->id, 'planet' => $this->planet($member)->id,
+            'edition' => $editionId, 'door' => 2, 'choice' => 0, 'when' => '2026-12-01 23:00:00',
+            'ready' => $directory.'/ready', 'go' => $directory.'/go'];
+        $worker = new Process([PHP_BINARY, dirname(__DIR__).'/Support/concurrent_advent_open.php', json_encode($input, JSON_THROW_ON_ERROR)]);
+        $worker->setTimeout(20);
+        $db->beginTransaction();
+        try {
+            // Le changement est validé avant la limite, mais sa transaction n’est
+            // pas encore visible quand la requête du joueur arrive à l’ouverture.
+            $admin = $this->em->find(Player::class, $admin->id);
+            $edition = $this->em->find(AdventEdition::class, $editionId);
+            $offers = static::getContainer()->get(AdventFutureOffers::class);
+            $offers->edit($admin, $edition, $offers->prepare($edition, 2, ['metal' => 501], 'Recette concurrente'));
+            $worker->start();
+            $deadline = microtime(true) + 8;
+            do {
+                clearstatcache();
+                if (is_file($directory.'/ready')) {
+                    break;
+                }
+                usleep(20000);
+            } while (microtime(true) < $deadline && $worker->isRunning());
+            self::assertFileExists($directory.'/ready', $worker->getErrorOutput());
+            touch($directory.'/go');
+            self::assertSame(0, $worker->wait(), $worker->getOutput().$worker->getErrorOutput());
+            self::assertSame('busy', trim($worker->getOutput()));
+            self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM advent_claim'));
+            $db->commit();
+
+            self::assertSame(0, $worker->run(), $worker->getOutput().$worker->getErrorOutput());
+            self::assertSame('offer_changed', trim($worker->getOutput()));
+            self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM advent_claim'));
+            self::assertSame(1, (int) $db->fetchOne("SELECT COUNT(*) FROM admin_audit_log WHERE action = 'advent_future_offer_edited'"));
+        } finally {
+            if ($db->isTransactionActive()) {
+                $db->rollBack();
+            }
+            $worker->stop();
+            foreach ([$directory.'/ready', $directory.'/go'] as $file) {
+                if (is_file($file)) {
+                    unlink($file);
+                }
+            }
+            rmdir($directory);
+        }
     }
 
     public function testInvalidAdminDateReturnsValidationWithoutPublication(): void

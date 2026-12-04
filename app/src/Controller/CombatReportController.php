@@ -8,6 +8,7 @@ use App\Service\Report\ReportShare;
 use App\Entity\CombatLog;
 use App\Repository\ReportNoticeRepository;
 use App\Service\Combat\CombatReportReader;
+use App\Service\Combat\CombatReportIdentities;
 use App\Service\Combat\CombatReportPresenter;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Universe\UniverseContext;
@@ -47,7 +48,17 @@ final class CombatReportController extends AbstractController
         try {
             $operation = $request->request->getString('operation');
             $removal = $request->request->getString('remove');
-            if ($request->request->has('read')) {
+            if ($operation === 'remove_all') {
+                $criteria = new \App\Service\Search\SearchCriteria($request->request->all(), PlayerTime::timezone($member->player));
+                if ($view !== 'archives' || $request->request->getString('type', 'all') !== 'all' || $criteria->url() !== []
+                    || $request->request->getString('confirm') !== 'remove_all') {
+                    throw new \DomainException('Confirmez cette action depuis l’onglet Tous de vos archives personnelles, sans filtre de recherche.');
+                }
+                $count = $archives->removeAllFromArchives($member);
+                $this->addFlash('success', $count === 0
+                    ? 'Aucun rapport à supprimer de vos archives personnelles.'
+                    : 'Tous les rapports ont été supprimés de vos archives personnelles.');
+            } elseif ($request->request->has('read')) {
                 $notices->consultSelection($member, $request->request->all('selected'), $clock->now());
                 $this->addFlash('success', 'Les rapports sélectionnés sont marqués comme lus.');
             } elseif ($removal !== '') {
@@ -69,7 +80,7 @@ final class CombatReportController extends AbstractController
     }
 
     #[Route('/rapports/combat/{id}', name: 'app_combat_report', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
-    public function show(int $id, ReportShare $shares, UniverseContext $context, CombatReportReader $reader, GameCatalog $catalog, CombatReportPresenter $presenter, \App\Service\Combat\OccupationReportState $occupations): Response
+    public function show(int $id, ReportShare $shares, UniverseContext $context, CombatReportReader $reader, GameCatalog $catalog, CombatReportPresenter $presenter, \App\Service\Combat\OccupationReportState $occupations, CombatReportIdentities $identities): Response
     {
         $membership = $context->membership();
         $log = $reader->findVisible($membership, $id);
@@ -87,13 +98,17 @@ final class CombatReportController extends AbstractController
                 }
             }
         }
-        $lootRows = [];
-        foreach ($ownLoot as $slug => $amount) {
-            if ($amount > 0) {
-                $lootRows[] = ['label' => $catalog->rules()['resources'][$slug] ?? 'Ressource archivée', 'amount' => $amount];
-            }
-        }
+        $resources = $catalog->rules()['resources'];
+        $losses = $presenter->pillagedResources($log, $membership->id);
 
-        return $shares->respond($membership, 'combat/report.html.twig', ['report' => $log, 'resources' => $catalog->rules()['resources'], 'loot_rows' => $lootRows, 'membership' => $membership, 'capture_state' => $occupations->forReport($log)] + $presentation);
+        return $shares->respond($membership, 'combat/report.html.twig', [
+            'report' => $log,
+            'resources' => $resources,
+            'loot_rows' => $presenter->resourceRows($ownLoot, $resources),
+            'opponent_identities' => $identities->visible($log, $membership, $presentation['viewer_defends']),
+            'pillaged_rows' => $losses === null ? null : $presenter->resourceRows($losses, $resources),
+            'membership' => $membership,
+            'capture_state' => $occupations->forReport($log),
+        ] + $presentation);
     }
 }

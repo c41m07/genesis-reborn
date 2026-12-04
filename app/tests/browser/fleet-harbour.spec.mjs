@@ -92,7 +92,7 @@ test('L2B A : contextes, confidentialité, actualisation des demandes et stocks 
 
         await page.goto('/flottes/quai');
         await expect(page.locator('[data-held-fleet]')).toHaveCount(2);
-        await expect(page.getByRole('heading', { name: 'Stationnements en attente · tout l’empire', exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Flottes en attente · tout l’empire', exact: true })).toBeVisible();
         await verifyView(page, width, info, 'quai', theme);
 
         expect((await page.goto(`/flottes/${held[1]}/reprendre?planet=${owner.home}`)).status()).toBe(200);

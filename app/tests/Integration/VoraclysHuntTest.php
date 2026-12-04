@@ -7,12 +7,12 @@ namespace App\Tests\Integration;
 use App\Entity\{AllianceContract, Fleet, FleetFuelExpense, FleetShip, GameEvent, Notification, Planet, PlanetDefense, PlayerDiscovery, PlayerUniverse, ProfileCosmetic, Universe};
 use App\Message\{FleetArrived, VoraclysDue};
 use App\MessageHandler\{FleetArrivedHandler, VoraclysDueHandler};
-use App\Service\Admin\AdminEventRemovalService;
+use App\Service\Admin\{AdminEventRemovalService, VoraclysMechanicsEditor};
 use App\Service\Event\GameEventService;
 use App\Service\Notification\OutboxRelay;
 use App\Service\Player\{ProfileCosmetics, RegistrationService};
 use App\Service\Universe\{UniverseImporter, UniverseService};
-use App\Service\Voraclys\VoraclysSorties;
+use App\Service\Voraclys\{VoraclysHealth, VoraclysSorties};
 use App\Validator\DTO\RegistrationData;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -143,6 +143,235 @@ final class VoraclysHuntTest extends WebTestCase
         $this->em->refresh($this->event);
         self::assertSame($after, $this->event->parameters, 'Un message rejoué doit être sans effet.');
         return $after['voraclys'];
+    }
+
+    public function testPublishedVoraclysMechanicsAdminFormPreviewsAndExplicitlyKeepsAbsoluteHealth(): void
+    {
+        $service = self::getContainer()->get(VoraclysMechanicsEditor::class);
+        $url = '/admin/events/'.$this->event->id.'/voraclys';
+        $this->client->catchExceptions(true);
+        $this->client->loginUser($this->colony->owner->player);
+        $this->client->request('GET', $url);
+        self::assertSame('/acces-refuse', $this->client->getResponse()->headers->get('Location'));
+
+        $this->event->endsAt = $this->clock->now()->modify('+4 hours');
+        $admin = $this->mechanicsAdmin();
+        $twig = self::getContainer()->get('twig');
+        // Conserver les formulaires réels, sans exiger la compilation des assets de la coque admin.
+        $twig->setLoader(new \Twig\Loader\ChainLoader([
+            new \Twig\Loader\ArrayLoader(['admin/layout.html.twig' => '{% block title %}{% endblock %}<main>{% block body %}{% endblock %}</main>']),
+            $twig->getLoader(),
+        ]));
+        $this->client->loginUser($admin);
+        $edit = $this->client->request('GET', '/admin/events/'.$this->event->id.'/edit');
+        $page = $this->client->click($edit->selectLink('Modifier les réglages de Voraclys')->link());
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        $form = $page->selectButton('Vérifier les réglages')->form([
+            'mode' => 'current', 'basis' => 'absolute', 'reason' => 'Calibrage synthétique.',
+            'rules[max_health]' => '2000000000', 'rules[breath_percent]' => '20', 'rules[recovery_percent_per_hour]' => '7',
+        ]);
+        $review = $this->client->submit($form);
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertStringContainsString('Même nombre de PV', $review->filter('main')->text());
+        self::assertSame(10, $service->view($this->event)['rules']['breath_percent']);
+        $confirm = $review->selectButton('Confirmer la modification')->form(['confirmed' => '1']);
+        $this->client->request('POST', $url, array_replace($confirm->getPhpValues(), ['_token' => 'forged']));
+        self::assertSame('/acces-refuse', $this->client->getResponse()->headers->get('Location'));
+
+        $this->client->submit($confirm);
+        self::assertSame(303, $this->client->getResponse()->getStatusCode());
+        $this->event = $this->em->find(GameEvent::class, $this->event->id);
+        $state = $this->event->parameters['voraclys'];
+        self::assertSame(20, $state['rules']['breath_percent']);
+        self::assertSame(2_000_000_000, $state['rules']['max_health']);
+        self::assertEqualsWithDelta(40.5, $state['health'], 0.000001);
+        self::assertEqualsWithDelta(47.5, VoraclysHealth::at($state, $this->clock->now()->modify('+1 hour')), 0.000001);
+        $signal = self::getContainer()->get(\App\Service\Voraclys\VoraclysRoaming::class)->signal($this->event, $this->clock->now());
+        self::assertSame(7, $signal['recovery_percent_per_hour']);
+        $this->client->submit($confirm);
+        self::assertSame('/acces-refuse', $this->client->getResponse()->headers->get('Location'));
+        self::assertSame(1, $this->em->getRepository(\App\Entity\AdminAuditLog::class)->count(['action' => 'voraclys_mechanics_edited']));
+    }
+
+    public function testUpcomingVoraclysHasADirectMechanicsLinkWithoutOpeningTheTextEditor(): void
+    {
+        $this->event->startsAt = $this->clock->now()->modify('+4 hours');
+        $this->event->endsAt = $this->clock->now()->modify('+6 hours');
+        $admin = $this->mechanicsAdmin();
+        $id = $this->event->id;
+        $twig = self::getContainer()->get('twig');
+        $twig->setLoader(new \Twig\Loader\ChainLoader([
+            new \Twig\Loader\ArrayLoader(['admin/layout.html.twig' => '{% block title %}{% endblock %}<main>{% block body %}{% endblock %}</main>']),
+            $twig->getLoader(),
+        ]));
+        $this->client->catchExceptions(true);
+        $this->client->loginUser($admin);
+
+        $this->client->request('GET', '/admin/events/'.$id.'/edit');
+        self::assertSame('/acces-refuse', $this->client->getResponse()->headers->get('Location'));
+        $list = $this->client->request('GET', '/admin/events');
+        self::assertCount(0, $list->selectLink('Modifier le texte de Voraclys'));
+        self::assertCount(1, $list->selectLink('Modifier les réglages de Voraclys'));
+        $editor = $this->client->click($list->selectLink('Modifier les réglages de Voraclys')->link());
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertCount(1, $editor->selectLink('Retour aux événements'));
+        $setup = $editor->selectButton('Vérifier les réglages')->form([
+            'mode' => 'current', 'basis' => 'percent', 'reason' => 'Apparition encore à venir.',
+        ]);
+        $review = $this->client->submit($setup);
+        $this->client->submit($review->selectButton('Confirmer la modification')->form(['confirmed' => '1']));
+        self::assertSame(303, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/admin/events', $this->client->getResponse()->headers->get('Location'));
+
+        $this->clock->sleep(4 * 3600);
+        $list = $this->client->request('GET', '/admin/events');
+        self::assertCount(1, $list->selectLink('Modifier le texte de Voraclys'));
+        self::assertCount(0, $list->selectLink('Modifier les réglages de Voraclys'));
+    }
+
+    public function testVoraclysPendingRulesApplyOnlyToFreshPatrolAfterAnUnchangedCocoon(): void
+    {
+        $this->event->endsAt = $this->clock->now()->modify('+2 days');
+        $old = &$this->event->parameters['voraclys']['rules'];
+        $old['third'] = 'cocoon';
+        $old['cocoon_health'] = 1;
+        $old['breath_percent'] = 100;
+        $admin = $this->mechanicsAdmin();
+        $this->arrive($this->flight($this->colony, 2));
+        $service = self::getContainer()->get(VoraclysMechanicsEditor::class);
+        $payload = $this->mechanicsInput($service, 'next', [
+            'third' => 'feast', 'max_health' => 2_000_000_000, 'breath_percent' => 20, 'recovery_percent_per_hour' => 0,
+        ]);
+        $before = $this->event->parameters['voraclys'];
+        $service->confirm($admin, $this->event, $payload, $service->preview($admin, $this->event, $payload));
+        self::assertSame($before, array_diff_key($this->event->parameters['voraclys'], ['pending_mechanics' => true, 'mechanics_revision' => true]));
+        self::assertEmpty($this->colony->voraclysDamage);
+
+        for ($i = 0; $i < 25; ++$i) {
+            $state = $this->advance();
+            if ($state['phase'] === 'cocoon') {
+                break;
+            }
+        }
+        self::assertSame('cocoon', $state['phase']);
+        self::assertSame(1, $state['rules']['cocoon_health']);
+        self::assertSame(100, $state['rules']['breath_percent']);
+        self::assertSame('cocoon', $state['rules']['third']);
+        self::assertArrayNotHasKey('pending_mechanics', $state);
+        self::assertArrayHasKey('cocoon', $this->colony->voraclysDamage[$this->event->id]);
+        $patrol = $this->em->find(GameEvent::class, $state['next_patrol']);
+        $next = $patrol->parameters['voraclys'];
+        self::assertSame('feast', $next['rules']['third']);
+        self::assertSame(20, $next['rules']['breath_percent']);
+        self::assertSame(0, $next['rules']['recovery_percent_per_hour']);
+        self::assertEqualsWithDelta(37.5, $next['health'], 0.000001);
+        self::assertArrayNotHasKey('target', $next);
+        self::assertArrayNotHasKey('token', $next);
+    }
+
+    public function testVoraclysEditingRejectsAnImmediateConfirmationWhenAFleetLeavesAfterPreview(): void
+    {
+        $admin = $this->mechanicsAdmin();
+        $service = self::getContainer()->get(VoraclysMechanicsEditor::class);
+        $payload = $this->mechanicsInput($service, 'current', ['breath_percent' => 20]);
+        $preview = $service->preview($admin, $this->event, $payload);
+        $this->flight($this->colony, 2, arrival: $this->clock->now()->getTimestamp() + 30);
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('un effet ou une flotte existe');
+        $service->confirm($admin, $this->event, $payload, $preview);
+    }
+
+    public function testAnUpcomingVoraclysCanMoveToAnotherKnownSiteButCannotOverlapAnAppearance(): void
+    {
+        $this->event->startsAt = $this->clock->now()->modify('+1 day');
+        $this->event->endsAt = $this->clock->now()->modify('+25 hours');
+        $admin = $this->mechanicsAdmin();
+        $service = self::getContainer()->get(VoraclysMechanicsEditor::class);
+        $systems = self::getContainer()->get(\App\Repository\GameRepository::class)->systems($this->event->universe);
+        $site = current(array_filter($systems, fn ($system) => $system->id !== $this->colony->solarSystem->id));
+        $payload = $this->mechanicsInput($service, 'current', []);
+        $payload += [
+            'change_calendar' => true, 'coordinates' => $site->galaxy->coordinateCode().':'.$site->number(),
+            'starts_at' => '2026-11-10T18:00', 'ends_at' => '2026-11-10T20:00',
+        ];
+        $plan = $service->preview($admin, $this->event, $payload);
+        $service->confirm($admin, $this->event, $payload, $plan);
+        self::assertSame($site->id, $this->event->parameters['voraclys']['system']);
+        self::assertSame('2026-11-10T18:00:00+00:00', $this->event->startsAt->format(DATE_ATOM));
+
+        $second = new GameEvent();
+        $second->name = 'Fenêtre occupée';
+        $second->type = 'special';
+        $second->status = 'planned';
+        $second->visibleToPlayers = true;
+        $second->universe = $this->event->universe;
+        $second->startsAt = new \DateTimeImmutable('2026-11-11T12:00:00Z');
+        $second->endsAt = new \DateTimeImmutable('2026-11-11T14:00:00Z');
+        $second->parameters = $this->event->parameters;
+        $this->em->persist($second);
+        $this->em->flush();
+        $payload['revision'] = $service->view($this->event)['revision'];
+        $payload['starts_at'] = '2026-11-11T13:00';
+        $payload['ends_at'] = '2026-11-11T15:00';
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('chevauche');
+        $service->preview($admin, $this->event, $payload);
+    }
+
+    public function testVoraclysPendingRulesCanBeCancelledWithoutEditingTheCurrentPatrol(): void
+    {
+        $service = self::getContainer()->get(VoraclysMechanicsEditor::class);
+        $admin = $this->mechanicsAdmin();
+        $old = $this->event->parameters['voraclys']['rules'];
+        $pending = $this->mechanicsInput($service, 'next', ['breath_percent' => 20]);
+        $service->confirm($admin, $this->event, $pending, $service->preview($admin, $this->event, $pending));
+        self::assertTrue($service->view($this->event)['pending']);
+
+        $cancel = $this->mechanicsInput($service, 'cancel_next', []);
+        $service->confirm($admin, $this->event, $cancel, $service->preview($admin, $this->event, $cancel));
+        self::assertFalse($service->view($this->event)['pending']);
+        self::assertSame($old, $this->event->parameters['voraclys']['rules']);
+    }
+
+    public function testHealthOnlyChangeInvalidatesThePlayerReviewWithoutInvalidatingItForAPendingChange(): void
+    {
+        $this->event->parameters['voraclys']['rules']['recovery_percent_per_hour'] = 1;
+        $admin = $this->mechanicsAdmin();
+        $service = self::getContainer()->get(VoraclysMechanicsEditor::class);
+        $sorties = self::getContainer()->get(VoraclysSorties::class);
+        $quote = [
+            'movement_ships' => [], 'target' => $this->colony->solarSystem, 'composition' => [],
+            'seconds' => 60, 'total_fuel' => 100, 'planet_fuel' => 100,
+        ];
+        $old = $sorties->review($this->event, $this->colony, $quote);
+        $pending = $this->mechanicsInput($service, 'next', ['breath_percent' => 20]);
+        $service->confirm($admin, $this->event, $pending, $service->preview($admin, $this->event, $pending));
+        self::assertSame($old, $sorties->review($this->event, $this->colony, $quote));
+
+        $current = $this->mechanicsInput($service, 'current', ['breath_percent' => 10]);
+        $service->confirm($admin, $this->event, $current, $service->preview($admin, $this->event, $current));
+        $fresh = $sorties->review($this->event, $this->colony, $quote);
+        self::assertSame($old['rules'], $fresh['rules']);
+        self::assertNotSame($old, $fresh);
+        self::assertArrayHasKey('rules_revision', $fresh);
+        self::assertFalse($service->view($this->event)['pending']);
+    }
+
+    private function mechanicsAdmin(): \App\Entity\Player
+    {
+        $admin = $this->colony->owner->player;
+        $admin->roles = ['ROLE_ADMIN'];
+        $this->em->flush();
+
+        return $admin;
+    }
+
+    private function mechanicsInput(VoraclysMechanicsEditor $editor, string $mode, array $rules): array
+    {
+        $view = $editor->view($this->event);
+
+        return ['revision' => $view['revision'], 'mode' => $mode, 'basis' => 'set_percent', 'health' => 37.5,
+            'reason' => 'Nouveau barème synthétique.', 'rules' => array_replace($view['rules'], $rules)];
     }
 
     public function testLocalVisitEndsWithTheEventBeforeAnUnfinishedMigration(): void

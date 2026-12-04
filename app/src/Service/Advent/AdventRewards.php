@@ -8,7 +8,7 @@ use App\Entity\{AdventBinding, AdventClaim, AdventEdition, Planet, Player, Playe
 use App\Manager\GameManager;
 use App\Service\Colony\{ActionGuard, ResourceService};
 use App\Service\Player\ProfileCosmetics;
-use Doctrine\DBAL\Exception\LockWaitTimeoutException;
+use Doctrine\DBAL\Exception\{DriverException, LockWaitTimeoutException};
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
@@ -102,9 +102,9 @@ final readonly class AdventRewards
     }
 
     /** @return array{state: string, missing?: array<string, int>} */
-    public function open(Player $player, PlayerUniverse $membership, Planet $planet, AdventEdition $edition, int $door, int $choice, bool $reservationOnly = false): array
+    public function open(Player $player, PlayerUniverse $membership, Planet $planet, AdventEdition $edition, int $door, int $choice, bool $reservationOnly = false, int $offerRevision = 0): array
     {
-        return $this->manager->transaction(function () use ($player, $membership, $planet, $edition, $door, $choice, $reservationOnly): array {
+        return $this->manager->transaction(function () use ($player, $membership, $planet, $edition, $door, $choice, $reservationOnly, $offerRevision): array {
             $this->guard->lock($membership, $planet, currentReads: true);
             if ($membership->player?->id !== $player->id) {
                 return ['state' => 'stale'];
@@ -126,6 +126,30 @@ final readonly class AdventRewards
                 return ['state' => 'stale'];
             }
 
+            $definition = $edition->doors[$door] ?? null;
+            $closesAt = $edition->closesAt;
+            if ($edition->plan === 'consolidated' && !$reservationOnly) {
+                // Précède le verrou du reçu, comme l’édition administrative.
+                // La projection d’une page chargée avant l’ouverture ne fait pas foi.
+                try {
+                    $current = $this->em->getConnection()->fetchAssociative(
+                        'SELECT JSON_EXTRACT(doors, ?) AS definition, closes_at FROM advent_edition WHERE id = ? LOCK IN SHARE MODE NOWAIT',
+                        ['$."'.$door.'"', $edition->id],
+                    );
+                } catch (DriverException $error) {
+                    // MariaDB peut aussi refuser un instantané devenu périmé
+                    // entre l’ouverture de la transaction et ce verrou (1020).
+                    if ($error instanceof LockWaitTimeoutException || $error->getCode() === 1020) {
+                        return ['state' => 'busy'];
+                    }
+                    throw $error;
+                }
+                if ($current === false) {
+                    return ['state' => 'unavailable'];
+                }
+                $definition = $current['definition'] === null ? null : json_decode($current['definition'], true, 512, JSON_THROW_ON_ERROR);
+                $closesAt = new \DateTimeImmutable($current['closes_at'], new \DateTimeZone('UTC'));
+            }
             $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
             // Une requête du calendrier peut avoir attendu le verrou jusqu’à la fermeture.
             // Seul le retrait d’un reçu existant dans l’inventaire reste alors permis.
@@ -172,12 +196,14 @@ final readonly class AdventRewards
                     ? null : json_decode($existing['credited_resources'], true, 512, JSON_THROW_ON_ERROR);
             }
             if ($claim === null) {
-                $definition = $edition->doors[$door] ?? null;
+                if ((int) ($definition['revision'] ?? 0) !== $offerRevision) {
+                    return ['state' => 'offer_changed'];
+                }
                 // Après la clôture, les portes non ouvertes expirent ; aucun
                 // nouveau droit n’est recréé sur la base d’une ancienne page.
                 $options = $binding === null ? ($definition['options'] ?? []) : ($definition['options'][$binding['bracket']] ?? []);
                 if ($reservationOnly || $definition === null || !isset($options[$choice])
-                    || !$this->calendar->canOpen($now, new \DateTimeImmutable($definition['opens_at']), $edition->closesAt)) {
+                    || !$this->calendar->canOpen($now, new \DateTimeImmutable($definition['opens_at']), $closesAt)) {
                     return ['state' => 'unavailable'];
                 }
                 $claim = new AdventClaim();

@@ -70,7 +70,7 @@ final readonly class NorthpolDeparture
 
     /**
      * @param array<string,array<string,int>> $composition
-     * @param array{seconds:int, fuel:float}|null $review Devis serveur présenté au joueur, absent pour une recette interne.
+     * @param array{seconds:int, fuel:float, waveToken:?string}|null $review Devis serveur présenté au joueur, absent pour une recette interne.
      */
     public function send(
         PlayerUniverse $member,
@@ -94,7 +94,13 @@ final readonly class NorthpolDeparture
 
             $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
             if ($review !== null) {
+                // Relire la vague sous le verrou d’univers acquis par ActionGuard.
+                // Un trajet inchangé ne valide pas un devis présenté pour une ancienne date.
+                $this->manager->lockCurrent($wave);
                 $this->assertPlayerWave($member, $wave, $now);
+                if (($review['waveToken'] ?? null) !== $wave->workToken) {
+                    throw new \DomainException('Le calendrier de cette vague a changé. Vérifiez le nouveau trajet avant de confirmer.');
+                }
             }
             $idle = $this->idle($member, $origin);
             $this->manager->lockCurrent($idle);

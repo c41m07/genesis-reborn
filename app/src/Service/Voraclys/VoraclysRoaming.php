@@ -119,7 +119,8 @@ final readonly class VoraclysRoaming
             'bite' => $state['bite'] ?? 0,
             'interception' => $position['phase'] === 'pursuit' && !empty($state['rules']['interception'])
                 && ($state['impact_at'] ?? 0) > $at->getTimestamp(),
-            'health' => VoraclysHealth::percentageAt($state['health'], isset($state['resting_since']) ? new \DateTimeImmutable('@'.$state['resting_since']) : null, $at),
+            'health' => VoraclysHealth::at($state, $at),
+            'recovery_percent_per_hour' => VoraclysHealth::recovery($state),
         ];
     }
 }

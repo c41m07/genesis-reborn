@@ -130,6 +130,8 @@ final class FleetService
         if($quote['total_fuel']>$quote['capacity']+1e-6) throw new \DomainException('Capacité insuffisante pour le carburant aller-retour. Réduisez la vitesse ou ajoutez un transporteur.');
         $fuelSource=$this->hold->departure($idle,$valid,$quote['total_fuel']);
         $snapshot=$this->resources->snapshot($origin);$available=[];$freight=[];$space=$quote['freight_capacity'];
+        $hydrogenStock = (float) ($snapshot['hydrogen']['stock'] ?? 0);
+        $fuelMissing = max(0.0, $fuelSource['planet_fuel'] - $hydrogenStock);
         foreach($this->catalog->rules()['resources'] as $resource=>$label) {
             $available[$resource]=(int)floor(min(100000000,max(0,($snapshot[$resource]['stock']??0)-($resource==='hydrogen'?$fuelSource['planet_fuel']:0))));
         }
@@ -154,7 +156,8 @@ final class FleetService
         }
         $maximum=[];$loaded=array_sum($freight);
         foreach($available as $resource=>$amount) $maximum[$resource]=(int)min($amount,max(0,floor($quote['freight_capacity']-$loaded+($freight[$resource]??0))));
-        return $quote+$fuelSource+['movement_ships'=>$ships,'target'=>$target,'system'=>$system,'composition'=>$valid,'freight'=>$freight,'idle'=>$idle,'cargo_available'=>$available,'cargo_maximum'=>$maximum,'ship_available'=>$stock,'ship_adjusted'=>$shipsAdjusted,'adjusted'=>$adjusted];
+        return $quote+$fuelSource+['movement_ships'=>$ships,'target'=>$target,'system'=>$system,'composition'=>$valid,'freight'=>$freight,'idle'=>$idle,'cargo_available'=>$available,'cargo_maximum'=>$maximum,'ship_available'=>$stock,'ship_adjusted'=>$shipsAdjusted,'adjusted'=>$adjusted,
+            'hydrogen_stock'=>$hydrogenStock,'fuel_missing'=>$fuelMissing];
     }
 
     /** L’univers est déjà verrouillé. Relire la cible avant les contrôles d’acquisition et de diplomatie. */
@@ -193,14 +196,15 @@ final class FleetService
             // La projection décrit cette lecture. Seules les conditions du devis engagent le départ.
             $review = $hunt === null ? [] : [
                 'hunt_review' => $this->hunts->review($hunt, $origin, $q),
-                'damage_forecast' => $this->huntForecast->estimate($hunt->parameters['voraclys'], $q['movement_ships'], $this->clock->now(), $mission === VoraclysSorties::INTERCEPT, $q['seconds']),
+                'damage_forecast' => $this->huntForecast->series($hunt->parameters['voraclys'], $q['movement_ships'], $this->clock->now(), $mission === VoraclysSorties::INTERCEPT, $q['seconds']),
             ];
-            return $review + ['arrival_at'=>$this->clock->now()->modify('+'.$q['seconds'].' seconds')->format(DATE_ATOM)]+array_intersect_key($q,array_flip(['distance','normal_distance','hyper_distance','seconds','one_way_fuel','orbit_fuel','total_fuel','stored_fuel_used','planet_fuel','fuel_capacity','cargo_capacity','freight_capacity','composition','freight','cargo_available','cargo_maximum','ship_available','ship_adjusted','adjusted','jump_point']));
+            return $review + ['arrival_at'=>$this->clock->now()->modify('+'.$q['seconds'].' seconds')->format(DATE_ATOM)]+array_intersect_key($q,array_flip(['distance','normal_distance','hyper_distance','seconds','one_way_fuel','orbit_fuel','total_fuel','stored_fuel_used','planet_fuel','fuel_capacity','cargo_capacity','freight_capacity','composition','freight','cargo_available','cargo_maximum','ship_available','ship_adjusted','adjusted','jump_point','hydrogen_stock','fuel_missing']));
         });
     }
-    public function send(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo,string $key,float $orbitHours=0,bool $requireExactComposition=false, bool $tutorialSpy=false, bool $jumpPoint = false, ?GameEvent $hunt = null, ?array $huntReview = null): bool
+    /** @param array{seconds:int, planet_fuel:float, composition:array, freight:array}|null $departureReview Devis mémorisé par le serveur pour une préparation ordinaire. */
+    public function send(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo,string $key,float $orbitHours=0,bool $requireExactComposition=false, bool $tutorialSpy=false, bool $jumpPoint = false, ?GameEvent $hunt = null, ?array $huntReview = null, ?array $departureReview = null): bool
     {
-        return $this->manager->transaction(function()use($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$key,$orbitHours,$requireExactComposition,$tutorialSpy,$jumpPoint,$hunt,$huntReview){
+        return $this->manager->transaction(function()use($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$key,$orbitHours,$requireExactComposition,$tutorialSpy,$jumpPoint,$hunt,$huntReview,$departureReview){
             $this->guard->lock($m,$origin,currentReads: $jumpPoint || $hunt !== null);
             if ($hunt !== null) {
                 $this->lockHuntForQuote($hunt, $m);
@@ -209,6 +213,14 @@ final class FleetService
             $q=$this->quote($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$orbitHours, requireUnexplored: true, jumpPoint: $jumpPoint, hunt: $hunt);
             if ($hunt !== null && $huntReview !== $this->hunts->review($hunt, $origin, $q)) {
                 throw new \DomainException('La situation ou le coût de la flotte a changé. Vérifiez le nouveau devis.');
+            }
+            if ($departureReview !== null && ($q['planet_fuel'] > $departureReview['planet_fuel'] + 0.000001
+                || $q['seconds'] !== $departureReview['seconds'] || $q['composition'] != $departureReview['composition']
+                || $q['freight'] != $departureReview['freight'])) {
+                throw new FleetReviewChanged('Le prix, le trajet ou le chargement a changé. Vérifiez le nouveau devis avant de confirmer.');
+            }
+            if ($departureReview !== null && $q['fuel_missing'] > 0.000001) {
+                throw new FleetReviewChanged('Cette colonie n’a plus assez d’hydrogène pour réserver le carburant.');
             }
             if($requireExactComposition && $q['ship_adjusted']) throw new \DomainException('La composition n’est plus disponible exactement. Vérifiez à nouveau les quantités avant envoi.');
             if($q['target'] instanceof Planet) $this->manager->lock($q['target']);
@@ -235,6 +247,9 @@ final class FleetService
             }
             if ($jumpPoint) {
                 $f->navigation['jump_point'] = true;
+            }
+            if (in_array($mission, DestinationCatalogue::MISSIONS, true)) {
+                $f->navigation[Fleet::PLANETARY_FUEL_REFUND] = true;
             }
             if($mission==='station') $f->navigation['station']=['leg_fuel'=>$q['one_way_fuel']];
             foreach($q['composition'] as $slug=>$tiers)foreach($tiers as $tier=>$quantity) {
@@ -411,7 +426,8 @@ final class FleetService
         $this->manager->transaction(function()use($id,$token){
             $f=$this->repo->find(Fleet::class,$id);if(!$f) return;
             $m=$f->playerUniverse;
-            $currentReads = $f->mission === 'transport' || $f->mission === NorthpolFlights::MISSION || in_array($f->mission, VoraclysSorties::MISSIONS, true);
+            $normalizeArrival = $f->mission === 'transport' || $f->mission === NorthpolFlights::MISSION || in_array($f->mission, VoraclysSorties::MISSIONS, true);
+            $currentReads = $normalizeArrival || FleetStationing::supportsPortRecovery($f);
             $this->guard->lockMembershipForProcessing($m, currentReads: $currentReads);
             if ($currentReads) {
                 $this->manager->lockCurrent($f);
@@ -419,7 +435,7 @@ final class FleetService
                 $this->manager->lock($f);
             }
             $arrival = $f->arrivalAt;
-            if ($currentReads && $arrival !== null) {
+            if ($normalizeArrival && $arrival !== null) {
                 $arrival = $arrival->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
             }
             if(!in_array($f->status,['traveling','returning','defending','orbiting'],true) || !hash_equals($f->dispatchToken,$token) || !$arrival || $arrival>$this->clock->now()) return;
@@ -433,6 +449,18 @@ final class FleetService
             }
             if($f->mission==='station') { $this->queues->synchronize($m);$this->stationing->arriveLocked($f);return; }
             $processingPlanet=$f->status==='returning'?($f->returnPlanet??$f->homePlanet):$f->homePlanet;
+            if (FleetStationing::supportsPortRecovery($f)) {
+                $this->manager->lockCurrent($processingPlanet);
+                if ($processingPlanet->owner?->id !== $m->id) {
+                    $this->orbitRequests->close($f, 'invalid', $arrival);
+                    $this->transports->recordConversionRecall($f, 'origin_unavailable');
+                    $this->stationing->recoverLostPortLocked($f, $processingPlanet);
+                    return;
+                }
+                if ($f->status === 'returning' && FleetStationing::isPortRecovery($f)) {
+                    $this->stationing->preparePortRecoveryDockLocked($f);
+                }
+            }
             if (in_array($f->mission, VoraclysSorties::MISSIONS, true)) {
                 $this->manager->lockCurrent($processingPlanet);
                 if ($processingPlanet->owner?->id !== $m->id) {
@@ -486,13 +514,14 @@ final class FleetService
             if($f->status==='returning') {
                 $this->fuelExpenses->burnLocked($f, $f->reservedFuel, 'return');
                 $f->reservedFuel = 0;
-                $f->discardDockedFuel();
-                $deposit=$this->resources->deposit($processingPlanet, $f->cargo);
+                $deposit=$this->resources->deposit($processingPlanet, $f->freight());
                 if($f->mission==='transport') $this->transports->recordReturn($f,$deposit);
+                $ships = $this->repo->all(FleetShip::class, ['fleet' => $f]);
+                $this->hold->settleDockedFuelLocked($f, $processingPlanet, $ships);
                 $idle=$this->repo->one(Fleet::class,['homePlanet'=>$processingPlanet,'playerUniverse'=>$m,'status'=>'idle']);
                 if(!$idle) { $idle=new Fleet();$idle->homePlanet=$processingPlanet;$idle->playerUniverse=$m;$this->manager->save($idle);$this->manager->flush(); }
                 $idle->storedFuel = 0;
-                foreach($this->repo->all(FleetShip::class,['fleet'=>$f]) as $s) {
+                foreach($ships as $s) {
                     $stock=$this->repo->one(FleetShip::class,['fleet'=>$idle,'slug'=>$s->slug,'tier'=>$s->tier])??new FleetShip();$stock->fleet=$idle;$stock->slug=$s->slug;$stock->tier=$s->tier;$stock->quantity+=$s->quantity;$this->manager->save($stock);$this->manager->remove($s);
                 }
                 $f->cargo=[];$f->reservedFuel=0;$f->status='completed';$f->arrivalAt=null;$f->dispatchToken=Uuid::v4()->toRfc4122();

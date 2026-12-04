@@ -7,6 +7,7 @@ use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Colony\{ActionGuard,ResourceService};
 use App\Service\Combat\TechnologyEffectCalculator;
+use App\Service\Notification\NotificationService;
 
 final class FleetHold
 {
@@ -14,7 +15,7 @@ final class FleetHold
         private GameCatalog $catalog, private TechnologyEffectCalculator $effects,
         private ResourceService $resources, private ActionGuard $guard,
         private \App\Service\Colony\EconomicUnitDeployment $economicDeployment,
-        private \App\Service\Combat\LocalGarrison $garrison) {}
+        private \App\Service\Combat\LocalGarrison $garrison, private NotificationService $notifications) {}
 
     public function ships(Fleet $fleet, array $removed = []): array
     {
@@ -65,8 +66,33 @@ final class FleetHold
         });
     }
 
-    /** Arrivée sous les verrous de participation, planète et flotte. */
-    public function install(Fleet $fleet, Planet $planet): void
+    /**
+     * Sous les verrous de participation, planète et flotte, après le dépôt du fret.
+     * Enlève le reliquat de la soute dans la même transaction, sans en faire du fret.
+     * @param list<FleetShip> $ships
+     */
+    public function settleDockedFuelLocked(Fleet $fleet, Planet $planet, array $ships): void
+    {
+        $unused = $fleet->refundableDockedFuel();
+        $fleet->discardDockedFuel();
+        if ($unused <= 0.0 || !array_any($ships, static fn (FleetShip $ship): bool => $ship->quantity > 0)
+            || $planet->owner?->id !== $fleet->playerUniverse->id
+            || $planet->solarSystem->galaxy->universe->id !== $fleet->playerUniverse->universe->id) {
+            return;
+        }
+
+        $deposit = $this->resources->deposit($planet, ['hydrogen' => $unused]);
+        $returned = $deposit['delivered']['hydrogen'];
+        $lost = $deposit['overflow']['hydrogen'];
+        $message = 'Carburant inutilisé sur '.$planet->name.' : '.number_format($returned, 2, ',', ' ').' H restitué.';
+        if ($lost > 0.0) {
+            $message .= ' '.number_format($lost, 2, ',', ' ').' H perdu faute de place dans le silo.';
+        }
+        $this->notifications->enqueue($fleet->playerUniverse, $message, journalKind: 'arrival');
+    }
+
+    /** Sous les verrous de participation, planète et flotte ; indique si les silos n’ont pas pu recevoir une partie du fret. */
+    public function install(Fleet $fleet, Planet $planet, bool $discardOverflow = false): bool
     {
         if($planet->owner?->id!==$fleet->playerUniverse->id || $planet->solarSystem->galaxy->universe->id!==$fleet->playerUniverse->universe->id) {
             throw new \DomainException('La nouvelle base ne vous appartient pas dans cet univers.');
@@ -79,8 +105,20 @@ final class FleetHold
             $this->manager->save($idle);$this->manager->flush();
         } else $this->manager->lock($idle);
         $idle->storedFuel = 0;
-        foreach ($result['overflow'] as $slug => $amount) if ($amount > 0) $idle->cargo[$slug] = ($idle->cargo[$slug] ?? 0) + $amount;
-        foreach ($this->repo->all(FleetShip::class, ['fleet' => $fleet]) as $ship) {
+        $hasOverflow = false;
+        foreach ($result['overflow'] as $slug => $amount) {
+            if ($amount <= 0) {
+                continue;
+            }
+            $hasOverflow = true;
+            // Seul le stationnement ordinaire perd le surplus de ce trajet. Le fret déjà à quai reste intact.
+            if (!$discardOverflow) {
+                $idle->cargo[$slug] = ($idle->cargo[$slug] ?? 0) + $amount;
+            }
+        }
+        $ships = $this->repo->all(FleetShip::class, ['fleet' => $fleet]);
+        $this->settleDockedFuelLocked($fleet, $planet, $ships);
+        foreach ($ships as $ship) {
             $stock = $this->repo->one(FleetShip::class, ['fleet' => $idle, 'slug' => $ship->slug, 'tier' => $ship->tier]) ?? new FleetShip();
             $stock->fleet = $idle;$stock->slug = $ship->slug;$stock->tier = $ship->tier;$stock->quantity += $ship->quantity;
             $this->manager->save($stock);$this->manager->remove($ship);
@@ -91,5 +129,7 @@ final class FleetHold
         $this->manager->flush();
         $this->resources->refreshProduction($planet);
         $this->garrison->enlist($planet);
+
+        return $hasOverflow;
     }
 }

@@ -1,7 +1,7 @@
 <?php
 namespace App\Tests\Controller;
 
-use App\Entity\{CombatEvent, CombatLog, CombatParticipant, EspionageReport, Fleet, Planet, Player, ReportArchive, TransportReport, Universe};
+use App\Entity\{CombatEvent, CombatLog, CombatParticipant, EspionageReport, Fleet, Planet, Player, PlayerDiscovery, ReportArchive, SolarSystem, TransportReport, Universe};
 use App\Service\Combat\ReportArchiveService;
 use App\Service\Player\RegistrationService;
 use App\Service\Universe\{UniverseImporter, UniverseService};
@@ -39,6 +39,178 @@ final class ReportArchiveTest extends WebTestCase
         $transport=$this->transport($this->player,$this->recipient,'2026-11-12T13:00:00Z');
         $this->em->flush();$this->keys=['combat:'.$combat->id,'espionage:'.$spy->id,'economy:'.$transport->id];
         $this->client->loginUser($this->player);
+    }
+
+    public function testCombatShowsPillagedResourcesOnlyToTheDebitedOwner(): void
+    {
+        $id = (int) explode(':', $this->keys[0])[1];
+        $report = $this->em->find(CombatLog::class, $id);
+        $planet = $report->combatEvent->planet;
+        $fleet = $this->em->getRepository(CombatParticipant::class)->findOneBy(['combatEvent' => $report->combatEvent])->fleet;
+        $report->snapshot = [
+            'participants' => [[
+                'fleet_id' => $fleet->id,
+                'player_universe_id' => $this->player->currentPlayerUniverse->id,
+                'role' => 'attacker',
+            ]],
+            'loot' => [
+                'source_player_universe_id' => $this->recipient->currentPlayerUniverse->id,
+                'total' => ['metal' => 1300, 'nano' => 90],
+                'fleets' => [$fleet->id => ['metal' => 300]],
+            ],
+        ];
+        $this->em->flush();
+        $url = '/rapports/combat/'.$id;
+
+        $this->client->loginUser($this->recipient);
+        $page = $this->client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextSame('#combat-losses > section:nth-child(2) #combat-loot h3', 'Ressources pillées');
+        self::assertSelectorTextSame('#combat-losses > section:nth-child(1) h2', 'Pertes adverses');
+        self::assertSelectorTextContains('#combat-loot strong', '1 300 Métal');
+        self::assertSelectorTextContains('#combat-loot strong', '90 Nano');
+        $this->client->submit($page->selectButton('Partager le rapport')->form());
+        self::assertResponseStatusCodeSame(303);
+        $share = $this->client->getResponse()->headers->get('Location');
+        $this->client->restart();
+        $this->client->request('GET', $share);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('#combat-loot');
+
+        $this->client->loginUser($this->player);
+        $this->client->request('GET', $url);
+        self::assertSelectorTextSame('#combat-losses > section:nth-child(1) #combat-loot h3', 'Butin embarqué');
+        self::assertSelectorTextSame('#combat-losses > section:nth-child(2) h2', 'Pertes adverses');
+        self::assertSelectorTextSame('#combat-loot strong', '300 Métal');
+
+        $this->client->loginUser($this->foreign);
+        $this->client->request('GET', $url);
+        self::assertResponseStatusCodeSame(404);
+        $this->client->loginUser($this->outsider);
+        $this->client->request('GET', $url);
+        self::assertResponseStatusCodeSame(404);
+
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $successor = $em->find(Player::class, $this->outsider->id);
+        $target = $em->find(Planet::class, $planet->id);
+        $target->acquireBy($successor->currentPlayerUniverse, new \DateTimeImmutable('2026-11-13T10:00:00Z'));
+        $em->flush();
+        $this->client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextSame('#combat-loot strong', 'Détail indisponible');
+    }
+
+    public function testCombatIdentitiesFollowTheReadersOwnDiscoveries(): void
+    {
+        $id = (int) explode(':', $this->keys[0])[1];
+        $report = $this->em->find(CombatLog::class, $id);
+        $event = $report->combatEvent;
+        $victim = $this->recipient->currentPlayerUniverse;
+        $targetSystem = $event->planet->solarSystem;
+        $origins = array_values(array_filter(
+            $this->em->getRepository(SolarSystem::class)->findBy(['galaxy' => $targetSystem->galaxy]),
+            static fn (SolarSystem $system): bool => $system->id !== $targetSystem->id,
+        ));
+        [$known, $unknown] = $origins;
+        $first = $this->em->getRepository(CombatParticipant::class)->findOneBy(['combatEvent' => $event]);
+        $secondFleet = new Fleet();
+        $secondFleet->playerUniverse = $this->outsider->currentPlayerUniverse;
+        $secondFleet->homePlanet = $this->home($this->outsider);
+        $this->em->persist($secondFleet);
+        $second = new CombatParticipant();
+        $second->combatEvent = $event;
+        $second->fleet = $secondFleet;
+        $second->playerUniverse = $secondFleet->playerUniverse;
+        $second->role = 'attacker';
+        $second->arrivalAt = $event->startedAt;
+        $this->em->persist($second);
+        $this->em->flush();
+        $report->snapshot = [
+            'loot' => ['total' => [], 'source_player_universe_id' => $victim->id],
+            'participants' => [
+                ['fleet_id' => $first->fleet->id, 'player_universe_id' => $first->playerUniverse->id, 'role' => 'attacker',
+                    'report_origin_system_id' => $known->id, 'report_origin_position' => 3, 'units' => [
+                        ['slug' => 'fighter', 'label' => 'Chasseur d’assaut orbital', 'tier' => 'superior', 'quantity' => 16],
+                        ['slug' => 'fighter', 'label' => 'Chasseur d’assaut orbital', 'tier' => 'intermediate', 'quantity' => 8],
+                    ]],
+                ['fleet_id' => $secondFleet->id, 'player_universe_id' => $second->playerUniverse->id, 'role' => 'attacker',
+                    'report_origin_system_id' => $unknown->id, 'report_origin_position' => 5],
+            ],
+        ];
+
+        $report->snapshot['losses'] = [$first->fleet->id.':fighter:superior' => 3, $first->fleet->id.':fighter:intermediate' => 2];
+        $report->rounds = [['number' => 1, 'groups' => [
+            $first->fleet->id.':fighter:superior' => ['shots' => 4, 'hits' => 3, 'lost' => 1],
+            $first->fleet->id.':fighter:intermediate' => ['shots' => 2, 'hits' => 1, 'lost' => 0],
+        ]]];
+
+        // La colonie d’origine ne doit pas servir de repli quand le point de départ réel a été figé.
+        foreach ([[$victim, $known], [$victim, $unknown], [$first->playerUniverse, $targetSystem]] as [$member, $system]) {
+            $discovery = $this->em->getRepository(PlayerDiscovery::class)->findOneBy(['playerUniverse' => $member, 'solarSystem' => $system]);
+            if ($discovery !== null) {
+                $this->em->remove($discovery);
+            }
+        }
+        $this->em->flush();
+        $discovery = new PlayerDiscovery();
+        $discovery->playerUniverse = $victim;
+        $discovery->solarSystem = $known;
+        $this->em->persist($discovery);
+        $this->em->flush();
+
+        $url = '/rapports/combat/'.$id;
+        $this->client->loginUser($this->recipient);
+        $page = $this->client->request('GET', $url);
+        self::assertSelectorTextSame('#combat-opponents strong', 'ArchiveOwner');
+        self::assertCount(1, $page->filter('[data-opponent-coordinates]'));
+        self::assertSelectorTextSame('[data-opponent-coordinates]', '· '.$known->galaxy->coordinateCode().':'.$known->number().':3');
+        self::assertSelectorTextSame('.rr-army .rr-rank[data-rank="intermediate"] [data-rank-loss]', '−2');
+        self::assertSelectorTextSame('.rr-army .rr-rank[data-rank="superior"] [data-rank-loss]', '−3');
+        self::assertSelectorTextSame('#combat-rounds .rr-rank[data-rank="superior"] [data-rank-loss]', '−1');
+        self::assertSelectorTextContains('#combat-opponents small', 'D’autres identités restent inconnues.');
+        $this->client->submit($page->selectButton('Partager le rapport')->form());
+        $sharedUrl = $this->client->getResponse()->headers->get('Location');
+        $this->client->request('GET', $sharedUrl);
+        self::assertSelectorNotExists('#combat-opponents');
+
+        $this->client->loginUser($this->player);
+        $this->client->request('GET', $url);
+        self::assertSelectorTextSame('#combat-opponents small', 'Identité inconnue.');
+        self::assertSelectorNotExists('[data-opponent-coordinates]');
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $discovery = new PlayerDiscovery();
+        $discovery->playerUniverse = $em->find(Player::class, $this->player->id)->currentPlayerUniverse;
+        $discovery->solarSystem = $em->find(SolarSystem::class, $targetSystem->id);
+        $em->persist($discovery);
+        $em->flush();
+        $this->client->request('GET', $url);
+        self::assertSelectorTextSame('#combat-opponents strong', 'ArchiveRecipient');
+        self::assertSelectorTextSame('[data-opponent-coordinates]', '· '.$event->planet->coordinates());
+    }
+
+    public function testHistoricalCombatDistinguishesZeroLootFromUnattributedLoot(): void
+    {
+        $id = (int) explode(':', $this->keys[0])[1];
+        $report = $this->em->find(CombatLog::class, $id);
+        $planetId = $report->combatEvent->planet->id;
+        $report->snapshot['loot'] = ['total' => []];
+        $report->combatEvent->planet->acquiredAt = $report->combatEvent->startedAt->modify('-1 day');
+        $this->em->flush();
+        $this->client->loginUser($this->recipient);
+        $this->client->request('GET', '/rapports/combat/'.$id);
+        self::assertSelectorTextSame('#combat-loot strong', 'Aucune ressource pillée');
+
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $em->find(CombatLog::class, $id)->snapshot['loot']['total'] = ['metal' => 700];
+        $em->flush();
+        $this->client->request('GET', '/rapports/combat/'.$id);
+        self::assertSelectorTextSame('#combat-loot strong', '700 Métal');
+
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $em->find(Planet::class, $planetId)->acquiredAt = null;
+        $em->flush();
+        $this->client->request('GET', '/rapports/combat/'.$id);
+        self::assertSelectorTextSame('#combat-loot strong', 'Détail indisponible');
     }
 
     public function testHuntReportsStayPersonalUntilRemovedFromArchives(): void
@@ -528,6 +700,77 @@ final class ReportArchiveTest extends WebTestCase
         self::assertSelectorTextContains('body', 'Aucun changement appliqué.');
         $this->client->request('GET', '/rapports?type=combat');
         self::assertSelectorNotExists('.report-row');
+    }
+
+    public function testRemoveAllArchivesRequiresConfirmationAndOnlyHidesTheCurrentMembershipArchives(): void
+    {
+        $member = $this->player->currentPlayerUniverse;
+        $recipient = $this->recipient->currentPlayerUniverse;
+        $foreign = $this->foreign->currentPlayerUniverse;
+        $memberId = $member->id;
+        $recipientId = $recipient->id;
+        $foreignId = $foreign->id;
+        $archived = [$this->keys[0], $this->keys[2]];
+        $transport = explode(':', $this->keys[2])[1];
+        $extra = [];
+        for ($i = 0; $i < 52; ++$i) {
+            $extra[] = $this->transport($this->player, $this->recipient, '2026-11-13T10:00:00Z');
+        }
+        $foreignReport = $this->transport($this->foreign, $this->foreign, '2026-11-14T10:00:00Z');
+        $this->em->flush();
+        $archives = self::getContainer()->get(ReportArchiveService::class);
+        foreach (array_chunk([...$archived, ...array_map(static fn (TransportReport $report): string => 'economy:'.$report->id, $extra)], 50) as $selection) {
+            $archives->change($member, $selection, true);
+        }
+        $archives->change($recipient, [$this->keys[2]], true);
+        $archives->change($foreign, ['economy:'.$foreignReport->id], true);
+
+        foreach (['/rapports', '/rapports?view=archives&type=economy', '/rapports?view=archives&participant=ArchiveOwner'] as $url) {
+            $this->client->request('GET', $url);
+            self::assertResponseIsSuccessful();
+            self::assertSelectorNotExists('form[aria-label="Vider mes archives personnelles"]');
+        }
+
+        $page = $this->client->request('GET', '/rapports?view=archives&page=2');
+        self::assertResponseIsSuccessful();
+        self::assertCount(4, $page->filter('.report-row'));
+        $form = $page->selectButton('Confirmer la suppression')->form();
+        $values = $form->getPhpValues();
+        $invalidRequests = [
+            [array_replace($values, ['_token' => 'forged']), 403],
+            [array_replace($values, ['confirm' => '']), 302],
+            [array_replace($values, ['view' => '']), 302],
+            [array_replace($values, ['type' => 'economy']), 302],
+            [array_replace($values, ['participant' => 'ArchiveOwner']), 302],
+        ];
+        foreach ($invalidRequests as [$data, $status]) {
+            $this->client->request('POST', '/rapports/archives', $data);
+            self::assertResponseStatusCodeSame($status);
+        }
+        $page = $this->client->request('GET', '/rapports?view=archives&page=2');
+        self::assertCount(4, $page->filter('.report-row'));
+
+        $this->client->submit($page->selectButton('Confirmer la suppression')->form());
+        self::assertResponseRedirects('/rapports?type=all&view=archives&page=1');
+        $this->client->followRedirect();
+        self::assertSelectorNotExists('.report-row');
+        self::assertSelectorNotExists('form[aria-label="Vider mes archives personnelles"]');
+        $connection = self::getContainer()->get(EntityManagerInterface::class)->getConnection();
+        self::assertSame(54, (int) $connection->fetchOne('SELECT COUNT(*) FROM report_archive WHERE player_universe_id = ? AND removed_at IS NOT NULL', [$memberId]));
+        self::assertSame(54, (int) $connection->fetchOne('SELECT COUNT(*) FROM transport_report'));
+        self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM report_archive WHERE player_universe_id IN (?, ?) AND removed_at IS NOT NULL', [$recipientId, $foreignId]));
+
+        $this->client->request('POST', '/rapports/archives', $values);
+        self::assertResponseRedirects();
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('body', 'Aucun rapport à supprimer');
+        $this->client->request('GET', '/rapports');
+        self::assertSelectorTextContains('.report-row', 'Espionnage');
+        $this->client->request('GET', '/rapports/transport/'.$transport);
+        self::assertResponseStatusCodeSame(404);
+        $this->client->loginUser($this->recipient);
+        $this->client->request('GET', '/rapports/transport/'.$transport);
+        self::assertResponseIsSuccessful();
     }
 
 }

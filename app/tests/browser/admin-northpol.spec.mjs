@@ -123,6 +123,31 @@ test('Northpol admin : brouillon privé, réouverture et publication de test', a
     expect(Number(queryIsolatedSql(project, "SELECT COUNT(*) FROM admin_audit_log WHERE action='northpol_edition_published'"))).toBe(1);
     await page.getByRole('link', { name: 'Retour aux brouillons' }).click();
     await expect(page.getByText('Aucun brouillon dans cet univers.')).toBeVisible();
+    await page.getByRole('link', { name: 'Voir les éditions publiées' }).click();
+    await page.getByRole('link', { name: /Ouvrir l’édition publiée/ }).press('Enter');
+    await expect(page).toHaveURL(detail);
+    const move = page.getByRole('button', { name: 'Reprogrammer l’édition publiée' });
+    const newDay = new Date(Date.now() + 16 * 86400000).toISOString().slice(0, 10);
+    await expect(page.getByLabel('Nouvelle journée (Paris)')).toHaveValue(day);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    const moveForm = move.locator('xpath=ancestor::form');
+    const oldMove = {
+        action: 'move_published',
+        calendar: await moveForm.locator('[name=calendar]').inputValue(),
+        _token: await moveForm.locator('[name=_token]').inputValue(),
+        firstDay: newDay,
+    };
+    const forged = await page.request.post(detail, { form: { ...oldMove, _token: 'invalid' }, maxRedirects: 0 });
+    expect(forged.headers().location).toBe('/acces-refuse');
+    await page.getByLabel('Nouvelle journée (Paris)').fill(newDay);
+    await move.press('Enter');
+    await expect(page.getByText('Calendrier public mis à jour. Les douze vagues sont reprogrammées.')).toBeVisible();
+    await expect(page).toHaveURL(detail);
+    await expect(page.getByLabel('Nouvelle journée (Paris)')).toHaveValue(newDay);
+    const stale = await page.request.post(detail, { form: oldMove, maxRedirects: 0 });
+    expect(stale.status()).toBe(303);
+    expect(Number(queryIsolatedSql(project, "SELECT COUNT(*) FROM outbox_message WHERE kind='northpol_wave_due'"))).toBe(24);
+    expect(Number(queryIsolatedSql(project, "SELECT COUNT(*) FROM admin_audit_log WHERE action='northpol_published_rescheduled'"))).toBe(1);
     await page.goto('/univers');
     await page.locator('article.universe-card').filter({ has: page.getByRole('heading', { name: /Omega/ }) }).getByRole('button').click();
     await page.goto('/evenements');

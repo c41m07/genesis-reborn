@@ -2,10 +2,10 @@
 
 namespace App\Controller;
 
-use App\Entity\{Fleet, Planet, SolarSystem};
+use App\Entity\{Fleet, Planet, PlayerUniverse, SolarSystem};
 use App\Repository\GameRepository;
 use App\Service\Universe\UniverseContext;
-use App\Service\Fleet\{FleetService, DestinationCatalogue};
+use App\Service\Fleet\{DestinationCatalogue, FleetReviewChanged, FleetService};
 use App\Service\Player\{FirstStepRewardPolicy, PreferencesService};
 use App\Service\Catalog\GameCatalog;
 use App\Service\Guild\{GuildJumpLink, GuildJumpView};
@@ -15,6 +15,8 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class FleetController extends AbstractController
 {
+    private const DEPARTURE_QUOTES = 'fleet_departure_quotes';
+
     #[Route('/flottes', name: 'app_fleets', defaults: ['fleet_page' => 'missions'], methods: ['GET'])]
     #[Route('/flottes/preparer', name: 'app_fleet_prepare', defaults: ['fleet_page' => 'prepare'], methods: ['GET'])]
     #[Route('/flottes/orbites', name: 'app_fleet_orbits', defaults: ['fleet_page' => 'orbits'], methods: ['GET'])]
@@ -290,6 +292,15 @@ final class FleetController extends AbstractController
                     $result['ordinary_route'] = null;
                 }
             }
+            $key = $request->request->getString('request_key');
+            if (preg_match('/^[a-f0-9]{32}$/D', $key)) {
+                $scope = self::departureScope($m->id, $origin->id, (int) $destination->id, $mission, $ratio, $orbitHours, $jump, $request, $key);
+                $quoteKey = $this->rememberDepartureQuote($request, $scope, $result);
+                if ($result['fuel_missing'] <= 0.000001) {
+                    $result['departure_quote'] = $quoteKey;
+                }
+            }
+
             return $this->json($result, 200, ['Cache-Control' => 'private, no-store']);
         } catch (\DomainException $e) {
             return $this->json(['error' => $e->getMessage()], 422, ['Cache-Control' => 'private, no-store']);
@@ -325,13 +336,25 @@ final class FleetController extends AbstractController
         GameRepository $repo,
         FleetService $service,
         DestinationCatalogue $destinations,
+        GameCatalog $catalog,
     ): Response
     {
         if (!$this->isCsrfTokenValid('fleet', $request->request->get('_token'))) {
             throw $this->createAccessDeniedException('Formulaire expiré.');
         }
         $m = $context->membership();
+        $quoteKey = $request->request->getString('departure_quote');
+        $offer = $this->departureQuote($request, $quoteKey, $m->id);
         try {
+            // Le formulaire sans JavaScript ne soumet que la référence du devis.
+            if ($request->request->getBoolean('review_only')) {
+                if ($offer === null) {
+                    throw new \DomainException('Ce devis a expiré. Préparez à nouveau la flotte.');
+                }
+
+                return $this->launchReviewedDeparture($request, $service, $repo, $m, $quoteKey, $offer);
+            }
+
             $origin = $repo->find(Planet::class, (int) $request->request->get('origin'));
             if (!$origin || $origin->owner?->id !== $m->id) {
                 throw new \DomainException('Origine inaccessible.');
@@ -357,27 +380,154 @@ final class FleetController extends AbstractController
                     throw new \DomainException('Durée d’orbite invalide.');
                 }
             }
-            $adjusted = $service->send(
-                $m,
-                $origin,
-                $mission,
-                $target,
-                $request->request->all('ships'),
-                $ratio,
-                $request->request->all('cargo'),
-                (string) $request->request->get('request_key'),
-                $orbitHours,
-                $request->request->getBoolean('require_exact_composition'),
-                tutorialSpy: $request->request->getBoolean('tutorial_spy'),
-                jumpPoint: !$request->request->getBoolean('tutorial_spy') && $request->request->getBoolean('jump_point'),
-            );
-            $this->addFlash('success', 'Flotte envoyée. Carburant aller-retour réservé.' . ($adjusted ? ' Quantités ajustées aux stocks et capacités disponibles.' : ''));
+            $key = $request->request->getString('request_key');
+            if (!preg_match('/^[a-f0-9]{32}$/D', $key)) {
+                throw new \DomainException('Identifiant de requête invalide.');
+            }
+            $ships = $request->request->all('ships');
+            $cargo = $request->request->all('cargo');
+            $jump = !$request->request->getBoolean('tutorial_spy') && $request->request->getBoolean('jump_point');
+            $scope = self::departureScope($m->id, $origin->id, $target, $mission, $ratio, $orbitHours, $jump, $request, $key);
+            if ($offer === null || $offer['scope'] !== $scope) {
+                // Sans JavaScript (ou devis périmé), aucun ordre sans afficher un premier devis réel.
+                return $this->renderDepartureReview($request, $service, $repo, $catalog, $m, $origin, $scope, $ships, $cargo);
+            }
+
+            return $this->launchReviewedDeparture($request, $service, $repo, $m, $quoteKey, $offer, $ships, $cargo);
         } catch (\DomainException $e) {
             $this->addFlash('error', $e->getMessage());
         }
-        return $this->redirectToRoute(isset($adjusted) ? 'app_fleets' : 'app_fleet_prepare', isset($adjusted) ? [] : array_filter([
+        return $this->redirectToRoute('app_fleet_prepare', array_filter([
             'mission' => $request->request->getString('mission', 'explore'),
             'tutorial' => $request->request->getBoolean('tutorial_spy') ? 1 : null,
         ]));
+    }
+
+    #[Route('/flottes/devis/{key}', name: 'app_fleet_quote_review', requirements: ['key' => '[a-f0-9]{32}'], methods: ['GET'])]
+    public function refreshDepartureQuote(Request $request, string $key, UniverseContext $context, GameRepository $repo, FleetService $service, GameCatalog $catalog): Response
+    {
+        $member = $context->membership();
+        $offer = $this->departureQuote($request, $key, $member->id);
+        if ($offer === null) {
+            throw $this->createNotFoundException('Ce devis n’est plus disponible.');
+        }
+        try {
+            $scope = $offer['scope'];
+            $origin = $repo->find(Planet::class, $scope['origin']);
+            if (!$origin instanceof Planet || $origin->owner?->id !== $member->id) {
+                throw new \DomainException('Origine inaccessible.');
+            }
+
+            return $this->renderDepartureReview($request, $service, $repo, $catalog, $member, $origin, $scope, $offer['review']['composition'], $offer['review']['freight']);
+        } catch (\DomainException $failure) {
+            $this->addFlash('error', $failure->getMessage());
+
+            return $this->redirectToRoute('app_fleet_prepare', ['mission' => $offer['scope']['mission']]);
+        }
+    }
+
+    private function renderDepartureReview(
+        Request $request, FleetService $service, GameRepository $repo, GameCatalog $catalog, PlayerUniverse $member,
+        Planet $origin, array $scope, array $ships, array $cargo,
+    ): Response {
+        $quote = $service->preview(
+            $member, $origin, $scope['mission'], $scope['target'], $ships, $scope['ratio'], $cargo, $scope['orbit'], jumpPoint: $scope['jump'],
+        );
+        if ($scope['exact'] && $quote['ship_adjusted']) {
+            throw new \DomainException('La composition n’est plus disponible exactement. Vérifiez à nouveau les quantités avant envoi.');
+        }
+        $destination = $repo->find($scope['mission'] === 'explore' ? SolarSystem::class : Planet::class, $scope['target']);
+        if (!$destination instanceof Planet && !$destination instanceof SolarSystem) {
+            throw new \DomainException('Destination inaccessible.');
+        }
+        if ($scope['tutorial']) {
+            FirstStepRewardPolicy::assertSpyQuote($scope['mission'], $destination, $quote['composition'], $quote['ship_adjusted']);
+        }
+        $shipLabels = [];
+        foreach ($quote['composition'] as $slug => $ranks) {
+            foreach ($ranks as $rank => $quantity) {
+                $shipLabels[$slug][$rank] = $catalog->getTierForUniverse($member->universe, 'ships', $slug, $rank)['label'];
+            }
+        }
+        $resources = $catalog->rules()['resources'];
+        $key = $this->rememberDepartureQuote($request, $scope, $quote);
+
+        $response = $this->render('fleet/departure_review.html.twig', compact(
+            'quote', 'key', 'origin', 'scope', 'destination', 'shipLabels', 'resources',
+        ));
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
+    }
+
+    private function launchReviewedDeparture(
+        Request $request, FleetService $service, GameRepository $repo, PlayerUniverse $member,
+        string $quoteKey, array $offer, ?array $ships = null, ?array $cargo = null,
+    ): Response {
+        $scope = $offer['scope'];
+        $origin = $repo->find(Planet::class, $scope['origin']);
+        if (!$origin instanceof Planet || $origin->owner?->id !== $member->id) {
+            throw new \DomainException('Origine inaccessible.');
+        }
+        if ($offer['fuel_missing'] > 0.000001) {
+            return $this->redirectToRoute('app_fleet_quote_review', ['key' => $quoteKey], Response::HTTP_SEE_OTHER);
+        }
+
+        try {
+            $adjusted = $service->send(
+                $member, $origin, $scope['mission'], $scope['target'], $ships ?? $offer['review']['composition'],
+                $scope['ratio'], $cargo ?? $offer['review']['freight'], $scope['requestKey'],
+                $scope['orbit'], $scope['exact'], tutorialSpy: $scope['tutorial'], jumpPoint: $scope['jump'], departureReview: $offer['review'],
+            );
+        } catch (FleetReviewChanged $failure) {
+            // Une exception métier ferme le contexte Doctrine de la transaction.
+            // Le GET suivant calcule un nouveau devis, sans effectuer de départ.
+            $this->addFlash('error', $failure->getMessage());
+
+            return $this->redirectToRoute('app_fleet_quote_review', ['key' => $quoteKey], Response::HTTP_SEE_OTHER);
+        }
+        $this->addFlash('success', 'Flotte envoyée. Carburant aller-retour réservé.' . ($adjusted || $offer['adjusted'] ? ' Quantités ajustées aux stocks et capacités disponibles.' : ''));
+
+        return $this->redirectToRoute('app_fleets');
+    }
+
+    private static function departureScope(int $member, int $origin, int $target, string $mission, float $ratio, float $orbit, bool $jump, Request $request, string $requestKey): array
+    {
+        return compact('member', 'origin', 'target', 'mission', 'ratio', 'orbit', 'jump', 'requestKey') + [
+            'exact' => $request->request->getBoolean('require_exact_composition'),
+            'tutorial' => $request->request->getBoolean('tutorial_spy'),
+        ];
+    }
+
+    private function rememberDepartureQuote(Request $request, array $scope, array $quote): string
+    {
+        $session = $request->getSession();
+        // Un formulaire n’a qu’une confirmation courante ; les autres onglets
+        // ont leurs propres clés d’ordre et gardent leurs propres devis.
+        $quotes = array_filter(
+            $session->get(self::DEPARTURE_QUOTES, []),
+            static fn (array $offer): bool => ($offer['scope']['member'] ?? null) !== $scope['member']
+                || ($offer['scope']['requestKey'] ?? null) !== $scope['requestKey'],
+        );
+        $key = bin2hex(random_bytes(16));
+        $quotes[$key] = [
+            'scope' => $scope,
+            'review' => array_intersect_key($quote, array_flip(['seconds', 'planet_fuel', 'composition', 'freight'])),
+            'fuel_missing' => $quote['fuel_missing'],
+            'adjusted' => $quote['adjusted'],
+        ];
+        $session->set(self::DEPARTURE_QUOTES, array_slice($quotes, -12, null, true));
+
+        return $key;
+    }
+
+    private function departureQuote(Request $request, string $key, int $member): ?array
+    {
+        if (!preg_match('/^[a-f0-9]{32}$/D', $key)) {
+            return null;
+        }
+        $offer = $request->getSession()->get(self::DEPARTURE_QUOTES, [])[$key] ?? null;
+
+        return ($offer['scope']['member'] ?? null) === $member ? $offer : null;
     }
 }

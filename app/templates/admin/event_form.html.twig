@@ -1,6 +1,55 @@
 {% extends 'admin/layout.html.twig' %}
 {% block title %}{{ editing ? 'Modifier '~editing.name : 'Créer un événement avancé' }} · Administration{% endblock %}
-{% block body %}<div class="page-heading"><div><h1>{{ editing ? 'Modifier '~editing.name : 'Créer un événement avancé' }}</h1><p>Événement global ou associé à un univers.</p></div><a class="secondary" href="{{ path('app_admin_game_events') }}">Tous les événements</a></div>
+{% block body %}<div class="page-heading"><div><h1>{{ editing ? 'Modifier '~editing.name : 'Créer un événement avancé' }}</h1><p>{% if guided_text_revision is defined %}{{ editing.universe ? editing.universe.name : 'Tous les univers' }} · Événement guidé en cours{% else %}Événement global ou associé à un univers.{% endif %}</p></div><a class="secondary" href="{{ path('app_admin_game_events') }}">Tous les événements</a></div>
+{% if guided_text_revision is defined %}
+    <section class="panel">
+        <h2>Texte visible des joueurs</h2>
+        <p>Les dates, les effets de jeu et la progression ne changent pas.</p>
+        <form method="post" action="{{ path('app_admin_game_event_edit', {id: editing.id}) }}" class="form-grid admin-event-form">
+            <input type="hidden" name="_token" value="{{ csrf_token('game_event_text_edit_' ~ editing.id) }}">
+            <input type="hidden" name="text_revision" value="{{ guided_text_revision }}">
+            <fieldset class="console-form-fields admin-event-wide">
+                <legend>Titre et description</legend>
+                <label for="guided-event-name">Titre<input id="guided-event-name" name="name" maxlength="{{ guided_max_name }}" value="{{ draft.name }}" required></label>
+                <div class="admin-event-field admin-event-description"><label for="guided-event-description">Description</label><textarea id="guided-event-description" name="description" maxlength="{{ guided_max_description }}">{{ draft.description }}</textarea></div>
+            </fieldset>
+            <button type="submit" class="primary">Enregistrer le texte</button>
+        </form>
+    </section>
+    {% if guided_voraclys|default(false) %}
+        <section class="panel">
+            <h2>Règles de Voraclys</h2>
+            <p>Consultez ou modifiez les réglages de cette apparition. Un siège ou un combat engagé garde ses règles et ses effets.</p>
+            <a class="secondary" href="{{ path('app_admin_voraclys_mechanics', {id: editing.id}) }}">Modifier les réglages de Voraclys</a>
+        </section>
+    {% endif %}
+    {% if guided_bonus %}
+        <section class="panel">
+            <h2>Production à venir</h2>
+            <p>Actuellement +{{ editing.parameters.percentage }} % jusqu’au {{ editing.endsAt|date('d/m/Y à H:i', player_timezone()) }}.</p>
+            <p>Le nouveau taux prendra effet à l’enregistrement. La production passée est conservée, même si une colonie ne l’a pas encore reçue.</p>
+            <form method="post" action="{{ path('app_admin_game_event_bonus_edit', {id: editing.id}) }}" class="form-grid admin-event-form">
+                <input type="hidden" name="_token" value="{{ csrf_token('game_event_bonus_edit_' ~ editing.id) }}">
+                <input type="hidden" name="bonus_revision" value="{{ guided_bonus.revision }}">
+                <input type="hidden" name="time_basis" value="{{ player_timezone() }}">
+                <fieldset class="console-form-fields admin-event-wide">
+                    <legend>Nouveaux réglages</legend>
+                    <label for="guided-bonus-percentage">Bonus (%)
+                        <input id="guided-bonus-percentage" name="percentage" type="number" min="0.01" max="500" step="any" value="{{ guided_bonus.percentage }}" required>
+                    </label>
+                    <label for="guided-bonus-end">Fin ({{ player_timezone() }})
+                        <input id="guided-bonus-end" name="ends_at" type="datetime-local" value="{{ guided_bonus.ends_at }}" required>
+                    </label>
+                    <label for="guided-bonus-reason">Motif
+                        <textarea id="guided-bonus-reason" name="reason" maxlength="1000" required>{{ guided_bonus.reason }}</textarea>
+                    </label>
+                </fieldset>
+                <label class="admin-intervention-confirm"><input type="checkbox" name="confirmed" value="1" required> Je confirme les nouveaux réglages affichés.</label>
+                <button type="submit" class="primary">Enregistrer le bonus</button>
+            </form>
+        </section>
+    {% endif %}
+{% else %}
 {% set typeLabels = {'production_bonus': 'Bonus de production', 'construction_speed': 'Vitesse de construction', 'research_speed': 'Vitesse de recherche', 'fleet_speed': 'Vitesse de flotte', 'special': 'Spécial', 'reward': 'Récompense', 'announcement': 'Annonce'} %}
 {% set statusLabels = {'draft': 'Brouillon', 'planned': 'Planifié', 'active': 'En cours', 'finished': 'Terminé', 'cancelled': 'Annulé'} %}
 <section class="panel"><h2>Paramètres de l’événement</h2><form method="post" action="{{ editing ? path('app_admin_game_event_edit',{id:editing.id}) : path('app_admin_game_event_new') }}" class="form-grid admin-event-form"><input type="hidden" name="time_basis" value="{{ player_timezone() }}"><input type="hidden" name="_token" value="{{ csrf_token(editing ? 'game_event_edit_'~editing.id : 'game_event_create') }}">
@@ -18,5 +67,5 @@
     <label>Fin ({{ player_timezone() }})<input type="datetime-local" name="ends_at" required value="{{ draft.ends_at }}"></label>
     <label>Univers<select name="universe_id"><option value="0">Tous les univers</option>{% for universe in universes %}<option value="{{ universe.id }}"{% if draft.universe_id==universe.id %} selected{% endif %}>{{ universe.name }}</option>{% endfor %}</select></label><label class="admin-event-visibility"><input type="checkbox" name="visible" value="1" {{ draft.visible?'checked':'' }}> Visible aux joueurs</label></fieldset>
 <button class="primary">{{ editing ? 'Enregistrer' : 'Créer' }}</button></form></section>
-
+{% endif %}
 {% endblock %}

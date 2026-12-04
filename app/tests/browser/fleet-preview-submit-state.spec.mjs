@@ -93,6 +93,15 @@ test('La prévisualisation valide autorise l’envoi, les erreurs backend et ré
   releaseEstimate();
   await expect.poll(() => send.isDisabled(), { timeout: 10000 }).toBe(false);
   await expect(estimate).not.toHaveClass(/error/);
+  const approval = form.locator('input[name="departure_quote"]');
+  await expect(approval).toHaveValue(/^[a-f0-9]{32}$/);
+  sql(project, "UPDATE planet_resource SET current_stock=0, last_updated_at=UTC_TIMESTAMP() WHERE planet_id=" + planet + " AND resource_type='hydrogen'");
+  await form.getByRole('button', { name: 'Estimer le trajet' }).click();
+  await expect(estimate).toContainText('Carburant insuffisant', { timeout: 10000 });
+  await expect(estimate).toContainText('Hydrogène disponible sur la colonie');
+  await expect(send).toBeDisabled();
+  await expect(approval).toHaveValue('');
+  sql(project, "UPDATE planet_resource SET current_stock=20000, last_updated_at=UTC_TIMESTAMP() WHERE planet_id=" + planet + " AND resource_type='hydrogen'");
 
   await form.getByRole('button', { name: /Modifier la destination/ }).click();
   await form.getByRole('button', { name: /Retour à la composition/ }).click();

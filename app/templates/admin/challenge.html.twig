@@ -5,6 +5,33 @@
 {% block body %}
 <div class="page-heading"><h1>{{ challenge.name }}</h1></div><p class="admin-challenge-actions"><a class="secondary" href="{{ path('app_admin_challenges') }}">← Défis et contributions</a></p>
 <section class="panel"><h2>Suivi du défi</h2>{% include 'events/_challenge_summary.html.twig' %}{% if not challenge.guided %}<p>Les règles de cette occurrence restent figées. Vous pouvez annuler son exécution ci-dessous ; son historique et les récompenses acquises sont conservés.</p>{% endif %}</section>
+{% if published_edit %}
+<section class="panel">
+    <h2>Modifier l’occurrence</h2>
+    <p>L’objectif, les contributions et les récompenses annoncées sont conservés.</p>
+    <details class="admin-challenge-edit"{% if app.request.method == 'POST' %} open{% endif %}>
+        <summary>Ouvrir les réglages de l’occurrence</summary>
+        <form method="post" action="{{ path('app_admin_challenge_edit_published', {id: challenge.event.id}) }}" class="admin-intervention-form">
+            <input type="hidden" name="_token" value="{{ csrf_token('admin_challenge_edit_' ~ challenge.event.id) }}">
+            <input type="hidden" name="edit_revision" value="{{ published_edit.revision }}">
+            <input type="hidden" name="time_basis" value="{{ player_timezone() }}">
+            <label for="published-challenge-name">Titre</label>
+            <input id="published-challenge-name" name="name" maxlength="120" value="{{ published_edit.name }}" required>
+            <label for="published-challenge-description">Description</label>
+            <textarea id="published-challenge-description" name="description" maxlength="5000">{{ published_edit.description }}</textarea>
+            {% if can_extend %}
+                <label for="published-challenge-end">Fin ({{ player_timezone() }})</label>
+                <input id="published-challenge-end" type="datetime-local" name="ends_at" value="{{ published_edit.ends_at }}">
+                <p>Fin prévue : {{ challenge.event.endsAt|date('d/m/Y à H:i', player_timezone()) }}. Elle peut être repoussée, jamais avancée.</p>
+            {% endif %}
+            <label for="published-challenge-reason">Motif de la modification</label>
+            <textarea id="published-challenge-reason" name="reason" maxlength="1000" required>{{ published_edit.reason }}</textarea>
+            <label class="admin-intervention-confirm"><input type="checkbox" name="confirmed" value="1" required> Je confirme les modifications de cette occurrence.</label>
+            <button type="submit" class="primary">Enregistrer l’occurrence</button>
+        </form>
+    </details>
+</section>
+{% endif %}
 {# Les deux présentations réutilisent les mêmes 50 lignes au maximum ; une seule est visible et accessible. #}
 <section class="panel"><h2>Contributions individuelles · {{ contributors.total }} participant(s)</h2><div class="table-wrap admin-contribution-table" role="region" tabindex="0" aria-label="Contributions des participants"><table class="admin-challenge-contributions"><caption>Contributions et récompenses de ce défi</caption><thead><tr><th scope="col">Joueur</th><th scope="col">Contribution</th><th scope="col">Récompense</th></tr></thead><tbody>{% for row in contributors.rows %}<tr><th scope="row">{{ row.player_name }}</th><td>{{ row.contribution|quantity(2) }}</td><td>{{ display.rewardLabel(row.reward) }}</td></tr>{% else %}<tr><td colspan="3">Aucune contribution enregistrée.</td></tr>{% endfor %}</tbody></table></div>
 <ul class="admin-contribution-cards list-unstyled p-0">

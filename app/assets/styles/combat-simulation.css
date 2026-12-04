@@ -1,24 +1,76 @@
-.simulation-workspace .simulation-trial { margin-top:12px; border:1px solid var(--line); border-radius:6px; padding:0 16px 16px; }
-.simulation-workspace .simulation-trial>summary { min-height:48px; padding-block:12px; }
-.simulation-workspace .simulation-versus { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:16px 0; }
-.simulation-workspace .simulation-camp { min-width:0; padding:16px; border:1px solid var(--line); border-radius:6px; background:var(--bg); }
-.simulation-workspace .simulation-losses { table-layout:fixed; font-variant-numeric:tabular-nums; }
-.simulation-workspace .simulation-losses th:first-child { width:43%; }
-.simulation-workspace .simulation-losses th { overflow-wrap:anywhere; }
-.simulation-workspace .simulation-losses small { display:block; color:var(--muted); font-size:12px; font-weight:400; }
-.simulation-workspace .simulation-survivors { color:#87d8b4; }
-body[data-theme=light] .simulation-workspace .simulation-survivors { color:#176742; }
-.simulation-workspace .simulation-total { margin-top:12px; font-size:12px; }
+.simulation-workspace .simulation-trial {
+    margin-top:.6rem;
+    padding:0 clamp(.5rem,1.15vw,1rem);
+    border:1px solid var(--line);
+    border-radius:6px;
+    background:var(--panel);
+}
+.simulation-workspace .simulation-trial[open] { padding-bottom:1rem; }
+.simulation-workspace .simulation-trial>summary {
+    min-height:48px;
+    padding-block:.7rem;
+    scroll-margin-top:6rem;
+}
+.simulation-workspace .simulation-report-summary {
+    display:inline-flex;
+    width:calc(100% - 1.25rem);
+    align-items:center;
+    justify-content:space-between;
+    vertical-align:middle;
+    gap:.4rem 1rem;
+    flex-wrap:wrap;
+}
+.simulation-report-verdict,
+.simulation-report-loss-summary { display:flex; flex-wrap:wrap; gap:.3rem .85rem; }
+.simulation-report-loss-summary { font-size:.8rem; font-variant-numeric:tabular-nums; }
+.simulation-report-trial-meta { margin:.4rem 0; font-size:.85rem; }
+.simulation-workspace .simulation-versus { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; margin:.85rem 0; }
+.simulation-workspace .simulation-camp { min-width:0; padding:clamp(.45rem,1.2vw,.9rem); border:1px solid var(--line); border-radius:6px; background:var(--bg); }
+.simulation-workspace .simulation-camp :is(h4,h5) { margin:0 0 .4rem; font-size:1rem; }
+.simulation-workspace .simulation-losses { min-width:0; table-layout:fixed; font-variant-numeric:tabular-nums; }
+.simulation-workspace .simulation-losses :is(th,td) {
+    padding:.35rem .25rem;
+    overflow-wrap:anywhere;
+    white-space:normal;
+    vertical-align:top;
+    min-width:0;
+}
+.simulation-workspace .simulation-losses :is(th,td):not(:first-child) { text-align:center; }
+.simulation-workspace .simulation-losses th:first-child { width:30%; }
+.simulation-workspace .simulation-statistics { width:25%; }
+.simulation-workspace .simulation-statistics dl { margin:0; font-size:.72rem; }
+.simulation-workspace .simulation-statistics dl > div {
+    display:flex;
+    justify-content:space-between;
+    gap:.2rem;
+    padding:0;
+    border:0;
+    background:none;
+}
+.simulation-workspace .simulation-statistics :is(dt,dd) { margin:0; color:var(--text); }
+.simulation-workspace .simulation-losses :is(.simulation-rank-initial,.simulation-rank-loss,small) { display:block; }
+.simulation-workspace .simulation-rank-initial { font-weight:700; }
+.simulation-workspace .simulation-rank-loss--nonzero { color:var(--simulation-loss-color); font-weight:700; }
+.simulation-workspace .simulation-losses small { font-size:.73rem; font-weight:400; white-space:normal; }
+.simulation-workspace .simulation-total { margin:.3rem 0 .65rem; font-size:.8rem; }
+.simulation-report-journal {
+    border:1px solid var(--line);
+    border-radius:6px;
+    background:var(--panel);
+    padding:.75rem;
+}
+.simulation-report-journal > summary { min-height:44px; }
+.simulation-journal-heading { display:inline-flex; flex-direction:column; vertical-align:middle; }
+.simulation-journal-heading .simulation-board-eyebrow { margin:0 0 .1rem; }
+.simulation-report-section { margin-top:.65rem; border-top:1px solid var(--line); }
+.simulation-report-section summary { min-height:44px; }
 @media(max-width:1100px) { .simulation-workspace .simulation-versus { grid-template-columns:1fr; } }
 @media(max-width:600px) {
-    .simulation-workspace .simulation-camp { padding:12px; }
-    .simulation-workspace .simulation-losses,
-    .simulation-workspace .simulation-losses tbody { display:block; }
-    .simulation-workspace .simulation-losses thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-    .simulation-workspace .simulation-losses tbody tr { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:14px; }
-    .simulation-workspace .simulation-losses tbody th { grid-column:1/-1; width:auto; padding:0 0 8px; border:0; }
-    .simulation-workspace .simulation-losses td { text-align:left; padding:4px 0 10px; font-size:22px; }
-    .simulation-workspace .simulation-losses td::before { content:attr(data-label); display:block; color:var(--muted); font-size:12px; }
+    .simulation-workspace .simulation-losses :is(th,td) { padding-inline:.15rem; font-size:.75rem; }
+    .simulation-workspace .simulation-losses th:first-child { width:28%; }
+    .simulation-workspace .simulation-statistics { width:27%; }
+    .simulation-workspace .simulation-losses small, .simulation-workspace .simulation-statistics dl { font-size:.68rem; }
+    .simulation-workspace .simulation-statistics dl > div { flex-wrap:wrap; gap:0 .2rem; }
 }
 
 /* P13/P21 : le scénario, les hypothèses et le résultat restent des sections nommées du même calcul. */
@@ -43,10 +95,6 @@ body[data-theme=light] .simulation-workspace .simulation-survivors { color:#1767
     .player-simulation-board .simulation-board-options > div > p { margin:.3rem 0 0; }
     .player-simulation-board .simulation-board-assumptions { margin:0; padding-block:.65rem; }
 }
-.player-simulation-board .simulation-trial-summary { margin:1rem 0; }
-.player-simulation-board .simulation-trial-summary :is(th,td) { padding:.55rem .75rem; font-variant-numeric:tabular-nums; }
-.player-simulation-board .simulation-trial-summary td:nth-child(n+3) { text-align:end; }
-.player-simulation-board .simulation-trial > summary { scroll-margin-top:180px; }
 
 /* P13 : le scénario manuel dispose de deux cartes et d’un bloc de validation séparé. */
 .player-simulation-board--scenario .simulation-form { padding:0; border:0; background:none; box-shadow:none; }
@@ -82,9 +130,47 @@ body[data-theme=light] .simulation-workspace .simulation-survivors { color:#1767
     /* Garder le titre sous le bandeau fixe, y compris après redimensionnement. */
     .player-simulation-board #simulation-result { scroll-margin-top:6rem; }
 }
+.player-simulation-board {
+    --simulation-loss-color:#ffadab;
+}
+body[data-theme=light] .player-simulation-board { --simulation-loss-color:#a02830; }
+.simulation-report-hero {
+    margin-bottom:.75rem;
+    padding:clamp(.75rem,1.7vw,1.35rem);
+    border:1px solid var(--line);
+    border-radius:6px;
+    background:linear-gradient(112deg,color-mix(in srgb,var(--accent) 12%,var(--panel)),var(--panel));
+}
+.player-simulation-board .simulation-report-win strong {
+    color:var(--accent);
+    font-size:clamp(1.9rem,3vw,2.85rem);
+    line-height:1;
+    font-variant-numeric:tabular-nums;
+}
+.simulation-report-win small {
+    display:block;
+    font-size:.75rem;
+    color:var(--text);
+}
+body[data-theme=light] .player-simulation-board #simulation-result :is(p,small,.simulation-board-eyebrow,.simulation-report-win strong) {
+    color:var(--text);
+}
 .simulation-result-heading > p { margin:0 0 .5rem; }
 .simulation-result-heading > h2 { margin:.1rem 0 .4rem; font-size:clamp(1.45rem,2vw,2rem); }
-.player-simulation-board .simulation-outcomes { grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr)); }
+.player-simulation-board .simulation-outcomes {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:.4rem;
+    margin:.55rem 0 0;
+}
+.player-simulation-board .simulation-report-hero .simulation-outcome {
+    padding:clamp(.3rem,1.45vw,.95rem);
+    overflow-wrap:anywhere;
+}
+@media (max-width:600px) {
+    .player-simulation-board .simulation-report-hero .simulation-outcome > dt { font-size:.76rem; }
+    .player-simulation-board .simulation-report-hero .simulation-outcome { padding:.37rem; }
+}
+
 .player-simulation-board .simulation-outcomes > .simulation-outcome { display:block; }
 .player-simulation-board .simulation-outcome > dt { font-weight:700; }
 .player-simulation-board .simulation-outcome > dd {
@@ -94,22 +180,12 @@ body[data-theme=light] .simulation-workspace .simulation-survivors { color:#1767
     line-height:1.15;
     color:var(--simulation-outcome-color,var(--text));
 }
-.player-simulation-board .simulation-outcome > dd.simulation-outcome-sample {
-    display:block;
-    margin-top:.35rem;
-    color:color-mix(in srgb,var(--text) 80%,var(--muted));
-    font-size:.75rem;
-}
 .player-simulation-board .simulation-outcome--attacker_wins { --simulation-outcome-color:#87d8b4; }
 .player-simulation-board .simulation-outcome--draw { --simulation-outcome-color:#e9bc73; }
-.player-simulation-board .simulation-outcome--defender_wins { --simulation-outcome-color:#ffadab; }
+.player-simulation-board .simulation-outcome--defender_wins { --simulation-outcome-color:var(--simulation-loss-color); }
 body[data-theme=light] .player-simulation-board .simulation-outcome--attacker_wins { --simulation-outcome-color:#176742; }
 body[data-theme=light] .player-simulation-board .simulation-outcome--draw { --simulation-outcome-color:#784a00; }
-body[data-theme=light] .player-simulation-board .simulation-outcome--defender_wins { --simulation-outcome-color:#a02830; }
 .player-simulation-board .simulation-outcome-label { color:var(--simulation-outcome-color,var(--text)); font-weight:650; }
-.player-simulation-board .simulation-trial-summary tbody tr > * { border-bottom:1px solid var(--line); }
-.player-simulation-board .simulation-trial-summary tbody tr:nth-child(even) { background:color-mix(in srgb,var(--accent) 3%,var(--panel)); }
-.player-simulation-board .simulation-trial-summary :is(th,td):nth-child(n+3) { text-align:end; }
 .player-simulation-board .simulation-result-actions { gap:.8rem; }
 .player-simulation-board .simulation-result-actions + h3 { margin-top:1.5rem; }
 

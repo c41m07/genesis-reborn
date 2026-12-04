@@ -40,6 +40,7 @@ final class AdminDisplayLabels
         'game_event_updated' => 'Événement modifié',
         'game_event_cancelled' => 'Événement annulé',
         'game_event_deleted' => 'Événement retiré',
+        'boost_event_edited' => 'Défi ou rotation modifié',
         'guided_challenge_created' => 'Défi collectif créé',
         'guided_challenge_cancelled' => 'Défi collectif annulé',
         'weekly_rotation_created' => 'Rotation hebdomadaire créée',

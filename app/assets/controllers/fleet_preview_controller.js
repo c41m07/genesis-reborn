@@ -2,7 +2,7 @@ import { Controller } from '@hotwired/stimulus';
 import { compactNumber, exactNumber } from '../quantity.js';
 
 export default class extends Controller {
-    static targets = ['result', 'duration', 'arrival'];
+    static targets = ['result', 'duration', 'arrival', 'approval'];
     static values = { url: String };
 
     get submitButton() {
@@ -28,6 +28,7 @@ export default class extends Controller {
         clearTimeout(this.timer);
         // Un changement de vitesse ou de destination invalide les horaires dès la saisie.
         this.abort?.abort();
+        if (this.hasApprovalTarget) this.approvalTarget.value = '';
         this.durationTarget.textContent = '—';
         this.arrivalTarget.textContent = '—';
         if (event && this.hasResultTarget) {
@@ -56,6 +57,7 @@ export default class extends Controller {
 
     async estimate(event) {
         clearTimeout(this.timer);
+        if (this.hasApprovalTarget) this.approvalTarget.value = '';
         if (event && this.hasResultTarget) {
             this.resultTarget.textContent = 'Estimation en cours…';
             this.resultTarget.classList.remove('error');
@@ -68,10 +70,12 @@ export default class extends Controller {
         this.abort = request;
 
         try {
-            const submitted = new URLSearchParams(new FormData(this.element)).toString();
+            const form = new FormData(this.element);
+            const requestedHydrogen = Number(form.get('cargo[hydrogen]')) || 0;
+            const submitted = new URLSearchParams(form).toString();
             const response = await fetch(this.urlValue, {
                 method: 'POST',
-                body: new FormData(this.element),
+                body: form,
                 signal: request.signal,
                 headers: { Accept: 'application/json' },
             });
@@ -87,12 +91,26 @@ export default class extends Controller {
             }
 
             const format = value => compactNumber(Math.ceil(value));
+            const formatHydrogen = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
+            const hydrogen = value => formatHydrogen.format(value) + ' H₂';
             const timezone = document.body.dataset.timezone || 'Europe/Paris';
             const arrival = preview.arrival_at ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium', timeZone: timezone }).format(new Date(preview.arrival_at)) + ' · ' + timezone : 'À confirmer';
             const formatDuration = seconds => `${Math.floor(seconds / 3600)} h ${Math.floor(seconds % 3600 / 60)} min ${seconds % 60} s`;
             const duration = formatDuration(preview.seconds);
             const list = document.createElement('dl');
-            for (const [label, value] of [['Distance', exactNumber(Math.ceil(preview.distance)) + ' UA'], ['Durée', duration], ['Arrivée estimée', arrival], ['Carburant aller-retour', format(preview.total_fuel) + ' H'], ['Capacité de fret disponible', format(preview.freight_capacity)]]) {
+            const lines = [
+                ['Distance', exactNumber(Math.ceil(preview.distance)) + ' UA'],
+                ['Durée', duration], ['Arrivée estimée', arrival],
+                [preview.orbit_fuel > 0 ? 'Carburant aller-retour et orbite' : 'Carburant aller-retour', hydrogen(preview.planet_fuel)],
+                ['Hydrogène disponible sur la colonie', hydrogen(preview.hydrogen_stock)],
+                ['Capacité de fret disponible', format(preview.freight_capacity)],
+            ];
+            const freightHydrogen = preview.freight?.hydrogen || 0;
+            if (requestedHydrogen > 0 || freightHydrogen > 0) {
+                lines.push(['Hydrogène chargé en fret, hors carburant', hydrogen(freightHydrogen)]);
+                lines.push(['Hydrogène débité au total', hydrogen(preview.planet_fuel + freightHydrogen)]);
+            }
+            for (const [label, value] of lines) {
                 const entry = document.createElement('div'), term = document.createElement('dt'), description = document.createElement('dd');
                 term.textContent = label; description.textContent = value; entry.append(term, description); list.append(entry);
             }
@@ -117,10 +135,20 @@ export default class extends Controller {
                     : 'Le trajet normal ne peut pas être estimé avec ces paramètres.';
                 this.resultTarget.append(comparison);
             }
-            this.resultTarget.classList.remove('error');
+            const missingFuel = preview.fuel_missing > 0.000001;
+            if (missingFuel || requestedHydrogen > freightHydrogen) {
+                const warning = document.createElement('p');
+                warning.classList.add(missingFuel ? 'error' : 'muted');
+                warning.textContent = missingFuel
+                    ? 'Carburant insuffisant : il manque ' + hydrogen(Math.max(0.01, preview.fuel_missing)) + '.'
+                    : 'Le devis limite le fret d’hydrogène à ' + hydrogen(freightHydrogen) + ', selon le stock restant après le carburant et l’espace en soute.';
+                this.resultTarget.append(warning);
+            }
+            this.resultTarget.classList.toggle('error', missingFuel);
             this.dispatch('quoted', { detail: preview });
+            if (this.hasApprovalTarget) this.approvalTarget.value = preview.departure_quote ?? '';
             if (this.submitButton) {
-                this.submitButton.disabled = this.submitLocked;
+                this.submitButton.disabled = this.submitLocked || missingFuel || !preview.departure_quote;
             }
         } catch (error) {
             if (!request.signal.aborted) {

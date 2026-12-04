@@ -454,6 +454,18 @@ test('Voraclys conserve les cinq choix, publie la chasse et remet le titre aprè
   await recap.getByRole('button', {name:'Choisir la destination'}).press('Enter');
   await recap.getByRole('button', {name:'Calculer le devis'}).press('Enter');
   await expect(page.getByRole('region', {name:'Dégâts potentiels sur Voraclys'})).toContainText('100,00 % des PV restants');
+  const forecast = page.getByRole('region', {name:'Dégâts potentiels sur Voraclys'});
+  await expect(forecast.locator('.rr-outcome-positive')).toHaveText('100 %');
+  await expect(forecast.locator('details[id^="hunt-simulation-"]')).toHaveCount(10);
+  const firstTrial = forecast.locator('#hunt-simulation-1');
+  await firstTrial.locator('summary').first().press('Enter');
+  await expect(firstTrial).toContainText('100 survivants');
+  await expect(firstTrial).toContainText('0 perdu');
+  const journal = firstTrial.locator('details[data-simulation-rounds]');
+  await expect(journal).not.toHaveAttribute('open', '');
+  await journal.locator('summary').first().press('Enter');
+  await expect(journal).toHaveAttribute('open', '');
+  await expect(journal.locator('details').first()).not.toHaveAttribute('open', '');
   await expect(page.getByRole('heading', {name:'Confirmer le départ'})).toBeVisible();
   await page.getByRole('button', {name:'Confirmer et envoyer la flotte'}).click();
   await expect(page).toHaveURL(/flottes/);
@@ -581,8 +593,10 @@ test('Voraclys en poursuite garde sa trajectoire et réserve la colonie aux seco
     await expect(marker).toBeVisible();
     await marker.press('Enter');
     const sighting = peer.getByRole('complementary',{name:'Informations sur le système sélectionné'});
-    await expect(sighting).toContainText('planète en position '+orbit);
-    await expect(sighting).not.toContainText(home);
+    // La carte peut déjà connaître le nom de la planète ; le signal du cocon ne doit pas le révéler.
+    const cocoonSignal = sighting.locator('.gv2-voraclys-sighting');
+    await expect(cocoonSignal).toContainText('planète en position '+orbit);
+    await expect(cocoonSignal).not.toContainText(home);
     await sighting.getByRole('button',{name:'Entrer dans le système'}).press('Enter');
     await expect(marker).toBeVisible();
     await expect(marker).toHaveAttribute('data-cocoon-orbit',orbit);

@@ -14,7 +14,7 @@ use App\Service\Boost\ResourceBoxUseService;
 use App\Entity\PlayerBoost;
 use App\Service\Fleet\FleetRecallService;
 use App\Service\Notification\OutboxRelay;
-use App\Service\Northpol\{NorthpolAdministration, NorthpolArrival, NorthpolBattleSnapshot, NorthpolConvoyWork, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolPirateWaves, NorthpolPublication, NorthpolRecipe, NorthpolRewardLedger, NorthpolRewardsWork, NorthpolSchedule, NorthpolWaveResolution, NorthpolWaveWork};
+use App\Service\Northpol\{NorthpolAdministration, NorthpolArrival, NorthpolBattleSnapshot, NorthpolConvoyWork, NorthpolDeparture, NorthpolFlights, NorthpolLedger, NorthpolOutcome, NorthpolPirateWaves, NorthpolPublication, NorthpolPublishedCalendar, NorthpolRecipe, NorthpolRewardLedger, NorthpolRewardsWork, NorthpolSchedule, NorthpolWaveResolution, NorthpolWaveWork};
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -1000,6 +1000,215 @@ final class NorthpolLedgerTest extends KernelTestCase
         return new NorthpolPublication($this->em, new GameManager($this->em), $container->get(NorthpolWaveWork::class), $container->get(NorthpolRewardsWork::class), $this->clock);
     }
 
+    public function testPublishedNorthpolMovesAllWavesWithoutRecreatingTheEditionOrHonoringOldTokens(): void
+    {
+        [, $first, $calendar] = $this->publishedCalendarFixture();
+        $edition = $first->edition;
+        $before = $this->em->getRepository(NorthpolWave::class)->findBy(['edition' => $edition], ['waveNumber' => 'ASC']);
+        $waveIds = array_column($before, 'id');
+        $plans = array_column($before, 'workPlan');
+        $tokens = array_column($before, 'workToken');
+        $publication = $edition->publishedAt;
+        $rewardToken = $edition->rewardToken;
+        $newDay = NorthpolSchedule::startingOn('2026-12-22', 600);
+        $foreign = $this->ledger->prepare($this->otherMember->universe, $newDay);
+        $foreignVersion = $foreign->calendarVersion();
+
+        self::assertTrue($calendar->move($this->member->player, $edition, '2026-12-22', $edition->calendarVersion()));
+        self::assertFalse($calendar->move($this->member->player, $edition, '2026-12-22', $edition->calendarVersion()));
+        $after = $this->em->getRepository(NorthpolWave::class)->findBy(['edition' => $edition], ['waveNumber' => 'ASC']);
+        self::assertSame($waveIds, array_column($after, 'id'));
+        self::assertSame($foreignVersion, $foreign->calendarVersion());
+        self::assertSame($plans, array_column($after, 'workPlan'));
+        self::assertEquals($publication, $edition->publishedAt);
+        self::assertSame($rewardToken, $edition->rewardToken);
+        self::assertEquals($newDay->dispatchAt, $edition->dispatchAt);
+        self::assertEquals($newDay->deliveryAt, $edition->deliveryAt);
+        foreach ($after as $index => $wave) {
+            self::assertEquals($newDay->waves[$index + 1], $wave->startsAt);
+            self::assertNotSame($tokens[$index], $wave->workToken);
+            self::assertSame(1, $this->em->getRepository(OutboxMessage::class)->count([
+                'kind' => NorthpolWaveDue::KIND, 'targetId' => $wave->id, 'token' => $wave->workToken, 'dueAt' => $wave->endsAt,
+            ]));
+        }
+        self::assertSame(24, $this->em->getRepository(OutboxMessage::class)->count(['kind' => NorthpolWaveDue::KIND]));
+        self::assertSame(1, $this->em->getRepository(AdminAuditLog::class)->count(['action' => 'northpol_published_rescheduled']));
+
+        $this->clock->modify($first->endsAt->format(DATE_ATOM));
+        $worker = self::getContainer()->get(NorthpolWaveDueHandler::class);
+        $worker(new NorthpolWaveDue($first->id, $tokens[0]));
+        self::assertNull($first->battleInput);
+        self::assertNull($first->resolvedAt);
+        $worker(new NorthpolWaveDue($first->id, $first->workToken));
+        self::assertEquals($first->endsAt, $first->resolvedAt);
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['receipt', 'Une flotte a été engagée'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['withdrawn', 'Une flotte a été engagée'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['started', 'La première vague a commencé'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['stale', 'Le calendrier a changé'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['player', 'réservée à l’administration'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['conflict', 'occupe déjà ce créneau'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['closed', 'L’univers doit être accessible'])]
+    public function testPublishedNorthpolCalendarRejectsUnsafeEdits(string $scenario, string $reason): void
+    {
+        [$origin, $first, $calendar] = $this->publishedCalendarFixture();
+        $edition = $first->edition;
+        $version = $edition->calendarVersion();
+        $token = $first->workToken;
+        $actor = $this->member->player;
+        if ($scenario === 'receipt' || $scenario === 'withdrawn') {
+            $second = $this->em->getRepository(NorthpolWave::class)->findOneBy(['edition' => $edition, 'waveNumber' => 2]);
+            $receipt = self::getContainer()->get(NorthpolDeparture::class)->send(
+                $this->member, $origin, $second, ['fighter' => ['basic' => 3]], 1, str_repeat('b', 32), orbitHours: 4,
+            );
+            self::assertInstanceOf(NorthpolFlight::class, $receipt);
+            if ($scenario === 'withdrawn') {
+                $receipt->withdrawnAt = $this->clock->now();
+                $this->em->flush();
+            }
+        } elseif ($scenario === 'started') {
+            $this->clock->modify($edition->startsAt->format(DATE_ATOM));
+        } elseif ($scenario === 'stale') {
+            $version = 'old';
+        } elseif ($scenario === 'player') {
+            $actor = $this->otherMember->player;
+        } elseif ($scenario === 'conflict') {
+            $this->ledger->prepare($edition->universe, NorthpolSchedule::startingOn('2026-12-22', 600));
+        } elseif ($scenario === 'closed') {
+            $edition->universe->endsAt = new \DateTimeImmutable('2026-12-21T00:00:00Z');
+            $this->em->flush();
+        }
+        $db = $this->em->getConnection();
+        $start = $edition->startsAt->format('Y-m-d H:i:s');
+        try {
+            $calendar->move($actor, $edition, '2026-12-22', $version);
+            self::fail('L’édition doit rester inchangée.');
+        } catch (\DomainException $error) {
+            self::assertStringContainsString($reason, $error->getMessage());
+        }
+        self::assertSame($start, $db->fetchOne('SELECT starts_at FROM northpol_edition WHERE id = ?', [$edition->id]));
+        self::assertSame($token, $db->fetchOne('SELECT work_token FROM northpol_wave WHERE id = ?', [$first->id]));
+        self::assertSame(0, (int) $db->fetchOne("SELECT COUNT(*) FROM admin_audit_log WHERE action = 'northpol_published_rescheduled'"));
+        self::assertSame(12, (int) $db->fetchOne('SELECT COUNT(*) FROM outbox_message WHERE kind = ?', [NorthpolWaveDue::KIND]));
+    }
+
+    public function testAdminPublishedCalendarFormChecksAccessAndCsrfAndKeepsTheSameEdition(): void
+    {
+        [, $wave] = $this->publishedCalendarFixture();
+        $id = $wave->edition->id;
+        $url = '/admin/events/northpol/editions/'.$id;
+        // La recette PHP n’exige pas le build des assets ; conserver les vrais
+        // formulaires et la navigation saisonnière pour tester leur câblage.
+        $twig = self::getContainer()->get('twig');
+        $twig->setLoader(new \Twig\Loader\ChainLoader([
+            new \Twig\Loader\ArrayLoader(['admin/layout.html.twig' => '{% block title %}{% endblock %}<main>{% block body %}{% endblock %}</main>']),
+            $twig->getLoader(),
+        ]));
+        $client = new \Symfony\Bundle\FrameworkBundle\KernelBrowser(self::$kernel, ['HTTP_HOST' => 'genesis-reborn.localhost']);
+        $client->disableReboot();
+        $client->loginUser($this->otherMember->player);
+        $client->request('GET', $url);
+        self::assertSame('/acces-refuse', $client->getResponse()->headers->get('Location'));
+
+        $client->loginUser($this->member->player);
+        $list = $client->request('GET', '/admin/events/northpol?published=1&universe='.$wave->edition->universe->id);
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+        $original = $client->click($list->selectLink('Ouvrir l’édition publiée n° '.$id)->link());
+        $form = $original->selectButton('Reprogrammer l’édition publiée')->form(['firstDay' => '2026-12-22']);
+        $client->request('POST', $url, array_replace($form->getPhpValues(), ['_token' => 'forged']));
+        self::assertSame('/acces-refuse', $client->getResponse()->headers->get('Location'));
+
+        $client->submit($form);
+        self::assertSame(303, $client->getResponse()->getStatusCode());
+        self::assertSame($url, $client->getResponse()->headers->get('Location'));
+        $edited = $client->followRedirect();
+        self::assertSame('2026-12-22', $edited->filter('#northpol-public-day')->attr('value'));
+        self::assertCount(12, $edited->filter('ol li'));
+    }
+
+    public function testAConcurrentDeparturePreventsAnyChangeToThePublishedCalendar(): void
+    {
+        $db = $this->em->getConnection();
+        if ($db->getParams()['driver'] === 'pdo_sqlite') {
+            self::markTestSkipped('Ce scénario exige les verrous concurrents de MariaDB.');
+        }
+        [$origin, $first] = $this->publishedCalendarFixture();
+        $edition = $first->edition;
+        $version = $edition->calendarVersion();
+        $token = $first->workToken;
+        $actor = $this->otherMember->player;
+        $actor->roles = ['ROLE_ADMIN'];
+        $this->em->flush();
+        $worker = new \Symfony\Component\Process\Process([
+            PHP_BINARY, dirname(__DIR__).'/Support/concurrent_northpol.php', $this->clock->now()->format(DATE_ATOM),
+            'move-calendar', (string) $edition->id, (string) $actor->id, '2026-12-22', $version,
+        ], timeout: 25);
+
+        $db->beginTransaction();
+        try {
+            // Le départ et l’administration se présentent sur le même verrou, puis
+            // le départ valide son reçu avant que le calendrier puisse être relu.
+            $db->fetchOne('SELECT id FROM universe WHERE id = ? FOR UPDATE', [$edition->universe->id]);
+            $worker->start();
+            $this->waitForLock($worker, 'universe');
+            $receipt = self::getContainer()->get(NorthpolDeparture::class)->send(
+                $this->member, $origin, $first, ['fighter' => ['basic' => 3]], 1, str_repeat('d', 32),
+            );
+            self::assertInstanceOf(NorthpolFlight::class, $receipt);
+            $db->commit();
+            self::assertSame(0, $worker->wait(), $worker->getErrorOutput());
+            self::assertStringContainsString('engagement détecté', $worker->getOutput());
+        } finally {
+            if ($db->isTransactionActive()) {
+                $db->rollBack();
+            }
+            $worker->stop();
+        }
+
+        $this->em->refresh($edition);
+        $this->em->refresh($first);
+        self::assertSame($version, $edition->calendarVersion());
+        self::assertSame($token, $first->workToken);
+        self::assertSame(12, $this->em->getRepository(OutboxMessage::class)->count(['kind' => NorthpolWaveDue::KIND]));
+    }
+
+    public function testAPlayerMustReviewTheRouteAgainAfterNorthpolCalendarMoves(): void
+    {
+        [$origin, $first, $calendar] = $this->publishedCalendarFixture();
+        $departure = self::getContainer()->get(NorthpolDeparture::class);
+        $composition = ['fighter' => ['basic' => 3]];
+        $review = $departure->preview($this->member, $origin, $first, $composition, 1);
+        $oldToken = $first->workToken;
+        self::assertTrue($calendar->move($this->member->player, $first->edition, '2026-12-22', $first->edition->calendarVersion()));
+
+        $db = $this->em->getConnection();
+        try {
+            $departure->send($this->member, $origin, $first, $composition, 1, str_repeat('a', 32), [
+                'seconds' => $review['movement']['seconds'], 'fuel' => $review['movement']['total_fuel'], 'waveToken' => $oldToken,
+            ]);
+            self::fail('Un ancien devis ne doit pas faire partir de flotte, même si le carburant et le temps de trajet sont identiques.');
+        } catch (\DomainException $error) {
+            self::assertStringContainsString('Le calendrier de cette vague a changé', $error->getMessage());
+        }
+        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM northpol_flight'));
+        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM fleet WHERE mission = ?', [NorthpolFlights::MISSION]));
+    }
+
+    /** @return array{Planet, NorthpolWave, NorthpolPublishedCalendar} */
+    private function publishedCalendarFixture(): array
+    {
+        $this->schedule = NorthpolSchedule::startingOn('2026-12-19', 600);
+        [$origin, $first] = $this->prepareDeparture();
+        $admin = $this->member->player;
+        $admin->roles = ['ROLE_ADMIN'];
+        $this->em->flush();
+        $container = self::getContainer();
+        self::assertTrue($this->publication()->publish($admin, $first->edition, $container->get(NorthpolPirateWaves::class)->plans(...), NorthpolPirateWaves::REWARD));
+
+        return [$origin, $first, $container->get(NorthpolPublishedCalendar::class)];
+    }
+
     public function testTheScheduledWorkerWaitsForALateArrivalThenWakesOnlyOnce(): void
     {
         [$origin, $wave] = $this->prepareDeparture();
@@ -1282,7 +1491,7 @@ final class NorthpolLedgerTest extends KernelTestCase
         $key = str_repeat('c', 32);
         try {
             $departure->send($this->member, $origin, $wave, $composition, 1, $key, [
-                'seconds' => $review['movement']['seconds'], 'fuel' => $review['movement']['total_fuel'],
+                'seconds' => $review['movement']['seconds'], 'fuel' => $review['movement']['total_fuel'], 'waveToken' => $wave->workToken,
             ]);
             self::fail('Un devis valide au chargement ne doit pas survivre à sa date limite.');
         } catch (\DomainException $failure) {

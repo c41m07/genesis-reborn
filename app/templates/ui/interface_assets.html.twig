@@ -9,6 +9,7 @@
 {% if route in ['app_boosts','app_inventory_boxes','app_inventory_pending','app_combat_reports','app_combat_report','app_voraclys_report','app_transport_report','app_diplomatic_report','app_espionage_report','app_pirate_mission_report','app_pirate_recon_report'] %}
     {% set entries = entries|merge(['inventory-interface','report-interface']) %}
 {% endif %}
+{% if route == 'app_voraclys_hunt' %}{% set entries = entries|merge(['report-interface']) %}{% endif %}
 {% for entry in entries %}
     {{ encore_entry_link_tags(entry) }}
     {{ encore_entry_script_tags(entry, attributes={defer:true}) }}

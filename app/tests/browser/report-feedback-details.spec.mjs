@@ -195,7 +195,8 @@ test('Combats : filtre économique, pertes lisibles et défilement clavier', asy
   const camps = round.locator('.rr-army');
   await expect(camps).toHaveCount(2);
   const own = camps.filter({has:page.getByRole('heading',{name:'Défenseurs'})});
-  const intermediate = own.getByRole('button',{name:/Escadre de défense · Intermédiaire · 2/});
+  const intermediate = own.getByRole('button', { name: /Escadre de défense · Intermédiaire · Engagés :\s*2\s*Pertes :\s*−1/ });
+  await expect(intermediate).toBeEnabled();
   await intermediate.press('Enter');
   await expect(intermediate).toHaveAttribute('aria-pressed','true');
   await expect(intermediate.locator('../..').locator('[data-stats=intermediate] dd')).toHaveText(['1','1','100 %','−1']);

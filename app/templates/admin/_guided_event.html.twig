@@ -2,9 +2,16 @@
 {% set huntActive = phase in constant('App\\Service\\Voraclys\\VoraclysSorties::ACTIVE_PHASES') %}
 {% set effectiveStatus = event.status == 'cancelled' ? 'Annulé' : (huntActive ? 'Chasse en cours' : (event.endsAt <= date() or phase in ['devoured','defeated','withdrawn'] ? 'Terminé' : (event.startsAt > date() ? 'Planifié' : 'En cours'))) %}
 <h3>{{ event.name }}</h3><p>{{ phase ? 'Apparition de Voraclys' : (event.type=='production_bonus' ? 'Bonus de production' : 'Annonce') }} · {{ effectiveStatus }} · {{ event.universe ? event.universe.name : 'Tous les univers' }}</p><p class="admin-case-text">{{ event.description }}</p><p>{{ event.startsAt|date('d/m/Y H:i', player_timezone()) }} → {{ event.endsAt|date('d/m/Y H:i', player_timezone()) }} {{ player_timezone() }}{% if event.type=='production_bonus' %} · Production +{{ event.parameters.percentage }} %{% endif %}</p>
+{% if guided_text_editable[event.id]|default(false) %}
+    <div class="admin-event-actions"><a class="secondary" href="{{ path('app_admin_game_event_edit', {id: event.id}) }}">{{ event.type == 'production_bonus' ? 'Modifier le bonus ' : 'Modifier le texte de ' }}{{ event.name }}</a></div>
+{% elseif guided_voraclys_editable[event.id]|default(false) %}
+    <div class="admin-event-actions"><a class="secondary" href="{{ path('app_admin_voraclys_mechanics', {id: event.id}) }}">Modifier les réglages de {{ event.name }}</a></div>
+{% elseif event.type == 'production_bonus' and effectiveStatus == 'Planifié' %}
+    <p>Les réglages du bonus sont verrouillés jusqu’au début de l’événement.</p>
+{% endif %}
 {% if event.parameters.challenge_id|default(null) %}<a class="secondary" href="{{ path('app_admin_challenge',{id:event.parameters.challenge_id}) }}">Gérer le défi collectif et son annonce</a>
 {% elseif event.status in ['planned','active'] and (event.endsAt>date() or huntActive) %}
-{% if huntActive %}<p>L’annulation interrompt la chasse et rappelle les flottes engagées.</p>{% else %}<p>La définition publiée est figée. Une annulation conserve les effets de production déjà acquis.</p>{% endif %}
+{% if huntActive %}<p>L’annulation interrompt la chasse et rappelle les flottes engagées.</p>{% elseif event.type == 'production_bonus' %}<p>Une annulation conserve les effets de production déjà acquis.</p>{% endif %}
 <details class="admin-event-cancel">
     <summary>Annuler cet événement guidé</summary>
     <form method="post" action="{{ path('app_admin_game_event_cancel', {id: event.id}) }}" class="admin-intervention-form">

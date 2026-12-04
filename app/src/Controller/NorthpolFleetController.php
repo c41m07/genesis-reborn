@@ -119,7 +119,8 @@ final class NorthpolFleetController extends AbstractController
                     // La confirmation ne reçoit aucun coût, vaisseau ni identifiant de vague modifiable.
                     $quotes[$quoteKey] = [
                         'scope' => $scope, 'origin' => $originId, 'wave' => $waveId, 'composition' => $composition,
-                        'speed' => $speed, 'orbitHours' => $orbitHours, 'seconds' => $review['movement']['seconds'], 'fuel' => $review['movement']['total_fuel'],
+                        'speed' => $speed, 'orbitHours' => $orbitHours, 'seconds' => $review['movement']['seconds'],
+                        'fuel' => $review['movement']['total_fuel'], 'waveToken' => $wave->workToken,
                     ];
                     $session->set(self::QUOTES, array_slice($quotes, -6, null, true));
                 }
@@ -155,7 +156,7 @@ final class NorthpolFleetController extends AbstractController
 
         try {
             $flight = $this->departure->send($member, $origin, $wave, $quote['composition'], $quote['speed'] / 100, $key, [
-                'seconds' => $quote['seconds'], 'fuel' => $quote['fuel'],
+                'seconds' => $quote['seconds'], 'fuel' => $quote['fuel'], 'waveToken' => $quote['waveToken'] ?? null,
             ], $quote['orbitHours'] ?? 0);
         } catch (\DomainException $failure) {
             $request->getSession()->set(self::DRAFT, $quote);

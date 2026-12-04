@@ -1,0 +1,46 @@
+{% set unit_labels=choices.ships|merge(choices.defenses) %}{% set tier_labels={basic:'Basique',intermediate:'Intermédiaire',superior:'Supérieur'} %}
+{% set outcome_labels={attacker_wins:'Victoire de l’attaquant',defender_wins:'Défaite de l’attaquant',draw:'Égalité',ongoing:'Combat non terminé'} %}
+{% set unit_icons = choices.ships|map(definition => ship_category_icon(definition))|merge(choices.defenses|map(definition => catalog_family_icon('defenses', definition))) %}
+<section class="panel" id="simulation-result" tabindex="-1" aria-labelledby="simulation-result-title">
+<header class="simulation-result-heading simulation-report-hero">
+    <p class="simulation-board-eyebrow">Opérations · {{ pirate_intel ? 'simulation pirate' : 'simulation de flottes' }} · résultats privés{{ simulation_job ? ' · disponibles jusqu’à 24 heures' : '' }}</p>
+    <h2 id="simulation-result-title">Estimation sur {{ result.count }} combats</h2>
+    <dl class="simulation-outcomes d-grid">
+        <div class="simulation-outcome simulation-outcome--attacker_wins">
+            <dt>Victoires</dt>
+            <dd class="simulation-report-win"><strong>{{ result.win_percent }} %</strong><small>{{ result.outcomes.attacker_wins }} sur {{ result.count }} essais</small></dd>
+        </div>
+        {% for outcome,label in {defender_wins:'Défaites',draw:'Égalités'} %}
+            <div class="simulation-outcome simulation-outcome--{{ outcome }}">
+                <dt>{{ label }}</dt>
+                <dd>{{ result.outcomes[outcome] }}</dd>
+            </div>
+        {% endfor %}
+    </dl>
+    {% if result.outcomes.ongoing %}<p>{{ result.outcomes.ongoing }} {{ result.outcomes.ongoing > 1 ? 'combats non terminés' : 'combat non terminé' }} (compris dans les {{ result.count }} essais).</p>{% endif %}
+</header>
+<p>Résultats du point de vue de l’attaquant. Sur le même scénario, 7 victoires donnent 70 %, sans garantir cette probabilité réelle. Le butin, la reconstruction et les voyages ne sont pas simulés.</p>
+<div class="simulation-result-actions d-flex align-items-center flex-wrap">
+    <a class="secondary" href="#simulation-trial-1">Voir le détail des combats</a>
+    <a href="#simulation-scenario" data-action="simulation-wizard#returnToScenario">Revenir au scénario</a>
+</div>
+<h3>Rapports de combat</h3>
+<p>Chaque essai a son propre rapport. Les pertes sont fictives et ne sont pas moyennées.</p>
+{% for trial in result.trials %}
+<details class="simulation-trial" data-simulation-seed="{{ trial.seed }}">
+    <summary id="simulation-trial-{{ loop.index }}">
+        <span class="simulation-report-summary">
+            <span class="simulation-report-verdict">
+                <strong>Combat {{ loop.index }}</strong>
+                <span class="simulation-outcome-label simulation-outcome--{{ trial.outcome }}">{{ outcome_labels[trial.outcome]|default('Issue archivée') }}</span>
+            </span>
+            <span class="simulation-report-loss-summary">
+                <span>Pertes attaquant : <b>{{ trial.report.attacker.lost|quantity(0) }}</b></span>
+                <span>Pertes défenseur : <b>{{ trial.report.defender.lost|quantity(0) }}</b></span>
+            </span>
+        </span>
+    </summary>
+    {% include 'combat/_simulation_trial.html.twig' with {trial:trial,unit_labels:unit_labels,unit_icons:unit_icons,tier_labels:tier_labels} only %}
+</details>
+{% endfor %}
+</section>

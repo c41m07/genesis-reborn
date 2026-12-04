@@ -36,6 +36,11 @@ Les bandeaux de la Bourse et du marché des joueurs et les textes de chaque éta
 
 Pour un défi collectif, choisir une récompense de boost, de boîte ou un lot de titres et bannières publiés. Fixer l’objectif collectif et la contribution individuelle minimale. Le traitement de clôture accorde la récompense aux participants éligibles du même univers. Le profil permet ensuite d’équiper les éléments.
 
+Sur une annonce, un bonus ou une chasse Voraclys guidée en cours, ouvrir **Admin → Animation → Événements → Modifier le texte de …** (ou **Modifier le bonus …**) pour corriger le titre et la description publiés. Cette action est réservée aux administrateurs et ne change ni les dates, ni les effets, ni l’univers, ni l’état ou la progression lorsque seul le texte est enregistré. Après une édition concurrente, rouvrir le formulaire pour consulter le texte à jour. Les brouillons restent dans l'assistant ; les défis et les pages saisonnières ne sont pas modifiables par ce formulaire.
+
+Dans **Production à venir**, un bonus guidé en cours peut changer de taux (0,01 à 500 %) ou de date de fin, qui doit rester future. Le formulaire montre le taux et l’échéance en place avant les nouveaux champs ; un motif et une confirmation sont requis. Le nouveau taux commence à l’heure de validation, sans recalcul rétroactif. Les périodes écoulées restent dues même après annulation ou retrait.
+Dans **Défis et contributions**, la fiche d’un défi guidé ou d’une occurrence hebdomadaire planifiée ou en cours permet de corriger son titre et sa description, avec motif et confirmation. Un défi guidé peut aussi être prolongé avant sa clôture, jusqu’à trente jours au total et sans dépasser la fin de l’univers. Son annonce suit la modification. Les rotations programmées gardent leur calendrier et leurs conditions ; modifier le modèle ne touche que les semaines non encore programmées.
+
 ## Univers → Gérer
 
 - **Créer une mission pirate** reprend un modèle de campagne. Modifier le signal, les effectifs par vaisseau et par rang, l’illustration et la conclusion. Chaque vague renseignée devient une rencontre successive, avec sa reconnaissance, son combat et son convoi. Utiliser le barème du catalogue ou fixer les quantités par vague. La préparation vérifie la formation avec le moteur de l’univers. Publier dans un univers de recette permet d’y jouer la mission. Les missions ajoutées deviennent accessibles après la première campagne depuis « Missions de l’univers ». Elles gardent leur ordre, leurs numéros de dossier et leurs dates de départ. Le joueur peut poursuivre la campagne principale en parallèle. Une reconnaissance engagée conserve ses données de combat et de récompense.
@@ -46,3 +51,5 @@ Une offre conserve la date d’expiration annoncée à sa publication. Le vendeu
 ## Exploitation
 
 La migration `Version20261129100000` ajoute l’historique éditorial, les images, les reçus des récompenses cosmétiques, le marquage manuel et l’échéance des offres. Les publications datées sont résolues à la lecture. Le relais d’événements traite les offres échues par lots. Les images importées font partie des sauvegardes SQL. Appliquer la procédure de [sauvegarde](SAUVEGARDES.md) et obtenir un accord propre à chaque environnement existant avant la migration.
+
+Après une modification de taux en cours, ne pas relancer une ancienne image qui ignore `production_effective_from` : elle ne lirait pas la même chronologie pour les colonies non synchronisées. Ce changement ne requiert pas de migration SQL.

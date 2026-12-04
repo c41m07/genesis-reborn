@@ -1,0 +1,64 @@
+{% from 'ui/macros.html.twig' import icon %}
+<div class="simulation-versus d-grid">
+    {% for camp,title in {attacker:'Attaquants',defender:'Défenseurs'} %}
+        {% set report = camps[camp] %}
+        <section class="simulation-camp">
+            {% set heading = compact ? 'h5' : 'h4' %}
+            <{{ heading }}>{{ title }}</{{ heading }}>
+            {% if report.families %}
+                {% if not compact %}
+                <p class="simulation-total">{{ report.initial|quantity(0) }} engagés · {{ report.remaining|quantity(0) }} survivants · <strong>{{ report.lost|quantity(0) }} {{ report.lost > 1 ? 'perdus' : 'perdu' }}</strong></p>
+                {% endif %}
+                <table class="data-table simulation-losses w-100">
+                    <caption class="visually-hidden">{{ title }} · effectifs par type et rang</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Unité</th>
+                            {% for tier,short in {basic:'T1',intermediate:'T2',superior:'T3'} %}
+                                <th scope="col">{{ short }}<span class="visually-hidden"> · {{ tier_labels[tier] }}</span></th>
+                            {% endfor %}
+                            <th class="simulation-statistics" scope="col">Tirs et impacts</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for slug,family in report.families %}
+                        {% set label = family.label ?? slug|catalog_label %}
+                        <tr data-simulation-unit="{{ slug }}">
+                            <th scope="row">{{ icon(unit_icons[slug]|default('fleet'), 'simulation-unit-icon') }} {{ label }}</th>
+                            {% for tier in tier_labels|keys %}
+                                {% set row = family.tiers[tier]|default(null) %}
+                                {% if row %}
+                                    <td data-simulation-tier="{{ tier }}">
+                                        <span class="simulation-rank-initial"><span class="visually-hidden">Engagés : </span>{{ row.initial|quantity(0) }}</span>
+                                        <span class="simulation-rank-loss{{ row.lost ? ' simulation-rank-loss--nonzero' }}"><span class="visually-hidden">Pertes : </span>{{ row.lost ? '−' : '' }}{{ row.lost|quantity(0) }}</span>
+                                        <small><span class="simulation-rank-remaining">{{ row.remaining|quantity(0) }}</span> restants</small>
+                                        {% if not compact and row.label != label %}<small>{{ row.label }}</small>{% endif %}
+                                        {% if not compact and row.arrival > 1 %}<small>Arrivée R{{ row.arrival }}</small>{% endif %}
+                                    </td>
+                                {% else %}
+                                    <td><span aria-hidden="true">—</span><span class="visually-hidden">Aucune unité engagée</span></td>
+                                {% endif %}
+                            {% endfor %}
+                            <td class="simulation-statistics">
+                                {% if family.statistics is defined %}
+                                    {% set stats = family.statistics %}
+                                    <dl>
+                                        <div><dt>Tirs</dt><dd>{{ stats.shots|quantity(0) }}</dd></div>
+                                        <div><dt>Touchés</dt><dd>{{ stats.hits|quantity(0) }}</dd></div>
+                                        <div><dt>Ratés</dt><dd>{{ (stats.shots - stats.hits)|quantity(0) }}</dd></div>
+                                        <div><dt>Précision</dt><dd>{{ stats.shots ? (100 * stats.hits / stats.shots)|round ~ ' %' : '—' }}</dd></div>
+                                    </dl>
+                                {% else %}
+                                    <span>Non détaillés</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p>Aucune unité dans ce camp.</p>
+            {% endif %}
+        </section>
+    {% endfor %}
+</div>
