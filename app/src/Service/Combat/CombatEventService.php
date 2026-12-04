@@ -524,6 +524,7 @@ final class CombatEventService
                     'fleet_id' => $fleet->id,
                     'player_universe_id' => $membershipId,
                     'role' => $role,
+                    'report_origin_system_id' => (int) ($fleet->navigation['origin'][0] ?? $fleet->homePlanet->solarSystem->id),
                     'camp' => $camp,
                     'arrival_at' => $participant->arrivalAt->format(DATE_ATOM),
                     'arrival_round' => $arrivalRound,
@@ -813,7 +814,14 @@ final class CombatEventService
         $protectedRatio = $this->timedBoosts->protectedRatio(
             $event->planet->owner, (float) ($rules['combat_loot_protected_storage_ratio'] ?? 0.1), $event->startedAt,
         );
-        $result = ['ratio' => $ratio, 'protected_storage_ratio' => $protectedRatio, 'fleets' => [], 'total' => []];
+        $result = [
+            'ratio' => $ratio,
+            'protected_storage_ratio' => $protectedRatio,
+            // Le propriétaire débité doit rester identifiable même si la planète change de mains ensuite.
+            'source_player_universe_id' => $event->planet->owner?->id,
+            'fleets' => [],
+            'total' => [],
+        ];
         if ($outcome !== 'attacker_wins' || !$event->planet->owner) {
             return $result;
         }

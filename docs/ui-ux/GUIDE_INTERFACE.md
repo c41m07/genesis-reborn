@@ -108,6 +108,10 @@ Northpol et la campagne pirate emploient Composition, Destination et Confirmatio
 
 ## Rapports et suivi administrateur
 
+- Combat : le rapport privé nomme le commandant ciblé si le joueur a découvert le système défendu. En défense, chaque commandant attaquant est identifié si son système de départ est découvert par le lecteur, y compris après le combat. Sinon son identité reste masquée. Les noms ajoutés à ce bloc ne figurent pas dans la fiche partagée.
+- Combat : dans chaque case de rang, le chiffre des pertes est placé immédiatement sous le nombre engagé. Le détail par round reprend les pertes de ce round seulement.
+- Combat : les attaquants restent à gauche et les défenseurs à droite, avec le même ordre de lecture sur mobile. Sous les pertes des défenseurs, « Ressources pillées » indique au propriétaire débité les quantités prélevées sur la colonie, séparément du coût de remplacement des unités. « Butin embarqué » reste propre aux flottes du joueur attaquant. La fiche partagée n’affiche pas le détail privé du défenseur. Un relevé sans attribution fiable affiche un état indisponible, pas zéro.
+
 - Données numériques comparables : chiffres tabulaires, séparateurs de milliers et alignement à droite dans le tableau des pertes; l’unité est un en-tête de ligne.
 - Renseignements : cartes de rang avec titre, badge de rang et niveau; ressources dans une liste de définitions stock/production/capacité. Chaque catégorie garde son titre et son état vide.
 - Textarea de suivi : fond `--bg`, texte `--text`, bordure `--line`, hauteur minimale 10 rem, redimensionnement vertical; labels sans marges externes dans la grille du formulaire.

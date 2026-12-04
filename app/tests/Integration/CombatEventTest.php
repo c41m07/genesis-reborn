@@ -1277,6 +1277,7 @@ final class CombatEventTest extends KernelTestCase
         self::assertSame(1, $this->em->getRepository(\App\Entity\PlayerBoost::class)->count(['playerUniverse' => $attacker->currentPlayerUniverse, 'sourceType' => 'risk_mission']));
         $combatEvent = $this->em->getRepository(\App\Entity\BoostEvent::class)->findOneBy(['universe' => $attacker->currentPlayerUniverse->universe, 'templateKey' => 'combat', 'status' => 'active']);
         self::assertGreaterThan(0, $this->em->getRepository(\App\Entity\BoostEventContribution::class)->findOneBy(['event' => $combatEvent, 'playerUniverse' => $attacker->currentPlayerUniverse])->value);
+        self::assertSame($defender->currentPlayerUniverse->id, $log->snapshot['loot']['source_player_universe_id']);
         self::assertSame($protectedRatio, $log->snapshot['loot']['protected_storage_ratio']);
         self::assertSame(1.0, $log->snapshot['loot']['ratio']);
         $firstLoot = $log->snapshot['loot']['fleets'][$first->id] ?? [];

@@ -8,6 +8,7 @@ use App\Service\Report\ReportShare;
 use App\Entity\CombatLog;
 use App\Repository\ReportNoticeRepository;
 use App\Service\Combat\CombatReportReader;
+use App\Service\Combat\CombatReportIdentities;
 use App\Service\Combat\CombatReportPresenter;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Universe\UniverseContext;
@@ -79,7 +80,7 @@ final class CombatReportController extends AbstractController
     }
 
     #[Route('/rapports/combat/{id}', name: 'app_combat_report', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
-    public function show(int $id, ReportShare $shares, UniverseContext $context, CombatReportReader $reader, GameCatalog $catalog, CombatReportPresenter $presenter, \App\Service\Combat\OccupationReportState $occupations): Response
+    public function show(int $id, ReportShare $shares, UniverseContext $context, CombatReportReader $reader, GameCatalog $catalog, CombatReportPresenter $presenter, \App\Service\Combat\OccupationReportState $occupations, CombatReportIdentities $identities): Response
     {
         $membership = $context->membership();
         $log = $reader->findVisible($membership, $id);
@@ -97,13 +98,17 @@ final class CombatReportController extends AbstractController
                 }
             }
         }
-        $lootRows = [];
-        foreach ($ownLoot as $slug => $amount) {
-            if ($amount > 0) {
-                $lootRows[] = ['label' => $catalog->rules()['resources'][$slug] ?? 'Ressource archivée', 'amount' => $amount];
-            }
-        }
+        $resources = $catalog->rules()['resources'];
+        $losses = $presenter->pillagedResources($log, $membership->id);
 
-        return $shares->respond($membership, 'combat/report.html.twig', ['report' => $log, 'resources' => $catalog->rules()['resources'], 'loot_rows' => $lootRows, 'membership' => $membership, 'capture_state' => $occupations->forReport($log)] + $presentation);
+        return $shares->respond($membership, 'combat/report.html.twig', [
+            'report' => $log,
+            'resources' => $resources,
+            'loot_rows' => $presenter->resourceRows($ownLoot, $resources),
+            'opponent_identities' => $identities->visible($log, $membership, $presentation['viewer_defends']),
+            'pillaged_rows' => $losses === null ? null : $presenter->resourceRows($losses, $resources),
+            'membership' => $membership,
+            'capture_state' => $occupations->forReport($log),
+        ] + $presentation);
     }
 }

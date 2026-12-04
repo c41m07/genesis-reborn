@@ -8,13 +8,21 @@
 {% include 'ui/_report_share_bar.html.twig' %}
 <header id="combat-overview"><p id="combat-overview-title" class="rr-kicker">Rapport de combat · {{ pirate ? 'Campagne pirate' : 'N° ' ~ report.id }}</p><p>{{ location }} · <time datetime="{{ report.resolvedAt|date('c', 'UTC') }}" data-report-instant>{{ report.resolvedAt|date('d/m/Y à H:i', zone) }}</time></p></header>
 <section id="combat-result" class="rr-result {{ verdict == 'loss' ? 'rr-risk' }}"><p class="rr-kicker">Ton résultat · {{ viewer_defends ? 'Défense' : 'Attaque' }}</p><h1>{{ {win:'Victoire',loss:'Défaite',draw:'Égalité',hold:'Position maintenue'}[verdict] }}</h1><p>{{ {win:'Ton camp a gagné.',loss:'Ton camp a perdu.',draw:'Aucun camp ne l’emporte.',hold:'Ton camp conserve la position.'}[verdict] }} Voici ton bilan.</p></section>
-<div id="combat-losses" class="rr-pair">{% for side,label in {own:'Tes pertes',enemy:'Pertes adverses'} %}{% set ships = board[side].ships %}
-<section class="rr-card"><h2{% if side == 'own' %} id="combat-losses-title"{% endif %}>{{ label }}</h2><p class="rr-muted">{{ camps[side] }} · {{ side == 'own' ? 'Ton camp' : (pirate ? 'Flotte pirate' : 'Camp adverse') }}</p>
+{% if opponent_identities is defined and not shared_report|default(false) %}
+    <section class="rr-card rr-inline" id="combat-opponents">
+        <h2>{{ viewer_defends ? 'Commandants attaquants' : 'Commandant ciblé' }}</h2>
+        {% if opponent_identities.names %}<strong>{{ opponent_identities.names|join(' · ') }}</strong>{% endif %}
+        {% if opponent_identities.hidden %}<small>{{ opponent_identities.names ? 'D’autres identités restent inconnues.' : 'Identité inconnue.' }}</small>{% endif %}
+    </section>
+{% endif %}
+<div id="combat-losses" class="rr-pair">{% for side,camp in camps %}{% set ships = board[side].ships %}
+<section class="rr-card"><h2{% if side == 'own' %} id="combat-losses-title"{% endif %}>{{ side == 'own' ? 'Tes pertes' : 'Pertes adverses' }}</h2><p class="rr-muted">{{ camp }} · {{ side == 'own' ? 'Ton camp' : (pirate ? 'Flotte pirate' : 'Camp adverse') }}</p>
 <div class="rr-loss"><strong>{{ ships.lost ? '−' : '' }}{{ ships.lost|number_format(0, ',', ' ') }}</strong><div>vaisseau{{ ships.lost > 1 ? 'x' }} perdu{{ ships.lost > 1 ? 's' }}<small>{{ (ships.count-ships.lost)|number_format(0, ',', ' ') }} survivants sur {{ ships.count|number_format(0, ',', ' ') }} engagés</small></div></div>
 <div class="rr-rule">Valeur de remplacement au moment du combat</div>
 {% set cost = replacement_values[side] ?? null %}{% if cost %}<dl class="rr-cost">{% for name,value in cost %}<div><dt>{{ resources[name]|default(name|catalog_label) }}</dt><dd>{{ value|number_format(0, ',', ' ') }}</dd></div>{% endfor %}</dl>{% elseif cost is same as(null) %}<p class="rr-muted">Valeur non consignée.</p>{% else %}<p>Aucun coût de remplacement.</p>{% endif %}
-{% set defenses = reconstruction|filter(row => row.side == side) %}{% if defenses %}<small>{{ defenses|reduce((sum,row) => sum + row.permanent,0)|number_format(0, ',', ' ') }} défenses définitivement perdues, comptées à part des vaisseaux.</small>{% endif %}</section>{% endfor %}</div>
-<section id="combat-loot" class="rr-card rr-inline"><h2>Butin embarqué</h2><strong>{% for item in loot_rows %}{{ item.amount|number_format(0, ',', ' ') }} {{ item.label }}{{ not loop.last ? ' · ' }}{% else %}Aucun butin{% endfor %}</strong><small>Non déduit de la valeur des pertes.</small></section>
+{% set defenses = reconstruction|filter(row => row.side == side) %}{% if defenses %}<small>{{ defenses|reduce((sum,row) => sum + row.permanent,0)|number_format(0, ',', ' ') }} défenses définitivement perdues, comptées à part des vaisseaux.</small>{% endif %}
+{% if side == 'own' %}{% include 'combat/_report_loot.html.twig' %}{% endif %}
+</section>{% endfor %}</div>
 <div class="rr-pair">{% for side,label in camps %}<section class="rr-card rr-army"><h2>{{ label }}</h2><p class="rr-muted">{{ side == 'own' ? 'Ton camp' : (pirate ? 'Flotte pirate' : 'Camp adverse') }}</p>{% include 'combat/_review_families.html.twig' with {families:board[side].units,round:false,known:round_details is not empty} %}</section>{% endfor %}</div>
 <section id="combat-rounds" class="rr-card rr-log"><p class="rr-kicker">Journal tactique</p><div class="rr-line"><h2 id="combat-rounds-title">Détail du combat par round</h2><span>{{ report.snapshot.rounds_played|default(report.rounds|length) }} round(s)</span></div><p class="rr-muted">Sélectionne un rang pour lire ses statistiques. Sélectionne-le à nouveau pour retrouver le total.</p>
 {% for round in round_details %}<details class="rr-fold"><summary><strong>Round {{ round.number }}</strong><small>{% for side,label in camps %}{{ label }} · {{ round[side]|reduce((sum,row) => sum + row.round_lost,0) }} pertes{{ not loop.last ? '　' }}{% endfor %}</small></summary>

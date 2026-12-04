@@ -2,7 +2,15 @@
 <div class="rr-unit">
     <strong>{{ unit.label }}</strong>
     <div class="rr-ranks">{% for tier,label in {basic:'Basique',intermediate:'Intermédiaire',superior:'Supérieur'} %}
-        {% if unit.ranks[tier].count|default(0) %}<button type="button" class="rr-rank" disabled aria-pressed="false" aria-label="{{ unit.label }} · {{ label }} · {{ unit.ranks[tier].count }}" data-rank="{{ tier }}">{{ round ? '' : '✓ ' }}{{ unit.ranks[tier].count|number_format(0, ',', ' ') }}</button>{% else %}<span title="{{ label }} · aucun engagé">—</span>{% endif %}
+        {% set rank = unit.ranks[tier] ?? null %}
+        {% if rank and rank.count %}
+            <button type="button" class="rr-rank" disabled aria-pressed="false" aria-label="{{ unit.label }} · {{ label }} · {{ rank.count }} engagés · {{ rank.lost }} perdus" data-rank="{{ tier }}">
+                <b>{{ round ? '' : '✓ ' }}{{ rank.count|number_format(0, ',', ' ') }}</b>
+                <small class="{{ rank.lost ? 'rr-negative' }}" data-rank-loss>{{ rank.lost ? '−' : '' }}{{ rank.lost|number_format(0, ',', ' ') }}</small>
+            </button>
+        {% else %}
+            <span title="{{ label }} · aucun engagé">—</span>
+        {% endif %}
     {% endfor %}</div>
     {% for tier,stat in {all:unit.all}|merge(unit.ranks) %}
     <dl class="rr-stats" data-stats="{{ tier }}" {{ tier != 'all' ? 'hidden' }}>

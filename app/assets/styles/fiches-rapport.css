@@ -47,6 +47,9 @@
 .rr-ranks {grid-column:2/5;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .rr-ranks :is(button,span) {display:grid;place-items:center;border-radius:5px;padding:4px 1px;min-height:31px;font:inherit;font-size:12.16px;color:#c6f5ff;background:#18394b;border:1px solid #38728b}
 .rr-ranks span {background:#142435;border-color:var(--rr-border)}
+.rr-ranks .rr-rank {gap:2px;line-height:1.15;overflow-wrap:anywhere}
+.rr-rank b {font-weight:650}
+.rr-rank [data-rank-loss] {font-size:10px;font-weight:650}
 .rr-ranks button[aria-pressed=true] {outline:2px solid #99ebfd;outline-offset:-2px;background:#205f79}
 .rr-stats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 .rr-stats[hidden] {display:none!important}.rr-stats dt {font-size:10.4px}.rr-stats dd {font-size:12.32px;font-weight:650}
