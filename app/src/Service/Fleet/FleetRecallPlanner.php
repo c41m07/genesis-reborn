@@ -12,7 +12,7 @@ final class FleetRecallPlanner
 {
     public function __construct(private GameRepository $repo,private FleetNavigation $navigation,
         private MovementCalculator $calculator,private GameCatalog $catalog,private TechnologyEffectCalculator $technologyEffects,
-        private FleetFuel $fuel) {}
+        private FleetFuel $fuel, private IntergalacticNavigation $intergalacticNavigation) {}
 
     public function destination(PlayerUniverse $member,Fleet $fleet,?int $id): Planet
     {
@@ -80,6 +80,31 @@ final class FleetRecallPlanner
         if(array_sum(array_map(static fn(FleetShip $ship)=>$ship->quantity,$this->repo->all(FleetShip::class,['fleet'=>$fleet])))<1) throw new \DomainException('Cette flotte ne possède plus de vaisseau.');
         $returnPlanet=$this->destination($member,$fleet,$returnPlanetId);
         $state=$fleet->navigation??$this->legacyNavigation($fleet);
+        if (IntergalacticNavigation::usesV2($state)) {
+            if ($fleet->status !== 'traveling') {
+                throw new \DomainException('Rappel intergalactique indisponible pendant le séjour.');
+            }
+            $progress = $this->navigation->progress($fleet, $now);
+            $originLost = $returnPlanet->id !== $fleet->homePlanet->id;
+            $hydrogen = (float) ($fleet->cargo['hydrogen'] ?? 0) - (float) ($state['unused_fuel_at_dock'] ?? 0);
+            if ($originLost) {
+                $config = $this->catalog->forUniverse($member->universe);
+                $plan = $this->intergalacticNavigation->recallToPort($state, $progress, $this->coords($returnPlanet),
+                    $this->ships($fleet), $fleet->speedRatio, $config['multipliers']['travel_time'], $this->catalog->rules()['fuel_ratio_policy'],
+                    $fleet->reservedFuel, $hydrogen);
+            } else {
+                $plan = $this->intergalacticNavigation->recall($state, $progress, $fleet->reservedFuel, $hydrogen);
+            }
+            $state['return_legs'] = $plan['return_legs'];
+            $state['return_target'] = $plan['return_target'];
+            return [
+                'at' => $now, 'navigation' => $state, 'progress' => $progress, 'position' => null,
+                'spent_now' => $plan['spent_now'], 'return_fuel' => $plan['return_fuel'], 'unused_fuel' => $plan['unused_fuel'],
+                'seconds' => $plan['seconds'], 'arrival_at' => $now->modify('+'.$plan['seconds'].' seconds'),
+                'return_planet' => $returnPlanet, 'origin_lost' => $originLost, 'freight' => $fleet->freight(),
+                'version' => hash('sha256', $fleet->dispatchToken),
+            ];
+        }
         if(($state['version']??null)!==1 || empty($state['legs'])) throw new \DomainException('Les données de cette ancienne flotte ne permettent pas un rappel fiable. La mission continue normalement.');
         $copy=clone $fleet;$copy->navigation=$state;
         if($fleet->status==='traveling') {

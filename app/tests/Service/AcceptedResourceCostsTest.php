@@ -27,6 +27,7 @@ final class AcceptedResourceCostsTest extends TestCase
         $property = new \ReflectionProperty(GameCatalog::class, 'data');
         $data = $property->getValue($catalog);
         foreach ($profiles as $group => $entries) {
+            $data[$group] = array_intersect_key($data[$group], $entries);
             foreach ($entries as $slug => $ranks) {
                 $data[$group][$slug]['cost_profiles'] = $ranks;
             }

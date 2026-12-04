@@ -42,7 +42,7 @@ final class CompareProgressionOperationsCommand extends Command
         foreach ($config['catalog'] as $group=>$definitions) {
             $field=match($group){'buildings'=>'base_build_time','technologies'=>'research_time_base',default=>'build_time_base'};
             foreach ($definitions as $slug=>$base) {
-                foreach (GameCatalog::TIERS as $tier) {
+                foreach (GameCatalog::availableTiers($base) as $tier) {
                     $definition=$this->catalog->withTier($base,$tier);
                     $current=$this->operations->calculate($definition,$group,1,1,[],$config);
                     $old=null;

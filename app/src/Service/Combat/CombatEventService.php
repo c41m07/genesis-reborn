@@ -27,6 +27,7 @@ use App\Service\Boost\BoostEventService;
 use App\Service\Boost\TimedBoostEffects;
 use App\Service\Colony\ResourceService;
 use App\Service\Notification\NotificationService;
+use App\Service\Fleet\{FleetNavigation, IntergalacticNavigation};
 use App\Service\Guild\{GuildCommandSortieDeparture, GuildCommandSortieReturn};
 use App\Service\Report\ReportNoticeWriter;
 use App\Service\Player\RelationResolver;
@@ -67,6 +68,7 @@ final class CombatEventService
         private \App\Service\Queue\QueueService $queues,
         private \App\Service\Fleet\FleetFuelExpenseRecorder $fuelExpenses,
         private TimedBoostEffects $timedBoosts,
+        private FleetNavigation $navigation,
     ) {}
 
     public function canAttack(PlayerUniverse $attacker, Planet $target, ?\DateTimeImmutable $departedAt = null): bool
@@ -1179,9 +1181,16 @@ final class CombatEventService
             return;
         }
 
+        $intergalactic = IntergalacticNavigation::usesV2($fleet->navigation);
+        if ($intergalactic) {
+            $this->navigation->prepareNormalReturn($fleet);
+        }
         $fleet->status = 'returning';
         $fleet->departureAt = $this->clock->now();
         $fleet->arrivalAt = $this->clock->now()->modify('+' . max(1, $fleet->travelSeconds) . ' seconds');
+        if ($intergalactic) {
+            $this->navigation->beginLeg($fleet, $fleet->departureAt);
+        }
         $fleet->dispatchToken = Uuid::v4()->toRfc4122();
         $outbox = new OutboxMessage();
         $outbox->kind = 'fleet';
@@ -1383,19 +1392,34 @@ final class CombatEventService
             $ally = $contract->playerA->id === $defender->id ? $contract->playerB : $contract->playerA;
             $recipients[$ally->id] = $ally;
         }
-        $discovered = (bool) $this->repo->one(PlayerDiscovery::class, [
-            'playerUniverse' => $defender,
-            'solarSystem' => $fleet->homePlanet->solarSystem,
-        ]);
+        $recipients = array_filter($recipients, fn (PlayerUniverse $recipient): bool => !$this->relations->allied($recipient, $fleet->playerUniverse));
+        if ($recipients === []) {
+            return;
+        }
+
+        $system = $fleet->homePlanet->solarSystem;
         $origin = $fleet->homePlanet->coordinates();
+        if (IntergalacticNavigation::usesV2($fleet->navigation)) {
+            // Les destinataires gardent chacun leur connaissance de l'origine,
+            // sans nouvelle lecture par membre ni partage d'une découverte privée.
+            $knownBy = [];
+            foreach ($this->repo->all(PlayerDiscovery::class, ['playerUniverse' => array_values($recipients), 'solarSystem' => $system]) as $discovery) {
+                $knownBy[$discovery->playerUniverse->id] = true;
+            }
+            foreach ($recipients as $recipient) {
+                $this->notifications->enqueue($recipient,
+                    $this->intergalacticAttackNotice($planet, $fleet, isset($knownBy[$recipient->id])), journalKind: 'combat');
+            }
+
+            return;
+        }
+
+        $discovered = (bool) $this->repo->one(PlayerDiscovery::class, ['playerUniverse' => $defender, 'solarSystem' => $system]);
         $message = $discovered
             ? 'Attaque détectée sur ' . $planet->name . ' par ' . $fleet->playerUniverse->getDisplayName() . ' depuis ' . $origin . '.'
             : 'Attaque détectée sur ' . $planet->name . '. Origine repérée : ' . $origin . ' ; identité inconnue.';
         foreach ($recipients as $recipient) {
-            if ($this->relations->allied($recipient, $fleet->playerUniverse)) {
-                continue;
-            }
-            $this->notifications->enqueue($recipient, $message,journalKind:'combat');
+            $this->notifications->enqueue($recipient, $message, journalKind: 'combat');
         }
     }
 
@@ -1409,11 +1433,23 @@ final class CombatEventService
             'playerUniverse' => $defender,
             'solarSystem' => $fleet->homePlanet->solarSystem,
         ]);
+        if (IntergalacticNavigation::usesV2($fleet->navigation)) {
+            $this->notifications->enqueue($defender, $this->intergalacticAttackNotice($planet, $fleet, $discovered), journalKind: 'combat');
+            return;
+        }
+
         $origin = $fleet->homePlanet->coordinates();
         $message = $discovered
             ? 'Renfort détecté par ' . $fleet->playerUniverse->getDisplayName() . ' depuis ' . $origin . '.'
             : 'Renfort détecté depuis ' . $origin . ' ; identité inconnue.';
-        $this->notifications->enqueue($defender, $message,journalKind:'combat');
+        $this->notifications->enqueue($defender, $message, journalKind: 'combat');
+    }
+
+    private function intergalacticAttackNotice(Planet $planet, Fleet $fleet, bool $discovered): string
+    {
+        return $discovered
+            ? 'Attaque détectée sur '.$planet->name.' par '.$fleet->playerUniverse->getDisplayName().' depuis '.$fleet->homePlanet->coordinates().'.'
+            : 'Attaque détectée sur '.$planet->name.'. Origine intergalactique non découverte.';
     }
 
     private function outcomeLabel(string $outcome): string

@@ -9,6 +9,9 @@
     <article class="gv2-flight-entry" data-flight-id="{{ flight.id }}"{% if flight.watchApproach|default(false) %} data-watch-flight{% endif %}{% if guildFlight %} data-guild-flight{% endif %}>
         <strong>{{ flight.missionLabel }}</strong><span>{{ flight.statusLabel }}</span>
         <small>{{ flight.relationLabel }} · {{ flight.ownerName }}</small>
+        {% if flight.intergalactic|default(false) and flight.ownedByCurrentPlayer %}
+            <small>Trajet intergalactique <span data-intergalactic-stage hidden>· En transit</span></small>
+        {% endif %}
         {% if (guildFlight or flight.ownedByCurrentPlayer) and flight.recallRoute %}
             <small>{% if flight.recallRoute.hidden is defined %}Trajet de rappel non découvert{% else %}Point de rappel → {{ flight.recallRoute.returnName }}{% endif %}</small>
         {% elseif (guildFlight or flight.ownedByCurrentPlayer) and flight.status == 'returning' and not flight.forwardRoute %}

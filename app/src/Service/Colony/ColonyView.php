@@ -201,7 +201,10 @@ final class ColonyView
                 });
             }
             foreach ($groupDefinitions as $slug => $base) {
-                $tiers = GameCatalog::TIERS;
+                if (!$this->catalog->isAvailable($base) && empty($technologies[$slug])) {
+                    continue;
+                }
+                $tiers = GameCatalog::availableTiers($base);
                 foreach ($tiers as $tier) {
                     $definition = $this->catalog->withTier($base, $tier);
                     $level = match ($group) {

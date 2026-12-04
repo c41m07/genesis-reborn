@@ -40,14 +40,14 @@ final class CatalogueDetailsTest extends KernelTestCase
     public function testEveryCatalogueRankHasUsefulDetailsAndRequirements():void
     {
         $count=0;
-        foreach(['buildings','technologies','ships','defenses'] as $group)foreach($this->catalog->all($group) as $base)foreach(GameCatalog::TIERS as $tier){
+        foreach(['buildings','technologies','ships','defenses'] as $group)foreach($this->catalog->all($group) as $base)foreach(GameCatalog::availableTiers($base) as $tier){
             $details=$this->describe($group,$base['slug'],$tier);
             self::assertNotEmpty($details['intro'],$base['slug']);self::assertNotEmpty($details['scope']);self::assertNotEmpty($details['sections']);
             foreach($details['sections'] as $section){self::assertNotEmpty($section['title']);self::assertTrue($section['rows']!==[]||$section['paragraphs']!==[]);}
             if(in_array($group,['ships','defenses'],true))self::assertCount(isset($base['secondary_attack'])?8:7,$details['performance']);
             ++$count;
         }
-        self::assertSame(156,$count);
+        self::assertSame(157,$count);
     }
 
     public function testEspionageCatalogueExplainsTheConfiguredRisksAndDefensiveCap():void
@@ -112,7 +112,7 @@ final class CatalogueDetailsTest extends KernelTestCase
     {
         $insights=self::getContainer()->get(CatalogueInsights::class);
         $universe=$this->planet->solarSystem->galaxy->universe;
-        foreach($this->catalog->all('technologies') as $slug=>$base)foreach(GameCatalog::TIERS as $tier){
+        foreach($this->catalog->all('technologies') as $slug=>$base)foreach(GameCatalog::availableTiers($base) as $tier){
             $definition=$this->catalog->getTierForUniverse($universe,'technologies',$slug,$tier);
             $levels=[$slug=>['basic'=>1,'intermediate'=>1,'superior'=>1]];
             $completed=$levels;$completed[$slug][$tier]=3;
@@ -278,7 +278,7 @@ final class CatalogueDetailsTest extends KernelTestCase
 
     public function testAllInitialRequirementsAreReachableWithinRankCaps():void
     {
-        foreach(['buildings','technologies','ships','defenses'] as $group)foreach($this->catalog->all($group) as $base)foreach(GameCatalog::TIERS as $tier){
+        foreach(['buildings','technologies','ships','defenses'] as $group)foreach($this->catalog->all($group) as $base)foreach(GameCatalog::availableTiers($base) as $tier){
             $details=$this->describe($group,$base['slug'],$tier);
             self::assertEmpty(array_filter($details['requirements'],static fn(array $r):bool=>$r['unreachable']),$group.'/'.$base['slug'].'/'.$tier);
             self::assertSame($details['requirements'],$this->describe($group,$base['slug'],$tier,25)['requirements']);

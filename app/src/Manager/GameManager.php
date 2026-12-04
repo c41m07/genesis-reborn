@@ -17,6 +17,11 @@ final class GameManager
         return $this->em->wrapInTransaction(fn() => $operation());
     }
 
+    public function isInTransaction(): bool
+    {
+        return $this->em->getConnection()->isTransactionActive();
+    }
+
     public function lock(object $entity): void
     {
         $this->em->lock($entity, LockMode::PESSIMISTIC_WRITE);

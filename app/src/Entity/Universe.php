@@ -6,6 +6,7 @@ use Doctrine\ORM\Mapping as ORM;
 class Universe
 {
     public const PIRATE_CAMPAIGN_FEATURE = 'pirate_campaign_enabled';
+    public const STARTING_GALAXY_ORDER = 'starting_galaxy_order';
 
     /** L’option est active pour les univers existants et nouveaux, sauf désactivation explicite. */
     public function pirateCampaignEnabled(): bool

@@ -31,6 +31,9 @@ final class CatalogAccess
 
     public function failures(PlayerUniverse $membership,Planet $planet,string $group,array $definition,string $tier,array $buildings,array $tech):array
     {
+        if (!$this->catalog->isAvailable($definition) || !in_array($tier, GameCatalog::availableTiers($definition), true)) {
+            return ['Cet élément du catalogue est indisponible.'];
+        }
         if (!$this->isCurrent($membership)) {
             return ['Actions temporairement indisponibles'];
         }
@@ -66,7 +69,10 @@ final class CatalogAccess
             $buildings = $levels[$planet->id] ?? [];
             foreach ($definitions as $group => $entries) {
                 foreach ($entries as $slug => $definition) {
-                    foreach (GameCatalog::TIERS as $tier) {
+                    if (!$this->catalog->isAvailable($definition)) {
+                        continue;
+                    }
+                    foreach (GameCatalog::availableTiers($definition) as $tier) {
                         $key = self::key($planet, $group, $slug, $tier);
                         if (isset($membership->catalogUnlocks[$key])) {
                             continue;
@@ -107,7 +113,7 @@ final class CatalogAccess
                 if (!isset($definitions[$group][$slug])) {
                     continue;
                 }
-                foreach (GameCatalog::TIERS as $tier) {
+                foreach (GameCatalog::availableTiers($definitions[$group][$slug]) as $tier) {
                     $expected = $this->requirements->forTier($this->catalog->get($group, $slug), $tier);
                     $actual = $this->requirements->forTier($definitions[$group][$slug], $tier);
                     if ($actual != $expected) {

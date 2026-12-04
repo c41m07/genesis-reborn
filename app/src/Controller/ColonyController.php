@@ -12,7 +12,7 @@ use App\Service\Player\{FirstStepsView, LeaderboardService, PreferencesService, 
 use App\Service\Catalog\GameCatalog;
 use App\Service\Guild\{GuildHallFunding, GuildRelayTraffic};
 use App\Service\Market\{MarketTerms, MarketTraffic};
-use App\Service\Fleet\{GalaxyGeometry, MovementCalculator};
+use App\Service\Fleet\{GalaxyGeometry, IntergalacticDeparturePolicy, MovementCalculator};
 use App\Manager\GameManager;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\{Request, Response, JsonResponse};
@@ -35,6 +35,7 @@ final class ColonyController extends AbstractController
         private LiveRegionResponse $liveResponses,
         private GalaxyGeometry $galaxyGeometry,
         private MovementCalculator $movementCalculator,
+        private IntergalacticDeparturePolicy $intergalacticDepartures,
         private GuildHallRepository $guildHalls,
         private GuildHallFunding $hallFunding,
         private GuildRelayTraffic $guildRelay,
@@ -557,6 +558,17 @@ final class ColonyController extends AbstractController
         if ($selectedId > 0 && $selectedSystem === null) {
             throw $this->createNotFoundException('Système inaccessible dans cet univers.');
         }
+        $mapIntergalactic = $mapOrigin !== null && $selectedGalaxy !== null
+            && $mapOrigin->solarSystem->galaxy->id !== $selectedGalaxy->id;
+        $mapCorridorError = null;
+        if ($mapIntergalactic && $selectedSystem !== null) {
+            try {
+                $this->intergalacticDepartures->corridor($m, $mapOrigin, $selectedSystem['system'], 'explore', false);
+            } catch (\DomainException $error) {
+                $mapCorridorError = $error->getMessage();
+            }
+        }
+        $mapIntergalacticAttacks = [];
         $mapStock = [];
         $mapFleetLimit = max(1, (int) ($catalog->forUniverse($m->universe)['limits']['max_fleet_size'] ?? 1000000));
         if ($mapOrigin) {
@@ -596,9 +608,16 @@ final class ColonyController extends AbstractController
         $mapConquerable = [];
         $mapReinforceable = [];
         $mapContestable = [];
+        // Partager les lectures de protection par commandant, comme dans le sélecteur de destinations.
+        $crossAttackFilter = $mapIntergalactic && $mapCorridorError === null
+            ? $this->combats->attackFilter($m, candidates: $discoveredPlanets)
+            : null;
         foreach ($systems as $row) {
             foreach ($row['planets'] as $planet) {
-                if ($planet->npcPlanet || $planet->owner?->isForgotten()) {
+                if ($crossAttackFilter !== null && $planet->owner?->id !== $m->id) {
+                    $mapIntergalacticAttacks[$planet->id] = $crossAttackFilter($planet);
+                }
+                if (!$mapIntergalactic && ($planet->npcPlanet || $planet->owner?->isForgotten())) {
                     $mapConquerable[$planet->id] = $this->combats->canConquer($m, $planet);
                 }
                 $occupation = $this->occupations->activeFor($planet);
@@ -606,8 +625,10 @@ final class ColonyController extends AbstractController
                     continue;
                 }
                 $mapOccupations[$planet->id] = $occupation;
-                $mapReinforceable[$planet->id] = $this->combats->canDefend($m, $planet);
-                $mapContestable[$planet->id] = $this->combats->canAttack($m, $planet);
+                if (!$mapIntergalactic) {
+                    $mapReinforceable[$planet->id] = $this->combats->canDefend($m, $planet);
+                    $mapContestable[$planet->id] = $this->combats->canAttack($m, $planet);
+                }
             }
         }
         $mapPlanetRelations = [];
@@ -708,6 +729,9 @@ final class ColonyController extends AbstractController
             'planet' => $request->query->has('colony') ? $mapOrigin : null,
             'chrome' => $chrome,
             'map_origin' => $mapOrigin,
+            'map_intergalactic' => $mapIntergalactic,
+            'map_corridor_error' => $mapCorridorError,
+            'map_intergalactic_attacks' => $mapIntergalacticAttacks,
             'map_tiers' => $catalog->tiers(),
             'map_mission_ships' => $mapMissionShips,
             'map_fleet_limit' => $mapFleetLimit,

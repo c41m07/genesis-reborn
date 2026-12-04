@@ -45,6 +45,46 @@
             {% include 'admin/_universe_settings.html.twig' %}
         </section>
     </div>
+    <section class="panel console-decision" aria-labelledby="galaxy-expansion-title" id="extension-galactique" tabindex="-1">
+        <h2 id="galaxy-expansion-title">Ajouter une galaxie</h2>
+        <p>Prépare une nouvelle galaxie dans {{ universe.name }} sans réinitialiser la carte ni modifier les systèmes, planètes ou flottes existants.</p>
+        <p id="galaxy-expansion-status">{% if canOpenGalaxy %}<strong>Recette.</strong> L’ouverture n’a lieu qu’après confirmation.{% else %}<strong>Aperçu uniquement.</strong> L’ouverture est indisponible sur cet environnement.{% endif %}</p>
+        <form method="post" action="{{ path('app_admin_universe_galaxy_preview', {id: universe.id}) }}#extension-galactique" class="admin-settings-form d-grid">
+            <input type="hidden" name="_token" value="{{ csrf_token('admin_galaxy_preview_' ~ universe.id) }}">
+            <label for="galaxy-expansion-systems">Nombre de systèmes dans la nouvelle galaxie</label>
+            <input id="galaxy-expansion-systems" name="galaxy_systems" type="number" min="1" max="{{ galaxyMaxSystems }}" step="1" required value="{{ galaxySystems }}" aria-describedby="galaxy-expansion-range{% if galaxyPreviewError %} galaxy-expansion-error{% endif %}"{% if galaxyPreviewError %} aria-invalid="true"{% endif %}>
+            <p id="galaxy-expansion-range">De 1 à {{ galaxyMaxSystems }} systèmes.</p>
+            {% if galaxySources|length > 1 %}
+                <div>
+                    <label for="galaxy-expansion-source">Galaxie à raccorder</label>
+                    <select id="galaxy-expansion-source" name="origin_galaxy" required>
+                        <option value="">Sélectionner la galaxie de raccordement</option>
+                        {% for sourceGalaxy in galaxySources %}<option value="{{ sourceGalaxy.id }}"{% if sourceGalaxy.id == galaxySourceId %} selected{% endif %}>{{ sourceGalaxy.name }}</option>{% endfor %}
+                    </select>
+                </div>
+            {% endif %}
+            {% if galaxyPreviewError %}<p id="galaxy-expansion-error" role="alert">{{ galaxyPreviewError }}</p>{% endif %}
+            <div class="admin-design-actions"><button type="submit" class="secondary">Aperçu de la galaxie</button></div>
+        </form>
+        {% if galaxyPreview %}
+            <div role="status" id="galaxy-expansion-preview">
+                <h3>{{ galaxyPreview.galaxyName }}</h3>
+                <p>{{ galaxyPreview.systems }} système{{ galaxyPreview.systems == 1 ? '' : 's' }} et {{ galaxyPreview.planetCount() }} emplacements planétaires à créer. {{ galaxyPreview.existingGalaxies }} galaxie{{ galaxyPreview.existingGalaxies == 1 ? '' : 's' }} actuellement.</p>
+                <p><strong>Passage</strong> : {{ galaxyPreview.originCoordinates }} ↔ {{ galaxyPreview.destinationCoordinates }}, {{ galaxyPreview.distance }} UA dans chaque sens.</p>
+                <p>Aucune modification enregistrée.</p>
+            </div>
+            {% if galaxyConfirmationToken %}
+                <form method="post" action="{{ path('app_admin_universe_galaxy_open', {id: universe.id}) }}" class="admin-settings-form d-grid" aria-labelledby="galaxy-confirm-title">
+                    <h3 id="galaxy-confirm-title">Confirmer l’ouverture</h3>
+                    <input type="hidden" name="_token" value="{{ csrf_token('admin_galaxy_open_' ~ universe.id) }}">
+                    <input type="hidden" name="preview_token" value="{{ galaxyConfirmationToken }}">
+                    <p>La galaxie et son corridor seront ouverts ensemble. Les nouveaux joueurs commencent dans la première galaxie tant qu’il reste des places. Les attaques intergalactiques sont possibles après recherche de Navigation intergalactique.</p>
+                    <label class="admin-feature-toggle"><input type="checkbox" name="confirmed" value="1" required> Je confirme l’ouverture de {{ galaxyPreview.galaxyName }} dans {{ universe.name }}.</label>
+                    <div class="admin-design-actions"><button type="submit" class="primary">Ouvrir {{ galaxyPreview.galaxyName }}</button></div>
+                </form>
+            {% endif %}
+        {% endif %}
+    </section>
     <details class="admin-danger-zone">
         <summary>Zone de suppression définitive</summary>
         <p class="admin-design-badge admin-design-badge--danger">Opération irréversible</p>

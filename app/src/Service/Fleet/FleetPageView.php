@@ -21,6 +21,7 @@ final class FleetPageView
         private \App\Service\Market\MarketTraffic $marketTraffic,
         private FleetCompositionService $compositions,
         private OccupationService $occupations,
+        private IntergalacticDeparturePolicy $intergalacticDepartures,
     ) {
     }
 
@@ -74,6 +75,10 @@ final class FleetPageView
             if ($parameters['planet'] && (!$target || !$this->destinations->canPrefill($member, $target, $mission)
                 || ($tutorialSpy && !FirstStepRewardPolicy::isNativeNpc($target)))) {
                 throw new \DomainException('Destination inaccessible.');
+            }
+            $deepTarget = $mission === 'explore' ? ($system ?? $target?->solarSystem) : $target;
+            if ($selectedPlanet && $deepTarget !== null) {
+                $this->intergalacticDepartures->corridor($member, $selectedPlanet, $deepTarget, $mission, false);
             }
             $choices = $this->destinations->choices($member, $mission, tutorialSpy: $tutorialSpy);
             $coordinates = '';

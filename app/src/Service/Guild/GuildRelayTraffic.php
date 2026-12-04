@@ -27,7 +27,8 @@ final readonly class GuildRelayTraffic
     {
         $visibleIds = [];
         foreach ($flights as $flight) {
-            if (($flight['watchApproach'] ?? false) && $flight['originSystemId'] !== null) {
+            if (($flight['watchApproach'] ?? false) && ($flight['originSystemId'] !== null || ($flight['intergalactic'] ?? false))
+                || ($flight['intergalactic'] ?? false) && ($flight['localLegs'] ?? []) !== []) {
                 $visibleIds[] = $flight['id'];
             }
         }

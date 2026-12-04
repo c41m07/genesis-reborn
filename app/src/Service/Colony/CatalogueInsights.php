@@ -223,6 +223,12 @@ final class CatalogueInsights
         }
         $maxLevel = max(1, (int) ($definition['max_level'] ?? 25));
         $type = $effect['type'] ?? null;
+        if ($type === 'intergalactic_navigation') {
+            return [[
+                'label' => 'Accès aux corridors ouverts',
+                'text' => ($afterRanks[$tier] ?? 0) >= 1 ? 'Accès permanent dans cet univers' : 'Non acquis',
+            ]];
+        }
         if (in_array($slug, ['signature_masking', 'intelligence_countermeasures', 'tactical_intelligence'], true)) {
             // L’espionnage arrondit la somme des niveaux pondérés des trois rangs.
             $effectiveLevel = static function (array $ranks): int {
@@ -378,7 +384,10 @@ final class CatalogueInsights
             'defenses',
         ] as $kind) {
             foreach ($catalog[$kind] ?? $this->catalog->all($kind) as $candidate) {
-                foreach (GameCatalog::TIERS as $tier) {
+                if (!$this->catalog->isAvailable($candidate)) {
+                    continue;
+                }
+                foreach (GameCatalog::availableTiers($candidate) as $tier) {
                     foreach ($this->requirements->forTier($candidate, $tier)[$group] ?? [] as $requirement) {
                         $slug = $requirement['slug'];
                         $sourceTier = $requirement['tier'] ?? 'basic';
@@ -422,6 +431,9 @@ final class CatalogueInsights
         ] as $kind) {
             foreach (GameCatalog::TIERS as $tier) {
                 foreach ($catalog[$kind] ?? $this->catalog->all($kind) as $slug => $base) {
+                    if (!$this->catalog->isAvailable($base) || !in_array($tier, GameCatalog::availableTiers($base), true)) {
+                        continue;
+                    }
                     $key = $kind . ':' . $slug . '-' . $tier;
                     $nodes[$key] = $this->technologyNode($kind, $slug, $tier, $base, $levels, $technologies, $catalog, $membership, $planet);
                 }

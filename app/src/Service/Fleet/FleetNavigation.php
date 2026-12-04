@@ -5,7 +5,10 @@ use App\Entity\Fleet;
 
 final class FleetNavigation
 {
-    public function __construct(private readonly GalaxyGeometry $geometry = new GalaxyGeometry())
+    public function __construct(
+        private readonly GalaxyGeometry $geometry = new GalaxyGeometry(),
+        private readonly IntergalacticNavigation $intergalactic = new IntergalacticNavigation(),
+    )
     {
     }
 
@@ -54,6 +57,19 @@ final class FleetNavigation
         try { $progress=$this->progress($fleet,$now); }
         catch(\DomainException) { return; }
         $fleet->navigation['active']=['status'=>$fleet->status,'progress'=>$progress,'at'=>$now->getTimestamp()];
+    }
+
+    /** Après règlement de l’aller et du séjour éventuel, sans relire un corridor pouvant être fermé. */
+    public function prepareNormalReturn(Fleet $fleet): void
+    {
+        if (!IntergalacticNavigation::usesV2($fleet->navigation)) {
+            return;
+        }
+
+        $quote = $this->intergalactic->returnQuote($fleet->navigation, $fleet->reservedFuel, (float) ($fleet->cargo['hydrogen'] ?? 0));
+        $fleet->navigation['return_legs'] = $quote['return_legs'];
+        $fleet->navigation['return_target'] = $quote['return_target'];
+        $fleet->travelSeconds = $quote['seconds'];
     }
 
     public function beginLeg(Fleet $fleet,\DateTimeImmutable $at): void

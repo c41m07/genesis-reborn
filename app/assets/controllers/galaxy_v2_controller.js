@@ -1170,10 +1170,56 @@ export default class extends Controller {
         return clamp((now - departure) / (arrival - departure), 0, 1);
     }
 
+    drawIntergalacticFlight(ctx, flight, now) {
+        const color = missionColors[flight.mission] || '#00d4ff';
+        const destination = flight.destinationSystem;
+        if (flight.watchApproach || !['traveling', 'returning'].includes(flight.status)) {
+            if (!destination) return;
+            const point = this.galaxyPoint(destination);
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(point.x, point.y, 13, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+            return;
+        }
+
+        const progress = this.flightProgress(flight, now);
+        const active = flight.mapLegs?.find(leg => progress >= leg.start && progress < leg.end);
+        if (!active) return; // Dans le corridor, aucun point sur la carte.
+        const origin = this.systemById.get(active.fromSystemId);
+        const target = this.systemById.get(active.toSystemId);
+        if (!origin || !target) return;
+        const from = this.galaxyPoint(origin), to = this.galaxyPoint(target);
+        if (origin === target) {
+            this.drawFlightArrow(ctx, from.x + 14, from.y - 10, 1, 0, color);
+            return;
+        }
+
+        const dx = to.x - from.x, dy = to.y - from.y;
+        const part = (progress - active.start) / (active.end - active.start);
+        const fraction = active.fromFraction + part * (active.toFraction - active.fromFraction);
+        ctx.save();
+        ctx.strokeStyle = color + '99';
+        ctx.setLineDash([4, 7]);
+        ctx.beginPath();
+        ctx.moveTo(from.x + dx * active.fromFraction, from.y + dy * active.fromFraction);
+        ctx.lineTo(from.x + dx * active.toFraction, from.y + dy * active.toFraction);
+        ctx.stroke();
+        ctx.restore();
+        this.drawFlightArrow(ctx, from.x + dx * fraction, from.y + dy * fraction, dx, dy, color);
+    }
+
     drawFlights(ctx) {
         const now = Date.now() + this.serverClockOffset;
         for (const flight of [...this.flights, ...this.campaignFlights, ...this.marketFlights]) {
             if (flight.guildFlight && !this.showGuildFlights) continue;
+            if (flight.intergalactic) {
+                this.drawIntergalacticFlight(ctx, flight, now);
+                continue;
+            }
             let origin = flight.originSystem;
             let destination = flight.destinationSystem;
             const originInGalaxy = flight.originGalaxy === this.gameMap.galaxy;
@@ -2371,7 +2417,7 @@ export default class extends Controller {
             }
             if (!(flight.watchStart || flight.departureAt) || flight.recallRoute?.hidden) continue;
             const progress = this.flightProgress(flight, now);
-            const returning = flight.status === 'returning' && (!flight.forwardRoute || Boolean(flight.recallRoute));
+            const returning = !flight.intergalactic && flight.status === 'returning' && (!flight.forwardRoute || Boolean(flight.recallRoute));
             // Un rappel vers l’origine retrace la fraction déjà parcourue. Un repli vers
             // une autre colonie n’a pas de segments figés pour sa nouvelle destination.
             if (flight.recallRoute && (flight.recallRoute.returnSystemId !== flight.originSystemId
@@ -2380,7 +2426,7 @@ export default class extends Controller {
             let leg = flight.localLegs?.find(segment => segment.systemId === system.id
                 && routeProgress >= segment.start && routeProgress <= segment.end);
             // Pour un ancien vol entièrement local, les deux positions et l’ETA suffisent.
-            if (!leg && !flight.localLegs?.length && flight.originSystemId === system.id && flight.destinationSystemId === system.id) {
+            if (!flight.intergalactic && !leg && !flight.localLegs?.length && flight.originSystemId === system.id && flight.destinationSystemId === system.id) {
                 leg = { from: Number(flight.originCoordinates.split(':').at(-1)),
                     to: Number(flight.destinationCoordinates.split(':').at(-1)), start: 0, end: 1 };
                 if (!flight.destinationPlanetId) leg.to = flight.mission === 'guild_hall_convoy' ? 0 : 10;
@@ -2395,11 +2441,14 @@ export default class extends Controller {
             ctx.strokeStyle = color + '99';
             ctx.setLineDash([4, 7]);
             ctx.beginPath();
-            ctx.moveTo(start.x, start.y);
-            ctx.lineTo(end.x, end.y);
+            const fromFraction = leg.fromFraction ?? 0;
+            const toFraction = leg.toFraction ?? 1;
+            const fraction = fromFraction + part * (toFraction - fromFraction);
+            ctx.moveTo(start.x + dx * fromFraction, start.y + dy * fromFraction);
+            ctx.lineTo(start.x + dx * toFraction, start.y + dy * toFraction);
             ctx.stroke();
             ctx.restore();
-            this.drawFlightArrow(ctx, start.x + dx * part, start.y + dy * part,
+            this.drawFlightArrow(ctx, start.x + dx * fraction, start.y + dy * fraction,
                 returning ? -dx : dx, returning ? -dy : dy, color);
         }
     }
@@ -2626,6 +2675,13 @@ export default class extends Controller {
 
     updateFlightTimers() {
         const now = Date.now() + this.serverClockOffset;
+        for (const flight of this.flights) {
+            if (!flight.transitRanges?.length) continue;
+            const stage = this.fleetLogTarget.querySelector(`[data-flight-id="${flight.id}"] [data-intergalactic-stage]`);
+            if (!stage) continue;
+            const progress = this.flightProgress(flight, now);
+            stage.hidden = !flight.transitRanges.some(range => progress >= range.start && progress < range.end);
+        }
         this.element.querySelectorAll('[data-galaxy-v2-countdown]').forEach((element) => {
             const arrival = Date.parse(element.dataset.galaxyV2Countdown || '');
             if (!Number.isFinite(arrival)) return;
