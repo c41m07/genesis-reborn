@@ -525,6 +525,9 @@ final class CombatEventService
                     'player_universe_id' => $membershipId,
                     'role' => $role,
                     'report_origin_system_id' => (int) ($fleet->navigation['origin'][0] ?? $fleet->homePlanet->solarSystem->id),
+                    'report_origin_position' => $fleet->navigation !== null
+                        ? ($fleet->navigation['origin'][4] ?? null)
+                        : $fleet->homePlanet->position,
                     'camp' => $camp,
                     'arrival_at' => $participant->arrivalAt->format(DATE_ATOM),
                     'arrival_round' => $arrivalRound,

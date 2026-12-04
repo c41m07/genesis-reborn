@@ -129,12 +129,12 @@ final class ReportArchiveTest extends WebTestCase
             'loot' => ['total' => [], 'source_player_universe_id' => $victim->id],
             'participants' => [
                 ['fleet_id' => $first->fleet->id, 'player_universe_id' => $first->playerUniverse->id, 'role' => 'attacker',
-                    'report_origin_system_id' => $known->id, 'units' => [
+                    'report_origin_system_id' => $known->id, 'report_origin_position' => 3, 'units' => [
                         ['slug' => 'fighter', 'label' => 'Chasseur d’assaut orbital', 'tier' => 'superior', 'quantity' => 16],
                         ['slug' => 'fighter', 'label' => 'Chasseur d’assaut orbital', 'tier' => 'intermediate', 'quantity' => 8],
                     ]],
                 ['fleet_id' => $secondFleet->id, 'player_universe_id' => $second->playerUniverse->id, 'role' => 'attacker',
-                    'report_origin_system_id' => $unknown->id],
+                    'report_origin_system_id' => $unknown->id, 'report_origin_position' => 5],
             ],
         ];
 
@@ -162,6 +162,8 @@ final class ReportArchiveTest extends WebTestCase
         $this->client->loginUser($this->recipient);
         $page = $this->client->request('GET', $url);
         self::assertSelectorTextSame('#combat-opponents strong', 'ArchiveOwner');
+        self::assertCount(1, $page->filter('[data-opponent-coordinates]'));
+        self::assertSelectorTextSame('[data-opponent-coordinates]', '· '.$known->galaxy->coordinateCode().':'.$known->number().':3');
         self::assertSelectorTextSame('.rr-army .rr-rank[aria-label*="Intermédiaire · 8 engagés"] [data-rank-loss]', '−2');
         self::assertSelectorTextSame('.rr-army .rr-rank[aria-label*="Supérieur · 16 engagés"] [data-rank-loss]', '−3');
         self::assertSelectorTextSame('#combat-rounds .rr-rank[aria-label*="Supérieur · 16 engagés"] [data-rank-loss]', '−1');
@@ -174,6 +176,7 @@ final class ReportArchiveTest extends WebTestCase
         $this->client->loginUser($this->player);
         $this->client->request('GET', $url);
         self::assertSelectorTextSame('#combat-opponents small', 'Identité inconnue.');
+        self::assertSelectorNotExists('[data-opponent-coordinates]');
         $em = self::getContainer()->get(EntityManagerInterface::class);
         $discovery = new PlayerDiscovery();
         $discovery->playerUniverse = $em->find(Player::class, $this->player->id)->currentPlayerUniverse;
@@ -182,6 +185,7 @@ final class ReportArchiveTest extends WebTestCase
         $em->flush();
         $this->client->request('GET', $url);
         self::assertSelectorTextSame('#combat-opponents strong', 'ArchiveRecipient');
+        self::assertSelectorTextSame('[data-opponent-coordinates]', '· '.$event->planet->coordinates());
     }
 
     public function testHistoricalCombatDistinguishesZeroLootFromUnattributedLoot(): void

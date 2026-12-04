@@ -108,7 +108,7 @@ Northpol et la campagne pirate emploient Composition, Destination et Confirmatio
 
 ## Rapports et suivi administrateur
 
-- Combat : le rapport privé nomme le commandant ciblé si le joueur a découvert le système défendu. En défense, chaque commandant attaquant est identifié si son système de départ est découvert par le lecteur, y compris après le combat. Sinon son identité reste masquée. Les noms ajoutés à ce bloc ne figurent pas dans la fiche partagée.
+- Combat : le rapport privé nomme le commandant ciblé si le joueur a découvert le système défendu. En défense, chaque commandant attaquant est identifié si son système de départ est découvert par le lecteur, y compris après le combat. La coordonnée planétaire de destination ou de départ est affichée à côté du nom uniquement si le système est découvert et la position connue. Un départ depuis le Hall n’indique pas de position planétaire. Les noms et les coordonnées de ce bloc ne figurent pas dans la fiche partagée.
 - Combat : dans chaque case de rang, le chiffre des pertes est placé immédiatement sous le nombre engagé. Le détail par round reprend les pertes de ce round seulement.
 - Combat : les attaquants restent à gauche et les défenseurs à droite, avec le même ordre de lecture sur mobile. Sous les pertes des défenseurs, « Ressources pillées » indique au propriétaire débité les quantités prélevées sur la colonie, séparément du coût de remplacement des unités. « Butin embarqué » reste propre aux flottes du joueur attaquant. La fiche partagée n’affiche pas le détail privé du défenseur. Un relevé sans attribution fiable affiche un état indisponible, pas zéro.
 

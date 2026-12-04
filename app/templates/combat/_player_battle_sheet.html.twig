@@ -11,8 +11,10 @@
 {% if opponent_identities is defined and not shared_report|default(false) %}
     <section class="rr-card rr-inline" id="combat-opponents">
         <h2>{{ viewer_defends ? 'Commandants attaquants' : 'Commandant ciblé' }}</h2>
-        {% if opponent_identities.names %}<strong>{{ opponent_identities.names|join(' · ') }}</strong>{% endif %}
-        {% if opponent_identities.hidden %}<small>{{ opponent_identities.names ? 'D’autres identités restent inconnues.' : 'Identité inconnue.' }}</small>{% endif %}
+        {% for opponent in opponent_identities.opponents %}
+            <span><strong>{{ opponent.name }}</strong>{% if opponent.coordinates %} <span class="rr-muted" data-opponent-coordinates>· {{ opponent.coordinates|join(' / ') }}</span>{% endif %}</span>
+        {% endfor %}
+        {% if opponent_identities.hidden %}<small>{{ opponent_identities.opponents ? 'D’autres identités restent inconnues.' : 'Identité inconnue.' }}</small>{% endif %}
     </section>
 {% endif %}
 <div id="combat-losses" class="rr-pair">{% for side,camp in camps %}{% set ships = board[side].ships %}
