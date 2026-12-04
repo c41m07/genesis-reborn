@@ -1064,9 +1064,10 @@ Chaque nouveau départ prélève tout le carburant du devis sur sa colonie.
 
 L’hydrogène chargé comme fret suit les mêmes règles de dépôt que les autres
 ressources. Des silos pleins ne bloquent pas le stationnement : les vaisseaux
-s'installent sur la colonie de destination et le surplus reste dans **Flottes →
-À quai et stationnements → Fret à quai**. Il peut être déchargé dès qu’il y a de
-la place. Les vaisseaux laissés à quai doivent pouvoir porter ce fret.
+s’installent et chaque silo reçoit ce qui tient. Le surplus du trajet est perdu
+à l’installation, y compris après un rappel ou un repli. La notification
+d’arrivée signale la perte. Le fret déjà à quai reste disponible au déchargement
+manuel. Ce changement ne concerne pas les missions Transport ou les convois de guilde.
 
 Si la destination est perdue, repli vers l’origine si elle reste possédée et
 atteignable avec la réserve, sinon vers la colonie possédée atteignable au trajet
@@ -1109,7 +1110,7 @@ Un retrait quotidien par **compte**, tous univers confondus. Le jour change à m
 | Jour | Cadeau | Effet |
 | --- | --- | --- |
 | 1 | Moteurs économes | −20 % de carburant de trajet au départ : transport, stationnement, exploration et colonisation ; la réserve et le profil de rappel sont figés. |
-| 2 | Soutes modulaires | +20 % de capacité de fret pour transport et stationnement, hors réservoir. Un excédent revenu n’est pas détruit ; il est à décharger avant de redéployer des vaisseaux si la réserve ne tient plus. |
+| 2 | Soutes modulaires | +20 % de capacité de fret pour transport et stationnement, hors réservoir. Chaque mission conserve ses propres règles de dépôt. Pour un stationnement, le surplus qui ne tient pas dans les silos à l’installation est perdu. |
 | 3 | Coffres renforcés | Part d’entrepôt protégée du pillage doublée, de 10 % à 20 % avec le réglage habituel, relevée au début d’un combat. |
 | 4 | Défense renforcée | +10 % de dégâts en défense PvP ; flotte et défenses au sol. |
 | 5 | Offensive renforcée | +10 % de dégâts en attaque PvP. |

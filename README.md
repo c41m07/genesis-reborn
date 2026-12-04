@@ -683,8 +683,9 @@ personnalisée reste disponible pour chaque mission, sans contourner les droits
 serveur, la découverte ou les protections. Les recherches sont limitées à
 20 suggestions compatibles de cet univers. [Stationnement et reprise](docs/DESTINATIONS_STATIONNEMENT.md)
 déplacent la base à l’arrivée, sans retour automatique, même si les silos sont
-pleins. Le surplus reste dans **Flottes → À quai et stationnements → Fret à quai**
-jusqu’à son déchargement. Le carburant restant du trajet n’est pas récupéré.
+pleins. Seul le fret qui tient dans les silos est déposé ; le surplus de ce trajet
+est perdu. Le fret déjà à quai est conservé. Le carburant restant du trajet n’est
+pas récupéré.
 
 ### Rapports personnels et attribution administrative
 

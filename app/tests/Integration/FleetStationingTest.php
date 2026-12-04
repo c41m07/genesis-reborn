@@ -83,7 +83,7 @@ final class FleetStationingTest extends WebTestCase
         self::assertEqualsWithDelta(0, $this->stock($this->target)->storedFuel, 1e-8);
     }
 
-    public function testTimedCivilFreightIsLoadedAndUnloadedWithoutAffectingFuel(): void
+    public function testTimedCivilFreightCanBeLoadedWithoutAffectingFuelAndObeysArrivalStorage(): void
     {
         $membership = $this->player->currentPlayerUniverse;
         $fleets = self::getContainer()->get(FleetService::class);
@@ -104,8 +104,9 @@ final class FleetStationingTest extends WebTestCase
         $this->clock->sleep(TimedBoostEffects::ACTIVE_SECONDS);
         $this->arrive($fleet);
         $full = $this->stock($this->target);
-        // La colonie cible et sa soute à quai conservent la totalité après l’expiration.
-        self::assertSame($amount, (int) $full->cargo['metal']);
+        // La capacité de départ reste acquise en route, mais un silo plein ne reçoit aucun fret.
+        self::assertSame([], $full->cargo);
+        self::assertEqualsWithDelta(1e8, $targetStock->currentStock, 1e-8);
     }
 
     private function activateTimedBoost(string $effect): void
@@ -122,14 +123,14 @@ final class FleetStationingTest extends WebTestCase
         self::getContainer()->get(TimedBoostUseService::class)->activate($item->playerUniverse, $item->id, str_repeat('f', 32));
     }
 
-    public function testArrivalMovesBaseOnceAndKeepsOnlyFreightOverflow(): void
+    public function testArrivalMovesBaseOnceAndDiscardsOverflow(): void
     {
         $fleet=$this->send(['metal'=>100,'hydrogen'=>50]);$token=$fleet->dispatchToken;
         foreach($this->em->getRepository(PlanetResource::class)->findBy(['planet'=>$this->target]) as $row) {$row->currentStock=1e8;$row->lastUpdatedAt=$this->clock->now();}
         $this->em->flush();self::assertNull($this->stock($this->target));$this->arrive($fleet);
         self::assertSame('completed',$fleet->status);self::assertNull($fleet->arrivalAt);$idle=$this->stock($this->target);
         self::assertNotNull($idle);self::assertEqualsWithDelta(0,$idle->storedFuel,1e-8);
-        self::assertEqualsWithDelta(100,$idle->cargo['metal'],1e-8);self::assertEqualsWithDelta(50,$idle->cargo['hydrogen'],1e-8);
+        self::assertSame([],$idle->cargo);
         self::assertSame(2,$this->em->getRepository(FleetShip::class)->findOneBy(['fleet'=>$idle,'slug'=>'transport'])->quantity);
         self::getContainer()->get(FleetService::class)->arrive($fleet->id,$token);
         self::assertEqualsWithDelta(0,$idle->storedFuel,1e-8);self::assertSame(4,(int)$this->em->getConnection()->fetchOne('SELECT SUM(quantity) FROM fleet_ship'));
@@ -137,7 +138,7 @@ final class FleetStationingTest extends WebTestCase
         self::assertSame(0,(int)$this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM player_boost'));
     }
 
-    public function testWorkerInstallsAtDeadlineWhenSilosAreFullAndKeepsFreightAtDock(): void
+    public function testWorkerInstallsAtDeadlineAndDiscardsOnlyNewOverflow(): void
     {
         $container = self::getContainer();
         $destination = $this->target;
@@ -193,9 +194,8 @@ final class FleetStationingTest extends WebTestCase
         self::assertSame('completed', $this->em->find(Fleet::class, $fleetId)->status);
         $idle = $this->em->find(Fleet::class, $idleId);
         self::assertSame(3, $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $idle, 'slug' => 'transport'])->quantity);
-        self::assertEqualsWithDelta(125, $idle->cargo['metal'], 1e-8);
-        self::assertEqualsWithDelta(45, $idle->cargo['nano'], 1e-8);
-        self::assertEqualsWithDelta(50, $idle->cargo['hydrogen'], 1e-8);
+        self::assertEquals(['metal' => 25], $idle->cargo);
+        self::assertSame([], $this->em->find(Fleet::class, $fleetId)->cargo);
         self::assertEqualsWithDelta(0, $idle->storedFuel, 1e-8);
         foreach ($stocks as $slug => $id) {
             self::assertEqualsWithDelta($capacities[$slug]['capacity'], $this->em->find(PlanetResource::class, $id)->currentStock, 1e-8);
@@ -205,7 +205,7 @@ final class FleetStationingTest extends WebTestCase
         $arrivals = array_values(array_filter($notices, static fn (Notification $notice): bool =>
             str_starts_with($notice->message, 'Votre flotte est désormais basée')));
         self::assertCount(1, $arrivals);
-        self::assertStringContainsString('Le surplus est conservé dans « Fret à quai »', $arrivals[0]->message);
+        self::assertStringContainsString('Le fret excédant la capacité de stockage a été perdu', $arrivals[0]->message);
         self::assertStringNotContainsString('réserve', $arrivals[0]->message);
     }
 

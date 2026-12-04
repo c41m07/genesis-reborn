@@ -149,10 +149,10 @@ final class FleetStationing
 
     private function install(Fleet $fleet,Planet $planet): void
     {
-        $hasOverflow = $this->hold->install($fleet, $planet);
+        $hasOverflow = $this->hold->install($fleet, $planet, discardOverflow: true);
         $message = 'Votre flotte est désormais basée sur '.$planet->name.'.';
         if ($hasOverflow) {
-            $message .= ' Le surplus est conservé dans « Fret à quai », dans Flottes → À quai et stationnements.';
+            $message .= ' Le fret excédant la capacité de stockage a été perdu.';
         }
         $this->notifications->enqueue($fleet->playerUniverse, $message, journalKind: 'arrival');
     }

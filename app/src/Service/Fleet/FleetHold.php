@@ -65,8 +65,8 @@ final class FleetHold
         });
     }
 
-    /** Arrivée sous les verrous de participation, planète et flotte ; indique si du fret de ce trajet reste à quai. */
-    public function install(Fleet $fleet, Planet $planet): bool
+    /** Sous les verrous de participation, planète et flotte ; indique si les silos n’ont pas pu recevoir une partie du fret. */
+    public function install(Fleet $fleet, Planet $planet, bool $discardOverflow = false): bool
     {
         if($planet->owner?->id!==$fleet->playerUniverse->id || $planet->solarSystem->galaxy->universe->id!==$fleet->playerUniverse->universe->id) {
             throw new \DomainException('La nouvelle base ne vous appartient pas dans cet univers.');
@@ -84,8 +84,11 @@ final class FleetHold
             if ($amount <= 0) {
                 continue;
             }
-            $idle->cargo[$slug] = ($idle->cargo[$slug] ?? 0) + $amount;
             $hasOverflow = true;
+            // Seul le stationnement ordinaire perd le surplus de ce trajet. Le fret déjà à quai reste intact.
+            if (!$discardOverflow) {
+                $idle->cargo[$slug] = ($idle->cargo[$slug] ?? 0) + $amount;
+            }
         }
         foreach ($this->repo->all(FleetShip::class, ['fleet' => $fleet]) as $ship) {
             $stock = $this->repo->one(FleetShip::class, ['fleet' => $idle, 'slug' => $ship->slug, 'tier' => $ship->tier]) ?? new FleetShip();

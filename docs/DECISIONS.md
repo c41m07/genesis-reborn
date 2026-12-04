@@ -2496,3 +2496,13 @@ Dans **Planètes → Mes colonies**, le propriétaire voit les points des seuls 
 ## 1er décembre 2026 — Captures en messagerie
 
 Les conversations privées, de guilde et du canal Global acceptent une image jointe ou collée et proposent des boutons de mise en forme. Les images externes en Markdown restent désactivées.
+
+## 4 décembre 2026 — Surplus à l’arrivée d’un stationnement
+
+Le propriétaire remplace la conservation du surplus par sa perte à
+l’installation d’une mission Stationnement. Les vaisseaux rejoignent leur base
+même quand les silos sont pleins. Chaque silo reçoit ce qu’il peut stocker à
+l’arrivée ; le reste du fret de ce trajet est perdu et la notification le signale.
+La règle s’applique aussi à l’arrivée après un rappel ou un repli. Tant qu’un
+stationnement attend un repli, le fret reste embarqué. Aucun retrait rétroactif
+du fret déjà à quai, aucun changement pour le transport ou les convois de guilde.
