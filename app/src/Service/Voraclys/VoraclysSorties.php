@@ -220,6 +220,6 @@ final readonly class VoraclysSorties
             'deadline' => $state['bite_due'] ?? $state['impact_at'] ?? null, 'target' => $quote['target']->id, 'rules' => $state['rules'],
             'composition' => $quote['composition'], 'seconds' => $quote['seconds'],
             'total_fuel' => $quote['total_fuel'], 'planet_fuel' => $quote['planet_fuel'],
-        ];
+        ] + (isset($state['current_rules_revision']) ? ['rules_revision' => $state['current_rules_revision']] : []);
     }
 }

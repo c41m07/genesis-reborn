@@ -4,8 +4,8 @@
     {% include 'admin/_seasonal_events_navigation.html.twig' %}
     <div class="page-heading"><div><h1>Préparer le calendrier de l’Avent</h1><p>Choisissez où et quand afficher le calendrier. Les portes s’ouvrent du 1er au 24 décembre à minuit, heure de Paris.</p></div><a class="secondary" href="{{ path('app_admin_game_events') }}">Liste des événements</a></div>
     {% if published %}
-        <section class="panel" aria-labelledby="advent-published"><h2 id="advent-published">Calendriers programmés</h2><ul>
-            {% for window in published %}<li>{{ window.universe.name }} · {{ window.name }} · du {{ window.visibleFrom|date('d/m/Y H:i', player_timezone()) }} au {{ window.visibleUntil|date('d/m/Y H:i', player_timezone()) }} ({{ player_timezone() }})</li>{% endfor %}
+        <section class="panel" aria-labelledby="advent-published"><h2 id="advent-published">Calendriers en cours et programmés</h2><ul>
+            {% for window in published %}<li>{{ window.universe.name }} · {{ window.name }} · du {{ window.visibleFrom|date('d/m/Y H:i', player_timezone()) }} au {{ window.visibleUntil|date('d/m/Y H:i', player_timezone()) }} ({{ player_timezone() }}) · <a href="{{ path('app_admin_game_event_advent_edit', {id: window.id}) }}" aria-label="Modifier {{ window.name }} dans {{ window.universe.name }}">Modifier</a></li>{% endfor %}
         </ul></section>
     {% endif %}
     {% if readouts %}
@@ -17,6 +17,9 @@
                     {% set edition = readout.edition %}
                     <li data-advent-readout="{{ edition.id }}">
                         <h3>{{ edition.name }} · {{ edition.season }}</h3>
+                        {% if readout.state not in ['legacy', 'closed_missing'] %}
+                            <p><a href="{{ path('app_admin_advent_offers', {id: edition.id}) }}">Gérer les cadeaux à venir de la saison {{ edition.season }}</a></p>
+                        {% endif %}
                         {% if readout.state == 'legacy' %}
                             <p>Ancien format : aucun relevé de cohorte à reprendre.</p>
                         {% else %}

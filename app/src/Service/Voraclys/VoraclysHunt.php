@@ -72,7 +72,7 @@ final readonly class VoraclysHunt
                 $state['round_due'] = $state['first_contact'] + self::ROUND_SECONDS;
                 $state['health'] = VoraclysHealth::percentageAt($state['contact_health'],
                     isset($state['contact_rest']) ? new \DateTimeImmutable('@'.$state['contact_rest']) : null,
-                    new \DateTimeImmutable('@'.$state['first_contact']));
+                    new \DateTimeImmutable('@'.$state['first_contact']), VoraclysHealth::recovery($state));
                 $state['resting_since'] = null;
             }
         } elseif ($fleet->mission === VoraclysSorties::INTERCEPT) {
@@ -267,7 +267,7 @@ final readonly class VoraclysHunt
         $healthBefore = $state['health'];
         $result = $this->combat->strike($event, $fleets, in_array($phase, ['assault', 'pursuit'], true) ? null : $planet, $at->getTimestamp());
         if (!$result['present'] && $idle !== null) {
-            $state['health'] = VoraclysHealth::percentageAt($before, new \DateTimeImmutable('@'.$idle), $at);
+            $state['health'] = VoraclysHealth::percentageAt($before, new \DateTimeImmutable('@'.$idle), $at, VoraclysHealth::recovery($state));
         }
         $this->reports->record($event, $planet, $fleets, $result, $healthBefore, $at);
         $column = $phase === 'assault' ? 'damage_attack' : ($phase === 'cocoon' ? 'damage_cocoon' : 'damage_defense');
@@ -423,7 +423,7 @@ final readonly class VoraclysHunt
     private function freezeHealth(array &$state, \DateTimeImmutable $at): void
     {
         if (isset($state['resting_since']) && $state['phase'] !== 'cocoon') {
-            $state['health'] = VoraclysHealth::percentageAt($state['health'], new \DateTimeImmutable('@'.$state['resting_since']), $at);
+            $state['health'] = VoraclysHealth::at($state, $at);
         }
         $state['resting_since'] = null;
     }

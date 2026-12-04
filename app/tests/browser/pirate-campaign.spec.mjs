@@ -154,6 +154,13 @@ test('Campagne pirate : navigation, briefing discret et reconnaissance sans Java
       await intelPage.locator('[name="assumptions"]').check();
       await intelPage.getByRole('button', { name: 'Simuler 10 combats' }).click();
       await expect(intelPage.getByRole('heading', { name: 'Estimation sur 10 combats' })).toBeVisible();
+      const simulatedReports = intelPage.locator('#simulation-result .simulation-trial');
+      await expect(simulatedReports).toHaveCount(10);
+      await expect(intelPage.locator('#simulation-result .simulation-report-win')).toContainText(/\d+ %.*sur 10 essais/);
+      const firstReport = simulatedReports.first();
+      await firstReport.locator(':scope > summary').press('Enter');
+      await expect(firstReport.getByRole('heading', { name: 'Défenseurs' })).toBeVisible();
+      await expect(firstReport.getByRole('table', { name: /Défenseurs/ })).toContainText('Chasseur de patrouille');
       expect(queryIsolatedSql(project, 'SELECT COUNT(*) FROM pirate_attack_campaign WHERE reconnaissance_id=' + reportId)).toBe('0');
     } finally {
       await intelPage.close();

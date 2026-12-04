@@ -6,6 +6,7 @@ use App\Service\Player\PlayerTime;
 
 use App\Entity\{GameEvent, Player, Universe};
 use App\Repository\GameRepository;
+use App\Service\Admin\{GuidedEventTextEditor, GuidedProductionBonusEditor, VoraclysMechanicsEditor};
 use App\Service\Event\GameEventService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\{Request, Response};
@@ -14,6 +15,8 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('ROLE_ADMIN')]
 final class AdminGameEventController extends AbstractController
 {
+    public function __construct(private readonly VoraclysMechanicsEditor $voraclysMechanics) {}
+
     #[Route('/admin/events', name: 'app_admin_game_events', methods: ['GET', 'POST'])]
     #[Route('/admin/events/nouveau', name: 'app_admin_game_event_new', methods: ['GET', 'POST'])]
     public function index(
@@ -21,11 +24,28 @@ final class AdminGameEventController extends AbstractController
         GameRepository $repo,
         GameEventService $events,
         \App\Repository\AdminReadRepository $reads,
+        GuidedEventTextEditor $guidedEditor,
     ): Response
     {
         if ($request->attributes->get('_route') === 'app_admin_game_events' && !$request->isMethod('POST')) {
             $archived = $request->query->getBoolean('archived');
-            return $this->render('admin/events.html.twig', $reads->gameEvents($archived, $request->query->getInt('page', 1)) + ['archived' => $archived]);
+            $view = $reads->gameEvents($archived, $request->query->getInt('page', 1));
+            $editable = [];
+            $editableMechanics = [];
+            if (!$archived) {
+                foreach ($view['events'] as $event) {
+                    if ($guidedEditor->canEdit($event)) {
+                        $editable[$event->id] = true;
+                    } elseif ($this->voraclysMechanics->canEdit($event)) {
+                        $editableMechanics[$event->id] = true;
+                    }
+                }
+            }
+            return $this->render('admin/events.html.twig', $view + [
+                'archived' => $archived,
+                'guided_text_editable' => $editable,
+                'guided_voraclys_editable' => $editableMechanics,
+            ]);
         }
         $draft = [
             'name' => '',
@@ -60,13 +80,12 @@ final class AdminGameEventController extends AbstractController
         ]);
     }
     #[Route('/admin/events/{id}/edit', name: 'app_admin_game_event_edit', methods: ['GET', 'POST'], requirements: ['id' => '\d+'])]
-    public function edit(int $id, Request $request, GameEventService $events, GameRepository $repo): Response
+    public function edit(int $id, Request $request, GameEventService $events, GameRepository $repo, GuidedEventTextEditor $guidedEditor, GuidedProductionBonusEditor $productionEditor): Response
     {
         $event = $repo->find(GameEvent::class, $id);
         if (!$event) throw $this->createNotFoundException('Événement introuvable.');
-        // Les définitions guidées publiées conservent leur parcours et leur protection contre la réécriture.
-        if (!$request->isMethod('POST') && !empty($event->parameters['guided_key'])) {
-            throw $this->createAccessDeniedException('Cet événement ne peut pas être modifié par le formulaire avancé.');
+        if (!empty($event->parameters['guided_key'])) {
+            return $this->editGuidedText($event, $request, $guidedEditor, $productionEditor);
         }
         $draft = [
             'name' => $event->name, 'description' => $event->description, 'type' => $event->type,
@@ -91,6 +110,96 @@ final class AdminGameEventController extends AbstractController
             'draft' => $draft, 'editing' => $event, 'universes' => $repo->all(Universe::class),
             'types' => GameEventService::TYPES, 'statuses' => GameEventService::STATUSES,
         ]);
+    }
+
+    private function editGuidedText(GameEvent $event, Request $request, GuidedEventTextEditor $editor, GuidedProductionBonusEditor $productionEditor): Response
+    {
+        if (!$editor->canEdit($event)) {
+            throw $this->createAccessDeniedException('Le texte de cet événement guidé n’est pas modifiable.');
+        }
+
+        $draft = ['name' => $event->name, 'description' => $event->description];
+        $revision = $editor->revision($event);
+        $status = Response::HTTP_OK;
+        if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid('game_event_text_edit_'.$event->id, $request->request->getString('_token'))) {
+                throw $this->createAccessDeniedException('Formulaire expiré.');
+            }
+            $draft = [
+                'name' => $request->request->getString('name'),
+                'description' => $request->request->getString('description'),
+            ];
+            $revision = $request->request->getString('text_revision');
+            try {
+                $changed = $editor->edit($this->admin(), $event, $revision, $draft['name'], $draft['description']);
+                $this->addFlash('success', $changed ? 'Texte de l’événement modifié.' : 'Le texte de l’événement est inchangé.');
+                return $this->redirectToRoute('app_admin_game_events', status: Response::HTTP_SEE_OTHER);
+            } catch (\DomainException $error) {
+                $this->addFlash('error', $error->getMessage());
+                $status = Response::HTTP_UNPROCESSABLE_ENTITY;
+            }
+        }
+
+        return $this->renderGuidedEdit($event, $draft, $revision, $productionEditor, [], $status);
+    }
+
+    #[Route('/admin/events/{id}/bonus', name: 'app_admin_game_event_bonus_edit', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function editGuidedBonus(int $id, Request $request, GameRepository $repo, GuidedEventTextEditor $textEditor, GuidedProductionBonusEditor $editor): Response
+    {
+        $event = $repo->find(GameEvent::class, $id);
+        if (!$event instanceof GameEvent) {
+            throw $this->createNotFoundException('Événement introuvable.');
+        }
+        if (!$editor->canEdit($event) || !$this->isCsrfTokenValid('game_event_bonus_edit_'.$id, $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException('Action indisponible ou formulaire expiré.');
+        }
+
+        $actor = $this->admin();
+        $draft = [
+            'percentage' => $request->request->getString('percentage'),
+            'ends_at' => $request->request->getString('ends_at'),
+            'reason' => $request->request->getString('reason'),
+            'revision' => $request->request->getString('bonus_revision'),
+        ];
+        try {
+            if ($request->request->getString('time_basis') === '') {
+                throw new \DomainException('Rouvrez le formulaire pour afficher les heures dans votre fuseau.');
+            }
+            $canonical = PlayerTime::submitted($request, $actor, $draft, ['ends_at'], original: ['ends_at' => $event->endsAt]);
+            $changed = $editor->edit($actor, $event, $draft['revision'], $draft['percentage'], $canonical['ends_at'],
+                $draft['reason'], $request->request->getBoolean('confirmed'));
+            $this->addFlash('success', $changed ? 'Bonus de production modifié.' : 'Le bonus est inchangé.');
+            return $this->redirectToRoute('app_admin_game_events', status: Response::HTTP_SEE_OTHER);
+        } catch (\DomainException $error) {
+            $this->addFlash('error', $error->getMessage());
+        }
+
+        return $this->renderGuidedEdit($event, ['name' => $event->name, 'description' => $event->description],
+            $textEditor->revision($event), $editor, $draft, Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    private function renderGuidedEdit(
+        GameEvent $event, array $text, string $textRevision, GuidedProductionBonusEditor $editor, array $bonus, int $status,
+    ): Response {
+        $editable = $editor->canEdit($event);
+        if ($editable) {
+            $zone = new \DateTimeZone(PlayerTime::timezone($this->getUser()));
+            $bonus += [
+                'revision' => $editor->revision($event),
+                'percentage' => $event->parameters['percentage'],
+                'ends_at' => $event->endsAt->setTimezone($zone)->format('Y-m-d\TH:i'),
+                'reason' => '',
+            ];
+        }
+
+        return $this->render('admin/event_form.html.twig', [
+            'editing' => $event, 'draft' => $text,
+            'guided_text_revision' => $textRevision,
+            'guided_max_name' => GuidedEventTextEditor::MAX_NAME,
+            'guided_max_description' => GuidedEventTextEditor::MAX_DESCRIPTION,
+            'guided_bonus' => $editable ? $bonus : null,
+            'guided_voraclys' => $this->voraclysMechanics->canEdit($event),
+        ], new Response(status: $status));
     }
     #[Route('/admin/events/{id}/cancel', name: 'app_admin_game_event_cancel', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function cancel(int $id, Request $request, GameEventService $events): Response

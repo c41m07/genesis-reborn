@@ -1,37 +1,22 @@
 {% from 'ui/macros.html.twig' import icon %}
-<p>{{ trial.rounds_played }} rounds joués · pertes fictives, aucune unité réellement détruite.</p>
-<div class="simulation-versus d-grid">
-    {% for camp,title in {attacker:'Camp attaquant',defender:'Camp défenseur'} %}
-        {% set report = trial.report[camp] %}
-        <section class="simulation-camp" aria-labelledby="simulation-camp-{{ trial.seed }}-{{ camp }}">
-            <h3 id="simulation-camp-{{ trial.seed }}-{{ camp }}">{{ title }}</h3>
-            {% if report.rows %}
-                <table class="data-table simulation-losses w-100">
-                    <caption class="visually-hidden">{{ title }} · effectifs par type et rang</caption>
-                    <thead><tr><th scope="col">Unité</th><th scope="col">Engagés</th><th scope="col">Survivants</th><th scope="col">Pertes</th></tr></thead>
-                    <tbody>
-                    {% for row in report.rows %}
-                        <tr data-simulation-unit="{{ row.slug }}" data-simulation-tier="{{ row.tier }}">
-                            <th scope="row">{{ icon(unit_icons[row.slug]|default('fleet'), 'simulation-unit-icon') }} {{ row.label }}<small>{{ tier_labels[row.tier] }} · arrivée R{{ row.arrival }}</small></th>
-                            <td data-label="Engagés">{{ row.initial|quantity(0) }}</td>
-                            <td data-label="Survivants" class="{{ row.remaining ? 'simulation-survivors' : '' }}">{{ row.remaining|quantity(0) }}</td>
-                            <td data-label="Pertes" class="{{ row.lost ? 'report-loss' : '' }}">{{ row.lost ? '−' : '' }}{{ row.lost|quantity(0) }}</td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-                <p class="muted simulation-total">{{ report.initial|quantity(0) }} engagés · {{ report.remaining|quantity(0) }} survivants · {{ report.lost|quantity(0) }} {{ report.lost > 1 ? 'perdus' : 'perdu' }}</p>
+<p class="simulation-report-trial-meta">{{ trial.rounds_played }} rounds joués · graine {{ trial.seed }}</p>
+<p class="simulation-report-trial-meta">Par rang : effectif au départ, pertes (−), puis survivants. Les tirs sont regroupés par type.</p>
+{% include 'combat/_simulation_camps.html.twig' with {camps: trial.report, compact: false, tier_labels: tier_labels, unit_icons: unit_icons} only %}
+<details class="simulation-report-journal">
+    <summary><span class="simulation-journal-heading"><span class="simulation-board-eyebrow">Journal tactique</span><strong>Détail du combat par round</strong></span></summary>
+    {% for round in trial.round_reports %}
+        <details class="simulation-report-section"><summary>Round {{ round.number }} · {{ round.shots|quantity(0) }} tirs · {{ round.hits|quantity(0) }} touchés · {{ round.destroyed|quantity(0) }} destructions</summary>
+            {% if round.camps is not null %}
+                {% include 'combat/_simulation_camps.html.twig' with {camps: round.camps, compact: true, tier_labels: tier_labels, unit_icons: unit_icons} only %}
             {% else %}
-                <p>Aucune unité dans ce camp.</p>
+                <p>Cette ancienne simulation ne conserve que les totaux de ce round.</p>
             {% endif %}
-        </section>
+        </details>
+    {% else %}
+        <p>Aucun round joué.</p>
     {% endfor %}
-</div>
-<details><summary>Rounds et tirs</summary>
-<p class="muted">Total des deux camps, par round.</p>
-{% for round in trial.rounds %}<h3>Round {{ round.number }}</h3><p>{{ round.shots }} tirs · {{ round.hits }} impacts · {{ round.destroyed }} destructions</p>{% endfor %}
 </details>
-<details><summary>{{ trial.grouped_survivors|default(false) ? "Structure restante par groupe de survivants" : "Structure détaillée des survivants" }}</summary>
+<details class="simulation-report-section"><summary>{{ trial.grouped_survivors|default(false) ? "Structure restante par groupe de survivants" : "Structure détaillée des survivants" }}</summary>
     <ul>{% for unit in trial.survivors %}
         <li>{{ unit.camp == 'attacker' ? 'Attaque' : 'Défense' }} · {{ icon(unit_icons[unit.slug]|default('fleet'), 'simulation-unit-icon') }} {{ unit_labels[unit.slug].label|default(unit.slug|catalog_label) }} · {{ tier_labels[unit.tier] }}
             {% if trial.grouped_survivors|default(false) %}

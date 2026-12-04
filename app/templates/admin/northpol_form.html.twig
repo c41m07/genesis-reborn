@@ -9,21 +9,28 @@
         </div>
         <span class="badge">1 sur 2 · Configuration</span>
     </section>
-    <section class="panel" aria-labelledby="northpol-drafts">
-        <h2 id="northpol-drafts">Brouillons enregistrés</h2>
+    <section class="panel" aria-labelledby="northpol-editions">
+        <h2 id="northpol-editions">{{ published ? 'Éditions publiées' : 'Brouillons enregistrés' }}</h2>
+        {% if published %}
+            <a href="{{ path('app_admin_game_event_northpol', {universe: universeId}) }}">Voir les brouillons</a>
+        {% else %}
+            <a href="{{ path('app_admin_game_event_northpol', {universe: universeId, published: 1}) }}">Voir les éditions publiées</a>
+        {% endif %}
         {% if listing.entries %}
             <ul>
-                {% for draft in listing.entries %}
-                    <li><a href="{{ path('app_admin_game_event_northpol_edition', {id: draft.id}) }}">Ouvrir le brouillon n° {{ draft.id }}</a> · {{ draft.universeName }} · {{ draft.systemName ?? 'Destination à définir' }} · {{ draft.startsAt|date('d/m/Y à H:i', player_timezone()) }} ({{ player_timezone() }})</li>
+                {% for entry in listing.entries %}
+                    <li><a href="{{ path('app_admin_game_event_northpol_edition', {id: entry.id}) }}">{{ published ? 'Ouvrir l’édition publiée n°' : 'Ouvrir le brouillon n°' }} {{ entry.id }}</a> · {{ entry.universeName }} · {{ entry.systemName ?? 'Destination à définir' }} · {{ entry.startsAt|date('d/m/Y à H:i', player_timezone()) }} ({{ player_timezone() }})</li>
                 {% endfor %}
             </ul>
             {% if listing.pages > 1 %}
-                <nav aria-label="Pages des brouillons">
-                    {% if listing.page > 1 %}<a href="{{ path('app_admin_game_event_northpol', {universe: universeId, page: listing.page - 1}) }}">Page précédente</a>{% endif %}
+                <nav aria-label="{{ published ? 'Pages des éditions publiées' : 'Pages des brouillons' }}">
+                    {% if listing.page > 1 %}<a href="{{ path('app_admin_game_event_northpol', {universe: universeId, published: published ? 1 : 0, page: listing.page - 1}) }}">Page précédente</a>{% endif %}
                     Page {{ listing.page }} sur {{ listing.pages }}
-                    {% if listing.page < listing.pages %}<a href="{{ path('app_admin_game_event_northpol', {universe: universeId, page: listing.page + 1}) }}">Page suivante</a>{% endif %}
+                    {% if listing.page < listing.pages %}<a href="{{ path('app_admin_game_event_northpol', {universe: universeId, published: published ? 1 : 0, page: listing.page + 1}) }}">Page suivante</a>{% endif %}
                 </nav>
             {% endif %}
+        {% elseif published %}
+            <p>{{ universeId ? 'Aucune édition publiée dans cet univers.' : 'Aucune édition publiée.' }}</p>
         {% else %}
             <p>{{ universeId ? 'Aucun brouillon dans cet univers.' : 'Aucun brouillon enregistré.' }}</p>
         {% endif %}
@@ -31,6 +38,7 @@
     <section class="panel" aria-labelledby="northpol-config">
         <h2 id="northpol-config">Configuration de l’édition</h2>
         <form class="admin-event-form" method="get" action="{{ path('app_admin_game_event_northpol') }}">
+            {% if published %}<input type="hidden" name="published" value="1">{% endif %}
             {% if firstDay %}<input type="hidden" name="firstDay" value="{{ firstDay }}">{% endif %}
             <div class="admin-event-field">
                 <label for="northpol-universe">Univers</label>

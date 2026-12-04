@@ -1,0 +1,27 @@
+{% extends 'admin/layout.html.twig' %}
+{% block title %}Confirmer la modification de l’Avent · Administration{% endblock %}
+{% block body %}
+    {% include 'admin/_seasonal_events_navigation.html.twig' %}
+    <div class="page-heading">
+        <div><h1>Confirmer la modification de l’Avent</h1><p>{{ window.universe.name }} · Saison {{ window.edition.season }}</p></div>
+        <a class="secondary" href="{{ path('app_admin_game_event_advent_edit', {id: window.id}) }}">Revenir au formulaire</a>
+    </div>
+    <section class="panel" aria-labelledby="advent-edit-preview-title">
+        <h2 id="advent-edit-preview-title">Avant et après ({{ player_timezone() }})</h2>
+        <dl>
+            {% if draft.beforeName != draft.name %}
+                <dt>Nom actuel</dt><dd>{{ draft.beforeName }}</dd>
+                <dt>Nouveau nom</dt><dd>{{ draft.name }}</dd>
+            {% endif %}
+            {% if draft.beforeUntil != draft.until %}
+                <dt>Fermeture actuelle</dt><dd>{{ draft.beforeUntil|date('d/m/Y H:i:s', player_timezone()) }}</dd>
+                <dt>Nouvelle fermeture</dt><dd>{{ draft.until|date('d/m/Y H:i:s', player_timezone()) }}</dd>
+            {% endif %}
+        </dl>
+        <p>Les autres univers et les échéances des boîtes ne changent pas.</p>
+        <form method="post" action="{{ path('app_admin_game_event_advent_edit_preview', {id: window.id, key: key}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('admin_advent_edit_confirm_' ~ key) }}">
+            <button class="primary">Confirmer la modification</button>
+        </form>
+    </section>
+{% endblock %}

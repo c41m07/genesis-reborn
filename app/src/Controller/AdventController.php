@@ -50,6 +50,7 @@ final class AdventController extends AbstractController
                 'opensAt' => $opensAt,
                 'open' => $calendar->canOpen($now, $opensAt, $window->visibleUntil),
                 'claim' => $claims[$door] ?? null,
+                'offerRevision' => (int) ($definition['revision'] ?? 0),
             ];
         }
 
@@ -130,7 +131,7 @@ final class AdventController extends AbstractController
         }
 
         try {
-            $result = $rewards->open($player, $membership, $planet, $edition, $door, $request->request->getInt('choice', -1), reservationOnly: $reserved);
+            $result = $rewards->open($player, $membership, $planet, $edition, $door, $request->request->getInt('choice', -1), reservationOnly: $reserved, offerRevision: $request->request->getInt('offer_revision'));
         } catch (\DomainException) {
             $result = ['state' => 'stale'];
         }
@@ -143,6 +144,7 @@ final class AdventController extends AbstractController
             'ships_reserved' => 'Lot réservé. Toutes les coques doivent pouvoir être construites sur la colonie choisie et le hangar doit pouvoir les recevoir.',
             'credit_ready' => 'Votre remise est acquise. Ouvrez son devis de construction pour l’utiliser.',
             'wrong_universe' => 'Consultez le calendrier dans l’univers choisi pour cette édition.',
+            'offer_changed' => 'Ce cadeau a changé. Vérifiez le nouveau choix avant de confirmer.',
             'already' => 'Votre compte a déjà reçu le cadeau de cette porte.',
             'full' => 'Cadeau réservé : manque de place ('.$this->missing($result['missing']).'). Aucun versement partiel.',
             'reserved' => 'Cette porte a déjà un lot réservé. Le choix du cadeau ne peut plus être modifié.',

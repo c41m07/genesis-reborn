@@ -35,6 +35,7 @@
                     <input type="hidden" name="choice" value="{{ claim.choice }}">
                 {% else %}
                     {% if consolidated %}
+                        {% if door.offerRevision %}<input type="hidden" name="offer_revision" value="{{ door.offerRevision }}">{% endif %}
                         <fieldset class="advent-choice">
                             <legend>Cadeau de la porte {{ day }}</legend>
                             {% for choice, offer in door.options %}

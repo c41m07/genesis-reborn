@@ -1,0 +1,27 @@
+{% extends 'admin/layout.html.twig' %}
+{% block title %}Modifier les cadeaux de l’Avent · Administration{% endblock %}
+{% block body %}
+    {% include 'admin/_seasonal_events_navigation.html.twig' %}
+    <div class="page-heading">
+        <div><h1>Cadeaux de la porte {{ day }}</h1><p>Saison {{ edition.season }} · Tous les univers · Ouverture le {{ opensAt|date('d/m/Y H:i', player_timezone()) }} ({{ player_timezone() }})</p></div>
+        <a class="secondary" href="{{ path('app_admin_advent_offers', {id: edition.id}) }}">Retour aux portes</a>
+    </div>
+    <form class="admin-event-form admin-rotation-form" method="post">
+        <input type="hidden" name="_token" value="{{ csrf_token('admin_advent_future_offer_' ~ edition.id ~ '_' ~ day) }}">
+        <section class="panel" aria-labelledby="advent-offer-values">
+            <h2 id="advent-offer-values">Ajuster les choix existants</h2>
+            <p>Les dates, coques, types de récompenses et cosmétiques restent inchangés. Le budget maximal des lots de vaisseaux et le taux de remise ne changent pas.</p>
+            <div class="admin-rotation-fields">
+                {% for key, field in fields %}
+                    <div class="admin-rotation-field d-grid">
+                        <label for="advent-offer-{{ key }}">{{ field.group }} : {{ field.label }}</label>
+                        <input id="advent-offer-{{ key }}" name="values[{{ key }}]" type="number" min="1" max="{{ field.max }}" step="1" value="{{ values[key]|default(field.value) }}" required>
+                    </div>
+                {% endfor %}
+            </div>
+            <label for="advent-offer-reason">Motif de la modification</label>
+            <input id="advent-offer-reason" name="reason" minlength="5" maxlength="200" value="{{ reason }}" required>
+        </section>
+        <button class="primary">Vérifier les cadeaux</button>
+    </form>
+{% endblock %}

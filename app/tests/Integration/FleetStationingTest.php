@@ -1,7 +1,7 @@
 <?php
 namespace App\Tests\Integration;
 
-use App\Entity\{Fleet,FleetFuelExpense,FleetShip,Notification,Planet,PlanetResource,Player,PlayerBoost,PlayerDiscovery,Universe};
+use App\Entity\{Fleet,FleetFuelExpense,FleetShip,Notification,Planet,PlanetResource,Player,PlayerBoost,PlayerDiscovery,TransportReport,Universe};
 use App\Message\FleetArrived;
 use App\MessageHandler\FleetArrivedHandler;
 use App\Service\Colony\ResourceService;
@@ -64,6 +64,114 @@ final class FleetStationingTest extends WebTestCase
         self::getContainer()->get(FleetService::class)->arrive($fleet->id,$fleet->dispatchToken);
     }
     private function stock(Planet $planet): ?Fleet {return $this->em->getRepository(Fleet::class)->findOneBy(['homePlanet'=>$planet,'playerUniverse'=>$this->player->currentPlayerUniverse,'status'=>'idle']);}
+
+    public function testOrdinaryTransportWithLostOriginSkipsDeliveryAndReturnsWithFrozenFuel(): void
+    {
+        $service = self::getContainer()->get(FleetService::class);
+        $member = $this->player->currentPlayerUniverse;
+        $freight = ['metal' => 30, 'hydrogen' => 80];
+        $service->send($member, $this->home, 'transport', $this->target->id, ['transport' => 2], 1, $freight, str_repeat('c', 32));
+        $fleet = $this->em->getRepository(Fleet::class)->findOneBy(['playerUniverse' => $member, 'status' => 'traveling']);
+        $paid = $fleet->reservedFuel;
+        $old = $fleet->dispatchToken;
+        $this->home->owner = $this->target->owner = $this->peer->currentPlayerUniverse;
+        // Modifier le catalogue n’altère pas le tarif déjà chargé de ce transport.
+        $member->universe->gameSettings['catalog_overrides']['ships']['transport']['fuel_travel_system'] = 9999;
+        foreach ($this->em->getRepository(PlanetResource::class)->findBy(['planet' => $this->fallback]) as $stock) {
+            $stock->currentStock = 0;
+        }
+        $this->em->flush();
+
+        $this->arrive($fleet);
+        $report = $this->em->getRepository(TransportReport::class)->findOneBy(['fleet' => $fleet]);
+        self::assertSame('returning', $fleet->status);
+        self::assertSame('transport', $fleet->mission);
+        self::assertSame($this->fallback->id, $fleet->returnPlanet->id);
+        self::assertSame('refused', $report->status);
+        self::assertSame('origin_unavailable', $report->snapshot['refusal_reason']);
+        self::assertSame([], $report->snapshot['delivered']);
+        self::assertEqualsWithDelta(80, $fleet->freight()['hydrogen'], 1e-8);
+        self::assertEqualsWithDelta($paid / 2, $fleet->reservedFuel, 1e-8);
+        $returnFuel = $fleet->navigation['port_recovery']['leg_fuel'];
+        self::assertGreaterThan(0, $returnFuel);
+        self::assertLessThanOrEqual($paid / 2, $returnFuel);
+        self::assertSame(1, $this->em->getRepository(FleetFuelExpense::class)->count(['fleetId' => $fleet->id]));
+
+        $service->arrive($fleet->id, $old);
+        self::assertSame(1, $this->em->getRepository(FleetFuelExpense::class)->count(['fleetId' => $fleet->id]));
+        $routeToken = $fleet->dispatchToken;
+        $this->arrive($fleet);
+        $service->arrive($fleet->id, $routeToken);
+        self::assertSame('completed', $fleet->status);
+        self::assertSame('transport', $fleet->mission);
+        self::assertEqualsWithDelta(80, $report->snapshot['returned_deposited']['hydrogen'], 1e-8);
+        self::assertEqualsWithDelta(30, $report->snapshot['returned_deposited']['metal'], 1e-8);
+        $expenses = $this->em->getRepository(FleetFuelExpense::class)->findBy(['fleetId' => $fleet->id]);
+        self::assertCount(2, $expenses);
+        self::assertEqualsWithDelta($paid / 2 + $returnFuel, array_sum(array_column($expenses, 'hydrogen')), 1e-8);
+        self::assertSame(2, $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $this->stock($this->fallback), 'slug' => 'transport'])->quantity);
+    }
+
+    public function testOrdinaryTransportWithLostReturnPortWaitsAndCanResumeWithoutUsingFreight(): void
+    {
+        $service = self::getContainer()->get(FleetService::class);
+        $member = $this->player->currentPlayerUniverse;
+        // Tout l’hydrogène destiné au silo plein doit revenir comme fret et non comme réserve.
+        $stock = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $this->target, 'resourceType' => 'hydrogen']);
+        $stock->currentStock = 1e8;
+        $this->em->flush();
+        $service->send($member, $this->home, 'transport', $this->target->id, ['transport' => 2], 1, ['hydrogen' => 80], str_repeat('c', 32));
+        $fleet = $this->em->getRepository(Fleet::class)->findOneBy(['playerUniverse' => $member, 'status' => 'traveling']);
+        $paid = $fleet->reservedFuel;
+        $this->arrive($fleet);
+        $report = $this->em->getRepository(TransportReport::class)->findOneBy(['fleet' => $fleet]);
+        self::assertSame('delivered', $report->status);
+        $this->home->owner = $this->peer->currentPlayerUniverse;
+        $this->em->flush();
+        $old = $fleet->dispatchToken;
+        $this->arrive($fleet);
+        $service->arrive($fleet->id, $old);
+
+        self::assertSame('transport', $fleet->mission);
+        self::assertSame('station_waiting', $fleet->status);
+        self::assertNull($fleet->arrivalAt);
+        self::assertEqualsWithDelta(80, $fleet->freight()['hydrogen'], 1e-8);
+        self::assertEqualsWithDelta(0, $fleet->reservedFuel, 1e-8);
+        self::assertArrayNotHasKey('returned_at', $report->snapshot);
+        $expenses = $this->em->getRepository(FleetFuelExpense::class)->findBy(['fleetId' => $fleet->id]);
+        self::assertCount(2, $expenses);
+        self::assertEqualsWithDelta($paid, array_sum(array_column($expenses, 'hydrogen')), 1e-8);
+
+        $url = '/flottes/'.$fleet->id.'/reprendre';
+        $this->client->request('GET', $url.'?planet='.$this->fallback->id);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('h1', 'Reprendre le repli');
+        self::assertSelectorTextContains('[role="alert"]', 'Le fret d’hydrogène ne sert pas de carburant.');
+        $this->client->loginUser($this->peer);
+        $this->client->request('GET', $url);
+        self::assertResponseStatusCodeSame(404);
+
+        // Le refus précédent peut fermer l’EntityManager de la requête ; les
+        // opérations suivantes passent par HTTP avec des entités relues.
+        $this->em->getConnection()->executeStatement('UPDATE planet SET owner_id = ? WHERE id = ?', [$member->id, $this->home->id]);
+        $this->client->loginUser($this->player);
+        $this->client->request('GET', $url.'?planet='.$this->home->id);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.fleet-decision-facts', '0,00 hydrogène');
+        $this->client->submitForm('Confirmer la reprise');
+        self::assertResponseRedirects('/flottes/quai');
+
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+        $this->em->clear();
+        $fleet = $this->em->find(Fleet::class, $fleet->id);
+        self::assertSame('returning', $fleet->status);
+        $this->arrive($fleet);
+        self::assertSame('completed', $fleet->status);
+        $report = $this->em->find(TransportReport::class, $report->id);
+        self::assertSame('delivered', $report->status);
+        self::assertEqualsWithDelta(80, $report->snapshot['returned_deposited']['hydrogen'], 1e-8);
+        self::assertSame(2, $this->em->getRepository(FleetFuelExpense::class)->count(['fleetId' => $fleet->id]));
+    }
 
     public function testTimedCivilFuelQuoteAndArrivalKeepTheDepartureRate(): void
     {
@@ -229,8 +337,10 @@ final class FleetStationingTest extends WebTestCase
         $stock->currentStock = 100;
         $this->em->flush();
         $fleet = $this->send(['hydrogen' => 50]);
+        $reserve = $fleet->reservedFuel - $fleet->navigation['station']['leg_fuel'];
+        $this->pinStocksAtArrival($this->target, $fleet);
         $this->arrive($fleet);
-        self::assertEqualsWithDelta(150, $stock->currentStock, 1e-8);
+        self::assertEqualsWithDelta(150 + $reserve, $stock->currentStock, 1e-8);
         $notices = $this->em->getRepository(Notification::class)->findBy(['recipient' => $member]);
         self::assertContains('Votre flotte est désormais basée sur '.$this->target->name.'.', array_map(
             static fn (Notification $notice): string => $notice->message,
@@ -243,6 +353,51 @@ final class FleetStationingTest extends WebTestCase
         self::assertSame($quote['total_fuel'], $quote['planet_fuel']);
         $fleets->send($member, $this->target, 'station', $this->home->id, $composition, 1, [], str_repeat('d',32));
         self::assertEqualsWithDelta($before - $quote['total_fuel'], $stock->currentStock, 1e-8);
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    public function testStationingRefundSeparatesFreightFromLimitedHydrogenSilo(bool $fullAfterFreight): void
+    {
+        $fleet = $this->send(['hydrogen' => 50]);
+        $token = $fleet->dispatchToken;
+        $reserve = $fleet->reservedFuel - $fleet->navigation['station']['leg_fuel'];
+        $roomForFuel = $fullAfterFreight ? 0.0 : $reserve / 2;
+        $resource = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $this->target, 'resourceType' => 'hydrogen']);
+        $capacity = self::getContainer()->get(ResourceService::class)->snapshot($this->target)['hydrogen']['capacity'];
+        $resource->currentStock = $capacity - 50 - $roomForFuel;
+        $this->pinStocksAtArrival($this->target, $fleet);
+        $this->arrive($fleet);
+        self::assertEqualsWithDelta($capacity, $resource->currentStock, 1e-8);
+        self::assertSame([], $this->stock($this->target)->cargo);
+        self::assertSame(0.0, $this->stock($this->target)->storedFuel);
+        self::getContainer()->get(FleetService::class)->arrive($fleet->id, $token);
+        $messages = array_map(static fn (Notification $notice): string => $notice->message,
+            $this->em->getRepository(Notification::class)->findBy(['recipient' => $fleet->playerUniverse]));
+        $fuel = array_values(array_filter($messages, static fn (string $message): bool => str_starts_with($message, 'Carburant inutilisé')));
+        self::assertCount(1, $fuel);
+        self::assertStringContainsString(number_format($roomForFuel, 2, ',', ' ').' H restitué', $fuel[0]);
+        self::assertStringContainsString(number_format($reserve - $roomForFuel, 2, ',', ' ').' H perdu', $fuel[0]);
+        self::assertSame([], array_values(array_filter($messages, static fn (string $message): bool => str_contains($message, 'Le fret excédant'))));
+    }
+
+    public function testUnmarkedStationingKeepsTheLegacyDeliveryWithoutRefundingTheReserve(): void
+    {
+        $fleet = $this->send(['hydrogen' => 50]);
+        unset($fleet->navigation[Fleet::PLANETARY_FUEL_REFUND]);
+        $resource = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $this->target, 'resourceType' => 'hydrogen']);
+        $resource->currentStock = 100;
+        $this->pinStocksAtArrival($this->target, $fleet);
+        $this->arrive($fleet);
+        self::assertEqualsWithDelta(150, $resource->currentStock, 1e-8);
+    }
+
+    private function pinStocksAtArrival(Planet $planet, Fleet $fleet): void
+    {
+        foreach ($this->em->getRepository(PlanetResource::class)->findBy(['planet' => $planet]) as $resource) {
+            $resource->lastUpdatedAt = $fleet->arrivalAt->modify('+1 second');
+        }
+        $this->em->flush();
     }
 
     public function testArrivalRoundingCannotCreateOnboardFuel(): void
@@ -301,6 +456,7 @@ final class FleetStationingTest extends WebTestCase
         self::assertSame('returning',$fleet->status);self::assertSame($this->home->id,$fleet->returnPlanet->id);
         self::assertEqualsWithDelta($oneWay,$fleet->navigation['station']['leg_fuel'],1e-8);
         self::assertEqualsWithDelta($oneWay,$fleet->reservedFuel,1e-8);
+        self::assertTrue($fleet->navigation[Fleet::PLANETARY_FUEL_REFUND]);
         $this->arrive($fleet);self::assertSame('completed',$fleet->status);
         self::assertEqualsWithDelta(0,$this->stock($this->home)->storedFuel,1e-8);
     }

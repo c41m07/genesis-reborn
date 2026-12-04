@@ -143,7 +143,7 @@ final class FleetPageView
         }
         if ($page === 'holds') {
             // Une origine perdue ne doit pas faire disparaître les stationnements en attente de l’empire.
-            $data['held_fleets'] = $this->repo->all(Fleet::class, ['playerUniverse' => $member, 'mission' => 'station', 'status' => 'station_waiting'], ['id' => 'ASC']);
+            $data['held_fleets'] = $this->repo->all(Fleet::class, ['playerUniverse' => $member, 'status' => 'station_waiting'], ['id' => 'ASC']);
             $data['held_hall_convoys'] = $this->repo->all(Fleet::class, [
                 'playerUniverse' => $member, 'mission' => GuildHallConvoy::MISSION, 'status' => 'hall_wait',
             ], ['id' => 'ASC']);

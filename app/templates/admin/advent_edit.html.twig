@@ -1,0 +1,34 @@
+{% extends 'admin/layout.html.twig' %}
+{% block title %}Modifier le calendrier de l’Avent · Administration{% endblock %}
+{% block body %}
+    {% include 'admin/_seasonal_events_navigation.html.twig' %}
+    <div class="page-heading">
+        <div><h1>Modifier le calendrier de l’Avent</h1><p>{{ window.universe.name }} · Saison {{ window.edition.season }}</p></div>
+        <a class="secondary" href="{{ path('app_admin_game_event_advent') }}">Retour aux calendriers</a>
+    </div>
+    <form class="admin-event-form admin-rotation-form" method="post" action="{{ path('app_admin_game_event_advent_edit', {id: window.id}) }}">
+        <input type="hidden" name="time_basis" value="{{ player_timezone() }}">
+        <input type="hidden" name="_token" value="{{ csrf_token('admin_advent_edit_' ~ window.id) }}">
+        <section class="panel" aria-labelledby="advent-edit-title">
+            <h2 id="advent-edit-title">Fenêtre de cet univers</h2>
+            <p>Début de visibilité inchangé : {{ window.visibleFrom|date('d/m/Y H:i:s', player_timezone()) }} ({{ player_timezone() }}).</p>
+            <div class="admin-rotation-fields">
+                <div class="admin-rotation-field d-grid">
+                    <label for="advent-edit-name">Nom du calendrier</label>
+                    <input id="advent-edit-name" name="name" maxlength="120" value="{{ draft.name }}" required>
+                </div>
+                {% if canExtend %}
+                    <div class="admin-rotation-field d-grid">
+                        <label for="advent-edit-until">Nouvelle fermeture ({{ player_timezone() }})</label>
+                        <input id="advent-edit-until" name="until" type="datetime-local" step="1" value="{{ draft.until }}" aria-describedby="advent-edit-until-hint" required>
+                        <p id="advent-edit-until-hint">Prolongation seulement, au plus jusqu’à la fin du 31 décembre, heure de Paris.</p>
+                    </div>
+                {% else %}
+                    <p>Fermeture inchangée : {{ window.visibleUntil|date('d/m/Y H:i:s', player_timezone()) }} ({{ player_timezone() }}).</p>
+                {% endif %}
+            </div>
+            <p>Les portes, le barème, le relevé d’ouverture et les cadeaux déjà acquis restent inchangés.</p>
+        </section>
+        <button class="primary">Vérifier la modification</button>
+    </form>
+{% endblock %}

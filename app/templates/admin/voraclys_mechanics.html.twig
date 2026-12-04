@@ -1,0 +1,142 @@
+{% extends 'admin/layout.html.twig' %}
+{% block title %}Réglages de Voraclys · Administration{% endblock %}
+{% block body %}
+    <div class="page-heading">
+        <div>
+            <h1>Réglages de Voraclys</h1>
+            <p>{{ editing.name }} · {{ editing.universe.name }}</p>
+        </div>
+        {% if text_editable %}
+            <a class="secondary" href="{{ path('app_admin_game_event_edit', {id: editing.id}) }}">Retour à l’événement</a>
+        {% else %}
+            <a class="secondary" href="{{ path('app_admin_game_events') }}">Retour aux événements</a>
+        {% endif %}
+    </div>
+
+    {% if review %}
+        <section class="panel" aria-labelledby="voraclys-preview-title">
+            <h2 id="voraclys-preview-title">Aperçu des nouveaux réglages</h2>
+            {% set plan = review.plan %}
+            {% if plan.mode == 'next' %}
+                <p>Ces réglages ne prendront effet que si Voraclys survit et repart en patrouille. La chasse en cours et ses effets ne changent pas.</p>
+            {% elseif plan.mode == 'cancel_next' %}
+                <p>La modification prévue ne sera pas appliquée à la prochaine patrouille.</p>
+            {% else %}
+                <p>Les réglages s’appliqueront à cette apparition au moment de la confirmation et remplaceront les modifications en attente.</p>
+            {% endif %}
+            {% if plan.calendar %}
+                <dl>
+                    <dt>Système</dt><dd>{{ plan.calendar.coordinates }}</dd>
+                    <dt>Début ({{ player_timezone() }})</dt><dd>{{ (plan.calendar.starts_at ~ 'Z')|date('d/m/Y à H:i', player_timezone()) }}</dd>
+                    <dt>Fin ({{ player_timezone() }})</dt><dd>{{ (plan.calendar.ends_at ~ 'Z')|date('d/m/Y à H:i', player_timezone()) }}</dd>
+                </dl>
+            {% endif %}
+            {% if plan.mechanics %}
+                <dl>
+                    <dt>Vie au moment du changement</dt>
+                    <dd>
+                        {% if plan.mechanics.basis == 'absolute' %}Même nombre de PV, limité par le nouveau maximum.
+                        {% elseif plan.mechanics.basis == 'percent' %}Même pourcentage du nouveau maximum.
+                        {% else %}Fixée explicitement à {{ plan.mechanics.health }} %.
+                        {% endif %}
+                    </dd>
+                    {% for code, field in fields %}
+                        {% if plan.mechanics.rules[code] is defined %}<dt>{{ field[0] }}</dt><dd>{{ plan.mechanics.rules[code] }}</dd>{% endif %}
+                    {% endfor %}
+                    <dt>Récupération par heure</dt><dd>{{ plan.mechanics.rules.recovery_percent_per_hour }} %</dd>
+                    {% for code, choice in choices %}
+                        <dt>{{ choice[0] }}</dt><dd>{{ choice[1][plan.mechanics.rules[code]] }}</dd>
+                    {% endfor %}
+                    {% for code, label in resources %}
+                        {% set rate = plan.mechanics.rules['parasite_' ~ code ~ '_hour']|default(0) %}
+                        {% if rate %}<dt>Parasite violet · {{ label }}/h</dt><dd>{{ rate }}</dd>{% endif %}
+                    {% endfor %}
+                </dl>
+            {% endif %}
+            <p><strong>Motif :</strong> {{ plan.reason }}</p>
+            <form method="post">
+                <input type="hidden" name="action" value="confirm">
+                <input type="hidden" name="preview" value="{{ review.key }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('voraclys_confirm_' ~ editing.id ~ '_' ~ review.key) }}">
+                <label class="admin-intervention-confirm"><input type="checkbox" name="confirmed" value="1" required> Je confirme les réglages présentés.</label>
+                <button class="primary">Confirmer la modification</button>
+            </form>
+            <a class="secondary" href="#voraclys-mechanics">Revoir le formulaire</a>
+        </section>
+    {% endif %}
+    <section class="panel" aria-labelledby="voraclys-mechanics">
+        <h2 id="voraclys-mechanics">Préparer une modification</h2>
+        {% if view.pending %}<p>Des réglages attendent la prochaine patrouille. Le formulaire reprend ces valeurs.</p>{% endif %}
+        {% if not view.current %}<p>La patrouille actuelle a déjà un engagement. Ses règles et ses échéances sont conservées.</p>{% endif %}
+        <form method="post" class="form-grid admin-event-form">
+            <input type="hidden" name="_token" value="{{ csrf_token('voraclys_preview_' ~ editing.id) }}">
+            <input type="hidden" name="revision" value="{{ view.revision }}">
+            <input type="hidden" name="time_basis" value="{{ player_timezone() }}">
+            <fieldset class="console-form-fields admin-event-wide">
+                <legend>Application</legend>
+                <label>Quand appliquer ?
+                    <select name="mode" required>
+                        <option value="">Choisir</option>
+                        {% if view.current %}<option value="current" {{ draft.mode|default('') == 'current' ? 'selected' }}>Cette apparition, avant engagement</option>{% endif %}
+                        {% if view.hunt %}<option value="next" {{ draft.mode|default('') == 'next' ? 'selected' }}>La prochaine patrouille, si elle a lieu</option>{% endif %}
+                        {% if view.pending %}<option value="cancel_next" {{ draft.mode|default('') == 'cancel_next' ? 'selected' }}>Annuler les réglages en attente</option>{% endif %}
+                    </select>
+                </label>
+                <label>Motif<textarea name="reason" maxlength="1000" required>{{ draft.reason|default('') }}</textarea></label>
+            </fieldset>
+
+            {% if view.calendar %}
+                <fieldset class="console-form-fields admin-event-wide">
+                    <legend>Calendrier et lieu avant l’apparition</legend>
+                    <label class="admin-intervention-confirm"><input type="checkbox" name="change_calendar" value="1" {{ draft.change_calendar|default(false) ? 'checked' }}> Modifier le calendrier ou le système</label>
+                    <label>Système<input name="coordinates" value="{{ draft.coordinates }}" placeholder="A:12"></label>
+                    <label>Début ({{ player_timezone() }}) <input type="datetime-local" name="starts_at" value="{{ draft.starts_at }}"></label>
+                    <label>Fin ({{ player_timezone() }}) <input type="datetime-local" name="ends_at" value="{{ draft.ends_at }}"></label>
+                </fieldset>
+            {% endif %}
+
+            {% if view.hunt %}
+                <fieldset class="console-form-fields admin-event-wide">
+                    <legend>Vie et récupération</legend>
+                    <label>Vie à conserver
+                        <select name="basis">
+                            <option value="">Choisir</option>
+                            <option value="absolute" {{ draft.basis|default('') == 'absolute' ? 'selected' }}>Garder les PV absolus, dans la limite du nouveau maximum</option>
+                            <option value="percent" {{ draft.basis|default('') == 'percent' ? 'selected' }}>Garder le pourcentage de vie</option>
+                            <option value="set_percent" {{ draft.basis|default('') == 'set_percent' ? 'selected' }}>Fixer un nouveau pourcentage de vie</option>
+                        </select>
+                    </label>
+                    <label>Nouveau pourcentage (seulement si fixé)<input type="number" step="any" min="0.01" max="100" name="health" value="{{ draft.health|default('') }}"></label>
+                    <label>Récupération (% de vie par heure)<input type="number" min="0" max="100" name="rules[recovery_percent_per_hour]" value="{{ draft.rules.recovery_percent_per_hour|default(1) }}"></label>
+                </fieldset>
+                <details class="admin-event-wide">
+                    <summary>Comprendre les effets des morsures et de la remise en état</summary>
+                    <dl>
+                        {% for choice in choices %}
+                            {% for key, label in choice[1] %}<dt>{{ label }}</dt><dd>{{ ruleDescriptions[key] }}</dd>{% endfor %}
+                        {% endfor %}
+                    </dl>
+                </details>
+                <fieldset class="console-form-fields admin-event-wide">
+                    <legend>Combat, morsures et colonie</legend>
+                    {% for rule, choice in choices %}
+                        <label>{{ choice[0] }}<select name="rules[{{ rule }}]">
+                            <option value="">Choisir</option>
+                            {% for key, label in choice[1] %}<option value="{{ key }}" {{ draft.rules[rule]|default('') == key ? 'selected' }}>{{ label }}</option>{% endfor %}
+                        </select></label>
+                    {% endfor %}
+                    {% for rule, field in fields %}
+                        <label>{{ field[0] }}<input type="number" name="rules[{{ rule }}]" min="{{ field[1] }}" max="{{ field[2] }}" value="{{ draft.rules[rule]|default('') }}"></label>
+                    {% endfor %}
+                </fieldset>
+                <fieldset class="console-form-fields admin-event-wide">
+                    <legend>Parasite violet (si choisi)</legend>
+                    {% for code, label in resources %}
+                        <label>{{ label }}/h<input type="number" min="0" max="1000000000" name="rules[parasite_{{ code }}_hour]" value="{{ draft.rules['parasite_' ~ code ~ '_hour']|default('') }}"></label>
+                    {% endfor %}
+                </fieldset>
+            {% endif %}
+            <button type="submit" class="primary">Vérifier les réglages</button>
+        </form>
+    </section>
+{% endblock %}

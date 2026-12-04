@@ -6,7 +6,7 @@ namespace App\Controller;
 
 use App\Entity\{NorthpolEdition, Player, Universe};
 use App\Repository\{AdminReadRepository, GameRepository};
-use App\Service\Northpol\{NorthpolAdministration, NorthpolOutcome, NorthpolPirateWaves, NorthpolPublication, NorthpolPublicationAvailability};
+use App\Service\Northpol\{NorthpolAdministration, NorthpolOutcome, NorthpolPirateWaves, NorthpolPublication, NorthpolPublicationAvailability, NorthpolPublishedCalendar};
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\{Request, Response};
 use Symfony\Component\Routing\Attribute\Route;
@@ -24,6 +24,7 @@ final class AdminNorthpolController extends AbstractController
         $session = $request->getSession();
         $values = ['universeId' => $request->query->getInt('universe'), 'systemId' => 0, 'firstDay' => $request->query->getString('firstDay')];
         $status = Response::HTTP_OK;
+        $published = $request->query->getBoolean('published');
 
         if ($request->isMethod('POST')) {
             if (!$this->isCsrfTokenValid(self::PREVIEW, $request->request->getString('_token'))) {
@@ -64,7 +65,8 @@ final class AdminNorthpolController extends AbstractController
         return $this->privatePage('admin/northpol_form.html.twig', $values + [
             'universes' => $universes,
             'systems' => $systems,
-            'listing' => $reads->northpolDrafts($values['universeId'], $request->query->getInt('page', 1)),
+            'listing' => $reads->northpolEditions($values['universeId'], $request->query->getInt('page', 1), $published),
+            'published' => $published,
         ], $status);
     }
 
@@ -112,6 +114,7 @@ final class AdminNorthpolController extends AbstractController
         NorthpolPirateWaves $pirates,
         NorthpolAdministration $administration,
         NorthpolPublicationAvailability $availability,
+        NorthpolPublishedCalendar $publishedCalendar,
     ): Response {
         $actor = $this->actor();
         $edition = $game->find(NorthpolEdition::class, $id);
@@ -124,7 +127,7 @@ final class AdminNorthpolController extends AbstractController
         if ($request->isMethod('POST')) {
             $calendar = $request->request->getString('calendar');
             $action = $request->request->getString('action', 'publish');
-            if (!in_array($action, ['publish', 'reschedule'], true) || ($action === 'publish' && !$canPublish)
+            if (!in_array($action, ['publish', 'reschedule', 'move_published'], true) || ($action === 'publish' && !$canPublish)
                 || !$this->isCsrfTokenValid('northpol_'.$action.'_'.$id.'_'.$calendar, $request->request->getString('_token'))) {
                 throw $this->createAccessDeniedException();
             }
@@ -132,6 +135,9 @@ final class AdminNorthpolController extends AbstractController
                 if ($action === 'reschedule') {
                     $administration->reschedule($actor, $edition, $request->request->getString('firstDay'), $calendar);
                     $this->addFlash('success', 'Journée enregistrée. Vérifiez les douze horaires avant de publier.');
+                } elseif ($action === 'move_published') {
+                    $changed = $publishedCalendar->move($actor, $edition, $request->request->getString('firstDay'), $calendar);
+                    $this->addFlash('success', $changed ? 'Calendrier public mis à jour. Les douze vagues sont reprogrammées.' : 'La journée reste inchangée.');
                 } else {
                     $published = $publication->publish($actor, $edition, $pirates->plans(...), NorthpolPirateWaves::REWARD, $calendar);
                     $message = $testPublication
@@ -151,6 +157,7 @@ final class AdminNorthpolController extends AbstractController
             'waves' => $reads->northpolCalendar($edition),
             'testPublication' => $testPublication,
             'canPublish' => $canPublish,
+            'publishedRestriction' => $edition->publishedAt !== null ? $publishedCalendar->restriction($edition) : null,
         ]);
     }
 

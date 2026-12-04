@@ -645,12 +645,18 @@ final class GameRepository
     /** Le verrou d’univers précède cette lecture courante pour sérialiser deux publications concurrentes. */
     public function voraclysOverlapsUnderLock(Universe $universe, \DateTimeImmutable $start, \DateTimeImmutable $end): bool
     {
+        return $this->voraclysOverlaps($universe, $start, $end, locked: true);
+    }
+
+    /** L’aperçu lit sans verrou ; la confirmation relit après le verrou d’univers. */
+    public function voraclysOverlaps(Universe $universe, \DateTimeImmutable $start, \DateTimeImmutable $end, int $exceptId = 0, bool $locked = false): bool
+    {
         return (bool) $this->em->getConnection()->fetchOne(
-            "SELECT id FROM game_event WHERE universe_id = ? AND type = 'special'
+            "SELECT id FROM game_event WHERE universe_id = ? AND id <> ? AND type = 'special'
                 AND status IN ('planned', 'active') AND starts_at < ? AND ends_at > ?
-                AND JSON_EXTRACT(parameters, '$.voraclys') IS NOT NULL LIMIT 1 FOR UPDATE",
-            [$universe->id, $end, $start],
-            [\Doctrine\DBAL\ParameterType::INTEGER, Types::DATETIME_IMMUTABLE, Types::DATETIME_IMMUTABLE],
+                AND JSON_EXTRACT(parameters, '$.voraclys') IS NOT NULL LIMIT 1".($locked ? ' FOR UPDATE' : ''),
+            [$universe->id, $exceptId, $end, $start],
+            [\Doctrine\DBAL\ParameterType::INTEGER, \Doctrine\DBAL\ParameterType::INTEGER, Types::DATETIME_IMMUTABLE, Types::DATETIME_IMMUTABLE],
         );
     }
 

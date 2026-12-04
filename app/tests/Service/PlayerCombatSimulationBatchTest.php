@@ -4,7 +4,7 @@ namespace App\Tests\Service;
 use App\Entity\{Player,PlayerUniverse,Universe};
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
-use App\Service\Combat\{CombatSimulator,CombatUnitFactory,PlayerCombatSimulation,TechnologyEffectCalculator};
+use App\Service\Combat\{CombatSimulator,CombatUnitFactory,CompactCombatEngine,PlayerCombatSimulation,TechnologyEffectCalculator};
 use App\Service\Fleet\EspionageReportReader;
 use App\Service\PirateCampaign\{PirateBattleScenario, PirateEncounterSnapshot};
 use Doctrine\ORM\EntityManagerInterface;
@@ -20,7 +20,9 @@ final class PlayerCombatSimulationBatchTest extends TestCase
         $em=$this->createMock(EntityManagerInterface::class);
         foreach(['find','getRepository','getConnection','persist','flush'] as $method) $em->expects(self::never())->method($method);
         $repo=new GameRepository($em);$catalog=new GameCatalog(dirname(__DIR__,2).'/config/game');
-        $this->simulation=new PlayerCombatSimulation(new CombatSimulator(),new CombatUnitFactory($catalog,new TechnologyEffectCalculator($catalog)),$catalog,$repo,new EspionageReportReader($repo));
+        $enginePath = getenv('TEST_COMBAT_ENGINE_BINARY');
+        $engine = $enginePath === false ? new CompactCombatEngine() : new CompactCombatEngine($enginePath);
+        $this->simulation=new PlayerCombatSimulation(new CombatSimulator($engine),new CombatUnitFactory($catalog,new TechnologyEffectCalculator($catalog)),$catalog,$repo,new EspionageReportReader($repo));
         $this->owner=new PlayerUniverse();$this->owner->player=new Player();$this->owner->universe=new Universe();$this->owner->universe->slug='batch-test';$this->owner->universe->name='Batch test';
     }
 
@@ -40,6 +42,13 @@ final class PlayerCombatSimulationBatchTest extends TestCase
                 self::assertSame(count($round['shots']),$trial['rounds'][$index]['shots']);
                 self::assertSame(count(array_filter($round['shots'],fn($shot)=>$shot['hit'])),$trial['rounds'][$index]['hits']);
                 self::assertSame(count(array_filter($round['shots'],fn($shot)=>$shot['destroyed'])),$trial['rounds'][$index]['destroyed']);
+                $groups = $trial['rounds'][$index]['groups'];
+                self::assertSame($trial['rounds'][$index]['shots'], array_sum(array_column($groups, 'shots')));
+                self::assertSame($trial['rounds'][$index]['hits'], array_sum(array_column($groups, 'hits')));
+                self::assertSame($trial['rounds'][$index]['destroyed'], array_sum(array_column($groups, 'lost')));
+                if ($round['number'] === 1) {
+                    self::assertArrayNotHasKey('defender:fighter:intermediate', $groups);
+                }
             }
         }
         $counts=array_count_values(array_column($batch['trials'],'outcome'));
@@ -98,6 +107,26 @@ final class PlayerCombatSimulationBatchTest extends TestCase
         self::assertSame(1_000_000, array_sum(array_column($prepared['participants'][1]['units'], 'quantity')));
         self::assertSame(500_000, $prepared['defenses'][0]['quantity']);
         self::assertSame(3, $prepared['participants'][1]['arrival_round']);
+    }
+
+    public function testCompactRoundsKeepExactGroupsWithoutRecordingIndividualShots(): void
+    {
+        $scenario = $this->simulation->prepare($this->owner, [
+            'attacker' => ['ships' => ['probe' => ['basic' => 6_000]]],
+            'defender' => ['ships' => ['fighter' => ['superior' => 1]], 'defenses' => ['ground_turret_anti_light' => ['basic' => 1]]],
+        ], 42);
+
+        $trial = $this->simulation->runTrial($scenario, 42, 0);
+        self::assertTrue($trial['grouped_survivors']);
+        self::assertGreaterThan(0, $trial['rounds'][0]['groups']['defender:fighter:superior']['shots']);
+        self::assertGreaterThan(0, $trial['rounds'][0]['groups']['defender:ground_turret_anti_light:basic']['shots']);
+        foreach ($trial['rounds'] as $round) {
+            self::assertIsInt($round['shots']);
+            self::assertLessThanOrEqual(3, count($round['groups']));
+            self::assertSame($round['shots'], array_sum(array_column($round['groups'], 'shots')));
+            self::assertSame($round['hits'], array_sum(array_column($round['groups'], 'hits')));
+            self::assertSame($round['destroyed'], array_sum(array_column($round['groups'], 'lost')));
+        }
     }
 
     public function testPiratePreviewUsesFrozenRulesAndProfilesEvenAfterBalanceChanges(): void

@@ -188,12 +188,12 @@ final class AdminReadRepository
     }
 
     /** @return array{entries:list<array<string,mixed>>,total:int,page:int,pages:int} */
-    public function northpolDrafts(int $universeId, int $page): array
+    public function northpolEditions(int $universeId, int $page, bool $published): array
     {
         $query = $this->em->createQueryBuilder()
             ->select('e.id, e.startsAt, u.name AS universeName, s.name AS systemName')
             ->from(NorthpolEdition::class, 'e')->join('e.universe', 'u')
-            ->leftJoin('e.destinationSystem', 's')->where('e.publishedAt IS NULL');
+            ->leftJoin('e.destinationSystem', 's')->where($published ? 'e.publishedAt IS NOT NULL' : 'e.publishedAt IS NULL');
         if ($universeId !== 0) {
             $query->andWhere('u.id = :universe')->setParameter('universe', $universeId);
         }

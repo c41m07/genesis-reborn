@@ -1,5 +1,14 @@
 # Roadmap Genesis Reborn
 
+## Repli après perte du port — 4 décembre 2026
+
+Les flottes ordinaires cherchent un port possédé après un changement de
+propriétaire. Sans destination atteignable avec leur réserve, le joueur peut
+retrouver sa flotte et son fret dans **Flottes → À quai et stationnements** et
+deviser sa reprise. Une ancienne arrivée déjà en échec doit être contrôlée avant
+toute réémission ; la livraison ne réarme pas les messages en production.
+[Règles et limites](REGLES.md#port-dorigine-ou-de-retour-perdu).
+
 ## Installation mobile — 3 décembre 2026
 
 Le lot prépare l’installation du jeu depuis le navigateur Android ou iPhone. L’accueil public explique le geste dans une aide dépliable. [Installation et lancement](../README.md#installer-le-jeu-sur-mobile).

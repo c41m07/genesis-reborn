@@ -353,6 +353,9 @@ final class FleetVisibility
         if(!isset(self::STATUSES[$fleet->status]) || !$target || $fleet->playerUniverse->universe->id!==$viewer->universe->id
             || $origin->galaxy->universe->id!==$viewer->universe->id || $target->galaxy->universe->id!==$viewer->universe->id) return false;
         if($fleet->playerUniverse->id===$viewer->id) return true;
+        // La mission d’origine n’indique pas la nouvelle route. Ne pas exposer un repli
+        // privé à l’ancien destinataire par les règles de visibilité de la mission initiale.
+        if (FleetStationing::isPortRecovery($fleet)) return false;
         // Même guilde et destinations déjà connues : seule la carte reçoit ces sondes.
         if($fleet->mission==='spy') return $guildFlight;
         $recipient=$fleet->destination?->owner?->id===$viewer->id;
@@ -461,6 +464,30 @@ final class FleetVisibility
             'arrivalAt' => $fleet->arrivalAt?->format(\DateTimeInterface::ATOM),
             'ownedByCurrentPlayer' => $isOwnFleet,
         ];
+        if ($isOwnFleet && FleetStationing::isPortRecovery($fleet)) {
+            $state = $fleet->navigation['port_recovery'];
+            $source = isset($state['from'][0]) ? $this->repo->find(SolarSystem::class, $state['from'][0]) : null;
+            if ($source instanceof SolarSystem && $source->galaxy->universe->id === $m->universe->id) {
+                $port = $fleet->status === 'returning' ? $fleet->returnPlanet : null;
+                $target = $port?->solarSystem ?? $source;
+                $row['originSystemId'] = $source->id;
+                $row['originGalaxy'] = $source->galaxy->coordinateCode();
+                $row['originX'] = $source->coordX;
+                $row['originY'] = $source->coordY;
+                $row['originName'] = 'Position de repli';
+                $row['originCoordinates'] = $state['label'];
+                $row['destinationPlanetId'] = $port?->id;
+                $row['destinationGalaxyId'] = $target->galaxy->id;
+                $row['destinationSystemId'] = $target->id;
+                $row['destinationGalaxy'] = $target->galaxy->coordinateCode();
+                $row['destinationX'] = $target->coordX;
+                $row['destinationY'] = $target->coordY;
+                $row['destinationName'] = $port?->name ?? 'Repli en attente';
+                $row['destinationCoordinates'] = $port?->coordinates() ?? $state['label'];
+                $row['statusLabel'] = $port === null ? 'Repli en attente' : 'Repli';
+                $row['forwardRoute'] = true;
+            }
+        }
         if ($fleet->mission === GuildCommandSortieDeparture::MISSION) {
             // La route du Centre est figée dans le sens réel du mouvement. La
             // colonie personnelle de base n’est pas le point de départ à l’aller.

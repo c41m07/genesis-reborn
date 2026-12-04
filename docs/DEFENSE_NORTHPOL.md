@@ -42,7 +42,11 @@ Renseignez `NORTHPOL_PUBLICATION_ENABLED=1` dans le fichier d’environnement de
 
 Cette option autorise le bouton et la confirmation côté serveur. Les brouillons restent privés jusqu’à la confirmation d’un administrateur. Remettre l’option à `0` empêche les nouvelles publications ; les éditions déjà publiques et leurs vagues continuent normalement.
 
-Pour un ancien brouillon sur six jours ou une première vague échue, choisissez une journée future dans sa fiche, puis **Enregistrer la journée**. La fiche conserve le même numéro et affiche les douze horaires avant la confirmation. Les éditions déjà publiées conservent leurs créneaux. La migration `Version20261203093000` ajoute la valeur des pertes par vague.
+Pour un ancien brouillon sur six jours ou une première vague échue, choisissez une journée future dans sa fiche, puis **Enregistrer la journée**. La fiche conserve le même numéro et affiche les douze horaires avant la confirmation. La migration `Version20261203093000` ajoute la valeur des pertes par vague.
+
+**Déplacer une édition publiée.** Dans **Défense de Northpol → Voir les éditions publiées**, ouvrez l’édition et choisissez **Reprogrammer l’édition publiée**. Seules les éditions journalières avec le barème des pertes pirates peuvent être déplacées, avant le début de la première vague. Une flotte envoyée, même rappelée, ou une attribution de récompense interdit le déplacement. Une date passée, un conflit de calendrier dans le même univers et un univers fermé avant le convoi sont refusés. Les éditions historiques et les éditions engagées restent consultables, sans réécriture rétroactive.
+
+Le déplacement conserve l’URL, le système, la durée de combat, les compositions et le barème. Il remplace les douze dates publiques, recalcule les échéances de convoi et programme les nouveaux réveils dans la même transaction. Les anciens messages ne font rien, et le joueur qui avait seulement préparé un devis doit le vérifier à nouveau avant d’envoyer sa flotte. L’option `NORTHPOL_PUBLICATION_ENABLED` reste réservée aux nouvelles publications.
 
 Le service est couvert dans la recette isolée : aperçu sans écriture ; refus joueur, univers inadapté, destination étrangère, premier départ passé et aperçu périmé ; confirmation répétée sans deuxième audit ; rôle relu. Le parcours navigateur admin vérifie les onglets, les contrôles du formulaire et l’absence de publication, d’armement et d’envoi à l’enregistrement.
 

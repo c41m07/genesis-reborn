@@ -20,6 +20,12 @@ final readonly class VoraclysPatrolContinuation
             return false;
         }
 
+        $pending = $state['pending_mechanics'] ?? null;
+        $rules = $pending['rules'] ?? $state['rules'];
+        $health = $pending === null
+            ? VoraclysHealth::at($state, $at)
+            : VoraclysHealth::carry($state, $rules, $pending['basis'], $pending['health'], $at);
+
         $patrol = new GameEvent();
         $patrol->name = $event->name;
         $patrol->description = $event->description;
@@ -36,13 +42,9 @@ final readonly class VoraclysPatrolContinuation
                 'depart_immediately' => true,
                 'system' => $planet->solarSystem->id,
                 'galaxy' => $planet->solarSystem->galaxy->id,
-                'rules' => $state['rules'],
+                'rules' => $rules,
                 'phase' => 'resting',
-                'health' => VoraclysHealth::percentageAt(
-                    $state['health'],
-                    isset($state['resting_since']) ? new \DateTimeImmutable('@'.$state['resting_since']) : null,
-                    $at,
-                ),
+                'health' => $health,
                 'resting_since' => $at->getTimestamp(),
             ],
         ];
@@ -51,6 +53,7 @@ final readonly class VoraclysPatrolContinuation
         // nouvelle chasse sans déplacer le cocon. Rien n'est publié hors transaction.
         $this->manager->save($patrol);
         $this->manager->flush();
+        unset($event->parameters['voraclys']['pending_mechanics']);
         $event->parameters['voraclys']['next_patrol'] = $patrol->id;
 
         return true;

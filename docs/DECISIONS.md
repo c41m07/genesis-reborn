@@ -1,5 +1,26 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Voraclys : édition avant engagement et report à la prochaine patrouille — 4 décembre 2026
+
+L’administration peut modifier le barème sur une apparition encore sans flotte engagée. Dès un départ de flotte ou l’engagement, les règles de la chasse et ses effets restent figés ; un réglage confirmé en aperçu peut être reporté à la prochaine patrouille du Léviathan, si elle a lieu. Une correction de date et de système n’est admise qu’avant l’apparition publique initiale, sans changer l’univers. Le choix de conservation de la vie (PV, pourcentage ou nouvelle valeur) est explicite et le réglage de récupération laisse la valeur historique de 1 %/h par défaut. [Guide des réglages](VORACLYS.md#modifier-une-apparition-publiée).
+
+## Modification des bonus de production guidés en cours
+
+Le propriétaire demande de pouvoir éditer les événements en cours depuis l’administration. Pour les bonus guidés, le nouveau taux s’applique dès la validation et la date de fin doit rester à venir. L’univers et le début annoncé restent inchangés. Chaque période passée conserve son taux même après retrait ou annulation, sans imposer une synchronisation préalable des stocks. La modification des paramètres ne modifie pas les règles de Voraclys, des défis ou des éditions saisonnières.
+
+## Repli des flottes ordinaires après perte du port — 4 décembre 2026
+
+À l'échéance, annuler la mission ordinaire si l’origine est perdue, ou empêcher
+le dépôt si le port de retour est perdu. La flotte conserve sa mission d’origine
+et ses rapports ; le tronçon achevé est comptabilisé une fois. Le repli n’utilise
+que la réserve de trajet utilisable, au barème embarqué. En l’absence de port
+atteignable, réutiliser l’état d’attente et le devis de reprise, sans taxe ni
+crédit sur les silos. Un nouveau propriétaire ne reçoit ni les vaisseaux ni le
+fret. Aucun ancien vol n’est déplacé par une migration. Un dossier dont le
+message est déjà en échec nécessite une vérification opérateur du jeton et de
+son état avant toute reprise.
+Voir [règles du repli](REGLES.md#port-dorigine-ou-de-retour-perdu).
+
 ## Cocon et alertes de Voraclys — décisions du 3 décembre 2026
 
 À la ponte, un cocon des nouvelles chasses absorbe en une fois le stock d’électricité et d’hydrogène de sa planète. Le sort de la colonie continue de déterminer sa production. Tout l’univers voit le système et le numéro d’orbite du cocon même sans exploration. Ce signal n’accorde aucune découverte, donnée privée ou permission de secours.
@@ -126,7 +147,11 @@ Une sonde détectée donne au propriétaire espionné un rapport privé. Une bo�
 
 Le premier laboratoire Basique coûte 4 800 métal et 2 600 nano. Sa durée de base passe de 4 à 30 minutes pour suivre celle du chantier spatial à rang et niveau égaux. Les profils avancés continuent de privilégier les instruments en nano et introduisent l’antimatière. Ces paramètres s’appliquent aux nouveaux devis du catalogue par défaut ; les commandes déjà payées gardent leur coût et leur durée enregistrés.
 
-## Carburant perdu à quai — 27 novembre 2026
+## Carburant inutilisé rendu après débarquement — 4 décembre 2026
+
+Le propriétaire valide la restitution du reliquat des nouveaux vols ordinaires à la colonie effectivement atteinte après un retour, un rappel ou un stationnement. Le fret d’hydrogène reste distinct et prioritaire dans le silo. Le reliquat va au stock, pas au hangar, dans la limite de la place disponible ; l’avis d’arrivée sépare le montant restitué et le carburant perdu faute de place. Aucun montant ne revient quand la flotte est détruite ou n’a pas débarqué. Le départ continue de payer le devis entier. Pas de crédit rétroactif des retours déjà programmés : les voyages non marqués gardent leurs allocations et le fret légitime. Les systèmes de réservation de la Bourse, du Hall, de l’Atelier et de la campagne ne changent pas ici.
+
+## Carburant perdu à quai — 27 novembre 2026 (historique)
 
 Décision du propriétaire. Chaque nouveau départ paie la totalité de son devis
 sur le stock de la colonie de départ. Le retour ou l’installation à quai détruit
@@ -276,6 +301,15 @@ Serveur PHP Apache exposant uniquement public/, adaptation de PHP-FPM + Nginx de
 À la demande explicite de l'utilisateur : dossier `/home/caim/Projets/genesis_reborn`, quatre conteneurs historiques et images `genesis_reborn-app:latest` / `genesis_reborn-php:latest` supprimés. Les huit PDF copiés ont été vérifiés par SHA-256 avant suppression. Les volumes historiques sont conservés, jamais raccordés au nouveau jeu. L'infrastructure partagée n'est pas modifiée.
 
 - Mercure : hub v0.18 configuré avec `protocol_version: 0.x` côté Symfony Mercure 0.9, qui utilise sinon le nouveau protocole 1.0. Publication et réception privée vérifiées dans Chromium.
+
+## Facturation d’une orbite ordinaire interrompue en combat — 4 décembre 2026
+
+Le propriétaire valide un débit au prorata du temps réellement passé en orbite
+avant l’ouverture du combat. Aucun forfait de combat supplémentaire n’est créé.
+Les forfaits des autres missions, les événements spéciaux, l’occupation et la
+réserve du retour gardent leurs propres règles. Le reliquat d’orbite reste
+identifié séparément du fret et de la réserve de retour. Si une ancienne orbite
+n’a pas un horaire vérifiable, son traitement reste inchangé.
 
 ## Règles de carburant confirmées par l’utilisateur
 - Consommation de déplacement = distance × consommation unitaire × quantité × ratio de vitesse. La formule inverse du PDF 3 reste uniquement un cas de comparaison historique dans les tests.
@@ -2506,3 +2540,7 @@ l’arrivée ; le reste du fret de ce trajet est perdu et la notification le sig
 La règle s’applique aussi à l’arrivée après un rappel ou un repli. Tant qu’un
 stationnement attend un repli, le fret reste embarqué. Aucun retrait rétroactif
 du fret déjà à quai, aucun changement pour le transport ou les convois de guilde.
+
+## Édition des défis publiés et des occurrences hebdomadaires
+
+L’édition demandée par le propriétaire conserve les objectifs, seuils, contributions, univers et récompenses annoncés. Elle distingue le modèle hebdomadaire réutilisé des occurrences déjà programmées. Avant clôture, un défi collectif non compétitif peut être prolongé sans modifier son début ni son éligibilité ; une rotation ne peut pas être prolongée pour ne pas déplacer son classement ou sa cadence. Le joueur voit le même texte et la même échéance sur le défi et son annonce.

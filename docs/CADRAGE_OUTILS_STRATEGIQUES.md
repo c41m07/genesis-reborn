@@ -1,6 +1,22 @@
 # Lot 2 — Outils stratégiques et recherche avancée
 
 
+## Présentation des résultats par rapport
+
+Le simulateur classique et le scénario prérempli depuis un rapport d’espionnage
+pirate utilisent la même page de résultats. Le pourcentage de victoires, les défaites et les égalités sont visibles sans
+ouvrir les détails (les essais non terminés restent distincts s’il y en a). Chaque essai a son propre rapport
+dépliable : verdict et pertes des deux camps d’abord, puis tableaux Attaquant
+et Défenseur avec une famille par ligne et les trois rangs côte à côte.
+Téléphone : les camps se suivent dans le même ordre. Les rangs engagés affichent
+effectifs, pertes et restants, et les tirs et le taux de réussite sont
+affichés à droite par type. Le Journal tactique, replié par défaut, permet d’ouvrir chaque round
+et de comparer ces mêmes données pour les seules unités arrivées et vivantes
+au début du round. Les rapports enregistrent les compteurs par groupe, pas
+chaque tir. Les anciens résultats gardent leurs totaux sans déduire de
+statistiques individuelles. L’instantané, les graines et l’accès privé aux
+résultats ne changent pas. Aucun résultat n’est ajouté aux Rapports du joueur.
+
 ## Série de dix combats — évolution du 14 novembre 2026
 
 Développement sur `feature/simulateur-dix-combats`, depuis `dev` `a1abf08`

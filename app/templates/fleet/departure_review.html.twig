@@ -1,0 +1,48 @@
+{% extends 'base.html.twig' %}
+{% block title %}Devis de flotte · Genesis Reborn{% endblock %}
+{% block body %}
+    <section class="panel core-fleet-quote">
+        <h1>Vérifier le départ de la flotte</h1>
+        {% set missionLabels = {explore: 'Exploration', spy: 'Espionnage', colonize: 'Colonisation', station: 'Stationnement', transport: 'Transport', orbit: 'Mise en orbite', attack: 'Attaque', defend: 'Défense', conquer: 'Conquête'} %}
+        <dl>
+            <div><dt>Mission</dt><dd>{{ missionLabels[scope.mission]|default('Flotte') }}</dd></div>
+            <div><dt>Origine</dt><dd>{{ origin.name }} · {{ origin.coordinates() }}</dd></div>
+            <div><dt>Destination</dt><dd>{% if scope.mission == 'explore' %}{{ destination.galaxy.coordinateCode() }}:{{ destination.number() }}{% else %}{{ destination.coordinates() }}{% endif %}</dd></div>
+            <div><dt>Vitesse</dt><dd>{{ (scope.ratio * 100)|quantity(0) }} %</dd></div>
+            <div><dt>Temps de trajet</dt><dd>{{ (quote.seconds // 3600)|quantity(0) }} h {{ (quote.seconds % 3600 // 60)|quantity(0) }} min {{ quote.seconds % 60 }} s</dd></div>
+            <div><dt>Carburant réservé (aller-retour{% if quote.orbit_fuel > 0 %} et orbite{% endif %})</dt><dd>{{ quote.planet_fuel|quantity(2) }} H₂</dd></div>
+            <div><dt>Hydrogène disponible sur la colonie</dt><dd>{{ quote.hydrogen_stock|quantity(2) }} H₂</dd></div>
+            {% if quote.freight.hydrogen|default(0) > 0 %}<div><dt>Hydrogène débité au total (carburant et fret)</dt><dd>{{ (quote.planet_fuel + quote.freight.hydrogen)|quantity(2) }} H₂</dd></div>{% endif %}
+            {% if scope.orbit > 0 %}<div><dt>Séjour orbital</dt><dd>{{ scope.orbit|quantity(0) }} h</dd></div>{% endif %}
+            {% if scope.jump %}<div><dt>Itinéraire</dt><dd>Jump Points</dd></div>{% endif %}
+        </dl>
+        <h2>Vaisseaux</h2>
+        <ul>
+            {% set rankLabels = {basic: 'Basique', intermediate: 'Intermédiaire', superior: 'Supérieur'} %}
+            {% for slug, ranks in quote.composition %}
+                {% for rank, amount in ranks %}
+                    <li>{{ amount|quantity(0) }} × {{ shipLabels[slug][rank] }} · {{ rankLabels[rank] }}</li>
+                {% endfor %}
+            {% endfor %}
+        </ul>
+        <h2>Fret chargé, hors carburant</h2>
+        {% if quote.freight is empty %}
+            <p>Aucun fret.</p>
+        {% else %}
+            <ul>{% for resource, amount in quote.freight %}<li>{{ amount|quantity(0) }} {{ resources[resource] }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if quote.adjusted %}<p>Quantités ajustées selon les stocks et la capacité disponibles. Vérifiez le chargement ci-dessus.</p>{% endif %}
+        {% if quote.fuel_missing > 0.000001 %}
+            <p class="error" role="alert">Carburant insuffisant : il manque {{ max(0.01, quote.fuel_missing)|quantity(2) }} H₂.</p>
+            <a class="secondary" href="{{ path('app_fleet_quote_review', {key: key}) }}">Actualiser le devis</a>
+        {% else %}
+            <form method="post" action="{{ path('app_fleet_send') }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('fleet') }}">
+                <input type="hidden" name="departure_quote" value="{{ key }}">
+                <input type="hidden" name="review_only" value="1">
+                <button class="primary">Confirmer le départ</button>
+            </form>
+        {% endif %}
+        <a class="secondary" href="{{ path('app_fleet_prepare', {mission: scope.mission, origin: origin.id, tutorial: scope.tutorial ? 1 : null}) }}">Modifier la flotte</a>
+    </section>
+{% endblock %}

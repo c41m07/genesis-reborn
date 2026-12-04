@@ -6,6 +6,7 @@ use Doctrine\ORM\Mapping as ORM;
 class Fleet
 {
     public const int MAX_ORBIT_HOURS = 168;
+    public const string PLANETARY_FUEL_REFUND = 'planetary_fuel_refund_v1';
 
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public ?int $id = null;
@@ -79,10 +80,29 @@ class Fleet
         return $freight;
     }
 
+    /** Valeur rendue au silo seulement pour un départ explicitement éligible. */
+    public function refundableDockedFuel(): float
+    {
+        if (($this->navigation[self::PLANETARY_FUEL_REFUND] ?? false) !== true) {
+            return 0.0;
+        }
+
+        $onboard = (float) ($this->cargo['hydrogen'] ?? 0);
+        $unused = (float) ($this->navigation['unused_fuel_at_dock'] ?? 0);
+        if (!is_finite($onboard) || !is_finite($this->reservedFuel) || !is_finite($unused)
+            || $onboard < 0 || $this->reservedFuel < 0 || $unused < 0) {
+            return 0.0;
+        }
+
+        // Les deux champs sont disjoints : réserve encore disponible au quai
+        // d’un stationnement, ou reliquat explicitement écarté de la jambe de retour.
+        return min($onboard, $this->reservedFuel + $unused);
+    }
+
     public function discardDockedFuel(): void
     {
         $this->cargo = $this->freight();
-        unset($this->navigation['unused_fuel_at_dock']);
+        unset($this->navigation['unused_fuel_at_dock'], $this->navigation[self::PLANETARY_FUEL_REFUND]);
         $this->reservedFuel = 0;
         $this->storedFuel = 0;
     }

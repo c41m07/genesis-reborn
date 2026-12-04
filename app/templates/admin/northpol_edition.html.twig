@@ -20,6 +20,21 @@
         {% if edition.publishedAt %}
             <p>Édition publiée le {{ edition.publishedAt|date('d/m/Y à H:i', player_timezone()) }} ({{ player_timezone() }}).</p>
             <a href="{{ path('app_northpol', {id: edition.id}) }}">Voir l’événement dans le jeu</a>
+            {% if publishedRestriction %}
+                <p>{{ publishedRestriction }}</p>
+            {% else %}
+                <p id="northpol-public-calendar-help">La nouvelle journée remplace immédiatement les horaires annoncés aux joueurs : douze vagues, de 00 h 30 à 22 h 30 (Paris), puis le convoi après les combats. Le système, les flottes pirates et le barème restent inchangés.</p>
+                <form method="post" class="admin-event-form" action="{{ path('app_admin_game_event_northpol_edition', {id: edition.id}) }}">
+                    <input type="hidden" name="action" value="move_published">
+                    <input type="hidden" name="calendar" value="{{ edition.calendarVersion }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('northpol_move_published_' ~ edition.id ~ '_' ~ edition.calendarVersion) }}">
+                    <div class="admin-event-field">
+                        <label for="northpol-public-day">Nouvelle journée (Paris)</label>
+                        <input type="date" id="northpol-public-day" name="firstDay" value="{{ edition.startsAt|date('Y-m-d', paris) }}" aria-describedby="northpol-public-calendar-help" required>
+                    </div>
+                    <div class="admin-event-wide"><button class="primary">Reprogrammer l’édition publiée</button></div>
+                </form>
+            {% endif %}
         {% elseif (not edition.dailySchedule or edition.startsAt <= date()) and edition.destinationSystem %}
             <p>Choisissez une journée dont le premier créneau de 00 h 30 est encore à venir. Les douze vagues se dérouleront toutes les deux heures jusqu’à 22 h 30, heure de Paris.</p>
             <form method="post" action="{{ path('app_admin_game_event_northpol_edition', {id: edition.id}) }}">
@@ -42,6 +57,9 @@
             </form>
         {% else %}
             <p>La publication est désactivée sur cette instance. Le brouillon reste privé. Activez <code>NORTHPOL_PUBLICATION_ENABLED</code> dans la configuration du serveur pour autoriser sa publication.</p>
+        {% endif %}
+        {% if edition.publishedAt %}
+            <a href="{{ path('app_admin_game_event_northpol', {universe: edition.universe.id, published: 1}) }}">Retour aux éditions publiées</a>
         {% endif %}
         <a href="{{ path('app_admin_game_event_northpol', {universe: edition.universe.id}) }}">Retour aux brouillons</a>
     </section>

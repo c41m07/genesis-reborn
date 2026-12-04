@@ -1,6 +1,8 @@
 <?php
 namespace App\Service\Combat;
 
+use App\Entity\CombatLog;
+
 /** Présente les données enregistrées, sans rejouer ni modifier le combat. */
 final class CombatReportPresenter
 {
@@ -159,6 +161,40 @@ final class CombatReportPresenter
             'viewer_defends' => $viewerDefends,
             'viewer_verdict' => $viewerVerdict,
         ];
+    }
+
+    /** Le pillage est une perte de la colonie, pas du camp de défense ni du propriétaire actuel. */
+    public function pillagedResources(CombatLog $report, int $membershipId): ?array
+    {
+        $loot = $report->snapshot['loot'] ?? [];
+        if (!is_array($loot['total'] ?? null)) {
+            return null;
+        }
+        if (array_key_exists('source_player_universe_id', $loot)) {
+            return $loot['source_player_universe_id'] === $membershipId ? $loot['total'] : null;
+        }
+
+        // Les rapports historiques n’ont pas de propriétaire figé. Réutiliser la preuve de possession
+        // continue depuis le début du combat ; ne pas déduire le propriétaire d’un renfort allié.
+        $planet = $report->combatEvent->planet;
+        if ($planet->owner?->id !== $membershipId || $planet->confirmedOwnerNameAt($report->combatEvent->startedAt) === null) {
+            return null;
+        }
+
+        return $loot['total'];
+    }
+
+    /** @return list<array{label: string, amount: int}> */
+    public function resourceRows(array $amounts, array $labels): array
+    {
+        $rows = [];
+        foreach ($amounts as $slug => $amount) {
+            if ($amount > 0) {
+                $rows[] = ['label' => $labels[$slug] ?? 'Ressource archivée', 'amount' => (int) $amount];
+            }
+        }
+
+        return $rows;
     }
 
     private function addGroup(array &$groups, array &$units, array &$prices, array $unit, string $owner, string $role, string $side, string $label, int $round, array $snapshot): void

@@ -1,0 +1,32 @@
+{% extends 'admin/layout.html.twig' %}
+{% block title %}Confirmer les cadeaux de l’Avent · Administration{% endblock %}
+{% block body %}
+    {% include 'admin/_seasonal_events_navigation.html.twig' %}
+    <div class="page-heading">
+        <div><h1>Confirmer les cadeaux de la porte {{ day }}</h1><p>Saison {{ edition.season }} · Tous les univers</p></div>
+        <a class="secondary" href="{{ path('app_admin_advent_offer', {id: edition.id, day: day}) }}">Revenir au formulaire</a>
+    </div>
+    <section class="panel" aria-labelledby="advent-offer-preview-title">
+        <h2 id="advent-offer-preview-title">Avant et après</h2>
+        <p>Motif : {{ draft.reason }}</p>
+        <div class="advent-admin-brackets">
+            {% for label, door in {'Avant': draft.before, 'Après': draft.after} %}
+                <section aria-label="{{ label }}">
+                    <h3>{{ label }}</h3>
+                    {% for bracket, choices in door.options %}
+                        <h4>{{ brackets[bracket] }}</h4>
+                        <ol>
+                            {% for offer in choices %}
+                                <li>{% include 'advent/_offer.html.twig' with {offer: offer, resources: resources, ships: ships} only %}</li>
+                            {% endfor %}
+                        </ol>
+                    {% endfor %}
+                </section>
+            {% endfor %}
+        </div>
+        <form method="post">
+            <input type="hidden" name="_token" value="{{ csrf_token('admin_advent_future_offer_confirm_' ~ key) }}">
+            <button class="primary">Confirmer les cadeaux de cette porte</button>
+        </form>
+    </section>
+{% endblock %}

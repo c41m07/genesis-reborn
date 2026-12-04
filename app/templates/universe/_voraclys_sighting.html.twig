@@ -10,7 +10,11 @@
     {% if cocoon %}
         {% if signal.cocoon_orbit is defined %}<p>Le cocon est en orbite autour de la planète en position {{ signal.cocoon_orbit }}.</p>{% endif %}
     {% else %}
-    <p>Hors combat, Voraclys récupère {{ constant('App\\Service\\Voraclys\\VoraclysHealth::RECOVERY_PER_HOUR') }} % de sa vie maximale par heure.</p>
+        {% if signal.recovery_percent_per_hour == 0 %}
+            <p>Voraclys ne récupère pas de vie hors combat.</p>
+        {% else %}
+            <p>Hors combat, Voraclys récupère {{ signal.recovery_percent_per_hour }} % de sa vie maximale par heure.</p>
+        {% endif %}
     {% endif %}
     {% if signal.next_move|default(null) %}
         <p>Prochaine migration à <time datetime="{{ signal.next_move|date('c','UTC') }}">{{ signal.next_move|date('H:i', player_timezone()) }}</time>.</p>

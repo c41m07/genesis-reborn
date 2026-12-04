@@ -26,12 +26,12 @@ final class FleetStationingController extends AbstractController
     {
         $member=$context->membership();
         try {$fleet=$stationing->owned($member,$id);}
-        catch(\DomainException) {throw $this->createNotFoundException('Stationnement inaccessible.');}
+        catch(\DomainException) {throw $this->createNotFoundException('Flotte en attente inaccessible.');}
         if($request->isMethod('POST')) {
             if(!$this->isCsrfTokenValid('fleet_resume_'.$id,$request->request->get('_token'))) throw $this->createAccessDeniedException('Formulaire expiré.');
             try {
                 $stationing->resume($member,$id,$request->request->getInt('planet'),$request->request->getString('version'),$request->request->getString('request_key'));
-                $this->addFlash('success','Reprise du stationnement enregistrée.');
+                $this->addFlash('success', FleetStationing::isPortRecovery($fleet) ? 'Reprise du repli enregistrée.' : 'Reprise du stationnement enregistrée.');
             } catch(\DomainException $error) {$this->addFlash('error',$error->getMessage());}
             return $this->redirectToRoute('app_fleet_holds');
         }
@@ -39,6 +39,6 @@ final class FleetStationingController extends AbstractController
         if($target) try {$quote=$stationing->preview($member,$id,$target);}
         catch(\DomainException $exception) {$error=$exception->getMessage();}
         return $this->render('fleet/resume.html.twig',['fleet'=>$fleet,'planets'=>$repo->colonyChoices($member),
-            'target_id'=>$target,'quote'=>$quote,'error'=>$error],new Response(status:$error?422:200));
+            'target_id'=>$target,'quote'=>$quote,'error'=>$error,'port_recovery'=>FleetStationing::isPortRecovery($fleet)],new Response(status:$error?422:200));
     }
 }
