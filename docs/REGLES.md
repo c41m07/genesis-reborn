@@ -1221,22 +1221,11 @@ Le badge manuel disparaît à la visite suivante et préserve le calendrier natu
 
 ## Première planète d’un univers agrandi
 
-Une fois une extension ouverte, le nouvel empire reçoit une planète dans la
-première galaxie admissible. Il ne commence dans la galaxie suivante que si la
-précédente ne possède plus de planète libre qui ne soit pas PNJ. Les planètes
-admissibles sont tirées au sort au sein de chaque galaxie. Une inscription qui
-arrive lorsque toutes les galaxies admissibles sont pleines est refusée ; un
-membre qui reprend son empire conserve sa planète d’origine.
+Après l’ouverture d’une extension, le jeu tire au sort la galaxie du nouvel empire, puis sa planète mère. Chaque galaxie accessible qui possède au moins une planète libre hors PNJ a la même probabilité d’être choisie, quel que soit son nombre de places. La planète est tirée au sort parmi les places libres hors PNJ de cette galaxie.
 
-Une galaxie de débordement n’accueille aucun nouveau départ si les traversées
-sont désactivées ou si aucun chemin de corridors ouverts ne la relie à la
-première galaxie. Un empire déjà présent n’est ni déplacé ni désactivé.
+La première galaxie enregistrée sert de point de départ pour vérifier les corridors. Une autre galaxie est admissible si la navigation intergalactique est activée et qu’un chemin de corridors ouverts la relie à la première. Si toutes les galaxies admissibles sont pleines, l’inscription est refusée. Un joueur qui reprend son empire conserve sa planète.
 
-La sélection applique cet ordre uniquement quand les réglages portent le marqueur
-interne `starting_galaxy_order`. La future ouverture doit inscrire la liste
-ordonnée des IDs des galaxies ouvertes dans la même transaction que l’ajout. Les
-univers sans ce réglage gardent le tirage historique entre galaxies. Aucun écran
-ni aucune commande de ce lot n’active le réglage.
+L’ouverture d’une extension enregistre la liste des galaxies de départ (`starting_galaxy_order`) en même temps que la nouvelle galaxie. Les univers sans cette liste conservent leur tirage historique parmi toutes les planètes libres hors PNJ.
 
 ## Navigation intergalactique — règle d’ouverture
 

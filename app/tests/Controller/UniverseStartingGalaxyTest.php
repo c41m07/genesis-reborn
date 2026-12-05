@@ -104,7 +104,7 @@ final class UniverseStartingGalaxyTest extends WebTestCase
         self::assertSame($home, $this->position($existing));
     }
 
-    public function testTheJoinFormPrioritizesAlphaFallsBackToBAndKeepsExistingColonies(): void
+    public function testTheJoinFormDrawsFromEitherReachableGalaxyAndKeepsExistingColonies(): void
     {
         $this->configureWorlds(0, 0, 9);
         $previous = $this->player('AncienMembre');
@@ -112,19 +112,30 @@ final class UniverseStartingGalaxyTest extends WebTestCase
         $oldPosition = $this->position($previous);
         self::assertSame($this->outside->id, $oldPosition['galaxy_id']);
 
-        // Le marqueur est injecté uniquement dans la base de recette, comme à la future ouverture.
         $this->markExtension();
         $existingHome = $this->position($previous);
         $this->join($previous);
         self::assertSame($existingHome, $this->position($previous));
 
         $this->configureWorlds(1, 9, 9);
-        $firstArrival = $this->player('PremierArrivant');
-        $secondArrival = $this->player('DeuxiemeArrivant');
-        $this->join($firstArrival);
-        self::assertSame($this->first->id, $this->position($firstArrival)['galaxy_id']);
-        $this->join($secondArrival);
-        self::assertSame($this->second->id, $this->position($secondArrival)['galaxy_id']);
+        // Les deux galaxies ont encore de la place au moment de chacun de ces deux tirages.
+        foreach ([0 => $this->second, 1 => $this->first] as $seed => $expectedGalaxy) {
+            $arrival = $this->player('Arrivant'.$seed);
+            $form = $this->joinForm($arrival);
+            mt_srand($seed);
+            try {
+                $this->client->submit($form);
+            } finally {
+                mt_srand();
+            }
+            self::assertResponseRedirects('/');
+            self::assertSame($expectedGalaxy->id, $this->position($arrival)['galaxy_id']);
+        }
+
+        // La seule place d’Alpha vient d’être attribuée.
+        $next = $this->player('ArriveeGalaxieDisponible');
+        $this->join($next);
+        self::assertSame($this->second->id, $this->position($next)['galaxy_id']);
 
         $this->configureWorlds(0, 0, 9);
         $late = $this->player('ArriveeSansPlace');
@@ -163,8 +174,9 @@ final class UniverseStartingGalaxyTest extends WebTestCase
         self::assertSame($this->first->id, $this->freeNonNpcPlanets()[0]->solarSystem->galaxy->id);
     }
 
-    public function testTwoArrivalsCompetingForTheLastAlphaPlanetAreAssignedToDifferentGalaxies(): void
+    public function testTwoConcurrentArrivalsTakeTheLastFreePlanetOfEachReachableGalaxy(): void
     {
+        $this->configureWorlds(1, 1, 9);
         $this->markExtension();
         $one = $this->player('ArriveeConcurrenceUn');
         $two = $this->player('ArriveeConcurrenceDeux');

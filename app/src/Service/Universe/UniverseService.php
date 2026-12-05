@@ -64,7 +64,7 @@ final class UniverseService
             return $candidates;
         }
 
-        // À enregistrer dans la transaction d’ouverture de l’extension ; aucune carte n’est ouverte ici.
+        // La première galaxie de la liste reste la référence pour vérifier les corridors.
         $order = $universe->gameSettings[Universe::STARTING_GALAXY_ORDER];
         if (!is_array($order) || !array_is_list($order) || $order === []) {
             return [];
@@ -78,10 +78,13 @@ final class UniverseService
         foreach ($candidates as $planet) {
             $byGalaxy[$planet->solarSystem->galaxy->id][] = $planet;
         }
+        $reachable = $this->startingGalaxies->reachableInOrder($universe, $order);
+        $eligible = array_intersect(array_keys($byGalaxy), $reachable);
+        // Tirer la galaxie avant la planète donne la même chance aux galaxies peu ou très peuplées.
+        shuffle($eligible);
         $ordered = [];
-        foreach ($this->startingGalaxies->reachableInOrder($universe, $order) as $id) {
-            $planets = $byGalaxy[$id] ?? [];
-            unset($byGalaxy[$id]);
+        foreach ($eligible as $id) {
+            $planets = $byGalaxy[$id];
             shuffle($planets);
             array_push($ordered, ...$planets);
         }
