@@ -134,7 +134,7 @@ test('L3 A : inventaire guidé, confirmations, états vides et vacances dans les
         }
         await verifyView(page, info, key, theme, width);
         if (key === 'boosts' || key === 'boxes') {
-          const launcher = key === 'boosts' ? page.locator(`form[action$="/queue/${queue}"]`).getByRole('button') : page.locator('.resource-box-form').first().getByRole('button');
+          const launcher = key === 'boosts' ? page.locator(`form[action$="/queue/${queue}"]`).getByRole('button', { name: 'Valider l’accélération', exact: true }) : page.locator('.resource-box-form').first().getByRole('button');
           if (key === 'boosts' && [1440, 1920, 390].includes(width)) {
             // Le guide ouvert à la demande reste visible sans recouvrir l’action.
             const guide = (await openFirstStepsGuide(page)).locator('[data-first-steps-guide-fragment]');
