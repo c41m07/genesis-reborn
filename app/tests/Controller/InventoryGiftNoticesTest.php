@@ -42,8 +42,9 @@ final class InventoryGiftNoticesTest extends WebTestCase
     {
         $owner = $this->player('GiftOwner');
         $stranger = $this->player('GiftStranger');
-        $visible = $this->seedBoost($owner, 'first-gift');
-        $this->seedBoost($owner, 'expired-gift', earnedAt: $this->now->modify('-604800 seconds'));
+        // Un bonus conservé depuis plus d’une semaine reste visible. Seuls les anciens bonus déjà expirés en base restent exclus.
+        $visible = $this->seedBoost($owner, 'first-gift', earnedAt: $this->now->modify('-8 days'));
+        $this->seedBoost($owner, 'expired-gift', status: 'expired', earnedAt: $this->now->modify('-9 days'));
         $this->seedBoost($owner, 'used-gift', status: 'used');
         $this->seedBoost($owner, 'ordinary-boost', kind: 'boost', unread: false);
         $this->seedBoost($stranger, 'unrelated-gift');
