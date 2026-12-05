@@ -55,7 +55,16 @@ export default class extends Controller {
         this.localFirstSteps = this.element.closest('main')?.querySelector('[data-gv2-local-first-steps]');
         this.hoveredStation = this.focusedStation = this.displayedStation = null;
         this.systems = this.gameMap.systems.map((system) => ({ ...system, planets: system.planets || [] }));
+        this.overviewGalaxies = [];
+        if (this.gameMap.overviewSystems?.length) {
+            for (const option of this.galaxySelectTarget.options) {
+                if (Number(option.value)) this.overviewGalaxies.push({ id: Number(option.value), name: option.text, y: 0 });
+            }
+            this.systems.push(...this.gameMap.overviewSystems.map(system => ({ ...system, remote: true, planets: [] })));
+        }
         this.systemById = new Map(this.systems.map((system) => [Number(system.id), system]));
+        this.scopeCoordinates = this.overviewGalaxies.length ? '—' : this.gameMap.galaxy || '—';
+        this.canZoomToOverview = !this.overviewGalaxies.length && this.galaxySelectTarget.options.length > 2;
         this.flights = (this.gameMap.flights || []).map((flight) => ({
             ...flight,
             originSystem: this.systemById.get(Number(flight.originSystemId)),
@@ -99,10 +108,11 @@ export default class extends Controller {
         this.zoom = 1;
         this.baseZoom = 1;
         this.motionReduced = this.reducedMotionValue || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        this.random = this.seededRandom((Number(this.galaxySelectTarget.value) || 1) * 7919);
+        this.random = this.seededRandom((this.gameMap.localGalaxyId || 1) * 7919);
         this.projectSystems();
         this.updateLayoutButtons();
         this.makeDecorativeStars();
+        if (this.overviewGalaxies?.length) this.overviewTexture = this.makeOverviewTexture();
         this.bindEvents();
         this.resizeObserver = new ResizeObserver(() => this.resize());
         this.resizeObserver.observe(this.sceneTarget);
@@ -158,7 +168,8 @@ export default class extends Controller {
     }
 
     refreshVisibleFleets(data) {
-        if (Number(data.galaxy) !== Number(this.element.dataset.surveillanceGalaxy)) return;
+        if (Number(data.galaxy) !== Number(this.element.dataset.surveillanceGalaxy)
+            || Boolean(data.overview) !== Boolean(this.overviewGalaxies?.length)) return;
         this.serverClockOffset = Date.parse(data.serverNow) - Date.now();
         if (data.voraclys) this.syncVoraclys(data.voraclys);
         this.flights = data.flights.map(flight => ({
@@ -224,11 +235,11 @@ export default class extends Controller {
     }
 
     setMarketTraffic(convoys = []) {
-        // La station est au centre de la galaxie A dans les deux dispositions.
+        // Chaque station suit le centre projeté de sa galaxie.
         // Elle ne rejoint jamais le catalogue des systèmes ou des cibles.
         this.marketFlights = convoys.map(convoy => {
             const colony = this.systemById.get(Number(convoy.colonySystemId));
-            const station = convoy.stationHere ? { wx: 0, wy: 0 } : null;
+            const station = this.overviewGalaxies?.find(group => group.id === convoy.stationGalaxyId) || (convoy.stationHere ? { wx: 0, wy: 0 } : null);
             return {
                 ...convoy, mission: 'market', trail: [],
                 status: convoy.destinationOnly ? 'station_waiting' : (convoy.status === 'outbound' ? 'traveling' : 'returning'),
@@ -315,12 +326,12 @@ export default class extends Controller {
     }
 
     makeDecorativeStars() {
-        const random = this.seededRandom((Number(this.galaxySelectTarget.value) || 1) * 104729);
+        const random = this.seededRandom((this.gameMap.localGalaxyId || 1) * 104729);
         this.backgroundStars = Array.from({ length: 1050 }, () => ({
             x: random(), y: random(), size: random() * 1.65 + .4, phase: random() * Math.PI * 2,
             alpha: .27 + random() * .65,
         }));
-        const minimapRandom = this.seededRandom((Number(this.galaxySelectTarget.value) || 1) * 7919 + 3511);
+        const minimapRandom = this.seededRandom((this.gameMap.localGalaxyId || 1) * 7919 + 3511);
         this.minimapStars = Array.from({ length: 86 }, () => {
             const angle = minimapRandom() * Math.PI * 2;
             const radius = Math.sqrt(minimapRandom());
@@ -403,8 +414,6 @@ export default class extends Controller {
             });
         });
         this.projectLayout();
-        // La caméra et la mini-carte partagent le centre géométrique de l’ellipse.
-        this.systemBounds = { minX: -this.galaxyExtentX, maxX: this.galaxyExtentX, minY: -this.galaxyExtentY, maxY: this.galaxyExtentY };
         this.flights.forEach((flight) => {
             flight.originSystem = this.systemById.get(Number(flight.originSystemId));
             flight.destinationSystem = this.systemById.get(Number(flight.destinationSystemId));
@@ -414,12 +423,40 @@ export default class extends Controller {
 
     projectLayout() {
         if (!this.systems.length) return;
-        const centerX = (Math.min(...this.systems.map(s => Number(s.x))) + Math.max(...this.systems.map(s => Number(s.x)))) / 2;
-        const centerY = (Math.min(...this.systems.map(s => Number(s.y))) + Math.max(...this.systems.map(s => Number(s.y)))) / 2;
-        for (const system of this.systems) {
-            system.wx = (this.layout === 'spiral' ? Number(system.physical.x) : Number(system.x) - centerX) * 100;
-            system.wy = (this.layout === 'spiral' ? Number(system.physical.y) : Number(system.y) - centerY) * 100;
+        const extent = this.galaxyExtentX;
+        const groups = this.overviewGalaxies?.length ? this.overviewGalaxies : [{ id: this.systems[0].galaxyId }];
+        let left = 0;
+        for (const group of groups) {
+            const systems = this.systems.filter(system => system.galaxyId === group.id);
+            const grid = systemGridBounds(systems);
+            const centerX = (grid.minX + grid.maxX) / 2, centerY = (grid.minY + grid.maxY) / 2;
+            for (const system of systems) {
+                system.wx = (this.layout === 'spiral' ? system.physical.x : system.x - centerX) * 100;
+                system.wy = (this.layout === 'spiral' ? system.physical.y : system.y - centerY) * 100;
+            }
+            group.radius = Math.max(extent, ...systems.map(system => Math.max(Math.abs(system.wx), Math.abs(system.wy))));
+            group.x = left + group.radius;
+            left = group.x + group.radius + extent * .6;
         }
+        if (!this.overviewGalaxies?.length) {
+            this.systemBounds = { minX: -extent, maxX: extent, minY: -extent, maxY: extent };
+            return;
+        }
+        // Garder le noyau local en (0,0) conserve les repères de station et de trafic.
+        const originX = groups.find(group => group.id === this.gameMap.localGalaxyId).x;
+        for (const group of groups) {
+            group.x -= originX;
+            group.wx = group.x;
+            group.wy = 0;
+            for (const system of this.systems) {
+                if (system.galaxyId === group.id) system.wx += group.x;
+            }
+        }
+        const radius = Math.max(...groups.map(group => group.radius));
+        this.systemBounds = {
+            minX: groups[0].x - groups[0].radius, maxX: groups.at(-1).x + groups.at(-1).radius,
+            minY: -radius, maxY: radius,
+        };
     }
 
     changeLayout(event) {
@@ -448,19 +485,11 @@ export default class extends Controller {
     updateLayoutButtons() {
         this.layoutButtonTargets.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.layout === this.layout)));
         this.element.dataset.layout = this.layout;
-        this.element.querySelector('.gv2-layout-note').textContent = this.layout === 'grid'
+        const layoutNote = this.element.querySelector('.gv2-layout-note');
+        layoutNote.textContent = this.layout === 'grid'
             ? 'Grille de repérage : écarts visuels indicatifs, distances calculées dans la spirale.'
             : 'Spirale réelle : les écarts entre systèmes représentent leurs distances hyperspatiales.';
-    }
-
-    getBounds(points) {
-        if (!points.length) return { minX: -2100, maxX: 2100, minY: -780, maxY: 780 };
-        return {
-            minX: Math.min(...points.map((point) => point.x)),
-            maxX: Math.max(...points.map((point) => point.x)),
-            minY: Math.min(...points.map((point) => point.y)),
-            maxY: Math.max(...points.map((point) => point.y)),
-        };
+        if (this.overviewGalaxies?.length) layoutNote.textContent += ' L’espacement entre galaxies est schématique.';
     }
 
     bindEvents() {
@@ -542,7 +571,7 @@ export default class extends Controller {
     fitGalaxy() {
         const extent = this.galaxyExtentX || 2100;
         const points = this.systems || [];
-        const bounds = points.length ? {
+        const bounds = this.overviewGalaxies?.length ? { ...this.systemBounds } : points.length ? {
             minX: Math.min(...points.map((system) => system.wx)),
             maxX: Math.max(...points.map((system) => system.wx)),
             minY: Math.min(...points.map((system) => system.wy)),
@@ -556,7 +585,6 @@ export default class extends Controller {
             bounds.minY = Math.min(0, bounds.minY);
             bounds.maxY = Math.max(0, bounds.maxY);
         }
-        const mobile = this.width <= 720;
         const viewport = {
             left: 28,
             right: this.width - 28,
@@ -567,7 +595,7 @@ export default class extends Controller {
         const availableHeight = Math.max(160, viewport.bottom - viewport.top);
         const spanX = Math.max(extent * .9, bounds.maxX - bounds.minX + extent * .22);
         const spanY = Math.max(extent * .9, bounds.maxY - bounds.minY + extent * .22);
-        this.baseZoom = clamp(Math.min(availableWidth / spanX, availableHeight / spanY), .025, .8);
+        this.baseZoom = clamp(Math.min(availableWidth / spanX, availableHeight / spanY), this.overviewGalaxies?.length ? .002 : .025, .8);
         let centerX = (bounds.minX + bounds.maxX) / 2;
         let centerY = (bounds.minY + bounds.maxY) / 2;
         if ((bounds.maxX - bounds.minX) * this.baseZoom > availableWidth * 1.15 || (bounds.maxY - bounds.minY) * this.baseZoom > availableHeight * 1.15) {
@@ -669,12 +697,12 @@ export default class extends Controller {
     }
 
     placeMarketStation() {
-        if (!this.hasMarketStationTarget) return;
-
-        // L’origine est aussi celle du noyau dessiné, quelle que soit la
-        // disposition. La station n’entre pas dans la sélection des systèmes.
-        const { x, y } = this.galaxyPoint({ wx: 0, wy: 0 });
-        this.placeMapMarker(this.marketStationTarget, x, y);
+        for (const marker of this.marketStationTargets) {
+            const position = this.gatePosition(Number(marker.dataset.galaxyId));
+            if (!position) continue;
+            const point = this.galaxyPoint(position);
+            this.placeMapMarker(marker, point.x, point.y);
+        }
     }
 
     placeSignal(marker, point, dx, dy) {
@@ -724,6 +752,98 @@ export default class extends Controller {
         }
         ctx.globalAlpha = 1;
 
+        if (this.overviewGalaxies?.length) {
+            this.drawOverviewGalaxies(ctx);
+        } else {
+            this.drawLocalGalaxyCloud(ctx);
+        }
+        for (const placeholder of this.decorativeSystems || []) {
+            const point = this.galaxyPoint(placeholder);
+            if (point.x < -34 || point.x > this.width + 34 || point.y < -34 || point.y > this.height + 34) continue;
+            ctx.save();
+            ctx.globalAlpha = .18;
+            const halo = ctx.createRadialGradient(point.x, point.y, 0, point.x, point.y, 18);
+            halo.addColorStop(0, 'rgba(155,184,213,.62)');
+            halo.addColorStop(1, 'rgba(155,184,213,0)');
+            ctx.fillStyle = halo;
+            ctx.fillRect(point.x - 18, point.y - 18, 36, 36);
+            ctx.beginPath();
+            ctx.arc(point.x, point.y, 4, 0, Math.PI * 2);
+            ctx.fillStyle = '#9fb5cc';
+            ctx.shadowColor = '#9fb5cc';
+            ctx.shadowBlur = 7;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.beginPath();
+            ctx.arc(point.x, point.y, 7, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(190,211,230,.78)';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            ctx.restore();
+        }
+        for (const system of this.systems) {
+            const point = this.galaxyPoint(system);
+            if (point.x < -32 || point.x > this.width + 32 || point.y < -32 || point.y > this.height + 32) continue;
+            if (this.overviewGalaxies?.length && this.zoom <= this.baseZoom * 1.25
+                && system !== this.focusedSystem && system !== this.hoveredSystem) {
+                if (!system.known && this.hiddenMarkers.has('unknown')) continue;
+                ctx.fillStyle = (system.ownsColony || system.planets.some(planet => planet.ownedByCurrentPlayer)) ? '#00e676' : (system.known ? '#a8e7ff' : '#ffda66');
+                ctx.beginPath();
+                ctx.arc(point.x, point.y, system.known ? 2.8 : 1.8, 0, Math.PI * 2);
+                ctx.fill();
+                continue;
+            }
+            const hasOwnedPlanet = system.ownsColony || system.planets.some((planet) => planet.ownedByCurrentPlayer);
+            const isHovered = system === this.hoveredSystem;
+            const radius = (isHovered ? 4.2 : (hasOwnedPlanet ? 3.8 : (system.known ? 3.4 : 3.1))) + system.starRadius * .42;
+            {
+                const haloRadius = isHovered ? 38 : (hasOwnedPlanet ? 31 : (system.known ? 25 : 21));
+                const halo = ctx.createRadialGradient(point.x, point.y, 0, point.x, point.y, haloRadius);
+                const haloColor = '120,157,196';
+                const haloAlpha = isHovered ? '.48' : (hasOwnedPlanet ? '.42' : (system.known ? '.32' : '.25'));
+                halo.addColorStop(0, 'rgba(' + haloColor + ',' + haloAlpha + ')');
+                halo.addColorStop(1, 'rgba(' + haloColor + ',0)');
+                ctx.fillStyle = halo;
+                ctx.fillRect(point.x - haloRadius, point.y - haloRadius, haloRadius * 2, haloRadius * 2);
+            }
+            const diskRadius = radius + (isHovered ? 8 : 5);
+            if (system.known) this.drawSystemDisk(ctx, system, point, diskRadius, isHovered);
+            if (isHovered || system === this.focusedSystem) {
+                const label = this.systemHoverCoordinates(system);
+                ctx.font = isHovered || this.systems.length <= 48 ? '600 13px "JetBrains Mono", monospace' : '12px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.lineWidth = 3.5;
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = 'rgba(3,8,15,.96)';
+                ctx.strokeText(label, point.x, point.y + 22);
+                ctx.fillStyle = isHovered || hasOwnedPlanet ? '#e4fff4' : '#d5e8fa';
+                ctx.fillText(label, point.x, point.y + 22);
+            }
+            if (!system.known && !this.hiddenMarkers.has('unknown')) {
+                this.drawMarkers(ctx, [mapMarkers.unknown], point.x, point.y, true);
+            }
+            system.sx = point.x;
+            system.sy = point.y;
+        }
+
+        this.drawGalacticGates(ctx);
+        this.drawFlights(ctx);
+        const relaySystem = this.systemById.get(Number(this.relayTraffic?.systemId));
+        if (relaySystem?.known && this.activeRelayContacts(relaySystem).length > 0) {
+            const point = this.galaxyPoint(relaySystem);
+            ctx.save();
+            ctx.strokeStyle = '#f5cd82';
+            ctx.setLineDash([3, 4]);
+            ctx.beginPath();
+            ctx.arc(point.x, point.y, 13, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+        if (this.hoveredSystem) this.drawSelection(ctx, this.hoveredSystem, '#00d4ff');
+        if (this.selectedSystem) this.drawSelection(ctx, this.selectedSystem, '#77d5e9');
+    }
+
+    drawLocalGalaxyCloud(ctx) {
         const center = this.galaxyPoint({ wx: 0, wy: 0 });
         const major = (Math.max(this.galaxyExtentX, this.galaxyExtentY) + 100) * this.zoom;
         const minor = major;
@@ -779,81 +899,50 @@ export default class extends Controller {
             ctx.fillRect(point.x, point.y, size, size);
         }
         ctx.globalAlpha = 1;
+    }
 
-        for (const placeholder of this.decorativeSystems || []) {
-            const point = this.galaxyPoint(placeholder);
-            if (point.x < -34 || point.x > this.width + 34 || point.y < -34 || point.y > this.height + 34) continue;
-            ctx.save();
-            ctx.globalAlpha = .18;
-            const halo = ctx.createRadialGradient(point.x, point.y, 0, point.x, point.y, 18);
-            halo.addColorStop(0, 'rgba(155,184,213,.62)');
-            halo.addColorStop(1, 'rgba(155,184,213,0)');
-            ctx.fillStyle = halo;
-            ctx.fillRect(point.x - 18, point.y - 18, 36, 36);
-            ctx.beginPath();
-            ctx.arc(point.x, point.y, 4, 0, Math.PI * 2);
-            ctx.fillStyle = '#9fb5cc';
-            ctx.shadowColor = '#9fb5cc';
-            ctx.shadowBlur = 7;
-            ctx.fill();
-            ctx.shadowBlur = 0;
-            ctx.beginPath();
-            ctx.arc(point.x, point.y, 7, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(190,211,230,.78)';
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
-            ctx.restore();
+    makeOverviewTexture() {
+        // Un seul fond en mémoire pour toutes les galaxies. Les systèmes et les noms restent nets au zoom.
+        const canvas = document.createElement('canvas');
+        const size = 768;
+        canvas.width = canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const radius = size / 2;
+        const glow = ctx.createRadialGradient(radius, radius, 0, radius, radius, radius);
+        glow.addColorStop(0, '#fff3ce');
+        glow.addColorStop(.045, 'rgba(255,215,156,.85)');
+        glow.addColorStop(.16, 'rgba(157,157,225,.48)');
+        glow.addColorStop(.62, 'rgba(58,110,183,.22)');
+        glow.addColorStop(1, 'rgba(26,52,103,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, size, size);
+        const scale = radius / (this.galaxyExtentX + 100);
+        for (const star of this.dust) {
+            ctx.fillStyle = 'rgba(' + star.color.join(',') + ',' + (star.alpha + .12) + ')';
+            const r = Math.max(.8, star.size * .72);
+            ctx.fillRect(radius + star.x * scale, radius + star.y * scale, r, r);
         }
-        for (const system of this.systems) {
-            const point = this.galaxyPoint(system);
-            if (point.x < -32 || point.x > this.width + 32 || point.y < -32 || point.y > this.height + 32) continue;
-            const hasOwnedPlanet = system.planets.some((planet) => planet.ownedByCurrentPlayer);
-            const isHovered = system === this.hoveredSystem;
-            const radius = (isHovered ? 4.2 : (hasOwnedPlanet ? 3.8 : (system.known ? 3.4 : 3.1))) + system.starRadius * .42;
-            {
-                const haloRadius = isHovered ? 38 : (hasOwnedPlanet ? 31 : (system.known ? 25 : 21));
-                const halo = ctx.createRadialGradient(point.x, point.y, 0, point.x, point.y, haloRadius);
-                const haloColor = '120,157,196';
-                const haloAlpha = isHovered ? '.48' : (hasOwnedPlanet ? '.42' : (system.known ? '.32' : '.25'));
-                halo.addColorStop(0, 'rgba(' + haloColor + ',' + haloAlpha + ')');
-                halo.addColorStop(1, 'rgba(' + haloColor + ',0)');
-                ctx.fillStyle = halo;
-                ctx.fillRect(point.x - haloRadius, point.y - haloRadius, haloRadius * 2, haloRadius * 2);
-            }
-            const diskRadius = radius + (isHovered ? 8 : 5);
-            if (system.known) this.drawSystemDisk(ctx, system, point, diskRadius, isHovered);
-            if (isHovered || system === this.focusedSystem) {
-                const label = this.systemHoverCoordinates(system);
-                ctx.font = isHovered || this.systems.length <= 48 ? '600 13px "JetBrains Mono", monospace' : '12px "JetBrains Mono", monospace';
-                ctx.textAlign = 'center';
-                ctx.lineWidth = 3.5;
-                ctx.lineJoin = 'round';
-                ctx.strokeStyle = 'rgba(3,8,15,.96)';
-                ctx.strokeText(label, point.x, point.y + 22);
-                ctx.fillStyle = isHovered || hasOwnedPlanet ? '#e4fff4' : '#d5e8fa';
-                ctx.fillText(label, point.x, point.y + 22);
-            }
-            if (!system.known && !this.hiddenMarkers.has('unknown')) {
-                this.drawMarkers(ctx, [mapMarkers.unknown], point.x, point.y, true);
-            }
-            system.sx = point.x;
-            system.sy = point.y;
-        }
+        return canvas;
+    }
 
-        this.drawFlights(ctx);
-        const relaySystem = this.systemById.get(Number(this.relayTraffic?.systemId));
-        if (relaySystem?.known && this.activeRelayContacts(relaySystem).length > 0) {
-            const point = this.galaxyPoint(relaySystem);
-            ctx.save();
-            ctx.strokeStyle = '#f5cd82';
-            ctx.setLineDash([3, 4]);
-            ctx.beginPath();
-            ctx.arc(point.x, point.y, 13, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
+    drawOverviewGalaxies(ctx) {
+        ctx.save();
+        ctx.font = '600 13px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        for (const galaxy of this.overviewGalaxies) {
+            const center = this.galaxyPoint({ wx: galaxy.x, wy: 0 });
+            const radius = this.galaxyExtentX * this.zoom;
+            ctx.drawImage(this.overviewTexture, center.x - radius, center.y - radius, radius * 2, radius * 2);
+            const labelY = center.y - galaxy.radius * this.zoom - 3;
+            const labelWidth = (2 * galaxy.radius + .45 * this.galaxyExtentX) * this.zoom;
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#071321';
+            ctx.strokeText(galaxy.name, center.x, labelY, labelWidth);
+            ctx.fillStyle = '#c9e8ff';
+            ctx.fillText(galaxy.name, center.x, labelY, labelWidth);
         }
-        if (this.hoveredSystem) this.drawSelection(ctx, this.hoveredSystem, '#00d4ff');
-        if (this.selectedSystem) this.drawSelection(ctx, this.selectedSystem, '#77d5e9');
+        ctx.restore();
     }
 
     toggleMapFilters() {
@@ -862,7 +951,7 @@ export default class extends Controller {
         this.mapSettingsTarget.querySelector('.gv2-legend').open = !collapsed;
         this.hoveredSystem = null;
         this.tooltipTarget.hidden = true;
-        this.coordinatesTarget.textContent = this.gameMap.galaxy || '—';
+        this.coordinatesTarget.textContent = this.scopeCoordinates;
         this.drawFrame(0);
     }
 
@@ -969,7 +1058,7 @@ export default class extends Controller {
         ctx.lineWidth = isHovered ? 1.8 : 1.2;
         ctx.stroke();
         ctx.beginPath();
-        const hasOwnedPlanet = system.planets.some((planet) => planet.ownedByCurrentPlayer);
+        const hasOwnedPlanet = system.ownsColony || system.planets.some((planet) => planet.ownedByCurrentPlayer);
         ctx.arc(point.x, point.y, radius + (hasOwnedPlanet ? 6 : 3), 0, Math.PI * 2);
         ctx.strokeStyle = hasOwnedPlanet ? '#00e676' : (isHovered ? 'rgba(202,232,255,.9)' : 'rgba(157,202,239,.5)');
         ctx.lineWidth = hasOwnedPlanet ? 3 : 1;
@@ -1170,6 +1259,38 @@ export default class extends Controller {
         return clamp((now - departure) / (arrival - departure), 0, 1);
     }
 
+    gatePosition(galaxyId) {
+        if (galaxyId === this.gameMap.localGalaxyId) return { wx: 0, wy: 0 };
+        const group = this.overviewGalaxies?.find(galaxy => galaxy.id === galaxyId);
+        return group ? { wx: group.x, wy: 0 } : null;
+    }
+
+    drawGalacticGates(ctx) {
+        ctx.save();
+        ctx.font = '600 12px monospace';
+        ctx.textAlign = 'center';
+        for (const [id, label] of Object.entries(this.gameMap.gateLabels || {})) {
+            const position = this.gatePosition(Number(id));
+            if (!position) continue;
+            const point = this.galaxyPoint(position);
+            ctx.strokeStyle = '#86dfed';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(point.x, point.y, 13, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#071321';
+            ctx.strokeText(label, point.x, point.y + 27);
+            ctx.fillStyle = '#a4f0ff';
+            ctx.fillText(label, point.x, point.y + 27);
+        }
+        ctx.restore();
+    }
+
+    flightWaypoint(id) {
+        return id < 0 ? this.gatePosition(-id) : this.systemById.get(id);
+    }
+
     drawIntergalacticFlight(ctx, flight, now) {
         const color = missionColors[flight.mission] || '#00d4ff';
         const destination = flight.destinationSystem;
@@ -1186,11 +1307,36 @@ export default class extends Controller {
             return;
         }
 
+        // Les étapes acceptées restent visibles au panorama pendant le vol personnel.
+        if (this.overviewGalaxies?.length && flight.ownedByCurrentPlayer && flight.transitRanges?.some(range => range.centralGates)) {
+            ctx.save();
+            ctx.strokeStyle = color + '80';
+            ctx.setLineDash([2, 5]);
+            ctx.beginPath();
+            const itinerary = [
+                ...flight.mapLegs,
+                ...flight.transitRanges.map(range => ({ ...range, fromSystemId: -range.fromGalaxyId, toSystemId: -range.toGalaxyId })),
+            ];
+            for (const leg of itinerary) {
+                const origin = this.flightWaypoint(leg.fromSystemId), target = this.flightWaypoint(leg.toSystemId);
+                if (!origin || !target || leg.fromSystemId === leg.toSystemId) continue;
+                const from = this.galaxyPoint(origin), to = this.galaxyPoint(target);
+                const dx = to.x - from.x, dy = to.y - from.y;
+                ctx.moveTo(from.x + dx * leg.fromFraction, from.y + dy * leg.fromFraction);
+                ctx.lineTo(from.x + dx * leg.toFraction, from.y + dy * leg.toFraction);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
         const progress = this.flightProgress(flight, now);
         const active = flight.mapLegs?.find(leg => progress >= leg.start && progress < leg.end);
-        if (!active) return; // Dans le corridor, aucun point sur la carte.
-        const origin = this.systemById.get(active.fromSystemId);
-        const target = this.systemById.get(active.toSystemId);
+        if (!active) {
+            const crossing = flight.transitRanges?.find(range => progress >= range.start && progress < range.end);
+            if (crossing?.fromGalaxyId) this.drawGalaxyCrossing(ctx, crossing, color, progress);
+            return;
+        }
+        const origin = this.flightWaypoint(active.fromSystemId);
+        const target = this.flightWaypoint(active.toSystemId);
         if (!origin || !target) return;
         const from = this.galaxyPoint(origin), to = this.galaxyPoint(target);
         if (origin === target) {
@@ -1212,6 +1358,27 @@ export default class extends Controller {
         this.drawFlightArrow(ctx, from.x + dx * fraction, from.y + dy * fraction, dx, dy, color);
     }
 
+    drawGalaxyCrossing(ctx, crossing, color, progress) {
+        const from = this.overviewGalaxies.find(group => group.id === crossing.fromGalaxyId);
+        const to = this.overviewGalaxies.find(group => group.id === crossing.toGalaxyId);
+        if (!from || !to || from === to) return;
+        const direction = Math.sign(to.x - from.x);
+        const start = this.galaxyPoint({ wx: crossing.centralGates ? from.x : from.x + direction * from.radius * .85, wy: 0 });
+        const end = this.galaxyPoint({ wx: crossing.centralGates ? to.x : to.x - direction * to.radius * .85, wy: 0 });
+        // Le lien indique les galaxies reliées. Aucune position physique dans le corridor.
+        ctx.save();
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.setLineDash([4, 5]);
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(end.x, end.y);
+        ctx.stroke();
+        ctx.restore();
+        const part = (progress - crossing.start) / (crossing.end - crossing.start);
+        const fraction = crossing.centralGates ? crossing.fromFraction + part * (crossing.toFraction - crossing.fromFraction) : 1;
+        this.drawFlightArrow(ctx, start.x + (end.x - start.x) * fraction, end.y, direction, 0, color);
+    }
+
     drawFlights(ctx) {
         const now = Date.now() + this.serverClockOffset;
         for (const flight of [...this.flights, ...this.campaignFlights, ...this.marketFlights]) {
@@ -1222,8 +1389,8 @@ export default class extends Controller {
             }
             let origin = flight.originSystem;
             let destination = flight.destinationSystem;
-            const originInGalaxy = flight.originGalaxy === this.gameMap.galaxy;
-            const destinationInGalaxy = flight.destinationGalaxy === this.gameMap.galaxy;
+            const originInGalaxy = this.overviewGalaxies?.length ? Boolean(origin) : flight.originGalaxy === this.gameMap.galaxy;
+            const destinationInGalaxy = this.overviewGalaxies?.length ? Boolean(destination) : flight.destinationGalaxy === this.gameMap.galaxy;
             if (destination && (flight.watchBattle || flight.watchApproach && (!flight.originSystemId || origin === destination))) {
                 const end = this.galaxyPoint(destination);
                 const start = { x: end.x - 26, y: end.y - 20 };
@@ -1244,8 +1411,8 @@ export default class extends Controller {
                 ctx.restore();
                 continue;
             }
-            if (!origin && !originInGalaxy && destination) origin = this.galaxyEdgePoint(destination, flight.id, true);
-            if (!destination && !destinationInGalaxy && origin) destination = this.galaxyEdgePoint(origin, flight.id, false);
+            if (!this.overviewGalaxies?.length && !origin && !originInGalaxy && destination) origin = this.galaxyEdgePoint(destination, flight.id, true);
+            if (!this.overviewGalaxies?.length && !destination && !destinationInGalaxy && origin) destination = this.galaxyEdgePoint(origin, flight.id, false);
             if (origin && !destination && flight.mission === 'pirate_campaign') {
                 // Sonde avant rapport ou trajet interne : repère à l'ancre connue,
                 // sans inventer une direction, un point de sortie ou une destination.
@@ -1386,6 +1553,45 @@ export default class extends Controller {
         const scale = Math.min((width - 16) / spanX, (height - 16) / spanY);
         const mapX = (x) => width / 2 + (x - (bounds.minX + bounds.maxX) / 2) * scale;
         const mapY = (y) => height / 2 + (y - (bounds.minY + bounds.maxY) / 2) * scale;
+        if (this.overviewGalaxies?.length) {
+            const radius = this.galaxyExtentX * scale;
+            for (const group of this.overviewGalaxies) {
+                ctx.drawImage(this.overviewTexture, mapX(group.x) - radius, mapY(0) - radius, radius * 2, radius * 2);
+            }
+        } else {
+            this.drawLocalMinimap(ctx, width, height, spanX, spanY, scale);
+        }
+        for (const placeholder of this.decorativeSystems || []) {
+            const x = mapX(placeholder.wx), y = mapY(placeholder.wy);
+            ctx.beginPath();
+            ctx.arc(x, y, 2.1, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(151,184,214,.42)';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(x, y, 3.1, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(190,211,230,.38)';
+            ctx.lineWidth = .7;
+            ctx.stroke();
+        }
+        for (const system of this.systems) {
+            const x = mapX(system.wx), y = mapY(system.wy);
+            const radius = system.known ? 2.8 : 2.2;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#a4bdd7';
+            ctx.shadowColor = ctx.fillStyle;
+            ctx.shadowBlur = 5;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+        const viewWidth = this.width / this.zoom, viewHeight = this.height / this.zoom;
+        const viewCenterX = mapX(this.camera.x), viewCenterY = mapY(this.camera.y);
+        ctx.strokeStyle = 'rgba(0,212,255,.7)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(viewCenterX - viewWidth * scale / 2, viewCenterY - viewHeight * scale / 2, viewWidth * scale, viewHeight * scale);
+    }
+
+    drawLocalMinimap(ctx, width, height, spanX, spanY, scale) {
         const centerX = width / 2, centerY = height / 2;
         const radiusY = Math.min(width * .46, height * .39, spanX * scale / 2, spanY * scale / 2);
         const radiusX = radiusY;
@@ -1423,34 +1629,6 @@ export default class extends Controller {
             ctx.fillRect(centerX + star.x * radiusX * .9, centerY + star.y * radiusY * .86, star.size, star.size);
         }
         ctx.globalAlpha = 1;
-        for (const placeholder of this.decorativeSystems || []) {
-            const x = mapX(placeholder.wx), y = mapY(placeholder.wy);
-            ctx.beginPath();
-            ctx.arc(x, y, 2.1, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(151,184,214,.42)';
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(x, y, 3.1, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(190,211,230,.38)';
-            ctx.lineWidth = .7;
-            ctx.stroke();
-        }
-        for (const system of this.systems) {
-            const x = mapX(system.wx), y = mapY(system.wy);
-            const radius = system.known ? 2.8 : 2.2;
-            ctx.beginPath();
-            ctx.arc(x, y, radius, 0, Math.PI * 2);
-            ctx.fillStyle = '#a4bdd7';
-            ctx.shadowColor = ctx.fillStyle;
-            ctx.shadowBlur = 5;
-            ctx.fill();
-            ctx.shadowBlur = 0;
-        }
-        const viewWidth = this.width / this.zoom, viewHeight = this.height / this.zoom;
-        const viewCenterX = mapX(this.camera.x), viewCenterY = mapY(this.camera.y);
-        ctx.strokeStyle = 'rgba(0,212,255,.7)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(viewCenterX - viewWidth * scale / 2, viewCenterY - viewHeight * scale / 2, viewWidth * scale, viewHeight * scale);
     }
 
     pointerDown(event) {
@@ -1481,7 +1659,7 @@ export default class extends Controller {
         if (this.mode !== 'galaxy') return;
         this.hoveredSystem = null;
         this.tooltipTarget.hidden = true;
-        this.coordinatesTarget.textContent = this.gameMap.galaxy || '—';
+        this.coordinatesTarget.textContent = this.scopeCoordinates;
         this.drawFrame(0);
     }
 
@@ -1500,7 +1678,7 @@ export default class extends Controller {
             this.hoveredSystem = null;
             if (hadHover) this.drawFrame(0);
             this.tooltipTarget.hidden = true;
-            this.coordinatesTarget.textContent = this.gameMap.galaxy || '—';
+            this.coordinatesTarget.textContent = this.scopeCoordinates;
             return;
         }
         if (this.drag && this.drag.pointerId === event.pointerId) {
@@ -1548,7 +1726,18 @@ export default class extends Controller {
         }
         if (this.mode === 'galaxy') {
             const system = this.nearestSystem(point);
-            if (system) this.previewSystem(system);
+            if (system) {
+                this.previewSystem(system);
+            } else if (this.overviewGalaxies?.length) {
+                const galaxy = this.overviewGalaxies.find(group => {
+                    const center = this.galaxyPoint({ wx: group.x, wy: 0 });
+                    return Math.hypot(center.x - point.x, center.y - point.y) <= this.galaxyExtentX * this.zoom;
+                });
+                if (galaxy) {
+                    this.galaxySelectTarget.value = String(galaxy.id);
+                    this.changeGalaxy();
+                }
+            }
         } else if (this.mode === 'system') {
             const planet = this.nearestPlanet(point);
             if (planet) {
@@ -1622,7 +1811,7 @@ export default class extends Controller {
         coordinates.textContent = this.systemHoverCoordinates(system);
         const state = document.createElement('p');
         state.className = 'gv2-tooltip-state';
-        state.textContent = system.known
+        state.textContent = system.remote && system.known ? 'Système exploré' : system.known
             ? 'Exploré · ' + system.planets.length + (system.planets.length === 1 ? ' planète cartographiée' : ' planètes cartographiées')
             : 'Non exploré · contenu inconnu';
         const facts = document.createElement('dl');
@@ -1661,14 +1850,14 @@ export default class extends Controller {
         this.drawFrame(0);
         if (!system) {
             this.tooltipTarget.hidden = true;
-            this.coordinatesTarget.textContent = this.gameMap.galaxy || '—';
+            this.coordinatesTarget.textContent = this.scopeCoordinates;
             return;
         }
         const origin = this.gameMap.origin;
         let distanceLabel = '';
         if (origin) {
             if (Number(origin.galaxyId) !== Number(system.galaxyId)) {
-                distanceLabel = 'Trajet intergalactique indisponible';
+                distanceLabel = 'Système d’une autre galaxie';
             } else {
                 const sameSystem = Number(origin.systemId) === Number(system.id);
                 const distanceAu = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(system.distanceFromOrigin);
@@ -1720,7 +1909,14 @@ export default class extends Controller {
         const previousZoom = Math.max(.001, this.zoom);
         const cursorWorldX = this.camera.x + (x - this.width / 2) / previousZoom;
         const cursorWorldY = this.camera.y + (y - this.height / 2) / previousZoom;
-        const nextZoom = clamp(previousZoom * factor, Math.max(.025, this.baseZoom * .2), Math.min(2.6, this.baseZoom * 8));
+        if (this.canZoomToOverview && factor < 1 && previousZoom * factor < this.baseZoom * .7) {
+            this.galaxySelectTarget.value = '0';
+            this.changeGalaxy();
+            return;
+        }
+        const minZoom = this.overviewGalaxies?.length ? this.baseZoom * .65 : Math.max(.025, this.baseZoom * .2);
+        const maxZoom = this.overviewGalaxies?.length ? 2.6 : Math.min(2.6, this.baseZoom * 8);
+        const nextZoom = clamp(previousZoom * factor, minZoom, maxZoom);
         this.camera.x = cursorWorldX - (x - this.width / 2) / nextZoom;
         this.camera.y = cursorWorldY - (y - this.height / 2) / nextZoom;
         this.zoom = this.targetZoom = nextZoom;
@@ -1742,6 +1938,14 @@ export default class extends Controller {
 
     previewSystem(system, focus = true) {
         if (this.mode !== 'galaxy' || !system) return;
+        if (system.remote) {
+            const url = new URL(this.galaxySelectTarget.form.action);
+            url.search = new URLSearchParams(new FormData(this.galaxySelectTarget.form));
+            url.searchParams.set('galaxy', system.galaxyId);
+            url.searchParams.set('system', system.id);
+            window.location.assign(url);
+            return;
+        }
         this.planetReturnView = null;
         this.prepareSystemPanel(system);
         // La fiche reste en dehors de la scène : la sélection ne touche ni
@@ -1837,8 +2041,8 @@ export default class extends Controller {
         this.planetBackTarget.hidden = true;
         this.minimapWrapTarget.hidden = false;
         this.fleetLogTarget.parentElement.hidden = false;
-        this.locationTarget.textContent = this.gameMap.galaxy || this.gameMap.universe;
-        this.coordinatesTarget.textContent = this.gameMap.galaxy || '—';
+        this.locationTarget.textContent = this.overviewGalaxies?.length ? this.gameMap.universe : this.gameMap.galaxy || this.gameMap.universe;
+        this.coordinatesTarget.textContent = this.scopeCoordinates;
         this.mapHelpTarget.textContent = galaxyHelp;
         this.searchInputTarget.focus({ preventScroll: true });
         this.selectedSystem = this.selectedPlanet = this.planetReturnView = null;
@@ -2132,21 +2336,25 @@ export default class extends Controller {
             this.drawMarkers(ctx, [{ ...marker, symbol: marker.symbol + (planet.relation === 'npc' ? ' ' + planet.conquestLevel : '') }], x, y - planetRadius - 10);
         }
         const entry = { x: centerX + (this.solarLayoutCache.radiusX + 24) * this.systemScale, y: centerY };
-        const hallPoint = { x: centerX + (mobile ? 35 : 55) * this.systemScale, y: centerY - 16 * this.systemScale };
+        // Les stations et les signaux partagent le temps visuel. Le focus ou le survol
+        // stabilise le repère pour permettre de l’activer au clavier ou à la souris.
+        if (this.mode === 'system' && !this.motionReduced && !this.focusedStation && !this.hoveredStation) this.solarEventTime += dt;
+        const hall = system.known && system.hall;
+        const pirate = system.known && this.pirateSystems.has(system.id);
+        const hallPoint = this.stationOrbit(ctx, centerX, centerY, (mobile ? 42 : 62) * this.systemScale, -.45 + this.solarEventTime * .065, hall);
+        const piratePoint = this.stationOrbit(ctx, centerX, centerY, this.solarLayoutCache.radiusX * 1.10 * this.systemScale, -.8 + this.solarEventTime * .035, pirate);
         if (system.known) {
             this.drawLocalFlights(ctx, system, entry, hallPoint);
             this.drawRelayContacts(ctx, system, entry, { x: centerX, y: centerY });
         }
         if (this.mode === 'system' && (this.hasNorthpolTarget || this.hasVoraclysTarget)) {
-            this.drawSolarEvents(ctx, system, centerX, centerY, dt);
+            this.drawSolarEvents(ctx, system, centerX, centerY);
         }
-        if (this.mode === 'system') this.layoutStations(system, centerX, centerY, hallPoint);
+        if (this.mode === 'system') this.layoutStations(hall, pirate, hallPoint, piratePoint);
     }
 
-    drawSolarEvents(ctx, system, centerX, centerY, dt) {
+    drawSolarEvents(ctx, system, centerX, centerY) {
         // Ces mouvements illustrent le signal public. Ils ne créent ni planète colonisable ni trajet de flotte.
-        const pointed = this.focusedStation || this.hoveredStation;
-        if (!this.motionReduced && !pointed) this.solarEventTime += dt;
         const { radiusX, aspect } = this.solarLayoutCache;
         const scale = radiusX * this.systemScale;
         for (const marker of this.northpolTargets) {
@@ -2217,23 +2425,30 @@ export default class extends Controller {
         this.updateStationLabel();
     }
 
-    layoutStations(system, centerX, centerY, hallPoint) {
-        const hall = system.known && system.hall;
-        // Le serveur publie ce signal privé après le vrai renseignement, pas à partir
-        // d'un trajet ni du contenu du système. Aucune coordonnée de planète n'est créée.
-        const pirate = system.known && this.pirateSystems.has(system.id);
+    stationOrbit(ctx, centerX, centerY, radius, angle, visible) {
+        const height = radius * this.solarLayoutCache.aspect;
+        if (visible) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.ellipse(centerX, centerY, radius, height, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(144, 207, 225, .35)';
+            ctx.setLineDash([3, 5]);
+            ctx.stroke();
+            ctx.restore();
+        }
+        return { x: centerX + radius * Math.cos(angle), y: centerY + height * Math.sin(angle) };
+    }
+
+    layoutStations(hall, pirate, hallPoint, piratePoint) {
         if (!hall && !pirate) {
             if (!this.stationsTarget.hidden) this.hideStations();
             return;
         }
         this.stationsTarget.hidden = false;
-        const scale = this.systemScale;
-        const { radiusX, aspect, positions } = this.solarLayoutCache;
+        const { positions } = this.solarLayoutCache;
         const diameter = Math.min(24, ...positions.map(({ planet }) => planet.visual.screenRadius * 2));
         this.setStation(this.hallStationTarget, hall, hallPoint.x, hallPoint.y, diameter);
-        // La combinaison (.78, -.78) est en dehors de l'ellipse, y compris au zoom.
-        // Ce décalage graphique ancré dans le système est indépendant des angles planétaires.
-        this.setStation(this.pirateStationTarget, pirate, centerX + radiusX * .78 * scale, centerY - radiusX * aspect * .78 * scale, diameter);
+        this.setStation(this.pirateStationTarget, pirate, piratePoint.x, piratePoint.y, diameter);
         if (!this.stationsTarget.contains(this.displayedStation) || this.displayedStation?.hidden) this.updateStationLabel();
     }
 
@@ -2680,7 +2895,11 @@ export default class extends Controller {
             const stage = this.fleetLogTarget.querySelector(`[data-flight-id="${flight.id}"] [data-intergalactic-stage]`);
             if (!stage) continue;
             const progress = this.flightProgress(flight, now);
-            stage.hidden = !flight.transitRanges.some(range => progress >= range.start && progress < range.end);
+            const crossing = flight.transitRanges.some(range => progress >= range.start && progress < range.end);
+            const leg = flight.mapLegs?.find(range => progress >= range.start && progress < range.end);
+            const galaxy = leg && (this.systemById.get(leg.fromSystemId) || this.systemById.get(leg.toSystemId))?.galaxy;
+            stage.hidden = !crossing && !galaxy;
+            stage.textContent = crossing ? '· En transit' : (galaxy ? '· Galaxie ' + galaxy : '');
         }
         this.element.querySelectorAll('[data-galaxy-v2-countdown]').forEach((element) => {
             const arrival = Date.parse(element.dataset.galaxyV2Countdown || '');
@@ -2698,7 +2917,7 @@ export default class extends Controller {
             this.searchIndex.push({
                 type: 'system', id: system.id, system,
                 name: system.name + (system.northpol ? ' · Northpol' : '') + (system.cocoon ? ' · Cocon de Voraclys' : (system.voraclys ? ' · Voraclys, le Léviathan' : '')),
-                detail: system.galaxy + ':' + system.number + (system.known ? ' · ' + system.planets.length + ' planètes cartographiées' : ' · signal inconnu'),
+                detail: system.galaxy + ':' + system.number + (system.remote && system.known ? ' · système exploré' : system.known ? ' · ' + system.planets.length + ' planètes cartographiées' : ' · signal inconnu'),
             });
             if (system.known) {
                 for (const planet of system.planets) {
@@ -2919,6 +3138,16 @@ export default class extends Controller {
         this.hasUserCamera = true;
         this.startLoop();
     }
+}
+
+function systemGridBounds(points) {
+    if (!points.length) return { minX: -2100, maxX: 2100, minY: -780, maxY: 780 };
+    return {
+        minX: Math.min(...points.map((point) => point.x)),
+        maxX: Math.max(...points.map((point) => point.x)),
+        minY: Math.min(...points.map((point) => point.y)),
+        maxY: Math.max(...points.map((point) => point.y)),
+    };
 }
 
 function lerpColor(from, to, amount) {

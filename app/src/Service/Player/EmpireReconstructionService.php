@@ -1,6 +1,7 @@
 <?php
 namespace App\Service\Player;
 
+use App\Entity\Universe;
 use App\Entity\{CombatEvent,EmpireReconstruction,PlanetBuilding,PlayerTechnology};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
@@ -18,12 +19,12 @@ final class EmpireReconstructionService
 
     public function rebuild(int $id,string $token): string
     {
-        if(!$this->enabled) return 'disabled';
         return $this->manager->transaction(function()use($id,$token): string {
             $state=$this->repo->find(EmpireReconstruction::class,$id);
             if($state===null) return 'not_found';
             $membership=$state->membership;$planet=$state->planet;
-            $this->manager->lock($membership);$this->manager->lock($membership->universe);
+            $this->manager->lock($membership);$this->manager->lockCurrent($membership->universe);
+            if (!$membership->universe->featureEnabled(Universe::FORGOTTEN_EMPIRES, $this->enabled)) return 'disabled';
             $this->manager->lock($planet);$this->manager->lock($state);
             if(!hash_equals($state->dispatchToken,$token) || $state->nextAt===null) return 'stale';
             if(!$membership->isForgotten() || $planet->owner?->id!==$membership->id) return 'owner_changed';

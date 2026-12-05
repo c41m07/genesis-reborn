@@ -13,7 +13,7 @@
             <ul>
             {% for order in pending %}
                 <li>
-                    <h3>{{ order.quantity|number_format(0, ',', ' ') }} × {{ ships[order.shipSlug].name|default(order.shipSlug) }} · {{ ranks[order.sourceTier] }} → {{ ranks[order.targetTier] }}</h3>
+                    <h3>{{ order.quantity|number_format(0, ',', ' ') }} × {{ order.shipSlug|catalog_label(ships[order.shipSlug].label|default(null)) }} · {{ ranks[order.sourceTier] }} → {{ ranks[order.targetTier] }}</h3>
                     {% if order.dueAt > now %}
                         <p>En travaux jusqu’au <time datetime="{{ order.dueAt|date('c', 'UTC') }}">{{ order.dueAt|date('d/m/Y H:i:s', player_timezone()) }} {{ player_timezone() }}</time>.</p>
                     {% else %}
@@ -40,7 +40,7 @@
         {% if completed is empty %}<p>Aucun lot remis.</p>{% else %}
             <ul>
             {% for order in completed %}
-                <li>{{ order.quantity|number_format(0, ',', ' ') }} × {{ ships[order.shipSlug].name|default(order.shipSlug) }} · {{ ranks[order.targetTier] }} ·
+                <li>{{ order.quantity|number_format(0, ',', ' ') }} × {{ order.shipSlug|catalog_label(ships[order.shipSlug].label|default(null)) }} · {{ ranks[order.targetTier] }} ·
                     <time datetime="{{ order.completedAt|date('c', 'UTC') }}">{{ order.completedAt|date('d/m/Y H:i:s', player_timezone()) }} {{ player_timezone() }}</time>
                 </li>
             {% endfor %}

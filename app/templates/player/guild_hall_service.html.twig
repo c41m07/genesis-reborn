@@ -7,6 +7,9 @@
     {% if service != 'jump-points' %}{% include 'player/_guild_service_hero.html.twig' with {title:titles[service],guild:guild,service:service} only %}{% else %}<header class="page-heading"><div><p class="eyebrow">{{ guild.name }} · Hall de guilde</p><h1>{{ titles[service] }}</h1></div></header>{% endif %}
     {% include 'ui/guild_navigation.html.twig' with {compactNavigation:true} %}
     {% if service == 'command' and warehouse.command_built %}<nav class="hall-task-links" aria-label="Commandement">{% if convoy %}<a href="#hall-convoy-title">Stationner ma flotte</a>{% endif %}<a class="primary" href="{{ path('app_guild_hall_command') }}">Ouvrir les plans de guerre</a></nav>{% endif %}
+    {% if service == 'dock' and dock_queue is not null %}
+        {% include 'player/_guild_dock_queue.html.twig' with {queue:dock_queue, overview:false} only %}
+    {% endif %}
     {% if service == 'warehouse' %}{% include 'player/_guild_hall_warehouse.html.twig' with {warehouse:warehouse} only %}{% endif %}
     {% if service == 'atelier' and (atelier_manufacturing or convoy or atelier_delivery) %}
         <nav class="hall-task-links" aria-label="Opérations de l’Atelier">

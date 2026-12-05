@@ -1,16 +1,30 @@
 # Roadmap Genesis Reborn
 
+## Inventaire, Dock et carte solaire — 5 décembre 2026
+
+L’inventaire regroupe les exemplaires disponibles de chaque bonus. La réserve affiche jusqu’à quatre bonus par ligne sur grand écran, deux sur tablette et un sur mobile. Une page dédiée affiche le temps perdu avant un remplacement. Le Dock emploie la grille de composition de flotte puis compare les lots sélectionnés avant leur réservation commune. La file personnelle du Dock figure aussi dans « Opérations du Hall ». Les deux stations suivent leur orbite dans la vue solaire et restent fixes quand les animations sont en pause. [Règles des bonus](REGLES.md#bonus-quotidiens-temporaires) · [Règles du Dock](REGLES.md#modernisation-des-flottes-au-hall).
+
+## Bourses galactiques — 5 décembre 2026
+
+Chaque station ouverte se rejoint depuis le noyau de sa galaxie, y compris dans la vue globale, ou depuis le sélecteur du comptoir. Les cours, dépôts et offres suivent la station choisie. Les convois commerciaux vers une autre galaxie ajoutent le temps de traversée du corridor à chaque trajet. [Règles et conservation des échanges existants](BOURSE_DE_RESSOURCES.md).
+
+## Vue globale de la carte Galaxie — 5 décembre 2026
+
+Le sélecteur de la carte interactive ouvre par défaut le panorama des galaxies de l’univers. Le zoom, la mini-carte et le choix d’un système partagent le même repère. Les vols autorisés de toutes les galaxies partagent un journal, y compris lors des actualisations. Le trajet personnel passe par les portes centrales et sa traversée directe est indiquée sur le panorama. Toutes les galaxies détaillent leurs systèmes au même niveau de zoom. Les fiches distantes sont chargées à leur ouverture et vérifient la découverte du joueur. Les liens ciblant une galaxie ou un système ouvrent directement la sélection.
+
+## Réglages des fonctionnalités par univers — 5 décembre 2026
+
+Complexité 4/5. Les formulaires existants de création et de gestion partagent les mêmes choix. La recette vérifie le choix avant création, sa conservation après une erreur et la modification sur un seul univers. Les contrôles serveur couvrent aussi les départs de flotte, les publications, les occupations et les traitements d’inactivité. [Règles de création](REGLES.md#fonctionnalités-par-univers).
+
 ## Extension galactique · aperçu admin — 4 décembre 2026
 
 **Complexité 4/5.** Dans **Admin → Univers → Gérer → Ajouter une galaxie**,
 l’aperçu indique le nom de la galaxie, le nombre de systèmes (1 à 100) et neuf
-emplacements planétaires par système. Il montre les passages et un corridor de 500 UA dans les
-deux sens, en plus des déplacements locaux. Les passages proposés se trouvent au
-plus près du centre géométrique de chaque carte ; s’il existe plusieurs
-galaxies, l’administrateur choisit explicitement celle à raccorder. L’aperçu
+emplacements planétaires par système. Il montre les passages et un corridor de 2 000 UA dans les
+deux sens, en plus des déplacements locaux. Chaque porte se trouve en X:0. Le passage de référence présenté dans l’aperçu s’ajoute aux liaisons directes avec les autres galaxies du même univers. L’aperçu
 ne crée ni galaxie ni corridor.
 
-Sur la base de recette, la confirmation liée à l’aperçu revalide sous verrou
+La confirmation liée à l’aperçu revalide sous verrou
 l’univers ouvert, la carte, le registre du trajet et le rôle de l’administrateur.
 La transaction crée la galaxie sans changer les systèmes, planètes ou flottes
 préexistants, ouvre le corridor, ajoute la galaxie en dernier dans l’ordre des
@@ -18,13 +32,15 @@ premiers départs et inscrit l’action au journal. Un aperçu périmé, un reje
 une sixième galaxie est refusé. La création ne dépose jamais une galaxie fermée
 entre deux actions. Pas de migration requise.
 
-L’ouverture admin est bloquée en production, même si
-`INTERGALACTIC_DEPARTURES_ENABLED=1`. En développement et en test, le
-drapeau est à `0` par défaut. Les nouvelles routes du jeu restent soumises à
+En production, l’ouverture exige désormais le choix **Navigation intergalactique** enregistré dans les règles de cet univers et la confirmation de l’aperçu. Les nouvelles routes du jeu restent soumises à
 la recherche **Navigation intergalactique** et aux protections existantes.
 Le [tirage de première planète](REGLES.md#première-planète-dun-univers-agrandi)
 continue de favoriser la première galaxie, sans repli vers une galaxie isolée
 ou inaccessible.
+
+## Défense de Northpol — 5 décembre 2026
+
+Le tableau donne accès aux douze formations pirates de l’édition publiée. Chaque défenseur admis reçoit un crédit par vague, même avec zéro dégât. [Règles de participation](REGLES.md#défense-de-northpol).
 
 ## Repli après perte du port — 4 décembre 2026
 

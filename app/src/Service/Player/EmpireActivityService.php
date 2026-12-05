@@ -1,6 +1,7 @@
 <?php
 namespace App\Service\Player;
 
+use App\Entity\Universe;
 use App\Entity\PlayerUniverse;
 use App\Manager\GameManager;
 use Psr\Clock\ClockInterface;
@@ -14,10 +15,15 @@ final class EmpireActivityService
     public function __construct(private GameManager $manager, private ClockInterface $clock, private VacationCalendar $vacations, private VacationPolicy $vacationPolicy,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(bool:FORGOTTEN_EMPIRES_ENABLED)%')] private bool $enabled=false) {}
 
+    public function forgottenEmpiresEnabled(Universe $universe): bool
+    {
+        return $universe->featureEnabled(Universe::FORGOTTEN_EMPIRES, $this->enabled);
+    }
+
     /** Signale l'échéance ; le contrôle n'est retiré qu'au détachement effectif. */
     public function isAwaitingConversion(PlayerUniverse $membership): bool
     {
-        return $this->enabled && $membership->isPlayerControlled() && $this->snapshot($membership)['conversion_due'];
+        return $this->forgottenEmpiresEnabled($membership->universe) && $membership->isPlayerControlled() && $this->snapshot($membership)['conversion_due'];
     }
 
     public function assertCanControl(PlayerUniverse $membership): void

@@ -19,6 +19,9 @@ fi
 
 compose() {
     local files=(-f compose.yaml -f compose.browser-test.yaml)
+    if [[ "${GUILD_HALL_BROWSER_FIXTURE:-0}" == "1" ]]; then
+        files+=(-f app/tests/browser/support/guild-hall-fixture.yaml)
+    fi
     if [[ "${BROWSER_PERSISTENCE:-0}" == "1" ]]; then
         files+=(-f compose.browser-persistence.yaml)
     fi

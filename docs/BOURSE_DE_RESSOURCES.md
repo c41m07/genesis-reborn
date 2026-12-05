@@ -1,15 +1,19 @@
 # Bourse de ressources
 
+## Évolution validée des stations
+
+Chaque galaxie possède une Bourse au centre de sa carte. Le comptoir sélectionne la station de la colonie active. Le sélecteur permet de consulter les autres stations du même univers. En vue globale, chaque repère ouvre directement le comptoir de sa galaxie.
+
+Chaque station possède ses réserves, ses cours, ses offres et ses dépôts privés. Les crédits sont communs aux colonies et aux stations d’un même empire dans cet univers. Les anciens échanges, dépôts et offres restent à la station historique. Les convois déjà en vol conservent leur destination, leur prix et leurs échéances.
+
 ## Parcours et ouverture
 
-La station commerciale A:0:0 appartient à l’univers, pas à un joueur. Elle
-n’ajoute ni système explorable, ni planète, ni position attaquable. Lorsqu’elle
-est ouverte, son repère au centre de la galaxie A et le lien dans la légende
+La station commerciale appartient à l’univers. Lorsqu’elle est ouverte, son repère au centre de la galaxie et son lien dans la légende
 ouvrent directement la Bourse. La page Bourse, aussi accessible depuis le
 menu Opérations, affiche les cours puis le formulaire de convoi. Par défaut, le bandeau du comptoir montre les cargos aux quais de la station. Celui du marché des joueurs montre deux commandants devant la baie vitrée. Le récapitulatif se place à côté de la saisie sur grand écran et en dessous sur mobile. Le suivi est propre à
 l’empire qui a envoyé le convoi. Le panneau **Flottes en vol** compte ses
 convois et donne accès à leur suivi. Dans **Galaxie**, le journal et la
-carte suivent l’aller vers A:0:0, puis le retour vers la colonie. Un rappel
+carte suivent l’aller vers la station choisie, puis le retour vers la colonie. Un rappel
 repart du point déjà atteint. Si la colonie de retour change, la carte
 repère la nouvelle destination. Le suivi continue si la Bourse ferme.
 
@@ -34,7 +38,7 @@ Le prix moyen entre joueurs est la somme des crédits payés divisée par le nom
 
 Le devis intègre la courbe sur tout le lot. Les réservations du même côté réduisent les conditions encore disponibles ; une livraison promise et rappelable ne peut améliorer un prix avant son arrivée. Le troc déduit 2 % de la valeur cédée. L’achat en crédits coûte la valeur du lot majorée de 2 %, arrondie au centime supérieur. La vente rapporte la valeur du lot diminuée de 2 %, arrondie au centime inférieur. Les transactions en crédits utilisent des centimes entiers.
 
-Dans **Composition**, choisissez la colonie de départ et indiquez le nombre de cargos de chaque rang. Le bouton **Max** tient compte du stock local et de la place restante dans la limite de flotte. Dans **Mission**, choisissez le troc, la vente, l’achat, le dépôt ou le rapatriement, puis renseignez les ressources et la quantité. **Destination** indique la station A:0:0 et la colonie de retour. Le récapitulatif actualise la composition, le lot, les capacités des deux trajets et le carburant. La confirmation présente le devis complet avant le départ. Sans JavaScript, les trois étapes du formulaire sont affichées ensemble.
+Dans **Composition**, choisissez la colonie de départ et indiquez le nombre de cargos de chaque rang. Le bouton **Max** tient compte du stock local et de la place restante dans la limite de flotte. Dans **Mission**, choisissez le troc, la vente, l’achat, le dépôt ou le rapatriement, puis renseignez les ressources et la quantité. **Destination** indique les coordonnées de la station choisie et la colonie de retour. Le récapitulatif actualise la composition, le lot, les capacités des deux trajets et le carburant. La confirmation présente le devis complet avant le départ. Sans JavaScript, les trois étapes du formulaire sont affichées ensemble.
 
 Le devis ne réserve rien et expire en deux minutes. À la confirmation, le
 serveur compare les conditions recalculées, débite le fret et le carburant,
@@ -43,12 +47,11 @@ une arrivée. Conditions modifiées : rien ne part sur l’ancien devis.
 L’hydrogène de vol reste distinct de l’hydrogène qui peut servir de fret.
 Deux compositions identiques, avec les mêmes bonus, paient le même carburant
 quelle que soit la colonie : le pilote utilise le coût standard d’un trajet
-de référence de 100 unités locales dans chaque sens. La durée est fixée à
-30 min par trajet, y compris dans un univers accéléré. Le convoi n’est pas
+de référence de 100 unités locales dans chaque sens. Le trajet local dure 30 minutes. Pour une station d’une autre galaxie, chaque trajet dure 30 minutes plus le temps de traversée du corridor ouvert, selon la vitesse des cargos et le réglage de voyage de l’univers. Les deux durées sont fixées au départ. Le convoi n’est pas
 une cible de combat ; les missions ordinaires ne changent pas. Les cargos
 en transit restent comptés dans le classement et la protection.
 
-Lors d’un troc à A:0:0, le reçu d’échange débite la station et y crédite le fret initial.
+Lors d’un troc, le reçu d’échange débite la station et y crédite le fret initial.
 Le joueur ne touche pas encore au lot reçu. Au retour réel, les cargos
 rentrent et le fret est déchargé jusqu’à la capacité de la colonie ; le
 surplus arrive dans une **Boîte de surplus de la Bourse**, dans l’inventaire
@@ -63,9 +66,11 @@ deuxième jambe commence après l’échange constaté.
 
 ## Dépôt privé et marché des joueurs
 
+À l’expiration, les invendus d’une nouvelle offre reviennent sur la colonie choisie dans la galaxie de la station. Si le joueur n’y possède aucune colonie, ils restent à son dépôt dans cette station. Un rapatriement vers une autre galaxie demande un convoi.
+
 Depuis le comptoir, choisir **Déposer à la station** pour y acheminer des ressources. Le dépôt privé est crédité à l’arrivée. Pour **Rapatrier du dépôt**, les marchandises sont réservées au départ des cargos vides et livrées sur la colonie au retour. Un rappel rend les marchandises réservées au dépôt. Lors d’un achat à la station, les crédits sont débités au départ et restitués en cas de rappel. Une vente à la station crédite le vendeur à l’arrivée du fret. Les marchandises publiques vendues contre crédits comptent pour le réassort hebdomadaire.
 
-L’onglet **Marché des joueurs** filtre les offres de l’univers par matériau, puis les présente du prix le plus bas au plus élevé. Il affiche le prix conseillé (indice du comptoir), le dernier prix payé entre joueurs et le dépôt personnel. Le prix se saisit au centime. Une offre porte sur 1 à 1 000 000 unités déjà déposées. Avant de confirmer, le vendeur voit le produit potentiel de la vente et la taxe immédiatement exigible. Au taux par défaut de 2 %, pour 100 unités à 3,50 crédits, il doit avancer 7 crédits. Un achat de 30 unités lui rapporte ensuite exactement 105 crédits. Retirer le reste rend 70 unités à son dépôt. Les 7 crédits sont définitivement retirés de la circulation.
+L’onglet **Marché des joueurs** filtre les offres de la station par matériau, puis les présente du prix le plus bas au plus élevé. Il affiche le prix conseillé (indice du comptoir), le dernier prix payé entre joueurs et le dépôt personnel. Le prix se saisit au centime. Une offre porte sur 1 à 1 000 000 unités déjà déposées. Avant de confirmer, le vendeur voit le produit potentiel de la vente et la taxe immédiatement exigible. Au taux par défaut de 2 %, pour 100 unités à 3,50 crédits, il doit avancer 7 crédits. Un achat de 30 unités lui rapporte ensuite exactement 105 crédits. Retirer le reste rend 70 unités à son dépôt. Les 7 crédits sont définitivement retirés de la circulation.
 
 Les échanges entre joueurs déplacent des crédits déjà émis. La station crée des crédits lorsqu’elle rachète un lot et retire de la circulation les crédits utilisés pour acheter ses ressources. Les taxes de publication constituent une destruction supplémentaire. Un nouveau compte démarre à zéro et peut financer sa première annonce en vendant au comptoir. Le classement « Crédits » suit le solde disponible aux relevés de minuit et midi, heure de Paris.
 

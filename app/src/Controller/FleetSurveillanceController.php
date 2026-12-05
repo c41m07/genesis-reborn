@@ -72,11 +72,12 @@ final class FleetSurveillanceController extends AbstractController
                 ];
             }
             $payload['voraclys'] = $signals;
-            $map = $visibility->forMap($member, $galaxy, $alerts);
+            $overview = $request->query->getBoolean('overview');
+            $map = $visibility->forMap($member, $galaxy, $alerts, $overview);
             $flights = $map['flights'];
-            $traffic = $campaign->forGalaxy($member, $galaxy);
-            $commercial = $marketTraffic->forViewer($member, $galaxy);
-            $payload+=['relayTraffic'=>$guildRelay->forMap($member, $galaxy, $flights),'marketTraffic'=>$commercial,'galaxy'=>$galaxy->id,'flights'=>$flights,'guildFilterAvailable'=>$map['guildFilterAvailable'],'campaignTraffic'=>$traffic,
+            $traffic = $campaign->forGalaxy($member, $galaxy, $overview);
+            $commercial = $marketTraffic->forViewer($member, $overview ? null : $galaxy);
+            $payload+=['overview'=>$overview,'relayTraffic'=>$guildRelay->forMap($member, $overview ? null : $galaxy, $flights),'marketTraffic'=>$commercial,'galaxy'=>$galaxy->id,'flights'=>$flights,'guildFilterAvailable'=>$map['guildFilterAvailable'],'campaignTraffic'=>$traffic,
                 'fleetLog'=>$this->renderView('universe/_fleet_log.html.twig', [
                     'galaxy_market_traffic' => $commercial, 'galaxy_v2_flights' => $flights, 'galaxy_campaign_traffic' => $traffic,
                 ])];

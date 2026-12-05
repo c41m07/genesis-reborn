@@ -42,7 +42,7 @@ n'autorise pas un commandant seul. Un nouveau membre renforce l'effectif,
 mais n'est pas compté comme donateur s'il n'a rien donné. Quitter la
 guilde après installation ne retire pas le Hall.
 
-`GUILD_HALL_ENABLED=0` reste le défaut. Une activation volontaire requiert
+Le formulaire de création propose **Hall de guilde** coché. Un univers historique utilise `GUILD_HALL_ENABLED` jusqu’à l’enregistrement d’un choix dans **Règles de jeu**. Une activation volontaire requiert
 un seuil et des minimums compatibles ; les configurations par défaut du
 pilote reprennent les valeurs validées ci-dessus. Aucune production n'est
 activée par ce lot. La migration des reçus ne crédite pas les anciens
@@ -320,3 +320,7 @@ ne reçoivent aucun droit supplémentaire automatiquement. Les adhésions
 existantes ne sont pas modifiées. Une acceptation ou une création de
 guilde clôt les autres demandes du joueur dans cet univers. La migration
 `Version20261126003000` ajoute la table des demandes.
+
+Le Dock du Hall permet de sélectionner plusieurs types de coques et leurs quantités à quai sur une colonie, puis de choisir un rang cible commun. Le devis détaille chaque lot et le total à débiter avant confirmation. Dans « Opérations du Hall » et sur la page du Dock, le commandant retrouve ses douze prochains lots, toutes colonies confondues, classés par échéance. « Voir toutes mes modernisations » ouvre la liste complète, la récupération et les remises récentes. [Règles de modernisation](REGLES.md#modernisation-des-flottes-au-hall).
+
+La recette du Dock utilise un Hall et un barème synthétiques dans la pile navigateur isolée. Depuis la racine du dépôt, lancer `GUILD_HALL_BROWSER_FIXTURE=1 make test-browser BROWSER_ARGS='guild-hall.spec.mjs --grep "Dock du Hall"'`.

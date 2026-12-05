@@ -219,6 +219,21 @@ test('Combats : filtre économique, pertes lisibles et défilement clavier', asy
   }
   await summary.press('Enter');
   await expect(round).not.toHaveAttribute('open','');
+
+  await page.getByRole('button', {name:'Partager le rapport'}).click();
+  const link = page.getByRole('link', {name:'Ouvrir', exact:true});
+  await expect(link).toBeVisible();
+  await page.goto(await link.getAttribute('href'));
+  const rank = page.locator('.rr-army').getByRole('button', {name:/Escadre de défense · Intermédiaire · Engagés/}).first();
+  for (const width of [1920, 390]) {
+    await page.setViewportSize({width, height:900});
+    await expect(rank).toHaveAccessibleName(/Engagés :\s*2\s*Pertes :\s*−1/);
+    await expect(rank.locator('b')).toBeVisible();
+    await expect(rank.locator('[data-rank-loss]')).toHaveText('−1');
+    const label = await rank.locator('.visually-hidden').first().boundingBox();
+    expect(label.width).toBeLessThanOrEqual(1);
+    expect(label.height).toBeLessThanOrEqual(1);
+  }
 });
 
 test('Retour admin : titre long, note lisible et sauvegarde du suivi', async ({ page }, testInfo) => {

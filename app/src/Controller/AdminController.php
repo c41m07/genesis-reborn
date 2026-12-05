@@ -21,6 +21,7 @@ use App\Service\Admin\CatalogBalanceService;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Universe\UniverseLifecycleService;
 use App\Service\Universe\UniverseCreationService;
+use App\Service\Universe\UniverseFeatures;
 use App\Service\Universe\GalaxyExpansionPlan;
 use App\Service\Universe\UniverseExpansionService;
 use App\Service\Universe\UniverseMapGenerator;
@@ -308,6 +309,7 @@ final class AdminController extends AbstractController
     public function newUniverse(Request $request): Response
     {
         return $this->render('admin/universe_new.html.twig', [
+            'featureDefaults' => UniverseFeatures::defaults(),
             'universeProfiles' => UniverseCreationService::profiles(),
             'universeCreationDraft' => $request->getSession()->remove('admin_universe_creation_draft') ?? [],
         ]);
@@ -315,7 +317,7 @@ final class AdminController extends AbstractController
 
     #[Route('/universes/{id}/gerer', name: '_universe_manage', requirements: ['id' => '\d+'], methods: ['GET'])]
     #[Route('/universes/{id}/galaxie/apercu', name: '_universe_galaxy_preview', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function manageUniverse(int $id, Request $request, GameRepository $repo, GameCatalog $catalog, UniverseExpansionService $expansion): Response
+    public function manageUniverse(int $id, Request $request, GameRepository $repo, GameCatalog $catalog, UniverseExpansionService $expansion, UniverseFeatures $features): Response
     {
         $universe = $repo->find(Universe::class, $id);
         if (!$universe instanceof Universe) throw $this->createNotFoundException('Univers introuvable.');
@@ -324,7 +326,7 @@ final class AdminController extends AbstractController
         $galaxySystems = '';
         $sourceGalaxyId = null;
         $confirmationToken = null;
-        $canOpenGalaxy = $expansion->canOpen();
+        $canOpenGalaxy = $expansion->canOpen($universe);
         $isGalaxyPreview = $request->isMethod('POST');
         if ($isGalaxyPreview) {
             $fields = $request->request->all();
@@ -360,8 +362,9 @@ final class AdminController extends AbstractController
                 ? ($isGalaxyPreview ? $draft : $request->getSession()->remove($key))
                 : [];
         }
+        $config = $catalog->forUniverse($universe);
         return $this->render('admin/universe_manage.html.twig', [
-            'universe' => $universe, 'config' => $catalog->forUniverse($universe),
+            'universe' => $universe, 'config' => $config, 'featureValues' => $features->forForm($universe, $config['features']),
             'universePlayerCounts' => [$id => $repo->count(\App\Entity\PlayerUniverse::class, ['universe' => $universe])],
             'universeProfiles' => UniverseCreationService::profiles(),
             'universeScheduleDraft' => $drafts['schedule'], 'universeSettingsDraft' => $drafts['settings'],
@@ -373,10 +376,11 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/universes/{id}/galaxie/ouvrir', name: '_universe_galaxy_open', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function openGalaxy(int $id, Request $request, UniverseExpansionService $expansion): Response
+    public function openGalaxy(int $id, Request $request, UniverseExpansionService $expansion, GameRepository $repo): Response
     {
-        if (!$expansion->canOpen()) {
-            throw $this->createNotFoundException('L’ouverture de galaxies est indisponible sur cet environnement.');
+        $universe = $repo->find(Universe::class, $id);
+        if (!$universe instanceof Universe || !$expansion->canOpen($universe)) {
+            throw $this->createNotFoundException('L’ouverture de galaxies est désactivée pour cet univers.');
         }
         $fields = $request->request->all();
         $actor = $this->getUser();
@@ -590,7 +594,7 @@ final class AdminController extends AbstractController
                 'ship_build_time',
                 'resource_production',
                 'travel_time',
-            ], 'limits' => ['max_planets', 'max_fleet_size'], 'features' => ['guilds_enabled', 'planet_conquest', Universe::PIRATE_CAMPAIGN_FEATURE]] as $group => $keys) {
+            ], 'limits' => ['max_planets', 'max_fleet_size'], 'features' => array_keys(UniverseFeatures::OPTIONS)] as $group => $keys) {
                 $values = is_array($input[$group] ?? null) ? $input[$group] : [];
                 $draft[$group] = array_filter(array_intersect_key($values, array_flip($keys)), 'is_scalar');
             }
@@ -611,7 +615,8 @@ final class AdminController extends AbstractController
                 null,
                 (string) $request->request->get('profile'),
                 (int) $request->request->get('galaxies'),
-                (int) $request->request->get('systems_per_galaxy')
+                (int) $request->request->get('systems_per_galaxy'),
+                $request->request->all('features'),
             );
             $request->getSession()->remove('admin_universe_creation_draft');
             $this->addFlash('success', 'Univers créé et prêt à accueillir des joueurs.');
@@ -623,6 +628,7 @@ final class AdminController extends AbstractController
                 'galaxies',
                 'systems_per_galaxy',
             ]));
+            $draft['features'] = array_filter(array_intersect_key($request->request->all('features'), UniverseFeatures::OPTIONS), 'is_scalar');
             $draft['error'] = $error->getMessage();
             $request->getSession()->set('admin_universe_creation_draft', $draft);
         }

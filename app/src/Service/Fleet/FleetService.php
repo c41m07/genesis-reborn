@@ -85,7 +85,7 @@ final class FleetService
         if($mission==='spy' && (empty($valid['probe']) || count(array_filter($valid,static fn($ranks)=>array_sum($ranks)>0))!==1)) throw new \DomainException('Une mission d’espionnage exige une ou plusieurs sondes, sans escorte.');
         if(in_array($mission,['colonize','conquer'],true) && !$hasSlug('colony_ship')) throw new \DomainException('Un vaisseau colonie survivant est nécessaire à cette mission.');
         $reinforcement=$mission==='defend' && $target instanceof Planet && $this->occupations->activeFor($target)!==null;
-        $windowHours=$reinforcement?$this->occupations->reinforcementHours($target):($mission==='conquer' && $this->occupations->isEnabled()?\App\Service\Combat\OccupationPolicy::DURATION_SECONDS/3600:(($hunt !== null || in_array($mission,['attack','conquer','defend'],true))?((int)($this->catalog->rules()['combat_window_seconds']??600)/3600):($mission==='orbit'?$orbitHours:0)));
+        $windowHours=$reinforcement?$this->occupations->reinforcementHours($target):($mission==='conquer' && $this->occupations->isEnabled($m->universe)?\App\Service\Combat\OccupationPolicy::DURATION_SECONDS/3600:(($hunt !== null || in_array($mission,['attack','conquer','defend'],true))?((int)($this->catalog->rules()['combat_window_seconds']??600)/3600):($mission==='orbit'?$orbitHours:0)));
         $techLevels=$this->repo->levelsByTier(PlayerTechnology::class,['playerUniverse'=>$m]);
         $ships=$this->technologyEffects->applyToShips($ships,$techLevels,$m->universe);
         // Les missions ordinaires figent le tarif de l’aller dans la navigation.
@@ -194,7 +194,7 @@ final class FleetService
     public function preview(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo=[],float $orbitHours=0, bool $jumpPoint = false, ?GameEvent $hunt = null): array
     {
         return $this->manager->transaction(function()use($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$orbitHours,$jumpPoint,$hunt){
-            $this->guard->lock($m,$origin,currentReads: $jumpPoint || $hunt !== null || $this->intergalacticDepartures->enabled);
+            $this->guard->lock($m,$origin,currentReads: $jumpPoint || $hunt !== null || $this->intergalacticDepartures->enabledIn($m->universe));
             if ($hunt !== null) {
                 $this->lockHuntForQuote($hunt, $m);
             }
@@ -212,7 +212,7 @@ final class FleetService
     public function send(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo,string $key,float $orbitHours=0,bool $requireExactComposition=false, bool $tutorialSpy=false, bool $jumpPoint = false, ?GameEvent $hunt = null, ?array $huntReview = null, ?array $departureReview = null): bool
     {
         return $this->manager->transaction(function()use($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$key,$orbitHours,$requireExactComposition,$tutorialSpy,$jumpPoint,$hunt,$huntReview,$departureReview){
-            $this->guard->lock($m,$origin,currentReads: $jumpPoint || $hunt !== null || $this->intergalacticDepartures->enabled);
+            $this->guard->lock($m,$origin,currentReads: $jumpPoint || $hunt !== null || $this->intergalacticDepartures->enabledIn($m->universe));
             if ($hunt !== null) {
                 $this->lockHuntForQuote($hunt, $m);
             }
@@ -258,7 +258,7 @@ final class FleetService
             $costs=$q['freight'];$costs['hydrogen']=($costs['hydrogen']??0)+$q['planet_fuel'];$this->resources->consume($origin,$costs);
             if($q['idle']) $q['idle']->storedFuel = 0;
             $cargo=$q['freight'];$cargo['hydrogen']=($cargo['hydrogen']??0)+$q['total_fuel'];
-            $f=new Fleet();$f->playerUniverse=$m;$f->homePlanet=$origin;$f->destination=$q['target'] instanceof Planet?$q['target']:null;$f->destinationSystem=$q['system'];$f->status='traveling';$f->mission=$mission;$f->speedRatio=$ratio;$f->cargo=$cargo;$f->reservedFuel=$q['total_fuel'];$f->orbitFuel=$q['orbit_fuel'];$f->orbitDurationSeconds=$mission==='defend' && $q['target'] instanceof Planet && $this->occupations->activeFor($q['target'])!==null?(int)round($this->occupations->reinforcementHours($q['target'])*3600):($mission==='conquer' && $this->occupations->isEnabled()?\App\Service\Combat\OccupationPolicy::DURATION_SECONDS:(int)round($orbitHours*3600));$f->travelSeconds=$q['seconds'];$f->departureAt=$this->clock->now();$f->arrivalAt=$this->clock->now()->modify('+'.$f->travelSeconds.' seconds');$f->navigation = isset($q['route'])
+            $f=new Fleet();$f->playerUniverse=$m;$f->homePlanet=$origin;$f->destination=$q['target'] instanceof Planet?$q['target']:null;$f->destinationSystem=$q['system'];$f->status='traveling';$f->mission=$mission;$f->speedRatio=$ratio;$f->cargo=$cargo;$f->reservedFuel=$q['total_fuel'];$f->orbitFuel=$q['orbit_fuel'];$f->orbitDurationSeconds=$mission==='defend' && $q['target'] instanceof Planet && $this->occupations->activeFor($q['target'])!==null?(int)round($this->occupations->reinforcementHours($q['target'])*3600):($mission==='conquer' && $this->occupations->isEnabled($m->universe)?\App\Service\Combat\OccupationPolicy::DURATION_SECONDS:(int)round($orbitHours*3600));$f->travelSeconds=$q['seconds'];$f->departureAt=$this->clock->now();$f->arrivalAt=$this->clock->now()->modify('+'.$f->travelSeconds.' seconds');$f->navigation = isset($q['route'])
                 ? $this->intergalacticNavigation->freeze($q, $f->departureAt)
                 : $this->navigation->freeze($this->coords($origin->solarSystem,$origin->position),$this->coords($q['system'],$q['target'] instanceof Planet?$q['target']->position:null),$q['movement_ships'],$ratio,$this->catalog->rules()['fuel_ratio_policy'],$q,$f->departureAt);$this->manager->save($f);$this->manager->flush();
             if ($mission === 'attack' && $f->destination?->owner?->isPlayerControlled()) {

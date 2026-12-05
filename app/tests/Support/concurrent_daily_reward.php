@@ -37,6 +37,16 @@ try {
     if ($input['action'] === 'select') {
         $container->get(UniverseService::class)->select($player, $input['universe']);
         echo "selected\n";
+    } elseif ($input['action'] === 'replace') {
+        $membership = $em->find(PlayerUniverse::class, $input['membership']);
+        try {
+            $container->get(\App\Service\Boost\TimedBoostUseService::class)
+                ->activate($membership, $input['item'], bin2hex(random_bytes(16)), $input['old']);
+            echo "activated\n";
+        } catch (\DomainException $error) {
+            if (!str_contains($error->getMessage(), 'Le bonus actif a changé')) throw $error;
+            echo "obsolete\n";
+        }
     } else {
         $membership = $em->find(PlayerUniverse::class, $input['membership']);
         $planet = $em->find(Planet::class, $input['planet']);

@@ -21,6 +21,12 @@ final class IntergalacticNavigation
     ) {
     }
 
+    /** Un identifiant négatif distingue la porte publique de tout système explorable. */
+    public static function gate(int $galaxyId): array
+    {
+        return [-$galaxyId, $galaxyId, 0, 0, null];
+    }
+
     public static function usesV2(?array $navigation): bool
     {
         return ($navigation['version'] ?? null) === self::VERSION;
@@ -29,7 +35,7 @@ final class IntergalacticNavigation
     /**
      * @param Coordinates $origin
      * @param Coordinates $target
-     * @param Corridor $corridor Contient deux accès à la frontière de leur système (position null).
+     * @param Corridor $corridor Deux portes centrales ou les deux accès historiques d’un vol déjà figé.
      */
     public function quote(
         array $origin,
@@ -368,7 +374,9 @@ final class IntergalacticNavigation
         $exit[4] = null;
         $entry = $to;
         $entry[4] = null;
-        $distance = $this->geometry->distance($from[2], $from[3], $to[2], $to[3]);
+        $start = $from[0] < 0 ? ['x' => 0.0, 'y' => 0.0] : $this->geometry->position($from[2], $from[3]);
+        $end = $to[0] < 0 ? ['x' => 0.0, 'y' => 0.0] : $this->geometry->position($to[2], $to[3]);
+        $distance = hypot($end['x'] - $start['x'], $end['y'] - $start['y']) * GalaxyGeometry::UNITS_TO_AU;
         if ($distance <= 0.0) {
             throw new \DomainException('Deux systèmes distincts de cette galaxie occupent la même position.');
         }
@@ -407,8 +415,11 @@ final class IntergalacticNavigation
     {
         $first = $definition['near'] ?? [];
         $second = $definition['far'] ?? [];
-        $this->assertCoordinates($first);
-        $this->assertCoordinates($second);
+        foreach ([$first, $second] as $point) {
+            if (!is_int($point[1] ?? null) || $point[1] < 1 || $point !== self::gate($point[1])) {
+                $this->assertCoordinates($point);
+            }
+        }
         $id = $definition['id'] ?? null;
         $revision = $definition['revision'] ?? null;
         $distance = $definition['distance'] ?? null;

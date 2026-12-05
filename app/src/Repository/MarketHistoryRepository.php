@@ -12,15 +12,15 @@ final readonly class MarketHistoryRepository
     public function __construct(private Connection $db) {}
 
     /** Variations du stock physique par tranche de 24 h, de la plus récente (0) à la plus ancienne. */
-    public function stockChanges(Universe $world, string $from, string $now): array
+    public function stockChanges(Universe $world, string $from, string $now, int $station = 0): array
     {
         $changes = [];
         $trades = $this->db->fetchAllAssociative(
             "SELECT TIMESTAMPDIFF(SECOND, exchanged_at, ?) DIV 86400 AS bucket, pay_resource, receive_resource,
                     SUM(pay_quantity) AS paid, SUM(receive_quantity) AS received
-             FROM market_trade WHERE universe_id = ? AND exchanged_at > ? AND exchanged_at <= ?
+             FROM market_trade WHERE universe_id = ? AND station = ? AND exchanged_at > ? AND exchanged_at <= ?
              AND operation IN ('buy', 'sell', 'barter') GROUP BY bucket, pay_resource, receive_resource",
-            [$now, $world->id, $from, $now],
+            [$now, $world->id, $station, $from, $now],
         );
         foreach ($trades as $trade) {
             $day = $trade['bucket'];
@@ -32,8 +32,8 @@ final readonly class MarketHistoryRepository
         // Un rattrapage du vendredi influe sur le cours au moment où les marchandises arrivent réellement.
         $deliveries = $this->db->iterateAssociative(
             'SELECT TIMESTAMPDIFF(SECOND, applied_at, ?) DIV 86400 AS bucket, quantities
-             FROM market_merchant_delivery WHERE universe_id = ? AND applied_at > ? AND applied_at <= ?',
-            [$now, $world->id, $from, $now],
+             FROM market_merchant_delivery WHERE universe_id = ? AND station = ? AND applied_at > ? AND applied_at <= ?',
+            [$now, $world->id, $station, $from, $now],
         );
         foreach ($deliveries as $delivery) {
             $day = $delivery['bucket'];
@@ -76,13 +76,13 @@ final readonly class MarketHistoryRepository
     }
 
     /** Prix payé par unité en crédits, pondéré par les quantités effectivement achetées. */
-    public function playerPrices(Universe $world, string $from, string $now): array
+    public function playerPrices(Universe $world, string $from, string $now, int $station = 0): array
     {
         $rows = $this->db->fetchAllAssociative(
             'SELECT TIMESTAMPDIFF(SECOND, sold_at, ?) DIV 86400 AS bucket, resource,
                     SUM(quantity * unit_cents) / SUM(quantity) / 100 AS price
-             FROM market_player_sale WHERE universe_id = ? AND sold_at > ? AND sold_at <= ? GROUP BY bucket, resource',
-            [$now, $world->id, $from, $now],
+             FROM market_player_sale WHERE universe_id = ? AND station = ? AND sold_at > ? AND sold_at <= ? GROUP BY bucket, resource',
+            [$now, $world->id, $station, $from, $now],
         );
         $prices = [];
         foreach ($rows as $row) {

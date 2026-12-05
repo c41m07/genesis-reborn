@@ -185,6 +185,49 @@ body.authenticated .inventory-redesign .boost-operation h3 {
     margin-top: 24px;
 }
 
+.inventory-timed-bonuses {
+    container: timed-bonuses / inline-size;
+}
+
+.inventory-timed-grid {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+@container timed-bonuses (min-width: 30rem) {
+    .inventory-timed-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container timed-bonuses (min-width: 60rem) {
+    .inventory-timed-grid:has(> :nth-child(3)) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.inventory-redesign .inventory-timed-card {
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: var(--bg);
+}
+
+.inventory-redesign .inventory-timed-card :is(h3, p) {
+    margin: 0;
+}
+
+.inventory-timed-stock {
+    color: var(--muted);
+}
+
+.inventory-timed-card > :is(form, .secondary) {
+    margin: auto 0 0;
+}
+
+.inventory-timed-card .primary {
+    width: 100%;
+}
+
 body.ui-refined[data-ui-page="inventaire"] .inventory-redesign .resource-box-card {
     gap: 24px;
     margin: 0 0 16px;

@@ -197,14 +197,11 @@ final class BoostGrantService
 
     private function refreshTimedInventoryLocked(PlayerUniverse $membership, \DateTimeImmutable $now): void
     {
-        $cutoff = $now->setTimestamp($now->getTimestamp() - TimedBoostEffects::SHELF_SECONDS);
-        $expired = $this->repo->expiredInventoryItems($membership, $cutoff, $now);
+        $expired = $this->repo->expiredInventoryItems($membership, $now);
         if ($expired === []) {
             return;
         }
         foreach ($expired as $boost) {
-            // L’expiration ne touche jamais les fenêtres déjà activées : leur
-            // historique reste nécessaire aux rattrapages économiques.
             $boost->status = 'expired';
             $boost->giftUnread = false;
         }
@@ -227,8 +224,7 @@ final class BoostGrantService
         while ($pending = $this->repo->oldestBoost($membership, 'pending')) {
             $this->manager->lock($pending);
             $now = $this->clock->now();
-            if (ResourceBoxPolicy::hasExpired($pending, $now)
-                || ($pending->kind === TimedBoostEffects::KIND && TimedBoostEffects::expiresAt($pending) <= $now)) {
+            if (ResourceBoxPolicy::hasExpired($pending, $now)) {
                 $pending->giftUnread = false;
                 $pending->status = 'expired';
                 $this->manager->flush();

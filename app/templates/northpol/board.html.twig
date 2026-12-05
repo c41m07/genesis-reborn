@@ -33,12 +33,14 @@
                 <h2 id="northpol-progress">Progression de la défense</h2>
                 <p><strong>{{ board.wins }} / {{ board.waves|length }}</strong> victoires · Objectif : {{ board.goal }} victoires</p>
                 <p><strong>{{ board.credits }}</strong> contribution{{ board.credits == 1 ? '' : 's' }}{% if board.tier and not board.pirateRewards %} · Palier {{ board.tier }}{% endif %}</p>
+                <p>Chaque vague à laquelle votre flotte participe compte une fois, même si elle n’inflige aucun dégât.</p>
                 {% if board.pirateRewards %}<p>Après neuf victoires collectives et deux vagues créditées, votre convoi rapporte 100 % du coût des pirates détruits sur chacune de vos vagues créditées.</p>{% endif %}
-                <ol class="d-flex flex-wrap gap-2 list-unstyled" aria-label="Résultat des vagues">
+                <p>Choisissez une vague pour voir sa flotte pirate.</p>
+                <ol class="d-flex flex-wrap gap-2 list-unstyled" aria-label="Vagues pirates">
                     {% for wave in board.waves %}
-                        <li><span class="badge northpol-wave" data-result="{{ {'Victoire':'won', 'Défaite':'lost', 'À venir':'upcoming', 'Résultat en attente':'processing'}[wave.label] }}" aria-label="Vague {{ wave.waveNumber }}, {{ wave.label }}">
+                        <li><a href="{{ path('app_northpol', {id: board.id, wave: wave.id, _fragment: 'northpol-detection'}) }}" class="badge northpol-wave" {% if wave.id == board.detection.id|default(null) %}aria-current="true" {% endif %} data-result="{{ {'Victoire':'won', 'Défaite':'lost', 'À venir':'upcoming', 'Résultat en attente':'processing'}[wave.label] }}" aria-label="Vague {{ wave.waveNumber }}, {{ wave.label }}">
                             {{ wave.waveNumber }} · {{ {'Victoire':'✓', 'Défaite':'×', 'À venir':'›', 'Résultat en attente':'…'}[wave.label] }}
-                        </span></li>
+                        </a></li>
                     {% endfor %}
                 </ol>
                 {% if board.success %}
@@ -52,13 +54,15 @@
         </div>
         <div class="col-12 col-lg-5">
             <section class="panel h-100" id="northpol-detection" aria-labelledby="northpol-next" tabindex="-1">
-                <h2 id="northpol-next">{% if board.next %}Vague {{ board.next.number }}{% if board.next.number == board.waves|length %} · Dernière vague{% endif %}{% else %}Prochaine vague{% endif %}</h2>
-                {% if board.next %}
-                    <p><strong><time datetime="{{ board.next.startsAt|date('c', 'UTC') }}">{{ board.next.startsAt|date('d/m à H:i', zone) }}</time></strong> · {{ zone }}</p>
+                <h2 id="northpol-next">{% if board.detection %}Vague {{ board.detection.number }}{% if board.detection.number == board.waves|length %} · Dernière vague{% endif %}{% else %}Prochaine vague{% endif %}</h2>
+                {% if board.detection %}
+                    <p><strong><time datetime="{{ board.detection.startsAt|date('c', 'UTC') }}">{{ board.detection.startsAt|date('d/m à H:i', zone) }}</time></strong> · {{ zone }}</p>
                     <h3>Rapport de détection</h3>
-                    {% include 'northpol/_formation.html.twig' with {wave:board.next, catalog:ships} only %}
-                    <p>La flotte doit arriver au plus tard au début de la vague.</p>
-                    <a class="primary" href="{{ path('app_northpol_fleet', {id: board.id, wave: board.next.id}) }}">Préparer une flotte</a>
+                    {% include 'northpol/_formation.html.twig' with {wave:board.detection, catalog:ships} only %}
+                    {% if board.detection.selectable %}
+                        <p>La flotte doit arriver au plus tard au début de la vague.</p>
+                        <a class="primary" href="{{ path('app_northpol_fleet', {id: board.id, wave: board.detection.id}) }}">Préparer une flotte</a>
+                    {% endif %}
                 {% elseif board.pending %}
                     <p>Les résultats des vagues en cours de traitement ne sont pas encore confirmés.</p>
                 {% else %}

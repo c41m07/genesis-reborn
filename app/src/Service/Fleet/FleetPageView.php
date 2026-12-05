@@ -62,7 +62,7 @@ final class FleetPageView
             'conquest_enabled' => (bool) ($config['features']['planet_conquest'] ?? false),
         ];
         if ($page === 'prepare') {
-            $data['conquest_occupation_hours'] = $this->occupations->isEnabled() ? OccupationPolicy::DURATION_SECONDS / 3600 : 0;
+            $data['conquest_occupation_hours'] = $this->occupations->isEnabled($member->universe) ? OccupationPolicy::DURATION_SECONDS / 3600 : 0;
             $mission = $parameters['mission'];
             if (!in_array($mission, DestinationCatalogue::MISSIONS, true)) {
                 throw new \DomainException('Mission indisponible.');

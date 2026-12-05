@@ -1,6 +1,7 @@
 <?php
 namespace App\Service\Combat;
 
+use App\Entity\Universe;
 use App\Entity\{OutboxMessage,PlanetOccupation};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
@@ -12,12 +13,16 @@ final class OccupationScheduler
     public function __construct(private GameManager $manager,private GameRepository $repo,private ClockInterface $clock,
         #[Autowire('%env(bool:FORGOTTEN_EMPIRES_ENABLED)%')] private bool $enabled) {}
 
-    public function isEnabled(): bool { return $this->enabled; }
+    public function enabledForOccupation(int $id): bool
+    {
+        $occupation = $this->repo->find(PlanetOccupation::class, $id);
+        return $occupation !== null && $occupation->occupant->universe->featureEnabled(Universe::FORGOTTEN_EMPIRES, $this->enabled);
+    }
 
     /** L'appelant détient le verrou d'occupation ; l'envoi reste dans sa transaction. */
     public function scheduleLocked(PlanetOccupation $occupation): string
     {
-        if(!$this->enabled) return 'disabled';
+        if (!$occupation->occupant->universe->featureEnabled(Universe::FORGOTTEN_EMPIRES, $this->enabled)) return 'disabled';
         if(!$occupation->reservesSlot()) return 'inactive';
         if(!$occupation->occupant->universe->isAccessible($this->clock->now())) return 'universe_closed';
         if($this->pending($occupation)!==null) return 'already_queued';
@@ -28,7 +33,6 @@ final class OccupationScheduler
 
     public function enqueue(int $id,string $token): string
     {
-        if(!$this->enabled) return 'disabled';
         return $this->manager->transaction(function()use($id,$token): string {
             $occupation=$this->repo->find(PlanetOccupation::class,$id);
             if($occupation===null) return 'not_found';
@@ -41,8 +45,9 @@ final class OccupationScheduler
     public function resume(bool $apply=false,int $limit=100,int $afterId=0): array
     {
         if($limit<1 || $limit>500 || $afterId<0) throw new \InvalidArgumentException('Limite attendue : 1 à 500 ; curseur positif ou zéro.');
-        if($apply && !$this->enabled) throw new \DomainException('Les occupations sont désactivées ; aucune reprise appliquée.');
-        $occupations=$this->repo->occupationResumeCandidates($limit,$afterId);$rows=[];
+        $universes = $apply ? $this->repo->universeIdsWithFeature(Universe::FORGOTTEN_EMPIRES, $this->enabled) : null;
+        if($universes === [] && !$this->enabled) throw new \DomainException('Les occupations sont désactivées ; aucune reprise appliquée.');
+        $occupations=$this->repo->occupationResumeCandidates($limit,$afterId,$universes);$rows=[];
         foreach($occupations as $occupation) {
             $accessible=$occupation->occupant->universe->isAccessible($this->clock->now());
             $status=$accessible?($this->pending($occupation)!==null?'already_queued':($this->clock->now()<$occupation->captureAt?'future':'overdue')):'universe_closed';

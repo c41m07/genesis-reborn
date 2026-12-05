@@ -37,6 +37,7 @@ final class PirateAttackService
         private PirateConvoyDeliveryService $convoys,
         private ProfileCosmetics $cosmetics,
         private PirateMissionReports $reports,
+        private \App\Service\Boost\TimedBoostEffects $boosts,
     ) {
     }
 
@@ -455,7 +456,7 @@ final class PirateAttackService
             if ($wasScheduled && self::usesPrivateArrival($campaign)) {
                 $this->processPrivateArrivalOrBattle($campaign, $timeline, $attempt, $scenario, $membership, $now);
             } elseif ($wasScheduled) {
-                $this->resolveBattle($campaign, $timeline, $attempt, $now);
+                $this->resolveBattle($campaign, $timeline, $attempt, $now, $this->attackFactor($membership, $campaign));
             } elseif ($timeline->state() === 'returning') {
                 if (isset($campaign->timeline['pilot_attack_fuel'])) {
                     $this->settleFundedReturn($campaign, $timeline, $membership, $attempt);
@@ -490,7 +491,7 @@ final class PirateAttackService
             // Le calcul appartient à l'arrivée effectivement traitée ; une arrivée tardive rattrape la
             // cadence nominale sans antidater une écriture. Ni stock ni rapport ne change à cette phase.
             $pending = PiratePendingBattle::prepareAfterArrival($attempt, $now, $now, $scenario,
-                $campaign->timeline['units'], $campaign->timeline['seed'], $this->simulator, $campaign->arrivalAt);
+                $campaign->timeline['units'], $campaign->timeline['seed'], $this->simulator, $campaign->arrivalAt, $this->attackFactor($membership, $campaign));
             $campaign->timeline['arrival_observed'] = $now->format(DATE_ATOM);
             $campaign->timeline['opaque_battle'] = $pending->checkpointForPersistence();
             $this->schedule($campaign, $pending->workerDueAt());
@@ -647,13 +648,19 @@ final class PirateAttackService
         return ($campaign->timeline['arrival_flow'] ?? null) === self::ARRIVAL_FLOW;
     }
 
-    private function resolveBattle(PirateAttackCampaign $campaign, PirateAttackTimeline $timeline, int $attempt, \DateTimeImmutable $now): void
+    private function attackFactor(PlayerUniverse $membership, PirateAttackCampaign $campaign): float
+    {
+        return $this->boosts->factor($membership, \App\Service\Boost\TimedBoostEffects::PVP_ATTACK, $campaign->arrivalAt);
+    }
+
+    private function resolveBattle(PirateAttackCampaign $campaign, PirateAttackTimeline $timeline, int $attempt, \DateTimeImmutable $now, float $attackFactor): void
     {
         $result = $timeline->resolveWhenDue(
             $attempt,
             $now,
             $this->simulator,
             static fn (array $survivors, \DateTimeImmutable $at): \DateTimeImmutable => $at->modify('+'.$campaign->travelSeconds.' seconds'),
+            $attackFactor,
         );
         if ($result === null) {
             return;

@@ -1,6 +1,7 @@
 <?php
 namespace App\Service\Combat;
 
+use App\Entity\Universe;
 use App\Entity\{CombatEvent,Fleet,FleetShip,OccupationDeployment,OccupationEvent,Planet,PlanetOccupation,PlayerTechnology,PlayerUniverse};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
@@ -15,7 +16,10 @@ final class OccupationService
         private GameCatalog $catalog,private EmpireActivityService $activity,private VacationCalendar $vacations,private RelationResolver $relations,private ClockInterface $clock,private OccupationScheduler $scheduler,
         #[Autowire('%env(bool:FORGOTTEN_EMPIRES_ENABLED)%')] private bool $enabled) {}
 
-    public function isEnabled(): bool { return $this->enabled; }
+    public function isEnabled(Universe $universe): bool
+    {
+        return $universe->featureEnabled(Universe::FORGOTTEN_EMPIRES, $this->enabled);
+    }
     public function activeFor(Planet $planet): ?PlanetOccupation
     {
         return $this->repo->one(PlanetOccupation::class,['planet'=>$planet,'status'=>'active']);
@@ -45,12 +49,12 @@ final class OccupationService
     }
     public function canStartOn(PlayerUniverse $membership,Planet $planet): bool
     {
-        return $this->enabled && $this->canOccupy($membership) && $this->policy->isConquerable($planet,$membership) && $this->activeFor($planet)===null;
+        return $this->isEnabled($membership->universe) && $this->canOccupy($membership) && $this->policy->isConquerable($planet,$membership) && $this->activeFor($planet)===null;
     }
     public function canReinforce(PlayerUniverse $member,Planet $planet): bool
     {
         $occupation=$this->activeFor($planet);
-        return $this->enabled && $occupation!==null && $this->canOccupy($member) && $this->canOccupy($occupation->occupant)
+        return $this->isEnabled($member->universe) && $occupation!==null && $this->canOccupy($member) && $this->canOccupy($occupation->occupant)
             && $member->universe->id===$occupation->occupant->universe->id
             && ($member->id===$occupation->occupant->id || $this->relations->allied($member,$occupation->occupant));
     }
@@ -106,7 +110,7 @@ final class OccupationService
     /** Le résolveur a validé la victoire et verrouillé les conquérants et la planète. */
     public function beginAfterVictoryLocked(CombatEvent $combat,Fleet $fleet): ?PlanetOccupation
     {
-        if(!$this->enabled) throw new \DomainException('Les occupations JcE sont désactivées.');
+        if(!$this->isEnabled($fleet->playerUniverse->universe)) throw new \DomainException('Les occupations JcE sont désactivées.');
         $processed=$this->repo->one(OccupationEvent::class,['combat'=>$combat]);
         if($processed!==null) return $processed->occupation;
         if(!$this->canOccupy($fleet->playerUniverse) || !$this->policy->isConquerable($combat->planet,$fleet->playerUniverse)) return null;

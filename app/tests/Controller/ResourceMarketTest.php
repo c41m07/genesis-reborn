@@ -229,6 +229,104 @@ final class ResourceMarketTest extends WebTestCase
         self::assertSelectorTextSame('.market-series[data-resource="nano"] tbody tr:nth-child(2) td', '4,0000');
     }
 
+    public function testRemoteStationKeepsItsOwnPricesAndCargoAndAddsCrossingToBothLegs(): void
+    {
+        [$player, $origin] = $this->fixture('RemoteMarket');
+        $member = $player->currentPlayerUniverse;
+        $world = $member->universe;
+        $world->gameSettings['features'][Universe::NAVIGATION] = true;
+        $remote = new \App\Entity\Galaxy();
+        $remote->name = 'B';
+        $remote->universe = $world;
+        $this->em->persist($remote);
+        $this->em->flush();
+        self::getContainer()->get(WeeklyMerchantDelivery::class)->configure($player, $world, true, $this->targets());
+        $markets = self::getContainer()->get(ResourceMarketRepository::class);
+        $convoys = self::getContainer()->get(MarketConvoys::class);
+        $input = ['pay' => 'metal', 'receive' => 'nano', 'quantity' => 100, 'rank' => 'basic', 'cargos' => 1];
+        $local = $convoys->preview($member, $origin, $input);
+        $quote = $convoys->preview($member, $origin, $input + ['station' => $remote->id]);
+        self::assertSame(1800, $local['legSeconds']);
+        self::assertGreaterThan(1800, $quote['legSeconds']);
+        $convoys->depart($member, $origin, $quote, str_repeat('f', 32));
+        $trade = $this->em->getRepository(MarketTrade::class)->findOneBy(['membershipId' => $member->id]);
+        self::assertSame($remote->id, $trade->station);
+        self::assertSame($quote['legSeconds'], $trade->dueAt->getTimestamp() - $trade->departedAt->getTimestamp());
+        self::assertSame([], $markets->reserved($world)['outgoing']);
+        self::assertSame($quote['received'], $markets->reserved($world, $remote->id)['outgoing']['nano']);
+        $world->gameSettings['features'][Universe::NAVIGATION] = false;
+        $this->em->flush();
+        $this->clock->sleep($trade->legSeconds);
+        $token = $trade->token;
+        $convoys->processDue($trade->id, $token);
+        $convoys->processDue($trade->id, $token);
+        self::assertSame('returning', $trade->status);
+        self::assertSame($trade->legSeconds, $trade->dueAt->getTimestamp() - $this->clock->now()->getTimestamp());
+        self::assertSame($this->targets()['metal'], $markets->find($world)->stock['metal']);
+        self::assertSame($this->targets()['metal'] + 100, $markets->find($world, $remote->id)->stock['metal']);
+        $this->clock->sleep($trade->legSeconds);
+        $token = $trade->token;
+        $convoys->processDue($trade->id, $token);
+        $convoys->processDue($trade->id, $token);
+        self::assertSame('completed', $trade->status);
+
+        $this->client->loginUser($player);
+        $this->client->request('GET', '/bourse?station='.$remote->id.'&planet='.$origin->id);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.market-hero', 'B:0:0');
+        $this->client->request('GET', '/bourse?station=9999999');
+        self::assertResponseStatusCodeSame(404);
+        $this->expectException(\DomainException::class);
+        $convoys->preview($member, $origin, $input + ['station' => $remote->id]);
+    }
+
+    public function testOffersAndGoodsStayAtTheirStationAndCreditsFollowTheEmpire(): void
+    {
+        [$player] = $this->fixture('RemoteSeller');
+        [$buyer] = $this->fixture('RemoteBuyer');
+        $seller = $player->currentPlayerUniverse;
+        $world = $seller->universe;
+        $remote = new \App\Entity\Galaxy();
+        $remote->name = 'B';
+        $remote->universe = $world;
+        $this->em->persist($remote);
+        $this->em->flush();
+        self::getContainer()->get(WeeklyMerchantDelivery::class)->configure($player, $world, true, $this->targets());
+        $sellerAccount = $this->fundMarketAccount($seller, 1000, 40);
+        $sellerAccount->moveGoods('metal', 10, $remote->id);
+        $buyerAccount = $this->fundMarketAccount($buyer->currentPlayerUniverse, 5000, 20);
+        $orders = self::getContainer()->get(PlayerMarket::class);
+        $markets = self::getContainer()->get(ResourceMarketRepository::class);
+        $terms = PlayerMarket::listingTerms(10, '2', 2);
+        $orders->order($seller, bin2hex(random_bytes(16)), 'list', 'metal', 10, '2', 0,
+            $terms + ['days' => \App\Service\Market\StationPolicy::read($world)['days'], 'destination' => 0], $remote->id);
+        self::assertSame([], $markets->offers($seller, 'metal', 1));
+        [$offer] = $markets->offers($seller, 'metal', 1, $remote->id);
+        $orders->order($buyer->currentPlayerUniverse, bin2hex(random_bytes(16)), 'purchase', 'metal', 3, '', $offer->id, station: $remote->id);
+        self::assertSame(4400, $buyerAccount->cents);
+        self::assertSame(1000 - $terms['fee'] + 600, $sellerAccount->cents);
+        self::assertSame(20, $buyerAccount->goodsAt(0)['metal']);
+        self::assertSame(3, $buyerAccount->goodsAt($remote->id)['metal']);
+        self::assertSame(40, $sellerAccount->goodsAt(0)['metal']);
+        self::assertNull($markets->find($world)->lastPlayerPrices);
+        self::assertSame(200, $markets->find($world, $remote->id)->lastPlayerPrices['metal']);
+        $this->clock->sleep($offer->expiresAt->getTimestamp() - $this->clock->now()->getTimestamp() + 1);
+        $expiry = self::getContainer()->get(\App\Service\Market\MarketOfferExpiry::class);
+        $expiry->tick();
+        $expiry->tick();
+        self::assertSame(7, $sellerAccount->goodsAt($remote->id)['metal']);
+        $terms = PlayerMarket::listingTerms(4, '2', 2);
+        $orders->order($seller, bin2hex(random_bytes(16)), 'list', 'metal', 4, '2', 0,
+            $terms + ['days' => \App\Service\Market\StationPolicy::read($world)['days'], 'destination' => 0], $remote->id);
+        [$offer] = $markets->offers($seller, 'metal', 1, $remote->id);
+        try {
+            $orders->order($buyer->currentPlayerUniverse, bin2hex(random_bytes(16)), 'purchase', 'metal', 3, '', $offer->id);
+            self::fail('L’identifiant distant ne doit pas permettre un achat dans la station locale.');
+        } catch (\DomainException $error) {
+            self::assertSame('Offre indisponible.', $error->getMessage());
+        }
+    }
+
     public function testTradeCanIncreaseStationStockPastTheMaximumMerchantTarget(): void
     {
         [$player, $planet] = $this->fixture('MarketBeyondTarget');

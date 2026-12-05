@@ -1,7 +1,7 @@
 {% import 'ui/macros.html.twig' as ui %}
 {% set selected = draft.composition|default(draft.rank is defined ? {(draft.rank): draft.cargos} : {}) %}
 {% if colonies|length > 1 %}
-    <form method="get" action="{{ path('app_market') }}#market-quote" class="market-choose-origin flex-wrap align-items-center gap-2 mb-3" data-market-wizard-target="origin">
+    <form method="get" action="{{ path('app_market', stationParams) }}#market-quote" class="market-choose-origin flex-wrap align-items-center gap-2 mb-3" data-market-wizard-target="origin">
         <input type="hidden" name="operation" value="{{ mode }}">
         <input type="hidden" name="resource" value="{{ draft.pay|default('metal') }}">
         <label for="market-origin">Colonie de départ</label>
@@ -11,7 +11,7 @@
         <button class="secondary">Choisir la colonie</button>
     </form>
 {% endif %}
-<form method="post" action="{{ path('app_market') }}" class="core-fleet-composition-layout"
+<form method="post" action="{{ path('app_market', stationParams) }}" class="core-fleet-composition-layout"
       data-controller="fleet-quantity" data-fleet-quantity-limit-value="{{ fleetLimit }}"
       data-market-wizard-target="form" data-action="input->market-wizard#update change->market-wizard#update keydown.enter->market-wizard#enter">
     <input type="hidden" name="_token" value="{{ csrf_token('market_' ~ member.id) }}">
@@ -44,7 +44,7 @@
                 <select id="market-pay" name="pay">{% for key, label in labels %}<option value="{{ key }}" {{ key == draft.pay|default('metal') ? 'selected' : '' }}>{{ label }}</option>{% endfor %}</select></div>
             <div class="market-field" data-market-wizard-target="barter"><label for="market-receive">Ressource à recevoir en troc</label>
                 <select id="market-receive" name="receive">{% for key, label in labels %}<option value="{{ key }}" {{ key == draft.receive|default('nano') ? 'selected' : '' }}>{{ label }}</option>{% endfor %}</select></div>
-            <p data-market-wizard-target="deposit">Disponible dans votre dépôt pour un rapatriement : {% for slug, label in labels %}{{ label }} {{ account.goods[slug]|default(0)|quantity(0) }}{{ loop.last ? '.' : ' · ' }}{% endfor %}</p>
+            <p data-market-wizard-target="deposit">Disponible dans votre dépôt pour un rapatriement : {% for slug, label in labels %}{{ label }} {{ goods[slug]|default(0)|quantity(0) }}{{ loop.last ? '.' : ' · ' }}{% endfor %}</p>
             <div class="market-field"><label for="market-quantity">Quantité du lot</label>
                 <input id="market-quantity" name="quantity" type="number" min="1" max="{{ maxLot }}" step="1" value="{{ draft.quantity|default('') }}" required></div>
             <div class="market-actions">
@@ -55,8 +55,8 @@
         <fieldset data-market-wizard-target="step">
             <legend tabindex="-1">Destination du convoi</legend>
             <dl class="market-data">
-                <div><dt>Aller · 30 min</dt><dd>Station commerciale A:0:0</dd></div>
-                <div><dt>Retour · 30 min</dt><dd>{{ planet.name }} · {{ planet.coordinates }}</dd></div>
+                <div><dt>Aller</dt><dd>Station commerciale {{ stationCoordinate }}</dd></div>
+                <div><dt>Retour</dt><dd>{{ planet.name }} · {{ planet.coordinates }}</dd></div>
             </dl>
             <div class="market-actions">
                 <button type="button" class="secondary" hidden data-market-wizard-target="control" data-action="market-wizard#back">Modifier la mission</button>
@@ -70,7 +70,7 @@
         <p class="core-fleet-recap-ranks" data-market-wizard-target="ranks"></p>
         <dl class="core-fleet-recap-facts">
             <div><dt>Départ et retour</dt><dd>{{ planet.name }} · {{ planet.coordinates }}</dd></div>
-            <div><dt>Destination</dt><dd>Station A:0:0 · 30 min par trajet</dd></div>
+            <div><dt>Destination</dt><dd>Station {{ stationCoordinate }}</dd></div>
             <div><dt>Arrivée à la station</dt><dd data-market-wizard-target="arrival">—</dd></div>
             <div><dt>Mission</dt><dd data-market-wizard-target="mission"></dd></div>
             <div><dt>Lot</dt><dd data-market-wizard-target="lot"></dd></div>

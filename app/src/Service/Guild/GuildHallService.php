@@ -44,7 +44,7 @@ final readonly class GuildHallService
             }
             $this->guard->lock($actor, $planet, currentReads: true);
 
-            $target = $hall?->requiredStrength ?? $this->funding->target();
+            $target = $hall?->requiredStrength ?? $this->funding->target($actor->universe);
             $requiredDonors = $hall?->requiredDonors ?? $this->funding->requiredDonors;
             $minimumDonorStrength = $hall?->minimumDonorStrength ?? $this->funding->minimumDonorStrength;
             $contribution = $hall ? $this->halls->donor($hall, $actor, lock: true) : null;

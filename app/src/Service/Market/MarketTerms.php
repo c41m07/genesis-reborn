@@ -24,6 +24,8 @@ final readonly class MarketTerms
         private FleetHold $hold,
         private MovementCalculator $movement,
         private PlayerMarket $players,
+        private \App\Repository\ResourceMarketRepository $markets,
+        private \App\Service\Fleet\IntergalacticDeparturePolicy $corridors,
     ) {
     }
 
@@ -51,7 +53,7 @@ final readonly class MarketTerms
         if (!$market->enabled || $market->universe->id !== $member->universe->id || $planet->owner?->id !== $member->id) {
             throw new \DomainException('La Bourse ou la colonie est inaccessible.');
         }
-        $transport = $this->transportTerms($member, $planet, $composition);
+        $transport = $this->transportTerms($member, $planet, $composition, $market);
         if ($compositionOnly) {
             return $transport;
         }
@@ -94,8 +96,8 @@ final readonly class MarketTerms
                 || $creditCents > ($this->players->account($member)?->cents ?? 0))) {
                 throw new \DomainException('Réserve de la station ou solde de crédits insuffisant.');
             }
-            if ($operation === 'deposit' && !$compositionOnly) $this->players->assertRoom($member,$quantity);
-            if ($operation === 'collect' && $quantity > ($this->players->account($member)?->goods[$resource] ?? 0)) {
+            if ($operation === 'deposit' && !$compositionOnly) $this->players->assertRoom($member,$quantity,$market->station);
+            if ($operation === 'collect' && $quantity > ($this->players->account($member)?->goodsAt($market->station)[$resource] ?? 0)) {
                 throw new \DomainException('Quantité indisponible dans votre dépôt à la station.');
             }
         }
@@ -118,7 +120,7 @@ final readonly class MarketTerms
         ] + $transport + $fill;
     }
 
-    private function transportTerms(PlayerUniverse $member, Planet $planet, array $composition): array
+    private function transportTerms(PlayerUniverse $member, Planet $planet, array $composition, ResourceMarket $market): array
     {
         $limit = $this->catalog->forUniverse($member->universe)['limits']['max_fleet_size'];
         $stock = $this->cargos($member, $planet);
@@ -141,12 +143,33 @@ final readonly class MarketTerms
         }
         $levels = $this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $member]);
         $ships = $this->effects->applyToShips($definitions, $levels, $member->universe);
-        // Un même couloir de référence sert au tarif H dans tout l’univers. La durée est
-        // indépendante du calcul de vitesse, de recherche ou de multiplicateur du jeu.
+        $galaxy = $planet->solarSystem->galaxy;
+        $destination = $this->markets->stations($member->universe)[$market->station] ?? null;
+        if (!$destination || $galaxy->universe->id !== $member->universe->id) {
+            throw new \DomainException('Station inaccessible dans cet univers.');
+        }
+        $legSeconds = self::LEG_SECONDS;
+        if ($galaxy->id !== $destination->id) {
+            if (!$this->corridors->enabledIn($member->universe)) {
+                throw new \DomainException('La navigation intergalactique est fermée dans cet univers.');
+            }
+            $corridor = $this->corridors->connection($galaxy, $destination);
+            if (!is_numeric($corridor['distance']) || $corridor['distance'] <= 0) {
+                throw new \DomainException('Distance du corridor invalide.');
+            }
+            $multiplier = $this->catalog->forUniverse($member->universe)['multipliers']['travel_time'];
+            $crossing = $this->movement->quoteDistances(0, $corridor['distance'], false, $ships, 1.0, $multiplier, $this->catalog->rules()['fuel_ratio_policy']);
+            $legSeconds += $crossing['seconds'];
+            if ($legSeconds > 2_147_483_647) {
+                throw new \DomainException('Durée du trajet hors limites.');
+            }
+        }
+        // Le tarif de carburant du convoi protégé reste celui du parcours de référence.
         $route = $this->movement->quoteDistances(100, 0, true, $ships, 1.0, 1.0, $this->catalog->rules()['fuel_ratio_policy']);
         $returnCapacity = max(0.0, $route['cargo_capacity'] - max(0.0, $route['one_way_fuel'] - $route['fuel_capacity']));
         $fuel = $this->hold->departure($this->idle($member, $planet), ['transport' => $selected], $route['total_fuel']);
         return [
+            'station' => $market->station, 'legSeconds' => $legSeconds,
             'composition' => $selected, 'cargos' => array_sum($selected),
             'oneWayFuel' => $route['one_way_fuel'], 'planetFuel' => $fuel['planet_fuel'], 'storedFuel' => $fuel['stored_fuel_used'],
             'outCapacity' => (int) floor($route['freight_capacity']), 'returnCapacity' => (int) floor($returnCapacity),

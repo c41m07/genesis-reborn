@@ -79,7 +79,8 @@ final class UniverseStartingGalaxyTest extends WebTestCase
     #[DataProvider('closedDepartureCases')]
     public function testAClosedExpansionNeverGetsNewArrivals(bool $enabled, bool $open): void
     {
-        $this->setDepartures($enabled);
+        $this->universe->gameSettings['features'][Universe::NAVIGATION] = $enabled;
+        $this->em->flush();
         // Un empire préexistant en B reste utilisable même après fermeture.
         $this->configureWorlds(0, 9, 0);
         $existing = $this->player('EmpireDejaPresent');

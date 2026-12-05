@@ -36,6 +36,9 @@
                         <p>Aucun de vos convois de matériaux n’est en route vers le Hall.</p>
                     {% endif %}
                     <a class="guild-design-inline" href="{{ path('app_fleets') }}">Voir vos flottes en vol {{ ui.icon('arrow') }}</a>
+                    {% if dock_queue is not null %}
+                        {% include 'player/_guild_dock_queue.html.twig' with {queue:dock_queue, overview:true} only %}
+                    {% endif %}
                 </section>
             {% if warehouse %}{% include 'player/_guild_hall_warehouse.html.twig' with {warehouse:warehouse,overview:true} only %}{% endif %}
                 <section id="hall-installation-result" class="panel" aria-labelledby="hall-installation-summary">

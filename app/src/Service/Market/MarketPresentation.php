@@ -24,11 +24,11 @@ final readonly class MarketPresentation
         return $this->editorial->published('page', $universe, $destination)[$destination] ?? null;
     }
 
-    public function overview(Universe $universe, bool $includeHistory = false): array
+    public function overview(Universe $universe, bool $includeHistory = false, int $station = 0): array
     {
         // Lire le stock et ses mouvements dans le même instantané, même si un convoi arrive entre deux lectures.
-        return $this->db->transactional(function () use ($universe, $includeHistory): array {
-            $market = $this->repo->find($universe);
+        return $this->db->transactional(function () use ($universe, $includeHistory, $station): array {
+            $market = $this->repo->find($universe, $station);
             $rows = $market?->enabled ? $this->rows($market) : [];
             $history = $rows && $includeHistory ? $this->history->forMarket($market) : [];
             $trends = $history ? array_map(static fn (array $item): ?float => $item['trend'], $history)
@@ -37,17 +37,17 @@ final readonly class MarketPresentation
         });
     }
 
-    public function history(Universe $universe): ?array
+    public function history(Universe $universe, int $station = 0): ?array
     {
-        return $this->db->transactional(function () use ($universe): ?array {
-            $market = $this->repo->find($universe);
+        return $this->db->transactional(function () use ($universe, $station): ?array {
+            $market = $this->repo->find($universe, $station);
             return $market?->enabled ? $this->history->forMarket($market) : null;
         });
     }
 
     public function rows(ResourceMarket $market): array
     {
-        $reserved = $this->repo->reserved($market->universe)['outgoing'];
+        $reserved = $this->repo->reserved($market->universe, $market->station)['outgoing'];
         $scarcity = MarketPricing::scarcity($market->targets, $market->stock);
         $rows = [];
         foreach (self::LABELS as $resource => $label) {

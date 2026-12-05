@@ -17,9 +17,9 @@ build: ## Construire PHP Apache
 start: doctor ## Démarrer sans migration ni import
 	$(DC) up -d --wait
 stop: ## Arrêter ce projet, conserver les données
-	$(DC) stop
+	$(DC) --profile test stop
 down: ## Retirer les conteneurs du projet, conserver les volumes
-	$(DC) down
+	$(DC) --profile test down
 status: ## État du projet
 	$(DC) ps
 logs: ## Suivre les journaux

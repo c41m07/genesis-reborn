@@ -20,11 +20,11 @@ final readonly class MarketPriceHistory
         $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
         $from = $now->modify('-1 day')->format('Y-m-d H:i:s');
         $settings = $this->repo->settingsAt($market->universe, $from);
-        if (!($settings['enabled'] ?? false)) {
+        if (!($settings['enabled'] ?? false) || ($market->openedAt && $market->openedAt > $now->modify('-1 day'))) {
             return array_fill_keys(array_keys($currentRows), null);
         }
         $stock = $market->stock;
-        $changes = $this->repo->stockChanges($market->universe, $from, $now->format('Y-m-d H:i:s'));
+        $changes = $this->repo->stockChanges($market->universe, $from, $now->format('Y-m-d H:i:s'), $market->station);
         foreach ($changes[0] ?? [] as $resource => $quantity) {
             $stock[$resource] = ($stock[$resource] ?? 0) - $quantity;
         }
@@ -48,9 +48,9 @@ final readonly class MarketPriceHistory
         $until = $now->format('Y-m-d H:i:s');
         $from = $now->modify('-'.self::DAYS.' days')->format('Y-m-d H:i:s');
         $world = $market->universe;
-        $changes = $this->repo->stockChanges($world, $from, $until);
+        $changes = $this->repo->stockChanges($world, $from, $until, $market->station);
         $events = $this->repo->settings($world, $from, $until, self::DAYS);
-        $prices = $this->repo->playerPrices($world, $from, $until);
+        $prices = $this->repo->playerPrices($world, $from, $until, $market->station);
 
         // Une cible ou une fermeture reste effective jusqu’au prochain réglage de cet univers.
         $states = [];
@@ -67,7 +67,7 @@ final readonly class MarketPriceHistory
             $targets = $states[$age]['targets'] ?? [];
             $scarcity = MarketPricing::scarcity($targets, $stock);
             foreach ($scarcity as $resource => $demand) {
-                $station = ($states[$age]['enabled'] ?? false)
+                $station = (($states[$age]['enabled'] ?? false) && (!$market->openedAt || $at >= $market->openedAt))
                     ? MarketPricing::index($resource, $demand, $targets[$resource] ?? 0) / MarketPricing::SCALE
                     : null;
                 $points[$resource][] = ['at' => $at, 'station' => $station, 'players' => $prices[$age][$resource] ?? null];

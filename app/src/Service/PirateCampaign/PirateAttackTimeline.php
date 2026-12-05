@@ -77,12 +77,13 @@ final class PirateAttackTimeline
         \DateTimeImmutable $at,
         CombatSimulator $simulator,
         \Closure $planReturnAt,
+        float $attackFactor = 1.0,
     ): ?array {
         if ($attemptNumber !== $this->attemptNumber || $this->state !== 'scheduled' || $at < $this->combatDueAt) {
             return null;
         }
 
-        $result = $this->scenario->resolve($simulator, $this->playerUnits, $this->seed);
+        $result = $this->scenario->resolve($simulator, $this->playerUnits, $this->seed, $attackFactor);
         $survivors = array_values(array_filter($result['survivors'], static fn (array $unit): bool => $unit['camp'] === 'escort'));
         $returnDueAt = $survivors === [] ? null : $planReturnAt($survivors, $at);
         if ($survivors !== [] && !$returnDueAt instanceof \DateTimeImmutable) {

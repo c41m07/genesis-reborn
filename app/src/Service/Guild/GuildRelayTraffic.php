@@ -23,7 +23,7 @@ final readonly class GuildRelayTraffic
     }
 
     /** Sur la carte, une approche identifiée dont le trajet est connu remplace son écho local. */
-    public function forMap(PlayerUniverse $viewer, Galaxy $galaxy, array $flights): ?array
+    public function forMap(PlayerUniverse $viewer, ?Galaxy $galaxy, array $flights): ?array
     {
         $visibleIds = [];
         foreach ($flights as $flight) {

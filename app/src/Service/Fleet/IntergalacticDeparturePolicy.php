@@ -4,20 +4,27 @@ declare(strict_types=1);
 
 namespace App\Service\Fleet;
 
+use App\Entity\{Galaxy, Universe};
 use App\Entity\{Planet, PlayerUniverse, SolarSystem};
 use App\Repository\GameRepository;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final readonly class IntergalacticDeparturePolicy
 {
+    public const DEFAULT_DISTANCE = 2_000;
     public const TECHNOLOGY = 'intergalactic_navigation';
     public const SETTING = 'intergalactic_corridors';
 
     public function __construct(
         private GameRepository $repo,
         #[Autowire('%env(bool:INTERGALACTIC_DEPARTURES_ENABLED)%')]
-        public bool $enabled,
+        private bool $enabled,
     ) {
+    }
+
+    public function enabledIn(Universe $universe): bool
+    {
+        return $universe->featureEnabled(Universe::NAVIGATION, $this->enabled);
     }
 
     /** À appeler aussi sous verrou d’univers, avant débit. Les vols existants n’en dépendent pas. */
@@ -32,8 +39,8 @@ final readonly class IntergalacticDeparturePolicy
         if ($from->id === $to->id) {
             return null;
         }
-        if (!$this->enabled) {
-            throw new \DomainException('Les voyages inter-galaxies ne sont pas encore définis.');
+        if (!$this->enabledIn($member->universe)) {
+            throw new \DomainException('La navigation intergalactique est désactivée dans cet univers.');
         }
 
         // Le trajet classique s'applique aux attaques ; aucun nouveau droit pour les autres missions militaires.
@@ -44,43 +51,52 @@ final readonly class IntergalacticDeparturePolicy
             throw new \DomainException('Les transferts intergalactiques sont réservés à vos propres colonies.');
         }
 
-        $settings = $member->universe->gameSettings[self::SETTING] ?? [];
-        $matches = [];
-        foreach (is_array($settings) ? $settings : [] as $definition) {
-            if (!is_array($definition) || ($definition['open'] ?? false) !== true
-                || !is_int($definition['first_system_id'] ?? null) || !is_int($definition['second_system_id'] ?? null)) {
-                continue;
-            }
-            $first = $this->repo->find(SolarSystem::class, $definition['first_system_id']);
-            $second = $this->repo->find(SolarSystem::class, $definition['second_system_id']);
-            if (!$first instanceof SolarSystem || !$second instanceof SolarSystem
-                || $first->galaxy->universe->id !== $member->universe->id || $second->galaxy->universe->id !== $member->universe->id) {
-                continue;
-            }
-            if (($first->galaxy->id !== $from->id || $second->galaxy->id !== $to->id)
-                && ($first->galaxy->id !== $to->id || $second->galaxy->id !== $from->id)) {
-                continue;
-            }
-            $matches[] = [
-                'id' => $definition['id'] ?? null,
-                'revision' => $definition['revision'] ?? null,
-                'distance' => $definition['distance'] ?? null,
-                'near' => $this->coords($first),
-                'far' => $this->coords($second),
-            ];
-        }
-        if (count($matches) !== 1) {
-            throw new \DomainException('Aucun corridor intergalactique n’est ouvert entre ces galaxies.');
-        }
         if ($this->repo->technologyLevel($member, self::TECHNOLOGY, 'basic') < 1) {
             throw new \DomainException('Terminez la recherche Navigation intergalactique pour emprunter ce corridor.');
         }
 
-        return $matches[0];
+        return $this->connection($from, $to);
     }
 
-    private function coords(SolarSystem $system): array
+    /** Les références de systèmes du registre historique identifient la paire de galaxies. */
+    public function connection(Galaxy $from, Galaxy $to): array
     {
-        return [$system->id, $system->galaxy->id, $system->coordX, $system->coordY, null];
+        if (!$from->id || !$to->id || $from->id === $to->id || $from->universe->id !== $to->universe->id) {
+            throw new \DomainException('Paire de galaxies invalide.');
+        }
+        $near = min($from->id, $to->id);
+        $far = max($from->id, $to->id);
+        $settings = $from->universe->gameSettings[self::SETTING] ?? [];
+        if (!is_array($settings) || !array_is_list($settings)) {
+            throw new \DomainException('Le registre des corridors est invalide.');
+        }
+        $match = null;
+        foreach ($settings as $definition) {
+            if (!is_array($definition) || !is_int($definition['first_system_id'] ?? null) || !is_int($definition['second_system_id'] ?? null)) {
+                throw new \DomainException('Le registre des corridors est invalide.');
+            }
+            $first = $this->repo->find(SolarSystem::class, $definition['first_system_id']);
+            $second = $this->repo->find(SolarSystem::class, $definition['second_system_id']);
+            if (!$first instanceof SolarSystem || !$second instanceof SolarSystem
+                || $first->galaxy->universe->id !== $from->universe->id || $second->galaxy->universe->id !== $from->universe->id) {
+                throw new \DomainException('Un corridor possède un système de passage invalide.');
+            }
+            if (min($first->galaxy->id, $second->galaxy->id) !== $near || max($first->galaxy->id, $second->galaxy->id) !== $far) {
+                continue;
+            }
+            if ($match !== null || ($definition['open'] ?? false) !== true) {
+                throw new \DomainException('Aucun corridor intergalactique n’est ouvert entre ces galaxies.');
+            }
+            $match = $definition;
+        }
+
+        // Une paire sans réglage historique dispose d’un passage direct et symétrique.
+        return [
+            'id' => $match === null ? ($near << 31) + $far : ($match['id'] ?? null),
+            'revision' => $match === null ? 1 : ($match['revision'] ?? null),
+            'near' => IntergalacticNavigation::gate($near),
+            'far' => IntergalacticNavigation::gate($far),
+            'distance' => $match === null ? self::DEFAULT_DISTANCE : ($match['distance'] ?? null),
+        ];
     }
 }

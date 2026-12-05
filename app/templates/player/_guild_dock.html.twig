@@ -3,15 +3,14 @@
 {% set scope = 'guild_hall_dock_' ~ guild.id ~ '_' ~ hall.id %}
 <section class="panel" aria-labelledby="hall-dock">
     <h2 id="hall-dock">Dock de modernisation</h2>
-    <a href="{{ path('app_dock_orders') }}">Voir mes modernisations</a>
-    <p>Modernisez vos vaisseaux à quai d’un rang. Les coques restent à vous et le devis est calculé sur la colonie sélectionnée.</p>
+    <p>À la confirmation, les vaisseaux sélectionnés sont retirés de la flotte à quai. À la fin des travaux, ils reviennent au nouveau rang sur la même colonie, sans trajet vers le Hall.</p>
     {% if dock.review is defined %}
         {% set review = dock.review %}
-        {% set quote = review.quote %}
+        {% for quote in review.quotes|default(review.quote is defined ? [review.quote] : []) %}
         {% set name = quote.ship %}
         {% for choice in dock.choices %}{% if choice.slug == quote.ship %}{% set name = choice.name %}{% endif %}{% endfor %}
         <h3>{{ quote.quantity|number_format(0, ',', ' ') }} × {{ name }} · {{ ranks[quote.source_tier] }} → {{ ranks[quote.target_tier] }}</h3>
-        <p>Colonie : {{ dock.origin.name }}. Les durées ne comprennent pas l’attente en file.</p>
+        <p>Colonie de départ et de remise : {{ dock.origin.name }}.</p>
         {% set combined_costs = {} %}
         {% for slug, material in materials %}
             {% set combined_costs = combined_costs|merge({(slug): quote.source_costs[slug]|default(0) + quote.costs[slug]|default(0)}) %}
@@ -28,6 +27,8 @@
                 </dd>
             {% endfor %}
         </dl>
+        {% endfor %}
+        {% if review.quotes|default([])|length > 1 %}<h3>Total à débiter</h3><ul>{% for slug, amount in review.total_costs %}{% if amount > 0 %}<li>{{ materials[slug] }} · {{ amount|number_format(0, ',', ' ') }}</li>{% endif %}{% endfor %}</ul><p>Les lots démarrent ensemble et reviennent chacun à la fin de leur modernisation.</p>{% endif %}
         <form method="post" action="{{ path('app_guild_hall_dock') }}">
             <input type="hidden" name="hall_id" value="{{ hall.id }}">
             <input type="hidden" name="_token" value="{{ csrf_token(scope) }}">
@@ -52,12 +53,17 @@
                 <input type="hidden" name="hall_id" value="{{ hall.id }}">
                 <input type="hidden" name="_token" value="{{ csrf_token(scope) }}">
                 <input type="hidden" name="origin" value="{{ dock.origin.id }}">
-                <label for="dock-hull">Vaisseau et rang de départ</label>
-                <select id="dock-hull" name="hull" required>
-                    {% for choice in dock.choices %}<option value="{{ choice.slug }}:{{ choice.tier }}">{{ choice.name }} · {{ ranks[choice.tier] }} ({{ choice.quantity|number_format(0, ',', ' ') }})</option>{% endfor %}
-                </select>
-                <label for="dock-quantity">Quantité</label>
-                <input id="dock-quantity" type="number" inputmode="numeric" name="quantity" min="1" max="100000000" step="1" value="1" required>
+                <div class="fleet-redesign" data-controller="fleet-quantity" data-fleet-quantity-limit-value="{{ dock.limit }}">
+                    <h3 id="dock-composition">Vaisseaux à moderniser</h3>
+                    <div class="table-scroll" role="region" aria-labelledby="dock-composition" tabindex="0">
+                        {% include 'fleet/_ship_selection_table.html.twig' with {foldGroups:true, rankedFields:true, progressiveMax:true,
+                            ships:dock.choices, catalog:dock.catalog, fleetId:'dock', fleetLimit:dock.limit, headingId:'dock-composition',
+                            loaded:true, loadedComposition:[]} only %}
+                    </div>
+                    <p role="status" data-fleet-quantity-target="status"></p>
+                </div>
+                <label for="dock-target">Rang cible</label>
+                <select id="dock-target" name="target_tier"><option value="intermediate">Intermédiaire</option><option value="superior">Supérieur</option></select>
                 <button type="submit" class="primary">Comparer les coûts et les durées</button>
             </form>
         {% endif %}

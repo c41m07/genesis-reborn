@@ -10,7 +10,7 @@ use App\Entity\Fleet;
 final class IntergalacticMapProjection
 {
     /** @param array<int, true> $known */
-    public function project(Fleet $fleet, int $galaxyId, array $known, bool $own): array
+    public function project(Fleet $fleet, ?int $galaxyId, array $known, bool $own): array
     {
         [$duration, $legs] = self::activeRoute($fleet);
         $projection = ['mapLegs' => [], 'localLegs' => [], 'transitRanges' => []];
@@ -29,15 +29,26 @@ final class IntergalacticMapProjection
                 continue;
             }
 
-            // Pas de projection du corridor sur un plan galactique ; le joueur voit seulement l'état « En transit ».
+            // Seul le propriétaire voit la traversée. Le panorama relie les portes publiques.
             if ($leg['kind'] === 'crossing') {
                 if ($own) {
-                    $projection['transitRanges'][] = ['start' => $start, 'end' => $end];
+                    $range = ['start' => $start, 'end' => $end];
+                    if ($galaxyId === null) {
+                        $range += ['fromGalaxyId' => $fromGalaxy, 'toGalaxyId' => $toGalaxy];
+                        if ($fromSystem < 0 && $toSystem < 0) {
+                            $range += [
+                                'centralGates' => true,
+                                'fromFraction' => $leg['start_fraction'] ?? 0.0,
+                                'toFraction' => $leg['end_fraction'] ?? 1.0,
+                            ];
+                        }
+                    }
+                    $projection['transitRanges'][] = $range;
                 }
                 continue;
             }
-            if ($fromGalaxy !== $galaxyId || $toGalaxy !== $galaxyId
-                || (!$own && (!isset($known[$fromSystem]) || !isset($known[$toSystem])))) {
+            if ($fromGalaxy !== $toGalaxy || ($galaxyId !== null && $fromGalaxy !== $galaxyId)
+                || (!$own && (($fromSystem > 0 && !isset($known[$fromSystem])) || ($toSystem > 0 && !isset($known[$toSystem]))))) {
                 continue;
             }
 

@@ -1,9 +1,6 @@
 # Navigation intergalactique — préparation technique
 
-Ce document décrit un lot **fermé par défaut**, commencé sur `dev` à
-`3dd323f5`. La recette isolée couvre les missions civiles et l’attaque
-ordinaire. La publication du catalogue et les nouveaux départs sont fermés
-par défaut ; la projection des flottes sur Galaxie reste à raccorder.
+La navigation se règle par univers. La carte individuelle affiche les segments parcourus dans sa galaxie. En vue globale, les portes sont repérées par leurs coordonnées A:0, B:0, etc. Le trajet personnel relie les deux portes et le journal affiche « En transit » durant la traversée. La progression entre galaxies est schématique.
 
 ## Résultat attendu du premier lot joueur
 
@@ -15,10 +12,10 @@ position dans deux galaxies différentes ne sont jamais assimilées. La fermetur
 des nouveaux départs ne bloque ni l’arrivée, ni le rappel, ni la récupération
 des flottes déjà envoyées.
 
-Décisions validées le 4 décembre 2026 : **Navigation intergalactique** est
+Décisions des 4 et 5 décembre 2026 : **Navigation intergalactique** est
 une recherche permanente de niveau unique, accessible après **Réseau de
 propulsion interstellaire** (`vector_propulsion:superior`) niveau **5**. La
-traversée de référence est de **500 UA dans les deux sens**. Les missions
+traversée de référence est de **2 000 UA dans les deux sens**. Les missions
 incluent l’exploration, la colonisation, le transport et le stationnement entre
 propres colonies, **ainsi que l’attaque**. Les nouveaux
 empires sont affectés à A en priorité, à B seulement si A n’a plus de planète
@@ -28,8 +25,7 @@ découverte, de planète colonisable et de limite de colonies s’appliquent en 
 La recherche coûte 20 000 métal, 15 000 nano, 25 000 hydrogène, 5 000
 antimatière, plus l’électricité habituelle, et prend 12 h avant modificateurs.
 L’ouverture des missions non validées est hors périmètre. Aucune valeur de test
-ne constitue un réglage de jeu. Les 500 UA sont la référence à proposer dans l’interface
-d’ouverture, pas un repli implicite lorsqu’un corridor n’est pas configuré.
+ne constitue un réglage de jeu. Chaque paire de galaxies du même univers dispose d’une liaison directe de 2 000 UA par défaut.
 
 ## Contrats de frontière
 
@@ -37,8 +33,7 @@ d’ouverture, pas un repli implicite lorsqu’un corridor n’est pas configur�
   l’ouverture des nouveaux trajets et l’éligibilité comme lieu de départ pour
   les nouveaux empires. Identifiants d’univers, de galaxies et de systèmes
   persistants ; nom d’affichage de la galaxie non utilisé dans les calculs.
-  Une traversée relie deux systèmes d’accès du même univers et de galaxies
-  différentes, via une distance positive explicitement configurée. Le corridor
+  Une traversée relie les centres de deux galaxies distinctes d’un même univers. Chaque porte utilise le point physique (0, 0) de sa propre galaxie. Le corridor
   doit avoir un identifiant et une révision, modifiés uniquement pour les
   nouveaux devis.
 - **Devis et envoi** : utiliser le même service de droits pour filtrer les
@@ -78,30 +73,27 @@ Le devis confirmé, l’arrivée, le retour et le rappel sur l’origine sont
 raccordés pour le banc de recette. Une nouvelle configuration ne doit jamais
 relancer un ancien départ, ni modifier un devis ou des délais v1.
 
-Le drapeau d’application `INTERGALACTIC_DEPARTURES_ENABLED` est à `0` par
-défaut. Une recette isolée peut le mettre à `1` et ajouter dans
+La case **Navigation intergalactique** ouvre la recherche et les départs dans l’univers choisi. Un univers historique sans choix explicite utilise la valeur de `INTERGALACTIC_DEPARTURES_ENABLED`. Le serveur conserve dans
 `Universe::gameSettings['intergalactic_corridors']` une liste d’entrées
 `{id, revision, first_system_id, second_system_id, distance, open}`. Les IDs
 et la révision sont des entiers positifs, les deux systèmes appartiennent à
 deux galaxies du même univers et `distance` est une valeur numérique positive
-sans défaut. Une seule entrée ouverte est admise par paire ; toute modification
+pour une paire réglée explicitement. Les deux systèmes identifient les galaxies concernées. Les nouveaux devis passent par leurs portes centrales. Sans entrée pour cette paire, la liaison directe mesure 2 000 UA. Une entrée fermée bloque les nouveaux départs sur cette liaison. Toute modification
 du corridor incrémente sa révision. La preuve d’accès est
 `PlayerTechnology(intergalactic_navigation, basic, level >= 1)` pour le joueur
 dans cet univers. Cette preuve est attribuée par la file de recherche normale,
 après l’échéance. Le catalogue garde la fiche connue pour les points et les
 commandes historiques, mais n’autorise pas d’achat tant que le lot est fermé.
 
-En recette, l’aperçu administratif n’écrit rien. Sa confirmation crée la
-galaxie, le corridor ouvert de 500 UA, l’ordre de placement des nouveaux
+L’aperçu administratif n’écrit rien. Sa confirmation crée la
+galaxie, le corridor ouvert de 2 000 UA, l’ordre de placement des nouveaux
 empires et l’audit dans une seule transaction sous verrou d’univers, après
-persistance des systèmes d’accès. Si un raccordement est fermé ou si le
+persistance des systèmes de la nouvelle galaxie. Si un raccordement est fermé ou si le
 drapeau des départs est coupé, les nouvelles inscriptions ne basculent pas
 vers une galaxie devenue inaccessible. Les flottes déjà planifiées conservent
 leurs trajets et les empires existants restent en place.
 
-**L’ouverture administrative reste bloquée en production**, indépendamment
-du drapeau des départs. Le repli en traversée est branché ; la recette commune
-de la carte et des missions doit encore être validée avant toute mise en service.
+En production, un administrateur peut ouvrir une galaxie après avoir enregistré **Navigation intergalactique** dans cet univers, vérifié l’aperçu et confirmé. Le serveur relit le choix sous verrou avant de modifier la carte. Pour les anciens univers, la variable historique seule ne donne pas cette autorisation.
 Une attaque utilise le combat ordinaire et le retour prévu ; aucun droit
 d’espionnage, de conquête, d’orbite ou de renfort intergalactique n’est créé.
 
@@ -159,14 +151,7 @@ Les multiplicateurs `1` et `0,01` sont ceux des univers versionnés
 | 1 000 UA | Colonisateur Bas. | 2 h 51 min | 1 min 43 s | 1 230 |
 | 1 000 UA | Cargo de ligne Bas. | 2 h 38 min | 1 min 35 s | 820 |
 
-**Choix confirmé :** 500 UA et propulsion Supérieure niveau 5. La variante
-1 000 UA aurait ajouté environ 53 minutes au fret à l’aller, sans ralentir
-la sonde, déjà au plancher. Si la reconnaissance doit
-elle aussi ressentir le changement de galaxie, tester séparément une durée
-minimale propre au corridor, non un allongement arbitraire de sa distance.
-Les déplacements locaux entre les planètes réelles et les accès peuvent
-allonger les durées ; choisir les accès et contrôler les routes les plus longues
-avant de fixer le barème.
+Le tableau conserve les essais du 4 décembre. La décision du 5 décembre porte la traversée de référence à 2 000 UA afin de favoriser les attaques lancées depuis la galaxie de la cible. Les temps du tableau correspondent aux distances indiquées dans chaque ligne.
 
 ## Vérifications d’intégration à ne pas sauter
 

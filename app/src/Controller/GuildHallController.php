@@ -163,6 +163,9 @@ final class GuildHallController extends AbstractController
             }
         }
 
+        $dockQueue = in_array($service, ['', 'dock'], true) && ($warehouseData['dock_built'] ?? false)
+            ? $dock->queue($actor, $hall, $clock->now(), $dockData['catalog'] ?? null) : null;
+
         $mayBuild = $mayAct && $policy->canCommand($actor, $guild);
 
         $jumpData = $hall?->placedAt !== null && ($service === '' || $service === 'jump-points') ? $jumps->describe($hall, $mayBuild) : null;
@@ -179,6 +182,7 @@ final class GuildHallController extends AbstractController
             'atelier_delivery' => $deliveryData,
             'atelier_manufacturing' => $manufacturing,
             'dock' => $dockData,
+            'dock_queue' => $dockQueue,
             'received_donations' => ($service === 'atelier') && $hall?->placedAt !== null ? $convoy->receivedDonations($actor, $hall) : [],
             'may_build_at_hall' => $mayBuild,
             'jumps' => $jumpData,
@@ -203,6 +207,19 @@ final class GuildHallController extends AbstractController
             'after' => $after,
             'sites' => array_slice($sites, 0, GuildHallRepository::SITE_PAGE_SIZE),
             'next_site' => count($sites) > GuildHallRepository::SITE_PAGE_SIZE ? $sites[GuildHallRepository::SITE_PAGE_SIZE - 1]->id : null,
+        ], new Response(headers: ['Cache-Control' => 'private, no-store']));
+    }
+
+    #[Route('/guildes/hall/{hallId}/modernisations', name: 'app_guild_hall_dock_queue', requirements: ['hallId' => '\d+'], methods: ['GET'])]
+    public function dockQueue(int $hallId, Request $request, GuildDockView $dock, ClockInterface $clock): Response
+    {
+        [$actor, $guild] = $this->contextForHall();
+        $hall = $this->halls->forGuild($guild);
+        if ($hall?->id !== $hallId || $actor->id !== $request->query->getInt('empire') || $hall->placedAt === null) {
+            throw $this->createNotFoundException();
+        }
+        return $this->render('player/_guild_dock_lots.html.twig', [
+            'queue' => $dock->queue($actor, $hall, $clock->now()),
         ], new Response(headers: ['Cache-Control' => 'private, no-store']));
     }
 
@@ -483,24 +500,41 @@ final class GuildHallController extends AbstractController
                 }
                 $session->remove(self::DOCK_REVIEW);
                 $redirect['dock_origin'] = $review['origin'];
-                $quote = $review['quote'];
-                $dock->reserve(
-                    $actor, $guild->id, $hallId, $review['origin'], $review['key'],
-                    $quote['ship'], $quote['source_tier'], $quote['quantity'],
-                    ['duration' => $quote['duration'], 'costs' => $quote['costs']],
-                );
+                if (isset($review['quotes'])) {
+                    $dock->reserveFleet($actor, $guild->id, $hallId, $review['origin'], $review['key'], $review['quotes']);
+                } else {
+                    $quote = $review['quote'];
+                    $dock->reserve($actor, $guild->id, $hallId, $review['origin'], $review['key'],
+                        $quote['ship'], $quote['source_tier'], $quote['quantity'], $quote);
+                }
                 $this->addFlash('success', 'Modernisation lancée. Le lot reste votre propriété pendant les travaux.');
             } else {
                 $origin = $input->getInt('origin');
                 $redirect['dock_origin'] = $origin;
-                [$ship, $tier] = array_pad(explode(':', $input->getString('hull'), 2), 2, '');
-                $quantity = self::convoyQuantity($input->getString('quantity'));
-                $quote = $dock->preview($actor, $guild->id, $hallId, $origin, $ship, $tier, $quantity);
+                if ($input->has('hull')) {
+                    // Les formulaires déjà ouverts peuvent encore présenter un seul lot.
+                    [$ship, $tier] = array_pad(explode(':', $input->getString('hull'), 2), 2, '');
+                    $quotes = [$dock->preview($actor, $guild->id, $hallId, $origin, $ship, $tier, self::convoyQuantity($input->getString('quantity')))];
+                } else {
+                    $composition = [];
+                    foreach ($input->all('ships') as $ship => $tiers) {
+                        if (!is_string($ship) || !is_array($tiers)) {
+                            throw new \DomainException('Composition de flotte invalide.');
+                        }
+                        foreach ($tiers as $tier => $amount) {
+                            $count = self::convoyQuantity($amount);
+                            if ($count > 0) {
+                                $composition[$ship][$tier] = $count;
+                            }
+                        }
+                    }
+                    $quotes = $dock->previewFleet($actor, $guild->id, $hallId, $origin, $composition, $input->getString('target_tier'));
+                }
                 $key = bin2hex(random_bytes(16));
                 $session->set(self::DOCK_REVIEW, [
                     'key' => $key, 'expires' => $clock->now()->getTimestamp() + 300,
                     'actor' => $actor->id, 'guild' => $guild->id, 'hall' => $hallId,
-                    'origin' => $origin, 'quote' => $quote,
+                    'origin' => $origin, 'quotes' => $quotes, 'total_costs' => $dock->totalCosts($quotes),
                 ]);
                 $redirect['dock_review'] = $key;
             }
@@ -552,7 +586,7 @@ final class GuildHallController extends AbstractController
     {
         $actor = $this->context->membership();
         $guild = $this->relations->guild($actor);
-        $target = $this->funding->target();
+        $target = $this->funding->target($actor->universe);
         if (!$guild || $target === null || !$this->funding->availableIn($actor->universe)) {
             throw $this->createNotFoundException('Hall de guilde indisponible.');
         }

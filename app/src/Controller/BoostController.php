@@ -72,14 +72,28 @@ final class BoostController extends AbstractController
         return $this->redirectToRoute('app_inventory_boxes', status: Response::HTTP_SEE_OTHER);
     }
 
+    #[Route('/boosts/temporaires/{id}/remplacer', name: 'app_timed_boost_replace', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function replaceTimed(int $id, UniverseContext $context, \App\Service\Boost\TimedBoostUseService $boosts): Response
+    {
+        try {
+            $preview = $boosts->replacementPreview($context->membership(), $id);
+        } catch (\DomainException $error) {
+            $this->addFlash('error', $error->getMessage());
+            return $this->redirectToRoute('app_boosts');
+        }
+        return $this->render('boosts/replace.html.twig', $preview, new Response(headers: ['Cache-Control' => 'private, no-store']));
+    }
+
     #[Route('/boosts/temporaires/{id}/activer', name: 'app_timed_boost_activate', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function activateTimed(int $id, Request $request, UniverseContext $context, \App\Service\Boost\TimedBoostUseService $boosts): Response
     {
-        if (!$this->isCsrfTokenValid('timed_boost_'.$id, $request->request->getString('_token'))) {
+        $replaceId = $request->request->has('replace') ? $request->request->getInt('replace') : null;
+        $tokenId = 'timed_boost_'.$id.($replaceId === null ? '' : '_replace_'.$replaceId);
+        if (!$this->isCsrfTokenValid($tokenId, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Formulaire expiré.');
         }
         try {
-            $changed = $boosts->activate($context->membership(), $id, $request->request->getString('request_key'));
+            $changed = $boosts->activate($context->membership(), $id, $request->request->getString('request_key'), $replaceId);
             $this->addFlash('success', $changed ? 'Bonus actif pendant cinq heures.' : 'Cette activation a déjà été traitée.');
         } catch (\DomainException $error) {
             $this->addFlash('error', $error->getMessage());

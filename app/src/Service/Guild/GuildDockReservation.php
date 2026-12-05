@@ -31,9 +31,30 @@ final readonly class GuildDockReservation
     /**
      * L'appelant tient la transaction et les verrous participation, univers, guilde, Hall puis colonie.
      * Il vérifie l’adhésion actuelle, la participation active et le bâtiment Dock avant un nouvel ordre.
-     * @param array{duration:int,costs:array<string,int>} $accepted Devis accepté, sans trajet ni attente.
+     * @param array<string,array> $requests Lots associés à leur clé de rejeu.
      */
-    public function reserveLocked(
+    public function reserveLotsLocked(PlayerUniverse $membership, GuildHall $hall, Planet $planet, array $requests): array
+    {
+        $orders = [];
+        $newOrder = null;
+        foreach ($requests as $key => $quote) {
+            [$order, $created] = $this->reserveLocked($membership, $hall, $planet, (string) $key,
+                $quote['ship'], $quote['source_tier'], $quote['quantity'], $quote);
+            $orders[] = $order;
+            if ($created) {
+                $newOrder = $order;
+            }
+        }
+        // Une défense ouverte peut enrôler toute la flotte à quai. Ne lui présenter
+        // que les coques restantes après la réservation du dernier lot.
+        if ($newOrder !== null) {
+            $this->garrison->enlist($planet, $newOrder->startedAt);
+        }
+        return $orders;
+    }
+
+    /** @return array{GuildDockOrder,bool} Ordre et indication de création effective. */
+    private function reserveLocked(
         PlayerUniverse $membership,
         GuildHall $hall,
         Planet $planet,
@@ -42,7 +63,7 @@ final readonly class GuildDockReservation
         string $sourceTier,
         int $quantity,
         array $accepted,
-    ): GuildDockOrder {
+    ): array {
         if ($membership->id === null || $hall->id === null || $planet->id === null
             || !preg_match('/^[a-f0-9]{32}$/D', $requestKey)) {
             throw new \DomainException('Requête de modernisation invalide.');
@@ -53,11 +74,12 @@ final readonly class GuildDockReservation
             'requestKey' => $requestKey,
         ]);
         if ($previous instanceof GuildDockOrder) {
-            if (!$previous->matchesRequest($hall->id, $planet->id, $ship, $sourceTier, $quantity)) {
+            if (!$previous->matchesRequest($hall->id, $planet->id, $ship, $sourceTier, $quantity)
+                || (isset($accepted['target_tier']) && $previous->targetTier !== $accepted['target_tier'])) {
                 throw new \DomainException('Cette demande est déjà utilisée pour un autre lot.');
             }
 
-            return $previous;
+            return [$previous, false];
         }
 
         if ($hall->placedAt === null || $hall->solarSystem === null || $hall->guild->archivedAt !== null
@@ -67,7 +89,7 @@ final readonly class GuildDockReservation
         }
 
         // Le devis affiché n’autorise pas un nouveau prix : revérifier valeur et durée sous les verrous du départ.
-        $quote = $this->quotes->forColony($membership, $planet, $ship, $sourceTier, $quantity);
+        $quote = $this->quotes->forColony($membership, $planet, $ship, $sourceTier, $quantity, $accepted['target_tier'] ?? null);
         $costs = $accepted['costs'];
         $newCosts = $quote['costs'];
         ksort($costs);
@@ -111,7 +133,6 @@ final readonly class GuildDockReservation
         $order->dueAt = $now->modify('+'.$quote['duration'].' seconds');
         $this->manager->save($order);
         $this->manager->flush();
-        $this->garrison->enlist($planet, $now);
 
         // Un rollback annule ensemble le débit, les coques, le reçu et l’événement différé.
         $message = new OutboxMessage();
@@ -121,6 +142,6 @@ final readonly class GuildDockReservation
         $message->dueAt = $order->dueAt;
         $this->manager->save($message);
 
-        return $order;
+        return [$order, true];
     }
 }

@@ -975,6 +975,52 @@ final class PirateAttackPersistenceTest extends KernelTestCase
         $this->stampStocks($origin->id, ['hydrogen' => 10000.0]);
     }
 
+    public function testOffensiveBoostAtArrivalChangesOnlyThePirateAttackBeingResolved(): void
+    {
+        [$owner, $origin, $stock] = $this->fixture(omega: true, scoutPaid: true);
+        $this->finishRecon();
+        $this->supplyPatrolEscort($stock, $origin);
+        self::assertTrue($this->service->launchWithPilotFuel($owner, $origin, 'signal', 0,
+            ['fighter' => ['basic' => 120]], new \App\Service\PirateCampaign\PiratePilotGate('dev')));
+        $campaign = $this->campaign();
+        $this->advanceTo($campaign->arrivalAt);
+        $boost = new \App\Entity\PlayerBoost();
+        $boost->playerUniverse = $owner;
+        $boost->sourceType = 'daily_reward';
+        $boost->sourceKey = 'pirate-offensive-arrival';
+        $boost->kind = \App\Service\Boost\TimedBoostEffects::KIND;
+        $boost->status = 'used';
+        $boost->operationType = \App\Service\Boost\TimedBoostEffects::PVP_ATTACK;
+        $boost->payload = ['effect' => $boost->operationType];
+        $boost->earnedAt = $boost->usedAt = $this->clock->now();
+        $this->em->persist($boost);
+        // Le worker reprend après la fin des cinq heures. Simuler les deux références
+        // avec la même graine permet d’observer le bonus sans dépendre d’un tir aléatoire.
+        $this->clock->sleep(18001);
+        $proof = $campaign->reconnaissance->battleProofFor($owner, $this->clock->now());
+        $scenario = $proof['prepared']->battleForServer();
+        $simulator = self::getContainer()->get(\App\Service\Combat\CombatSimulator::class);
+        $expected = function (int $seed, float $factor) use ($scenario, $campaign, $simulator): array {
+            return \App\Service\PirateCampaign\PiratePendingBattle::prepareAfterArrival(
+                1, $this->clock->now(), $this->clock->now(), $scenario, $campaign->timeline['units'],
+                $seed, $simulator, $campaign->arrivalAt, $factor,
+            )->checkpointForPersistence();
+        };
+        for ($seed = 1; $seed <= 64; ++$seed) {
+            $withBonus = $expected($seed, 1.10);
+            if ($withBonus !== $expected($seed, 1.0)) {
+                break;
+            }
+        }
+        self::assertLessThanOrEqual(64, $seed);
+        $campaign->timeline['seed'] = $seed;
+        $this->em->flush();
+        $token = $campaign->dispatchToken;
+        $this->service->processDue($campaign->id, $token);
+        $this->service->processDue($campaign->id, $token);
+        self::assertEquals($withBonus, $campaign->timeline['opaque_battle']);
+    }
+
     private function startFundedVictory(): array
     {
         [$owner, $origin, $stock, , $other] = $this->fixture(omega: true, scoutPaid: true);

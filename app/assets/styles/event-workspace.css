@@ -1014,8 +1014,15 @@ body.authenticated .advent-board--history .advent-day-tile[data-state="delivered
 
 /* Northpol reprend le cadre saisonnier et les accents du thème en vigueur. */
 .northpol-board .northpol-wave {
-    min-width: 2rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
     text-align: center;
+}
+.northpol-board .northpol-wave[aria-current="true"] {
+    box-shadow: inset 0 -3px currentColor;
 }
 
 .northpol-board .northpol-wave[data-result="won"],

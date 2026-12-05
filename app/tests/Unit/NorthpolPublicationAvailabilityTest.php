@@ -10,6 +10,15 @@ use PHPUnit\Framework\TestCase;
 
 final class NorthpolPublicationAvailabilityTest extends TestCase
 {
+    public function testSavedChoiceOverridesTheProductionAndDevelopmentDefaults(): void
+    {
+        $world = new \App\Entity\Universe();
+        $world->gameSettings['features'][\App\Entity\Universe::NORTHPOL] = true;
+        self::assertTrue((new NorthpolPublicationAvailability('prod', false))->isEnabled($world));
+        $world->gameSettings['features'][\App\Entity\Universe::NORTHPOL] = false;
+        self::assertFalse((new NorthpolPublicationAvailability('dev', true))->isEnabled($world));
+    }
+
     #[DataProvider('instances')]
     public function testPublicationAvailability(string $environment, bool $enabled, bool $allowed, bool $testEdition): void
     {

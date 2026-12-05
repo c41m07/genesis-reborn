@@ -1,12 +1,13 @@
 <article class="panel admin-create-universe" id="admin-universe-create" tabindex="-1" aria-labelledby="universe-create-title" {% if universeCreationDraft %}aria-describedby="universe-create-error"{% endif %}>
     <h2 id="universe-create-title">Identité et carte</h2>
     {% if universeCreationDraft %}<p class="admin-draft-notice" id="universe-create-error">{{ universeCreationDraft.error|default('Cet univers n’a pas été créé.') }} Vos saisies sont conservées pour correction.</p>{% endif %}
-    <form method="post" action="{{ path('app_admin_universe_create') }}">
+    <form class="admin-settings-form" method="post" action="{{ path('app_admin_universe_create') }}">
         <input type="hidden" name="_token" value="{{ csrf_token('admin_create_universe') }}">
         <div><label for="new-universe-name">Nom affiché</label><input id="new-universe-name" name="name" type="text" minlength="3" maxlength="100" autocomplete="off" value="{{ universeCreationDraft.name|default('') }}" required></div>
         <div><label for="new-universe-profile">Profil de règles</label><select id="new-universe-profile" name="profile" required>{% for profile in universeProfiles %}<option value="{{ profile.slug }}" {{ universeCreationDraft.profile|default('normal') == profile.slug ? 'selected' : '' }}>{{ profile.name }}</option>{% endfor %}</select></div>
         <div><label for="new-universe-galaxies">Nombre de galaxies</label><input id="new-universe-galaxies" name="galaxies" type="number" min="1" max="5" value="{{ universeCreationDraft.galaxies|default(1) }}" required></div>
         <div><label for="new-universe-systems">Systèmes par galaxie</label><input id="new-universe-systems" name="systems_per_galaxy" type="number" min="1" max="100" value="{{ universeCreationDraft.systems_per_galaxy|default(12) }}" required></div>
+        {% include 'admin/_universe_features.html.twig' with {values: featureDefaults|merge(universeCreationDraft.features|default({})), formId: 'new', closed: false} only %}
         <div class="admin-universe-opening console-decision"><p id="universe-opening-effect"><strong>Ouverture immédiate.</strong> Le nouvel univers est ouvert dès sa création ; son calendrier peut être défini ensuite.</p><button class="primary" aria-describedby="universe-opening-effect">Créer l’univers</button></div>
     </form>
 </article>

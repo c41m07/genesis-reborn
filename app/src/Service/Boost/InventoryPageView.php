@@ -48,8 +48,7 @@ final class InventoryPageView
             $timedPending = [];
             foreach ($pending as $item) {
                 if ($item->kind === TimedBoostEffects::KIND) {
-                    $timedPending[$item->id] = TimedBoostEffects::definition($item->payload['effect'])
-                        + ['expires_at' => TimedBoostEffects::expiresAt($item)];
+                    $timedPending[$item->id] = TimedBoostEffects::definition($item->payload['effect']);
                 }
             }
             return $data + [
@@ -88,11 +87,12 @@ final class InventoryPageView
             ];
         }
         $data['active_timed_boost'] = $this->timedEffects->activeBonus($membership);
-        $data['timed_boosts'] = array_map(
-            static fn ($item) => TimedBoostEffects::definition($item->payload['effect'])
-                + ['id' => $item->id, 'expires_at' => TimedBoostEffects::expiresAt($item)],
-            $this->repo->availableTimedBoosts($membership),
-        );
+        $data['timed_boosts'] = [];
+        foreach ($this->repo->availableTimedBoosts($membership) as $item) {
+            $effect = $item->payload['effect'];
+            $data['timed_boosts'][$effect] ??= TimedBoostEffects::definition($effect) + ['id' => $item->id, 'quantity' => 0];
+            ++$data['timed_boosts'][$effect]['quantity'];
+        }
         $ratio = $this->grants->durationReductionRatio();
         $data += ['duration_reduction_percent' => $ratio * 100, 'active_queues' => []];
         if ($counts['boosts'] > 0 && !$data['vacation']) {

@@ -7,9 +7,12 @@ namespace App\Entity;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity]
-#[ORM\UniqueConstraint(name: 'market_merchant_occurrence', columns: ['universe_id', 'occurrence'])]
+#[ORM\UniqueConstraint(name: 'market_merchant_occurrence', columns: ['universe_id', 'station', 'occurrence'])]
 final class MarketMerchantDelivery
 {
+    #[ORM\Column(options: ['default' => 0])]
+    public int $station = 0;
+
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public ?int $id = null;
 

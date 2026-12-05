@@ -1,0 +1,19 @@
+{% extends 'base.html.twig' %}
+{% block title %}Remplacer le bonus actif · Genesis Reborn{% endblock %}
+{% block body %}
+<div class="page-heading"><h1>Remplacer le bonus actif</h1></div>
+<section class="panel sensitive-actions catalogue-cancel" aria-labelledby="replacement-title">
+    <h2 id="replacement-title">Effet que vous allez perdre</h2>
+    <p><strong>{{ currentBonus.label }}</strong> · {{ currentBonus.short_effect }}</p>
+    <p>En confirmant, vous perdez immédiatement le temps restant de ce bonus ({{ duration_label(remaining) }} au moment de cet aperçu).</p>
+    <h2>Bonus à activer</h2>
+    <p><strong>{{ next.label }}</strong> prendra effet pour cinq heures. {{ next.description }}</p>
+    <form method="post" action="{{ path('app_timed_boost_activate', {id:id}) }}">
+        <input type="hidden" name="replace" value="{{ currentBonus.id }}">
+        <input type="hidden" name="_token" value="{{ csrf_token('timed_boost_' ~ id ~ '_replace_' ~ currentBonus.id) }}">
+        <input type="hidden" name="request_key" value="{{ request_key() }}">
+        <a class="secondary" href="{{ path('app_boosts') }}">Garder le bonus actuel</a>
+        <button class="btn btn-warning">Confirmer le remplacement</button>
+    </form>
+</section>
+{% endblock %}

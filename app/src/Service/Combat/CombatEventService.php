@@ -99,7 +99,7 @@ final class CombatEventService
                 ? $occupations[$target->id]
                 : $this->occupations->activeFor($target);
             if ($occupation !== null) {
-                if (!$this->occupations->isEnabled() || !$this->occupations->canOccupy($attacker) || $attacker->universe->id !== $occupation->occupant->universe->id) {
+                if (!$this->occupations->isEnabled($attacker->universe) || !$this->occupations->canOccupy($attacker) || $attacker->universe->id !== $occupation->occupant->universe->id) {
                     return false;
                 }
                 if ($this->relations->nonAggression($attacker, $occupation->occupant)) {
@@ -108,7 +108,7 @@ final class CombatEventService
                 $friendly = $attacker->id === $occupation->occupant->id || $this->relations->allied($attacker, $occupation->occupant);
                 return !$friendly || $this->occupationHasHostiles($target, $occupation->occupant);
             }
-            if ($this->occupations->isEnabled() && !$this->occupations->canOccupy($attacker)) {
+            if ($this->occupations->isEnabled($attacker->universe) && !$this->occupations->canOccupy($attacker)) {
                 return false;
             }
             if ($defender === null) {
@@ -140,11 +140,11 @@ final class CombatEventService
     {
         if($target!==null && (($target->owner!==null && $this->relations->nonAggression($attacker,$target->owner))
             || (($holder=$this->occupations->activeFor($target)?->occupant)!==null && $this->relations->nonAggression($attacker,$holder)))) return false;
-        if($target!==null && ($occupation=$this->occupations->activeFor($target))!==null) return $this->occupations->isEnabled()
+        if($target!==null && ($occupation=$this->occupations->activeFor($target))!==null) return $this->occupations->isEnabled($attacker->universe)
             && $this->occupations->canOccupy($attacker) && $attacker->universe->id===$occupation->occupant->universe->id
             && $attacker->id!==$occupation->occupant->id && !$this->relations->allied($attacker,$occupation->occupant)
             && (bool)($this->catalog->forUniverse($attacker->universe)['features']['planet_conquest']??false);
-        if($this->occupations->isEnabled()) return $target!==null && $this->occupations->canStartOn($attacker,$target)
+        if($this->occupations->isEnabled($attacker->universe)) return $target!==null && $this->occupations->canStartOn($attacker,$target)
             && (bool)($this->catalog->forUniverse($attacker->universe)['features']['planet_conquest']??false);
         return $target !== null
             && $target->owner === null
@@ -320,7 +320,7 @@ final class CombatEventService
             return false;
         }
         if ($fleet->mission === 'conquer') {
-            if(!$this->occupations->isEnabled() && $fleet->orbitDurationSeconds===OccupationPolicy::DURATION_SECONDS) return false;
+            if(!$this->occupations->isEnabled($fleet->playerUniverse->universe) && $fleet->orbitDurationSeconds===OccupationPolicy::DURATION_SECONDS) return false;
             if (!$this->canConquer($fleet->playerUniverse, $planet)) return false;
         } elseif (!$this->canAttack($fleet->playerUniverse, $planet, $fleet->departureAt)) {
             return false;
@@ -514,7 +514,7 @@ final class CombatEventService
                     $effect = $role === 'attacker' ? TimedBoostEffects::PVP_ATTACK : TimedBoostEffects::PVP_DEFENSE;
                     $factor = $damageFactors[$membershipId][$effect] ??= $this->timedBoosts->factor($participant->playerUniverse, $effect, $event->startedAt);
                     foreach ($units as &$unit) {
-                        $this->applyTimedDamage($unit, $factor);
+                        TimedBoostEffects::applyDamage($unit, $factor);
                     }
                     unset($unit);
                 }
@@ -582,7 +582,7 @@ final class CombatEventService
                         $defenderLevels,
                         $fortressLevels,
                     );
-                    $this->applyTimedDamage($definition, $defenseFactor);
+                    TimedBoostEffects::applyDamage($definition, $defenseFactor);
                     $defenseSnapshots[] = $definition + [
                         'id' => (string) $defense->id,
                         'camp' => $this->occupationNpcCamp($event,$occupationContext),
@@ -754,7 +754,7 @@ final class CombatEventService
             foreach ($participants as $participant) {
                 if($participant->fleet->status!=='occupying') {
                     if(in_array($participant->fleet->id,$occupationContext['fleet_ids']??[],true)) $this->releaseOccupationFuel($participant->fleet);
-                    elseif($participant->fleet->mission==='conquer' && ($this->occupations->isEnabled() || $participant->fleet->orbitDurationSeconds===OccupationPolicy::DURATION_SECONDS)) {
+                    elseif($participant->fleet->mission==='conquer' && ($this->occupations->isEnabled($participant->playerUniverse->universe) || $participant->fleet->orbitDurationSeconds===OccupationPolicy::DURATION_SECONDS)) {
                         $participant->fleet->releaseOrbitFuel();
                     } else {
                         $this->settleOrbitAfterCombat($event, $participant->fleet);
@@ -812,19 +812,7 @@ final class CombatEventService
         $byMembership[$round][$membership->id]['damage'] += $damage;
     }
 
-    private function applyTimedDamage(array &$unit, float $factor): void
-    {
-        if ($factor === 1.0) {
-            return;
-        }
-        // Les profils restent figés dans l’instantané, même si le worker reprend
-        // un round après l’expiration du bonus.
-        foreach (['base_attack', 'secondary_attack'] as $field) {
-            if (isset($unit[$field])) {
-                $unit[$field] *= $factor;
-            }
-        }
-    }
+
 
     /** Répartit le butin de façon déterministe dans les soutes encore libres des attaquants survivants. */
     private function collectLoot(array $participants, string $outcome, CombatEvent $event, array $technologyLevels): array
@@ -851,7 +839,7 @@ final class CombatEventService
             if ($participant->role !== 'attacker') {
                 continue;
             }
-            if($participant->fleet->mission==='conquer' && ($this->occupations->isEnabled() || $participant->fleet->orbitDurationSeconds===OccupationPolicy::DURATION_SECONDS)) continue;
+            if($participant->fleet->mission==='conquer' && ($this->occupations->isEnabled($participant->playerUniverse->universe) || $participant->fleet->orbitDurationSeconds===OccupationPolicy::DURATION_SECONDS)) continue;
             $membership = $participant->playerUniverse;
             $levels = $technologyLevels[$membership->id] ??= $this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $membership]);
             $space = $this->remainingLootSpace($participant->fleet, $levels);
@@ -997,8 +985,8 @@ final class CombatEventService
             $colonyShips=$this->repo->all(FleetShip::class,['fleet'=>$fleet,'slug'=>'colony_ship']);
             $colonyShip=null;foreach($colonyShips as $candidate)if($candidate->quantity>0){$colonyShip=$candidate;break;}
             if(!$colonyShip)continue;
-            if(!$this->occupations->isEnabled() && $fleet->orbitDurationSeconds===OccupationPolicy::DURATION_SECONDS) { $reason='occupation_disabled';continue; }
-            if($this->occupations->isEnabled()) {
+            if(!$this->occupations->isEnabled($fleet->playerUniverse->universe) && $fleet->orbitDurationSeconds===OccupationPolicy::DURATION_SECONDS) { $reason='occupation_disabled';continue; }
+            if($this->occupations->isEnabled($fleet->playerUniverse->universe)) {
                 $occupation=$this->occupations->beginAfterVictoryLocked($event,$fleet);
                 if($occupation!==null) {
                     $this->notifications->enqueue($participant->playerUniverse,'Occupation JcE commencée sur '.$event->planet->name.'. Votre flotte reste sur place pendant 24 heures ; la planète ne vous appartient pas encore.',journalKind:'combat');
@@ -1250,7 +1238,7 @@ final class CombatEventService
             $this->occupations->retainAfterBattleLocked($occupation,$event);
         } else {
             $new=null;
-            if($this->occupations->isEnabled() && $winner!==null && $result['outcome']==='attacker_wins') foreach($participants as $participant) {
+            if($this->occupations->isEnabled($holder->universe) && $winner!==null && $result['outcome']==='attacker_wins') foreach($participants as $participant) {
                 if($participant->role!=='attacker' || $participant->fleet->mission!=='conquer') continue;
                 $entry=array_filter($event->combatSnapshot['participants'],static fn(array $row): bool=>($row['fleet_id']??null)===$participant->fleet->id && $row['camp']===$winner);
                 if($entry===[]) continue;

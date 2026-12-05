@@ -142,7 +142,7 @@ test('Le système possédé garde son anneau vert et son libellé, sans maison ;
   const state = Object.assign(Object.create(GalaxyController.prototype), {
     galaxyCanvasTarget: { getContext: () => ctx }, width: 330, height: 210, zoom: 1, galaxyExtentX: 200, galaxyExtentY: 100,
     layout: 'grid', backgroundStars: [], nebulae: [], dust: [],
-    systems: [known, unknown], systemById: new Map([[known.id, known]]), relayTraffic: null,
+    gameMap: {}, systems: [known, unknown], systemById: new Map([[known.id, known]]), relayTraffic: null,
     hiddenMarkers: new Set(), mapMode: 'exploration',
     galaxyPoint: ({ wx, wy }) => ({ x: wx, y: wy }),
     drawBackdrop() {}, drawGalaxyCore() {}, drawFlights() {}, drawSelection() {},
@@ -158,6 +158,21 @@ test('Le système possédé garde son anneau vert et son libellé, sans maison ;
 
   draw();
   expect(text).toEqual([unknownMarker]);
+
+  const distant = { ...unknown, remote: true, wx: 250 };
+  state.systems.push(distant);
+  state.overviewGalaxies = [{ id: 1 }, { id: 2 }];
+  state.drawOverviewGalaxies = () => {};
+  state.baseZoom = .5;
+  draw();
+  expect(text.filter(marker => marker.value === '?').map(marker => marker.x)).toEqual([185, 250]);
+  state.zoom = state.baseZoom;
+  text.length = 0;
+  state.drawGalaxy(0);
+  expect(text.filter(marker => marker.value === '?')).toEqual([]);
+  state.overviewGalaxies = [];
+  state.systems.pop();
+  state.zoom = 1;
 
   state.focusedSystem = known;
   draw();
@@ -315,6 +330,27 @@ for (const [width, height] of [[320, 548], [390, 548], [1052, 454]]) {
     expect(state.targetZoom).toBe(zoom);
   });
 }
+
+test('La vue globale cadre cinq galaxies côte à côte sur mobile dans les deux dispositions', () => {
+  for (const layout of ['spiral', 'grid']) {
+    const galaxies = [1, 2, 3, 4, 5].map(id => ({ id }));
+    const state = {
+      layout, width: 320, height: 548, galaxyExtentX: 1500, gameMap: { localGalaxyId: 3 },
+      overviewGalaxies: galaxies,
+      systems: galaxies.flatMap(({ id }) => referenceSystems.slice(0, 3).map(system => ({ ...system, galaxyId: id }))),
+    };
+    GalaxyController.prototype.projectLayout.call(state);
+    GalaxyController.prototype.fitGalaxy.call(state);
+    expect(galaxies[2].x).toBe(0);
+    let previousRight = 0;
+    for (const galaxy of galaxies) {
+      const project = x => GalaxyController.prototype.galaxyPoint.call(state, { wx: x, wy: 0 }).x;
+      expect(project(galaxy.x - galaxy.radius)).toBeGreaterThan(previousRight);
+      previousRight = project(galaxy.x + galaxy.radius);
+    }
+    expect(previousRight).toBeLessThan(state.width);
+  }
+});
 
 test('Tous les systèmes restent sur le tracé réellement dessiné des huit bras', () => {
   const paths = [];

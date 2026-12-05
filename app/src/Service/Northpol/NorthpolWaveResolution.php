@@ -36,12 +36,8 @@ final readonly class NorthpolWaveResolution
             return false;
         }
         $result = $this->battle->resolve($input['defenders'], $input['raiders'], $input['modifiers'], $input['rounds'], $input['seed'], $input['recharge']);
-        $contributors = array_keys(array_filter(
-            $result['damageByMembership'],
-            static fn (float $damage): bool => $damage >= $input['minimumDamage'],
-        ));
 
-        return $this->manager->transaction(function () use ($wave, $input, $result, $contributors): bool {
+        return $this->manager->transaction(function () use ($wave, $input, $result): bool {
             // Les actions de vol prennent d’abord le membre et l’univers.
             // Le gel de la vague, lui, ne verrouille ni membres ni flottes.
             $members = array_values(array_unique(array_column($input['defenders'], 'membershipId')));
@@ -97,7 +93,8 @@ final readonly class NorthpolWaveResolution
             $destroyedValue = $wave->edition->rewardPackages === NorthpolPirateWaves::REWARD
                 ? $this->battle->destroyedPirateValue($input['raiders'], $result['battle']['losses'])
                 : null;
-            if (!$this->ledger->record($wave, $result['victory'], $contributors, $destroyedValue)) {
+            // Chaque empire admis au combat compte une fois, même si sa flotte n’a infligé aucun dégât.
+            if (!$this->ledger->record($wave, $result['victory'], $members, $destroyedValue)) {
                 throw new \LogicException('Un règlement Northpol partiel ne doit jamais être validé.');
             }
             if ($next instanceof NorthpolWave) {

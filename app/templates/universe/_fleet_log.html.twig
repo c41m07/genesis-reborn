@@ -34,7 +34,7 @@
         <strong>Convoi de Bourse</strong><span>{{ convoy.label }}</span>
         <small>{{ convoy.from }} → {{ convoy.to }}</small>
         {% if convoy.arrivalAt %}<time datetime="{{ convoy.arrivalAt }}" data-galaxy-v2-countdown="{{ convoy.arrivalAt }}">{{ convoy.arrivalAt|date('d/m/Y à H:i:s', player_timezone()) }}</time>{% endif %}
-        <a href="{{ path('app_market', {_fragment:'market-trade-'~convoy.id}) }}">Suivre le convoi n°{{ convoy.id }}</a>
+        <a href="{{ path('app_market', {station:convoy.station, _fragment:'market-trade-'~convoy.id}) }}">Suivre le convoi n°{{ convoy.id }}</a>
     </article>
 {% endfor %}
 {% for movement in campaignTraffic %}

@@ -1,0 +1,10 @@
+{% set options = constant('App\\Service\\Universe\\UniverseFeatures::OPTIONS') %}
+<fieldset {{ closed ? 'disabled' : '' }}>
+    <legend>Fonctionnalités</legend>
+    {% for key, option in options %}
+        <input type="hidden" name="features[{{ key }}]" value="0">
+        <label class="admin-feature-toggle" for="feature-{{ key }}-{{ formId }}"><input id="feature-{{ key }}-{{ formId }}" type="checkbox" name="features[{{ key }}]" value="1" {{ values[key] ? 'checked' : '' }}>{{ option[0] }}</label>
+    {% endfor %}
+    <p class="admin-settings-wide">Désactiver la campagne empêche les nouveaux ordres. Les missions déjà engagées se poursuivent.</p>
+    <p class="admin-settings-wide">Les empires oubliés permettent la conversion des empires après 30 jours d’inactivité. Les rappels par courriel se règlent séparément.</p>
+</fieldset>

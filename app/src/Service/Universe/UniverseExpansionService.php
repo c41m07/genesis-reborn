@@ -13,8 +13,6 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final class UniverseExpansionService
 {
-    private const CORRIDOR_DISTANCE = 500;
-
     public function __construct(
         private readonly GameManager $manager,
         private readonly GameRepository $repo,
@@ -26,10 +24,11 @@ final class UniverseExpansionService
     ) {
     }
 
-    public function canOpen(): bool
+    public function canOpen(Universe $universe): bool
     {
-        // La confirmation est réservée à la recette dans ce lot, indépendamment du drapeau en production.
-        return in_array($this->environment, ['dev', 'test'], true) && $this->departures->enabled;
+        // En production, un univers ancien requiert un choix enregistré avant son premier agrandissement.
+        $legacy = in_array($this->environment, ['dev', 'test'], true) && $this->departures->enabledIn($universe);
+        return $universe->featureEnabled(Universe::NAVIGATION, $legacy);
     }
 
     /** @return list<Galaxy> */
@@ -75,20 +74,18 @@ final class UniverseExpansionService
         // Vérifier également l’extrémité de départ quand l’univers a déjà été agrandi.
         $startingOrder = $this->startingGalaxyIds($universe, $rows);
         $corridors = $this->corridors($universe);
-        if ($this->canOpen() && !in_array($origin->id, $this->startingGalaxies->reachableInOrder($universe, $startingOrder), true)) {
+        if ($this->canOpen($universe) && !in_array($origin->id, $this->startingGalaxies->reachableInOrder($universe, $startingOrder), true)) {
             throw new \DomainException('La galaxie de raccordement n’est pas joignable depuis la première galaxie de départ.');
         }
         $originSystems = $this->repo->all(SolarSystem::class, ['galaxy' => $origin]);
-        $originGrid = $origins = [];
+        $originGrid = [];
         foreach ($originSystems as $system) {
             $originGrid[$system->id] = [$system->coordX, $system->coordY];
-            $origins[$system->id] = $system;
         }
         if ($originGrid === []) {
             throw new \DomainException('La galaxie de raccordement ne contient pas de système.');
         }
         $originSystemId = $this->centralKey($originGrid);
-        $originSystem = $origins[$originSystemId];
         $destinationGrid = [];
         for ($index = 0; $index < $systems; ++$index) {
             $destinationGrid[$index + 1] = UniverseMapGenerator::systemCoordinates($index);
@@ -99,30 +96,30 @@ final class UniverseExpansionService
         // L’empreinte porte sur les entrées de la décision, pas seulement sur le prochain nom de galaxie.
         $revision = hash('sha256', serialize([
             $universe->id, $rows, $corridors, $universe->gameSettings[Universe::STARTING_GALAXY_ORDER] ?? null,
-            $origin->id, $originGrid, $systems, $destinationSystemNumber, self::CORRIDOR_DISTANCE,
+            'central-gates-v1', $origin->id, $originGrid, $systems, $destinationSystemNumber, IntergalacticDeparturePolicy::DEFAULT_DISTANCE,
         ]));
 
         return new GalaxyExpansionPlan(
             $universe->id, $galaxyName, $systems, count($galaxies), $revision,
-            $origin->id, $originSystemId, $origin->coordinateCode().':'.$originSystem->number(),
-            $destinationSystemNumber, substr($galaxyName, -1).':'.$destinationSystemNumber,
-            self::CORRIDOR_DISTANCE,
+            $origin->id, $originSystemId, $origin->coordinateCode().':0',
+            $destinationSystemNumber, substr($galaxyName, -1).':0',
+            IntergalacticDeparturePolicy::DEFAULT_DISTANCE,
         );
     }
 
     public function appendGalaxy(GalaxyExpansionPlan $confirmed, Player $actor): Galaxy
     {
-        if (!$this->canOpen()) {
-            throw new \DomainException('L’ouverture de galaxies est indisponible sur cet environnement.');
-        }
         // Le verrou doit précéder toute lecture de la carte, sans instantané MariaDB préexistant.
         if ($this->manager->isInTransaction()) {
             throw new \LogicException('L’extension galactique doit ouvrir sa propre transaction.');
         }
         $result = $this->manager->transaction(function () use ($confirmed, $actor): Galaxy|\DomainException {
-            $universe = $this->repo->lockUniverseForExpansion($confirmed->universeId);
+            $universe = $this->repo->lockUniverse($confirmed->universeId);
             if (!$universe instanceof Universe) {
                 return new \DomainException('Univers introuvable.');
+            }
+            if (!$this->canOpen($universe)) {
+                return new \DomainException('L’ouverture de galaxies est indisponible pour cet univers.');
             }
             $this->manager->lockCurrent($actor);
             if ($actor->lockedAt !== null || !in_array('ROLE_ADMIN', $actor->getRoles(), true)) {
@@ -149,6 +146,10 @@ final class UniverseExpansionService
             $destination = $this->repo->one(SolarSystem::class, ['galaxy' => $galaxy, 'coordX' => $x, 'coordY' => $y]);
             if (!$destination instanceof SolarSystem || $destination->id === null) {
                 throw new \LogicException('Système d’ancrage introuvable après génération.');
+            }
+            $market = $this->repo->one(\App\Entity\ResourceMarket::class, ['universe' => $universe, 'station' => 0]);
+            if ($market !== null) {
+                $this->manager->save($market->forNewGalaxy($galaxy->id, $this->clock->now()));
             }
             $corridor = [
                 'id' => 1 + max([0, ...array_column($corridors, 'id')]),

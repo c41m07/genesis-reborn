@@ -32,13 +32,13 @@ final readonly class GuildHallAccess
     /** L’appelant conserve la transaction jusqu’à la fin de l’action protégée. */
     public function lockGuild(PlayerUniverse $actor, int $guildId): Guild
     {
-        if ($this->funding->target() === null) {
-            throw new \DomainException('La construction du Hall n’est pas ouverte.');
-        }
-
         // Partager les verrous participation → univers avec les départs de guilde,
         // le changement de commandant et les actions économiques sur une colonie.
         $this->guard->lockMembership($actor, currentReads: true);
+        if ($this->funding->target($actor->universe) === null) {
+            throw new \DomainException('La construction du Hall n’est pas ouverte.');
+        }
+
         if ($this->vacations->isActive($actor) || !$this->funding->availableIn($actor->universe)) {
             throw new \DomainException('Le Hall est indisponible dans ce contexte.');
         }

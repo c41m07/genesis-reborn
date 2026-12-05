@@ -11,6 +11,25 @@ use PHPUnit\Framework\TestCase;
 
 final class IntergalacticMapProjectionTest extends TestCase
 {
+    public function testCentralGatesArePublicAndOnlyTheOwnerSeesTheCrossing(): void
+    {
+        $fleet = new Fleet();
+        $fleet->status = 'returning';
+        $fleet->travelSeconds = 100;
+        $fleet->navigation = ['return_legs' => [
+            ['kind' => 'crossing', 'seconds' => 40, 'from' => [-2, 2, 0, 0, null], 'to' => [-1, 1, 0, 0, null], 'start_fraction' => .6],
+            ['kind' => 'hyperspace', 'seconds' => 60, 'from' => [-1, 1, 0, 0, null], 'to' => [10, 1, 3, 0, null]],
+        ]];
+        $map = new IntergalacticMapProjection();
+        $crossing = $map->project($fleet, null, [], true)['transitRanges'][0];
+        self::assertTrue($crossing['centralGates']);
+        self::assertSame([2, 1, .6, 1.0], [$crossing['fromGalaxyId'], $crossing['toGalaxyId'], $crossing['fromFraction'], $crossing['toFraction']]);
+        self::assertSame([], $map->project($fleet, null, [], false)['mapLegs']);
+        $visible = $map->project($fleet, 1, [10 => true], false);
+        self::assertSame([], $visible['transitRanges']);
+        self::assertSame([-1], array_column($visible['mapLegs'], 'fromSystemId'));
+    }
+
     public function testTheCrossingHasNoMapPointAndDiscoveredLegsStayInTheirOwnGalaxy(): void
     {
         $fleet = new Fleet();
@@ -25,6 +44,12 @@ final class IntergalacticMapProjectionTest extends TestCase
         ];
         $map = new IntergalacticMapProjection();
         self::assertSame(['mapLegs' => [], 'localLegs' => [], 'transitRanges' => []], $map->project($fleet, 1, [10 => true], false));
+        $overview = $map->project($fleet, null, [], true);
+        self::assertSame([10, 12], array_column($overview['mapLegs'], 'fromSystemId'));
+        self::assertSame([['start' => .25, 'end' => .75, 'fromGalaxyId' => 1, 'toGalaxyId' => 2]], $overview['transitRanges']);
+        $foreign = $map->project($fleet, null, [12 => true], false);
+        self::assertSame([], $foreign['transitRanges']);
+        self::assertSame([12], array_column($foreign['mapLegs'], 'fromSystemId'));
         $departure = $map->project($fleet, 1, [], true);
         $arrival = $map->project($fleet, 2, [], true);
         self::assertSame([10], array_column($departure['mapLegs'], 'fromSystemId'));

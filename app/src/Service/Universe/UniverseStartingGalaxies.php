@@ -18,7 +18,7 @@ final readonly class UniverseStartingGalaxies
     public function reachableInOrder(Universe $universe, array $order): array
     {
         $origin = $order[0];
-        if (!$this->departures->enabled || count($order) === 1) {
+        if (!$this->departures->enabledIn($universe) || count($order) === 1) {
             return [$origin];
         }
 

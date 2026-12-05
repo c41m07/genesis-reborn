@@ -142,7 +142,7 @@ final class AdminDisplayLabels
                 continue;
             }
 
-            $label = is_int($key) ? '' : (self::FIELDS[$key] ?? $catalog->knownLabel($key) ?? 'Détail');
+            $label = is_int($key) ? '' : (self::FIELDS[$key] ?? \App\Service\Universe\UniverseFeatures::OPTIONS[$key][0] ?? $catalog->knownLabel($key) ?? 'Détail');
             if (is_array($value)) {
                 $text = self::details($value, $catalog, $timezone);
             } elseif ($value === null) {

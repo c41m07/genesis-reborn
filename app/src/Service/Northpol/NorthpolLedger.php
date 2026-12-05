@@ -179,7 +179,7 @@ final readonly class NorthpolLedger
 
     /**
      * Appel interne réservé au moteur après la résolution du combat.
-     * @param list<int> $contributingMembershipIds Empires dont les dégâts contre les PNJ ont été vérifiés par le moteur.
+     * @param list<int> $contributingMembershipIds Empires dont au moins une flotte a été admise à la défense de cette vague.
      * @return bool Vrai seulement lors du premier enregistrement de cette vague.
      */
     public function record(NorthpolWave $wave, bool $victory, array $contributingMembershipIds, ?array $destroyedValue = null): bool

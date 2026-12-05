@@ -1,6 +1,7 @@
 <?php
 namespace App\Service\Player;
 
+use App\Entity\Universe;
 use App\Entity\{AllianceContract,EmpireConversion,Guild,GuildMember,GuildRelation,PlayerUniverse};
 use App\Manager\GameManager;
 use App\Repository\{GameRepository,GuildHallRepository};
@@ -21,8 +22,16 @@ final class EmpireConversionService
 
     public function convert(PlayerUniverse $membership): array
     {
-        if(!$this->enabled) throw new \DomainException('Les conversions d’empires sont désactivées.');
-        return $this->convertMembership($membership,false);
+        $result = $this->convertIfEnabled($membership);
+        if ($result['status'] === 'disabled') {
+            throw new \DomainException('Les conversions d’empires sont désactivées.');
+        }
+        return $result;
+    }
+
+    public function convertIfEnabled(PlayerUniverse $membership): array
+    {
+        return $this->convertMembership($membership, false);
     }
 
     public function convertForAccountDeletion(PlayerUniverse $membership): array
@@ -32,7 +41,6 @@ final class EmpireConversionService
 
     public function convertManually(PlayerUniverse $membership): array
     {
-        if (!$this->enabled) throw new \DomainException('Les conversions sont désactivées.');
         return $this->convertMembership($membership,false,true);
     }
 
@@ -40,7 +48,11 @@ final class EmpireConversionService
     {
         return $this->manager->transaction(function()use($membership,$accountDeletion,$manual): array {
             if ($accountDeletion) { $this->manager->lock($membership);$this->manager->lock($membership->universe); }
-            else $this->guard->lockMembershipForProcessing($membership);
+            else $this->guard->lockMembershipForProcessing($membership, currentReads: true);
+            if (!$accountDeletion && !$membership->universe->featureEnabled(Universe::FORGOTTEN_EMPIRES, $this->enabled)) {
+                if ($manual) throw new \DomainException('Les conversions sont désactivées dans cet univers.');
+                return ['status' => 'disabled'];
+            }
             if($membership->isForgotten()) return ['status'=>'already_converted'];
             $now=$this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
             $state=$this->activity->snapshot($membership,$now);

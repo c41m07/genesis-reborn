@@ -179,6 +179,42 @@ test('Northpol et Voraclys animent le système public sans découvrir ses planè
     await expect(northpol).toHaveCount(0);
 });
 
+test('Northpol : consulter les douze vagues avant la défense', async ({page}) => {
+    const project = process.env.BROWSER_ROUTER;
+    const origin = await joinTestUniverse(page);
+    const edition = preparePublishedBoard(project, origin);
+    const boardPath = '/evenements/northpol/' + edition;
+    runIsolatedSql(project, `UPDATE northpol_wave SET work_plan=JSON_OBJECT('raiders',
+        JSON_ARRAY(JSON_OBJECT('slug','fighter','tier','basic','quantity',wave_number * 10))) WHERE edition_id=${edition}`);
+    const report = page.locator('#northpol-detection');
+    for (const [width, theme] of [[1920,'dark'], [390,'light']]) {
+        runIsolatedSql(project, `UPDATE player p JOIN player_universe m ON p.id=m.player_id JOIN planet c ON c.owner_id=m.id
+            SET p.preferences=JSON_SET(CASE WHEN JSON_TYPE(p.preferences)='OBJECT' THEN p.preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE c.id=${origin}`);
+        await page.setViewportSize({width,height:900});
+        await page.goto(boardPath);
+        const links = page.locator('a.northpol-wave');
+        await expect(links).toHaveCount(12);
+        await expect(report).toContainText('10 × Chasseur de patrouille');
+        await links.last().press('Enter');
+        await expect(links.last()).toHaveAttribute('aria-current','true');
+        await expect(report).toContainText('120 × Chasseur de patrouille');
+        await page.reload();
+        await expect(report.getByRole('heading', {name:'Vague 12 · Dernière vague'})).toBeVisible();
+        await expectNoPageOverflow(page);
+        await report.getByRole('link',{name:'Préparer une flotte'}).press('Enter');
+        await expect(page.locator('#northpol-fleet-wave option:checked')).toContainText('Vague 12');
+        await page.getByText('Rapport de détection · Vague 12', {exact:true}).click();
+        await expect(page.locator('.northpol-formation')).toContainText('120 × Chasseur de patrouille');
+        await page.goBack();
+        await expect(report).toContainText('120 × Chasseur de patrouille');
+    }
+    runIsolatedSql(project, `UPDATE northpol_wave SET victory=1, resolved_at=UTC_TIMESTAMP() WHERE edition_id=${edition} AND wave_number=1`);
+    await page.goto(boardPath);
+    await page.locator('a.northpol-wave').first().press('Enter');
+    await expect(report).toContainText('10 × Chasseur de patrouille');
+    await expect(report.getByRole('link',{name:'Préparer une flotte'})).toHaveCount(0);
+});
+
 test('Northpol : devis au clavier sur mobile, départ unique et arrivée visible', async ({ page, browser, baseURL }, info) => {
     const project = process.env.BROWSER_ROUTER;
     const origin = await joinTestUniverse(page);

@@ -17,7 +17,7 @@
         <div class="flight-route"><span>{{ convoy.from }}</span>{{ ui.icon('arrow') }}<span>{{ convoy.to }}</span></div>
         <p>{{ convoy.shipCount }} cargo{{ convoy.shipCount > 1 ? 's' }}</p>
         {% if convoy.arrivalAt %}{{ ui.progress(convoy.departureAt, convoy.arrivalAt, 'Trajet du convoi') }}{% endif %}
-        <a href="{{ path('app_market', {_fragment:'market-trade-'~convoy.id}) }}">Suivre le convoi n°{{ convoy.id }}</a>
+        <a href="{{ path('app_market', {station:convoy.station, _fragment:'market-trade-'~convoy.id}) }}">Suivre le convoi n°{{ convoy.id }}</a>
     </article>
 {% endfor %}
 {% for movement in campaignFlights %}

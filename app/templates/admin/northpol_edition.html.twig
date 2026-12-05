@@ -56,7 +56,7 @@
                 <button class="primary">{{ testPublication ? 'Publier l’édition de test' : 'Publier dans ' ~ edition.universe.name }}</button>
             </form>
         {% else %}
-            <p>La publication est désactivée sur cette instance. Le brouillon reste privé. Activez <code>NORTHPOL_PUBLICATION_ENABLED</code> dans la configuration du serveur pour autoriser sa publication.</p>
+            <p>La publication est désactivée dans cet univers. Vous pouvez l’ouvrir dans les <a href="{{ path('app_admin_universe_manage', {id: edition.universe.id}) }}">règles de l’univers</a>.</p>
         {% endif %}
         {% if edition.publishedAt %}
             <a href="{{ path('app_admin_game_event_northpol', {universe: edition.universe.id, published: 1}) }}">Retour aux éditions publiées</a>

@@ -11,6 +11,9 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'market_offer_book', columns: ['universe_id', 'resource', 'unit_cents', 'id'])]
 final class MarketOffer
 {
+    #[ORM\Column(options: ['default' => 0])]
+    public int $station = 0;
+
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public ?int $id = null;
 

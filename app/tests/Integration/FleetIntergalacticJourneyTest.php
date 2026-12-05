@@ -34,8 +34,10 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
     {
         $key = 'INTERGALACTIC_DEPARTURES_ENABLED';
         $this->oldFlag = $_SERVER[$key] ?? null;
-        $_SERVER[$key] = $this->name() === 'testDefaultGateHidesResearchAndRefusesDeparture' ? '0' : '1';
+        $_SERVER[$key] = in_array($this->name(), ['testDefaultGateHidesResearchAndRefusesDeparture', 'testRealResearchCardOrdersTheSingleLevelAndUnlocksTravelOnlyAtCompletion'], true) ? '0' : '1';
         $this->client = self::createClient([], ['HTTP_HOST' => 'genesis-reborn.localhost']);
+        // Conserver l’horloge du scénario aussi lors des requêtes HTTP suivantes.
+        $this->client->disableReboot();
         $this->em = self::getContainer()->get(EntityManagerInterface::class);
         $params = $this->em->getConnection()->getParams();
         if (($params['host'] ?? '') !== 'database-test' || ($params['dbname'] ?? '') !== 'genesis_v2_test') {
@@ -105,7 +107,7 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         $before = $this->counts();
         $this->client->request('POST', '/flottes/estimer', $input);
         self::assertResponseStatusCodeSame(422);
-        self::assertSame('Les voyages inter-galaxies ne sont pas encore définis.', $this->json()['error']);
+        self::assertSame('La navigation intergalactique est désactivée dans cet univers.', $this->json()['error']);
         self::assertSame($before, $this->counts());
     }
 
@@ -151,7 +153,8 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         $outbound = $flight->dispatchToken;
         $this->arrive($flight);
         self::assertSame('returning', $flight->status);
-        self::assertSame('crossing', $flight->navigation['return_legs'][1]['kind']);
+        $crossings = array_values(array_filter($flight->navigation['return_legs'], static fn (array $leg): bool => $leg['kind'] === 'crossing'));
+        self::assertCount(1, $crossings);
         self::assertNotSame($outbound, $flight->dispatchToken);
         $stock = $this->stock($this->target->id, 'metal');
         self::assertGreaterThanOrEqual($before + 30.0, $stock);
@@ -163,6 +166,34 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         $this->arrive($flight);
         self::assertSame('completed', $flight->status);
         self::assertSame(0.0, $flight->reservedFuel);
+    }
+
+    public function testEveryPairOfGalaxiesHasDirectCentralGates(): void
+    {
+        $this->unlock();
+        $third = $this->makeColonyInB($this->universe);
+        $third->solarSystem->galaxy->name = 'C';
+        $third->acquireBy($this->member, $this->clock->now());
+        $discovery = new PlayerDiscovery();
+        $discovery->playerUniverse = $this->member;
+        $discovery->solarSystem = $third->solarSystem;
+        $this->em->persist($discovery);
+        $this->em->flush();
+        $rules = self::getContainer()->get(IntergalacticDeparturePolicy::class);
+        foreach ([$this->origin, $this->target] as $port) {
+            $route = $rules->corridor($this->member, $port, $third, 'transport', false);
+            self::assertSame($route, $rules->corridor($this->member, $third, $port, 'transport', false));
+            self::assertSame(2_000, $route['distance']);
+            foreach ([$port->solarSystem->galaxy->id, $third->solarSystem->galaxy->id] as $id) {
+                self::assertContains([-$id, $id, 0, 0, null], [$route['near'], $route['far']]);
+            }
+        }
+        $input = array_replace($this->input(), ['owned_destination' => $third->id]);
+        $flight = $this->launch($input, $this->preview($input));
+        $crossings = array_values(array_filter($flight->navigation['legs'], static fn (array $leg): bool => $leg['kind'] === 'crossing'));
+        self::assertCount(1, $crossings);
+        self::assertSame(-$this->origin->solarSystem->galaxy->id, $crossings[0]['from'][0]);
+        self::assertSame(-$third->solarSystem->galaxy->id, $crossings[0]['to'][0]);
     }
 
     public function testChangedCorridorRequiresFreshReview(): void
@@ -214,9 +245,7 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         $flight = $this->launch($input, $this->preview($input));
         $original = $flight->dispatchToken;
         $id = $flight->id;
-        $crossing = $flight->navigation['legs'][1];
-        self::assertSame('crossing', $crossing['kind']);
-        $this->clock->sleep((int) ceil($flight->navigation['legs'][0]['seconds'] + 0.75 * $crossing['seconds']));
+        $this->advanceIntoCrossing($flight, 0.75);
         $this->configureCorridor(revision: 2, open: false);
         $this->em->getConnection()->update('planet', ['owner_id' => null], ['id' => $this->origin->id]);
 
@@ -287,8 +316,7 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         $alternate = $this->alternatePort($this->target);
         $input = $this->input();
         $flight = $this->launch($input, $this->preview($input));
-        $crossing = $flight->navigation['legs'][1];
-        $this->clock->sleep((int) ceil($flight->navigation['legs'][0]['seconds'] + 0.60 * $crossing['seconds']));
+        $this->advanceIntoCrossing($flight, 0.60);
         $this->configureCorridor(revision: 2, open: false);
         $db = $this->em->getConnection();
         $db->update('planet', ['owner_id' => null], ['id' => $this->origin->id]);
@@ -330,8 +358,7 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         $db = $this->em->getConnection();
         $db->update('planet', ['owner_id' => null], ['id' => $this->origin->id]);
         $db->update('planet', ['owner_id' => null], ['id' => $this->target->id]);
-        $crossing = $flight->navigation['legs'][1];
-        $this->clock->sleep((int) ceil($flight->navigation['legs'][0]['seconds'] + 0.75 * $crossing['seconds']));
+        $this->advanceIntoCrossing($flight, 0.75);
         $page = $this->client->request('GET', '/flottes/'.$id.'/rappel', ['return_planet' => $alternate->id]);
         self::assertResponseStatusCodeSame(422);
         self::assertCount(0, $page->selectButton('Confirmer le rappel'));
@@ -386,6 +413,33 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         $this->arrive($flight);
         self::assertSame('completed', $flight->status);
         self::assertSame(0.0, $flight->reservedFuel);
+    }
+
+    public function testAnAttackFromTheTargetsGalaxyArrivesSoonerWithTheSameShips(): void
+    {
+        $this->unlock();
+        $this->combatDefender();
+        unset($this->universe->gameSettings[IntergalacticDeparturePolicy::SETTING]);
+        $outpost = $this->alternatePort($this->target);
+        $idle = new Fleet();
+        $idle->playerUniverse = $this->member;
+        $idle->homePlanet = $outpost;
+        $this->em->persist($idle);
+        $fighters = new FleetShip();
+        $fighters->fleet = $idle;
+        $fighters->slug = 'fighter';
+        $fighters->quantity = 3;
+        $this->em->persist($fighters);
+        $this->em->flush();
+
+        $input = array_replace($this->attackInput(), ['ships' => ['fighter' => ['basic' => 3]]]);
+        $remote = $this->preview($input);
+        $input['origin'] = $outpost->id;
+        $local = $this->preview($input);
+        self::assertLessThan($remote['seconds'], $local['seconds']);
+        $flight = $this->launch($input, $local);
+        self::assertSame($outpost->id, $flight->homePlanet->id);
+        self::assertArrayNotHasKey('corridor', $flight->navigation);
     }
 
     public function testOrdinaryAttackUsesTheExactWarningThresholdAndReturnsOnItsFrozenCorridor(): void
@@ -453,9 +507,10 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         self::assertSame('returning', $flight->status);
         self::assertSame($duration, $flight->travelSeconds);
         self::assertSame('returning', $flight->navigation['active']['status']);
-        self::assertSame('crossing', $flight->navigation['return_legs'][1]['kind']);
-        self::assertSame($this->target->solarSystem->galaxy->id, $flight->navigation['return_legs'][1]['from'][1]);
-        self::assertSame($this->origin->solarSystem->galaxy->id, $flight->navigation['return_legs'][1]['to'][1]);
+        $crossings = array_values(array_filter($flight->navigation['return_legs'], static fn (array $leg): bool => $leg['kind'] === 'crossing'));
+        self::assertCount(1, $crossings);
+        self::assertSame($this->target->solarSystem->galaxy->id, $crossings[0]['from'][1]);
+        self::assertSame($this->origin->solarSystem->galaxy->id, $crossings[0]['to'][1]);
         self::assertSame(1, $flight->navigation['corridor']['revision']);
         self::assertSame(0.0, $flight->orbitFuel);
 
@@ -518,6 +573,9 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
     public function testRealResearchCardOrdersTheSingleLevelAndUnlocksTravelOnlyAtCompletion(): void
     {
         $this->client->disableReboot();
+        $this->em->refresh($this->universe);
+        $this->universe->gameSettings['features'][Universe::NAVIGATION] = true;
+        $this->em->flush();
         foreach (['basic', 'intermediate', 'superior'] as $tier) {
             $this->building('lab', $tier, 25);
         }
@@ -667,7 +725,10 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         $map = $this->client->request('GET', $mapUrl);
         $mapFlights = array_column($this->mapPayload($map)['flights'], null, 'id');
         self::assertTrue($mapFlights[$flight->id]['intergalactic']);
-        self::assertSame([], $mapFlights[$flight->id]['mapLegs']);
+        $local = $mapFlights[$flight->id]['mapLegs'];
+        self::assertCount(1, $local);
+        self::assertSame(-$this->target->solarSystem->galaxy->id, $local[0]['fromSystemId']);
+        self::assertSame($systemId, $local[0]['toSystemId']);
         self::assertCount(1, $mapFlights[$flight->id]['transitRanges']);
         self::assertArrayNotHasKey('corridor', $mapFlights[$flight->id]);
 
@@ -751,6 +812,19 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
             'destination_mode' => 'custom', 'coordinates' => $this->target->coordinates(),
             'ships' => ['fighter' => ['basic' => 3], 'transport' => ['basic' => 1]], 'cargo' => [],
         ]);
+    }
+
+    private function advanceIntoCrossing(Fleet $flight, float $fraction): void
+    {
+        $elapsed = 0.0;
+        foreach ($flight->navigation['legs'] as $leg) {
+            if ($leg['kind'] === 'crossing') {
+                $this->clock->sleep((int) ceil($elapsed + $fraction * $leg['seconds']));
+                return;
+            }
+            $elapsed += $leg['seconds'];
+        }
+        self::fail('Le trajet doit inclure une traversée.');
     }
 
     private function unlock(bool $keepClock = true): void

@@ -12,8 +12,8 @@ final class OccupationDueHandler
 
     public function __invoke(OccupationDue $message): void
     {
-        if(!$this->scheduler->isEnabled()) return;
-        $result=$this->captures->capture($message->occupationId,$message->dispatchToken);
+        if(!$this->scheduler->enabledForOccupation($message->occupationId)) return;
+        $result=$this->captures->captureIfEnabled($message->occupationId,$message->dispatchToken);
         if($result['status']==='waiting') $this->scheduler->enqueue($message->occupationId,$message->dispatchToken);
     }
 }

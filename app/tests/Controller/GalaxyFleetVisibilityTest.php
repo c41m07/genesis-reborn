@@ -375,6 +375,11 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         $foreign=$this->fleet($outsider,$otherHome,$home,'transport');$this->ship($foreign,'transport','basic',1);
         $map=$this->map($viewer,$home);
         self::assertNotContains($foreign->id,array_column($map['flights'],'id'));
+        $this->client->request('GET', '/flottes/surveillance?overview=1&galaxy='.$home->solarSystem->galaxy->id);
+        self::assertResponseIsSuccessful();
+        $overview = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertTrue($overview['overview']);
+        self::assertNotContains($foreign->id, array_column($overview['flights'], 'id'));
         $unknown=array_filter($map['systems'],static fn(array $system):bool=>!$system['known']);
         self::assertNotEmpty($unknown);
         foreach($unknown as $system) self::assertSame([],$system['planets']);

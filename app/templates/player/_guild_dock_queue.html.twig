@@ -1,0 +1,7 @@
+<section data-controller="dock-queue" data-dock-queue-url-value="{{ path('app_guild_hall_dock_queue', {hallId:queue.hall, empire:queue.membership}) }}"
+         data-action="visibilitychange@document->dock-queue#resume" id="hall-dock-queue" aria-labelledby="hall-dock-queue-title"{% if not overview %} class="panel"{% endif %}>
+    {% if overview %}<h3 id="hall-dock-queue-title">Mes modernisations au Dock</h3>
+    {% else %}<h2 id="hall-dock-queue-title">Mes modernisations au Dock</h2>{% endif %}
+    {% include 'player/_guild_dock_lots.html.twig' with {queue:queue} only %}
+    <a class="guild-design-inline" href="{{ path('app_dock_orders') }}">Voir toutes mes modernisations</a>
+</section>

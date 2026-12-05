@@ -862,12 +862,12 @@ final class QueueService
     }
 
     /** Les têtes échues ont été réglées avant d’ouvrir la fenêtre ; le verrou d’empire est toujours détenu. */
-    public function activateTemporaryThroughputLocked(PlayerUniverse $membership, \DateTimeImmutable $at, \DateTimeImmutable $until): void
+    public function activateTemporaryThroughputLocked(PlayerUniverse $membership, \DateTimeImmutable $at, ?\DateTimeImmutable $until): void
     {
         $factor = TimedBoostEffects::definition(TimedBoostEffects::QUEUE_SPEED)['factor'];
         foreach ($this->repo->activeQueueItemsFor($membership) as $item) {
             if ($item->planet->owner?->id === $membership->id && $item->finishAt() > $at) {
-                LiveQueueTiming::setThroughput($item, $at->getTimestamp(), $until->getTimestamp(), $factor);
+                LiveQueueTiming::setThroughput($item, $at->getTimestamp(), $until?->getTimestamp(), $factor);
                 $this->schedule($item);
             }
         }

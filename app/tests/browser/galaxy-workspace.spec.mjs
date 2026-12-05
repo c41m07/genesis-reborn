@@ -174,7 +174,45 @@ test('Ma colonie retrouve la planète active et la fiche espionnage sélectionne
     sql(`INSERT INTO galaxy (universe_id,name) SELECT universe_id,'Galaxie témoin' FROM galaxy WHERE id=${galaxy}`);
     const elsewhere = Number(queryIsolatedSql(project,`SELECT g.id FROM galaxy g JOIN galaxy base ON base.universe_id=g.universe_id WHERE base.id=${galaxy} AND g.name='Galaxie témoin'`));
     sql(`INSERT INTO solar_system (galaxy_id,name,coord_x,coord_y) VALUES (${elsewhere},'Système témoin',0,0)`);
+    await page.addInitScript(() => {
+        const original = CanvasRenderingContext2D.prototype.fillText;
+        window.galaxyLabels = {};
+        CanvasRenderingContext2D.prototype.fillText = function(text, x, y, ...rest) {
+            if (this.canvas.classList.contains('gv2-canvas--galaxy') && typeof text === 'string') {
+                window.galaxyLabels[text] = { x, y };
+            }
+            return original.call(this, text, x, y, ...rest);
+        };
+    });
     await page.goto('/carte-v2');
+    const selector = page.getByRole('combobox', {name:'Choisir une galaxie'});
+    await expect(selector).toHaveValue('0');
+    const payload = JSON.parse(await page.locator('.gv2-workspace').getAttribute('data-galaxy-v2-map-value'));
+    const distant = payload.overviewSystems.find(system => system.galaxyId === elsewhere);
+    expect(distant.known).toBe(false);
+    expect(distant).not.toHaveProperty('planets');
+    const homeName = await selector.locator(`option[value="${galaxy}"]`).textContent();
+    for (const width of [1440,390]) {
+        await page.setViewportSize({width,height:900});
+        await expect.poll(() => page.evaluate(homeName => {
+            const canvas = document.querySelector('.gv2-canvas--galaxy');
+            const left = window.galaxyLabels[homeName], right = window.galaxyLabels['Galaxie témoin'];
+            return left && right && left.x > 0 && right.x < canvas.clientWidth && left.x < right.x
+                && left.y > 0 && right.y > 0;
+        }, homeName)).toBe(true);
+        await page.locator('.gv2-map-stage').screenshot({path:info.outputPath('global-'+width+'.png')});
+    }
+    await page.getByRole('searchbox', {name:'Rechercher un système ou une planète connue'}).fill('Système témoin');
+    await page.locator('.gv2-search-results button').filter({hasText:'Système témoin'}).click();
+    await expect(selector).toHaveValue(String(elsewhere));
+    await expect(page.locator('.gv2-system-panel')).toContainText('aucune planète révélée');
+    const zoomOut = page.getByRole('button', {name:'Dézoomer',exact:true});
+    await zoomOut.click();
+    await zoomOut.click();
+    await expect(page).toHaveURL(url => url.searchParams.get('galaxy') === '0');
+    await page.reload();
+    await expect(selector).toHaveValue('0');
+    await page.setViewportSize({width:1440, height:900});
     for (const active of [other, home]) {
         await page.getByRole('combobox',{name:'Choisir une colonie'}).selectOption(String(active));
         await expect(page).toHaveURL(url => url.pathname === '/carte-v2' && Number(url.searchParams.get('colony')) === active);

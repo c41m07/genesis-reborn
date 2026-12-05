@@ -17,7 +17,7 @@ final class UniverseCreationService
     ) {
     }
 
-    public function create(string $name, ?string $slug, string $profile, int $galaxyCount, int $systemsPerGalaxy): Universe
+    public function create(string $name, ?string $slug, string $profile, int $galaxyCount, int $systemsPerGalaxy, array $features = []): Universe
     {
         $name = trim($name);
         $slug = $slug === null ? 'univers-'.bin2hex(random_bytes(12)) : strtolower(trim($slug));
@@ -52,7 +52,7 @@ final class UniverseCreationService
         $universe->slug = $slug;
         $universe->status = 'active';
         $universe->gameSettings = [
-            'features' => ['guilds_enabled' => true, 'planet_conquest' => true, Universe::PIRATE_CAMPAIGN_FEATURE => true],
+            'features' => array_replace(UniverseFeatures::defaults(), UniverseFeatures::submitted($features)),
             'multipliers' => [
                 'building_time' => 1 / $speed,
                 'research_time' => 1 / $speed,

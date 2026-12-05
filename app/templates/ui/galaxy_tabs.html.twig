@@ -1,7 +1,8 @@
 {# Conserver le contexte explicitement sélectionné, pas le premier système affiché par défaut. #}
-{% set viewParams = selected_galaxy ? {galaxy:selected_galaxy.id} : {} %}
+{% set colonyParams = app.request.query.has('colony') and map_origin ? {colony: map_origin.id} : {} %}
+{% set viewParams = selected_galaxy ? colonyParams|merge({galaxy:selected_galaxy.id}) : colonyParams %}
 {% if selected_system_id %}{% set viewParams = viewParams|merge({system:selected_system_id}) %}{% endif %}
 <nav class="report-tabs ui-tabs galaxy-view-tabs m-0" aria-label="Vue de la galaxie">
-    <a href="{{ path('app_map_v2', viewParams) }}" class="{{ route=='app_map_v2'?'active':'' }}" {{ route=='app_map_v2'?'aria-current="page"':'' }}>Carte interactive</a>
+    <a href="{{ path('app_map_v2', global_map|default(false) ? colonyParams : viewParams) }}" class="{{ route=='app_map_v2'?'active':'' }}" {{ route=='app_map_v2'?'aria-current="page"':'' }}>Carte interactive</a>
     <a href="{{ path('app_map', viewParams) }}" data-galaxy-list-link class="{{ route=='app_map'?'active':'' }}" {{ route=='app_map'?'aria-current="page"':'' }}>Liste des systèmes</a>
 </nav>

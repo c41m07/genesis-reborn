@@ -87,6 +87,8 @@ final class AdminGalaxyExpansionTest extends WebTestCase
 
     public function testTheAdminCanPreviewButCannotOpenAGalaxy(): void
     {
+        $this->universe->gameSettings['features'][Universe::NAVIGATION] = false;
+        $this->em->flush();
         $id = $this->universe->id;
         $manage = '/admin/universes/'.$id.'/gerer';
         $preview = '/admin/universes/'.$id.'/galaxie/apercu';
@@ -109,7 +111,7 @@ final class AdminGalaxyExpansionTest extends WebTestCase
         self::assertSelectorTextContains('#galaxy-expansion-preview h3', 'Galaxie B');
         self::assertSelectorTextContains('#galaxy-expansion-preview', '12 systèmes et 108 emplacements planétaires');
         self::assertSelectorTextContains('#galaxy-expansion-preview', 'Aucune modification enregistrée');
-        self::assertSelectorTextContains('#galaxy-expansion-preview', '500 UA dans chaque sens');
+        self::assertSelectorTextContains('#galaxy-expansion-preview', '2000 UA dans chaque sens');
         self::assertSelectorNotExists('form[aria-labelledby="galaxy-confirm-title"]');
 
         $validToken = $page->filter('#extension-galactique input[name="_token"]')->attr('value');
@@ -182,7 +184,7 @@ final class AdminGalaxyExpansionTest extends WebTestCase
         $alpha = $this->em->getRepository(Galaxy::class)->findOneBy(['name' => 'Alpha', 'universe' => $world]);
         self::assertSame([$alpha->id, $added->id], $settings[Universe::STARTING_GALAXY_ORDER]);
         $route = $settings[IntergalacticDeparturePolicy::SETTING][0];
-        self::assertSame([1, 1, 500, true], [$route['id'], $route['revision'], $route['distance'], $route['open']]);
+        self::assertSame([1, 1, 2_000, true], [$route['id'], $route['revision'], $route['distance'], $route['open']]);
         self::assertSame(1, $this->em->find(SolarSystem::class, $route['first_system_id'])->number());
         self::assertSame(5, $this->em->find(SolarSystem::class, $route['second_system_id'])->number());
         self::assertSame($added->id, $this->em->find(SolarSystem::class, $route['second_system_id'])->galaxy->id);
@@ -253,7 +255,7 @@ final class AdminGalaxyExpansionTest extends WebTestCase
         $service->preview($this->universe, 1, $first->originGalaxyId);
     }
 
-    public function testProductionCannotOpenEvenWithTheDepartureFlag(): void
+    public function testProductionRequiresTheSavedUniverseChoiceAndRechecksBeforeOpening(): void
     {
         $container = self::getContainer();
         $repo = $container->get(GameRepository::class);
@@ -262,15 +264,24 @@ final class AdminGalaxyExpansionTest extends WebTestCase
             $container->get(GameManager::class), $repo, $container->get(UniverseMapGenerator::class),
             $container->get(ClockInterface::class), $departures, new UniverseStartingGalaxies($repo, $departures), 'prod',
         );
-        self::assertFalse($service->canOpen());
+        self::assertTrue($service->canOpen($this->universe));
+        $legacy = clone $this->universe;
+        unset($legacy->gameSettings['features'][Universe::NAVIGATION]);
+        self::assertFalse($service->canOpen($legacy));
+        $plan = $service->preview($this->universe, 1);
+        $this->universe->gameSettings['features'][Universe::NAVIGATION] = false;
+        $this->em->flush();
         $before = $this->readMap();
         try {
-            $service->appendGalaxy($service->preview($this->universe, 1), $this->admin);
-            self::fail('Aucune configuration de production ne doit exposer l’ouverture.');
+            $service->appendGalaxy($plan, $this->admin);
+            self::fail('Le retrait de l’autorisation invalide la confirmation.');
         } catch (\DomainException $error) {
             self::assertStringContainsString('indisponible', $error->getMessage());
         }
         self::assertSame($before, $this->readMap());
+        $this->universe->gameSettings['features'][Universe::NAVIGATION] = true;
+        $this->em->flush();
+        self::assertSame('Galaxie B', $service->appendGalaxy($service->preview($this->universe, 1), $this->admin)->name);
     }
 
     public function testTwoConcurrentConfirmationsCannotOpenTwoGalaxies(): void

@@ -1,6 +1,7 @@
 <?php
 namespace App\Service\Player;
 
+use App\Entity\Universe;
 use App\Entity\PlayerUniverse;
 use App\Service\Catalog\GameCatalog;
 use Psr\Clock\ClockInterface;
@@ -18,7 +19,7 @@ final class PlayerProtection
 
     public function suspendedForInactivity(PlayerUniverse $membership, ?array $periods = null, ?\DateTimeImmutable $at = null): bool
     {
-        return ($membership->manualInactiveAt !== null || $this->forgottenEmpiresEnabled)
+        return ($membership->manualInactiveAt !== null || $membership->universe->featureEnabled(Universe::FORGOTTEN_EMPIRES, $this->forgottenEmpiresEnabled))
             && $this->activity->snapshot($membership, $at, $periods)['status'] === 'inactive';
     }
 

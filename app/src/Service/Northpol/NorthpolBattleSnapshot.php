@@ -21,7 +21,7 @@ final readonly class NorthpolBattleSnapshot
     ) {}
 
     /**
-     * Le futur planificateur fournit le barème serveur de la vague. Un rejeu
+     * Les plans historiques peuvent contenir un seuil positif. Ce champ reste lisible pour la reprise. Un rejeu
      * repart de l’entrée déjà scellée, sans relire catalogue ni technologies.
      *
      * @param list<array<string,mixed>> $raiders
@@ -96,7 +96,7 @@ final readonly class NorthpolBattleSnapshot
     public static function validatePlan(array $raiders, int $rounds, float $recharge, float $minimumDamage): void
     {
         if ($raiders === [] || $rounds < 1 || $rounds > 100 || !is_finite($recharge) || $recharge < 0 || $recharge > 100
-            || !is_finite($minimumDamage) || $minimumDamage <= 0) {
+            || !is_finite($minimumDamage) || $minimumDamage < 0) {
             throw new \DomainException('La configuration de la vague Northpol est invalide.');
         }
     }

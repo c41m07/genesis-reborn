@@ -2,7 +2,7 @@
 {% block title %}Bourse · {{ universe.name }} · Administration{% endblock %}
 {% block body %}
 <div class="page-heading">
-    <div><p class="eyebrow">Univers</p><h1>Bourse de {{ universe.name }}</h1><p>Station A:0:0 · Quantités par ressource et suivi du convoi des marchands.</p></div>
+    <div><p class="eyebrow">Univers</p><h1>Bourse de {{ universe.name }}</h1><p>Cibles communes aux stations de cet univers. Le suivi ci-dessous présente la station historique.</p></div>
     <a class="secondary" href="{{ path('app_admin_universe_manage', {id: universe.id}) }}">Revenir à l’univers</a>
 </div>
 <div class="market-space market-columns">

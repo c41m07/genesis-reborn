@@ -198,6 +198,7 @@ final class GameCatalog
         ];
         foreach (['features', 'multipliers', 'limits'] as $section) $config[$section] = array_replace($config[$section] ?? [], $universe->gameSettings[$section] ?? []);
         $config['features'][Universe::PIRATE_CAMPAIGN_FEATURE] = $universe->pirateCampaignEnabled();
+        $config['features'][Universe::NAVIGATION] = $universe->featureEnabled(Universe::NAVIGATION, $this->intergalacticNavigationEnabled);
         $config['catalog']=[];
         foreach(['buildings','technologies','ships','defenses'] as $group){
             $config['catalog'][$group]=$this->data[$group];
@@ -205,6 +206,7 @@ final class GameCatalog
                 if(isset($config['catalog'][$group][$slug])&&is_array($override))$config['catalog'][$group][$slug]=array_replace_recursive($config['catalog'][$group][$slug],$override);
             }
         }
+        $config['catalog']['technologies'][Universe::NAVIGATION]['available_in_universe'] = $config['features'][Universe::NAVIGATION];
         return $config;
     }
     public function getForUniverse(Universe $universe,string $group,string $slug):array
@@ -227,7 +229,7 @@ final class GameCatalog
     {
         return match ($definition['activation'] ?? null) {
             null => true,
-            'intergalactic_navigation' => $this->intergalacticNavigationEnabled,
+            Universe::NAVIGATION => $definition['available_in_universe'] ?? $this->intergalacticNavigationEnabled,
             default => false,
         };
     }

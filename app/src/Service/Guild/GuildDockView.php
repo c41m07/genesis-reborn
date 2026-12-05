@@ -4,19 +4,33 @@ declare(strict_types=1);
 
 namespace App\Service\Guild;
 
-use App\Entity\{Fleet, FleetShip, PlayerUniverse};
-use App\Repository\GameRepository;
+use App\Entity\{Fleet, FleetShip, GuildHall, PlayerUniverse};
+use App\Repository\{GameRepository, GuildHallRepository};
 use App\Service\Catalog\GameCatalog;
 use Doctrine\ORM\EntityManagerInterface;
 
-/** Présente uniquement les coques personnelles à quai sur la colonie sélectionnée. */
+/** Présente les coques à quai et les lots personnels confiés au Dock. */
 final readonly class GuildDockView
 {
     public function __construct(
         private GameRepository $repository,
         private EntityManagerInterface $em,
         private GameCatalog $catalog,
+        private GuildHallRepository $halls,
     ) {
+    }
+
+    public function queue(PlayerUniverse $actor, GuildHall $hall, \DateTimeImmutable $now, ?array $ships = null): array
+    {
+        $lots = $this->halls->pendingDockLots($actor, $hall);
+        return [
+            'lots' => array_slice($lots, 0, GuildHallRepository::DOCK_PREVIEW_SIZE),
+            'more' => count($lots) > GuildHallRepository::DOCK_PREVIEW_SIZE,
+            'ships' => $lots === [] ? [] : ($ships ?? $this->catalog->forUniverse($actor->universe)['catalog']['ships']),
+            'now' => $now,
+            'membership' => $actor->id,
+            'hall' => $hall->id,
+        ];
     }
 
     public function describe(PlayerUniverse $actor, int $originId): array
@@ -42,10 +56,10 @@ final readonly class GuildDockView
                     || $definition === null || !($definition['mobile'] ?? true) || isset($definition['economic_unit'])) {
                     continue;
                 }
-                $choices[] = ['slug' => $stock->slug, 'name' => $definition['name'] ?? 'Vaisseau archivé', 'tier' => $stock->tier, 'quantity' => $stock->quantity];
+                $choices[] = ['slug' => $stock->slug, 'name' => $definition['label'], 'tier' => $stock->tier, 'quantity' => $stock->quantity];
             }
         }
 
-        return ['colonies' => $colonies, 'origin' => $origin, 'choices' => $choices];
+        return ['colonies' => $colonies, 'origin' => $origin, 'choices' => $choices, 'catalog' => $definitions, 'limit' => max(1, array_sum(array_column($choices, 'quantity')))];
     }
 }

@@ -504,23 +504,44 @@ final class ColonyController extends AbstractController
         }
         $mapOrigin ??= $ownedPlanets[0] ?? null;
         $chrome = $this->shell->get($m->player, $request->query->has('colony') ? $mapOrigin : null);
-        $defaultGalaxyId = $interactive ? $mapOrigin?->solarSystem->galaxy->id : null;
         $galaxyId = $request->query->getInt('galaxy');
-        $selectedGalaxy = null;
-        foreach ($galaxies as $galaxy) {
-            if ($galaxyId > 0 && $galaxy->id === $galaxyId) {
-                $selectedGalaxy = $galaxy;
-                break;
-            }
-            if ($galaxyId === 0 && $selectedGalaxy === null && (!$interactive || $defaultGalaxyId === null || $galaxy->id === $defaultGalaxyId)) {
-                $selectedGalaxy = $galaxy;
-            }
-        }
-        if ($galaxyId === 0 && $selectedGalaxy === null) {
-            $selectedGalaxy = $galaxies[0] ?? null;
-        }
-        if ($galaxyId > 0 && $selectedGalaxy === null) {
+        $selectedId = $request->query->getInt('system');
+        $globalMap = $interactive && $galaxyId === 0 && $selectedId === 0;
+        $selectedGalaxy = $galaxiesById[$galaxyId] ?? null;
+        if ($galaxyId !== 0 && $selectedGalaxy === null) {
             throw $this->createNotFoundException('Galaxie inaccessible dans cet univers.');
+        }
+        if ($interactive && $galaxyId === 0 && $selectedId > 0) {
+            foreach ($systems as $row) {
+                if ($row['system']->id === $selectedId) {
+                    $selectedGalaxy = $row['system']->galaxy;
+                    break;
+                }
+            }
+        }
+        $selectedGalaxy ??= ($interactive ? $mapOrigin?->solarSystem->galaxy : null) ?? ($galaxies[0] ?? null);
+
+        // Le panorama ajoute uniquement les positions publiques des systèmes distants
+        // et l’état de découverte personnel. Leurs fiches sont chargées dans leur galaxie.
+        $overviewSystems = [];
+        if ($globalMap && count($galaxies) > 1) {
+            $ownedSystems = [];
+            foreach ($ownedPlanets as $planet) {
+                $ownedSystems[$planet->solarSystem->id] = true;
+            }
+            foreach ($systems as $row) {
+                $system = $row['system'];
+                if ($system->galaxy->id === $selectedGalaxy->id) {
+                    continue;
+                }
+                $overviewSystems[] = [
+                    'id' => $system->id, 'name' => $system->name, 'number' => $system->number(),
+                    'galaxyId' => $system->galaxy->id, 'galaxy' => $system->galaxy->coordinateCode(),
+                    'x' => $system->coordX, 'y' => $system->coordY, 'known' => $row['known'],
+                    'ownsColony' => isset($ownedSystems[$system->id]),
+                    'physical' => $this->galaxyGeometry->position($system->coordX, $system->coordY),
+                ];
+            }
         }
         $systems = array_values(array_filter($systems, fn(array $row): bool => $selectedGalaxy !== null && $row['system']->galaxy->id === $selectedGalaxy->id));
         $northpolSignals = $selectedGalaxy ? $this->northpol->mapSignals($m, $selectedGalaxy) : [];
@@ -548,7 +569,6 @@ final class ColonyController extends AbstractController
             $row['planets'] = $planetsBySystem[$row['system']->id] ?? [];
         }
         unset($row);
-        $selectedId = $request->query->getInt('system');
         $selectedSystem = null;
         foreach ($systems as $row) {
             if ($selectedId > 0 && $row['system']->id === $selectedId || $selectedId === 0 && $selectedSystem === null) {
@@ -592,14 +612,28 @@ final class ColonyController extends AbstractController
                 }
             }
         }
-        // A est la coordonnée commerciale de la galaxie Alpha, nom utilisé
-        // par les cartes livrées. Le repère reste hors des cibles de mission.
-        $marketCoordinate = $interactive
-            && $selectedGalaxy && MarketTraffic::containsStation($selectedGalaxy)
-            && ($this->markets->find($m->universe)?->enabled ?? false)
-            ? MarketTerms::COORDINATE
-            : null;
+        $mapStations = [];
+        if ($interactive) {
+            $stations = $this->markets->stations($m->universe);
+            foreach ($this->markets->openStationKeys($m->universe) as $key) {
+                $stationGalaxy = $stations[$key] ?? null;
+                if (!$stationGalaxy || (!$globalMap && $stationGalaxy->id !== $selectedGalaxy?->id)) continue;
+                $mapStations[] = [
+                    'galaxyId' => $stationGalaxy->id,
+                    'coordinate' => $key === 0 ? MarketTerms::COORDINATE : $stationGalaxy->coordinateCode().':0:0',
+                    'url' => $this->generateUrl('app_market', count($stations) > 1 ? ['station' => $key, 'planet' => $mapOrigin?->id] : []),
+                ];
+            }
+        }
         $galaxyV2Json = '';
+        $gateLabels = [];
+        if ($interactive && $this->intergalacticDepartures->enabledIn($m->universe)) {
+            foreach ($galaxies as $galaxy) {
+                if ($globalMap || $galaxy->id === $selectedGalaxy?->id) {
+                    $gateLabels[$galaxy->id] = $galaxy->coordinateCode().':0';
+                }
+            }
+        }
         $flights = [];
         $guildFlightFilterAvailable = false;
         $campaignTraffic = [];
@@ -693,14 +727,18 @@ final class ColonyController extends AbstractController
                     'profileUrl' => $this->generateUrl('app_guild_public_profile', ['id' => $row['hall']['guildId']]),
                 ]] : []);
             }
-            $traffic = $this->visibility->forMap($m, $selectedGalaxy, $chrome['fleetAlerts']);
+            $overview = $overviewSystems !== [];
+            $traffic = $this->visibility->forMap($m, $selectedGalaxy, $chrome['fleetAlerts'], $overview);
             $flights = $traffic['flights'];
             $guildFlightFilterAvailable = $traffic['guildFilterAvailable'];
-            $campaignTraffic = $this->campaignTraffic->forGalaxy($m, $selectedGalaxy);
-            $marketTraffic = $selectedGalaxy ? $this->marketTraffic->forViewer($m, $selectedGalaxy) : [];
+            $campaignTraffic = $this->campaignTraffic->forGalaxy($m, $selectedGalaxy, $overview);
+            $marketTraffic = $selectedGalaxy ? $this->marketTraffic->forViewer($m, $overview ? null : $selectedGalaxy) : [];
             $galaxyV2Json = json_encode([
                 'geometry' => ['name' => GalaxyGeometry::SPIRAL, 'extent' => GalaxyGeometry::EXTENT, 'unitsToAu' => GalaxyGeometry::UNITS_TO_AU],
                 'systems' => $mapSystems,
+                'overviewSystems' => $overviewSystems,
+                'gateLabels' => $gateLabels,
+                'localGalaxyId' => $selectedGalaxy?->id,
                 'selectedSystemId' => $selectedId > 0 ? $selectedSystem['system']->id : null,
                 'origin' => $mapOrigin ? [
                     'planetId' => $mapOrigin->id,
@@ -717,7 +755,7 @@ final class ColonyController extends AbstractController
                 'guildFilterAvailable' => $guildFlightFilterAvailable,
                 'campaignTraffic' => $campaignTraffic,
                 'marketTraffic' => $marketTraffic,
-                'relayTraffic' => $selectedGalaxy ? $this->guildRelay->forMap($m, $selectedGalaxy, $flights) : null,
+                'relayTraffic' => $selectedGalaxy ? $this->guildRelay->forMap($m, $overview ? null : $selectedGalaxy, $flights) : null,
                 'serverNow' => $clock->now()->format(\DateTimeInterface::ATOM),
                 'galaxy' => $selectedGalaxy?->coordinateCode(),
                 'universe' => $m->universe->name,
@@ -740,10 +778,12 @@ final class ColonyController extends AbstractController
             'selected_system_id' => $selectedId > 0 ? $selectedSystem['system']->id : null,
             'galaxies' => $galaxies,
             'selected_galaxy' => $selectedGalaxy,
+            'global_map' => $globalMap,
+            'gate_labels' => $gateLabels,
             'galaxy_v2_json' => $galaxyV2Json,
             'voraclys_signals' => $signals,
             'northpol_signals' => $northpolSignals,
-            'market_station_coordinate' => $marketCoordinate,
+            'market_stations' => $mapStations,
             'map_planet_relations' => $mapPlanetRelations,
             'map_voraclys_recoveries' => $this->voraclysColonies->mapRecoveries($m, $discoveredPlanets),
             'galaxy_v2_flights' => $flights,
