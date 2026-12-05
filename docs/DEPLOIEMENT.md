@@ -176,8 +176,8 @@ avec un compte de test après la livraison.
 
 ## Installer les outils d’exploitation séparément
 
-Le workflow SSH transfère **uniquement** `compose.prod.yaml` et `scripts/deploy.sh`
-(installé comme `deploy.sh` dans le répertoire distant). Il ne synchronise pas un
+Le workflow SSH transfère **uniquement** `docker/compose.prod.yaml`, `scripts/deploy.sh`
+(installé comme `deploy.sh` dans le répertoire distant) et `docker/maintenance/` (installé comme `maintenance/`). Il ne synchronise pas un
 checkout complet, le Makefile ou les autres scripts hôte. La présence de commandes
 dans le dépôt ne signifie donc pas leur installation sur l’Alpha.
 
@@ -323,3 +323,24 @@ pas autorisation d’application : sur base existante, obtenir l’accord pour l
 base visée et vérifier une sauvegarde avant toute exécution.
 Aucune application ni livraison Alpha effectuée pour ce lot.
 Voir [la reprise](MESSAGERIE_MARKDOWN.md).
+
+
+### Page de maintenance
+
+L’image est téléchargée avant de couper le jeu. Le script démarre ensuite le
+service dédié et vérifie que le domaine HTTPS renvoie la page de maintenance
+(code 503, sans cache) avant d’arrêter le site et les consommateurs. La page
+ne dépend ni de Symfony ni de la base. Son routeur Traefik prend la priorité sur
+le jeu et Mercure tant que le conteneur tourne. Le profil Compose
+`maintenance` évite de l’activer lors d’un `compose up` ordinaire.
+
+Après migration, le script attend la santé des consommateurs puis de
+l’application. Il arrête la page, vérifie le retour de `/health` sur le domaine
+et enregistre le digest. Si la bascule initiale échoue, il ne coupe pas le jeu.
+Si la migration ou la remise en ligne échoue, il tente de maintenir ou de
+rétablir l’écran de maintenance et ne marque pas l’image comme déployée.
+En cas d’incident de schéma, ne pas forcer l’arrêt du conteneur de maintenance
+ni redémarrer l’ancienne image sans vérifier la compatibilité des données.
+
+La recette de CI vérifie les échecs avec des doublures et la bascule réelle de
+Traefik et Caddy avec une application factice, sans accès au VPS.
