@@ -21,6 +21,36 @@ x-app: &app
   networks: [backend]
   volumes: ["process_runtime:/app/var/run"]
 services:
+  maintenance:
+    profiles: [maintenance]
+    image: dunglas/mercure:v0.18@sha256:39f809705671c2f70dbd0f5aeb2dee1e26fc6338e1a0ae50581b51eb6e5ab2a2
+    restart: unless-stopped
+    command: [caddy, run, --config, /srv/maintenance/Caddyfile, --adapter, caddyfile]
+    read_only: true
+    tmpfs: [/config, /data]
+    networks: [traefik]
+    volumes:
+      - type: bind
+        source: ./maintenance
+        target: /srv/maintenance
+        read_only: true
+        bind:
+          create_host_path: false
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: traefik_network
+      traefik.http.routers.genesis-reborn-prod-maintenance.rule: Host(`${APP_DOMAIN:?Set application domain}`)
+      traefik.http.routers.genesis-reborn-prod-maintenance.entrypoints: websecure
+      traefik.http.routers.genesis-reborn-prod-maintenance.tls: "true"
+      traefik.http.routers.genesis-reborn-prod-maintenance.tls.certresolver: ${TRAEFIK_CERTRESOLVER:?Set certificate resolver}
+      traefik.http.routers.genesis-reborn-prod-maintenance.priority: "200"
+      traefik.http.routers.genesis-reborn-prod-maintenance.service: genesis-reborn-prod-maintenance
+      traefik.http.services.genesis-reborn-prod-maintenance.loadbalancer.server.port: "80"
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1/__maintenance_health]
+      interval: 3s
+      timeout: 2s
+      retries: 10
   app:
     <<: *app
     volumes: ["sessions:/app/var/sessions", "process_runtime:/app/var/run:ro", "operations_state:/app/var/operations", "guild_media:/app/var/guild-media", "shared_reports:/app/var/rapports-partages"]

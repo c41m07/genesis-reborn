@@ -1,0 +1,113 @@
+name: Recette de maintenance du déploiement
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/deploy.yml'
+      - '.github/workflows/maintenance-check.yml'
+      - 'docker/compose.prod.yaml'
+      - 'docker/maintenance/**'
+      - 'scripts/deploy.sh'
+      - 'scripts/tests/test_deploy_maintenance.py'
+permissions:
+  contents: read
+jobs:
+  maintenance:
+    name: Maintenance · bascule Traefik isolée
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Tester les réussites et erreurs du script de livraison
+        run: |
+          bash -n scripts/deploy.sh
+          python3 scripts/tests/test_deploy_maintenance.py -v
+      - name: Servir la page avec le vrai conteneur derrière Traefik
+        run: |
+          set -euo pipefail
+          env_file="$RUNNER_TEMP/maintenance.env"
+          cat > "$env_file" <<'ENV'
+          APP_DOMAIN=genesis-maintenance.test
+          TRAEFIK_CERTRESOLVER=test
+          APP_IMAGE=genesis-app:fixture
+          APP_SECRET=fixture
+          DATABASE_URL=fixture
+          MESSENGER_TRANSPORT_DSN=fixture
+          MAILER_DSN=fixture
+          MAILER_FROM=fixture
+          DEFAULT_URI=fixture
+          MERCURE_URL=fixture
+          MERCURE_PUBLIC_URL=fixture
+          MERCURE_JWT_SECRET=fixture
+          MERCURE_JWT_ISSUER=fixture
+          DB_PASSWORD=fixture
+          DB_ROOT_PASSWORD=fixture
+          RABBITMQ_PASSWORD=fixture
+          ENV
+          export APP_ENV_FILE="$env_file"
+          dc=(docker compose --env-file "$env_file" -p genesis_maintenance_ci -f docker/compose.prod.yaml)
+          cleanup() {
+            local status=$?
+            if ((status)); then
+              docker logs genesis-traefik-check || true
+              "${dc[@]}" logs maintenance || true
+            fi
+            "${dc[@]}" --profile maintenance down --remove-orphans || true
+            docker rm -f genesis-traefik-check genesis-app-check || true
+            docker network rm traefik_network || true
+          }
+          trap cleanup EXIT
+          "${dc[@]}" --profile maintenance config --quiet
+          docker network create traefik_network
+          docker run -d --name genesis-traefik-check --network traefik_network \
+            -p 127.0.0.1:18443:443 -v /var/run/docker.sock:/var/run/docker.sock:ro \
+            traefik:v3.8.0 --providers.docker=true --providers.docker.exposedbydefault=false \
+            --entrypoints.websecure.address=:443 --certificatesresolvers.test.acme.tlschallenge=true --certificatesresolvers.test.acme.storage=/tmp/acme.json \
+            --certificatesresolvers.test.acme.caserver=https://127.0.0.1:9/directory
+          printf ':80 {\n  respond "ok" 200\n}\n' > "$RUNNER_TEMP/game.Caddyfile"
+          image=$("${dc[@]}" --profile maintenance config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["maintenance"]["image"])')
+          docker run -d --name genesis-app-check --network traefik_network \
+            -l traefik.enable=true -l traefik.docker.network=traefik_network \
+            -l 'traefik.http.routers.game-check.rule=Host(`genesis-maintenance.test`)' \
+            -l traefik.http.routers.game-check.entrypoints=websecure \
+            -l traefik.http.routers.game-check.tls=true \
+            -l traefik.http.routers.game-check.service=game-check \
+            -l traefik.http.services.game-check.loadbalancer.server.port=80 \
+            -l 'traefik.http.routers.events-check.rule=Host(`genesis-maintenance.test`) && PathPrefix(`/.well-known/mercure`)' \
+            -l traefik.http.routers.events-check.entrypoints=websecure \
+            -l traefik.http.routers.events-check.tls=true \
+            -l traefik.http.routers.events-check.priority=100 \
+            -l traefik.http.routers.events-check.service=game-check \
+            -v "$RUNNER_TEMP/game.Caddyfile:/fixture/Caddyfile:ro" \
+            "$image" caddy run --config /fixture/Caddyfile --adapter caddyfile
+          request() {
+            curl -ksS --max-time 4 --resolve genesis-maintenance.test:18443:127.0.0.1 \
+              -D "$RUNNER_TEMP/headers" -o "$RUNNER_TEMP/body" -w '%{http_code}' \
+              "https://genesis-maintenance.test:18443$1" "${@:2}"
+          }
+          wait_for() {
+            local path=$1 expected=$2
+            for i in {1..30}; do
+              [[ "$(request "$path")" == "$expected" ]] && return
+              sleep 1
+            done
+            return 1
+          }
+          wait_for /health 200
+          ! "${dc[@]}" config --services | grep -Fx maintenance
+          "${dc[@]}" --profile maintenance up -d --no-deps --wait --wait-timeout 60 maintenance
+          wait_for /planetes 503
+          grep -qi '^X-Genesis-Maintenance: active' "$RUNNER_TEMP/headers"
+          grep -qi '^Cache-Control: no-store' "$RUNNER_TEMP/headers"
+          grep -q '<title>Maintenance en cours | Genesis Reborn</title>' "$RUNNER_TEMP/body"
+          grep -q 'data:image/webp;base64,' "$RUNNER_TEMP/body"
+          [[ "$(request '/.well-known/mercure')" == 503 ]]
+          [[ "$(request /planetes --head)" == 503 ]]
+          grep -qi '^Retry-After: 60' "$RUNNER_TEMP/headers"
+          [[ "$(request /flotte -X POST)" == 503 ]]
+          ! grep -q 'data:image/' "$RUNNER_TEMP/body"
+          docker stop genesis-app-check
+          wait_for /health 503
+          docker start genesis-app-check
+          "${dc[@]}" --profile maintenance stop maintenance
+          wait_for /health 200
+          [[ "$(cat "$RUNNER_TEMP/body")" == ok ]]
