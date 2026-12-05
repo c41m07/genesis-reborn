@@ -77,7 +77,7 @@
   },
   "tier_labels": {
     "basic": "Sonde de reconnaissance",
-    "intermediate": "Drone d’observation",
+    "intermediate": "Sonde d’observation",
     "superior": "Sonde d’exploration lointaine"
   },
   "tier_descriptions": {

@@ -98,8 +98,8 @@
   },
   "tier_labels": {
     "basic": "Vaisseau colonisateur",
-    "intermediate": "Vaisseau pionnier",
-    "superior": "Arche de colonisation"
+    "intermediate": "Vaisseau colonisateur pionnier",
+    "superior": "Vaisseau-arche de colonisation"
   },
   "tier_descriptions": {
     "basic": "Vaisseau conçu pour fonder une colonie. Une coque individuelle remplit ce rôle selon une conception conventionnelle.",

@@ -1,5 +1,9 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Noms des vaisseaux par rang — 5 décembre 2026
+
+Les améliorations de huit familles conservent le nom de leur coque pour que le joueur la reconnaisse au chantier, dans les flottes et dans les rapports. La progression de la classe capitale est « Vaisseau capital », « Vaisseau de commandement », puis « Vaisseau amiral ». Le [catalogue des libellés](CATALOGUE_LABELS.csv) donne les noms retenus pour chaque rang.
+
 ## Attribution aléatoire de la planète mère — 5 décembre 2026
 
 À la demande du propriétaire, le placement des nouveaux empires d’un univers agrandi se fait par tirage au sort entre les galaxies accessibles disposant d’une planète libre hors PNJ. Chacune a la même chance, même si leurs nombres de places diffèrent. Un second tirage choisit la planète dans cette galaxie. Cette règle remplace le remplissage successif des galaxies.

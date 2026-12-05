@@ -17,8 +17,8 @@ les rangs évoluent par leur construction, sans simple changement de couleur.
 | Rang | Famille solaire | Famille hydrogène |
 |---|---|---|
 | Basique | Satellite héliocapteur : deux ailes photovoltaïques | Récolteur atmosphérique : filtre frontal et modules cryogéniques |
-| Intermédiaire | Plateforme solaire : quatre ailes et conversion renforcée | Collecteur orbital : double filtration et traitement renforcé |
-| Supérieur | Couronne héliosolaire : couronne photovoltaïque fermée | Raffineur d’hydrogène : séparation intégrée et modules multiples |
+| Intermédiaire | Satellite solaire à concentration : quatre ailes et conversion renforcée | Récolteur atmosphérique orbital : double filtration et traitement renforcé |
+| Supérieur | Satellite à couronne héliosolaire : couronne photovoltaïque fermée | Récolteur atmosphérique lourd : séparation intégrée et modules multiples |
 
 Les [prompts complets et références](artwork/civil-2026-11-16/prompts.json) permettent
 la reproduction : concaténer master_prompt, style_prompt et subject_prompt avec

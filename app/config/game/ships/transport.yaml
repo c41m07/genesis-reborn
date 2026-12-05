@@ -98,7 +98,7 @@
   },
   "tier_labels": {
     "basic": "Cargo de ligne",
-    "intermediate": "Transporteur de fret",
+    "intermediate": "Cargo gros-porteur",
     "superior": "Cargo interstellaire"
   },
   "tier_descriptions": {

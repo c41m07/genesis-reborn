@@ -271,7 +271,7 @@ final class CatalogueDetailsTest extends KernelTestCase
             self::assertSame(['Chasseur','Capital'],array_column($sections[0]['rows'],'label'));
             self::assertStringContainsString('Chasseur standard, le Chasseur furtif et l’Intercepteur',implode(' ',$sections[0]['paragraphs']));
             if($reference===null)$reference=$sections[0]['rows'];else self::assertSame($reference,$sections[0]['rows']);
-            self::assertStringNotContainsString('Dreadnought',json_encode($sections[0]));
+            self::assertStringNotContainsString('Vaisseau de commandement',json_encode($sections[0]));
             self::assertStringNotContainsString('approche silencieuse',json_encode($sections[0]));
         }
     }

@@ -985,7 +985,7 @@
       "family": "ships",
       "slug": "capital",
       "tier": "intermediate",
-      "label": "Dreadnought",
+      "label": "Vaisseau de commandement",
       "description": "Vaisseau de combat de classe capitale. Une nouvelle architecture de vaisseau adapte la coque à ce rôle.",
       "file": "public/images/catalog/ships/capital__intermediate.webp",
       "status": "integrated"
@@ -1012,7 +1012,7 @@
       "family": "ships",
       "slug": "colony_ship",
       "tier": "intermediate",
-      "label": "Vaisseau pionnier",
+      "label": "Vaisseau colonisateur pionnier",
       "description": "Vaisseau conçu pour fonder une colonie. Une nouvelle architecture de vaisseau adapte la coque à ce rôle.",
       "file": "public/images/catalog/ships/colony_ship__intermediate.webp",
       "status": "integrated"
@@ -1021,7 +1021,7 @@
       "family": "ships",
       "slug": "colony_ship",
       "tier": "superior",
-      "label": "Arche de colonisation",
+      "label": "Vaisseau-arche de colonisation",
       "description": "Vaisseau conçu pour fonder une colonie. Une conception spécialisée pousse plus loin le rôle du vaisseau.",
       "file": "public/images/catalog/ships/colony_ship__superior.webp",
       "status": "integrated"
@@ -1147,7 +1147,7 @@
       "family": "ships",
       "slug": "heavy_fighter",
       "tier": "intermediate",
-      "label": "Chasseur-bombardier lourd",
+      "label": "Chasseur lourd d’assaut",
       "description": "Vaisseau de combat lourd. Une nouvelle architecture de vaisseau adapte la coque à ce rôle.",
       "file": "public/images/catalog/ships/heavy_fighter__intermediate.webp",
       "status": "integrated"
@@ -1156,7 +1156,7 @@
       "family": "ships",
       "slug": "heavy_fighter",
       "tier": "superior",
-      "label": "Chasseur d’appui blindé",
+      "label": "Chasseur lourd d’appui blindé",
       "description": "Vaisseau de combat lourd. Une conception spécialisée pousse plus loin le rôle du vaisseau.",
       "file": "public/images/catalog/ships/heavy_fighter__superior.webp",
       "status": "integrated"
@@ -1174,7 +1174,7 @@
       "family": "ships",
       "slug": "interceptor",
       "tier": "intermediate",
-      "label": "Chasseur d’interdiction vectorielle",
+      "label": "Intercepteur d’interdiction",
       "description": "Vaisseau léger dédié à l’interception. Une nouvelle architecture de vaisseau adapte la coque à ce rôle.",
       "file": "public/images/catalog/ships/interceptor__intermediate.webp",
       "status": "integrated"
@@ -1201,7 +1201,7 @@
       "family": "ships",
       "slug": "probe",
       "tier": "intermediate",
-      "label": "Drone d’observation",
+      "label": "Sonde d’observation",
       "description": "Vaisseau de reconnaissance et d’espionnage. Une nouvelle architecture de vaisseau adapte la coque à ce rôle.",
       "file": "public/images/catalog/ships/probe__intermediate.webp",
       "status": "integrated"
@@ -1255,7 +1255,7 @@
       "family": "ships",
       "slug": "transport",
       "tier": "intermediate",
-      "label": "Transporteur de fret",
+      "label": "Cargo gros-porteur",
       "description": "Vaisseau doté d’une soute pour transporter des ressources. Une nouvelle architecture de vaisseau adapte la coque à ce rôle.",
       "file": "public/images/catalog/ships/transport__intermediate.webp",
       "status": "integrated"

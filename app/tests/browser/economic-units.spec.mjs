@@ -59,8 +59,8 @@ test('Unités civiles : places actives et réservées, conservation, images et a
     await expect(collector.locator('dl[aria-label="Déploiement Basique"]')).toContainText('5 / 5 places');
     await expect(collector).toContainText('Unités conservées, sans production');
     const families = [
-        ['hydrogen_collector', ['Récolteur atmosphérique', 'Collecteur orbital', 'Raffineur d’hydrogène']],
-        ['solar_satellite', ['Satellite héliocapteur', 'Plateforme solaire', 'Couronne héliosolaire']],
+        ['hydrogen_collector', ['Récolteur atmosphérique', 'Récolteur atmosphérique orbital', 'Récolteur atmosphérique lourd']],
+        ['solar_satellite', ['Satellite héliocapteur', 'Satellite solaire à concentration', 'Satellite à couronne héliosolaire']],
     ];
     for (const [slug, names] of families) {
         for (const [index, tier] of ['basic', 'intermediate', 'superior'].entries()) {
