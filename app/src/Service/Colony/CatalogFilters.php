@@ -56,6 +56,7 @@ final class CatalogFilters
             'planet_limit'=>'expansion',
             'defense_rebuild'=>'defense',
             'unlock'=>'espionage',
+            'intergalactic_navigation' => 'propulsion',
             'stat_bonus' => match (true) {
                 in_array('speed_system', $effect['stats'] ?? [], true) => 'propulsion',
                 in_array($effect['stat'] ?? '', ['cargo_capacity', 'fuel_capacity'], true) => 'logistics',

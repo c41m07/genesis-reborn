@@ -68,6 +68,8 @@ L’administration peut ajuster les réglages d’une apparition déjà publiée
 
 Les quatre rubriques de la console reprennent les repères du tableau de bord jusque dans les fiches et les éditeurs. Le [tableau de bord d’administration](docs/EDITEURS_ADMIN.md#tableau-de-bord) réunit les actions de création, la recherche de joueurs, les catalogues par univers et le suivi graphique des interventions. L’écran Sauvegardes permet de demander une archive MariaDB lorsque le [relais de l’hôte](docs/SAUVEGARDES.md#demandes-du-tableau-de-bord) est actif.
 
+- Administration : **Univers → Gérer → Ajouter une galaxie** permet de [préparer un aperçu sans modifier la carte existante](docs/FEUILLE_DE_ROUTE.md#extension-galactique--aperçu-admin--4-décembre-2026). L’ouverture admin est disponible seulement en recette, une fois les départs intergalactiques autorisés, et reste bloquée en production.
+
 - Les [règles de protection et de riposte](docs/REGLES.md#protection-après-pertes-et-riposte) s’appliquent aux combats entre joueurs. Le centre de rapports permet de marquer la sélection comme lue et présente les détections de sondes. Le simulateur permet de charger une colonie en défense et d’inverser les camps hors scénario pirate. La colonie et le rapport suivent leur rôle, avec l’attaquant toujours à gauche et le défenseur à droite sur ordinateur.
 - À la Bourse, composez le convoi par rang comme dans Flottes, choisissez la mission et vérifiez la destination avant de confirmer le devis. Le récapitulatif actualise le fret, la soute et le carburant. Les quatre catalogues mémorisent le rang consulté de chaque carte dans le navigateur. Analyse tactique présente les trois effets de son niveau sur chaque rang.
 

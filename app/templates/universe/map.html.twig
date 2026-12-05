@@ -92,7 +92,9 @@
                                     {% include 'ui/map_conquest_actions.html.twig' with {map_action_class:'secondary'} %}
                                     {% if p.owner and p.owner.id==membership.id %}
                                         <a class="secondary" href="{{ path('app_colony',{id:p.id}) }}">Gérer {{ ui.icon('arrow') }}</a>
-                                        <a class="secondary" href="{{ path('app_fleet_prepare',{mission:'transport',planet:p.id}) }}">Ravitailler {{ ui.icon('arrow') }}</a>
+                                        {% if not map_intergalactic or not map_corridor_error %}
+                                            <a class="secondary" href="{{ path('app_fleet_prepare',{mission:'transport',planet:p.id,origin:map_origin.id|default(null)}) }}">Ravitailler {{ ui.icon('arrow') }}</a>
+                                        {% else %}<small>{{ map_corridor_error }}</small>{% endif %}
                                     {% elseif p.owner or p.npcPlanet %}
                                         {% include 'ui/map_quick_mission.html.twig' with {quick_mission:'spy',quick_target:p.id} %}
                                     {% else %}

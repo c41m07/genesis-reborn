@@ -13,7 +13,7 @@ final class InitialUnlockRequirementsTest extends TestCase
         $pending=[];$buildings=[];$tech=[];
         foreach(['buildings','technologies','ships','defenses'] as $group)foreach($catalog->all($group) as $slug=>$base){
             self::assertArrayNotHasKey('levels',$base);
-            foreach(GameCatalog::TIERS as $tier){
+            foreach(GameCatalog::availableTiers($base) as $tier){
                 $requirements=$checker->forTier($base,$tier);
                 foreach([1,2,3,6,10,25,80,120,200] as $level)self::assertSame($requirements,$checker->forTier($base,$tier,$level));
                 foreach(['buildings','technologies'] as $kind)foreach($requirements[$kind]??[] as $r){
@@ -24,7 +24,7 @@ final class InitialUnlockRequirementsTest extends TestCase
                 $pending[$group.':'.$slug.':'.$tier]=[$group,$slug,$tier,$catalog->withTier($base, $tier),$requirements];
             }
         }
-        self::assertCount(156,$pending);
+        self::assertCount(157,$pending);
         do{
             $previous=count($pending);
             foreach($pending as $key=>[$group,$slug,$tier,$base,$requirements]){

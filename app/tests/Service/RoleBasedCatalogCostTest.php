@@ -42,6 +42,10 @@ final class RoleBasedCatalogCostTest extends TestCase
         ];
         $count = 0;
         foreach ($newConfiguration['catalog'] as $group => $entries) {
+            // Le catalogue de novembre précède la recherche intergalactique.
+            if ($group === 'technologies') {
+                unset($entries['intergalactic_navigation']);
+            }
             self::assertSame(array_keys($entries), array_keys($before[$group]));
             foreach ($entries as $slug => $definition) {
                 foreach (GameCatalog::TIERS as $rank => $tier) {

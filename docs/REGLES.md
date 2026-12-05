@@ -1208,3 +1208,46 @@ Le badge Flottes compte les demandes d’orbite reçues qui attendent encore une
 ## Édition du jeu par univers
 
 Le badge manuel disparaît à la visite suivante et préserve le calendrier naturel J14/J30. La conversion administrative est distincte et définitive. Une mission pirate supplémentaire peut proposer plusieurs vagues et un fret fixé avant l’espionnage. Les offres nouvelles expirent par défaut à sept jours ; le taux de mise en vente initial est de 2 %, la station conserve une capacité illimitée par défaut et le marchand remplace par défaut 50 % des ventes dans la limite de la cible de stock. Les réglages sont propres à l’univers. Le vendeur choisit la colonie de retour des invendus. À l’expiration, le stock qui excède sa capacité est perdu. Voir les [éditeurs administratifs](EDITEURS_ADMIN.md).
+
+## Première planète d’un univers agrandi
+
+Une fois une extension ouverte, le nouvel empire reçoit une planète dans la
+première galaxie admissible. Il ne commence dans la galaxie suivante que si la
+précédente ne possède plus de planète libre qui ne soit pas PNJ. Les planètes
+admissibles sont tirées au sort au sein de chaque galaxie. Une inscription qui
+arrive lorsque toutes les galaxies admissibles sont pleines est refusée ; un
+membre qui reprend son empire conserve sa planète d’origine.
+
+Une galaxie de débordement n’accueille aucun nouveau départ si les traversées
+sont désactivées ou si aucun chemin de corridors ouverts ne la relie à la
+première galaxie. Un empire déjà présent n’est ni déplacé ni désactivé.
+
+La sélection applique cet ordre uniquement quand les réglages portent le marqueur
+interne `starting_galaxy_order`. La future ouverture doit inscrire la liste
+ordonnée des IDs des galaxies ouvertes dans la même transaction que l’ajout. Les
+univers sans ce réglage gardent le tirage historique entre galaxies. Aucun écran
+ni aucune commande de ce lot n’active le réglage.
+
+## Navigation intergalactique — règle d’ouverture
+
+Lorsqu’elle est mise en service dans un univers, la recherche **Navigation
+intergalactique** se termine une seule fois après **Réseau de propulsion
+interstellaire (Supérieur) niveau 5**. Le niveau en file ne donne aucun droit
+de départ ; une fois terminé, son accès est permanent pour toutes les colonies
+du joueur dans cet univers, mais un corridor doit être ouvert au départ.
+La recherche dure 12 h avant les modificateurs habituels du laboratoire et
+de l’univers. Elle coûte 20 000 métal, 15 000 nano, 25 000 hydrogène et
+5 000 antimatière, plus l’électricité normale calculée sur la durée du devis.
+
+La traversée de référence est de 500 UA dans les deux sens. Les déplacements
+locaux s’y ajoutent. La fermeture ne bloque pas l’arrivée, le rappel ou le retour
+sur un trajet déjà accepté. Les règles de découverte, les permissions de
+mission et la protection débutant restent applicables.
+
+Si l’origine a changé de propriétaire pendant le voyage, le commandant peut
+choisir une autre de ses colonies reliées par le corridor du trajet engagé,
+avec la réserve embarquée. Un rappel irréalisable ne détourne pas la flotte.
+À l’arrivée, sans port de repli atteignable, elle attend sans coût de séjour :
+les vaisseaux et le fret sont conservés, et le fret d’hydrogène n’est jamais
+consommé comme carburant. Le joueur peut reprendre le trajet depuis Flottes
+lorsqu’une colonie appropriée redevient accessible.

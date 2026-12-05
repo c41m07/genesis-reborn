@@ -241,6 +241,26 @@ final class GameRepository
         return $this->em->getRepository($class)->findBy($criteria, $order);
     }
 
+    /** @return list<Galaxy> */
+    public function galaxiesForExpansion(Universe $universe, bool $underLock): array
+    {
+        $query = $this->em->createQuery('SELECT g FROM '.Galaxy::class.' g WHERE g.universe = :universe ORDER BY g.id ASC')
+            ->setParameter('universe', $universe);
+        if ($underLock) {
+            // Une lecture ordinaire après le verrou pourrait encore voir l’ancien instantané MariaDB.
+            $query->setLockMode(LockMode::PESSIMISTIC_WRITE)->setHint(Query::HINT_REFRESH, true);
+        }
+
+        return $query->getResult();
+    }
+
+    public function lockUniverseForExpansion(int $id): ?Universe
+    {
+        return $this->em->createQuery('SELECT u FROM '.Universe::class.' u WHERE u.id = :id')
+            ->setParameter('id', $id)->setLockMode(LockMode::PESSIMISTIC_WRITE)->setHint(Query::HINT_REFRESH, true)
+            ->getOneOrNullResult();
+    }
+
     /** Les cinq notifications affichées dans le bandeau privé de cette participation. */
     public function latestNotifications(PlayerUniverse $recipient): array
     {
@@ -1320,6 +1340,22 @@ final class GameRepository
     }
 
     /** @return array<string,array<string,int>> */
+    /** Niveau acquis issu d’une lecture scalaire, jamais d’une entité déjà chargée avant le verrou. */
+    public function technologyLevel(PlayerUniverse $member, string $slug, string $tier): int
+    {
+        $level = $this->em->createQueryBuilder()
+            ->select('t.level')
+            ->from(\App\Entity\PlayerTechnology::class, 't')
+            ->where('t.playerUniverse = :member AND t.slug = :slug AND t.tier = :tier')
+            ->setParameter('member', $member)
+            ->setParameter('slug', $slug)
+            ->setParameter('tier', $tier)
+            ->getQuery()
+            ->getOneOrNullResult(\Doctrine\ORM\AbstractQuery::HYDRATE_SINGLE_SCALAR);
+
+        return (int) $level;
+    }
+
     public function levelsByTier(string $class, array $criteria): array
     {
         $levels = [];

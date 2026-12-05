@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Service\Universe;
 
-use App\Entity\Galaxy;
-use App\Entity\Planet;
-use App\Entity\SolarSystem;
 use App\Entity\Universe;
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
@@ -16,6 +13,7 @@ final class UniverseCreationService
     public function __construct(
         private readonly GameManager $manager,
         private readonly GameRepository $repo,
+        private readonly UniverseMapGenerator $mapGenerator,
     ) {
     }
 
@@ -33,7 +31,7 @@ final class UniverseCreationService
         if ($this->repo->one(Universe::class, ['slug' => $slug]) !== null) {
             throw new \DomainException('Un univers utilise déjà ce code.');
         }
-        if ($galaxyCount < 1 || $galaxyCount > 5 || $systemsPerGalaxy < 1 || $systemsPerGalaxy > 100) {
+        if ($galaxyCount < 1 || $galaxyCount > UniverseMapGenerator::MAX_GALAXIES || $systemsPerGalaxy < 1 || $systemsPerGalaxy > UniverseMapGenerator::MAX_SYSTEMS_PER_GALAXY) {
             throw new \DomainException('La carte doit contenir de 1 à 5 galaxies et de 1 à 100 systèmes par galaxie.');
         }
 
@@ -70,36 +68,7 @@ final class UniverseCreationService
         $this->manager->flush();
 
         for ($galaxyIndex = 0; $galaxyIndex < $galaxyCount; ++$galaxyIndex) {
-            $galaxy = new Galaxy();
-            $galaxy->universe = $universe;
-            $galaxy->name = $this->galaxyName($galaxyIndex);
-            $this->manager->save($galaxy);
-
-            for ($systemIndex = 0; $systemIndex < $systemsPerGalaxy; ++$systemIndex) {
-                $systemNumber = $systemIndex + 1;
-                $system = new SolarSystem();
-                $system->galaxy = $galaxy;
-                $system->name = sprintf('Système %03d', $systemNumber);
-                $system->coordX = ($systemIndex % 10) * 3;
-                $system->coordY = intdiv($systemIndex, 10) * 3;
-                $this->manager->save($system);
-
-                $npcPositions = range(1, 9);
-                shuffle($npcPositions);
-                $npcPositions = array_flip(array_slice($npcPositions, 0, random_int(2, 3)));
-
-                for ($position = 1; $position <= 9; ++$position) {
-                    $planet = new Planet();
-                    $planet->solarSystem = $system;
-                    $planet->name = $system->name.' · '.$position;
-                    $planet->position = $position;
-                    $planet->npcPlanet = isset($npcPositions[$position]);
-                    if ($planet->npcPlanet) {
-                        $planet->conquestLevel = (int) ceil($position / 2);
-                    }
-                    $this->manager->save($planet);
-                }
-            }
+            $this->mapGenerator->createGalaxy($universe, UniverseMapGenerator::galaxyName($galaxyIndex), $systemsPerGalaxy);
         }
 
         return $universe;
@@ -116,16 +85,5 @@ final class UniverseCreationService
         $profiles[] = ['slug' => 'beta', 'name' => 'Beta (×20)', 'speed' => 20.0];
 
         return $profiles;
-    }
-
-    private function galaxyName(int $index): string
-    {
-        $name = '';
-        do {
-            $name = chr(65 + ($index % 26)).$name;
-            $index = intdiv($index, 26) - 1;
-        } while ($index >= 0);
-
-        return 'Galaxie '.$name;
     }
 }

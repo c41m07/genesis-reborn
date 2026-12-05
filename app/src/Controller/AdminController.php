@@ -21,6 +21,9 @@ use App\Service\Admin\CatalogBalanceService;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Universe\UniverseLifecycleService;
 use App\Service\Universe\UniverseCreationService;
+use App\Service\Universe\GalaxyExpansionPlan;
+use App\Service\Universe\UniverseExpansionService;
+use App\Service\Universe\UniverseMapGenerator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\{Request, Response};
 use Symfony\Component\Routing\Attribute\Route;
@@ -311,23 +314,94 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/universes/{id}/gerer', name: '_universe_manage', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function manageUniverse(int $id, Request $request, GameRepository $repo, GameCatalog $catalog): Response
+    #[Route('/universes/{id}/galaxie/apercu', name: '_universe_galaxy_preview', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function manageUniverse(int $id, Request $request, GameRepository $repo, GameCatalog $catalog, UniverseExpansionService $expansion): Response
     {
         $universe = $repo->find(Universe::class, $id);
         if (!$universe instanceof Universe) throw $this->createNotFoundException('Univers introuvable.');
+        $galaxyPreview = null;
+        $galaxyPreviewError = null;
+        $galaxySystems = '';
+        $sourceGalaxyId = null;
+        $confirmationToken = null;
+        $canOpenGalaxy = $expansion->canOpen();
+        $isGalaxyPreview = $request->isMethod('POST');
+        if ($isGalaxyPreview) {
+            $fields = $request->request->all();
+            if (!is_string($fields['_token'] ?? null) || !$this->isCsrfTokenValid('admin_galaxy_preview_'.$id, $fields['_token'])) {
+                throw $this->createAccessDeniedException('Formulaire expiré.');
+            }
+            $request->getSession()->remove('admin_galaxy_open_'.$id);
+            $galaxySystems = is_string($fields['galaxy_systems'] ?? null) ? mb_substr($fields['galaxy_systems'], 0, 20) : '';
+            $source = $fields['origin_galaxy'] ?? '';
+            if ($source !== '') {
+                $sourceGalaxyId = is_string($source) && preg_match('/^[1-9][0-9]{0,9}$/D', $source) ? (int) $source : 0;
+            }
+            try {
+                $systems = preg_match('/^[1-9][0-9]{0,2}$/D', $galaxySystems) ? (int) $galaxySystems : 0;
+                $galaxyPreview = $expansion->preview($universe, $systems, $sourceGalaxyId);
+                $actor = $this->getUser();
+                if ($canOpenGalaxy && $actor instanceof Player) {
+                    $confirmationToken = bin2hex(random_bytes(16));
+                    $request->getSession()->set('admin_galaxy_open_'.$id, [
+                        'token' => $confirmationToken, 'actor' => $actor->id, 'plan' => $galaxyPreview,
+                    ]);
+                }
+            } catch (\DomainException $error) {
+                $galaxyPreviewError = $error->getMessage();
+            }
+        }
         // Ne consommer que les brouillons de l’univers ouvert ; une autre fiche ne doit pas les perdre.
         $drafts = [];
         foreach (['schedule', 'settings'] as $kind) {
             $key = 'admin_universe_'.$kind.'_draft';
             $draft = $request->getSession()->get($key, []);
-            $drafts[$kind] = ($draft['universe_id'] ?? null) === $id ? $request->getSession()->remove($key) : [];
+            $drafts[$kind] = ($draft['universe_id'] ?? null) === $id
+                ? ($isGalaxyPreview ? $draft : $request->getSession()->remove($key))
+                : [];
         }
         return $this->render('admin/universe_manage.html.twig', [
             'universe' => $universe, 'config' => $catalog->forUniverse($universe),
             'universePlayerCounts' => [$id => $repo->count(\App\Entity\PlayerUniverse::class, ['universe' => $universe])],
             'universeProfiles' => UniverseCreationService::profiles(),
             'universeScheduleDraft' => $drafts['schedule'], 'universeSettingsDraft' => $drafts['settings'],
+            'galaxyPreview' => $galaxyPreview, 'galaxyPreviewError' => $galaxyPreviewError,
+            'galaxySystems' => $galaxySystems, 'galaxyMaxSystems' => UniverseMapGenerator::MAX_SYSTEMS_PER_GALAXY,
+            'galaxySources' => $expansion->sourceGalaxies($universe), 'galaxySourceId' => $sourceGalaxyId,
+            'canOpenGalaxy' => $canOpenGalaxy, 'galaxyConfirmationToken' => $confirmationToken,
         ]);
+    }
+
+    #[Route('/universes/{id}/galaxie/ouvrir', name: '_universe_galaxy_open', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function openGalaxy(int $id, Request $request, UniverseExpansionService $expansion): Response
+    {
+        if (!$expansion->canOpen()) {
+            throw $this->createNotFoundException('L’ouverture de galaxies est indisponible sur cet environnement.');
+        }
+        $fields = $request->request->all();
+        $actor = $this->getUser();
+        if (!$actor instanceof Player || !is_string($fields['_token'] ?? null) || !$this->isCsrfTokenValid('admin_galaxy_open_'.$id, $fields['_token'])) {
+            throw $this->createAccessDeniedException('Formulaire expiré.');
+        }
+        $key = 'admin_galaxy_open_'.$id;
+        $draft = $request->getSession()->get($key);
+        if (!is_array($draft) || ($draft['actor'] ?? null) !== $actor->id
+            || !($draft['plan'] ?? null) instanceof GalaxyExpansionPlan || $draft['plan']->universeId !== $id
+            || !is_string($draft['token'] ?? null) || !is_string($fields['preview_token'] ?? null)
+            || !hash_equals($draft['token'], $fields['preview_token'])
+            || ($fields['confirmed'] ?? null) !== '1') {
+            $this->addFlash('error', 'Valide la confirmation après avoir généré un nouvel aperçu.');
+        } else {
+            $request->getSession()->remove($key);
+            try {
+                $opened = $expansion->appendGalaxy($draft['plan'], $actor);
+                $this->addFlash('success', $opened->name.' ouverte : le corridor intergalactique est disponible.');
+            } catch (\DomainException $error) {
+                $this->addFlash('error', $error->getMessage());
+            }
+        }
+
+        return $this->redirect($this->generateUrl('app_admin_universe_manage', ['id' => $id]).'#extension-galactique', Response::HTTP_SEE_OTHER);
     }
 
     #[Route('/universes/{id}/catalogue', name: '_catalogue', methods: ['GET'])]

@@ -17,7 +17,8 @@ final class FleetStationing
         private ActionGuard $guard,private FleetHold $hold,private MovementCalculator $calculator,
         private FleetNavigation $navigation,private FleetDispatch $dispatch,private GameCatalog $catalog,
         private NotificationService $notifications,private VacationCalendar $vacations,private ClockInterface $clock,
-        private FleetFuel $fuel,private \App\Service\Colony\EconomicUnitDeployment $economicDeployment, private FleetFuelExpenseRecorder $fuelExpenses,
+        private FleetFuel $fuel,private IntergalacticNavigation $intergalacticNavigation,
+        private \App\Service\Colony\EconomicUnitDeployment $economicDeployment,private FleetFuelExpenseRecorder $fuelExpenses,
         private StationingReportWriter $reports) {}
 
     /** Le contrôle du jeton, de l'échéance et les verrous de participation et flotte précèdent cet appel. */
@@ -37,7 +38,11 @@ final class FleetStationing
         if(!$target || $target->solarSystem->galaxy->universe->id!==$fleet->playerUniverse->universe->id) {
             throw new \DomainException('Destination de stationnement incohérente.');
         }
-        $this->manager->lock($target);
+        if (IntergalacticNavigation::usesV2($fleet->navigation)) {
+            $this->manager->lockCurrent($target);
+        } else {
+            $this->manager->lock($target);
+        }
         $fleet->navigation['station']['position_planet_id']=$target->id;
         $cancel=$fleet->status==='traveling' && ($fleet->playerUniverse->isForgotten() || $this->vacations->isActive($fleet->playerUniverse));
         if($target->owner?->id===$fleet->playerUniverse->id && !$cancel) {
@@ -80,13 +85,23 @@ final class FleetStationing
         $position = $atPort ? $lostPort->position : $fleet->destination?->position;
         $legFuel = match ($fleet->status) {
             'returning' => self::isPortRecovery($fleet) ? ($fleet->navigation['port_recovery']['leg_fuel'] ?? NAN) : $fleet->reservedFuel,
-            'traveling' => max(0.0, ($fleet->reservedFuel - $fleet->orbitFuel) / 2),
+            'traveling' => IntergalacticNavigation::usesV2($fleet->navigation)
+                ? ($fleet->navigation['one_way_fuel'] ?? NAN)
+                : max(0.0, ($fleet->reservedFuel - $fleet->orbitFuel) / 2),
             // La défense ou l’orbite arrive à son échéance sans port de retour.
             default => $fleet->orbitFuel,
         };
         $legFuel = $this->checkedRecoveryFuel($fleet, (float) $legFuel);
         $this->fuelExpenses->burnLocked($fleet, $legFuel, $atPort ? 'return' : ($fleet->status === 'traveling' ? 'outbound' : 'orbit'));
         $fleet->reservedFuel -= $legFuel;
+        if ($atPort && IntergalacticNavigation::usesV2($fleet->navigation) && isset($fleet->navigation['recall'])) {
+            // Le retour manuel n'avait affecté qu'une part de la réserve au
+            // tronçon courant. Si ce port est aussi perdu, réutiliser sa marge
+            // avant de se mettre en attente, sans convertir le fret en réserve.
+            $fleet->reservedFuel += (float) ($fleet->navigation['unused_fuel_at_dock'] ?? 0);
+            unset($fleet->navigation['unused_fuel_at_dock']);
+            $this->checkedRecoveryFuel($fleet, 0.0);
+        }
         if ($fleet->status === 'traveling') {
             $fleet->releaseOrbitFuel();
         }
@@ -170,10 +185,20 @@ final class FleetStationing
             $quote = ['distance' => 0.0, 'seconds' => 1, 'one_way_fuel' => 0.0];
         } else {
             $ships ??= $this->fuel->forFleet($fleet, $this->hold->ships($fleet));
-            $distance = $this->navigation->distances($this->navigation->point($source), $coords);
             $config = $this->catalog->forUniverse($fleet->playerUniverse->universe);
-            $quote = $this->calculator->quoteDistances($distance['normal'], $distance['hyper'], $distance['same'], $ships, $fleet->speedRatio,
-                $config['multipliers']['travel_time'], $this->catalog->rules()['fuel_ratio_policy']);
+            if (IntergalacticNavigation::usesV2($fleet->navigation)) {
+                // Dans v1 l’entrée est codée 10 ; v2 ne la confond pas avec une planète.
+                if ($source[4] === 10) {
+                    $source[4] = null;
+                }
+                $quote = $this->intergalacticNavigation->recoveryQuote($fleet->navigation, $source, $coords, $ships, $fleet->speedRatio,
+                    $config['multipliers']['travel_time'], $this->catalog->rules()['fuel_ratio_policy'], $fleet->reservedFuel,
+                    (float) ($fleet->cargo['hydrogen'] ?? 0) - (float) ($fleet->navigation['unused_fuel_at_dock'] ?? 0));
+            } else {
+                $distance = $this->navigation->distances($this->navigation->point($source), $coords);
+                $quote = $this->calculator->quoteDistances($distance['normal'], $distance['hyper'], $distance['same'], $ships, $fleet->speedRatio,
+                    $config['multipliers']['travel_time'], $this->catalog->rules()['fuel_ratio_policy']);
+            }
         }
         try {
             $quote['one_way_fuel'] = $this->checkedRecoveryFuel($fleet, $quote['one_way_fuel']);
@@ -194,9 +219,14 @@ final class FleetStationing
             throw new \DomainException('La colonie de repli ne vous appartient plus.');
         }
         if ($quote['distance'] > 0) {
-            $route = $this->navigation->freeze($fleet->navigation['port_recovery']['from'], $this->coords($target), $quote['ships'],
-                $fleet->speedRatio, $this->catalog->rules()['fuel_ratio_policy'], $quote, $at);
+            $route = isset($quote['route']) ? $this->intergalacticNavigation->freeze($quote, $at)
+                : $this->navigation->freeze($fleet->navigation['port_recovery']['from'], $this->coords($target), $quote['ships'],
+                    $fleet->speedRatio, $this->catalog->rules()['fuel_ratio_policy'], $quote, $at);
+            unset($fleet->navigation['return_legs'], $fleet->navigation['return_target']);
             $fleet->navigation = array_replace($fleet->navigation, $route);
+        } elseif (IntergalacticNavigation::usesV2($fleet->navigation)) {
+            $fleet->navigation['return_legs'] = [];
+            $fleet->navigation['return_target'] = $this->coords($target);
         }
         $fleet->navigation['port_recovery']['leg_fuel'] = $quote['one_way_fuel'];
         unset($fleet->navigation['recall']);
@@ -272,8 +302,12 @@ final class FleetStationing
         $ships=$this->fuel->forFleet($fleet,$this->hold->ships($fleet));
         if(!$ships) throw new \DomainException('Vaisseaux indisponibles.');
         $config=$this->catalog->forUniverse($fleet->playerUniverse->universe);
-        $quote=$this->calculator->quote($this->coords($source),$this->coords($target),$ships,$fleet->speedRatio,
-            $config['multipliers']['travel_time'],$this->catalog->rules()['fuel_ratio_policy']);
+        $quote = IntergalacticNavigation::usesV2($fleet->navigation)
+            ? $this->intergalacticNavigation->recoveryQuote($fleet->navigation, $this->coords($source), $this->coords($target), $ships,
+                $fleet->speedRatio, $config['multipliers']['travel_time'], $this->catalog->rules()['fuel_ratio_policy'],
+                $fleet->reservedFuel, (float) ($fleet->cargo['hydrogen'] ?? 0))
+            : $this->calculator->quote($this->coords($source), $this->coords($target), $ships, $fleet->speedRatio,
+                $config['multipliers']['travel_time'], $this->catalog->rules()['fuel_ratio_policy']);
         if($source->id===$target->id) {$quote['seconds']=0;$quote['one_way_fuel']=0.0;}
         $tolerance=max(1e-9,abs($fleet->reservedFuel)*PHP_FLOAT_EPSILON*64);
         if(!is_finite((float)($fleet->cargo['hydrogen']??0)) || !is_finite($fleet->reservedFuel) || $fleet->reservedFuel<0 || $quote['one_way_fuel']>$fleet->reservedFuel+$tolerance
@@ -285,14 +319,20 @@ final class FleetStationing
 
     private function start(Fleet $fleet,Planet $source,array $quote,bool $requireSlots=false): void
     {
-        $target=$quote['target'];$this->manager->lock($target);
+        $target=$quote['target'];
+        if (IntergalacticNavigation::usesV2($fleet->navigation)) {
+            $this->manager->lockCurrent($target);
+        } else {
+            $this->manager->lock($target);
+        }
         if($target->owner?->id!==$fleet->playerUniverse->id) throw new \DomainException('La colonie de repli ne vous appartient plus.');
         if($source->id===$target->id) {$this->install($fleet,$target);return;}
         $this->economicDeployment->clear($fleet);
         $state=$fleet->navigation['station'];$state['leg_fuel']=$quote['one_way_fuel'];
         $refundable = ($fleet->navigation[Fleet::PLANETARY_FUEL_REFUND] ?? false) === true;
-        $fleet->navigation=$this->navigation->freeze($this->coords($source),$this->coords($target),$quote['ships'],
-            $fleet->speedRatio,$this->catalog->rules()['fuel_ratio_policy'],$quote,$this->clock->now());
+        $fleet->navigation = isset($quote['route']) ? $this->intergalacticNavigation->freeze($quote, $this->clock->now())
+            : $this->navigation->freeze($this->coords($source), $this->coords($target), $quote['ships'],
+                $fleet->speedRatio, $this->catalog->rules()['fuel_ratio_policy'], $quote, $this->clock->now());
         if ($refundable) {
             $fleet->navigation[Fleet::PLANETARY_FUEL_REFUND] = true;
         }

@@ -497,7 +497,7 @@ final class FundedProgressionSimulation
         // L'accès dépend des conditions acquises, pas du financement ni de la possession d'une unité.
         foreach ($this->config['catalog'] as $group => $definitions) {
             foreach ($definitions as $slug => $definition) {
-                foreach (GameCatalog::TIERS as $tier) {
+                foreach (GameCatalog::availableTiers($definition) as $tier) {
                     $key = $group . ':' . $slug . ':' . $tier;
                     if (isset($this->access[$key])) {
                         continue;

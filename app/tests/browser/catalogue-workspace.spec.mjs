@@ -26,7 +26,9 @@ async function enter(page) {
     // Ces niveaux synthétiques ne sont écrits que dans la base jetable du parcours.
     for (const [group, table, owner] of [['buildings', 'planet_building', `planet_id`], ['technologies', 'player_technology', `player_universe_id`]]) {
         const names = readdirSync(new URL(`../../config/game/${group}/`, import.meta.url)).map(name => name.replace('.yaml', ''));
-        const values = names.flatMap(slug => ['basic', 'intermediate', 'superior'].map(tier => `(${group === 'buildings' ? planet : member},'${slug}','${tier}',25)`));
+        // La navigation a un seul niveau et n’est pas activée dans cette recette générale.
+        const ranked = names.filter(slug => group !== 'technologies' || slug !== 'intergalactic_navigation');
+        const values = ranked.flatMap(slug => ['basic', 'intermediate', 'superior'].map(tier => `(${group === 'buildings' ? planet : member},'${slug}','${tier}',25)`));
         runIsolatedSql(project, `INSERT INTO ${table}(${owner},slug,tier,level) VALUES ${values.join(',')} ON DUPLICATE KEY UPDATE level=VALUES(level)`);
     }
     runIsolatedSql(project, `UPDATE planet_building SET level=5 WHERE planet_id=${planet} AND slug='mine_metal' AND tier='intermediate'`);

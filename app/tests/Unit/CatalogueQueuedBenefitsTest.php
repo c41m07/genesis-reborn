@@ -44,7 +44,7 @@ final class CatalogueQueuedBenefitsTest extends TestCase
     public function testAllBuildingAndResearchCardsCompareOneLevelDespiteQueuedLevels(): void
     {
         $count = 0;
-        foreach (['buildings', 'technologies'] as $group) foreach ($this->catalog->all($group) as $slug => $base) foreach (GameCatalog::TIERS as $tier) {
+        foreach (['buildings', 'technologies'] as $group) foreach ($this->catalog->all($group) as $slug => $base) foreach (GameCatalog::availableTiers($base) as $tier) {
             $definition = $this->catalog->withTier($base, $tier);
             $actual = [$slug=>array_fill_keys(GameCatalog::TIERS, 1)];
             $preceding = $actual;$preceding[$slug][$tier] = 3;
@@ -55,7 +55,7 @@ final class CatalogueQueuedBenefitsTest extends TestCase
             self::assertSame([$slug=>array_fill_keys(GameCatalog::TIERS, 1)], $actual);
             $count++;
         }
-        self::assertSame(96, $count);
+        self::assertSame(97, $count);
     }
 
     public function testLaboratoryShipyardAndBunkerDoNotAddQueuedBonuses(): void
@@ -74,7 +74,7 @@ final class CatalogueQueuedBenefitsTest extends TestCase
         $count = 0;
         foreach (['buildings', 'technologies'] as $group) {
             foreach ($this->catalog->all($group) as $slug => $base) {
-                foreach (GameCatalog::TIERS as $tier) {
+                foreach (GameCatalog::availableTiers($base) as $tier) {
                     $definition = $this->catalog->withTier($base, $tier);
                     $target = (int) ($definition['effect']['tier_max_levels'][$tier] ?? $definition['max_level'] ?? 4);
                     $owned = [$slug => array_fill_keys(GameCatalog::TIERS, 1)];
@@ -93,7 +93,7 @@ final class CatalogueQueuedBenefitsTest extends TestCase
                 }
             }
         }
-        self::assertSame(96, $count);
+        self::assertSame(97, $count);
         self::assertSame([], $this->insights->benefits(['slug' => 'synthetic_no_effect'], 'technologies', null, $this->planet, [], [], $this->context));
         self::assertSame([], $this->insights->benefits(['slug' => 'synthetic_no_effect'], 'buildings', null, $this->planet, [], [], $this->context));
     }

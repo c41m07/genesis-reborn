@@ -1,0 +1,205 @@
+# Navigation intergalactique — préparation technique
+
+Ce document décrit un lot **fermé par défaut**, commencé sur `dev` à
+`3dd323f5`. La recette isolée couvre les missions civiles et l’attaque
+ordinaire. La publication du catalogue et les nouveaux départs sont fermés
+par défaut ; la projection des flottes sur Galaxie reste à raccorder.
+
+## Résultat attendu du premier lot joueur
+
+Une fois la seconde galaxie créée et ouverte par l’administration, un joueur ayant
+recherché **Navigation intergalactique** peut choisir un système de l’autre
+galaxie, voir un devis de trajet et de carburant propre à cette destination, puis
+suivre le vol et le retour. Deux planètes avec les mêmes numéros de système et de
+position dans deux galaxies différentes ne sont jamais assimilées. La fermeture
+des nouveaux départs ne bloque ni l’arrivée, ni le rappel, ni la récupération
+des flottes déjà envoyées.
+
+Décisions validées le 4 décembre 2026 : **Navigation intergalactique** est
+une recherche permanente de niveau unique, accessible après **Réseau de
+propulsion interstellaire** (`vector_propulsion:superior`) niveau **5**. La
+traversée de référence est de **500 UA dans les deux sens**. Les missions
+incluent l’exploration, la colonisation, le transport et le stationnement entre
+propres colonies, **ainsi que l’attaque**. Les nouveaux
+empires sont affectés à A en priorité, à B seulement si A n’a plus de planète
+admissible et que B est ouverte et éligible. La protection débutant habituelle
+s’applique dans les deux sens, sans changement du combat à l’intérieur d’une galaxie. Les règles existantes de
+découverte, de planète colonisable et de limite de colonies s’appliquent en plus.
+La recherche coûte 20 000 métal, 15 000 nano, 25 000 hydrogène, 5 000
+antimatière, plus l’électricité habituelle, et prend 12 h avant modificateurs.
+L’ouverture des missions non validées est hors périmètre. Aucune valeur de test
+ne constitue un réglage de jeu. Les 500 UA sont la référence à proposer dans l’interface
+d’ouverture, pas un repli implicite lorsqu’un corridor n’est pas configuré.
+
+## Contrats de frontière
+
+- **Administration** : distinguer la génération (non visible par les joueurs),
+  l’ouverture des nouveaux trajets et l’éligibilité comme lieu de départ pour
+  les nouveaux empires. Identifiants d’univers, de galaxies et de systèmes
+  persistants ; nom d’affichage de la galaxie non utilisé dans les calculs.
+  Une traversée relie deux systèmes d’accès du même univers et de galaxies
+  différentes, via une distance positive explicitement configurée. Le corridor
+  doit avoir un identifiant et une révision, modifiés uniquement pour les
+  nouveaux devis.
+- **Devis et envoi** : utiliser le même service de droits pour filtrer les
+  destinations, ouvrir un lien profond, établir un devis et confirmer le départ.
+  Filtrer avant d’exposer les détails d’un système. Avant tout débit, sous les
+  verrous du départ, revérifier univers, droits, progression, trajet ouvert,
+  composition et fret. Signer l’identifiant/la révision, les deux extrémités, les
+  segments, la durée et les paramètres de prix ; à signature devenue obsolète,
+  redemander une confirmation et ne rien débiter. Réutiliser le parcours
+  transactionnel de Flottes, ses reçus et le contrôle de prix existant.
+- **Trajet** : garder `FleetNavigation` et ses contrats `version: 1` et anciens
+  vols tels quels pour les mouvements déjà permis. Version 2 fige les segments
+  locaux `spiral-v1`, la traversée (A → B ou B → A, distance indépendante des
+  identifiants et coordonnées), les secondes et la part de réserve de chaque
+  segment. Une flotte en traversée est « en transit », sans position fictive sur
+  l’une des cartes. Les segments de retour actifs sont distincts du trajet
+  accepté. Établir la durée de bout en bout ; ne pas répéter le minimum de trajet
+  pour chaque segment. Le noyau exprime la traversée en unités équivalentes de
+  trajet hyperspatial, sans fixer sa valeur ni la convertir en tarif final.
+- **Règlement** : reprendre les règles d’aller-retour, la réserve dédiée et
+  le stockage de Flottes ; distinguer réservoir et soute, réserver sans double
+  débit. Un rappel rebrousse le chemin parcouru, y compris au milieu du corridor,
+  et le retour ordinaire inverse le trajet gelé après l’arrivée. En cas de port
+  perdu, un trajet de repli peut utiliser le corridor accepté même s’il est
+  désormais fermé aux départs. Retenir une colonie possédée et joignable, et
+  revérifier sa propriété à l’arrivée. Aucun emprunt sur le fret d’hydrogène ;
+  aucune perte d’unités ou de fret si aucun retour n’est finançable. Conserver
+  les procédures de flotte en attente et les notifications, avec jeton renouvelé
+  et rejet des anciens messages pour interdire les effets en double.
+
+## Branchement de recette et verrou d’ouverture
+
+Points de convergence : sélecteurs de `DestinationCatalogue` et préparation
+des cartes, `FleetService::quote/send`, `FleetRecallPlanner`,
+`FleetStationing` et règlement de l’arrivée/du retour par le worker.
+Le devis confirmé, l’arrivée, le retour et le rappel sur l’origine sont
+raccordés pour le banc de recette. Une nouvelle configuration ne doit jamais
+relancer un ancien départ, ni modifier un devis ou des délais v1.
+
+Le drapeau d’application `INTERGALACTIC_DEPARTURES_ENABLED` est à `0` par
+défaut. Une recette isolée peut le mettre à `1` et ajouter dans
+`Universe::gameSettings['intergalactic_corridors']` une liste d’entrées
+`{id, revision, first_system_id, second_system_id, distance, open}`. Les IDs
+et la révision sont des entiers positifs, les deux systèmes appartiennent à
+deux galaxies du même univers et `distance` est une valeur numérique positive
+sans défaut. Une seule entrée ouverte est admise par paire ; toute modification
+du corridor incrémente sa révision. La preuve d’accès est
+`PlayerTechnology(intergalactic_navigation, basic, level >= 1)` pour le joueur
+dans cet univers. Cette preuve est attribuée par la file de recherche normale,
+après l’échéance. Le catalogue garde la fiche connue pour les points et les
+commandes historiques, mais n’autorise pas d’achat tant que le lot est fermé.
+
+En recette, l’aperçu administratif n’écrit rien. Sa confirmation crée la
+galaxie, le corridor ouvert de 500 UA, l’ordre de placement des nouveaux
+empires et l’audit dans une seule transaction sous verrou d’univers, après
+persistance des systèmes d’accès. Si un raccordement est fermé ou si le
+drapeau des départs est coupé, les nouvelles inscriptions ne basculent pas
+vers une galaxie devenue inaccessible. Les flottes déjà planifiées conservent
+leurs trajets et les empires existants restent en place.
+
+**L’ouverture administrative reste bloquée en production**, indépendamment
+du drapeau des départs. Le repli en traversée est branché ; la recette commune
+de la carte et des missions doit encore être validée avant toute mise en service.
+Une attaque utilise le combat ordinaire et le retour prévu ; aucun droit
+d’espionnage, de conquête, d’orbite ou de renfort intergalactique n’est créé.
+
+Recette obligatoire avant ouverture :
+
+1. Depuis Admin dans un univers déjà joué, générer B sans toucher à A et sans
+   placer de nouvel empire en B tant que A a une place admissible ; saturer A
+   et vérifier le basculement vers B ouverte. Le second envoi du formulaire ne
+   doit pas ajouter de doublon.
+2. Depuis Flottes, confirmer que les destinations restent indisponibles sans
+   recherche et que le refus direct n’écrit ni vol ni débit. Après déblocage,
+   comparer devis, débit, réserves et rapports pour chaque mission permise,
+   d’A vers B et de B vers A ; vérifier transports vers tiers, espionnage
+   et URL d’un autre univers interdits. Tester l’attaque découverte et autorisée
+   et les refus (protection débutant, vacances, diplomatie, cible devenue
+   inéligible) ; les alertes et vues intergalactiques doivent apparaître pour les
+   mêmes joueurs et selon les mêmes seuils que les attaques existantes.
+3. Fermer les nouveaux départs avant, pendant et après une traversée : tester
+   l’aller déjà prévu, le retour, le rappel, la perte d’une colonie et l’absence
+   de repli ; rejouer les messages et tester des décisions concurrentes pour
+   confirmer qu’aucune flotte, cargaison ou livraison n’est doublée.
+4. Vérifier Galaxie et Flottes (dont clavier/mobile) : coordonnées non ambiguës,
+   aucun secteur fictif en transit, progression et échéances correctes. Comparer
+   aux vols v1 avant/après, puis exercer la recette en MariaDB isolée. Marquer
+   les règles de jeu et le carnet des décisions avec les valeurs validées lors
+   du branchement, pas celles des tests.
+
+## Recherche et calibration du corridor (candidats, pas de configuration)
+
+Réutiliser le catalogue Récherches et sa file : une définition de recherche
+`intergalactic_navigation`, un seul rang disponible et un seul niveau (pas de
+nouvelle courbe de vitesse). Le prérequis de niveau 5 vient de la définition réelle
+`vector_propulsion:superior`, et le calcul des prérequis reste celui du catalogue.
+La disponibilité d’un rang doit être partagée par le catalogue, les commandes,
+les bons de recherche et les pages de détail/du guide. Aujourd’hui
+`GameCatalog::withTier` applique chacun des trois rangs par défaut et
+`ColonyView` les rend tous ; masquer deux cartes sans bloquer leur devis et
+leur achat ne garantirait pas une recherche unique. Le droit de départ doit
+exiger le niveau **acquis**, pas simplement placé en file.
+
+Échantillon calculé sur le catalogue versionné : un vaisseau, vitesse de mission
+100 %, sans boost, exploration de l’entrée de système pour la sonde, départ et
+arrivée en position 5 pour cargo/colonisateur, aux deux accès du corridor.
+Propulsion B/I/S `10/8/5` pour l’exemple (+10,06 %). Le temps est celui de
+l’aller, l’hydrogène est réservé pour l’aller-retour, sans mise en orbite.
+Les multiplicateurs `1` et `0,01` sont ceux des univers versionnés
+`omega-1` (standard) et `turbo-1` (laboratoire), **non ceux d’AlphaTest**.
+
+| Distance candidate | Vaisseau | Omega · aller | Turbo · aller | H réservé A/R |
+| --- | --- | ---: | ---: | ---: |
+| 500 UA | Sonde Sup. | 1 min | 1 min | 41 |
+| 500 UA | Colonisateur Bas. | 1 h 54 min | 1 min 09 s | 630 |
+| 500 UA | Cargo de ligne Bas. | 1 h 45 min | 1 min 04 s | 420 |
+| 1 000 UA | Sonde Sup. | 1 min | 1 min | 81 |
+| 1 000 UA | Colonisateur Bas. | 2 h 51 min | 1 min 43 s | 1 230 |
+| 1 000 UA | Cargo de ligne Bas. | 2 h 38 min | 1 min 35 s | 820 |
+
+**Choix confirmé :** 500 UA et propulsion Supérieure niveau 5. La variante
+1 000 UA aurait ajouté environ 53 minutes au fret à l’aller, sans ralentir
+la sonde, déjà au plancher. Si la reconnaissance doit
+elle aussi ressentir le changement de galaxie, tester séparément une durée
+minimale propre au corridor, non un allongement arbitraire de sa distance.
+Les déplacements locaux entre les planètes réelles et les accès peuvent
+allonger les durées ; choisir les accès et contrôler les routes les plus longues
+avant de fixer le barème.
+
+## Vérifications d’intégration à ne pas sauter
+
+- Flottes : le devis de session actuel ne mémorise pas le trajet ; étendre
+  `FleetController::rememberDepartureQuote` et `FleetService::send` pour
+  comparer la signature de corridor, y compris si le prix ne change pas.
+  La mission rapide de Galaxie appelle actuellement `send` sans devis
+  confirmé : elle est refusée pour un départ intergalactique tant qu’elle ne
+  sait pas rediriger vers la préparation ou confirmer les mêmes données.
+- Combat : `CombatEventService::canAttack` est réutilisé au devis, sous les
+  verrous du départ et à l’arrivée, avec les conventions de protection, de
+  pacte, d’occupation et de score déjà appliquées. À la résolution, les
+  survivants reprennent le trajet figé ; l’ouverture courante du corridor
+  n’intervient pas. Le préavis existant est calculé par `AttackDetection` depuis
+  la chronologie de la flotte. La notification v2 au contact ne révèle pas
+  l’origine non découverte. `FleetVisibility` et
+  `GuildRelayProjection` lisent des jambes v1 (`hyper`) : introduire la
+  projection v2 locale et sélectionner la route active, pas le mouvement
+  aller pour un retour ou un repli. Aucun point projeté dans le corridor ;
+  ne pas déduire une origine ou des trajets antérieurs d’un contact détecté
+  dans un système connu.
+- Flotte en repli : à l’échéance, seul le carburant réservé après règlement du
+  trajet permet de rejoindre une colonie possédée des deux côtés du corridor
+  figé. Si aucune n'est atteignable, la flotte conserve ses unités et son fret
+  dans l'état « En attente » et peut reprendre depuis Flottes. Pour le rappel
+  en vol dont le port est déjà perdu, le calcul compare les sorties physiques
+  depuis les deux extrémités du tronçon actif, puis prépare le retour admissible
+  le plus rapide vers la colonie choisie. Le tronçon partiel peut porter
+  `start_fraction` et, pour une colonie située au milieu d'un tronçon normal,
+  `end_fraction`. Les coordonnées de la colonie réelle sont `return_target`.
+  Un rappel sans réserve suffisante ne change ni l'itinéraire ni le fret :
+  à l'échéance, le règlement peut replier ou mettre en attente la flotte au
+  point d'arrivée réel. Si la colonie de repli est à son tour perdue,
+  le reliquat de carburant du rappel reste disponible pour un autre repli.
+  Aucun de ces parcours ne relit l'état courant d'ouverture et les anciens
+  jetons d'arrivée ou de rappel ne peuvent pas régler un second trajet.

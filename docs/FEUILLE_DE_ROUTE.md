@@ -1,5 +1,31 @@
 # Roadmap Genesis Reborn
 
+## Extension galactique · aperçu admin — 4 décembre 2026
+
+**Complexité 4/5.** Dans **Admin → Univers → Gérer → Ajouter une galaxie**,
+l’aperçu indique le nom de la galaxie, le nombre de systèmes (1 à 100) et neuf
+emplacements planétaires par système. Il montre les passages et un corridor de 500 UA dans les
+deux sens, en plus des déplacements locaux. Les passages proposés se trouvent au
+plus près du centre géométrique de chaque carte ; s’il existe plusieurs
+galaxies, l’administrateur choisit explicitement celle à raccorder. L’aperçu
+ne crée ni galaxie ni corridor.
+
+Sur la base de recette, la confirmation liée à l’aperçu revalide sous verrou
+l’univers ouvert, la carte, le registre du trajet et le rôle de l’administrateur.
+La transaction crée la galaxie sans changer les systèmes, planètes ou flottes
+préexistants, ouvre le corridor, ajoute la galaxie en dernier dans l’ordre des
+premiers départs et inscrit l’action au journal. Un aperçu périmé, un rejeu ou
+une sixième galaxie est refusé. La création ne dépose jamais une galaxie fermée
+entre deux actions. Pas de migration requise.
+
+L’ouverture admin est bloquée en production, même si
+`INTERGALACTIC_DEPARTURES_ENABLED=1`. En développement et en test, le
+drapeau est à `0` par défaut. Les nouvelles routes du jeu restent soumises à
+la recherche **Navigation intergalactique** et aux protections existantes.
+Le [tirage de première planète](REGLES.md#première-planète-dun-univers-agrandi)
+continue de favoriser la première galaxie, sans repli vers une galaxie isolée
+ou inaccessible.
+
 ## Repli après perte du port — 4 décembre 2026
 
 Les flottes ordinaires cherchent un port possédé après un changement de

@@ -49,6 +49,7 @@ final class AdminDisplayLabels
         'weekly_rotation_disabled' => 'Rotation hebdomadaire désactivée',
         'weekly_rotation_cancelled' => 'Occurrence hebdomadaire annulée',
         'universe_created' => 'Univers créé',
+        'universe_galaxy_opened' => 'Galaxie ouverte',
         'universe_permanently_deleted' => 'Univers supprimé',
         'universe_schedule_change' => 'Calendrier de l’univers modifié',
         'universe_settings_change' => 'Règles de l’univers modifiées',

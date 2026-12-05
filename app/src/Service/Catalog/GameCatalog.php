@@ -11,7 +11,10 @@ final class GameCatalog
     // Les anciens catalogues et instantanés de file partageaient ces poids.
     public const LEGACY_RESEARCH_WEIGHTS = ['basic' => 1, 'intermediate' => 1.25, 'superior' => 1.5625];
 
-    public function __construct(#[Autowire('%kernel.project_dir%/config/game')] string $dir)
+    public function __construct(
+        #[Autowire('%kernel.project_dir%/config/game')] string $dir,
+        #[Autowire('%env(bool:INTERGALACTIC_DEPARTURES_ENABLED)%')] private readonly bool $intergalacticNavigationEnabled = false,
+    )
     {
         foreach (['buildings','technologies','ships','defenses','universes'] as $group) {
             foreach (glob($dir.'/'.$group.'/*.yaml') as $file) {
@@ -213,13 +216,34 @@ final class GameCatalog
     {
         return $this->withTier($this->getForUniverse($universe,$group,$slug),$tier);
     }
+    /** @return list<string> Les anciens éléments gardent leurs trois rangs. */
+    public static function availableTiers(array $definition): array
+    {
+        return array_values(array_intersect(self::TIERS, $definition['available_tiers'] ?? self::TIERS));
+    }
+
+    /** Le paramètre d'ouverture ne supprime pas les définitions historiques ni leurs coûts. */
+    public function isAvailable(array $definition): bool
+    {
+        return match ($definition['activation'] ?? null) {
+            null => true,
+            'intergalactic_navigation' => $this->intergalacticNavigationEnabled,
+            default => false,
+        };
+    }
+
     public function withTier(array $definition,string $tier):array
     {
-        if(!in_array($tier,self::TIERS,true))throw new \DomainException('Rang de progression invalide.');
+        if (!in_array($tier, self::TIERS, true)) {
+            throw new \DomainException('Rang de progression invalide.');
+        }
+        if (!in_array($tier, self::availableTiers($definition), true)) {
+            throw new \DomainException('Rang de progression indisponible pour cet élément.');
+        }
         $factor=self::tierFactor($tier);
         $definition['_tier']=$tier;
         $definition['_tier_factor']=$factor;
-        $definition['_tier_label']=$this->tiers()[$tier]['label'];
+        $definition['_tier_label'] = count(self::availableTiers($definition)) === 1 ? 'Niveau unique' : $this->tiers()[$tier]['label'];
         $tierMaxLevels = $definition['tier_max_levels'] ?? [];
         if (array_key_exists($tier, $tierMaxLevels)) {
             // Le guide distingue les rangs sans plafond par l’absence de la clé.

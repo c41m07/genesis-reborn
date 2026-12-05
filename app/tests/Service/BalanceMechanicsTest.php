@@ -88,7 +88,7 @@ final class BalanceMechanicsTest extends TestCase
         $catalog = $this->catalog();
         foreach (['buildings', 'technologies', 'ships', 'defenses'] as $group) {
             foreach ($catalog->all($group) as $definition) {
-                foreach (GameCatalog::TIERS as $tier) {
+                foreach (GameCatalog::availableTiers($definition) as $tier) {
                     $costs = $catalog->costs($catalog->withTier($definition, $tier));
                     self::assertSame(['metal', 'nano', 'antimatter', 'hydrogen'], array_keys($costs));
                     foreach ($costs as $amount) {
