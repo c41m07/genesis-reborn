@@ -6,6 +6,19 @@ use Doctrine\ORM\Mapping as ORM;
 class Universe
 {
     public const PIRATE_CAMPAIGN_FEATURE = 'pirate_campaign_enabled';
+    public const NAVIGATION = 'intergalactic_navigation';
+    public const GUILD_HALL = 'guild_hall';
+    public const NORTHPOL = 'northpol_publication';
+    public const FORGOTTEN_EMPIRES = 'forgotten_empires';
+    public const INACTIVITY_WARNINGS = 'inactivity_warnings';
+
+    /** Les univers antérieurs au formulaire conservent leur réglage historique. */
+    public function featureEnabled(string $key, bool $fallback): bool
+    {
+        return ($this->gameSettings['features'][$key] ?? $fallback) === true;
+    }
+
+    public const STARTING_GALAXY_ORDER = 'starting_galaxy_order';
 
     /** L’option est active pour les univers existants et nouveaux, sauf désactivation explicite. */
     public function pirateCampaignEnabled(): bool

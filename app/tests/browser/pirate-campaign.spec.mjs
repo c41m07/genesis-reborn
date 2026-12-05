@@ -74,7 +74,7 @@ test('Campagne pirate : navigation, briefing discret et reconnaissance sans Java
   await expect(page.getByText('Flotte pirate révélée', { exact: true })).toHaveCount(0);
   await expect(page.locator('.pirate-campaign-intel--embedded')).toHaveCount(0);
   const shipForm = page.getByRole('region', { name: 'Préparer la reconnaissance', exact: true });
-  await expect(shipForm).toContainText('Drone d’observation');
+  await expect(shipForm).toContainText('Sonde d’observation');
   await expect(shipForm.getByRole('button', { name: 'Envoyer la sonde', exact: true })).toBeVisible();
   for (const width of [1440, 768, 390, 360]) {
     await page.setViewportSize({ width, height: 900 });

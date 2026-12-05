@@ -70,7 +70,7 @@ final class AdventCreditController extends AbstractController
         $response = $this->render('player/advent_credit.html.twig', [
             'calendarVisible' => $windows->isVisible($membership->universe, $id), 'editionId' => $id, 'claimId' => $claimId, 'membership' => $membership, 'offer' => $offer, 'research' => $research,
             'planets' => $game->colonyChoices($membership), 'selectedPlanet' => $planetId, 'selection' => $selection,
-            'technologies' => $research ? $catalog->forUniverse($membership->universe)['catalog']['technologies'] : [],
+            'technologies' => $research ? array_filter($catalog->forUniverse($membership->universe)['catalog']['technologies'], $catalog->isAvailable(...)) : [],
             'ranks' => $catalog->tiers(), 'ships' => $catalog->all('ships'), 'resources' => AdventGifts::RESOURCES,
             'creditDoor' => $credit['door'], 'quote' => $quote, 'error' => $error, 'requestKey' => $quote === null ? null : bin2hex(random_bytes(16)),
         ], new Response(status: $error === null ? 200 : 422));

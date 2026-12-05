@@ -237,6 +237,45 @@ final class EmpireReconstructionTest extends KernelTestCase
         self::assertNull($state->queueItem);
     }
 
+    public function testReenablingTheUniverseRestoresOutstandingDeadlinesOnce(): void
+    {
+        $ship = $this->ship('fighter', 1);
+        $state = $this->convert();
+        $ship->quantity = 0;
+        $this->em->flush();
+        $occupation = $this->occupation();
+        $this->afterCombat();
+        $this->clock->sleep(300);
+        $universe = $this->member->universe;
+        $admin = $occupation->occupant->player;
+        $service = self::getContainer()->get(\App\Service\Admin\AdminService::class);
+        $settings = [
+            'multipliers' => array_fill_keys(['building_time', 'research_time', 'ship_build_time', 'resource_production', 'travel_time'], 1),
+            'limits' => ['max_planets' => 5, 'max_fleet_size' => 100],
+            'features' => [Universe::FORGOTTEN_EMPIRES => false],
+        ];
+        $service->setUniverseSettings($admin, $universe->id, $settings);
+        self::assertSame('disabled', $this->rebuild());
+        $sql = $this->em->getConnection();
+        $sql->executeStatement("DELETE FROM outbox_message WHERE kind IN ('reconstruction','occupation')");
+        $settings['features'][Universe::FORGOTTEN_EMPIRES] = true;
+        $service->setUniverseSettings($admin, $universe->id, $settings);
+        $service->setUniverseSettings($admin, $universe->id, $settings);
+        $outbox = $this->em->getRepository(OutboxMessage::class);
+        foreach ([
+            ['reconstruction', $state->id, $state->dispatchToken, $state->nextAt],
+            ['occupation', $occupation->id, $occupation->dispatchToken, $occupation->captureAt],
+        ] as [$kind, $id, $token, $expected]) {
+            $messages = $outbox->findBy(['kind' => $kind, 'targetId' => $id]);
+            self::assertCount(1, $messages);
+            self::assertSame($token, $messages[0]->token);
+            self::assertEquals($expected, $messages[0]->dueAt);
+        }
+        $token = $state->dispatchToken;
+        self::assertSame('started', $this->service()->rebuild($state->id, $token));
+        self::assertSame('stale', $this->service()->rebuild($state->id, $token));
+    }
+
     public function testRelayDeliversReconstructionToTheHandlerAndReplayDoesNotSpendTwice(): void
     {
         $ship=$this->ship('fighter',1);$state=$this->convert();$ship->quantity=0;$this->em->flush();$this->afterCombat();

@@ -8,7 +8,7 @@ use App\Service\Catalog\GameCatalog;
 use PHPUnit\Framework\TestCase;
 final class CostDistributionCandidateTest extends TestCase
 {
-    public function testAll156BudgetsIncludingDefensesAreConservedWithoutChangingTheSourceCatalog(): void
+    public function testAll157BudgetsIncludingDefensesAreConservedWithoutChangingTheSourceCatalog(): void
     {
         $catalog = new GameCatalog(dirname(__DIR__, 2) . '/config/game');
         $universe = new Universe();
@@ -16,7 +16,7 @@ final class CostDistributionCandidateTest extends TestCase
         $universe->name = 'Candidat';
         $before = $catalog->forUniverse($universe);
         $report = (new CostDistributionCandidate($catalog))->compare($universe);
-        self::assertCount(156, $report['profiles']);
+        self::assertCount(157, $report['profiles']);
         self::assertSame($before, $catalog->forUniverse($universe));
         foreach ($report['profiles'] as $row) {
             self::assertSame($row['value'], CostDistributionCandidate::value($row['candidate']), $row['slug'] . '/' . $row['tier']);
@@ -69,7 +69,7 @@ final class CostDistributionCandidateTest extends TestCase
                     $changed++;
                 }
             }
-            self::assertSame(52, $changed);
+            self::assertSame($selected === 'basic' ? 53 : 52, $changed);
             self::assertSame($before, $catalog->forUniverse($universe));
             self::assertSame([], $universe->gameSettings);
         }
@@ -97,7 +97,7 @@ final class CostDistributionCandidateTest extends TestCase
             'superior' => ['metal'=>25, 'nano'=>35, 'antimatter'=>30, 'hydrogen'=>10],
         ];
         $report = (new CostDistributionCandidate($catalog))->compare($universe, GameCatalog::TIERS, $profiles);
-        self::assertCount(156, $report['profiles']);
+        self::assertCount(157, $report['profiles']);
         foreach ($report['profiles'] as $row) {
             self::assertSame($row['value'], CostDistributionCandidate::value($row['candidate']));
             foreach ($row['candidate'] as $amount) {

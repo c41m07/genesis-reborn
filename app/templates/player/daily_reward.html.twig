@@ -26,7 +26,7 @@
         <dl class="daily-reward-resource-lines daily-board-kpis" aria-label="Contenu du lot">
             <div><dt>{{ status.reward.label }}</dt><dd>{{ status.reward.description }}</dd></div>
         </dl>
-        <p id="daily-reward-rules">Le bonus dure cinq heures après activation. Utilisez-le dans les sept jours suivant le retrait. Si vous manquez un jour, le cycle ne repart pas à zéro.</p>
+        <p id="daily-reward-rules">Le bonus dure cinq heures après activation. Vous pouvez le conserver en réserve sans limite de temps. Si vous manquez un jour, le cycle ne repart pas à zéro.</p>
         <p id="daily-reward-destination">Destination : <a href="{{ path('app_boosts') }}">Inventaire de votre empire</a>.</p>
         {% include 'player/_daily_reward_claim_form.html.twig' with {
             planet: planet,

@@ -30,7 +30,7 @@
                     <option value="">Choisir un prochain niveau à vérifier</option>
                     {% for rank, tier in ranks %}
                         <optgroup label="{{ tier.label }}">
-                            {% for slug, technology in technologies %}
+                            {% for slug, technology in technologies|filter(technology => technology.available_tiers is not defined or rank in technology.available_tiers) %}
                                 {% set key = slug ~ ':' ~ rank %}
                                 <option value="{{ key }}"{{ selection == key ? ' selected' }}>{{ technology.tier_labels[rank]|default(technology.label) }}</option>
                             {% endfor %}

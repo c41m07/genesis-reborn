@@ -1,5 +1,15 @@
 # Synthèse de conception
 
+## Évolution validée de la Bourse
+
+La future Bourse sera propre à chaque galaxie. La colonie utilisera par défaut sa station locale et pourra rejoindre une station distante par convoi intergalactique. La version jouable conserve actuellement la station unique de l’univers. [Décision et périmètre](BOURSE_DE_RESSOURCES.md#évolution-validée-des-stations).
+
+## Fonctionnalités par univers
+
+Dans **Admin → Univers**, **Créer un univers** et **Gérer → Règles de jeu → Fonctionnalités** proposent les mêmes huit cases. Les guildes, la conquête PNJ, la campagne pirate, le Hall de guilde et la navigation intergalactique sont précochés à la création. Le Hall requiert aussi les guildes. Voyager entre galaxies demande la recherche terminée et un corridor ouvert. Une fois la navigation autorisée dans les règles de cet univers, un administrateur peut y ajouter une galaxie en production après aperçu et confirmation.
+
+Trois cases sont décochées à la création : publication de Northpol, empires oubliés (vacances, conversion à J30 et occupations), courriels d’inactivité à J14 et J27. Autoriser Northpol donne accès à la publication manuelle d’une édition. Les éditions déjà publiées et les vols déjà engagés suivent leurs échéances. Les traitements planifiés de conversion et d’envoi vérifient l’univers au moment de l’action. Réactiver les empires oubliés reprend les occupations et les reconstructions en attente à leur échéance initiale. Les réglages de messagerie, de vérification des comptes et d’alertes techniques restent communs à l’instance.
+
 ## Bonus temporaires de production
 
 La modification d’un bonus guidé en cours s’applique à partir de l’enregistrement administratif. Le taux de chaque période reste acquis, même si les stocks de la colonie n’ont pas encore été synchronisés. Une annulation ou un retrait arrête seulement le bonus à venir.
@@ -30,11 +40,13 @@ Le **Parasite violet** peut viser le métal, le nano, l’hydrogène, l’antima
 
 La poursuite de Voraclys figure dans les alertes urgentes du propriétaire dès son départ et jusqu’à l’impact. Dans la vue générale, « À surveiller » signale son arrivée vers un système où le commandant possède une colonie, puis sa présence pendant son stationnement. Le départ retire le signal de présence.
 
-Le radar de la colonie attaquée détermine le début du préavis. Un relais de surveillance terminé dans un Hall placé transmet ce préavis aux membres actuels de sa guilde, même hors du système du Hall et lorsque la cible est déconnectée. Les contacts anonymes observés localement par le relais gardent leur fonctionnement.
+Le radar de la colonie attaquée détermine le début du préavis. Un relais de surveillance terminé dans un Hall placé permet à ses membres de recevoir les alertes pour leurs colonies et celles des guildes avec lesquelles ils ont une alliance complète directe, même hors du système du Hall et lorsque la cible est déconnectée. Les contacts anonymes observés localement par le relais gardent leur fonctionnement.
+
+Dans le Relais du Hall et en Vue générale, l’information jaune « Mouvements de flotte alliés » signale les départs en attaque contre un ennemi déclaré du commandant qui attaque (hostilité de guilde ou rivalité personnelle effective), y compris les sorties du Centre de commandement. La guilde et ses alliées directes peuvent les suivre. Une colonie couverte par le Relais conserve son préavis radar pour les attaques reçues. Le même encart affiche les missions Défense et Mise en orbite entre deux commandants de la guilde, ou entre un membre et un commandant d’une guilde alliée, dans les deux sens. La liste donne les commandants, les colonies dont le système est connu et les 24 arrivées les plus proches. Un rappel, une arrivée ou la rupture de l’alliance retire le vol à la prochaine actualisation. Les renforts d’occupation, les accords personnels et les simples pactes de défense sont hors de ce partage.
 
 Une flotte en orbite auprès d’un allié reçoit le même préavis pour cette planète. Chez un joueur neutre ou ennemi, elle peut constater le combat si elle était déjà sur place à son ouverture. Deux flottes du même commandant, ou le cumul du relais et de l’orbite, donnent une seule alerte par vol. La présence et les liens diplomatiques sont revérifiés à chaque actualisation.
 
-Le triangle jaune de Vue générale et l’encart Alertes urgentes suivent les menaces actives de l’univers. Les colonies du joueur précèdent les autres. Le rappel retire le vol et l’ouverture effective du combat affiche « Combat en cours ». Galaxie dessine le vol détecté en rouge depuis son origine découverte ou sur un court segment d’approche pour une origine inconnue. L’onglet Liste des systèmes affiche les mouvements hostiles détectés dans la galaxie sélectionnée et ouvre leur tracé. Le relais partage le commandant attaquant, la cible et l’impact. Les effectifs et le fret de la flotte ennemie restent privés pour le simple observateur. Préparer une défense exige toujours un système exploré. Son devis compare l’arrivée des renforts à l’impact actuel.
+En Vue générale, les menaces et les informations alliées se partagent la ligne sous la bannière. Sur mobile, les menaces passent en premier. Le triangle rouge de Vue générale et l’encart Alertes urgentes suivent les menaces actives de l’univers. Les colonies du joueur précèdent les autres. Le rappel retire le vol et l’ouverture effective du combat affiche « Combat en cours ». Galaxie dessine le vol détecté en rouge depuis son origine découverte ou sur un court segment d’approche pour une origine inconnue. L’onglet Liste des systèmes affiche les mouvements hostiles détectés dans la galaxie sélectionnée et ouvre leur tracé. Le relais partage le commandant attaquant, la cible et l’impact. Les effectifs et le fret de la flotte ennemie restent privés pour le simple observateur. Préparer une défense exige toujours un système exploré. Son devis compare l’arrivée des renforts à l’impact actuel.
 
 Lors d’un espionnage détecté, chaque commandant allié ayant des vaisseaux présents en orbite ou en Défense reçoit un avis privé dans Rapports → Espionnage. Une seule fiche indique le lieu et l’heure, même en cas de rejeu de l’arrivée. Le compteur de Rapports est rouge jusqu’à consultation ou archivage du dernier rapport non lu de combat ou d’espionnage. Une mission d’espionnage seule ne déclenche pas le triangle.
 
@@ -319,7 +331,7 @@ Les destroyers, croiseurs, cuirassés et vaisseaux capitaux disposent d’une ar
 Depuis R14, les armes secondaires déclenchent aussi les tirs supplémentaires de la recherche de cadence, sans récursion. Leur cible doit correspondre à la catégorie configurée pour l’arme. Les classes admissibles sont décrites dans le catalogue ; une cible inadmissible ne reçoit aucun tir secondaire, ce qui est différent d’une probabilité de toucher de 0 %.
 
 
-Les noms des cibles de contre sont ceux des familles génériques de coque, communs aux trois rangs. Par exemple, la famille Capital couvre Vaisseau capital, Dreadnought et Vaisseau amiral. Les défenses au sol partagent une famille générique de cible lorsqu’aucune relation particulière à une tourelle n’est définie. La classe cible Chasseur regroupe le Chasseur standard, le Chasseur furtif et l’Intercepteur, à leurs trois rangs. Le Chasseur lourd reste séparé. Un contre exprimé envers ce groupe s’applique à chacun des trois types ; R14 utilise des relations explicites pour distinguer leurs rôles parmi les neuf classes étudiées ; leurs profils de tir offensifs et leurs statistiques restent propres à chaque coque. Lorsque des anciennes relations vers ces membres avaient des coefficients différents pour un même tireur, la classe reprend le coefficient le plus fort, sans cumul.
+Les noms des cibles de contre sont ceux des familles génériques de coque, communs aux trois rangs. Par exemple, la famille Capital couvre Vaisseau capital, Vaisseau de commandement et Vaisseau amiral. Les défenses au sol partagent une famille générique de cible lorsqu’aucune relation particulière à une tourelle n’est définie. La classe cible Chasseur regroupe le Chasseur standard, le Chasseur furtif et l’Intercepteur, à leurs trois rangs. Le Chasseur lourd reste séparé. Un contre exprimé envers ce groupe s’applique à chacun des trois types ; R14 utilise des relations explicites pour distinguer leurs rôles parmi les neuf classes étudiées ; leurs profils de tir offensifs et leurs statistiques restent propres à chaque coque. Lorsque des anciennes relations vers ces membres avaient des coefficients différents pour un même tireur, la classe reprend le coefficient le plus fort, sans cumul.
 
 
 ## R14 Alpha — règles de combat en vigueur depuis le 5 novembre 2026
@@ -779,7 +791,21 @@ du plus récent au plus ancien, avec 50 résultats par page après tri et filtra
 L’archive est personnelle à la participation dans l’univers : retirer un rapport
 de sa liste n’affecte pas celle d’un autre participant. Archive/restauration
 individuelle ou par sélection, sans supprimer ni altérer les rapports d’origine.
-Le retrait définitif depuis les archives masque le rapport pour ce joueur dans les deux listes. **Tout supprimer**, depuis les archives non filtrées, retire tous les rapports archivés de sa participation dans l’univers, toutes pages confondues. Les rapports actifs restent en place, et les autres destinataires conservent leur accès. L’archivage n’accorde aucun droit de consultation supplémentaire.
+Le joueur peut supprimer un rapport ou une sélection depuis Rapports actifs, Rapports classés ou Archives personnelles. Après confirmation, les rapports choisis disparaissent de ses listes et ne sont plus consultables par ce joueur. **Tout supprimer**, depuis les archives non filtrées, retire tous les rapports archivés de sa participation dans l’univers, toutes pages confondues. Les rapports actifs restent en place, et les autres destinataires conservent leur accès. L’archivage n’accorde aucun droit de consultation supplémentaire.
+
+Dans **Préférences → Réception des rapports**, le réglage par catégorie s’applique
+à tous les univers du compte, sans ouvrir l’accès à un rapport d’un autre
+univers. Par défaut, **Normal** conserve l’affichage et les alertes existants.
+**Silencieux** garde la fiche dans les rapports actifs sans pastille du menu
+Rapports ni alerte liée à la fiche. **Classé** la range dans l’onglet Rapports
+classés, sans pastille ni alerte liée à la fiche. Un changement réorganise aussi
+les rapports existants sans les marquer comme lus, les archiver ou les supprimer.
+Les demandes à traiter, les combats où le joueur défend, les échecs de
+livraison et les avis d’espionnage détecté chez le joueur ne sont pas filtrés.
+Un stationnement entraînant une perte de fret garde son avertissement, même
+si vous avez choisi de recevoir sa fiche en mode Silencieux ou Classé.
+Les avertissements d’attaque et autres alertes hors rapport, le journal et
+les archives personnelles restent indépendants.
 
 Un administrateur actif peut attribuer un type/rang de vaisseaux existant au
 stock au sol d’une colonie du joueur désigné. Motif et confirmation obligatoires,
@@ -1115,6 +1141,12 @@ s’installent et chaque silo reçoit ce qui tient. Le surplus du trajet est per
 d’arrivée signale la perte. Le fret déjà à quai reste disponible au déchargement
 manuel. Ce changement ne concerne pas les missions Transport ou les convois de guilde.
 
+Une fois la flotte installée, un rapport privé apparaît dans **Rapports → Économie**
+pour son propriétaire, même sans fret. Il indique la colonie de départ, la base
+effectivement atteinte, les vaisseaux installés et le fret livré ou perdu faute
+de place, hors carburant. Un repli en attente ne donne pas encore de rapport ;
+un rappel ou un repli achevé mentionne la base effectivement atteinte.
+
 Si la destination est perdue, repli vers l’origine si elle reste possédée et
 atteignable avec la réserve, sinon vers la colonie possédée atteignable au trajet
 le plus court selon les formules actuelles. Les égalités sont départagées par
@@ -1127,13 +1159,13 @@ possédée et découverte. Sans solution, l’attente persiste.
 
 ## Défense de Northpol
 
-Le tiroir Événements annonce la prochaine vague ouverte de l’univers actif. **Voir la flotte pirate** ouvre son rapport de détection. La formation révélée provient du plan publié pour cette vague. Les vagues suivantes sont révélées à leur tour. En campagne pirate, le rapport d’espionnage reste accessible après la reconnaissance de la mission.
+Le tiroir Événements annonce la prochaine vague ouverte de l’univers actif. **Voir la flotte pirate** ouvre son rapport de détection. Dès la publication de l’édition, chaque commandant de cet univers peut sélectionner une des douze vagues sur le tableau de défense pour consulter sa formation pirate et son horaire. Le rapport affiche les types, rangs et effectifs figés à la publication. Un départ se prépare uniquement pour une vague encore ouverte. En campagne pirate, le rapport d’espionnage reste accessible après la reconnaissance de la mission.
 
 Northpol accueille tout joueur de l’univers en allié. Le point de rendez-vous ne peut pas être attaqué ni déclaré ennemi. Depuis le tableau, ouvrez **Préparer une flotte**. Une durée de 0 heure engage la flotte sur la vague choisie. Une orbite de 1 à 168 heures réserve aussi son carburant de stationnement. Les survivants défendent ensemble chaque vague qui commence entre leur arrivée incluse et la fin d’orbite exclue. Ils rentrent à l’expiration de l’orbite. Un rappel entre les combats consomme le carburant d’orbite au prorata du temps passé.
 
 Les douze vagues reprennent les flottes des missions pirates T1 1 à 12 dans l’univers de l’édition. Elles débutent toutes les deux heures, de 00 h 30 à 22 h 30 le même jour, heure de Paris. Les journées de changement d’heure ne permettent pas cette cadence et sont exclues de la programmation.
 
-Après résolution des douze vagues, il faut neuf victoires collectives et au moins deux vagues créditées au joueur. Seuls les dégâts effectivement infligés aux pirates donnent un crédit, une fois par joueur et par vague. Chaque bénéficiaire reçoit la valeur catalogue intégrale des pirates détruits sur chacune de ses vagues créditées, y compris les défaites. Les matériaux et les prix unitaires sont ceux de la publication. Par exemple, si deux joueurs éligibles ont contribué à une vague où les pirates détruits valent 300 métal et 100 nano, chacun ajoute 300 métal et 100 nano à son convoi. Une vague sans pirate détruit rapporte zéro.
+Après résolution des douze vagues, il faut neuf victoires collectives et au moins deux vagues créditées au joueur. Chaque joueur dont au moins une flotte participe au combat reçoit un crédit par vague, même avec un transport désarmé, zéro dégât ou une flotte entièrement détruite. Une flotte rappelée avant sa participation ou arrivée après le début de la vague ne donne aucun crédit pour cette vague. Chaque bénéficiaire reçoit la valeur catalogue intégrale des pirates détruits sur chacune de ses vagues créditées, y compris les défaites. Les matériaux et les prix unitaires sont ceux de la publication. Par exemple, si deux joueurs éligibles ont contribué à une vague où les pirates détruits valent 300 métal et 100 nano, chacun ajoute 300 métal et 100 nano à son convoi. Une vague sans pirate détruit rapporte zéro.
 
 Le convoi part et peut être livré dès le dernier résultat, sans durée de trajet supplémentaire. La colonie par défaut est la plus ancienne encore possédée. Le joueur peut désigner une autre de ses colonies avant le départ prévu. Si sa destination est perdue, le joueur peut récupérer le convoi sur une autre colonie possédée. À la livraison, le joueur reçoit une **Boîte de Northpol** dans **Inventaire → Boîtes**, même si les entrepôts de cette colonie sont pleins. Si l’inventaire est plein, la boîte figure dans les récompenses en attente. À chaque retrait, le joueur choisit une de ses colonies et les quantités de chaque matériau, ou le maximum disponible. Seules les unités entières qui tiennent dans les entrepôts sont retirées. Le reliquat peut être envoyé à une autre colonie plus tard. La boîte disparaît une fois vide ou un an après la livraison effective, y compris si elle est en attente. [Guide Northpol](DEFENSE_NORTHPOL.md).
 
@@ -1143,15 +1175,15 @@ L’administration choisit la période de visibilité dans chaque univers. Les p
 
 ## Bourse de ressources
 
-La station commerciale A:0:0, ouverte par univers, échange les quatre matériaux sans électricité. Le lot voyage sur les propres cargos du joueur, protégés en mission commerciale. Un même convoi peut réunir les rangs Basique, Intermédiaire et Supérieur dans la limite de flotte de l’univers. Il est échangé en station après 30 minutes, puis livré après les 30 minutes du retour. Au déchargement, le surplus est placé dans une boîte de ressources de l’empire, y compris après un rappel. Si l’inventaire est plein, la boîte attend une place. Les frais d’essai sont de 2 %. Vendredi à 9 h à Paris, les marchands réapprovisionnent une fraction des ventes réelles hebdomadaires de la station (50 % par défaut), sans dépasser la cible. Leur livraison réduit la rareté des ressources livrées. [Détail du parcours et du stock](BOURSE_DE_RESSOURCES.md).
+Chaque galaxie dispose d’une station commerciale en son centre. Les stations ouvertes par l’administrateur ont chacune leur stock et leurs cours. Le comptoir de la colonie active est sélectionné par défaut et échange les quatre matériaux sans électricité. Le lot voyage sur les propres cargos du joueur, protégés en mission commerciale. Un même convoi peut réunir les rangs Basique, Intermédiaire et Supérieur dans la limite de flotte de l’univers. Chaque trajet local dure 30 minutes. Pour une station dans une autre galaxie, le temps de traversée du corridor s’ajoute aux 30 minutes à l’aller comme au retour. Au déchargement, le surplus est placé dans une boîte de ressources de l’empire, y compris après un rappel. Si l’inventaire est plein, la boîte attend une place. Les frais d’essai sont de 2 %. Vendredi à 9 h à Paris, les marchands réapprovisionnent une fraction des ventes réelles hebdomadaires de la station (50 % par défaut), sans dépasser la cible. Leur livraison réduit la rareté des ressources livrées. [Détail du parcours et du stock](BOURSE_DE_RESSOURCES.md).
 
 Les cours partent de 1 crédit pour l’hydrogène, 2 pour le métal, 4 pour le nano et 8 pour l’antimatière. Ils augmentent sous la réserve cible et diminuent au-dessus, entre 50 et 150 % du cours initial. Le comptoir délivre un devis pour le lot entier. Le troc applique 2 % de frais. La station paie les ventes en crédits après déduction de 2 % et facture les achats avec 2 % de frais. Chaque empire dispose de son propre solde par univers. Le classement affiche les crédits disponibles lors du relevé de minuit ou midi à Paris. Les crédits sont distincts des points de protection.
 
-Sur le marché des joueurs, le vendeur dépose sa cargaison à A:0:0 et fixe le prix unitaire en crédits. La taxe exigible à la publication est calculée sur le prix total au taux de l’univers (2 % par défaut), puis arrondie au centime supérieur. Elle est détruite immédiatement. Un solde insuffisant empêche la publication. Le vendeur reçoit le prix intégral des unités effectivement achetées. Les achats partiels et le retrait des invendus se règlent en station. Retirer une offre ne rembourse pas sa taxe. Un rapatriement volontaire depuis le dépôt nécessite un convoi. Le retour des invendus à échéance est automatique.
+Sur le marché des joueurs, le vendeur dépose sa cargaison dans le dépôt de la station choisie et fixe le prix unitaire en crédits. La taxe exigible à la publication est calculée sur le prix total au taux de l’univers (2 % par défaut), puis arrondie au centime supérieur. Elle est détruite immédiatement. Un solde insuffisant empêche la publication. Le vendeur reçoit le prix intégral des unités effectivement achetées. Les achats partiels et le retrait des invendus se règlent en station. Retirer une offre ne rembourse pas sa taxe. Un rapatriement volontaire depuis le dépôt nécessite un convoi. À échéance, les invendus reviennent sur la colonie de retour de la même galaxie ou au dépôt si le joueur n’y a aucune colonie. Les offres et marchandises restent propres à la station, et les crédits sont communs à l’empire dans son univers.
 
 ## Bonus quotidiens temporaires
 
-Un retrait quotidien par **compte**, tous univers confondus. Le jour change à minuit, heure de Paris. Une date manquée n’efface pas le cycle des sept cadeaux. Le cadeau reste dans l’inventaire de l’univers actif, sans modifier les stocks d’une colonie. En cas d’inventaire plein, l’objet attend une place. Il expire même en attente sept jours (168 h) après le retrait. L’activation manuelle ouvre une fenêtre de cinq heures ; un seul bonus temporaire peut être actif à la fois. Les boosts instantanés déjà détenus restent utilisables séparément.
+Un retrait quotidien par **compte**, tous univers confondus. Le jour change à minuit, heure de Paris. Une date manquée n’efface pas le cycle des sept cadeaux. Le cadeau reste dans l’inventaire de l’univers actif, sans modifier les stocks d’une colonie. En cas d’inventaire plein, l’objet attend une place. Le bonus se conserve sans limite de temps, y compris en attente. Plusieurs exemplaires peuvent rester en réserve. L’activation manuelle ouvre une fenêtre de cinq heures ; un seul bonus temporaire peut être actif à la fois. Remplacer un effet demande de confirmer la perte de son temps restant. Le nouvel exemplaire démarre pour cinq heures, même pour le même effet. Les boosts instantanés déjà détenus restent utilisables séparément.
 
 | Jour | Cadeau | Effet |
 | --- | --- | --- |
@@ -1159,17 +1191,17 @@ Un retrait quotidien par **compte**, tous univers confondus. Le jour change à m
 | 2 | Soutes modulaires | +20 % de capacité de fret pour transport et stationnement, hors réservoir. Chaque mission conserve ses propres règles de dépôt. Pour un stationnement, le surplus qui ne tient pas dans les silos à l’installation est perdu. |
 | 3 | Coffres renforcés | Part d’entrepôt protégée du pillage doublée, de 10 % à 20 % avec le réglage habituel, relevée au début d’un combat. |
 | 4 | Défense renforcée | +10 % de dégâts en défense PvP ; flotte et défenses au sol. |
-| 5 | Offensive renforcée | +10 % de dégâts en attaque PvP. |
+| 5 | Offensive renforcée | +10 % de dégâts en attaque contre les joueurs et les flottes de la campagne pirate. |
 | 6 | Rythme accéléré | Travail des files ×1,25 seulement pendant les cinq heures actives, y compris pour une nouvelle tête de file. |
 | 7 | Production renforcée | Production brute des colonies de l’empire ×1,15 sur le seul intervalle actif ; consommations et plafonds continuent de s’appliquer. |
 
-L’effet combat est figé à l’ouverture du combat et ne s’applique pas aux combats PNJ. Les trajets spécifiques de la Bourse, de la campagne pirate et des convois du Hall ne prennent pas le bonus de vol.
+Le bonus de combat est figé à l’ouverture du combat. Pour la campagne pirate, le bonus offensif est relevé à l’heure prévue d’arrivée de l’escorte. Les trajets spécifiques de la Bourse, de la campagne pirate et des convois du Hall ne prennent pas le bonus de vol.
 
 ## Campagnes pirates
 
 La progression est propre à la participation dans l’univers. Chaque victoire ouvre la mission suivante. À la fin des vingt missions, le dossier passe à la campagne suivante. Les vingt victoires précédentes restent acquises. Le titre de chaque finale est attribué une seule fois par compte et s’équipe dans le profil.
 
-Chaque mission garde les mêmes classes et les mêmes effectifs dans les trois campagnes. Tous les pirates sont de rang Basique en T1, Intermédiaire en T2 et Supérieur en T3. La flotte de chaque nouvelle rencontre reprend les classes déjà rencontrées et ajoute celle du chapitre en cours. Le rapport de reconnaissance révèle les rangs et les effectifs. Le fret dépend de leur coût catalogue dans l’univers et reste figé dès le départ de la sonde. Les dossiers déjà engagés gardent leurs conditions.
+En T1, les pirates sont de rang basique. En T2, chaque mission ajoute aux vaisseaux intermédiaires les 524 basiques de la finale T1. En T3, chaque mission ajoute aux vaisseaux supérieurs ces 524 basiques et les 524 intermédiaires de la finale T2. Au rang de la campagne en cours, chaque chapitre conserve les classes des chapitres précédents. Le rapport de reconnaissance révèle les rangs et les effectifs. Le fret dépend de leur coût catalogue dans l’univers et reste figé dès le départ de la sonde. Les dossiers déjà engagés gardent leurs conditions.
 
 ## Rapports de campagne et fret des convois pirates
 
@@ -1188,3 +1220,38 @@ Le badge Flottes compte les demandes d’orbite reçues qui attendent encore une
 ## Édition du jeu par univers
 
 Le badge manuel disparaît à la visite suivante et préserve le calendrier naturel J14/J30. La conversion administrative est distincte et définitive. Une mission pirate supplémentaire peut proposer plusieurs vagues et un fret fixé avant l’espionnage. Les offres nouvelles expirent par défaut à sept jours ; le taux de mise en vente initial est de 2 %, la station conserve une capacité illimitée par défaut et le marchand remplace par défaut 50 % des ventes dans la limite de la cible de stock. Les réglages sont propres à l’univers. Le vendeur choisit la colonie de retour des invendus. À l’expiration, le stock qui excède sa capacité est perdu. Voir les [éditeurs administratifs](EDITEURS_ADMIN.md).
+
+## Première planète d’un univers agrandi
+
+Après l’ouverture d’une extension, le jeu tire au sort la galaxie du nouvel empire, puis sa planète mère. Chaque galaxie accessible qui possède au moins une planète libre hors PNJ a la même probabilité d’être choisie, quel que soit son nombre de places. La planète est tirée au sort parmi les places libres hors PNJ de cette galaxie.
+
+La première galaxie enregistrée sert de point de départ pour vérifier les corridors. Une autre galaxie est admissible si la navigation intergalactique est activée et qu’un chemin de corridors ouverts la relie à la première. Si toutes les galaxies admissibles sont pleines, l’inscription est refusée. Un joueur qui reprend son empire conserve sa planète.
+
+L’ouverture d’une extension enregistre la liste des galaxies de départ (`starting_galaxy_order`) en même temps que la nouvelle galaxie. Les univers sans cette liste conservent leur tirage historique parmi toutes les planètes libres hors PNJ.
+
+## Navigation intergalactique — règle d’ouverture
+
+Lorsqu’elle est mise en service dans un univers, la recherche **Navigation
+intergalactique** se termine une seule fois après **Réseau de propulsion
+interstellaire (Supérieur) niveau 5**. Le niveau en file ne donne aucun droit
+de départ ; une fois terminé, son accès est permanent pour toutes les colonies
+du joueur dans cet univers, mais un corridor doit être ouvert au départ.
+La recherche dure 12 h avant les modificateurs habituels du laboratoire et
+de l’univers. Elle coûte 20 000 métal, 15 000 nano, 25 000 hydrogène et
+5 000 antimatière, plus l’électricité normale calculée sur la durée du devis.
+
+Chaque galaxie dispose d’une porte en son centre, par exemple A:0, B:0 ou C:0. Une flotte quitte sa colonie, rejoint la porte de départ, traverse directement vers celle de la galaxie choisie puis rejoint sa destination. Une paire sans réglage particulier mesure 2 000 UA dans les deux sens. Les distances locales s’y ajoutent. Une attaque lancée dans la galaxie de la cible suit seulement le trajet local. La fermeture ne bloque pas l’arrivée, le rappel ou le retour
+sur un trajet déjà accepté. Les règles de découverte, les permissions de
+mission et la protection débutant restent applicables.
+
+Si l’origine a changé de propriétaire pendant le voyage, le commandant peut
+choisir une autre de ses colonies reliées par le corridor du trajet engagé,
+avec la réserve embarquée. Un rappel irréalisable ne détourne pas la flotte.
+À l’arrivée, sans port de repli atteignable, elle attend sans coût de séjour :
+les vaisseaux et le fret sont conservés, et le fret d’hydrogène n’est jamais
+consommé comme carburant. Le joueur peut reprendre le trajet depuis Flottes
+lorsqu’une colonie appropriée redevient accessible.
+
+## Modernisation des flottes au Hall
+
+Le Dock accepte plusieurs types et rangs de vaisseaux à quai sur la colonie choisie. Le joueur choisit un rang cible commun, Intermédiaire ou Supérieur. Chaque coque doit partir d’un rang inférieur et chaque rang franchi doit être débloqué sur cette colonie. Le passage du Basique au Supérieur additionne les devis Basique → Intermédiaire et Intermédiaire → Supérieur. La confirmation réserve tous les lots et leurs coûts ensemble. Les lots sont modernisés en parallèle, sans vol ni coût de trajet. À chaque échéance, les coques au rang cible rejoignent la flotte à quai de la colonie d’origine. Si la remise automatique échoue, le propriétaire peut récupérer le lot sur une colonie personnelle depuis « Mes modernisations ».

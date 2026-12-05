@@ -6,6 +6,7 @@ use App\Entity\{CombatLog, DiplomaticReport, EspionageReport, PlayerUniverse, Re
 use App\Manager\GameManager;
 use App\Repository\{GameRepository, NorthpolReportRepository, PirateReportRepository, VoraclysReportRepository};
 use App\Service\Fleet\EspionageReportReader;
+use App\Service\Report\ReportReception;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
@@ -33,6 +34,7 @@ final class ReportArchiveService
         bool $archived,
         int $page,
         ?\App\Service\Search\SearchCriteria $criteria = null,
+        bool $filed = false,
     ): array
     {
         $page = max(1, min(1000000, $page));
@@ -52,7 +54,16 @@ final class ReportArchiveService
             .NorthpolReportRepository::SOURCE.' WHERE '.NorthpolReportRepository::ACCESS;
         $now = NorthpolReportRepository::utcParameter($this->clock->now());
         $params = ['member' => $member->id, 'universe' => $member->universe->id, 'northpolNow' => $now];
+        $reception = $archived ? [] : ReportReception::modes($member);
         foreach ($queries as $kind => &$sql) {
+            if (!$archived && ($filed || $reception !== [])) {
+                $predicate = ReportReception::predicate($kind, $reception, [ReportReception::FILED]);
+                if ($filed) {
+                    $sql .= ' AND ('.($predicate ?? '1 = 0').')';
+                } elseif ($predicate !== null) {
+                    $sql .= ' AND NOT ('.$predicate.')';
+                }
+            }
             if ($criteria) {
                 $date = match ($kind) {
                     'combat' => 'r.resolved_at',
@@ -187,6 +198,11 @@ final class ReportArchiveService
         $this->apply($member, $keys, 'remove');
     }
 
+    public function removeUnarchived(PlayerUniverse $member, array $keys): void
+    {
+        $this->apply($member, $keys, 'remove_unarchived');
+    }
+
     public function removeAllFromArchives(PlayerUniverse $member): int
     {
         return $this->manager->transaction(function () use ($member): int {
@@ -240,17 +256,15 @@ final class ReportArchiveService
                     throw new \DomainException('Un rapport sélectionné est inaccessible. Aucun changement appliqué.');
                 }
                 $state = $this->repo->one(ReportArchive::class, ['playerUniverse' => $member, 'kind' => $kind, 'reportId' => $id]);
-                if ($state?->removedAt !== null || ($operation === 'remove' && $state?->archivedAt === null)) {
-                    throw new \DomainException('Un rapport sélectionné n’est pas disponible dans vos archives. Aucun changement appliqué.');
+                if ($state?->removedAt !== null
+                    || ($operation === 'remove' && $state?->archivedAt === null)
+                    || ($operation === 'remove_unarchived' && $state?->archivedAt !== null)) {
+                    throw new \DomainException('Un rapport sélectionné n’est plus disponible dans cette liste. Aucun changement appliqué.');
                 }
                 $reports[] = [$kind, $id, $state];
             }
             // Valider toute la sélection avant de toucher aux marqueurs personnels ou de les créer.
             foreach ($reports as [$kind, $id, $state]) {
-                if ($operation === 'remove') {
-                    $state->removedAt = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
-                    continue;
-                }
                 if ($operation === 'restore') {
                     if ($state) {
                         $state->archivedAt = null;
@@ -264,7 +278,9 @@ final class ReportArchiveService
                     $state->reportId = $id;
                     $this->manager->save($state);
                 }
-                if ($state->archivedAt === null) {
+                if ($operation === 'remove' || $operation === 'remove_unarchived') {
+                    $state->removedAt = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
+                } elseif ($state->archivedAt === null) {
                     $state->archivedAt = $this->clock->now();
                 }
             }

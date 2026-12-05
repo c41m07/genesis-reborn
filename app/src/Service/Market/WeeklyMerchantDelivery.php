@@ -48,30 +48,33 @@ final class WeeklyMerchantDelivery
         $current = $this->calculator->window($now);
         $this->manager->transaction(function () use ($universe, $now, $current): void {
             $this->manager->lockCurrent($universe);
-            $market = $this->markets->find($universe);
-            if (!$market || !$universe->isAccessible($now)) {
-                return;
-            }
-            $this->manager->lockCurrent($market);
-            if (!$market->enabled || $market->lastOccurrence >= $current['occurrence']) {
-                return;
-            }
+            foreach ($this->markets->stations($universe) as $station => $galaxy) {
+                $market = $this->markets->find($universe, $station);
+                if (!$market || !$universe->isAccessible($now)) {
+                    continue;
+                }
+                $this->manager->lockCurrent($market);
+                if (!$market->enabled || $market->lastOccurrence >= $current['occurrence']) {
+                    continue;
+                }
 
-            // Avancer d’un vendredi à la fois, y compris si le relais a été
-            // indisponible plusieurs semaines. Le calcul civil conserve 9 h à Paris.
-            $after = new \DateTimeImmutable($market->lastOccurrence.' 09:00:00', new \DateTimeZone('Europe/Paris'));
-            $window = $this->calculator->window($after->modify('+7 days'));
-            $sold = $this->markets->soldBetween($universe, $window['from'], $window['until']);
-            $delivery = new MarketMerchantDelivery();
-            $delivery->universe = $universe;
-            $delivery->occurrence = $window['occurrence'];
-            $delivery->appliedAt = $now->setTimezone(new \DateTimeZone('UTC'));
-            $delivery->quantities = $this->calculator->quantities($market->stock, $market->targets, $sold, StationPolicy::read($universe)['merchant']);
-            foreach ($delivery->quantities as $resource => $amount) {
-                $market->stock[$resource] = ($market->stock[$resource] ?? 0) + $amount;
+                // Avancer d’un vendredi à la fois, y compris si le relais a été
+                // indisponible plusieurs semaines. Le calcul civil conserve 9 h à Paris.
+                $after = new \DateTimeImmutable($market->lastOccurrence.' 09:00:00', new \DateTimeZone('Europe/Paris'));
+                $window = $this->calculator->window($after->modify('+7 days'));
+                $sold = $this->markets->soldBetween($universe, $window['from'], $window['until'], $station);
+                $delivery = new MarketMerchantDelivery();
+                $delivery->universe = $universe;
+                $delivery->station = $station;
+                $delivery->occurrence = $window['occurrence'];
+                $delivery->appliedAt = $now->setTimezone(new \DateTimeZone('UTC'));
+                $delivery->quantities = $this->calculator->quantities($market->stock, $market->targets, $sold, StationPolicy::read($universe)['merchant']);
+                foreach ($delivery->quantities as $resource => $amount) {
+                    $market->stock[$resource] = ($market->stock[$resource] ?? 0) + $amount;
+                }
+                $market->lastOccurrence = $delivery->occurrence;
+                $this->manager->save($delivery);
             }
-            $market->lastOccurrence = $delivery->occurrence;
-            $this->manager->save($delivery);
         });
     }
 
@@ -99,25 +102,29 @@ final class WeeklyMerchantDelivery
             if ($enabled && !$universe->isAccessible($now)) {
                 throw new \DomainException('L’univers doit être ouvert pour activer la station.');
             }
-            $market = $this->markets->find($universe);
-            if (!$market) {
-                $market = new ResourceMarket();
-                $market->universe = $universe;
-                $market->stock = $enabled ? $targets : array_fill_keys(array_keys($targets), 0);
-                $this->manager->save($market);
-            } else {
-                $this->manager->lockCurrent($market);
+            foreach ($this->markets->stations($universe) as $station => $galaxy) {
+                $market = $this->markets->find($universe, $station);
+                if (!$market) {
+                    $market = new ResourceMarket();
+                    $market->universe = $universe;
+                    $market->station = $station;
+                    $market->openedAt = $now;
+                    $market->stock = $enabled ? $targets : array_fill_keys(array_keys($targets), 0);
+                    $this->manager->save($market);
+                } else {
+                    $this->manager->lockCurrent($market);
+                }
+                // Un brouillon fermé ne reçoit pas de ressources. À la toute première
+                // ouverture, et seulement à celle-ci, le stock initial est provisionné.
+                if ($enabled && $market->lastOccurrence === '') {
+                    $market->stock = $targets;
+                }
+                if ($enabled && !$market->enabled) {
+                    $market->lastOccurrence = $this->calculator->window($now)['occurrence'];
+                }
+                $market->enabled = $enabled;
+                $market->targets = $targets;
             }
-            // Un brouillon fermé ne reçoit pas de ressources. À la toute première
-            // ouverture, et seulement à celle-ci, le stock initial est provisionné.
-            if ($enabled && $market->lastOccurrence === '') {
-                $market->stock = $targets;
-            }
-            if ($enabled && !$market->enabled) {
-                $market->lastOccurrence = $this->calculator->window($now)['occurrence'];
-            }
-            $market->enabled = $enabled;
-            $market->targets = $targets;
 
             $log = new AdminAuditLog();
             $log->actor = $admin;

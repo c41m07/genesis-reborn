@@ -41,6 +41,78 @@ final class ReportArchiveTest extends WebTestCase
         $this->client->loginUser($this->player);
     }
 
+    public function testReportPreferencesSeparateInboxFromBadgesWithoutLosingAccess(): void
+    {
+        $member = $this->player->currentPlayerUniverse;
+        $recipient = $this->recipient->currentPlayerUniverse;
+        [$combatId, $spyId, $transportId] = array_map(static fn (string $key): int => (int) explode(':', $key)[1], $this->keys);
+        $combat = $this->em->find(CombatLog::class, $combatId);
+        $spy = $this->em->find(EspionageReport::class, $spyId);
+        $transport = $this->em->find(TransportReport::class, $transportId);
+        $stationing = $this->transport($this->player, $this->player, '2026-11-12T14:00:00Z');
+        $stationing->status = 'stationed';
+        $request = new \App\Entity\DiplomaticReport($member, $recipient, 'orbit', 'requested', 'Alpha:1:1', null, new \DateTimeImmutable('2026-11-12T14:00:00Z'));
+        $incomingSpy = new EspionageReport();
+        $incomingSpy->sender = $recipient;
+        $incomingSpy->target = $this->home($this->player);
+        $incomingSpy->detectedBy = $member;
+        $incomingSpy->result = 'detected';
+        $incomingSpy->createdAt = new \DateTimeImmutable('2026-11-12T15:00:00Z');
+        $this->em->persist($request);
+        $this->em->persist($incomingSpy);
+        foreach ([$combat, $spy, $transport, $stationing, $request, $incomingSpy] as $report) {
+            $this->em->persist(new \App\Entity\ReportNotice($member, $report));
+        }
+        $this->em->persist(new \App\Entity\ReportNotice($recipient, $transport));
+        // La pagination doit suivre le classement, pas filtrer les 50 premières fiches après coup.
+        for ($i = 0; $i < 50; ++$i) {
+            $this->transport($this->player, $this->recipient, '2026-11-12T16:00:00Z');
+        }
+        $this->em->flush();
+        $stationingId = $stationing->id;
+
+        $this->client->request('GET', '/rapports/non-lus');
+        self::assertSame(6, json_decode($this->client->getResponse()->getContent(), true)['count']);
+        $preferences = $this->client->request('GET', '/profil/preferences');
+        $form = $preferences->selectButton('Enregistrer les paramètres')->form([
+            'preferences[reportReception][transport_outgoing]' => 'filed',
+            'preferences[reportReception][stationing]' => 'silent',
+            'preferences[reportReception][attack]' => 'silent',
+            'preferences[reportReception][spy]' => 'filed',
+            'preferences[reportReception][orbit]' => 'filed',
+        ]);
+        $this->client->submit($form);
+        self::assertResponseRedirects('/profil/preferences#preferences-enregistrees');
+
+        $this->client->request('GET', '/rapports/non-lus');
+        self::assertSame(['membership' => $member->id, 'count' => 2, 'urgent' => true], json_decode($this->client->getResponse()->getContent(), true));
+        $inbox = $this->client->request('GET', '/rapports');
+        self::assertCount(4, $inbox->filter('a.report-row'));
+        self::assertCount(1, $inbox->filter('a.report-row[href^="/rapports/transport/'.$stationingId.'?"]'));
+        self::assertCount(0, $inbox->filter('a.report-row[href^="/rapports/transport/'.$transportId.'?"]'));
+        $filed = $this->client->click($inbox->selectLink('Rapports classés')->link());
+        self::assertCount(50, $filed->filter('a.report-row'));
+        $lastPage = $this->client->click($filed->selectLink('Page suivante')->link());
+        self::assertCount(2, $lastPage->filter('a.report-row'));
+        $detail = $this->client->click($lastPage->filter('a.report-row[href^="/rapports/transport/'.$transportId.'?"]')->link());
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('view=filtered', $detail->filter('a.report-back')->attr('href'));
+        $lastPage = $this->client->click($detail->filter('a.report-back')->link());
+        $this->client->submit($lastPage->filter('button[name="remove"][value="economy:'.$transportId.'"]')->form());
+        self::assertResponseRedirects();
+        $this->client->request('GET', '/rapports/transport/'.$transportId);
+        self::assertResponseStatusCodeSame(404);
+
+        $this->client->loginUser($this->recipient);
+        $this->client->request('GET', '/rapports/non-lus');
+        self::assertSame(1, json_decode($this->client->getResponse()->getContent(), true)['count']);
+        $otherView = $this->client->request('GET', '/rapports?view=filtered');
+        self::assertCount(0, $otherView->filter('a.report-row'));
+        $this->client->loginUser($this->foreign);
+        $this->client->request('GET', '/rapports/transport/'.$transportId.'?view=filtered');
+        self::assertResponseStatusCodeSame(404);
+    }
+
     public function testCombatShowsPillagedResourcesOnlyToTheDebitedOwner(): void
     {
         $id = (int) explode(':', $this->keys[0])[1];
@@ -598,7 +670,7 @@ final class ReportArchiveTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/rapports');
         $token = $crawler->filter('input[name="_token"]')->attr('value');
-        self::assertCount(0, $crawler->filter('button[name="remove"]'));
+        self::assertCount(5, $crawler->filter('button[name="remove"]'));
         $this->client->request('POST', '/rapports/archives', ['_token' => $token, 'operation' => 'archive', 'selected' => $keys]);
         self::assertResponseRedirects();
 
@@ -671,6 +743,31 @@ final class ReportArchiveTest extends WebTestCase
         self::assertSame([$fleetId => ['id' => $transport, 'removed' => true]], $repository->incomingTransportReportStates($currentRecipient, [$fleetId]));
     }
 
+    public function testRemovalFromActiveListValidatesTheWholeSelectionAndKeepsOtherRecipientsAccess(): void
+    {
+        $foreign = $this->transport($this->foreign, $this->foreign, '2026-11-12T15:00:00Z');
+        $this->em->flush();
+        $page = $this->client->request('GET', '/rapports');
+        $form = $page->selectButton('Supprimer la sélection')->form();
+        $data = $form->getPhpValues();
+        $this->client->request($form->getMethod(), $form->getUri(), array_replace($data, ['selected' => [$this->keys[2], 'economy:'.$foreign->id]]));
+        self::assertResponseRedirects();
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('body', 'Aucun changement appliqué.');
+        $this->client->request($form->getMethod(), $form->getUri(), array_replace($data, ['selected' => [$this->keys[1], $this->keys[2]]]));
+        self::assertResponseRedirects();
+        $page = $this->client->followRedirect();
+        self::assertCount(1, $page->filter('.report-row'));
+        $this->client->request('GET', '/rapports?view=archives');
+        self::assertSelectorNotExists('.report-row');
+        $transport = explode(':', $this->keys[2])[1];
+        $this->client->request('GET', '/rapports/transport/'.$transport);
+        self::assertResponseStatusCodeSame(404);
+        $this->client->loginUser($this->recipient);
+        $this->client->request('GET', '/rapports/transport/'.$transport);
+        self::assertResponseIsSuccessful();
+    }
+
     public function testRemovalSelectionRejectsActiveForeignAndAlreadyRemovedReports(): void
     {
         $foreign = $this->transport($this->foreign, $this->foreign, '2026-11-12T15:00:00Z');
@@ -680,6 +777,15 @@ final class ReportArchiveTest extends WebTestCase
         $token = $crawler->filter('input[name="_token"]')->attr('value');
         $this->client->request('POST', '/rapports/archives', ['_token' => $token, 'operation' => 'archive', 'selected' => [$this->keys[0]]]);
         self::assertResponseRedirects();
+
+        // Le formulaire actif ouvert avant l’archivage ne peut plus supprimer ce lot.
+        $this->client->request('POST', '/rapports/archives', [
+            '_token' => $token, 'view' => '', 'remove' => 'selection', 'selected' => [$this->keys[1], $this->keys[0]],
+        ]);
+        self::assertResponseRedirects();
+        $active = $this->client->followRedirect();
+        self::assertSelectorTextContains('body', 'Aucun changement appliqué.');
+        self::assertCount(2, $active->filter('.report-row'));
 
         foreach ([$this->keys[1], 'economy:'.$foreignId] as $unavailable) {
             $this->client->request('POST', '/rapports/archives', [

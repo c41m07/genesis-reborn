@@ -131,7 +131,7 @@ body.admin-console.admin-universe-workspace .admin-settings-form > fieldset {
     gap: 20px;
 }
 
-body.admin-console.admin-universe-workspace :is(.admin-create-universe input, .admin-create-universe select, .admin-calendar-form input, .admin-settings-form input:not([type="checkbox"]):not([type="hidden"]), .admin-settings-form select, .admin-page-search input, .admin-page-search select, .admin-danger-zone input[type="text"]) {
+body.admin-console.admin-universe-workspace :is(.admin-create-universe input:not([type="checkbox"]):not([type="hidden"]), .admin-create-universe select, .admin-calendar-form input, .admin-settings-form input:not([type="checkbox"]):not([type="hidden"]), .admin-settings-form select, .admin-page-search input, .admin-page-search select, .admin-danger-zone input[type="text"]) {
     width: 100%;
     min-width: 0;
     min-height: 48px;
@@ -169,7 +169,7 @@ body.admin-console.admin-universe-workspace .admin-create-universe form button {
         padding: 18px;
     }
 
-    body.admin-console.admin-universe-workspace :is(.admin-create-universe input, .admin-create-universe select, .admin-calendar-form input, .admin-settings-form input:not([type="checkbox"]):not([type="hidden"]), .admin-settings-form select, .admin-page-search input, .admin-page-search select, .admin-danger-zone input[type="text"]) {
+    body.admin-console.admin-universe-workspace :is(.admin-create-universe input:not([type="checkbox"]):not([type="hidden"]), .admin-create-universe select, .admin-calendar-form input, .admin-settings-form input:not([type="checkbox"]):not([type="hidden"]), .admin-settings-form select, .admin-page-search input, .admin-page-search select, .admin-danger-zone input[type="text"]) {
         font-size: 16px;
     }
 }

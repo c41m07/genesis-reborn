@@ -15,16 +15,36 @@ final readonly class ResourceMarketRepository
     {
     }
 
-    public function find(Universe $universe): ?ResourceMarket
+    public function find(Universe $universe, int $station = 0): ?ResourceMarket
     {
-        return $this->em->find(ResourceMarket::class, $universe->id);
+        return $this->em->find(ResourceMarket::class, ['universe' => $universe->id, 'station' => $station]);
+    }
+
+    /** @return array<int, Galaxy> Clé persistée de la station vers sa galaxie publique. */
+    public function stations(Universe $universe): array
+    {
+        $galaxies = $this->em->getRepository(Galaxy::class)->findBy(['universe' => $universe], ['id' => 'ASC']);
+        $stations = [];
+        foreach ($galaxies as $index => $galaxy) {
+            $stations[$index === 0 ? 0 : $galaxy->id] = $galaxy;
+        }
+        return $stations;
+    }
+
+    /** @return list<int> */
+    public function openStationKeys(Universe $universe): array
+    {
+        return array_map('intval', $this->em->getConnection()->fetchFirstColumn(
+            'SELECT station FROM resource_market WHERE universe_id = ? AND enabled = 1 ORDER BY station',
+            [$universe->id],
+        ));
     }
 
     /** @return list<MarketOffer> */
-    public function offers(PlayerUniverse $member, string $resource, int $page): array
+    public function offers(PlayerUniverse $member, string $resource, int $page, int $station = 0): array
     {
         return $this->em->createQueryBuilder()->select('o')->from(MarketOffer::class, 'o')
-            ->join('o.seller', 's')->where('o.universe = :world AND s.universe = :world')
+            ->join('o.seller', 's')->where('o.universe = :world AND s.universe = :world AND o.station = :station')->setParameter('station', $station)
             ->andWhere('o.expiresAt IS NULL OR o.expiresAt > :now')
             ->setParameter('now',$this->clock->now()->setTimezone(new \DateTimeZone('UTC')))
             ->andWhere('s.player IS NOT NULL AND s.forgottenAt IS NULL AND o.resource = :resource')
@@ -53,7 +73,7 @@ final readonly class ResourceMarketRepository
     }
 
     /** Convois actifs du seul empire consulté, avec leur colonie de départ ou de retour en une lecture. */
-    public function activeTraffic(PlayerUniverse $member, ?Galaxy $colonyGalaxy): array
+    public function activeTraffic(PlayerUniverse $member, ?Galaxy $colonyGalaxy, ?int $station = null): array
     {
         $query = $this->em->createQueryBuilder()
             ->select('t, p.name AS colonyName, IDENTITY(p.owner) AS planetOwner, s.id AS systemId, g.id AS galaxyId')
@@ -69,16 +89,17 @@ final readonly class ResourceMarketRepository
             ->setParameter('active', self::ACTIVE_STATUSES)
             ->orderBy('t.id', 'DESC');
         if ($colonyGalaxy) {
-            $query->andWhere('g = :galaxy')->setParameter('galaxy', $colonyGalaxy);
+            $query->andWhere('g = :galaxy OR t.station = :station')
+                ->setParameter('galaxy', $colonyGalaxy)->setParameter('station', $station ?? -1);
         }
         return $query->getQuery()->getResult();
     }
 
     /** @return list<MarketMerchantDelivery> */
-    public function merchantLog(Universe $universe): array
+    public function merchantLog(Universe $universe, int $station = 0): array
     {
         return $this->em->getRepository(MarketMerchantDelivery::class)->findBy(
-            ['universe' => $universe], ['occurrence' => 'DESC'], 8
+            ['universe' => $universe, 'station' => $station], ['occurrence' => 'DESC'], 8
         );
     }
 
@@ -86,18 +107,18 @@ final readonly class ResourceMarketRepository
     public function dueUniverses(string $occurrence): array
     {
         return array_map('intval', $this->em->getConnection()->fetchFirstColumn(
-            'SELECT universe_id FROM resource_market WHERE enabled = 1 AND last_occurrence < ? ORDER BY universe_id',
+            'SELECT DISTINCT universe_id FROM resource_market WHERE enabled = 1 AND last_occurrence < ? ORDER BY universe_id',
             [$occurrence]
         ));
     }
 
     /** @return array{incoming: array<string, int>, outgoing: array<string, int>} */
-    public function reserved(Universe $universe): array
+    public function reserved(Universe $universe, int $station = 0): array
     {
         $rows = $this->em->getConnection()->fetchAllAssociative(
             'SELECT pay_resource, receive_resource, SUM(pay_quantity) AS paid, SUM(receive_quantity) AS received
-             FROM market_trade WHERE universe_id = ? AND operation IN (\'barter\', \'buy\', \'sell\') AND status = ? GROUP BY pay_resource, receive_resource',
-            [$universe->id, 'outbound']
+             FROM market_trade WHERE universe_id = ? AND station = ? AND operation IN (\'barter\', \'buy\', \'sell\') AND status = ? GROUP BY pay_resource, receive_resource',
+            [$universe->id, $station, 'outbound']
         );
         $incoming = $outgoing = [];
         foreach ($rows as $row) {
@@ -109,12 +130,12 @@ final readonly class ResourceMarketRepository
     }
 
     /** @return array<string, int> */
-    public function soldBetween(Universe $universe, \DateTimeImmutable $from, \DateTimeImmutable $until): array
+    public function soldBetween(Universe $universe, \DateTimeImmutable $from, \DateTimeImmutable $until, int $station = 0): array
     {
         $rows = $this->em->getConnection()->fetchAllKeyValue(
             'SELECT receive_resource, SUM(receive_quantity) FROM market_trade
-             WHERE universe_id = ? AND operation IN (\'barter\', \'buy\', \'sell\') AND exchanged_at >= ? AND exchanged_at < ? GROUP BY receive_resource',
-            [$universe->id, $from->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'), $until->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s')]
+             WHERE universe_id = ? AND station = ? AND operation IN (\'barter\', \'buy\', \'sell\') AND exchanged_at >= ? AND exchanged_at < ? GROUP BY receive_resource',
+            [$universe->id, $station, $from->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'), $until->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s')]
         );
 
         return array_map('intval', $rows);

@@ -13,6 +13,12 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\UniqueConstraint(name: 'market_trade_order', columns: ['membership_id', 'request_key'])]
 final class MarketTrade
 {
+    #[ORM\Column(options: ['default' => 0])]
+    public int $station = 0;
+
+    #[ORM\Column(options: ['default' => 1800])]
+    public int $legSeconds = 1800;
+
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public ?int $id = null;
 

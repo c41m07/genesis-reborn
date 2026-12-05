@@ -9,7 +9,7 @@ use App\Service\Catalog\GameCatalog;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
-/** Le Relais ajoute des contacts locaux, sans modifier les droits du radar ordinaire. */
+/** Trafic partagé au Hall et contacts anonymes observés dans son système. */
 final readonly class GuildRelayTraffic
 {
     private const CANDIDATE_LIMIT = 120;
@@ -23,27 +23,42 @@ final readonly class GuildRelayTraffic
     }
 
     /** Sur la carte, une approche identifiée dont le trajet est connu remplace son écho local. */
-    public function forMap(PlayerUniverse $viewer, Galaxy $galaxy, array $flights): ?array
+    public function forMap(PlayerUniverse $viewer, ?Galaxy $galaxy, array $flights): ?array
     {
         $visibleIds = [];
         foreach ($flights as $flight) {
-            if (($flight['watchApproach'] ?? false) && $flight['originSystemId'] !== null) {
+            if (($flight['watchApproach'] ?? false) && ($flight['originSystemId'] !== null || ($flight['intergalactic'] ?? false))
+                || ($flight['intergalactic'] ?? false) && ($flight['localLegs'] ?? []) !== []) {
                 $visibleIds[] = $flight['id'];
             }
         }
-        return $this->observe($viewer, $galaxy, $visibleIds);
+        $now = $this->clock->now();
+        $site = $this->relaySite($viewer, $now);
+        if (!$site || !$site['known'] || ($galaxy !== null && (int) $site['galaxy_id'] !== $galaxy->id)) {
+            return null;
+        }
+
+        return $this->localContacts($viewer, (int) $site['id'], $now, $visibleIds);
     }
 
-    /**
-     * @param list<int> $visibleIds Flottes déjà visibles avec un trajet précis sur la carte.
-     * @return array{systemId:int,contacts:list<array>,limited:bool}|null
-     */
-    public function observe(PlayerUniverse $viewer, ?Galaxy $galaxy = null, array $visibleIds = []): ?array
+    /** Le réseau de guilde peut transmettre un renfort même loin du système du Hall. */
+    public function forHall(PlayerUniverse $viewer): ?array
     {
         $now = $this->clock->now();
+        $site = $this->relaySite($viewer, $now);
+        if (!$site) {
+            return null;
+        }
+
+        return [
+            'local' => $site['known'] ? $this->localContacts($viewer, (int) $site['id'], $now, []) : null,
+        ];
+    }
+
+    private function relaySite(PlayerUniverse $viewer, \DateTimeImmutable $now): ?array
+    {
         if (!$viewer->isPlayerControlled() || $viewer->player->lockedAt !== null
             || $viewer->id === null || !$viewer->universe->isAccessible($now)
-            || ($galaxy !== null && $galaxy->universe->id !== $viewer->universe->id)
             || !$this->catalog->forUniverse($viewer->universe)['features']['guilds_enabled']) {
             return null;
         }
@@ -52,7 +67,9 @@ final readonly class GuildRelayTraffic
         // Un marqueur public du Hall ou le début d’un chantier ne donne aucun accès.
         $site = $this->em->getConnection()->fetchAssociative(
             <<<'SQL'
-                SELECT site.id, site.galaxy_id
+                SELECT site.id, site.galaxy_id,
+                       (EXISTS (SELECT 1 FROM player_discovery sight WHERE sight.player_universe_id = roster.player_universe_id AND sight.solar_system_id = site.id)
+                        OR EXISTS (SELECT 1 FROM planet colony WHERE colony.owner_id = roster.player_universe_id AND colony.solar_system_id = site.id)) AS known
                 FROM guild_member roster
                 JOIN guild g ON g.id = roster.guild_id AND g.archived_at IS NULL
                 JOIN guild_hall hall ON hall.guild_id = g.id AND hall.placed_at IS NOT NULL
@@ -60,16 +77,15 @@ final readonly class GuildRelayTraffic
                 JOIN solar_system site ON site.id = hall.solar_system_id
                 JOIN galaxy area ON area.id = site.galaxy_id AND area.universe_id = g.universe_id
                 WHERE roster.player_universe_id = :viewer AND g.universe_id = :universe
-                  AND (EXISTS (SELECT 1 FROM player_discovery sight WHERE sight.player_universe_id = roster.player_universe_id AND sight.solar_system_id = site.id)
-                       OR EXISTS (SELECT 1 FROM planet colony WHERE colony.owner_id = roster.player_universe_id AND colony.solar_system_id = site.id))
                 SQL,
             ['relay' => GuildHallBuilding::RELAY, 'viewer' => $viewer->id, 'universe' => $viewer->universe->id],
         );
-        if ($site === false || ($galaxy !== null && (int) $site['galaxy_id'] !== $galaxy->id)) {
-            return null;
-        }
-        $system = (int) $site['id'];
+        return $site ?: null;
+    }
 
+    /** @param list<int> $visibleIds Flottes déjà visibles avec un trajet précis sur la carte. */
+    private function localContacts(PlayerUniverse $viewer, int $system, \DateTimeImmutable $now, array $visibleIds): array
+    {
         // Limiter la lecture aux départs, destinations et retours de ce système ;
         // ne jamais scanner l’ensemble des flottes actives de l’univers.
         $builder = $this->em->createQueryBuilder()->select('flight', 'landing', 'landingSystem')

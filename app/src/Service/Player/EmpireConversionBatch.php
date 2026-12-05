@@ -1,6 +1,7 @@
 <?php
 namespace App\Service\Player;
 
+use App\Entity\Universe;
 use App\Entity\PlayerUniverse;
 use App\Repository\GameRepository;
 use Psr\Log\LoggerInterface;
@@ -13,11 +14,12 @@ final class EmpireConversionBatch
         private GameRepository $repo,private LoggerInterface $logger,
         #[Autowire('%env(bool:FORGOTTEN_EMPIRES_ENABLED)%')] private bool $enabled) {}
 
-    public function run(bool $apply=false,int $limit=100,int $afterId=0): array
+    public function run(bool $apply=false,int $limit=100,int $afterId=0, bool $allowEmpty = false): array
     {
         if($limit<1 || $limit>500 || $afterId<0) throw new \InvalidArgumentException('Limite attendue : 1 à 500 ; curseur positif ou zéro.');
-        if($apply && !$this->enabled) throw new \DomainException('Les conversions J30 sont désactivées ; aucune conversion appliquée.');
-        $preview=$this->preview->preview($limit,$afterId);
+        $universes = $apply ? $this->repo->universeIdsWithFeature(Universe::FORGOTTEN_EMPIRES, $this->enabled) : null;
+        if ($universes === [] && !$this->enabled && !$allowEmpty) throw new \DomainException('Les conversions J30 sont désactivées ; aucune conversion appliquée.');
+        $preview=$this->preview->preview($limit,$afterId,$universes);
         $result=['preview'=>!$apply,'observed_at'=>$preview['observed_at'],'eligible'=>count($preview['empires']),
             'converted'=>0,'deferred'=>0,'skipped'=>0,'failed'=>0,'failed_membership_id'=>null,
             'last_scanned_id'=>$afterId,'batch_full'=>$preview['batch_full'],'empires'=>[]];
@@ -27,7 +29,7 @@ final class EmpireConversionBatch
             if($apply) {
                 try {
                     $membership=$this->repo->find(PlayerUniverse::class,$id);
-                    $status=$membership===null?'not_found':$this->conversions->convert($membership)['status'];
+                    $status=$membership===null?'not_found':$this->conversions->convertIfEnabled($membership)['status'];
                 } catch(\Throwable $error) {
                     $result['failed']=1;$result['failed_membership_id']=$id;
                     $result['empires'][]=['membership_id'=>$id,'universe'=>$empire['universe'],'due_at'=>$empire['due_at'],'status'=>'failed'];

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
-use App\Entity\{Guild, GuildHall, GuildHallContribution, Planet, PlayerDiscovery, PlayerUniverse, SolarSystem};
+use App\Entity\{Guild, GuildDockOrder, GuildHall, GuildHallContribution, Planet, PlayerDiscovery, PlayerUniverse, SolarSystem};
 use Doctrine\DBAL\{ArrayParameterType, LockMode};
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -19,6 +19,23 @@ final readonly class GuildHallRepository
     public function forGuild(Guild $guild): ?GuildHall
     {
         return $this->em->getRepository(GuildHall::class)->findOneBy(['guild' => $guild]);
+    }
+
+    public const DOCK_PREVIEW_SIZE = 12;
+
+    /** Commandes personnelles de ce Hall, avec une ligne témoin pour le lien vers la file complète. */
+    public function pendingDockLots(PlayerUniverse $actor, GuildHall $hall): array
+    {
+        return $this->em->createQueryBuilder()
+            ->select('lot.shipSlug, lot.quantity, lot.sourceTier, lot.targetTier, lot.dueAt, origin.name AS colony')
+            ->from(GuildDockOrder::class, 'lot')
+            ->leftJoin(Planet::class, 'origin', 'WITH', 'origin.id = lot.originPlanetId AND origin.owner = :actor')
+            ->where('lot.membershipId = :owner AND lot.universe = :universe AND lot.hallId = :hall')
+            ->andWhere('lot.completedAt IS NULL')
+            ->setParameter('actor', $actor)->setParameter('owner', $actor->id)
+            ->setParameter('universe', $actor->universe)->setParameter('hall', $hall->id)
+            ->orderBy('lot.dueAt', 'ASC')->addOrderBy('lot.id', 'ASC')
+            ->setMaxResults(self::DOCK_PREVIEW_SIZE + 1)->getQuery()->getArrayResult();
     }
 
     /** @return list<SolarSystem> */

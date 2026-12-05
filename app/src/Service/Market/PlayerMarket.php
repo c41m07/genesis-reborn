@@ -43,14 +43,14 @@ final readonly class PlayerMarket
     }
 
     /** Les offres et les convois déjà engagés réservent aussi leur place. */
-    public function assertRoom(PlayerUniverse $member,int $quantity): void
+    public function assertRoom(PlayerUniverse $member,int $quantity, int $station = 0): void
     {
         $limit = StationPolicy::read($member->universe)['capacity'];
         if (!$limit) return;
         $db = $this->em->getConnection();
-        $offers = $db->fetchOne('SELECT COALESCE(SUM(remaining),0) FROM market_offer WHERE seller_id=? AND universe_id=?',[$member->id,$member->universe->id]);
-        $convoys = $db->fetchOne("SELECT COALESCE(SUM(CASE WHEN operation='deposit' THEN pay_quantity ELSE receive_quantity END),0) FROM market_trade WHERE membership_id=? AND universe_id=? AND status='outbound' AND operation IN ('deposit','collect')",[$member->id,$member->universe->id]);
-        if (array_sum($this->account($member)?->goods ?? []) + $offers + $convoys + $quantity > $limit) throw new \DomainException('Capacité du dépôt de la station insuffisante.');
+        $offers = $db->fetchOne('SELECT COALESCE(SUM(remaining),0) FROM market_offer WHERE seller_id=? AND universe_id=? AND station=?',[$member->id,$member->universe->id,$station]);
+        $convoys = $db->fetchOne("SELECT COALESCE(SUM(CASE WHEN operation='deposit' THEN pay_quantity ELSE receive_quantity END),0) FROM market_trade WHERE membership_id=? AND universe_id=? AND station=? AND status='outbound' AND operation IN ('deposit','collect')",[$member->id,$member->universe->id,$station]);
+        if (array_sum($this->account($member)?->goodsAt($station) ?? []) + $offers + $convoys + $quantity > $limit) throw new \DomainException('Capacité du dépôt de la station insuffisante.');
     }
 
     public static function parsePrice(string $price): int
@@ -77,12 +77,12 @@ final readonly class PlayerMarket
             'fee' => intdiv($gross * $fee + 99, 100)];
     }
 
-    public function order(PlayerUniverse $member, string $key, string $action, string $resource, int $quantity, string $price, int $id, ?array $draft = null): void
+    public function order(PlayerUniverse $member, string $key, string $action, string $resource, int $quantity, string $price, int $id, ?array $draft = null, int $station = 0): void
     {
-        $this->manager->transaction(function () use ($member, $key, $action, $resource, $quantity, $price, $id, $draft): void {
+        $this->manager->transaction(function () use ($member, $key, $action, $resource, $quantity, $price, $id, $draft, $station): void {
             $this->guard->lockMembership($member, currentReads: true);
             $this->vacations->assertCanSendFleet($member);
-            $market = $this->markets->find($member->universe) ?? throw new \DomainException('Station inaccessible.');
+            $market = $this->markets->find($member->universe, $station) ?? throw new \DomainException('Station inaccessible.');
             $this->manager->lockCurrent($market);
             if (!$market->enabled || !isset(MarketPricing::WEIGHTS[$resource])) {
                 throw new \DomainException('Marché indisponible.');
@@ -98,49 +98,62 @@ final readonly class PlayerMarket
                 $offer = new MarketOffer();
                 $offer->seller = $member;
                 $offer->universe = $member->universe;
+                $offer->station = $station;
                 $offer->resource = $resource;
                 $offer->remaining = $quantity;
                 $policy = StationPolicy::read($member->universe);
                 $terms = self::listingTerms($quantity, $price,$policy['fee']);
                 if ($draft !== null && ($draft['fee'] !== $terms['fee'] || ($draft['days'] ?? null) !== $policy['days'])) throw new \DomainException('Les conditions ont changé. Recalculez le devis.');
-                $planet = $this->em->getRepository(\App\Entity\Planet::class)->findOneBy($draft === null ? ['owner'=>$member] : ['id'=>$draft['destination'],'owner'=>$member],['id'=>'ASC']);
-                if (!$planet || $planet->solarSystem->galaxy->universe->id !== $member->universe->id) throw new \DomainException('Colonie de retour indisponible.');
-                $offer->returnPlanetId = $planet->id;
+                $destination = $draft['destination'] ?? null;
+                if ($destination !== 0) {
+                    $criteria = ['owner' => $member];
+                    if ($destination !== null) {
+                        $criteria['id'] = $destination;
+                    }
+                    $planet = $this->em->getRepository(\App\Entity\Planet::class)->findOneBy($criteria, ['id' => 'ASC']);
+                    $stationGalaxy = $this->markets->stations($member->universe)[$station] ?? null;
+                    if (!$planet || $planet->solarSystem->galaxy->id !== $stationGalaxy?->id) {
+                        throw new \DomainException('Colonie de retour indisponible dans cette galaxie.');
+                    }
+                    $offer->returnPlanetId = $planet->id;
+                }
                 $offer->expiresAt = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->modify('+'.$policy['days'].' days');
                 $offer->unitCents = $terms['unit'];
                 $account->moveCredits(-$terms['fee']);
-                $account->moveGoods($resource, -$quantity);
+                $account->moveGoods($resource, -$quantity, $station);
                 $this->manager->save($offer);
                 return;
             }
 
-            $offer = $this->em->getRepository(MarketOffer::class)->findOneBy(['id' => $id, 'universe' => $member->universe, 'resource' => $resource]);
+            $offer = $this->em->getRepository(MarketOffer::class)->findOneBy(['id' => $id, 'universe' => $member->universe, 'station' => $station, 'resource' => $resource]);
             if (!$offer || $offer->seller->universe->id !== $member->universe->id) {
                 throw new \DomainException('Offre indisponible.');
             }
             $this->manager->lockCurrent($offer);
             if ($offer->expiresAt && $offer->expiresAt <= $this->clock->now()) throw new \DomainException('Cette offre a expiré.');
             if ($action === 'cancel' && $offer->seller->id === $member->id) {
-                $account->moveGoods($resource, $offer->remaining);
+                $account->moveGoods($resource, $offer->remaining, $station);
                 $this->manager->remove($offer);
                 return;
             }
             if ($action !== 'purchase' || $offer->seller->id === $member->id || !$offer->seller->isPlayerControlled() || $quantity > $offer->remaining) {
                 throw new \DomainException('Cet achat est indisponible.');
             }
-            $this->assertRoom($member,$quantity);
+            $this->assertRoom($member,$quantity,$station);
             $seller = $this->accountLocked($offer->seller);
             $gross = $offer->unitCents * $quantity;
             $account->moveCredits(-$gross);
-            $account->moveGoods($resource, $quantity);
+            $account->moveGoods($resource, $quantity, $station);
             $this->achievements->record($offer->seller, 'trade', distinct: $member->player->id);
             $seller->moveCredits($gross);
             $offer->remaining -= $quantity;
             $market->lastPlayerPrices[$resource] = $offer->unitCents;
-            $this->manager->save(new MarketPlayerSale(
+            $sale = new MarketPlayerSale(
                 $market->universe, $resource, $quantity, $offer->unitCents,
                 $this->clock->now()->setTimezone(new \DateTimeZone('UTC')),
-            ));
+            );
+            $sale->station = $station;
+            $this->manager->save($sale);
             if ($offer->remaining === 0) {
                 $this->manager->remove($offer);
             }

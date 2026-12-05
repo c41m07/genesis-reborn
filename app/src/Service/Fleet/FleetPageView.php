@@ -3,11 +3,11 @@
 namespace App\Service\Fleet;
 
 use App\Service\Player\FirstStepRewardPolicy;
-use App\Entity\{Fleet, FleetShip, GuildHallConvoy, Planet, PlayerUniverse, SolarSystem};
+use App\Entity\{Fleet, FleetShip, GuildHallConvoy, Planet, PlayerTechnology, PlayerUniverse, SolarSystem};
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Colony\EmpireDetails;
-use App\Service\Combat\{OccupationPolicy, OccupationService};
+use App\Service\Combat\{OccupationPolicy, OccupationService, TechnologyEffectCalculator};
 
 /** Lectures propres à chaque page ; les envois et leurs validations restent dans FleetService. */
 final class FleetPageView
@@ -15,12 +15,14 @@ final class FleetPageView
     public function __construct(
         private GameRepository $repo,
         private GameCatalog $catalog,
+        private TechnologyEffectCalculator $technologyEffects,
         private EmpireDetails $details,
         private DestinationCatalogue $destinations,
         private OrbitRequestView $orbits,
         private \App\Service\Market\MarketTraffic $marketTraffic,
         private FleetCompositionService $compositions,
         private OccupationService $occupations,
+        private IntergalacticDeparturePolicy $intergalacticDepartures,
     ) {
     }
 
@@ -61,7 +63,7 @@ final class FleetPageView
             'conquest_enabled' => (bool) ($config['features']['planet_conquest'] ?? false),
         ];
         if ($page === 'prepare') {
-            $data['conquest_occupation_hours'] = $this->occupations->isEnabled() ? OccupationPolicy::DURATION_SECONDS / 3600 : 0;
+            $data['conquest_occupation_hours'] = $this->occupations->isEnabled($member->universe) ? OccupationPolicy::DURATION_SECONDS / 3600 : 0;
             $mission = $parameters['mission'];
             if (!in_array($mission, DestinationCatalogue::MISSIONS, true)) {
                 throw new \DomainException('Mission indisponible.');
@@ -74,6 +76,10 @@ final class FleetPageView
             if ($parameters['planet'] && (!$target || !$this->destinations->canPrefill($member, $target, $mission)
                 || ($tutorialSpy && !FirstStepRewardPolicy::isNativeNpc($target)))) {
                 throw new \DomainException('Destination inaccessible.');
+            }
+            $deepTarget = $mission === 'explore' ? ($system ?? $target?->solarSystem) : $target;
+            if ($selectedPlanet && $deepTarget !== null) {
+                $this->intergalacticDepartures->corridor($member, $selectedPlanet, $deepTarget, $mission, false);
             }
             $choices = $this->destinations->choices($member, $mission, tutorialSpy: $tutorialSpy);
             $coordinates = '';
@@ -120,6 +126,9 @@ final class FleetPageView
                 }
             }
             $data['catalog'] = $config['catalog']['ships'];
+            if ($page === 'prepare') {
+                $data['ship_cargo_capacities'] = $this->cargoCapacities($member, $data['catalog'], $shipsByFleet);
+            }
             $data['resources'] = $this->catalog->rules()['resources'];
         }
         if (in_array($page, ['missions', 'prepare'], true)) {
@@ -153,5 +162,34 @@ final class FleetPageView
             $data['held_details'] = $this->details->fleets($member, [...$data['held_fleets'], ...$data['held_hall_convoys'], ...$data['command_berthed']]);
         }
         return $data;
+    }
+
+    private function cargoCapacities(PlayerUniverse $member, array $catalog, array $shipsByFleet): array
+    {
+        $families = [];
+        foreach ($shipsByFleet as $ships) {
+            foreach ($ships as $ship) {
+                if (isset($catalog[$ship->slug])) {
+                    $families[$ship->slug] = $catalog[$ship->slug];
+                }
+            }
+        }
+        if (!$families) {
+            return [];
+        }
+
+        // Le devis peut réactiver un rang dont le stock a changé depuis l’ouverture de la page.
+        $profiles = [];
+        foreach ($families as $definition) {
+            foreach (GameCatalog::availableTiers($definition) as $tier) {
+                $profiles[] = $this->catalog->withTier($definition, $tier);
+            }
+        }
+        $levels = $this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $member]);
+        $capacities = [];
+        foreach ($this->technologyEffects->applyToShips($profiles, $levels, $member->universe) as $ship) {
+            $capacities[$ship['slug']][$ship['_tier']] = $ship['cargo_capacity'];
+        }
+        return $capacities;
     }
 }

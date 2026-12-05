@@ -23,7 +23,7 @@ final class NorthpolRecipe
 
         return array_fill(1, NorthpolSchedule::WAVE_COUNT, [
             'raiders' => [$raider], 'modifiers' => [], 'rounds' => 10,
-            'seed' => 37, 'recharge' => 5.0, 'minimumDamage' => 1.0,
+            'seed' => 37, 'recharge' => 5.0, 'minimumDamage' => 0.0,
         ]);
     }
 

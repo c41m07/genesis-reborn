@@ -148,9 +148,13 @@ final class GameRepository
     }
 
     /** @return list<\App\Entity\PlanetOccupation> */
-    public function occupationResumeCandidates(int $limit, int $afterId): array
+    public function occupationResumeCandidates(int $limit, int $afterId, ?array $universeIds = null): array
     {
-        return $this->em->createQueryBuilder()->select('o')->from(\App\Entity\PlanetOccupation::class, 'o')->where('o.status = :status')->andWhere('o.id > :after')->setParameter('status', 'active')->setParameter('after', $afterId)->orderBy('o.id', 'ASC')->setMaxResults($limit)->getQuery()->getResult();
+        $query = $this->em->createQueryBuilder()->select('o')->from(\App\Entity\PlanetOccupation::class, 'o')->where('o.status = :status')->andWhere('o.id > :after')->setParameter('status', 'active')->setParameter('after', $afterId)->orderBy('o.id', 'ASC')->setMaxResults($limit);
+        if ($universeIds !== null) {
+            $query->join('o.occupant', 'occupant')->andWhere('IDENTITY(occupant.universe) IN (:universes)')->setParameter('universes', $universeIds);
+        }
+        return $query->getQuery()->getResult();
     }
 
     /** @return list<Fleet> */
@@ -239,6 +243,26 @@ final class GameRepository
     public function all(string $class, array $criteria = [], array $order = ['id' => 'ASC']): array
     {
         return $this->em->getRepository($class)->findBy($criteria, $order);
+    }
+
+    /** @return list<Galaxy> */
+    public function galaxiesForExpansion(Universe $universe, bool $underLock): array
+    {
+        $query = $this->em->createQuery('SELECT g FROM '.Galaxy::class.' g WHERE g.universe = :universe ORDER BY g.id ASC')
+            ->setParameter('universe', $universe);
+        if ($underLock) {
+            // Une lecture ordinaire après le verrou pourrait encore voir l’ancien instantané MariaDB.
+            $query->setLockMode(LockMode::PESSIMISTIC_WRITE)->setHint(Query::HINT_REFRESH, true);
+        }
+
+        return $query->getResult();
+    }
+
+    public function lockUniverse(int $id): ?Universe
+    {
+        return $this->em->createQuery('SELECT u FROM '.Universe::class.' u WHERE u.id = :id')
+            ->setParameter('id', $id)->setLockMode(LockMode::PESSIMISTIC_WRITE)->setHint(Query::HINT_REFRESH, true)
+            ->getOneOrNullResult();
     }
 
     /** Les cinq notifications affichées dans le bandeau privé de cette participation. */
@@ -451,6 +475,7 @@ final class GameRepository
         int $limit,
         int $afterId,
         \DateTimeImmutable $cutoff,
+        ?array $universeIds = null,
     ): array
     {
         // Déduire les vacances avant LIMIT, comme pour les avertissements J14/J27.
@@ -465,6 +490,7 @@ final class GameRepository
             ), 0) AS inactive_seconds
             FROM player_universe m JOIN universe u ON u.id = m.universe_id
             WHERE m.id > :afterId AND m.player_id IS NOT NULL AND m.forgotten_at IS NULL AND m.last_activity_at <= :inactiveBefore
+                AND (:allUniverses = 1 OR u.id IN (:universeIds))
                 AND u.status = 'active' AND (u.starts_at IS NULL OR u.starts_at <= :now)
                 AND (u.ends_at IS NULL OR u.ends_at > :now)
                 AND NOT EXISTS (SELECT 1 FROM vacation_period active_v
@@ -474,6 +500,8 @@ final class GameRepository
         ORDER BY candidate.id ASC LIMIT :limit
         SQL;
         $ids = array_map('intval', $this->em->getConnection()->executeQuery($sql, [
+            'allUniverses' => (int) ($universeIds === null),
+            'universeIds' => $universeIds ?: [0],
             'now' => $now,
             'cutoff' => $cutoff,
             'inactiveBefore' => $cutoff->modify('-' . $conversionSeconds . ' seconds'),
@@ -481,6 +509,8 @@ final class GameRepository
             'limit' => $limit,
             'afterId' => $afterId,
         ], [
+            'allUniverses' => \Doctrine\DBAL\ParameterType::INTEGER,
+            'universeIds' => \Doctrine\DBAL\ArrayParameterType::INTEGER,
             'now' => \Doctrine\DBAL\Types\Types::DATETIME_IMMUTABLE,
             'cutoff' => \Doctrine\DBAL\Types\Types::DATETIME_IMMUTABLE,
             'inactiveBefore' => \Doctrine\DBAL\Types\Types::DATETIME_IMMUTABLE,
@@ -564,6 +594,7 @@ final class GameRepository
         int $reminderSeconds,
         int $conversionSeconds,
         int $limit,
+        ?array $universeIds = null,
     ): array
     {
         // Filtrer avant LIMIT évite qu'un lot soit rempli d'empires dont le compteur est suspendu.
@@ -581,6 +612,7 @@ final class GameRepository
                 ), 0) AS inactive_seconds
             FROM player_universe m JOIN player p ON p.id = m.player_id JOIN universe u ON u.id = m.universe_id
             WHERE m.forgotten_at IS NULL AND m.last_activity_at <= :inactiveBefore AND p.email_verified_at IS NOT NULL AND p.locked_at IS NULL
+                AND (:allUniverses = 1 OR u.id IN (:universeIds))
                 AND u.status = 'active' AND (u.starts_at IS NULL OR u.starts_at <= :now)
                 AND (u.ends_at IS NULL OR u.ends_at > :now)
                 AND NOT EXISTS (SELECT 1 FROM vacation_period active_v
@@ -594,13 +626,18 @@ final class GameRepository
         ORDER BY candidate.last_activity_at ASC, candidate.id ASC LIMIT :limit
         SQL;
         $ids = array_map('intval', $this->em->getConnection()->executeQuery($sql, [
+            'allUniverses' => (int) ($universeIds === null),
+            'universeIds' => $universeIds ?: [0],
             'now' => $now,
             'inactiveBefore' => $now->modify('-' . $inactiveSeconds . ' seconds'),
             'inactiveSeconds' => $inactiveSeconds,
             'reminderSeconds' => $reminderSeconds,
             'conversionSeconds' => $conversionSeconds,
             'limit' => $limit,
-        ], ['now' => \Doctrine\DBAL\Types\Types::DATETIME_IMMUTABLE, 'inactiveBefore' => \Doctrine\DBAL\Types\Types::DATETIME_IMMUTABLE, 'limit' => \Doctrine\DBAL\ParameterType::INTEGER])->fetchFirstColumn());
+        ], [
+            'allUniverses' => \Doctrine\DBAL\ParameterType::INTEGER,
+            'universeIds' => \Doctrine\DBAL\ArrayParameterType::INTEGER,
+            'now' => \Doctrine\DBAL\Types\Types::DATETIME_IMMUTABLE, 'inactiveBefore' => \Doctrine\DBAL\Types\Types::DATETIME_IMMUTABLE, 'limit' => \Doctrine\DBAL\ParameterType::INTEGER])->fetchFirstColumn());
         if ($ids === []) {
             return [];
         }
@@ -1320,6 +1357,22 @@ final class GameRepository
     }
 
     /** @return array<string,array<string,int>> */
+    /** Niveau acquis issu d’une lecture scalaire, jamais d’une entité déjà chargée avant le verrou. */
+    public function technologyLevel(PlayerUniverse $member, string $slug, string $tier): int
+    {
+        $level = $this->em->createQueryBuilder()
+            ->select('t.level')
+            ->from(\App\Entity\PlayerTechnology::class, 't')
+            ->where('t.playerUniverse = :member AND t.slug = :slug AND t.tier = :tier')
+            ->setParameter('member', $member)
+            ->setParameter('slug', $slug)
+            ->setParameter('tier', $tier)
+            ->getQuery()
+            ->getOneOrNullResult(\Doctrine\ORM\AbstractQuery::HYDRATE_SINGLE_SCALAR);
+
+        return (int) $level;
+    }
+
     public function levelsByTier(string $class, array $criteria): array
     {
         $levels = [];
@@ -1428,6 +1481,45 @@ final class GameRepository
         return array_map('intval', $this->em->createQueryBuilder()
             ->select('u.id')->from(Universe::class, 'u')->where('u.status = :status')
             ->setParameter('status', 'active')->orderBy('u.id', 'ASC')->getQuery()->getSingleColumnResult());
+    }
+
+    /** @return list<int> */
+    public function universeIdsWithFeature(string $key, bool $legacyDefault): array
+    {
+        $ids = $this->em->getConnection()->fetchFirstColumn(
+            "SELECT id FROM universe WHERE COALESCE(JSON_UNQUOTE(JSON_EXTRACT(game_settings, ?)), ?) = 'true'",
+            ['$.features.'.$key, $legacyDefault ? 'true' : 'false'],
+        );
+        return array_map('intval', $ids);
+    }
+
+    /** @return iterable<OutboxMessage> Échéances de cet univers dont le relais a déjà consommé le message. */
+    public function missingForgottenEmpireMessages(int $universeId): iterable
+    {
+        $rows = $this->em->getConnection()->iterateAssociative(
+            "SELECT pending.* FROM (
+                SELECT 'occupation' AS kind, o.id AS target_id, o.dispatch_token AS token, o.capture_at AS due_at
+                FROM planet_occupation o JOIN player_universe m ON m.id = o.occupant_id
+                WHERE m.universe_id = ? AND o.status = 'active'
+                UNION ALL
+                SELECT 'reconstruction', r.id, r.dispatch_token, r.next_at
+                FROM empire_reconstruction r JOIN player_universe m ON m.id = r.membership_id
+                JOIN planet p ON p.id = r.planet_id AND p.owner_id = m.id
+                WHERE m.universe_id = ? AND m.forgotten_at IS NOT NULL AND r.next_at IS NOT NULL
+            ) pending WHERE NOT EXISTS (
+                SELECT 1 FROM outbox_message q WHERE q.kind = pending.kind
+                AND q.target_id = pending.target_id AND q.token = pending.token
+            )",
+            [$universeId, $universeId],
+        );
+        foreach ($rows as $row) {
+            $message = new OutboxMessage();
+            $message->kind = $row['kind'];
+            $message->targetId = (int) $row['target_id'];
+            $message->token = $row['token'];
+            $message->dueAt = new \DateTimeImmutable($row['due_at'], new \DateTimeZone('UTC'));
+            yield $message;
+        }
     }
 
     /** @param list<int> $ids @return list<Universe> */
@@ -1715,14 +1807,13 @@ final class GameRepository
     // Une échéance absente dans le contenu historique donne NULL, jamais une expiration immédiate.
     public const BOX_DEADLINE_SQL = "CAST(JSON_VALUE(payload, '$.expires_at') AS UNSIGNED)";
 
-    /** @return list<PlayerBoost> Objets disponibles ou en attente qui doivent libérer leur place. */
-    public function expiredInventoryItems(PlayerUniverse $membership, \DateTimeImmutable $boostCutoff, \DateTimeImmutable $now): array
+    /** @return list<PlayerBoost> Boîtes disponibles ou en attente dont la date limite est passée. */
+    public function expiredInventoryItems(PlayerUniverse $membership, \DateTimeImmutable $now): array
     {
         $query = $this->em->getConnection()->createQueryBuilder()->from('player_boost', 'e')
             ->where('e.player_universe_id = :member')->andWhere("e.status IN ('available', 'pending')")
-            ->andWhere("(e.kind = 'timed_boost' AND e.earned_at <= :cutoff) OR (e.kind = 'resource_box' AND ".self::BOX_DEADLINE_SQL." <= :now)")
+            ->andWhere("(e.kind = 'resource_box' AND ".self::BOX_DEADLINE_SQL." <= :now)")
             ->setParameter('member', $membership->id)
-            ->setParameter('cutoff', $boostCutoff->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'))
             ->setParameter('now', $now->getTimestamp());
 
         return $this->nativeEntities($query, PlayerBoost::class);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Northpol;
 
+use App\Entity\Universe;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final readonly class NorthpolPublicationAvailability
@@ -18,8 +19,9 @@ final readonly class NorthpolPublicationAvailability
         return in_array($this->environment, ['dev', 'test'], true);
     }
 
-    public function isEnabled(): bool
+    public function isEnabled(?Universe $universe = null): bool
     {
-        return $this->isTest() || $this->enabled;
+        $legacy = $this->isTest() || $this->enabled;
+        return $universe?->featureEnabled(Universe::NORTHPOL, $legacy) ?? $legacy;
     }
 }

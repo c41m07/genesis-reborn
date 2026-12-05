@@ -164,7 +164,7 @@ final class GuildCommandController extends AbstractController
         $actor = $this->context->membership();
         $guild = $this->relations->guild($actor);
         $hall = $guild !== null ? $this->halls->forGuild($guild) : null;
-        if ($guild === null || $hall?->placedAt === null || $this->funding->target() === null || !$this->funding->availableIn($actor->universe)
+        if ($guild === null || $hall?->placedAt === null || $this->funding->target($actor->universe) === null || !$this->funding->availableIn($actor->universe)
             || !GuildCommandBerth::built($this->game, $hall)) {
             throw $this->createNotFoundException('Centre de commandement indisponible.');
         }

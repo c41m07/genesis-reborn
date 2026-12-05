@@ -83,7 +83,7 @@ final readonly class NorthpolBoardRepository
     }
 
     /** Aucun profil de combat ni crédit des autres joueurs n’entre dans cette projection. */
-    public function board(PlayerUniverse $member, int $id): ?array
+    public function board(PlayerUniverse $member, int $id, ?int $waveId = null): ?array
     {
         $edition = $this->published($member, $id);
         if ($edition === null) {
@@ -101,6 +101,7 @@ final readonly class NorthpolBoardRepository
         $now = $this->clock->now();
         $result = [];
         $next = null;
+        $selected = null;
         $pending = 0;
         $deadline = null;
         foreach ($w as &$wave) {
@@ -116,23 +117,30 @@ final readonly class NorthpolBoardRepository
             } else {
                 $wave['label'] = 'À venir';
                 $wave['selectable'] = $wave['workToken'] !== null && $edition->destinationSystem !== null;
-                if ($next === null && $wave['selectable']) {
-                    $next = ['id' => $wave['id'], 'number' => $wave['waveNumber'], 'startsAt' => $wave['startsAt']];
-                }
+            }
+            $summary = ['id' => $wave['id'], 'number' => $wave['waveNumber'], 'startsAt' => $wave['startsAt'], 'selectable' => $wave['selectable']];
+            if ($next === null && $wave['selectable']) {
+                $next = $summary;
+            }
+            if ($wave['id'] === $waveId) {
+                $selected = $summary;
             }
             unset($wave['workToken'], $wave['resolvedAt'], $wave['victory']);
         }
         unset($wave);
-        if ($next !== null) {
-            // Le plan contient aussi la graine et les profils du moteur. Seuls les effectifs
-            // de la prochaine vague autorisée sont destinés aux joueurs de cette édition.
+        $detection = $waveId === null ? $next : $selected;
+        if ($detection !== null) {
+            // Seule la composition publiée du créneau consulté sort du plan serveur.
             $plan = $this->em->createQueryBuilder()->select('w.workPlan')->from(NorthpolWave::class, 'w')
-                ->where('w.id = :id AND w.edition = :edition')->setParameter('id', $next['id'])
+                ->where('w.id = :id AND w.edition = :edition')->setParameter('id', $detection['id'])
                 ->setParameter('edition', $edition)->getQuery()->getOneOrNullResult();
-            $next['formation'] = [];
+            $detection['formation'] = [];
             foreach ($plan['workPlan']['raiders'] ?? [] as $unit) {
-                $next['formation'][] = ['slug' => $unit['slug'], 'tier' => $unit['tier'], 'quantity' => $unit['quantity']];
+                $detection['formation'][] = ['slug' => $unit['slug'], 'tier' => $unit['tier'], 'quantity' => $unit['quantity']];
             }
+        }
+        if ($detection !== null && $detection['id'] === ($next['id'] ?? null)) {
+            $next = $detection;
         }
         // Un résultat peut être validé entre les deux lectures. Le badge personnel
         // ne doit pas compter une vague que la grille montre encore en attente.
@@ -141,7 +149,7 @@ final readonly class NorthpolBoardRepository
         return [
             'id' => $edition->id, 'start' => self::utc($edition->startsAt), 'last' => $deadline,
             'dispatch' => self::utc($edition->dispatchAt), 'arrival' => self::utc($edition->deliveryAt),
-            'now' => $now, 'waves' => $w, 'next' => $next, 'pending' => $pending,
+            'now' => $now, 'waves' => $w, 'next' => $next, 'detection' => $detection, 'pending' => $pending,
             'resolved' => count($result), 'wins' => count(array_filter($result)), 'credits' => count($credits),
             'immediateConvoy' => $edition->hasDailySchedule(),
             'preferredColony' => $edition->rewardDestinations[$member->id] ?? null,

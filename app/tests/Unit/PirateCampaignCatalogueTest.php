@@ -98,8 +98,18 @@ final class PirateCampaignCatalogueTest extends TestCase
             self::assertEquals($formation, $scout->composition(), $key);
             foreach ([2 => 'intermediate', 3 => 'superior'] as $tier => $rank) {
                 $next = $this->campaign->prepareForServer('t'.$tier.'_'.$key, $u);
-                self::assertEquals(array_map(static fn (array $ranks): array => [$rank => array_sum($ranks)], $formation),
-                    $next->encounterForServer()->composition());
+                $rankedFleet = [];
+                foreach ($expected['la_nuit_se_brise'] as $index => $finalCount) {
+                    $slug = $shipOrder[$index];
+                    $rankedFleet[$slug] = ['basic' => $finalCount];
+                    if ($tier === 3) {
+                        $rankedFleet[$slug]['intermediate'] = $finalCount;
+                    }
+                    if (isset($quantities[$index])) {
+                        $rankedFleet[$slug][$rank] = $quantities[$index];
+                    }
+                }
+                self::assertEquals($rankedFleet, $next->encounterForServer()->composition(), $next->definitionKey());
             }
             $families = array_merge($families, array_keys($scout->composition()));
             $restored = PiratePreparedEncounter::restore($scout, $prepared->checkpoint());

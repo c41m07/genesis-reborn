@@ -2,6 +2,7 @@
 namespace App\Tests\Unit;
 
 use App\Entity\PlayerUniverse;
+use App\Entity\Universe;
 use App\Manager\GameManager;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Player\{EmpireActivityService, PlayerProtection};
@@ -59,6 +60,17 @@ final class PlayerProtectionTest extends TestCase
         self::assertEquals($deadline, $membership->recoveryProtectedUntil);
     }
 
+    public function testUniverseSettingOverridesTheLegacyInactivityFlag(): void
+    {
+        $clock = new MockClock('2026-11-07T12:00:00Z');
+        $membership = $this->membership($clock);
+        $membership->lastActivityAt = $clock->now()->modify('-20 days');
+        $membership->universe->gameSettings['features'][Universe::FORGOTTEN_EMPIRES] = false;
+        self::assertTrue($this->protection($clock, true)->status($membership, 0)['active']);
+        $membership->universe->gameSettings['features'][Universe::FORGOTTEN_EMPIRES] = true;
+        self::assertSame('inactive', $this->protection($clock, false)->status($membership, 0)['status']);
+    }
+
     private function protection(MockClock $clock, bool $enabled): PlayerProtection
     {
         $em = $this->createStub(EntityManagerInterface::class);
@@ -71,6 +83,7 @@ final class PlayerProtectionTest extends TestCase
     {
         $membership = new PlayerUniverse();
         $membership->player = new \App\Entity\Player();
+        $membership->universe = new Universe();
         $membership->joinedAt = $clock->now()->modify('-40 days');
         $membership->lastRecoveryProtectionAt = $clock->now()->modify('-1 hour');
         $membership->recoveryProtectedUntil = $clock->now()->modify('+1 day');

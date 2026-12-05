@@ -1,1 +1,2 @@
 <span class="fleet-urgent-indicator" data-watch-indicator role="img" aria-label="Alerte urgente en cours"{% if not chrome.fleetAlerts|default([]) %} hidden{% endif %}>⚠</span>
+<span class="fleet-info-indicator" data-relay-indicator role="img" aria-label="Mouvement de flotte allié en cours"{% if chrome.fleetAlerts|default([]) or not chrome.relayMovements|default([]) %} hidden{% endif %}>ⓘ</span>

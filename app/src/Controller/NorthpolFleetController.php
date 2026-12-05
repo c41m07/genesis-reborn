@@ -30,12 +30,16 @@ final class NorthpolFleetController extends AbstractController
     public function prepare(int $id, Request $request): Response
     {
         $member = $this->context->membership();
-        $board = $this->boards->board($member, $id);
+        $session = $request->getSession();
+        $scope = $member->id.':'.$id;
+        $retained = $request->isMethod('GET') ? $session->get(self::DRAFT) : null;
+        $retained = is_array($retained) && $retained['scope'] === $scope ? $retained : [];
+        $posted = $request->isMethod('POST') ? $request->request : $request->query;
+        $requestedWave = $posted->has('wave') ? $posted->getInt('wave') : ($retained['wave'] ?? null);
+        $board = $this->boards->board($member, $id, $requestedWave);
         if ($board === null) {
             throw $this->createNotFoundException();
         }
-        $session = $request->getSession();
-        $scope = $member->id.':'.$id;
         $csrf = 'northpol-fleet-'.$scope;
         if ($request->isMethod('POST') && !$this->isCsrfTokenValid($csrf, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Formulaire expiré.');
@@ -64,10 +68,10 @@ final class NorthpolFleetController extends AbstractController
         foreach ($colonies as $colony) {
             $byId[$colony->id] = $colony;
         }
-        $retained = $request->isMethod('GET') ? $session->remove(self::DRAFT) : null;
-        $retained = is_array($retained) && $retained['scope'] === $scope ? $retained : [];
-        $posted = $request->isMethod('POST') ? $request->request : $request->query;
-        $waveId = $posted->getInt('wave', (int) ($retained['wave'] ?? $board['next']['id'] ?? 0));
+        if ($retained !== []) {
+            $session->remove(self::DRAFT);
+        }
+        $waveId = $requestedWave ?? $board['next']['id'] ?? 0;
         $originId = $posted->getInt('origin', (int) ($retained['origin'] ?? $session->get('selected_planet_'.$member->id, 0)));
         if (!$request->isMethod('POST') && !$posted->has('origin') && !isset($byId[$originId])) {
             $originId = array_key_first($byId) ?? 0;

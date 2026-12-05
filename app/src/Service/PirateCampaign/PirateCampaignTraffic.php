@@ -54,8 +54,8 @@ final readonly class PirateCampaignTraffic
         return $rows;
     }
 
-    /** @return list<array> En carte, ne pas publier les ancres d'une autre galaxie. */
-    public function forGalaxy(PlayerUniverse $viewer, ?Galaxy $galaxy): array
+    /** @return list<array> La carte individuelle limite les ancres autorisées à la galaxie consultée. */
+    public function forGalaxy(PlayerUniverse $viewer, ?Galaxy $galaxy, bool $overview = false): array
     {
         if ($galaxy === null || $galaxy->universe->id !== $viewer->universe->id) {
             return [];
@@ -63,7 +63,7 @@ final readonly class PirateCampaignTraffic
         $snapshot = $this->forViewer($viewer);
         $visible = [];
         foreach ([...$snapshot['outbound'], ...$snapshot['incoming'], ...$snapshot['presence']] as $row) {
-            $systems = array_values(array_filter($row['systems'], static fn (array $system): bool => $system['galaxy'] === $galaxy->id));
+            $systems = array_values(array_filter($row['systems'], static fn (array $system): bool => $overview || $system['galaxy'] === $galaxy->id));
             if ($systems === []) {
                 continue;
             }

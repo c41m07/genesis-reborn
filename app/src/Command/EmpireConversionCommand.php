@@ -26,7 +26,7 @@ final class EmpireConversionCommand extends Command
         if($limit===false || $afterId===false) { $io->error('La limite et le curseur doivent être des entiers.');return Command::INVALID; }
         $all=(bool)$input->getOption('all');$converted=0;$deferred=0;
         do {
-            try { $result=$this->batch->run((bool)$input->getOption('apply'),$limit,$afterId); }
+            try { $result=$this->batch->run((bool)$input->getOption('apply'), $limit, $afterId, allowEmpty: $all); }
             catch(\InvalidArgumentException $error) { $io->error($error->getMessage());return Command::INVALID; }
             catch(\DomainException $error) { $io->error($error->getMessage());return Command::FAILURE; }
             $io->writeln($result['preview']?'Prévisualisation sans écriture ni envoi.':'Application des conversions J30.');

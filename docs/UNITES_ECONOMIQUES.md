@@ -11,8 +11,8 @@ intégration et activation. Aucun déploiement Alpha.
 | Rang | Famille solaire | Famille hydrogène |
 |---|---|---|
 | Basique | Satellite héliocapteur | Récolteur atmosphérique |
-| Intermédiaire | Plateforme solaire | Collecteur orbital |
-| Supérieur | Couronne héliosolaire | Raffineur d’hydrogène |
+| Intermédiaire | Satellite solaire à concentration | Récolteur atmosphérique orbital |
+| Supérieur | Satellite à couronne héliosolaire | Récolteur atmosphérique lourd |
 
 Ces noms distinguent les niveaux de conception sans changer les identifiants,
 les prix ni les règles des deux familles. Les six illustrations 4:3 suivent la

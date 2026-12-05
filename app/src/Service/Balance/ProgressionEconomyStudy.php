@@ -51,7 +51,7 @@ final class ProgressionEconomyStudy
         $quotes = 0;
         foreach ($currentConfig['catalog'] as $group => $definitions) {
             foreach ($definitions as $slug => $definition) {
-                foreach (GameCatalog::TIERS as $tier) {
+                foreach (GameCatalog::availableTiers($definition) as $tier) {
                     $levels = in_array($group, ['buildings', 'technologies'], true) ? array_unique([1, min(5, $definition['max_level'] ?? 5), min(20, $definition['max_level'] ?? 20)]) : [1];
                     $quantities = in_array($group, ['ships', 'defenses'], true) ? [1, 10, 100] : [1];
                     foreach ($levels as $level) {

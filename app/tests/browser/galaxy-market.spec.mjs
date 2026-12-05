@@ -31,13 +31,32 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
     await expect(marker).toHaveCount(0);
     expect(await page.locator('.gv2-market-legend').count()).toBe(0);
 
-    // L’univers est ouvert uniquement pour cette recette. La seconde galaxie
-    // est une vraie ligne de carte mais ne reçoit pas la station commerciale.
+    // Deux stations publiques, chacune au centre de sa propre galaxie.
     runIsolatedSql(project, "INSERT INTO resource_market (universe_id,enabled,stock,targets,pressure,last_occurrence) VALUES ("
         + universe + ", 1, '{}', '{}', '{}', '') ON DUPLICATE KEY UPDATE enabled=1");
     runIsolatedSql(project, "INSERT IGNORE INTO galaxy (universe_id,name) VALUES (" + universe + ",'B')");
     const otherGalaxy = Number(queryIsolatedSql(project, "SELECT id FROM galaxy WHERE universe_id=" + universe + " AND name='B'"));
     runIsolatedSql(project, "INSERT IGNORE INTO solar_system (galaxy_id,coord_x,coord_y,name) VALUES (" + otherGalaxy + ",0,0,'Système de recette')");
+    runIsolatedSql(project, `INSERT INTO resource_market (universe_id,station,enabled,stock,targets,pressure,last_occurrence)
+        VALUES (${universe},${otherGalaxy},1,'{}','{}','{}','')`);
+    const remote = page.getByRole('link', {name:'Station commerciale B:0:0 : ouvrir la Bourse'});
+    await page.goto('/carte-v2?galaxy=0');
+    await page.getByRole('button', {name:'Vue entière'}).click();
+    await expect(remote).toBeVisible();
+    await expect(marker).toBeVisible();
+    const first = await marker.boundingBox();
+    const second = await remote.boundingBox();
+    expect(second.x).toBeGreaterThan(first.x + first.width);
+    expect(Math.abs(first.y - second.y)).toBeLessThan(2);
+    await remote.press('Enter');
+    await expect(page.getByLabel('Bourse de destination')).toHaveValue(String(otherGalaxy));
+    await expect(page.locator('.market-hero')).toContainText('B:0:0');
+    await page.setViewportSize({width:390,height:844});
+    await page.goto('/carte-v2?galaxy=' + otherGalaxy);
+    await expect(remote).toBeVisible();
+    await remote.tap();
+    await expect(page.getByLabel('Bourse de destination')).toHaveValue(String(otherGalaxy));
+    await page.setViewportSize({width:1920,height:1080});
     await page.goto('/carte-v2?galaxy=' + otherGalaxy);
     await expect(marker).toHaveCount(0);
 
@@ -48,7 +67,7 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
     const data = JSON.parse(await map.getAttribute('data-galaxy-v2-map-value'));
     expect(data.systems.every(system => system.number > 0)).toBe(true);
     expect(data.systems.flatMap(system => system.planets).every(planet => planet.coordinates !== 'A:0:0')).toBe(true);
-    await expect(marker).toHaveAttribute('href', '/bourse');
+    await expect(marker).toHaveAttribute('href', '/bourse?station=0&planet=' + home);
     await expect.poll(() => marker.locator('img').evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
 
     // Un zoom à partir du centre de la scène ne déplace le noyau que par
@@ -74,7 +93,7 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
     await marker.focus();
     await expect(marker).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/bourse$/);
+    await expect(page).toHaveURL(/\/bourse\?station=0&planet=\d+$/);
     const hero = page.locator('.market-hero');
     const stationArt = hero.locator('img[alt=""]');
     await expect(stationArt).toHaveAttribute('src', /art\/bourse-station\.webp$/);
@@ -85,7 +104,7 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
     await page.getByRole('button', { name: 'Grille de repérage' }).click();
     await expect(marker).toBeVisible();
     await marker.click();
-    await expect(page).toHaveURL(/\/bourse$/);
+    await expect(page).toHaveURL(/\/bourse\?station=0&planet=\d+$/);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/carte-v2');
@@ -96,15 +115,15 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
     expect(target.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await marker.tap();
-    await expect(page).toHaveURL(/\/bourse$/);
+    await expect(page).toHaveURL(/\/bourse\?station=0&planet=\d+$/);
 
     const plain = await browser.newContext({ javaScriptEnabled: false, storageState: await page.context().storageState() });
     try {
         const native = await plain.newPage();
         await native.goto('/carte-v2');
         await expect(native.getByRole('link', { name: 'Station commerciale A:0:0 : ouvrir la Bourse' })).toHaveCount(0);
-        await native.getByRole('list', { name: 'Repères de la carte' }).getByRole('link', { name: 'Bourse', exact: true }).click();
-        await expect(native).toHaveURL(/\/bourse$/);
+        await native.getByRole('list', { name: 'Repères de la carte' }).getByRole('link', { name: 'Bourse A:0:0', exact: true }).click();
+        await expect(native).toHaveURL(/\/bourse\?station=0&planet=\d+$/);
     } finally {
         await plain.close();
     }
@@ -234,7 +253,7 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
     await expect(recap.getByText('291', {exact:true})).toBeVisible();
     await table.getByRole('button', {name:/Max.*Basique/}).click();
     await expect(basic).toHaveValue(await basic.getAttribute('max'));
-    const estimation = page.waitForResponse(r => r.url().endsWith('/bourse') && r.request().method() === 'POST');
+    const estimation = page.waitForResponse(r => new URL(r.url()).pathname === '/bourse' && r.request().method() === 'POST');
     await basic.fill('1');
     const preview = await estimation;
     expect(preview.status()).toBe(200);

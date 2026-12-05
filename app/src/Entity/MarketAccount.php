@@ -19,13 +19,25 @@ final class MarketAccount
     #[ORM\Column(type: 'json')]
     public array $goods = [];
 
-    public function moveGoods(string $resource, int $delta): void
+    #[ORM\Column(type: 'json', nullable: true)]
+    public ?array $stationGoods = null;
+
+    public function goodsAt(int $station): array
     {
-        $quantity = ($this->goods[$resource] ?? 0) + $delta;
+        return $station === 0 ? $this->goods : ($this->stationGoods[$station] ?? []);
+    }
+
+    public function moveGoods(string $resource, int $delta, int $station = 0): void
+    {
+        $quantity = ($this->goodsAt($station)[$resource] ?? 0) + $delta;
         if ($quantity < 0 || !is_int($quantity)) {
             throw new \DomainException('Quantité indisponible au dépôt de la station.');
         }
-        $this->goods[$resource] = $quantity;
+        if ($station === 0) {
+            $this->goods[$resource] = $quantity;
+        } else {
+            $this->stationGoods[$station][$resource] = $quantity;
+        }
     }
 
     public function moveCredits(int $delta): void

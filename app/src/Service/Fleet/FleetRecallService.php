@@ -26,12 +26,25 @@ final class FleetRecallService
             $fleet=$this->repo->find(Fleet::class,$fleetId);
             if(!$fleet) throw new \DomainException('Flotte inaccessible.');
             $this->authorizeFleet($member,$fleet);
-            $this->manager->lock($fleet->homePlanet);$this->manager->lock($fleet);
+            $usesV2 = IntergalacticNavigation::usesV2($fleet->navigation);
+            if ($usesV2) {
+                // Le port peut changer de propriétaire entre devis et rappel.
+                // L'instantané de la première lecture ne fait pas foi.
+                $this->manager->lockCurrent($fleet->homePlanet);
+                $this->manager->lockCurrent($fleet);
+            } else {
+                $this->manager->lock($fleet->homePlanet);
+                $this->manager->lock($fleet);
+            }
             $this->authorizeFleet($member,$fleet);
             if(!$this->guard->receipt($member,$requestKey)) return false;
             if(!hash_equals(hash('sha256',$fleet->dispatchToken),$version)) throw new \DomainException('La mission a changé. Rouvrez le formulaire de rappel.');
             $returnPlanet=$this->planner->destination($member,$fleet,$returnPlanetId);
-            $this->manager->lock($returnPlanet);
+            if ($usesV2) {
+                $this->manager->lockCurrent($returnPlanet);
+            } else {
+                $this->manager->lock($returnPlanet);
+            }
             if($returnPlanet->owner?->id!==$member->id || $returnPlanet->solarSystem->galaxy->universe->id!==$member->universe->id) throw new \DomainException('La colonie de retour ne vous appartient plus.');
             $quote=$this->planner->plan($member,$fleet,$returnPlanet->id,$this->clock->now());
             if ($fleet->mission === NorthpolFlights::MISSION && !$this->northpol->withdrawForRecall($fleet)) {

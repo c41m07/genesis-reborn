@@ -17,6 +17,7 @@ final readonly class GuildDockService
         private GuildHallAccess $hallAccess,
         private GuildDockReservation $reservation,
         private GuildDockQuote $quotes,
+        private \App\Service\Colony\ActionGuard $guard,
     ) {
     }
 
@@ -37,9 +38,8 @@ final readonly class GuildDockService
         ): GuildDockOrder {
             [$hall, $origin] = $this->lockScope($membership, $guildId, $hallId, $originPlanetId);
 
-            return $this->reservation->reserveLocked(
-                $membership, $hall, $origin, $requestKey, $ship, $sourceTier, $quantity, $accepted,
-            );
+            $quote = ['ship' => $ship, 'source_tier' => $sourceTier, 'quantity' => $quantity] + $accepted;
+            return $this->reservation->reserveLotsLocked($membership, $hall, $origin, [$requestKey => $quote])[0];
         });
     }
 
@@ -57,22 +57,63 @@ final readonly class GuildDockService
         string $sourceTier,
         int $quantity,
     ): array {
-        return $this->manager->transaction(function () use (
-            $membership, $guildId, $hallId, $originPlanetId, $ship, $sourceTier, $quantity,
-        ): array {
-            [, $origin] = $this->lockScope($membership, $guildId, $hallId, $originPlanetId);
+        return $this->previewFleet($membership, $guildId, $hallId, $originPlanetId, [$ship => [$sourceTier => $quantity]], null)[0];
+    }
 
-            $quote = $this->quotes->forColony($membership, $origin, $ship, $sourceTier, $quantity);
+    /** @param array<string,array<string,int>> $composition */
+    public function previewFleet(PlayerUniverse $membership, int $guildId, int $hallId, int $originId, array $composition, ?string $target): array
+    {
+        return $this->manager->transaction(function () use ($membership, $guildId, $hallId, $originId, $composition, $target): array {
+            [, $origin] = $this->lockScope($membership, $guildId, $hallId, $originId);
             $idle = $this->repository->one(Fleet::class, ['playerUniverse' => $membership, 'homePlanet' => $origin, 'status' => 'idle']);
-            $stock = $idle instanceof Fleet
-                ? $this->repository->one(FleetShip::class, ['fleet' => $idle, 'slug' => $ship, 'tier' => $sourceTier])
-                : null;
-            if (!$stock instanceof FleetShip || $stock->quantity < $quantity) {
-                throw new \DomainException('Quantité de vaisseaux insuffisante sur cette colonie.');
+            $available = [];
+            if ($idle) {
+                foreach ($this->repository->all(FleetShip::class, ['fleet' => $idle]) as $stock) {
+                    $available[$stock->slug][$stock->tier] = $stock->quantity;
+                }
             }
-
-            return $quote;
+            if (!$composition) {
+                throw new \DomainException('Sélectionnez au moins un vaisseau à moderniser.');
+            }
+            foreach ($composition as $ship => $tiers) {
+                foreach ($tiers as $tier => $count) {
+                    if ($count < 1 || $count > ($available[$ship][$tier] ?? 0)) {
+                        throw new \DomainException('Quantité de vaisseaux insuffisante sur cette colonie.');
+                    }
+                }
+            }
+            return $this->quotes->forFleet($membership, $origin, $composition, $target);
         });
+    }
+
+    /** Les lots démarrent ensemble. Un refus annule tous les débits et messages de la sélection. */
+    public function reserveFleet(PlayerUniverse $membership, int $guildId, int $hallId, int $originId, string $key, array $quotes): void
+    {
+        $this->manager->transaction(function () use ($membership, $guildId, $hallId, $originId, $key, $quotes): void {
+            [$hall, $origin] = $this->lockScope($membership, $guildId, $hallId, $originId);
+            if (!$this->guard->receipt($membership, $key)) {
+                return;
+            }
+            $requests = [];
+            foreach ($quotes as $quote) {
+                $ship = $quote['ship'];
+                $tier = $quote['source_tier'];
+                $receipt = substr(hash('sha256', $key.'-'.$ship.'-'.$tier), 0, 32);
+                $requests[$receipt] = $quote;
+            }
+            $this->reservation->reserveLotsLocked($membership, $hall, $origin, $requests);
+        });
+    }
+
+    public function totalCosts(array $quotes): array
+    {
+        $total = [];
+        foreach ($quotes as $quote) {
+            foreach ($quote['costs'] as $material => $amount) {
+                $total[$material] = ($total[$material] ?? 0) + $amount;
+            }
+        }
+        return $total;
     }
 
     /** @return array{GuildHall,Planet} */

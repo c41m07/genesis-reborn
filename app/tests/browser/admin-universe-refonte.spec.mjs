@@ -56,8 +56,10 @@ test('Univers B : fiches, création et gestion dans les deux thèmes et trois fo
                     await expect(page.locator('.admin-universe-summary')).toContainText('Normal');
                     await expect(page.locator('.admin-topbar')).toContainText('Univers : UniversInterstellaire');
                     await expect(page.locator('.admin-calendar-form')).toBeVisible();
-                    await expect(page.locator('.admin-settings-form')).toBeVisible();
-                    for (const checkbox of await page.locator('.admin-settings-form input[type="checkbox"]').all()) {
+                    const settings = page.locator('.admin-universe-configuration .admin-settings-form');
+                    await expect(settings).toBeVisible();
+                    await expect(page.getByRole('region', { name: 'Ajouter une galaxie' }).getByRole('button', { name: 'Aperçu de la galaxie' })).toBeVisible();
+                    for (const checkbox of await settings.locator('input[type="checkbox"]').all()) {
                         const bounds = await checkbox.boundingBox();
                         expect(bounds.width).toBe(18);
                         expect(bounds.height).toBe(18);
@@ -109,6 +111,12 @@ test('Univers B : filtres paginés, création et calendrier sans JavaScript', as
     await native.getByRole('button', { name: 'Rechercher', exact: true }).click();
     await expect(native.getByText('Aucun univers ne correspond à cette recherche.', { exact: true }).first()).toBeVisible();
     await native.goto('/admin/universes/nouveau');
+    const navigation = native.getByRole('checkbox', { name: 'Navigation intergalactique' });
+    const publication = native.getByRole('checkbox', { name: 'Publication de la Défense de Northpol' });
+    await expect(navigation).toBeChecked();
+    await expect(publication).not.toBeChecked();
+    await navigation.uncheck();
+    await publication.check();
     await native.getByLabel('Nom affiché').fill('  B  ');
     await expect(native.locator('input[name="slug"]')).toHaveCount(0);
     await native.getByLabel('Nombre de galaxies').fill('1');
@@ -117,6 +125,8 @@ test('Univers B : filtres paginés, création et calendrier sans JavaScript', as
     await expect(native.locator('.admin-draft-notice')).toContainText('3 et 100 caractères');
     await expect(native.getByLabel('Nom affiché')).toHaveValue('  B  ');
     const name = 'Univers natif ' + crypto.randomUUID().slice(0, 8);
+    await expect(navigation).not.toBeChecked();
+    await expect(publication).toBeChecked();
     await native.getByLabel('Nom affiché').fill(name);
     await native.getByRole('button', { name: /Créer l’univers/ }).click();
     const id = Number(queryIsolatedSql(project, `SELECT id FROM universe WHERE name=${quote(name)}`));
@@ -125,6 +135,8 @@ test('Univers B : filtres paginés, création et calendrier sans JavaScript', as
     const stableKey = queryIsolatedSql(project, `SELECT slug FROM universe WHERE id=${id}`);
     expect(stableKey).toMatch(/^univers-[a-f0-9]{24}$/);
     await expect(native.locator('main')).not.toContainText(stableKey);
+    await expect(navigation).not.toBeChecked();
+    await expect(publication).toBeChecked();
     const calendar = native.locator('.admin-calendar-form');
     await calendar.getByLabel('Ouverture (Europe/Paris)', { exact: true }).fill('2030-05-12T09:30');
     await calendar.getByLabel('Fermeture planifiée (Europe/Paris)').fill('2030-05-11T09:30');
@@ -177,9 +189,17 @@ test('Univers B : filtres paginés, création et calendrier sans JavaScript', as
         await expect(speed).toHaveValue('1');
         await speed.fill('3');
     }
+    await navigation.focus();
+    await native.keyboard.press('Space');
+    await publication.uncheck();
     await rules.getByRole('button', { name: 'Enregistrer les règles' }).click();
+    await expect(navigation).toBeChecked();
+    await expect(publication).not.toBeChecked();
     const settings = JSON.parse(queryIsolatedSql(project, `SELECT game_settings FROM universe WHERE id=${id}`));
     expect(queryIsolatedSql(project, `SELECT slug FROM universe WHERE id=${id}`)).toBe(stableKey);
+    expect(settings.features.intergalactic_navigation).toBe(true);
+    expect(settings.features.northpol_publication).toBe(false);
+    expect(queryIsolatedSql(project, `SELECT JSON_EXTRACT(game_settings, '$.features.intergalactic_navigation') IS NULL FROM universe WHERE id=${user.universe}`)).toBe('1');
     expect(settings.multipliers.resource_production).toBe(3);
     expect(settings.multipliers.building_time).toBeCloseTo(1 / 3, 8);
     await native.locator('.admin-danger-zone summary').click();

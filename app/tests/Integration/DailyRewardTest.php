@@ -209,7 +209,7 @@ final class DailyRewardTest extends WebTestCase
         self::assertFalse($this->em->find(Player::class, $p->id)->firstPlanetStarterPending);
     }
 
-    public function testInventoryActivationCannotStackAndExpiresAtBothBoundaries(): void
+    public function testInventoryKeepsOldBoostAndConfirmedReplacementCutsOnlyTheRemainingWindow(): void
     {
         [$universe, $planet] = $this->map('timed-reward');
         $player = $this->player('TimedReward', true);
@@ -221,7 +221,7 @@ final class DailyRewardTest extends WebTestCase
         $membership = $player->currentPlayerUniverse;
         $item = $this->em->getRepository(PlayerBoost::class)->findOneBy(['playerUniverse' => $membership, 'kind' => TimedBoostEffects::KIND]);
         self::assertSame('available', $item->status);
-        $this->clock->sleep(TimedBoostEffects::SHELF_SECONDS - 1);
+        $this->clock->sleep(10 * 86400);
         $this->client->getCookieJar()->clear();
         $this->client->loginUser($player);
         $this->client->request('GET', '/boosts');
@@ -238,16 +238,21 @@ final class DailyRewardTest extends WebTestCase
         self::assertResponseStatusCodeSame(303);
         $this->client->request('GET', '/boosts');
         self::assertSelectorNotExists('form[action*="/boosts/temporaires/"]');
-        $this->clock->sleep(TimedBoostEffects::ACTIVE_SECONDS);
+        $this->clock->sleep(3600);
+        $before = $this->clock->now()->modify('-1 second');
+        $this->client->clickLink('Remplacer le bonus actif par Soutes modulaires');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('main', '4 h');
+        $this->client->clickLink('Garder le bonus actuel');
+        self::assertSame(0.8, $effects->factor($membership, TimedBoostEffects::CIVIL_FUEL));
+        $this->client->clickLink('Remplacer le bonus actif par Soutes modulaires');
+        $this->client->submitForm('Confirmer le remplacement');
+        self::assertResponseRedirects('/boosts', 303);
         self::assertSame(1.0, $effects->factor($membership, TimedBoostEffects::CIVIL_FUEL));
-        $this->client->request('GET', '/boosts');
-        self::assertSelectorExists('form[action*="/boosts/temporaires/"]');
-        $this->clock->sleep(TimedBoostEffects::SHELF_SECONDS - TimedBoostEffects::ACTIVE_SECONDS);
-        $this->client->getCookieJar()->clear();
-        $this->client->loginUser($player);
-        $this->client->request('GET', '/boosts');
-        self::assertSelectorNotExists('form[action*="/boosts/temporaires/"]');
-        self::assertSame(1, $this->em->getRepository(PlayerBoost::class)->count(['status' => 'expired']));
+        self::assertSame(0.8, $effects->factor($membership, TimedBoostEffects::CIVIL_FUEL, $before));
+        self::assertSame(1.2, $effects->factor($membership, TimedBoostEffects::CIVIL_FREIGHT));
+        $this->clock->sleep(TimedBoostEffects::ACTIVE_SECONDS);
+        self::assertSame(1.0, $effects->factor($membership, TimedBoostEffects::CIVIL_FREIGHT));
     }
 
     public function testTemporaryThroughputSchedulesActiveAndWaitingCommandsAtTheCorrectRate(): void
@@ -274,6 +279,62 @@ final class DailyRewardTest extends WebTestCase
         $queues->complete($first->id, $first->dispatchToken);
         self::assertNotNull($next->startedAt);
         self::assertSame((int) ceil($nextNominal / 1.25), $next->durationSeconds);
+    }
+
+    public function testConcurrentReplacementsRespectTheReviewedEffect(): void
+    {
+        [$world] = $this->map('boost-race');
+        $player = $this->player('BoostRace', true);
+        $this->select($player, $world);
+        $member = $player->currentPlayerUniverse;
+        $this->activateFixture($player, TimedBoostEffects::CIVIL_FUEL);
+        $current = self::getContainer()->get(TimedBoostEffects::class)->activeBonus($member);
+        $actions = [];
+        foreach ([TimedBoostEffects::PVP_ATTACK, TimedBoostEffects::PRODUCTION] as $effect) {
+            $item = new PlayerBoost();
+            $item->playerUniverse = $member;
+            $item->sourceType = 'daily_reward';
+            $item->sourceKey = 'race-'.$effect;
+            $item->kind = TimedBoostEffects::KIND;
+            $item->payload = ['effect' => $effect];
+            $item->earnedAt = $this->clock->now();
+            $this->em->persist($item);
+            $this->em->flush();
+            $actions[] = ['action' => 'replace', 'player' => $player->id, 'membership' => $member->id, 'item' => $item->id, 'old' => $current['id']];
+        }
+        $outcomes = $this->race($actions, 'SELECT id FROM player_universe WHERE id=? FOR UPDATE', $member->id);
+        sort($outcomes);
+        self::assertSame(['activated', 'obsolete'], $outcomes);
+        self::assertSame(1, $this->em->getRepository(PlayerBoost::class)->count(['playerUniverse' => $member, 'status' => 'available']));
+    }
+
+    public function testReplacingQueueBoostPreservesEarnedWorkAndInvalidatesItsOldCompletion(): void
+    {
+        [$world, $planet] = $this->map('queue-replacement');
+        $player = $this->player('QueueReplacement', true);
+        $this->select($player, $world);
+        $member = $player->currentPlayerUniverse;
+        $queues = self::getContainer()->get(QueueService::class);
+        $queues->add($member, $planet, 'buildings', 'power_plant', 1, str_repeat('b', 32));
+        $head = $this->em->getRepository(QueueItem::class)->findOneBy(['planet' => $planet]);
+        $this->activateFixture($player, TimedBoostEffects::QUEUE_SPEED);
+        $old = self::getContainer()->get(TimedBoostEffects::class)->activeBonus($member);
+        $oldToken = $head->dispatchToken;
+        $this->clock->sleep(40);
+        $new = new PlayerBoost();
+        $new->playerUniverse = $member;
+        $new->sourceType = 'daily_reward';
+        $new->sourceKey = 'queue-replacement';
+        $new->kind = TimedBoostEffects::KIND;
+        $new->payload = ['effect' => TimedBoostEffects::PRODUCTION];
+        $new->earnedAt = $this->clock->now();
+        $this->em->persist($new);
+        $this->em->flush();
+        self::getContainer()->get(\App\Service\Boost\TimedBoostUseService::class)->activate($member, $new->id, str_repeat('c', 32), $old['id']);
+        self::assertSame(70, $head->finishAt()->getTimestamp() - $this->clock->now()->getTimestamp());
+        self::assertNotSame($oldToken, $head->dispatchToken);
+        $queues->complete($head->id, $oldToken);
+        self::assertNotNull($this->em->find(QueueItem::class, $head->id));
     }
 
     public function testProductionCatchupOnlyBoostsTheFiveHoursAndUpdatesProtectionDisplay(): void

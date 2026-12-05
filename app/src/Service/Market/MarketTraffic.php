@@ -12,29 +12,28 @@ final readonly class MarketTraffic
 {
     public function __construct(private ResourceMarketRepository $markets) {}
 
-    public static function containsStation(Galaxy $galaxy): bool
-    {
-        return in_array(strtolower($galaxy->coordinateCode()), ['a', 'alpha'], true);
-    }
-
     /**
      * @return list<array{id:int,status:string,label:string,from:string,to:string,shipCount:int,
-     *     departureAt:?string,arrivalAt:?string,colonySystemId:int,stationHere:bool,destinationOnly:bool,returnFraction:float|int}>
+     *     departureAt:?string,arrivalAt:?string,colonySystemId:int,station:int,stationGalaxyId:int,stationHere:bool,destinationOnly:bool,returnFraction:float|int}>
      */
     public function forViewer(PlayerUniverse $member, ?Galaxy $galaxy = null): array
     {
         if ($galaxy && $galaxy->universe->id !== $member->universe->id) {
             return [];
         }
-        $atStation = $galaxy && self::containsStation($galaxy);
+        $stations = $this->markets->stations($member->universe);
+        $selectedStation = $galaxy ? (isset($stations[$galaxy->id]) ? $galaxy->id : 0) : null;
         $movements = [];
-        foreach ($this->markets->activeTraffic($member, $atStation ? null : $galaxy) as $row) {
+        foreach ($this->markets->activeTraffic($member, $galaxy, $selectedStation) as $row) {
             /** @var MarketTrade $trade */
             $trade = $row[0];
             $outbound = $trade->status === 'outbound';
             $waiting = $trade->status === 'awaiting_colony';
             $redirected = !$outbound && $trade->originId !== $trade->returnPlanetId;
-            $station = 'Bourse · '.MarketTerms::COORDINATE;
+            $destination = $stations[$trade->station] ?? null;
+            if (!$destination) continue;
+            $atStation = $galaxy?->id === $destination->id;
+            $station = 'Bourse · '.($trade->station === 0 ? MarketTerms::COORDINATE : $destination->coordinateCode().':0:0');
             $colony = (int) $row['planetOwner'] === $member->id ? $row['colonyName'] : 'Ancienne colonie';
             $from = match (true) {
                 $outbound => $colony,
@@ -53,7 +52,7 @@ final readonly class MarketTraffic
                 $trade->recalled => 'Rappel',
                 default => 'Retour',
             };
-            $duration = MarketTerms::LEG_SECONDS;
+            $duration = $trade->legSeconds;
             // Au rappel, le voyage retour dure le temps déjà parcouru. L’échéance
             // couvre donc deux fois cette durée depuis le départ (une seconde minimum).
             if ($trade->recalled && !$redirected && $trade->dueAt) {
@@ -73,7 +72,8 @@ final readonly class MarketTraffic
                 'from' => $from, 'to' => $to, 'shipCount' => array_sum($trade->ships),
                 'departureAt' => $start?->format(DATE_ATOM), 'arrivalAt' => $trade->dueAt?->format(DATE_ATOM),
                 'colonySystemId' => (int) $row['systemId'], 'stationHere' => $atStation,
-                'destinationOnly' => $redirected || $waiting, 'returnFraction' => $duration / MarketTerms::LEG_SECONDS,
+                'station' => $trade->station, 'stationGalaxyId' => $destination->id,
+                'destinationOnly' => $redirected || $waiting, 'returnFraction' => $duration / $trade->legSeconds,
             ];
         }
         return $movements;

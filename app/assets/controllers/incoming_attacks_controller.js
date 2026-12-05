@@ -42,10 +42,12 @@ export default class extends Controller {
             if (alerts) {
                 url.searchParams.set('alerts', '1');
                 if (alerts.dataset.watchGalaxy) url.searchParams.set('watchGalaxy', alerts.dataset.watchGalaxy);
-                if (alerts.dataset.watchPanel === 'guild') url.searchParams.set('guildAlerts', '1');
+                if (['guild', 'relay'].includes(alerts.dataset.watchPanel)) url.searchParams.set('guildAlerts', '1');
+                if (alerts.dataset.watchPanel === 'relay') url.searchParams.set('relayPanel', '1');
             }
             const galaxy = document.querySelector('[data-surveillance-galaxy]')?.dataset.surveillanceGalaxy;
             if (Number(galaxy) > 0) url.searchParams.set('galaxy', galaxy);
+            if (document.querySelector('[data-surveillance-overview]')) url.searchParams.set('overview', '1');
             if (this.panelValue) url.searchParams.set('campaign', '1');
             const response = await fetch(url, { signal: this.abort.signal, headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store' });
             if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
@@ -63,7 +65,7 @@ export default class extends Controller {
             if (this.failed) { this.statusTarget.textContent = ''; this.statusTarget.classList.add('visually-hidden'); this.failed = false; }
             this.offset = Date.parse(data.serverNow) - Date.now();
             this.updateVisits(data.visitsHtml);
-            if (typeof data.hasUrgent === 'boolean') this.updateAlerts(data.hasUrgent, data.alertHtml);
+            if (typeof data.hasUrgent === 'boolean') this.updateAlerts(data.hasUrgent, data.alertHtml, data.hasRelayInfo);
             if (data.html !== this.lastHtml) {
                 const next = document.createElement('template');
                 next.innerHTML = data.html;
@@ -106,7 +108,8 @@ export default class extends Controller {
         window.dispatchEvent(new Event('genesis:overview-incoming-changed'));
     }
 
-    updateAlerts(active, html) {
+    updateAlerts(active, html, hasRelayInfo = false) {
+        for (const indicator of document.querySelectorAll('[data-relay-indicator]')) indicator.hidden = active || !hasRelayInfo;
         for (const indicator of document.querySelectorAll('[data-watch-indicator]')) indicator.hidden = !active;
         const panel = document.querySelector('[data-watch-panel]');
         if (!panel || typeof html !== 'string' || html === this.lastAlertHtml) return;

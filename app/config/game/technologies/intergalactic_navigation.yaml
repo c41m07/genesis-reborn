@@ -1,0 +1,24 @@
+slug: intergalactic_navigation
+label: Navigation intergalactique
+tier_labels:
+  basic: Navigation intergalactique
+description: Donne un accès permanent aux corridors intergalactiques ouverts de votre univers, selon les missions autorisées.
+available_tiers: [basic]
+activation: intergalactic_navigation
+max_level: 1
+research_time_base: 43200
+research_time_scaling: 1
+costs_base:
+  metal: 20000
+  nano: 15000
+  antimatter: 5000
+  hydrogen: 25000
+costs_scaling: 1
+effect:
+  type: intergalactic_navigation
+tier_unlock_requirements:
+  basic:
+    technologies:
+      - slug: vector_propulsion
+        tier: superior
+        level: 5

@@ -81,8 +81,13 @@ test('L4 A : compte structuré, confirmations et états sensibles sur ordinateur
           await expect(page.locator('.account-preferences-form')).toHaveCount(1);
           await expect(page.locator('.account-preferences-form button[type="submit"], .account-preferences-save')).toHaveCount(1);
           const cards = page.locator('.account-preferences-form .account-panel');
-          await expect(cards).toHaveCount(4);
-          const [clock, shortcuts, transports, comfort] = await Promise.all((await cards.all()).map(card => card.boundingBox()));
+          await expect(cards).toHaveCount(5);
+          const reception = page.getByRole('group', { name: 'Réception des rapports' });
+          await expect(reception).toBeVisible();
+          await expect(reception.getByRole('combobox')).toHaveCount(13);
+          await expect(reception.getByRole('combobox', { name: 'Stationnements' })).toHaveValue('normal');
+          const [clock, shortcuts, transports, comfort, reports] = await Promise.all((await cards.all()).map(card => card.boundingBox()));
+          expect(Math.abs(reports.width - clock.width)).toBeLessThan(1);
           expect(Math.abs(comfort.width - clock.width)).toBeLessThan(1);
           if (width === 1440) {
             expect(transports.x).toBeGreaterThan(shortcuts.x + shortcuts.width);

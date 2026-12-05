@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit;
 
+use App\Entity\Universe;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Guild\GuildHallFunding;
 use App\Service\Player\GuildProjectRules;
@@ -18,6 +19,18 @@ final class GuildHallFundingTest extends TestCase
         }
         self::assertNull($this->funding(500000, false)->target());
         self::assertSame(500000, $this->funding(500000)->target());
+    }
+
+    public function testUniverseCanOverrideTheLegacyHallFlagAndNeedsGuilds(): void
+    {
+        $universe = new Universe();
+        $universe->slug = 'omega-1';
+        $universe->gameSettings['features'] = [Universe::GUILD_HALL => true, 'guilds_enabled' => true];
+        self::assertTrue($this->funding(500000, false)->availableIn($universe));
+        $universe->gameSettings['features']['guilds_enabled'] = false;
+        self::assertFalse($this->funding(500000)->availableIn($universe));
+        $universe->gameSettings['features'] = [Universe::GUILD_HALL => false, 'guilds_enabled' => true];
+        self::assertFalse($this->funding(500000)->availableIn($universe));
     }
 
     public function testTheFourNominalEquivalentsProduceIdenticalStrength(): void

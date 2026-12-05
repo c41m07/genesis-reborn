@@ -351,14 +351,15 @@ final class PirateCampaignCatalogue
         }
         $baseKey = $tier === 1 ? $key : substr($key, 3);
         $entry = self::DEFINITIONS[$baseKey] ?? throw new \DomainException('Rencontre pirate inconnue.');
-        $rank = match ($tier) {
-            1 => 'basic',
-            2 => 'intermediate',
-            3 => 'superior',
-        };
-        foreach ($entry['ships'] as $slug => $quantity) {
-            $entry['ships'][$slug] = [$rank => $quantity];
+        $composition = [];
+        foreach (array_slice(GameCatalog::TIERS, 0, $tier) as $index => $rank) {
+            // Chaque rang précédent apporte une fois sa flotte finale d’origine.
+            $ships = $index + 1 === $tier ? $entry['ships'] : self::DEFINITIONS[self::FINAL_MISSION]['ships'];
+            foreach ($ships as $slug => $quantity) {
+                $composition[$slug][$rank] = $quantity;
+            }
         }
+        $entry['ships'] = $composition;
 
         return $entry;
     }

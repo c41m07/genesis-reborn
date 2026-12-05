@@ -24,7 +24,7 @@ final readonly class MarketOfferExpiry
                 $this->manager->lockCurrent($member);
                 $this->manager->lockCurrent($member->universe);
                 // Un achat ou un autre relais peut avoir soldé le lot avant la prise du verrou.
-                $offer = $db->fetchAssociative('SELECT resource,remaining,return_planet_id FROM market_offer WHERE id=? AND seller_id=? AND universe_id=? AND expires_at<=? FOR UPDATE',[$row['id'],$member->id,$member->universe->id,$now]);
+                $offer = $db->fetchAssociative('SELECT resource,remaining,return_planet_id,station FROM market_offer WHERE id=? AND seller_id=? AND universe_id=? AND expires_at<=? FOR UPDATE',[$row['id'],$member->id,$member->universe->id,$now]);
                 if (!$offer) return;
                 $planet = $this->em->find(Planet::class,(int)$offer['return_planet_id']);
                 if ($planet) $this->manager->lockCurrent($planet);
@@ -32,7 +32,7 @@ final readonly class MarketOfferExpiry
                     $this->resources->deposit($planet,[$offer['resource']=>(int)$offer['remaining']]);
                 } else {
                     // Une colonie perdue ne reçoit pas les biens de son ancien commandant.
-                    $this->market->accountLocked($member)->moveGoods($offer['resource'],(int)$offer['remaining']);
+                    $this->market->accountLocked($member)->moveGoods($offer['resource'],(int)$offer['remaining'],(int)$offer['station']);
                 }
                 $db->delete('market_offer',['id'=>$row['id']]);
             });

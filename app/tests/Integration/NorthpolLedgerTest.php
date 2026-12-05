@@ -997,7 +997,7 @@ final class NorthpolLedgerTest extends KernelTestCase
     private function publication(): NorthpolPublication
     {
         $container = self::getContainer();
-        return new NorthpolPublication($this->em, new GameManager($this->em), $container->get(NorthpolWaveWork::class), $container->get(NorthpolRewardsWork::class), $this->clock);
+        return new NorthpolPublication($this->em, new GameManager($this->em), $container->get(NorthpolWaveWork::class), $container->get(NorthpolRewardsWork::class), $this->clock, $container->get(\App\Service\Northpol\NorthpolPublicationAvailability::class));
     }
 
     public function testPublishedNorthpolMovesAllWavesWithoutRecreatingTheEditionOrHonoringOldTokens(): void
@@ -1209,6 +1209,52 @@ final class NorthpolLedgerTest extends KernelTestCase
         return [$origin, $first, $container->get(NorthpolPublishedCalendar::class)];
     }
 
+    public function testWaveCreditsEveryAdmittedMemberIncludingAnUnarmedTransportOnce(): void
+    {
+        $this->clock->modify('-1 hour');
+        [$origin, $wave] = $this->prepareDeparture();
+        $support = $this->createMembership('support', $this->member->universe);
+        $colony = $this->anotherColony($origin);
+        $colony->acquireBy($support, $this->clock->now());
+        $idle = new Fleet();
+        $idle->playerUniverse = $support;
+        $idle->homePlanet = $colony;
+        $cargo = new FleetShip();
+        $cargo->fleet = $idle;
+        $cargo->slug = 'transport';
+        $cargo->quantity = 2;
+        $this->em->persist($idle);
+        $this->em->persist($cargo);
+        $wave->edition->rewardPackages = NorthpolPirateWaves::REWARD;
+        $this->em->flush();
+
+        $container = self::getContainer();
+        $departure = $container->get(NorthpolDeparture::class);
+        $receipts = [
+            $departure->send($this->member, $origin, $wave, ['fighter' => ['basic' => 3]], 1, str_repeat('a', 32)),
+            $departure->send($support, $colony, $wave, ['transport' => ['basic' => 1]], 1, str_repeat('b', 32)),
+            $departure->send($support, $colony, $wave, ['transport' => ['basic' => 1]], 1, str_repeat('c', 32)),
+        ];
+        $plan = NorthpolRecipe::plans()[1];
+        $plan['raiders'][0]['replacement_cost'] = ['metal' => 40];
+        // Un plan publié avant le changement conserve son ancien seuil.
+        $plan['minimumDamage'] = 1.0;
+        $container->get(NorthpolWaveWork::class)->schedule($wave, ...$plan);
+        $this->clock->modify($wave->endsAt->format(DATE_ATOM));
+        foreach ($receipts as $receipt) {
+            $container->get(FleetArrivedHandler::class)(new FleetArrived($receipt->fleetId, $receipt->dispatchToken));
+        }
+        $handler = $container->get(NorthpolWaveDueHandler::class);
+        $message = new NorthpolWaveDue($wave->id, $wave->workToken);
+        $handler($message);
+        $handler($message);
+
+        self::assertTrue($wave->victory);
+        self::assertSame(['metal' => 40], $this->ledger->creditedPirateValue($wave->edition, $this->member));
+        self::assertSame(['metal' => 40], $this->ledger->creditedPirateValue($wave->edition, $support));
+        self::assertSame(2, $this->em->getRepository(NorthpolContribution::class)->count(['wave' => $wave]));
+    }
+
     public function testTheScheduledWorkerWaitsForALateArrivalThenWakesOnlyOnce(): void
     {
         [$origin, $wave] = $this->prepareDeparture();
@@ -1328,6 +1374,16 @@ final class NorthpolLedgerTest extends KernelTestCase
         self::assertSame([], $board->mapSignals($this->otherMember, $galaxy));
         self::assertNull($board->nextOpenWave($this->otherMember));
         self::assertArrayNotHasKey('formation', $view['waves'][1]);
+        $last = $this->em->getRepository(NorthpolWave::class)->findOneBy(['edition' => $edition, 'waveNumber' => 12]);
+        $raider = $this->raider();
+        $raider['quantity'] = 12;
+        $container->get(NorthpolWaveWork::class)->schedule($last, [$raider], [], 1, 37, 5, 0);
+        $selected = $board->board($this->member, $edition->id, $last->id);
+        self::assertSame(1, $selected['next']['number']);
+        self::assertSame(12, $selected['detection']['number']);
+        self::assertSame([['slug' => 'raider', 'tier' => 'basic', 'quantity' => 12]], $selected['detection']['formation']);
+        self::assertNull($board->board($this->otherMember, $edition->id, $last->id));
+        self::assertNull($board->board($this->member, $edition->id, -1)['detection']);
         self::assertSame(0, $view['wins']);
         self::assertArrayNotHasKey('workToken', $view['waves'][0]);
 
@@ -1359,9 +1415,9 @@ final class NorthpolLedgerTest extends KernelTestCase
         $fixtureTwig->addFunction(new \Twig\TwigFunction('csrf_token', static fn (string $id): string => $id));
         $fixtureTwig->addExtension($twig->getExtension(\App\Twig\PlayerTimeExtension::class));
         $fixtureTwig->addFilter(new \Twig\TwigFilter('catalog_label', $container->get(\App\Service\Catalog\GameCatalog::class)->displayLabel(...)));
-        $fixtureTwig->addFilter(new \Twig\TwigFilter('quantity', 'strval'));
+        $fixtureTwig->addExtension($twig->getExtension(\App\Twig\QuantityExtension::class));
         $render = fn (?array $convoy): string => $fixtureTwig->render('northpol/board.html.twig', [
-            'board' => $view, 'colonies' => [$colony], 'destination' => $colony, 'member' => $this->member, 'convoy' => $convoy,
+            'board' => $view, 'ships' => [], 'colonies' => [$colony], 'destination' => $colony, 'member' => $this->member, 'convoy' => $convoy,
         ]);
         $pending = $render(['id' => 17, 'stage' => 'processing']);
         self::assertStringContainsString('Traitement en cours', $pending);
@@ -1378,7 +1434,7 @@ final class NorthpolLedgerTest extends KernelTestCase
         ]);
         self::assertStringContainsString('Livraison confirmée', $receipt);
         self::assertStringContainsString('Chasseur · Basique', $receipt);
-        self::assertStringContainsString('80000', $receipt);
+        self::assertStringContainsString('title="80 000"', $receipt);
 
         $client = new \Symfony\Bundle\FrameworkBundle\KernelBrowser(self::$kernel, ['HTTP_HOST' => 'genesis-reborn.localhost']);
         $client->disableReboot();
@@ -1392,7 +1448,7 @@ final class NorthpolLedgerTest extends KernelTestCase
             self::assertSame(200, $client->getResponse()->getStatusCode());
             self::assertStringContainsString('no-store', $client->getResponse()->headers->get('Cache-Control'));
             self::assertSame('Défense de Northpol', $crawler->filter('main h1')->text());
-            self::assertCount(12, $crawler->filter('[aria-label="Résultat des vagues"] li'));
+            self::assertCount(12, $crawler->filter('[aria-label="Vagues pirates"] a.northpol-wave'));
             self::assertCount(0, $crawler->filter('#northpol-convoi form'));
         }
         $client->loginUser($this->otherMember->player);
@@ -1715,6 +1771,9 @@ final class NorthpolLedgerTest extends KernelTestCase
         // Il est minuit mais le worker n'a pas encore traité ce message.
         self::assertSame('processing', $report->progress($member, $rewardId)['stage']);
         self::assertFalse($report->progress($member, $rewardId)['canRecover']);
+        // Le relais détache les entités ; la lecture suivante simule une nouvelle requête authentifiée.
+        $member = $this->em->find(\App\Entity\PlayerUniverse::class, $member->id);
+        self::assertNotNull($member);
         self::assertNull($report->delivery($member, $rewardId));
         self::assertSame([], $archive->page($member, 'economy', false, 1)['entries']);
         self::assertSame(0, $notices->count($member));

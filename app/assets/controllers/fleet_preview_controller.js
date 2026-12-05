@@ -2,7 +2,7 @@ import { Controller } from '@hotwired/stimulus';
 import { compactNumber, exactNumber } from '../quantity.js';
 
 export default class extends Controller {
-    static targets = ['result', 'duration', 'arrival', 'approval'];
+    static targets = ['result', 'duration', 'arrival', 'approval', 'freightCapacity'];
     static values = { url: String };
 
     get submitButton() {
@@ -31,6 +31,13 @@ export default class extends Controller {
         if (this.hasApprovalTarget) this.approvalTarget.value = '';
         this.durationTarget.textContent = '—';
         this.arrivalTarget.textContent = '—';
+        if (this.hasFreightCapacityTarget) {
+            let capacity = 0;
+            for (const ship of this.element.querySelectorAll('[data-ship-cargo-capacity]:enabled')) {
+                capacity += Math.max(0, Number(ship.value) || 0) * Number(ship.dataset.shipCargoCapacity);
+            }
+            this.freightCapacityTarget.textContent = capacity > 0 ? exactNumber(Math.floor(capacity)) + ' avant devis' : '0';
+        }
         if (event && this.hasResultTarget) {
             this.resultTarget.textContent = 'Estimation en cours…';
             this.resultTarget.classList.remove('error');
@@ -103,7 +110,7 @@ export default class extends Controller {
                 ['Durée', duration], ['Arrivée estimée', arrival],
                 [preview.orbit_fuel > 0 ? 'Carburant aller-retour et orbite' : 'Carburant aller-retour', hydrogen(preview.planet_fuel)],
                 ['Hydrogène disponible sur la colonie', hydrogen(preview.hydrogen_stock)],
-                ['Capacité de fret disponible', format(preview.freight_capacity)],
+                ['Capacité de fret disponible', exactNumber(Math.floor(preview.freight_capacity))],
             ];
             const freightHydrogen = preview.freight?.hydrogen || 0;
             if (requestedHydrogen > 0 || freightHydrogen > 0) {
@@ -145,6 +152,9 @@ export default class extends Controller {
                 this.resultTarget.append(warning);
             }
             this.resultTarget.classList.toggle('error', missingFuel);
+            if (this.hasFreightCapacityTarget) {
+                this.freightCapacityTarget.textContent = exactNumber(Math.floor(preview.freight_capacity));
+            }
             this.dispatch('quoted', { detail: preview });
             if (this.hasApprovalTarget) this.approvalTarget.value = preview.departure_quote ?? '';
             if (this.submitButton) {

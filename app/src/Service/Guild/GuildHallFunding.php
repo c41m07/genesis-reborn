@@ -25,9 +25,9 @@ final readonly class GuildHallFunding
     ) {
     }
 
-    public function target(): ?int
+    public function target(?Universe $universe = null): ?int
     {
-        return $this->enabled && $this->requiredStrength > 0 && $this->requiredStrength <= GuildProjectRules::MAX_STAGE_AMOUNT
+        return ($universe?->featureEnabled(Universe::GUILD_HALL, $this->enabled) ?? $this->enabled) && $this->requiredStrength > 0 && $this->requiredStrength <= GuildProjectRules::MAX_STAGE_AMOUNT
             && $this->requiredDonors > 0 && $this->requiredDonors <= 100
             && $this->minimumDonorStrength > 0
             && $this->minimumDonorStrength <= intdiv($this->requiredStrength, $this->requiredDonors)
@@ -67,7 +67,7 @@ final readonly class GuildHallFunding
 
     public function availableIn(Universe $universe): bool
     {
-        return $this->target() !== null && (bool) $this->catalog->forUniverse($universe)['features']['guilds_enabled'];
+        return $this->target($universe) !== null && (bool) $this->catalog->forUniverse($universe)['features']['guilds_enabled'];
     }
 
     /**

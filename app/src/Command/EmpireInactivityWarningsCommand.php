@@ -33,7 +33,7 @@ final class EmpireInactivityWarningsCommand extends Command
         }
         $result=['preview'=>!$send,'eligible'=>0,'sent'=>0,'skipped'=>0,'failed'=>0];$stalled=false;
         do {
-            try { $batch=$this->warnings->run($send,$limit); }
+            try { $batch=$this->warnings->run($send, $limit, allowEmpty: $all); }
             catch (\InvalidArgumentException | \DomainException $exception) { $output->writeln($exception->getMessage());return Command::INVALID; }
             foreach(['eligible','sent','skipped','failed'] as $key) $result[$key]+=$batch[$key];
             $stalled=$all && $batch['eligible']===$limit && $batch['sent']===0 && $batch['failed']===0;

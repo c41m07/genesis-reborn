@@ -4,8 +4,10 @@ namespace App\Service\Admin;
 use App\Entity\{AdminAuditLog, MessageReport, Player, PlayerUniverse, SocialMessage, Universe};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
+use App\Service\Player\EmpireActivityService;
 use App\Service\Universe\UniverseLifecycleService;
 use App\Service\Universe\UniverseCreationService;
+use App\Service\Universe\UniverseFeatures;
 use Psr\Clock\ClockInterface;
 
 final class AdminService
@@ -17,6 +19,7 @@ final class AdminService
         private ClockInterface $clock,
         private DatabaseScopePurger $purger,
         private UniverseCreationService $universeCreation,
+        private EmpireActivityService $activity,
     ) {}
 
     public function reportMessage(PlayerUniverse $reporter, int $messageId, string $reason): void
@@ -164,16 +167,17 @@ final class AdminService
         });
     }
 
-    public function createUniverse(Player $admin, string $name, ?string $slug, string $profile, int $galaxyCount, int $systemsPerGalaxy): Universe
+    public function createUniverse(Player $admin, string $name, ?string $slug, string $profile, int $galaxyCount, int $systemsPerGalaxy, array $features = []): Universe
     {
-        return $this->manager->transaction(function () use ($admin, $name, $slug, $profile, $galaxyCount, $systemsPerGalaxy): Universe {
-            $universe = $this->universeCreation->create($name, $slug, $profile, $galaxyCount, $systemsPerGalaxy);
+        return $this->manager->transaction(function () use ($admin, $name, $slug, $profile, $galaxyCount, $systemsPerGalaxy, $features): Universe {
+            $universe = $this->universeCreation->create($name, $slug, $profile, $galaxyCount, $systemsPerGalaxy, $features);
             $this->audit($admin, 'universe_created', 'universe', $universe->id, [
                 'slug' => $universe->slug,
                 'name' => $universe->name,
                 'profile' => $profile,
                 'galaxies' => $galaxyCount,
                 'systems_per_galaxy' => $systemsPerGalaxy,
+                'features' => $universe->gameSettings['features'],
             ]);
             $this->manager->flush();
 
@@ -258,41 +262,28 @@ final class AdminService
             throw new \DomainException('Les limites doivent rester dans les bornes autorisées.');
         }
         $features = is_array($input['features'] ?? null) ? $input['features'] : [];
-        $campaign = null;
-        if (array_key_exists(Universe::PIRATE_CAMPAIGN_FEATURE, $features)) {
-            $campaign = match ($features[Universe::PIRATE_CAMPAIGN_FEATURE]) {
-                '1', 1, true => true,
-                '0', 0, false => false,
-                default => throw new \DomainException('Le réglage de campagne pirate doit être activé ou désactivé.'),
-            };
-        }
         $settings = [
             'multipliers' => $multipliers,
             'limits' => ['max_planets' => $maxPlanets, 'max_fleet_size' => $maxFleet],
-            'features' => [
-                ...(array_key_exists('guilds_enabled', $features)
-                    ? ['guilds_enabled' => filter_var($features['guilds_enabled'], FILTER_VALIDATE_BOOL)] : []),
-                ...(array_key_exists('planet_conquest', $features)
-                    ? ['planet_conquest' => filter_var($features['planet_conquest'], FILTER_VALIDATE_BOOL)] : []),
-            ],
+            'features' => UniverseFeatures::submitted($features),
         ];
-        $this->manager->transaction(function () use ($admin, $universeId, $settings, $campaign): void {
-            $universe = $this->repo->find(Universe::class, $universeId);
-            if (!$universe instanceof Universe) {
+        $this->manager->transaction(function () use ($admin, $universeId, $settings): void {
+            $universe = $this->repo->lockUniverse($universeId);
+            if ($universe === null || $universe->status === 'closed') {
                 throw new \DomainException('Univers introuvable ou fermé.');
             }
-            $this->manager->lockCurrent($universe);
-            if ($universe->status === 'closed') {
-                throw new \DomainException('Univers introuvable ou fermé.');
-            }
+            $resume = ($settings['features'][Universe::FORGOTTEN_EMPIRES] ?? false)
+                && !$this->activity->forgottenEmpiresEnabled($universe);
             // Un formulaire plus ancien sans ce champ ne décide pas d'une suspension ou réactivation.
             $oldFeatures = $universe->gameSettings['features'] ?? [];
             $settings['features'] = array_replace(is_array($oldFeatures) ? $oldFeatures : [], $settings['features']);
-            if ($campaign !== null) {
-                $settings['features'][Universe::PIRATE_CAMPAIGN_FEATURE] = $campaign;
-            }
             $settings['catalog_overrides']=$universe->gameSettings['catalog_overrides']??[];
             $universe->gameSettings = array_replace($universe->gameSettings, $settings);
+            if ($resume) {
+                foreach ($this->repo->missingForgottenEmpireMessages($universeId) as $message) {
+                    $this->manager->save($message);
+                }
+            }
             $this->audit($admin, 'universe_settings_change', 'universe', $universeId, $settings);
             $this->manager->flush();
         });

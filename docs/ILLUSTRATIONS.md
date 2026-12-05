@@ -17,8 +17,8 @@ les rangs évoluent par leur construction, sans simple changement de couleur.
 | Rang | Famille solaire | Famille hydrogène |
 |---|---|---|
 | Basique | Satellite héliocapteur : deux ailes photovoltaïques | Récolteur atmosphérique : filtre frontal et modules cryogéniques |
-| Intermédiaire | Plateforme solaire : quatre ailes et conversion renforcée | Collecteur orbital : double filtration et traitement renforcé |
-| Supérieur | Couronne héliosolaire : couronne photovoltaïque fermée | Raffineur d’hydrogène : séparation intégrée et modules multiples |
+| Intermédiaire | Satellite solaire à concentration : quatre ailes et conversion renforcée | Récolteur atmosphérique orbital : double filtration et traitement renforcé |
+| Supérieur | Satellite à couronne héliosolaire : couronne photovoltaïque fermée | Récolteur atmosphérique lourd : séparation intégrée et modules multiples |
 
 Les [prompts complets et références](artwork/civil-2026-11-16/prompts.json) permettent
 la reproduction : concaténer master_prompt, style_prompt et subject_prompt avec
@@ -30,9 +30,13 @@ Les deux pictogrammes civils SVG initiaux restent présents comme sources histor
 les cartes utilisent maintenant le chemin WebP habituel par slug et rang.
 Les noms changent dans les fiches, pas les identifiants ni les capacités des unités.
 
+## Navigation intergalactique
+
+La [carte de recherche](../app/public/images/catalog/technologies/intergalactic_navigation__basic.webp) montre une table de navigation qui projette deux galaxies reliées par un corridor. Cette recherche existe uniquement au rang Basique. Le catalogue sert le visuel en 768 × 576 ou 1 448 × 1 086 pixels selon la taille de la carte.
+
 ## Format retenu
 
-Les 156 illustrations du catalogue sont servies depuis `app/public/images/catalog/`. Les ressources de conception restent sous `docs/artwork/`. Ces prompts servent à leur recréation ; préserver les illustrations actuellement utilisées.
+Les illustrations du catalogue sont servies depuis `app/public/images/catalog/`. Les ressources de conception restent sous `docs/artwork/`. Ces prompts servent à leur recréation ; préserver les illustrations actuellement utilisées.
 
 - Concept art 3D de science-fiction réaliste et cinématique pour Genesis Reborn.
 - Univers bleu nuit et noir, éclairage cyan/bleu, touches ambre discrètes.

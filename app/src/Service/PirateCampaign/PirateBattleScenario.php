@@ -121,8 +121,12 @@ final readonly class PirateBattleScenario
     }
 
     /** Calcul pur : des identifiants abstraits empêchent d'introduire un autre joueur ou une défense planétaire. */
-    public function resolve(CombatSimulator $simulator, array $playerUnits, int $seed): array
+    public function resolve(CombatSimulator $simulator, array $playerUnits, int $seed, float $attackFactor = 1.0): array
     {
+        foreach ($playerUnits as &$unit) {
+            \App\Service\Boost\TimedBoostEffects::applyDamage($unit, $attackFactor);
+        }
+        unset($unit);
         return $simulator->simulate(
             [
                 ['id' => 'escort', 'role' => 'attacker', 'camp' => 'escort', 'arrival_round' => 1, 'units' => $playerUnits],

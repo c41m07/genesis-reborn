@@ -22,8 +22,10 @@ final class FleetSurveillanceController extends AbstractController
     {
         $member=$context->membership();
         $incoming = $visibility->incoming($member, includeDetails: !$request->query->has('galaxy'));
-        $alerts = $watch->active($member, $incoming);
-        $payload=['hasUrgent' => $alerts !== [], 'membership'=>$member->id,'serverNow'=>$clock->now()->format(DATE_ATOM),
+        $showAlerts = $request->query->getBoolean('alerts');
+        $signals = $watch->read($member, $incoming, $showAlerts && !$request->query->getInt('watchGalaxy') ? $watch::MOVEMENT_LIMIT : 1);
+        $alerts = $signals['alerts'];
+        $payload=['hasUrgent' => $alerts !== [], 'hasRelayInfo' => $signals['movements'] !== [], 'membership'=>$member->id,'serverNow'=>$clock->now()->format(DATE_ATOM),
             'html'=>$this->renderView('ui/incoming_attacks_list.html.twig', [
                 'attacks' => $incoming,
                 'campaign_incoming' => $request->query->getBoolean('campaign') ? $campaign->forViewer($member)['incoming'] : [],
@@ -33,10 +35,10 @@ final class FleetSurveillanceController extends AbstractController
                 'visits' => $roaming->visitsFor($member, $clock->now()), 'timezone' => PlayerTime::timezone($member->player),
             ]);
         }
-        if ($request->query->getBoolean('alerts')) {
+        if ($showAlerts) {
             $guildOnly = $request->query->getBoolean('guildAlerts');
             $payload['alertHtml'] = $this->renderView('ui/fleet_alerts.html.twig', [
-                'alerts' => $alerts, 'guildOnly' => $guildOnly, 'galaxy' => $request->query->getInt('watchGalaxy'), 'timezone' => PlayerTime::timezone($member->player),
+                'alerts' => $alerts, 'movements' => $signals['movements'], 'limited' => $signals['limited'], 'guildOnly' => $guildOnly, 'relayPanel' => $request->query->getBoolean('relayPanel'), 'galaxy' => $request->query->getInt('watchGalaxy'), 'timezone' => PlayerTime::timezone($member->player),
             ]);
         }
         if($request->query->getBoolean('orbits')) {
@@ -72,11 +74,12 @@ final class FleetSurveillanceController extends AbstractController
                 ];
             }
             $payload['voraclys'] = $signals;
-            $map = $visibility->forMap($member, $galaxy, $alerts);
+            $overview = $request->query->getBoolean('overview');
+            $map = $visibility->forMap($member, $galaxy, $alerts, $overview);
             $flights = $map['flights'];
-            $traffic = $campaign->forGalaxy($member, $galaxy);
-            $commercial = $marketTraffic->forViewer($member, $galaxy);
-            $payload+=['relayTraffic'=>$guildRelay->forMap($member, $galaxy, $flights),'marketTraffic'=>$commercial,'galaxy'=>$galaxy->id,'flights'=>$flights,'guildFilterAvailable'=>$map['guildFilterAvailable'],'campaignTraffic'=>$traffic,
+            $traffic = $campaign->forGalaxy($member, $galaxy, $overview);
+            $commercial = $marketTraffic->forViewer($member, $overview ? null : $galaxy);
+            $payload+=['overview'=>$overview,'relayTraffic'=>$guildRelay->forMap($member, $overview ? null : $galaxy, $flights),'marketTraffic'=>$commercial,'galaxy'=>$galaxy->id,'flights'=>$flights,'guildFilterAvailable'=>$map['guildFilterAvailable'],'campaignTraffic'=>$traffic,
                 'fleetLog'=>$this->renderView('universe/_fleet_log.html.twig', [
                     'galaxy_market_traffic' => $commercial, 'galaxy_v2_flights' => $flights, 'galaxy_campaign_traffic' => $traffic,
                 ])];

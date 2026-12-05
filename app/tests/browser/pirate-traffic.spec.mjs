@@ -181,7 +181,7 @@ test('Trafic de campagne : sonde privée dans Flottes, Vue générale et Galaxie
   const planetBefore = await page.evaluate(() => window.testFirstPlanet);
   const fixedBefore = await station.getAttribute('style');
   await expect.poll(() => page.evaluate(() => window.testFirstPlanet)).not.toEqual(planetBefore);
-  expect(await station.getAttribute('style')).toBe(fixedBefore);
+  await expect(station).not.toHaveAttribute('style', fixedBefore);
   await page.getByRole('button', { name: "Pause des animations", exact: true }).click();
   await station.focus();
   await page.keyboard.press('Tab');

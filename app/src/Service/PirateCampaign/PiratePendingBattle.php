@@ -35,6 +35,7 @@ final class PiratePendingBattle
         int $seed,
         CombatSimulator $simulator,
         ?\DateTimeImmutable $nominalArrivalAt = null,
+        float $attackFactor = 1.0,
     ): ?self {
         if ($arrivedAt === null || $at < $arrivedAt) {
             return null;
@@ -46,7 +47,7 @@ final class PiratePendingBattle
         if ($nominalArrivalAt > $arrivedAt) {
             throw new \DomainException('Une arrivée ne peut pas être confirmée avant la fin du trajet.');
         }
-        $result = $scenario->resolve($simulator, $units, $seed);
+        $result = $scenario->resolve($simulator, $units, $seed, $attackFactor);
         $survivors = [];
         foreach ($result['survivors'] as $unit) {
             if ($unit['camp'] !== 'escort') {

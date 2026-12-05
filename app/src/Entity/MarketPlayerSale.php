@@ -10,6 +10,9 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'market_sale_period', columns: ['universe_id', 'sold_at'])]
 final class MarketPlayerSale
 {
+    #[ORM\Column(options: ['default' => 0])]
+    public int $station = 0;
+
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public ?int $id = null;
 

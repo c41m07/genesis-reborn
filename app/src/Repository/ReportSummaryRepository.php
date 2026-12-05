@@ -79,7 +79,9 @@ final class ReportSummaryRepository
         SELECT r.id, r.status, r.created_at,
                JSON_UNQUOTE(JSON_EXTRACT(r.snapshot, '$.sender')) AS sender_name,
                JSON_UNQUOTE(JSON_EXTRACT(r.snapshot, '$.recipient')) AS recipient_name,
-               JSON_UNQUOTE(JSON_EXTRACT(r.snapshot, '$.destination')) AS destination
+               JSON_UNQUOTE(JSON_EXTRACT(r.snapshot, '$.origin')) AS origin,
+               JSON_UNQUOTE(JSON_EXTRACT(r.snapshot, '$.destination')) AS destination,
+               IF(r.status = 'stationed', JSON_EXTRACT(r.snapshot, '$.lost'), NULL) AS stationing_loss
         FROM transport_report r
         JOIN player_universe sender ON sender.id = r.sender_id
         JOIN player_universe recipient ON recipient.id = r.recipient_id
@@ -92,7 +94,13 @@ final class ReportSummaryRepository
                 'id' => (int) $row['id'],
                 'status' => $row['status'],
                 'createdAt' => new \DateTimeImmutable($row['created_at'], new \DateTimeZone('UTC')),
-                'snapshot' => ['sender' => $row['sender_name'] ?? '', 'recipient' => $row['recipient_name'] ?? '', 'destination' => $row['destination'] ?? ''],
+                'snapshot' => [
+                    'sender' => $row['sender_name'] ?? '',
+                    'recipient' => $row['recipient_name'] ?? '',
+                    'origin' => $row['origin'] ?? '',
+                    'destination' => $row['destination'] ?? '',
+                ],
+                'hasFreightLoss' => $row['stationing_loss'] !== null && array_sum((array) json_decode($row['stationing_loss'], true)) > 0,
             ];
         }
         return $summaries;

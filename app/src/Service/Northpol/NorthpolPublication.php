@@ -18,6 +18,7 @@ final readonly class NorthpolPublication
         private NorthpolWaveWork $waves,
         private NorthpolRewardsWork $rewards,
         private ClockInterface $clock,
+        private NorthpolPublicationAvailability $availability,
     ) {}
 
     /**
@@ -46,6 +47,9 @@ final readonly class NorthpolPublication
                 return false;
             }
 
+            if (!$this->availability->isEnabled($universe)) {
+                throw new \DomainException('La publication de Northpol est désactivée dans cet univers.');
+            }
             if ($expectedCalendar !== null && $edition->calendarVersion() !== $expectedCalendar) {
                 throw new \DomainException('Le calendrier a changé. Vérifiez la nouvelle date avant de publier.');
             }

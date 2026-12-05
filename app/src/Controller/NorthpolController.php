@@ -16,11 +16,12 @@ use Symfony\Component\Routing\Attribute\Route;
 final class NorthpolController extends AbstractController
 {
     #[Route('/evenements/northpol/{id}', name: 'app_northpol', requirements: ['id' => '[1-9][0-9]{0,9}'], methods: ['GET'])]
-    public function show(int $id, UniverseContext $context, NorthpolBoardRepository $boards, NorthpolReportRepository $reports, GameRepository $game, GameCatalog $catalog): Response
+    public function show(int $id, Request $request, UniverseContext $context, NorthpolBoardRepository $boards, NorthpolReportRepository $reports, GameRepository $game, GameCatalog $catalog): Response
     {
         $member = $context->membership();
-        $board = $boards->board($member, $id);
-        if ($board === null) {
+        $waveId = $request->query->has('wave') ? $request->query->getInt('wave') : null;
+        $board = $boards->board($member, $id, $waveId);
+        if ($board === null || ($waveId !== null && $board['detection'] === null)) {
             throw $this->createNotFoundException();
         }
         $right = $game->one(NorthpolReward::class, ['edition' => $id, 'membership' => $member]);

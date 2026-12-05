@@ -21,16 +21,19 @@ final class MarketController extends AbstractController
     #[Route('/bourse', name: 'app_market', methods: ['GET', 'POST'])]
     public function page(
         Request $request, UniverseContext $context, GameRepository $repo, ResourceMarketRepository $markets,
-        PlayerMarket $players, MarketTerms $terms, MarketConvoys $convoys, MarketPresentation $presentation, ClockInterface $clock, GameCatalog $catalog,
+        PlayerMarket $players, MarketTerms $terms, MarketConvoys $convoys, MarketPresentation $presentation, ClockInterface $clock, GameCatalog $catalog, \App\Service\Market\MarketStationSelection $selection,
     ): Response {
         $member = $context->membership();
         $universe = $member->universe;
+        $colonies = $repo->planets($universe, $member);
+        $view = $selection->forPage($member, $colonies, $request);
+        $station = $view['station'];
         $showHistory = $request->isMethod('GET') && $request->query->getBoolean('historique');
         if ($showHistory && $request->query->getInt('participation') !== $member->id) {
             throw $this->createNotFoundException('Comptoir inaccessible.');
         }
         if ($showHistory && $request->headers->get('X-Genesis-History') === '1') {
-            $history = $presentation->history($universe);
+            $history = $presentation->history($universe, $station);
             if ($history === null) {
                 throw $this->createNotFoundException('Comptoir inaccessible.');
             }
@@ -43,15 +46,15 @@ final class MarketController extends AbstractController
             ]));
         }
         $session = $request->getSession();
-        $sessionKey = 'market_quote_'.$member->id;
-        $draftKey = 'market_draft_'.$member->id;
+        $scope = $member->id.'_'.$station.'_'.$view['selectedColony']?->id;
+        $sessionKey = 'market_quote_'.$scope;
+        $draftKey = 'market_draft_'.$scope;
         $draft = $session->get($draftKey, []);
         $quote = $session->get($sessionKey);
-        if ($quote && (!isset($quote['details']['composition']) || $quote['expires'] <= $clock->now()->getTimestamp())) {
+        if ($quote && (!isset($quote['details']['legSeconds']) || $quote['expires'] <= $clock->now()->getTimestamp())) {
             $session->remove($sessionKey);
             $quote = null;
         }
-        $colonies = $repo->planets($universe, $member);
         $byId = [];
         foreach ($colonies as $planet) {
             $byId[$planet->id] = $planet;
@@ -92,13 +95,13 @@ final class MarketController extends AbstractController
                         $composition = [$fields->getString('rank') => $fields->getInt('cargos')];
                     }
                     $draft = [
-                        'operation' => $fields->getString('operation', 'barter'),
+                        'station' => $station, 'operation' => $fields->getString('operation', 'barter'),
                         'pay' => $fields->getString('pay'), 'receive' => $fields->getString('receive', $fields->getString('pay')),
                         'quantity' => $fields->getInt('quantity'), 'composition' => $composition,
                     ];
                     if ($action === 'estimate') {
                         $estimate = $convoys->preview($member, $planet, $draft, $draft['quantity'] === 0);
-                        $arrival = $clock->now()->modify('+'.MarketTerms::LEG_SECONDS.' seconds');
+                        $arrival = $clock->now()->modify('+'.$estimate['legSeconds'].' seconds');
                         return $this->json($estimate + ['arrival' => $arrival->format(\DateTimeInterface::ATOM)]);
                     }
                     $session->set($draftKey, $draft + ['planet' => $planet->id]);
@@ -114,7 +117,7 @@ final class MarketController extends AbstractController
                     $convoys->depart($member, $planet, $quote['details'], $quote['key']);
                     $session->remove($draftKey);
                     $session->remove($sessionKey);
-                    $this->addFlash('success', 'Convoi lancé. Arrivée à la station dans 30 minutes.');
+                    $this->addFlash('success', 'Convoi lancé vers la station '.$view['stationCoordinate'].'.');
                 }
             } catch (\DomainException $error) {
                 if ($action === 'estimate') {
@@ -126,7 +129,7 @@ final class MarketController extends AbstractController
                 $this->addFlash('error', $error->getMessage());
             }
 
-            return $this->redirectToRoute('app_market', [], Response::HTTP_SEE_OTHER);
+            return $this->redirectToRoute('app_market', $view['stationParams'], Response::HTTP_SEE_OTHER);
         }
 
         $operations = ['barter' => 'Troc direct', 'sell' => 'Vendre à la station', 'buy' => 'Acheter à la station',
@@ -146,19 +149,19 @@ final class MarketController extends AbstractController
             $session->remove($sessionKey);
             $quote = null;
         }
-        $planet = $byId[$request->query->getInt('planet', $quote['details']['planet'] ?? $draft['planet'] ?? 0)] ?? ($colonies[0] ?? null);
+        $planet = $byId[$request->query->getInt('planet', $quote['details']['planet'] ?? $draft['planet'] ?? 0)] ?? $view['selectedColony'];
         $ships = [];
-        $overview = $presentation->overview($universe, $showHistory);
+        $overview = $presentation->overview($universe, $showHistory, $station);
         if ($overview['market']?->enabled && $planet && !$quote) {
             $stock = $terms->cargos($member, $planet);
             foreach (GameCatalog::TIERS as $tier) {
                 $ships[] = ['slug' => 'transport', 'tier' => $tier, 'quantity' => $stock[$tier] ?? 0];
             }
         }
-        return $this->render('market/index.html.twig', $overview + [
-            'historyParameters' => array_intersect_key($request->query->all(), array_flip(['operation', 'resource', 'planet'])) + ['historique' => 1, 'participation' => $member->id, '_fragment' => 'market-history-title'],
+        return $this->render('market/index.html.twig', $overview + $view + [
+            'historyParameters' => $view['stationParams'] + array_intersect_key($request->query->all(), array_flip(['operation', 'resource', 'planet'])) + ['historique' => 1, 'participation' => $member->id, '_fragment' => 'market-history-title'],
             'banner' => $presentation->banner($universe, 'station'),
-            'account' => $players->account($member), 'operations' => $operations, 'draft' => $draft, 'member' => $member,
+            'account' => $players->account($member), 'goods' => $players->account($member)?->goodsAt($station) ?? [], 'operations' => $operations, 'draft' => $draft, 'member' => $member,
             'colonies' => $member->orderedColonies($colonies), 'planet' => $planet, 'trades' => $markets->trades($universe, $member->id),
             'quote' => $quote,
             'cargoShips' => $ships, 'cargoCatalog' => $ships ? ['transport' => $catalog->getForUniverse($universe, 'ships', 'transport')] : [],

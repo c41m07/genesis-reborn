@@ -280,6 +280,25 @@ final class EmpireConversionTest extends KernelTestCase
         self::assertSame(1,$tester->execute(['--apply'=>true]));self::assertSame(0,$this->em->getRepository(EmpireConversion::class)->count([]));
     }
 
+    public function testOnlyEnabledUniverseConsumesTheConversionBatchSlot(): void
+    {
+        $this->old->universe->gameSettings['features'][Universe::FORGOTTEN_EMPIRES] = false;
+        $candidate = $this->membership('othercandidate', 'turbo-1');
+        $candidate->universe->gameSettings['features'][Universe::FORGOTTEN_EMPIRES] = true;
+        $candidate->lastActivityAt = $this->clock->now()->modify('-31 days');
+        $this->em->flush();
+        $result = $this->batch(false)->run(true, 1);
+        self::assertSame(1, $result['converted']);
+        self::assertTrue($candidate->isForgotten());
+        self::assertTrue($this->old->isPlayerControlled());
+        self::assertSame(0, $this->batch(true)->run(true, 1)['converted']);
+        $candidate->universe->gameSettings['features'][Universe::FORGOTTEN_EMPIRES] = false;
+        $this->em->flush();
+        $tester = new \Symfony\Component\Console\Tester\CommandTester(new \App\Command\EmpireConversionCommand($this->batch(false)));
+        self::assertSame(0, $tester->execute(['--apply' => true, '--all' => true]));
+        self::assertStringContainsString('0 conversion(s)', $tester->getDisplay());
+    }
+
     public function testBatchCanPassBlockedCombatThenRevisitItWithoutDuplicateConversion(): void
     {
         $event=new CombatEvent();$event->planet=$this->planet;$event->startedAt=$this->clock->now();$event->resolveAt=$this->clock->now()->modify('+10 minutes');$event->seed=42;$this->em->persist($event);
@@ -359,7 +378,7 @@ final class EmpireConversionTest extends KernelTestCase
 
     private function batch(bool $enabled=true): \App\Service\Player\EmpireConversionBatch
     {
-        return new \App\Service\Player\EmpireConversionBatch(self::getContainer()->get(\App\Service\Player\ForgottenEmpirePreviewService::class),$this->conversion(),
+        return new \App\Service\Player\EmpireConversionBatch(self::getContainer()->get(\App\Service\Player\ForgottenEmpirePreviewService::class),$this->conversion($enabled),
             self::getContainer()->get(GameRepository::class),new \Psr\Log\NullLogger(),$enabled);
     }
 
@@ -372,11 +391,11 @@ final class EmpireConversionTest extends KernelTestCase
         return new EmpireConversionService(self::getContainer()->get(GameManager::class),self::getContainer()->get(GameRepository::class),self::getContainer()->get(ActionGuard::class),$this->activity(),self::getContainer()->get(FleetService::class),self::getContainer()->get(QueueService::class),$this->clock,self::getContainer()->get(\App\Service\Combat\OccupationService::class),$enabled,self::getContainer()->get(\App\Service\Player\GuildProjectService::class),self::getContainer()->get(\App\Service\Player\EmpireReconstructionScheduler::class), self::getContainer()->get(\App\Repository\GuildHallRepository::class),
             self::getContainer()->get(\App\Service\Guild\GuildCommandReturn::class));
     }
-    private function membership(string $name): PlayerUniverse
+    private function membership(string $name, string $universeSlug = 'omega-1'): PlayerUniverse
     {
         $data=new RegistrationData();$data->email=$name.'@example.test';$data->username=$name;$data->plainPassword='A-test-password-2026';
         $player=self::getContainer()->get(RegistrationService::class)->register($data);$player->emailVerifiedAt=$this->clock->now();$this->em->flush();
-        $universe=$this->em->getRepository(Universe::class)->findOneBy(['slug'=>'omega-1']);
+        $universe=$this->em->getRepository(Universe::class)->findOneBy(['slug'=>$universeSlug]);
         self::getContainer()->get(UniverseService::class)->select($player,$universe->id);return $player->currentPlayerUniverse;
     }
     private function fleet(PlayerUniverse $membership,Planet $target,string $status): Fleet

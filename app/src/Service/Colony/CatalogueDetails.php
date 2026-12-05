@@ -167,6 +167,14 @@ final class CatalogueDetails
             'tactical_intelligence' => 'Améliore vos rapports d’espionnage et réduit les renseignements obtenus par les sondes adverses.',
             default => $itemDefinition['description'] ?? '',
         };
+        if ($type === 'intergalactic_navigation') {
+            return ['intro' => $intro, 'scope' => $scope, 'sections' => [
+                $this->section('Niveau unique', [
+                    'Le niveau 1 donne un accès permanent aux corridors ouverts dans cet univers. Un niveau simplement placé en file ne suffit pas.',
+                    'Les missions, le carburant et la durée propres au trajet restent vérifiés avant chaque départ.',
+                ]),
+            ]];
+        }
         if (in_array($slug, ['signature_masking', 'intelligence_countermeasures', 'tactical_intelligence'], true)) {
             $sections = $this->espionageSections();
         } elseif ($type === 'stat_bonus') {
@@ -476,7 +484,10 @@ final class CatalogueDetails
         // Déduire les déblocages des prérequis réels évite une seconde liste manuelle qui pourrait diverger.
         foreach ($universe['catalog'] as $kind => $definitions) {
             foreach ($definitions as $base) {
-                foreach (GameCatalog::TIERS as $tier) {
+                if (!$this->catalog->isAvailable($base)) {
+                    continue;
+                }
+                foreach (GameCatalog::availableTiers($base) as $tier) {
                     $definition = $this->catalog->withTier($base, $tier);
                     foreach ($this->requirements->forTier($definition, $tier)[$group] ?? [] as $requirement) {
                         if ($requirement['slug'] !== $itemDefinition['slug'] || ($requirement['tier'] ?? 'basic') !== $itemDefinition['_tier']) {

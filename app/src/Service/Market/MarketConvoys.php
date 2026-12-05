@@ -33,7 +33,7 @@ final readonly class MarketConvoys
     public function preview(PlayerUniverse $member, Planet $planet, array $input, bool $compositionOnly = false): array
     {
         $this->vacations->assertCanSendFleet($member);
-        $market = $this->markets->find($member->universe) ?? throw new \DomainException('La station n’est pas ouverte.');
+        $market = $this->markets->find($member->universe, $input['station'] ?? 0) ?? throw new \DomainException('La station n’est pas ouverte.');
         return $this->calculate($member, $planet, $market, $input, $compositionOnly);
     }
 
@@ -48,7 +48,7 @@ final readonly class MarketConvoys
             if (!$this->guard->receipt($member, $key)) {
                 return;
             }
-            $market = $this->markets->find($member->universe) ?? throw new \DomainException('La station n’est pas ouverte.');
+            $market = $this->markets->find($member->universe, $quote['station'] ?? 0) ?? throw new \DomainException('La station n’est pas ouverte.');
             $this->manager->lockCurrent($market);
             $idle = $this->terms->idle($member, $planet) ?? throw new \DomainException('Les cargos ne sont plus disponibles.');
             $this->manager->lockCurrent($idle);
@@ -60,7 +60,7 @@ final readonly class MarketConvoys
             if ($quote['operation'] === 'buy') {
                 $this->players->accountLocked($member)->moveCredits(-$quote['creditCents']);
             } elseif ($quote['operation'] === 'collect') {
-                $this->players->accountLocked($member)->moveGoods($quote['pay'], -$quote['quantity']);
+                $this->players->accountLocked($member)->moveGoods($quote['pay'], -$quote['quantity'], $current['station']);
             }
             $cost = [$quote['pay'] => $quote['out']];
             $cost['hydrogen'] = ($cost['hydrogen'] ?? 0) + $quote['planetFuel'];
@@ -82,13 +82,15 @@ final readonly class MarketConvoys
             $trade->payQuantity = $quote['out'];
             $trade->receiveResource = $quote['receive'];
             $trade->receiveQuantity = $quote['received'];
+            $trade->station = $current['station'];
+            $trade->legSeconds = $current['legSeconds'];
             $trade->ships = $quote['composition'];
             $trade->oneWayFuel = $quote['oneWayFuel'];
             $trade->reservedFuel = $trade->oneWayFuel * 2;
             $trade->departedAt = $this->now();
             $this->manager->save($trade);
             $this->manager->flush();
-            $this->schedule($trade, $trade->departedAt, MarketTerms::LEG_SECONDS);
+            $this->schedule($trade, $trade->departedAt, $trade->legSeconds);
         });
     }
 
@@ -101,16 +103,16 @@ final readonly class MarketConvoys
             if ($trade->status !== 'outbound' || !$trade->dueAt || $trade->dueAt <= $now) {
                 throw new \DomainException('Le rappel est possible avant l’arrivée à la station seulement.');
             }
-            $elapsed = min(MarketTerms::LEG_SECONDS, max(1, $now->getTimestamp() - $trade->departedAt->getTimestamp()));
+            $elapsed = min($trade->legSeconds, max(1, $now->getTimestamp() - $trade->departedAt->getTimestamp()));
             if ($trade->operation === 'collect') {
-                $this->players->accountLocked($member)->moveGoods($trade->receiveResource, $trade->receiveQuantity);
+                $this->players->accountLocked($member)->moveGoods($trade->receiveResource, $trade->receiveQuantity, $trade->station);
             } elseif ($trade->operation === 'buy') {
                 $this->players->accountLocked($member)->moveCredits($trade->creditCents);
             }
             $trade->recalled = true;
             // Le statut libère la réservation station immédiatement ; le fret initial revient en soute.
             $trade->status = 'returning';
-            $trade->reservedFuel -= $trade->oneWayFuel * $elapsed / MarketTerms::LEG_SECONDS;
+            $trade->reservedFuel -= $trade->oneWayFuel * $elapsed / $trade->legSeconds;
             $this->schedule($trade, $now, $elapsed);
         });
     }
@@ -124,6 +126,7 @@ final readonly class MarketConvoys
                 throw new \DomainException('Ce convoi n’attend pas de nouvelle destination.');
             }
             $trade->returnPlanetId = $planet->id;
+            $trade->legSeconds = MarketTerms::LEG_SECONDS;
             $trade->status = 'returning';
             $this->schedule($trade, $this->now(), MarketTerms::LEG_SECONDS);
         });
@@ -160,10 +163,10 @@ final readonly class MarketConvoys
                 return null;
             }
             if ($trade->status === 'outbound') {
-                $market = $this->markets->find($trade->universe) ?? throw new \LogicException('Station historique introuvable.');
+                $market = $this->markets->find($trade->universe, $trade->station) ?? throw new \LogicException('Station historique introuvable.');
                 $this->manager->lockCurrent($market);
                 if ($trade->operation === 'deposit') {
-                    $this->players->accountLocked($member)->moveGoods($trade->payResource, $trade->payQuantity);
+                    $this->players->accountLocked($member)->moveGoods($trade->payResource, $trade->payQuantity, $trade->station);
                 } elseif ($trade->operation !== 'collect') {
                     if (($market->stock[$trade->receiveResource] ?? 0) < $trade->receiveQuantity) {
                         throw new \LogicException('Le stock réservé de la station est incohérent.');
@@ -180,7 +183,7 @@ final readonly class MarketConvoys
                 $trade->exchangedAt = $now;
                 $trade->reservedFuel -= $trade->oneWayFuel;
                 $trade->status = 'returning';
-                $this->schedule($trade, $now, MarketTerms::LEG_SECONDS);
+                $this->schedule($trade, $now, $trade->legSeconds);
                 return null;
             }
 
@@ -199,7 +202,7 @@ final readonly class MarketConvoys
 
     private function calculate(PlayerUniverse $member, Planet $planet, \App\Entity\ResourceMarket $market, array $input, bool $compositionOnly = false): array
     {
-        $reserved = $compositionOnly ? ['incoming' => [], 'outgoing' => []] : $this->markets->reserved($member->universe);
+        $reserved = $compositionOnly ? ['incoming' => [], 'outgoing' => []] : $this->markets->reserved($member->universe, $market->station);
         return $this->terms->quote($member, $planet, $market, $reserved,
             $input['pay'], $input['receive'], $input['quantity'], $input['composition'] ?? [$input['rank'] => $input['cargos']],
             $input['operation'] ?? 'barter', $compositionOnly);

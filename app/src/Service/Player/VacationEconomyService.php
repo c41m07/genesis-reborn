@@ -1,6 +1,7 @@
 <?php
 namespace App\Service\Player;
 
+use App\Entity\Universe;
 use App\Entity\{PlayerUniverse, VacationPeriod};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
@@ -32,21 +33,22 @@ final class VacationEconomyService
         $active=$latest?->isActiveAt($now)?$latest:null;
         $nextActivation=$latest!==null?$this->policy->nextActivationAt($latest):null;
         $earliestEnd=$active?->startedAt->modify('+'.VacationPolicy::MINIMUM_SECONDS.' seconds');
+        $enabled = $membership->universe->featureEnabled(Universe::FORGOTTEN_EMPIRES, $this->enabled);
         $blocker=null;
-        if(!$this->enabled) $blocker='Le mode vacances n’est pas disponible actuellement.';
+        if(!$enabled) $blocker='Le mode vacances n’est pas disponible actuellement.';
         elseif($active!==null) $blocker='Le mode vacances est déjà actif.';
         elseif($nextActivation!==null && $nextActivation>$now) $blocker='Attendez la fin du délai de 15 jours avant une nouvelle activation.';
         elseif($this->repo->hasVacationFleetBlocker($membership)) $blocker='Toutes vos flottes doivent être rentrées. Une attaque entrante ou un combat en cours empêche aussi les vacances.';
-        return ['enabled'=>$this->enabled,'active'=>$active,'can_start'=>$blocker===null,'start_blocker'=>$blocker,
+        return ['enabled'=>$enabled,'active'=>$active,'can_start'=>$blocker===null,'start_blocker'=>$blocker,
             'can_finish'=>$active!==null && $earliestEnd<=$now,'earliest_end_at'=>$earliestEnd,
             'next_activation_at'=>$nextActivation,'cooldown'=>$active===null && $nextActivation!==null && $nextActivation>$now];
     }
 
     public function start(PlayerUniverse $membership): VacationPeriod
     {
-        if (!$this->enabled) throw new \DomainException('Le mode vacances n’est pas encore disponible.');
         return $this->manager->transaction(function () use ($membership): VacationPeriod {
-            $this->guard->lockMembership($membership);
+            $this->guard->lockMembership($membership, currentReads: true);
+            if (!$membership->universe->featureEnabled(Universe::FORGOTTEN_EMPIRES, $this->enabled)) throw new \DomainException('Le mode vacances n’est pas encore disponible.');
             $previous = $this->repo->all(VacationPeriod::class, ['membership' => $membership], ['startedAt' => 'DESC', 'id' => 'DESC'])[0] ?? null;
             $period = $this->policy->plan($membership, $previous);
             if ($this->repo->hasVacationFleetBlocker($membership)) {

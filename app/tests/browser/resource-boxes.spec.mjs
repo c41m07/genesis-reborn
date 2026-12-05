@@ -67,6 +67,31 @@ test('Boîte : contenu annoncé, choix de colonie, protection et ouverture uniqu
   await post(page,action,data);expect(stock(second)).toBe(after);expect(queryIsolatedSql(project,`SELECT status FROM player_boost WHERE id=${id}`)).toBe('used');await peer.close();
 });
 
+test('La confirmation du convoi pirate affiche les grandes quantités et la destination', async ({page}) => {
+  const {memberId, planetId} = await enter(page);
+  const payload = {
+    format:'convoy', label:'Boîte du convoi pirate', expires_at:Math.floor(Date.now() / 1000) + 86400,
+    resources:{metal:1610000, nano:631980, antimatter:145590, hydrogen:1150000},
+  };
+  runIsolatedSql(process.env.BROWSER_ROUTER, `INSERT INTO player_boost (player_universe_id,source_type,source_key,status,earned_at,kind,payload)
+    VALUES (${memberId},'pirate_convoy','pirate-box-preview','available',UTC_TIMESTAMP(),'resource_box','${JSON.stringify(payload)}')`);
+  await page.goto('/inventaire/boites');
+  const card = page.locator('.resource-box-card').filter({hasText:payload.label});
+  await expect(card).not.toContainText('data-review-confirm');
+  const colony = card.getByLabel('Colonie de destination');
+  await colony.selectOption(String(planetId));
+  const destination = await colony.locator('option:checked').innerText();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({width, height:900});
+    await card.getByRole('button', {name:'Ouvrir cette boîte'}).press('Enter');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText(`Métal : 1,61 M ; Nano : 631,98 k ; Antimatière : 145,59 k ; Hydrogène : 1,15 M. Destination : ${destination}.`);
+    await expect(dialog.getByRole('button', {name:'Ouvrir cette boîte'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+  }
+});
+
 test('Boîte : stockage insuffisant et vacances conservent objet et ressources',async({page})=>{
   test.setTimeout(90000);const own=await enter(page);const project=process.env.BROWSER_ROUTER;const id=addBox(project,own);
   runIsolatedSql(project,`UPDATE planet_resource SET current_stock=200000,last_updated_at=UTC_TIMESTAMP() WHERE planet_id=${own.planetId} AND resource_type='metal'`);
@@ -275,4 +300,41 @@ test('Northpol : retraits choisis sur deux colonies et disparition de la boîte 
   await box.getByRole('button',{name:'Retirer le maximum disponible'}).press('Enter');
   await expect(box).toHaveCount(0);
   expect(queryIsolatedSql(project,"SELECT status FROM player_boost WHERE source_key='northpol-browser'")).toBe('used');
+});
+
+test('Bonus en réserve : remplacement au clavier et avertissement sur mobile', async ({page}) => {
+  const {memberId, playerId} = await enter(page);
+  const project = process.env.BROWSER_ROUTER;
+  for (const [index, effect] of ['civil_fuel','pvp_attack','pvp_attack','queue_speed','civil_freight','loot_shield'].entries()) {
+    runIsolatedSql(project, `INSERT INTO player_boost (player_universe_id,source_type,source_key,status,kind,payload,earned_at)
+      VALUES (${memberId},'daily_reward','stock-${index}','available','timed_boost',JSON_OBJECT('effect','${effect}'),UTC_TIMESTAMP()-INTERVAL 30 DAY)`);
+  }
+  await page.goto('/boosts');
+  const cards = page.locator('.inventory-timed-card');
+  await expect(cards).toHaveCount(5);
+  for (const [width, columns] of [[1920,4], [768,2], [390,1], [320,1]]) {
+    await page.setViewportSize({width,height:900});
+    const firstRow = await cards.evaluateAll(items => {
+      const firstTop = items[0].getBoundingClientRect().top;
+      return items.filter(item => Math.abs(item.getBoundingClientRect().top - firstTop) < 1).length;
+    });
+    expect(firstRow).toBe(columns);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await page.getByRole('button',{name:'Activer Moteurs économes'}).press('Enter');
+  const replace = page.getByRole('link',{name:'Remplacer le bonus actif par Offensive renforcée'});
+  await expect(replace.locator('..')).toContainText('2 en réserve');
+  for (const [width,theme] of [[1920,'dark'],[390,'light']]) {
+    runIsolatedSql(project, `UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE id=${playerId}`);
+    await page.setViewportSize({width,height:900});
+    await replace.press('Enter');
+    await expect(page.getByRole('heading',{name:'Effet que vous allez perdre'})).toBeVisible();
+    await expect(page.locator('.catalogue-cancel')).toContainText('Moteurs économes');
+    await expect(page.locator('.catalogue-cancel')).toContainText('Offensive renforcée');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width === 1920) await page.getByRole('link',{name:'Garder le bonus actuel'}).press('Enter');
+  }
+  await page.getByRole('button',{name:'Confirmer le remplacement'}).press('Enter');
+  await expect(page.locator('.header-timed-boost')).toContainText('Dégâts en attaque +10 %');
+  await expect(replace.locator('..')).toContainText('1 en réserve');
 });

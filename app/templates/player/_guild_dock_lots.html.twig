@@ -1,0 +1,24 @@
+<div data-dock-queue-target="lots" data-hall="{{ queue.hall }}" data-membership="{{ queue.membership }}"
+     {% if queue.lots %}data-refresh-in="{{ max(0, queue.lots[0].dueAt.timestamp - queue.now.timestamp) }}"{% endif %}>
+    {% if queue.lots %}
+        <ol class="d-grid gap-2">
+            {% for lot in queue.lots %}
+                {% set ship = queue.ships[lot.shipSlug]|default({}) %}
+                <li>
+                    <strong>{{ lot.quantity|quantity }} × {{ (lot.shipSlug ~ ':' ~ lot.sourceTier)|catalog_label(ship.tier_labels[lot.sourceTier]|default(ship.label|default(null))) }}</strong>
+                    · {{ lot.sourceTier|catalog_label }} → {{ lot.targetTier|catalog_label }}
+                    {% if lot.colony %}· {{ lot.colony }}{% endif %}
+                    <div>
+                        Fin prévue le <time datetime="{{ lot.dueAt|date('c', 'UTC') }}">{{ lot.dueAt|date('d/m/Y à H:i:s', player_timezone()) }}</time>
+                        · <span data-controller="countdown" data-countdown-end-value="{{ lot.dueAt|date('c', 'UTC') }}"
+                                data-countdown-now-value="{{ queue.now|date('c', 'UTC') }}" data-countdown-refresh-value="false"
+                                data-countdown-ended-label-value="En attente de remise"><span data-countdown-target="time">{{ lot.dueAt > queue.now ? duration_label(lot.dueAt.timestamp - queue.now.timestamp) : 'En attente de remise' }}</span></span>
+                    </div>
+                </li>
+            {% endfor %}
+        </ol>
+        {% if queue.more %}<p>Les {{ queue.lots|length }} premiers lots sont affichés.</p>{% endif %}
+    {% else %}
+        <p>Aucune modernisation en cours dans ce Hall.</p>
+    {% endif %}
+</div>

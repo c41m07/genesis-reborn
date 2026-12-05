@@ -149,6 +149,17 @@ final class FleetController extends AbstractController
             if (!$destinationSystem || $destinationSystem->galaxy->universe->id !== $membership->universe->id) {
                 throw new \DomainException('Destination inaccessible.');
             }
+            if ($destinationSystem->galaxy->id !== $origin->solarSystem->galaxy->id) {
+                if ($mission === 'spy') {
+                    throw new \DomainException('Cette mission ne peut pas emprunter de corridor intergalactique.');
+                }
+                // Le devis du préparateur doit être relu et confirmé avant tout envoi intergalactique.
+                return $this->redirectToRoute('app_fleet_prepare', [
+                    'mission' => $mission,
+                    'origin' => $origin->id,
+                    ($mission === 'explore' ? 'system' : 'planet') => $targetId,
+                ], Response::HTTP_SEE_OTHER);
+            }
             // Un ancien formulaire ouvert avant la mise à jour demandait le rang basique.
             $tier = $request->request->getString('ship_tier', 'basic');
             if (!in_array($tier, GameCatalog::TIERS, true)) {
@@ -512,7 +523,7 @@ final class FleetController extends AbstractController
         $key = bin2hex(random_bytes(16));
         $quotes[$key] = [
             'scope' => $scope,
-            'review' => array_intersect_key($quote, array_flip(['seconds', 'planet_fuel', 'composition', 'freight'])),
+            'review' => array_intersect_key($quote, array_flip(['seconds', 'planet_fuel', 'composition', 'freight', 'route_signature'])),
             'fuel_missing' => $quote['fuel_missing'],
             'adjusted' => $quote['adjusted'],
         ];

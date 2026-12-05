@@ -1,6 +1,7 @@
 <?php
 namespace App\Service\Combat;
 
+use App\Entity\Universe;
 use App\Entity\{CombatEvent,CombatLog,FleetShip,PlanetOccupation};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
@@ -21,9 +22,18 @@ final class OccupationCaptureService
         private BoostGrantService $boosts,private NotificationService $notifications,private PlanetNameGenerator $planetNames,private ClockInterface $clock,
         #[Autowire('%env(bool:FORGOTTEN_EMPIRES_ENABLED)%')] private bool $enabled) {}
 
-    public function capture(int $id,string $token): array
+    public function capture(int $id, string $token): array
     {
-        if(!$this->enabled) throw new \DomainException('Les captures après occupation sont désactivées.');
+        $result = $this->captureIfEnabled($id, $token);
+        if ($result['status'] === 'disabled') {
+            throw new \DomainException('Les occupations JcE sont désactivées.');
+        }
+        return $result;
+    }
+
+    /** Un message déjà transmis peut arriver après la désactivation de son univers. */
+    public function captureIfEnabled(int $id, string $token): array
+    {
         return $this->manager->transaction(function()use($id,$token): array {
             $occupation=$this->repo->find(PlanetOccupation::class,$id);
             if($occupation===null) return ['status'=>'not_found'];
@@ -31,7 +41,8 @@ final class OccupationCaptureService
             $members=[$occupation->occupant->id=>$occupation->occupant];
             if($occupation->planet->owner!==null) $members[$occupation->planet->owner->id]=$occupation->planet->owner;
             ksort($members,SORT_NUMERIC);foreach($members as $member) $this->manager->lock($member);
-            $this->manager->lock($occupation->occupant->universe);$this->manager->lock($occupation->planet);$this->manager->lock($occupation);
+            $this->manager->lockCurrent($occupation->occupant->universe);$this->manager->lock($occupation->planet);$this->manager->lock($occupation);
+            if (!$occupation->occupant->universe->featureEnabled(Universe::FORGOTTEN_EMPIRES, $this->enabled)) return ['status' => 'disabled'];
             if(!$occupation->reservesSlot()) return ['status'=>'already_finished'];
             if(!hash_equals($occupation->dispatchToken,$token)) return ['status'=>'stale'];
             if($occupation->occupant->id!==$expectedOccupant || $occupation->planet->owner?->id!==$expectedOwner) return ['status'=>'stale'];

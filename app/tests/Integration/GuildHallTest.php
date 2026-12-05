@@ -1135,6 +1135,12 @@ final class GuildHallTest extends KernelTestCase
         $args = [$owner, $guild->id, $hall->id, $origin->id, str_repeat('d', 32), 'fighter', 'basic', 1];
         $order = $dock->reserve(...[...$args, $quote]);
         self::assertSame($order->id, $dock->reserve(...[...$args, $quote])->id);
+        $queue = $container->get(GuildHallRepository::class);
+        $pending = $queue->pendingDockLots($owner, $hall);
+        self::assertCount(1, $pending);
+        self::assertSame($origin->name, $pending[0]['colony']);
+        [$otherMember] = $this->player('OtherDockViewer');
+        self::assertSame([], $queue->pendingDockLots($otherMember, $hall));
         self::assertSame(1, $this->dockHullCount($owner->id, $origin->id, 'fighter', 'basic'));
         self::assertEqualsWithDelta($before - $quote['costs']['metal'], $this->stock($origin, 'metal'), 0.000001);
         self::assertSame($quote['costs'], $order->paidCosts);
@@ -1153,6 +1159,31 @@ final class GuildHallTest extends KernelTestCase
         $handler($due);
         self::assertSame($beforeTarget + 1, $this->dockHullCount($owner->id, $origin->id));
         self::assertNotNull($order->completedAt);
+        self::assertSame([], $queue->pendingDockLots($owner, $hall));
+
+        // Un lot devenu indisponible après le devis doit libérer le premier lot,
+        // ses ressources et le reçu du groupe dans la même transaction.
+        $superiorYard = new PlanetBuilding();
+        $superiorYard->planet = $origin;
+        $superiorYard->slug = 'shipyard';
+        $superiorYard->tier = 'superior';
+        $superiorYard->level = 1;
+        $this->em->persist($superiorYard);
+        $this->em->flush();
+        $batch = $dock->previewFleet($owner, $guild->id, $hall->id, $origin->id,
+            ['fighter' => ['basic' => 1, 'intermediate' => 1]], 'superior');
+        $db = $this->em->getConnection();
+        $db->executeStatement("UPDATE fleet_ship SET quantity=0 WHERE fleet_id=? AND slug='fighter' AND tier='intermediate'", [$idle->id]);
+        $beforeMetal = $this->stock($origin, 'metal');
+        try {
+            $dock->reserveFleet($owner, $guild->id, $hall->id, $origin->id, str_repeat('e', 32), $batch);
+            self::fail('Le stock insuffisant du dernier lot doit annuler tout le groupe.');
+        } catch (\DomainException $error) {
+            self::assertSame('Quantité de vaisseaux insuffisante.', $error->getMessage());
+        }
+        self::assertSame(1, (int) $db->fetchOne("SELECT quantity FROM fleet_ship WHERE fleet_id=? AND slug='fighter' AND tier='basic'", [$idle->id]));
+        self::assertSame(1, (int) $db->fetchOne('SELECT COUNT(*) FROM guild_dock_order WHERE membership_id=?', [$owner->id]));
+        self::assertEqualsWithDelta($beforeMetal, $this->stock($origin, 'metal'), 0.000001);
     }
 
     public function testDockOutboxWaitsAndReplaysWithoutDoubleCredit(): void

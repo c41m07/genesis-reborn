@@ -51,6 +51,8 @@ final class EmpireInactivityWarningTest extends KernelTestCase
         self::assertSame(0, $this->em->getRepository(EmpireInactivityWarning::class)->count());
         self::assertSame(Command::INVALID, $tester->execute(['--send' => true]));
         self::assertStringContainsString('désactivés', $tester->getDisplay());
+        self::assertSame(Command::SUCCESS, $tester->execute(['--send' => true, '--all' => true]));
+        self::assertStringContainsString('envoyés : 0', $tester->getDisplay());
         self::assertSame(0, $this->em->getRepository(EmpireInactivityWarning::class)->count());
     }
 
@@ -75,6 +77,19 @@ final class EmpireInactivityWarningTest extends KernelTestCase
         self::assertSame('warning@example.test', $this->messages[0]->getTo()[0]->getAddress());
         self::assertSame('game@example.test', $this->messages[0]->getFrom()[0]->getAddress());
         self::assertSame(2, $this->em->getRepository(EmpireInactivityWarning::class)->count());
+    }
+
+    public function testUniverseChoiceOverridesTheServerAndFiltersBeforeTheLimit(): void
+    {
+        $other = $this->membership('older', $this->clock->now()->modify('-15 days'));
+        $other->universe->gameSettings['features'][Universe::INACTIVITY_WARNINGS] = false;
+        $this->membership->universe->gameSettings['features'][Universe::FORGOTTEN_EMPIRES] = false;
+        $this->membership->universe->gameSettings['features'][Universe::INACTIVITY_WARNINGS] = true;
+        $this->em->flush();
+        self::assertSame(1, $this->service(false)->run(true, 1)['sent']);
+        self::assertSame('warning@example.test', $this->messages[0]->getTo()[0]->getAddress());
+        self::assertStringNotContainsString('transformé définitivement', $this->messages[0]->getTextBody());
+        self::assertSame(0, $this->service()->run(true, 1)['sent']);
     }
 
     public function testLateProcessingSendsOnlyTheCurrentReminder(): void
@@ -292,7 +307,7 @@ final class EmpireInactivityWarningTest extends KernelTestCase
         $this->em->flush();
     }
 
-    private function service(): EmpireInactivityWarningService
+    private function service(bool $enabled = true): EmpireInactivityWarningService
     {
         $mailer = $this->createStub(MailerInterface::class);
         $mailer->method('send')->willReturnCallback(function (Email $message): void {
@@ -303,7 +318,7 @@ final class EmpireInactivityWarningTest extends KernelTestCase
             self::getContainer()->get(GameManager::class), self::getContainer()->get(GameRepository::class),
             $mailer, self::getContainer()->get('router'), $this->clock, new NullLogger(),
             self::getContainer()->get(\App\Service\Player\EmpireActivityService::class),
-            'https://game.example.test', 'game@example.test', true,
+            'https://game.example.test', 'game@example.test', $enabled,
         );
     }
 
@@ -315,6 +330,7 @@ final class EmpireInactivityWarningTest extends KernelTestCase
         $player->password = 'not-used-in-test';
         $player->emailVerifiedAt = $this->clock->now();
         $universe = new Universe();
+        $universe->gameSettings['features'][Universe::FORGOTTEN_EMPIRES] = true;
         $universe->slug = $slug;
         $universe->name = 'Warning ' . $slug;
         $membership = new PlayerUniverse();

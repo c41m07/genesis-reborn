@@ -12,7 +12,7 @@ use Psr\Clock\ClockInterface;
 final readonly class PlayerBoostGiftNoticeSource implements InventoryGiftNoticeSource
 {
     private const UNREAD_FILTER = "player_universe_id = :membership AND gift_unread = 1
-        AND status IN ('available', 'pending') AND (kind <> 'timed_boost' OR earned_at > :cutoff)
+        AND status IN ('available', 'pending')
         AND (kind <> 'resource_box' OR COALESCE(".GameRepository::BOX_DEADLINE_SQL." > :now, 1))";
 
     public function __construct(private Connection $connection, private ClockInterface $clock)
@@ -64,7 +64,6 @@ final readonly class PlayerBoostGiftNoticeSource implements InventoryGiftNoticeS
         return [
             'membership' => $membership->id,
             'now' => $now->getTimestamp(),
-            'cutoff' => $now->setTimezone(new \DateTimeZone('UTC'))->modify('-'.TimedBoostEffects::SHELF_SECONDS.' seconds')->format('Y-m-d H:i:s'),
         ];
     }
 }

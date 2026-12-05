@@ -78,7 +78,9 @@ final class AdminMissionMonitoring
         return [
             'fleet'=>$fleet, 'departure_trace'=>$this->em->getRepository(FleetMissionTrace::class)->findOneBy(['fleet'=>$fleet]), 'units'=>$units, 'combats'=>$combats, 'missions'=>self::MISSIONS, 'statuses'=>self::STATUSES,
             'captured_at'=>$this->clock->now(), 'deadline'=>$pending[$fleet->id]->resolveAt ?? $fleet->arrivalAt,
-            'transport_report'=>$this->em->getRepository(TransportReport::class)->findOneBy(['fleet'=>$fleet]),
+            'transport_report'=>$fleet->mission === 'transport'
+                ? $this->em->getRepository(TransportReport::class)->findOneBy(['fleet'=>$fleet])
+                : null,
             'espionage_reports'=>$fleet->mission === 'spy' && $fleet->destination ? $this->em->getRepository(EspionageReport::class)->findBy(['sender'=>$fleet->playerUniverse, 'target'=>$fleet->destination], ['id'=>'DESC'], 10) : [],
             'resources'=>$this->catalog->rules()['resources'],
         ];

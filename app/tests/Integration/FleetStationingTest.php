@@ -1,14 +1,16 @@
 <?php
 namespace App\Tests\Integration;
 
-use App\Entity\{Fleet,FleetFuelExpense,FleetShip,Notification,Planet,PlanetResource,Player,PlayerBoost,PlayerDiscovery,TransportReport,Universe};
+use App\Entity\{Fleet,FleetFuelExpense,FleetMissionTrace,FleetShip,Notification,OutboxMessage,Planet,PlanetResource,Player,PlayerBoost,PlayerDiscovery,ReportNotice,TransportReport,Universe};
 use App\Message\FleetArrived;
 use App\MessageHandler\FleetArrivedHandler;
+use App\Repository\ReportNoticeRepository;
 use App\Service\Colony\ResourceService;
 use App\Service\Boost\{TimedBoostEffects, TimedBoostUseService};
 use App\Service\Fleet\{FleetHold,FleetRecallService,FleetService,FleetStationing};
 use App\Service\Notification\OutboxRelay;
 use App\Service\Player\RegistrationService;
+use App\Service\Report\ReportReception;
 use App\Service\Universe\{UniverseImporter,UniverseService};
 use App\Validator\DTO\RegistrationData;
 use Doctrine\ORM\EntityManagerInterface;
@@ -250,7 +252,7 @@ final class FleetStationingTest extends WebTestCase
         self::assertSame(2,$this->em->getRepository(FleetShip::class)->findOneBy(['fleet'=>$idle,'slug'=>'transport'])->quantity);
         self::getContainer()->get(FleetService::class)->arrive($fleet->id,$token);
         self::assertEqualsWithDelta(0,$idle->storedFuel,1e-8);self::assertSame(4,(int)$this->em->getConnection()->fetchOne('SELECT SUM(quantity) FROM fleet_ship'));
-        self::assertSame(0,(int)$this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM transport_report'));
+        self::assertSame(1,$this->em->getRepository(TransportReport::class)->count(['fleet'=>$fleet]));
         self::assertSame(0,(int)$this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM player_boost'));
     }
 
@@ -301,6 +303,7 @@ final class FleetStationingTest extends WebTestCase
         $handler = $container->get(FleetArrivedHandler::class);
         $handler($message);
         self::assertSame('traveling', $this->em->find(Fleet::class, $fleetId)->status);
+        self::assertSame(0, $this->em->getRepository(TransportReport::class)->count([]));
         $this->clock->sleep($arrivalDelay);
         $handler($message);
         $this->em->clear();
@@ -323,6 +326,121 @@ final class FleetStationingTest extends WebTestCase
         self::assertCount(1, $arrivals);
         self::assertStringContainsString('Le fret excédant la capacité de stockage a été perdu', $arrivals[0]->message);
         self::assertStringNotContainsString('réserve', $arrivals[0]->message);
+        $lossWarning = $this->em->getRepository(OutboxMessage::class)->findOneBy(['kind' => 'notification', 'targetId' => $arrivals[0]->id]);
+        self::assertNotNull($lossWarning);
+        self::assertSame('notification-'.$arrivals[0]->id, $lossWarning->token);
+
+        $report = $this->em->getRepository(TransportReport::class)->findOneBy(['fleet' => $fleetId]);
+        self::assertNotNull($report);
+        self::assertSame(TransportReport::STATUS_STATIONED, $report->status);
+        self::assertSame(TransportReport::KIND_STATIONING, $report->snapshot['kind']);
+        self::assertSame($idle->playerUniverse->id, $report->sender->id);
+        self::assertSame($idle->playerUniverse->id, $report->recipient->id);
+        self::assertEquals($arrivalAt, $report->resolvedAt);
+        self::assertEquals(['metal' => 100, 'nano' => 75, 'hydrogen' => 50], $report->snapshot['sent']);
+        self::assertEquals(['metal' => 0, 'nano' => 30, 'hydrogen' => 0], $report->snapshot['delivered']);
+        self::assertEquals(['metal' => 100, 'nano' => 45, 'hydrogen' => 50], $report->snapshot['lost']);
+        self::assertSame([['slug' => 'transport', 'tier' => 'basic', 'quantity' => 2]], $report->snapshot['ships']);
+        self::assertSame(1, $this->em->getRepository(TransportReport::class)->count(['fleet' => $fleetId]));
+        self::assertSame(1, $this->em->getRepository(ReportNotice::class)->count(['transportReport' => $report]));
+    }
+
+    public function testReportWithNoFreightIsVisibleOnlyInTheOwnersReports(): void
+    {
+        $fleet = $this->send();
+        $originalName = $this->home->name;
+        $this->home->owner = $this->peer->currentPlayerUniverse;
+        $this->home->name = 'Nom inconnu à l’époque du départ';
+        $this->em->flush();
+        $this->arrive($fleet);
+        $report = $this->em->getRepository(TransportReport::class)->findOneBy(['fleet' => $fleet]);
+        self::assertNotNull($report);
+        self::assertSame([], $report->snapshot['sent']);
+        self::assertSame([], $report->snapshot['lost']);
+        self::assertStringContainsString($originalName, $report->snapshot['origin']);
+        self::assertStringNotContainsString($this->home->name, $report->snapshot['origin']);
+        $url = '/rapports/transport/'.$report->id;
+
+        $list = $this->client->request('GET', '/rapports?type=economy');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.report-row', 'Stationnement · '.$this->target->name);
+        self::assertSelectorTextContains('.review-report-preview', $originalName);
+        $this->client->click($list->selectLink('Lire la fiche complète')->link());
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('h1', 'Stationnement terminé');
+        self::assertSelectorTextContains('h2', 'Au départ');
+        self::assertSelectorTextContains('.rr-sheet table[aria-label="Composition de la flotte installée"] tbody', 'Basique');
+        self::assertSelectorTextContains('.rr-sheet', 'Aucune ressource chargée.');
+        self::assertSelectorNotExists('[data-share-report]');
+        self::assertSelectorExists('.report-notice-form');
+        self::assertStringNotContainsString('Retour de la flotte', (string) $this->client->getResponse()->getContent());
+
+        $this->client->request('POST', $url);
+        self::assertResponseStatusCodeSame(404);
+        $this->client->loginUser($this->peer);
+        $this->client->request('GET', $url);
+        self::assertResponseStatusCodeSame(404);
+        $this->client->request('GET', '/rapports?type=economy');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('.review-report-preview');
+
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+        $owner = $this->em->find(Player::class, $this->player->id);
+        $otherUniverse = $this->em->getRepository(Universe::class)->findOneBy(['slug' => 'turbo-1']);
+        self::getContainer()->get(UniverseService::class)->select($owner, $otherUniverse->id);
+        $this->client->loginUser($owner);
+        $this->client->request('GET', $url);
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testFiledStationingDoesNotIncreaseBadgeButItsReportRemainsAccessible(): void
+    {
+        $member = $this->player->currentPlayerUniverse;
+        $this->player->preferences[ReportReception::KEY] = [TransportReport::KIND_STATIONING => ReportReception::FILED];
+        $this->em->flush();
+        $fleet = $this->send();
+        $this->arrive($fleet);
+        $report = $this->em->getRepository(TransportReport::class)->findOneBy(['fleet' => $fleet]);
+        self::assertNotNull($report);
+        $notice = $this->em->getRepository(ReportNotice::class)->findOneBy(['transportReport' => $report]);
+        self::assertNotNull($notice);
+        self::assertSame(['economy:'.$report->id => true], self::getContainer()->get(ReportNoticeRepository::class)->unreadKeys($member, ['economy:'.$report->id]));
+        self::assertSame(0, self::getContainer()->get(ReportNoticeRepository::class)->summary($member)['count']);
+        $arrival = array_values(array_filter(
+            $this->em->getRepository(Notification::class)->findBy(['recipient' => $member]),
+            static fn (Notification $notification): bool => str_starts_with($notification->message, 'Votre flotte est désormais basée'),
+        ));
+        self::assertCount(1, $arrival);
+        $event = $this->em->getRepository(OutboxMessage::class)->findOneBy(['kind' => 'notification', 'targetId' => $arrival[0]->id]);
+        self::assertNotNull($event);
+        self::assertTrue(ReportReception::notificationIsSilent($member, $event->token));
+
+        $this->client->request('GET', '/rapports?type=economy');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('.report-row');
+        $list = $this->client->request('GET', '/rapports?type=economy&view=filtered');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.report-row', 'Stationnement · '.$this->target->name);
+        $this->client->click($list->selectLink('Lire la fiche complète')->link());
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('h1', 'Stationnement terminé');
+        self::assertSelectorExists('a.report-back[href*="view=filtered"]');
+    }
+
+    public function testReroutedVoraclysMissionDoesNotCreateAnOrdinaryStationingReport(): void
+    {
+        $fleet = $this->send();
+        // Reproduit l’approche du port de repli après la conversion Voraclys → station,
+        // quand le trajet recalculé ne porte plus le marqueur de l’événement.
+        $this->em->getRepository(FleetMissionTrace::class)->findOneBy(['fleet' => $fleet])->mission = 'voraclys_defend';
+        $fleet->status = 'returning';
+        $fleet->returnPlanet = $this->target;
+        $this->em->flush();
+
+        $this->arrive($fleet);
+        self::assertSame('completed', $fleet->status);
+        self::assertNotNull($this->stock($this->target));
+        self::assertSame(0, $this->em->getRepository(TransportReport::class)->count(['fleet' => $fleet]));
     }
 
     public function testLegacyFuelCannotReducePlanetaryDepartureCost(): void
@@ -525,6 +643,7 @@ final class FleetStationingTest extends WebTestCase
     public function testWaitingCanResumeOnceWithoutLosingOrUsingFreightFuel(): void
     {
         $fleet=$this->wait();$cargo=$fleet->cargo;
+        self::assertSame(0, $this->em->getRepository(TransportReport::class)->count(['fleet' => $fleet]));
         $this->target->owner=$this->player->currentPlayerUniverse;$this->em->flush();$service=self::getContainer()->get(FleetStationing::class);$member=$this->player->currentPlayerUniverse;
         $q=$service->preview($member,$fleet->id,$this->target->id);self::assertSame(0,$q['seconds']);
         $service->resume($member,$fleet->id,$this->target->id,$q['version'],str_repeat('b',32));
@@ -532,6 +651,11 @@ final class FleetStationingTest extends WebTestCase
         $service->resume($member,$fleet->id,$this->target->id,$q['version'],str_repeat('b',32));
         self::assertEqualsWithDelta(0,$this->stock($this->target)->storedFuel,1e-8);
         self::assertGreaterThanOrEqual(100,$cargo['hydrogen']);
+        $report = $this->em->getRepository(TransportReport::class)->findOneBy(['fleet' => $fleet]);
+        self::assertNotNull($report);
+        self::assertTrue($report->snapshot['rerouted']);
+        self::assertStringContainsString($this->target->name, $report->snapshot['destination']);
+        self::assertSame(1, $this->em->getRepository(TransportReport::class)->count(['fleet' => $fleet]));
     }
 
     public function testManualUnloadingPreservesOverflowAndIsIdempotent(): void

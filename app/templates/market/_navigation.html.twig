@@ -1,5 +1,15 @@
 <nav class="alliance-tabs ui-tabs" aria-label="Bourse de ressources">
     {% for route, label in {app_market:'Comptoir de la station', app_player_market:'Marché des joueurs'} %}
-        <a href="{{ path(route) }}" {% if app.request.attributes.get('_route') == route %}class="active" aria-current="page"{% endif %}>{{ label }}</a>
+        <a href="{{ path(route, stationParams|default({})) }}" {% if app.request.attributes.get('_route') == route %}class="active" aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
 </nav>
+{% if stationLabels|default([])|length > 1 %}
+    <form method="get" class="market-choose-origin d-flex flex-wrap align-items-center gap-2 mb-3">
+        {% if selectedColony %}<input type="hidden" name="planet" value="{{ selectedColony.id }}">{% endif %}
+        <label for="market-station">Bourse de destination</label>
+        <select id="market-station" name="station">
+            {% for key, coordinate in stationLabels %}<option value="{{ key }}" {{ key == station ? 'selected' : '' }}>Bourse {{ coordinate }}</option>{% endfor %}
+        </select>
+        <button class="secondary">Afficher la station</button>
+    </form>
+{% endif %}

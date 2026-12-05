@@ -15,10 +15,10 @@ final class FleetVisibility
 
     public function __construct(private GameRepository $repo,private RelationResolver $relations,private AttackDetection $detection,
         private GameCatalog $catalog,private LeaderboardService $leaderboard,private ClockInterface $clock,
-        private TransportService $transports, private OrbitPolicy $orbitPolicy, private OrbitRequestState $orbitRequests, private FleetWatch $watch, private \App\Service\Voraclys\VoraclysSorties $hunts) {}
+        private TransportService $transports, private OrbitPolicy $orbitPolicy, private OrbitRequestState $orbitRequests, private FleetWatch $watch, private \App\Service\Voraclys\VoraclysSorties $hunts, private IntergalacticMapProjection $intergalacticMap) {}
 
     /** @return array{flights:list<array>, guildFilterAvailable:bool} */
-    public function forMap(PlayerUniverse $viewer, ?Galaxy $galaxy, ?array $alerts = null): array
+    public function forMap(PlayerUniverse $viewer, ?Galaxy $galaxy, ?array $alerts = null, bool $overview = false): array
     {
         if (!$galaxy || !$this->canRead($viewer) || $galaxy->universe->id !== $viewer->universe->id) {
             return ['flights' => [], 'guildFilterAvailable' => false];
@@ -28,7 +28,7 @@ final class FleetVisibility
         $known = $this->knownSystems($viewer);
         $level = $this->detection->level($viewer);
         $now = $this->clock->now();
-        $fleets = $this->repo->activeFleetsInUniverse($viewer->universe, $galaxy);
+        $fleets = $this->repo->activeFleetsInUniverse($viewer->universe, $overview ? null : $galaxy);
         $guilds = $this->mapGuilds($viewer, $fleets);
         $viewerGuild = $guilds[$viewer->id] ?? null;
         $visible = [];
@@ -40,7 +40,9 @@ final class FleetVisibility
         foreach ($fleets as $fleet) {
             $origin = $this->sortieSystem($fleet, 'origin') ?? $this->origin($fleet)->solarSystem;
             $destination = $this->sortieSystem($fleet, 'target') ?? $fleet->destination?->solarSystem ?? $fleet->destinationSystem;
-            if (!$destination || ($origin->galaxy->id !== $galaxy->id && $destination->galaxy->id !== $galaxy->id)) {
+            if (!$destination || $origin->galaxy->universe->id !== $viewer->universe->id
+                || $destination->galaxy->universe->id !== $viewer->universe->id
+                || (!$overview && $origin->galaxy->id !== $galaxy->id && $destination->galaxy->id !== $galaxy->id)) {
                 continue;
             }
             $owner = $fleet->playerUniverse;
@@ -54,7 +56,7 @@ final class FleetVisibility
                 $approach = null;
             }
             // Une requête sur la galaxie de départ ne doit pas confirmer une origine inconnue.
-            if ($approach && !isset($known[$origin->id]) && $destination->galaxy->id !== $galaxy->id) {
+            if (!$overview && $approach && !isset($known[$origin->id]) && $destination->galaxy->id !== $galaxy->id) {
                 continue;
             }
             if (!$this->visible($viewer, $fleet, $known, $level, $now, $allies[$owner->id], $guildFlight)) {
@@ -80,7 +82,9 @@ final class FleetVisibility
         $rows = [];
         foreach ($visible as $fleet) {
             $row = $this->row($viewer, $fleet, $known, $shipsByFleet[$fleet->id] ?? [], isset($guildTracks[$fleet->id]) || isset($sharedApproaches[$fleet->id]));
-            if (isset($trackedApproaches[$fleet->id])) {
+            if (IntergalacticNavigation::usesV2($fleet->navigation)) {
+                $row = $this->projectIntergalacticFlight($viewer, $overview ? null : $galaxy, $fleet, $row, $known, $trackedApproaches[$fleet->id] ?? null);
+            } elseif (isset($trackedApproaches[$fleet->id])) {
                 $knownOrigin = $row['originSystemId'] !== null;
                 $row['watchStart'] = $knownOrigin ? $fleet->departureAt->format(DATE_ATOM) : $approaches[$fleet->id]['detectedAt'];
                 $row['watchApproach'] = true;
@@ -109,7 +113,7 @@ final class FleetVisibility
         }
 
         foreach ($alerts as $alert) {
-            if ($alert['battle'] === null || $alert['galaxy'] !== $galaxy->id) {
+            if ($alert['battle'] === null || (!$overview && $alert['galaxy'] !== $galaxy->id)) {
                 continue;
             }
             // Un témoin du combat voit le lieu, sans recevoir les trajets ni l’identité des participants.
@@ -117,10 +121,65 @@ final class FleetVisibility
                 'missionLabel' => 'Combat en cours', 'status' => 'attacking', 'statusLabel' => 'Combat',
                 'destinationName' => $alert['name'], 'destinationCoordinates' => $alert['coordinates'],
                 'destinationSystemId' => $alert['system'], 'destinationPlanetId' => $alert['planet'],
-                'destinationGalaxy' => $galaxy->coordinateCode(), 'arrivalAt' => null];
+                'destinationGalaxy' => explode(':', $alert['coordinates'], 2)[0], 'arrivalAt' => null];
         }
 
         return ['flights' => $rows, 'guildFilterAvailable' => $viewerGuild !== null];
+    }
+
+    /** La carte ne doit pas dévoiler la trajectoire, ni l'heure de départ, d'une approche détectée sans origine connue. */
+    private function projectIntergalacticFlight(PlayerUniverse $viewer, ?Galaxy $galaxy, Fleet $fleet, array $row, array $known, ?array $approach): array
+    {
+        $row['intergalactic'] = true;
+        $row['recallRoute'] = null;
+        $row['forwardRoute'] = true;
+        $own = $row['ownedByCurrentPlayer'];
+        $hostile = !$own && AttackDetection::isAttackMission($fleet->mission);
+        if ($hostile && $row['originSystemId'] === null) {
+            $row['ownerName'] = 'Commandant inconnu';
+        }
+        $incoming = $hostile && $fleet->status === 'traveling'
+            && ($approach !== null || $fleet->destination?->owner?->id === $viewer->id);
+        if ($incoming) {
+            $row['watchApproach'] = true;
+            if ($approach !== null && ($row['guildFlight'] ?? false)) {
+                unset($row['guildFlight']);
+                $row['relationLabel'] = $approach['relay'] ? 'Relais de guilde' : 'Surveillance en orbite';
+            }
+            $row['departureAt'] = $row['progressAt'] = $row['progressBase'] = null;
+            // L'alerte reste un repère sur la cible : pas de faux trajet pendant le corridor.
+            return $row + ['mapLegs' => [], 'localLegs' => [], 'transitRanges' => []];
+        }
+
+        if ($fleet->status === 'returning') {
+            $landing = $fleet->returnPlanet ?? $fleet->homePlanet;
+            $system = $landing->solarSystem;
+            $coordinates = $fleet->navigation['return_target'] ?? null;
+            if (($coordinates[0] ?? null) !== $system->id || ($coordinates[4] ?? null) !== $landing->position) {
+                // Sans point d’arrivée confirmé, ne pas annoncer un port à partir de l’ancien trajet.
+                $row['destinationName'] = 'Port non confirmé';
+                $row['destinationCoordinates'] = $row['destinationPlanetId'] = $row['destinationSystemId'] = null;
+                return $row + ['mapLegs' => [], 'localLegs' => [], 'transitRanges' => []];
+            }
+            $row['originName'] = isset($fleet->navigation['recall']) ? 'Point de rappel' : ($fleet->destination?->name ?? $fleet->destinationSystem?->name ?? 'Retour');
+            if (!$own && (!isset($known[$row['destinationSystemId']]) || !isset($known[$system->id]))) {
+                // Sans connaissance des deux systèmes, le retour ne donne aucune position supplémentaire.
+                $row['originName'] = 'Origine non découverte';
+                $row['destinationName'] = 'Port non découvert';
+                $row['destinationCoordinates'] = $row['destinationPlanetId'] = $row['destinationSystemId'] = null;
+                return $row + ['mapLegs' => [], 'localLegs' => [], 'transitRanges' => []];
+            }
+            $row['destinationPlanetId'] = $landing->id;
+            $row['destinationGalaxyId'] = $system->galaxy->id;
+            $row['destinationGalaxy'] = $system->galaxy->coordinateCode();
+            $row['destinationSystemId'] = $system->id;
+            $row['destinationX'] = $system->coordX;
+            $row['destinationY'] = $system->coordY;
+            $row['destinationName'] = $landing->name;
+            $row['destinationCoordinates'] = $landing->coordinates();
+        }
+
+        return $row + $this->intergalacticMap->project($fleet, $galaxy?->id, $known, $own);
     }
 
     /**

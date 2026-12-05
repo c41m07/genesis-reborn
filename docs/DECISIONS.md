@@ -1,5 +1,49 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Partage du Relais entre guildes alliées — 5 décembre 2026
+
+Le propriétaire étend le Relais aux défenses et aux mises en orbite entre sa guilde et ses alliées directes dans les deux sens, ainsi qu’aux attaques reçues et détectées chez ces alliées. Une attaque reçue est urgente. Un départ en renfort ou une attaque contre un ennemi déclaré est une information jaune. Les relations diplomatiques en vigueur déterminent la visibilité à chaque lecture. [Règles de surveillance](REGLES.md#surveillance-des-colonies-menacées).
+
+## Noms des vaisseaux par rang — 5 décembre 2026
+
+Les améliorations de huit familles conservent le nom de leur coque pour que le joueur la reconnaisse au chantier, dans les flottes et dans les rapports. La progression de la classe capitale est « Vaisseau capital », « Vaisseau de commandement », puis « Vaisseau amiral ». Le [catalogue des libellés](CATALOGUE_LABELS.csv) donne les noms retenus pour chaque rang.
+
+## Attribution aléatoire de la planète mère — 5 décembre 2026
+
+À la demande du propriétaire, le placement des nouveaux empires d’un univers agrandi se fait par tirage au sort entre les galaxies accessibles disposant d’une planète libre hors PNJ. Chacune a la même chance, même si leurs nombres de places diffèrent. Un second tirage choisit la planète dans cette galaxie. Cette règle remplace le remplissage successif des galaxies.
+
+## Renforts des campagnes pirates T2 et T3 — 5 décembre 2026
+
+Chaque mission standard conserve sa formation au rang de la campagne en cours. Elle reçoit en plus la formation de la mission 20 de chaque campagne précédente à son rang d’origine, une fois par rang. Cette décision remplace la composition à rang unique de T2 et T3. Les renforts entrent dans le rapport de reconnaissance, le combat et la valeur de la flotte servant au fret. La règle s’applique aux reconnaissances qui partent après le changement.
+
+## Bonus en réserve, modernisations et orbites visuelles — 5 décembre 2026
+
+Le propriétaire confirme la conservation des bonus temporaires en inventaire, doublons compris, et cinq heures d’effet après activation. Un seul effet est actif par empire. Le joueur peut l’écraser après avoir vu le bonus et le temps qu’il abandonne. Les exemplaires que l’ancienne règle avait déjà expirés gardent leur historique. Offensive renforcée couvre aussi les attaques de la campagne pirate.
+
+Le Dock propose le sélecteur de flotte de la campagne et un rang cible commun. Un ordre peut comprendre plusieurs familles et rangs. Le tarif de chaque palier reste applicable. La carte solaire dessine et anime l’orbite du Hall et de la station pirate quand ces repères sont visibles au joueur.
+
+## Distance entre les portes — 5 décembre 2026
+
+Le propriétaire fixe la traversée de référence à 2 000 UA dans les deux sens. Le but est de donner un avantage de temps aux attaques lancées depuis la galaxie de la cible. Une flotte venue d’une autre galaxie rejoint la porte, effectue la traversée puis rejoint la cible. Une flotte déjà sur place effectue le trajet local. Les devis des nouveaux départs suivent le réglage en vigueur et chaque vol engagé conserve la distance acceptée.
+
+## Portes intergalactiques — 5 décembre 2026
+
+Chaque galaxie possède une porte au centre, repérée par son code suivi de `:0`. Une flotte peut rejoindre directement la porte de toute autre galaxie du même univers. Le trajet comprend l’approche de la porte, une seule traversée et le parcours jusqu’à destination. Les fermetures explicites et distances déjà configurées restent applicables à leur paire. Les vols déjà engagés conservent leurs étapes, leurs coûts et leurs échéances.
+
+## Bourses par galaxie — décision du 5 décembre 2026
+
+Le propriétaire retient une station commerciale avec ses propres cours pour chaque galaxie. Une colonie sélectionne sa station locale par défaut. Le joueur peut rejoindre une station d’une autre galaxie par convoi intergalactique. Le propriétaire valide des offres et dépôts locaux à chaque station, avec un solde en crédits commun à l’empire dans l’univers. Le trajet local dure 30 minutes par sens. Pour une autre galaxie, la durée de traversée du corridor s’ajoute à chaque trajet. Chaque station ouverte apparaît au centre de sa galaxie. [Périmètre du changement](BOURSE_DE_RESSOURCES.md#évolution-validée-des-stations).
+
+## Fonctionnalités choisies par univers — 5 décembre 2026
+
+L’administrateur choisit les fonctionnalités à la création et peut ensuite les modifier dans les règles du même univers. Les nouveaux formulaires proposent les guildes, la conquête PNJ, la campagne pirate, le Hall et la navigation intergalactique. La publication de Northpol, le cycle des empires oubliés et les courriels d’inactivité sont facultatifs. Les univers existants héritent de leur configuration historique pour chaque choix encore absent. Une valeur enregistrée dans l’univers prime immédiatement sur cet héritage. Le propriétaire autorise aussi l’agrandissement en production après activation de la navigation dans cet univers, aperçu de la galaxie et confirmation par un administrateur. [Règles de création](REGLES.md#fonctionnalités-par-univers).
+
+## Participation et détection des vagues de Northpol — 5 décembre 2026
+
+Le propriétaire ouvre la détection des douze vagues dès la publication de l’édition. Sur le tableau de défense, le choix d’un numéro affiche la composition pirate de cette vague aux joueurs de l’univers. Le tiroir Événements continue de pointer vers la prochaine vague ouverte.
+
+Le propriétaire accorde un crédit par joueur et par vague dès qu’une de ses flottes prend part au combat, quels que soient ses dégâts, ses destructions ou ses pertes. Un transport admis en défense compte aussi. À la mise en service, cette règle s’applique aux vagues restant à résoudre, même dans une édition déjà publiée. Les résultats et les récompenses déjà enregistrés sont conservés. [Règles de Northpol](REGLES.md#défense-de-northpol).
+
 ## Voraclys : édition avant engagement et report à la prochaine patrouille — 4 décembre 2026
 
 L’administration peut modifier le barème sur une apparition encore sans flotte engagée. Dès un départ de flotte ou l’engagement, les règles de la chasse et ses effets restent figés ; un réglage confirmé en aperçu peut être reporté à la prochaine patrouille du Léviathan, si elle a lieu. Une correction de date et de système n’est admise qu’avant l’apparition publique initiale, sans changer l’univers. Le choix de conservation de la vie (PV, pourcentage ou nouvelle valeur) est explicite et le réglage de récupération laisse la valeur historique de 1 %/h par défaut. [Guide des réglages](VORACLYS.md#modifier-une-apparition-publiée).

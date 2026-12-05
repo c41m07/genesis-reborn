@@ -1,6 +1,7 @@
 <?php
 namespace App\Service\Player;
 
+use App\Entity\Universe;
 use App\Entity\{EmpireInactivityWarning, PlayerUniverse};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
@@ -30,10 +31,11 @@ final class EmpireInactivityWarningService
     ) {}
 
     /** @return array{preview: bool, eligible: int, sent: int, skipped: int, failed: int} */
-    public function run(bool $send = false, int $limit = 100): array
+    public function run(bool $send = false, int $limit = 100, bool $allowEmpty = false): array
     {
         if ($limit < 1 || $limit > 500) throw new \InvalidArgumentException('La limite doit être comprise entre 1 et 500.');
-        if ($send && !$this->enabled) throw new \DomainException('Les courriels d’inactivité sont désactivés en configuration.');
+        $universes = $send ? $this->repo->universeIdsWithFeature(Universe::INACTIVITY_WARNINGS, $this->enabled) : null;
+        if ($universes === [] && !$this->enabled && !$allowEmpty) throw new \DomainException('Les courriels d’inactivité sont désactivés en configuration.');
         $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
         $candidates = $this->repo->inactivityWarningCandidates(
             $now,
@@ -41,6 +43,7 @@ final class EmpireInactivityWarningService
             self::REMINDER_AFTER_SECONDS,
             EmpireActivityService::CONVERSION_AFTER_SECONDS,
             $limit,
+            $universes,
         );
         $result = ['preview' => !$send, 'eligible' => count($candidates), 'sent' => 0, 'skipped' => 0, 'failed' => 0];
         if (!$send) return $result;
@@ -55,6 +58,10 @@ final class EmpireInactivityWarningService
     {
         return $this->manager->transaction(function () use ($membership): string {
             $this->manager->lock($membership);
+            $this->manager->lockCurrent($membership->universe);
+            if (!$membership->universe->featureEnabled(Universe::INACTIVITY_WARNINGS, $this->enabled)) {
+                return 'skipped';
+            }
             $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
             $stage = $this->stage($membership, $now);
             if ($stage === null) return 'skipped';
@@ -75,12 +82,17 @@ final class EmpireInactivityWarningService
                 $this->manager->flush();
             }
 
-            $zone = PlayerTime::timezone($membership->player);
-            $deadline = (new \DateTimeImmutable($this->activity->snapshot($membership, $now)['conversion_due_at']))->setTimezone(new \DateTimeZone($zone))->format('d/m/Y à H:i').' ('.$zone.')';
             $url = rtrim($this->baseUrl, '/') . $this->urls->generate('app_universes');
             $subject = $stage === 27 ? 'Dernier avertissement : votre empire Genesis Reborn est inactif' : 'Votre empire Genesis Reborn est inactif';
-            $message = (new Email())->from($this->sender)->to($membership->player->email)->subject($subject)
-                ->text("Bonjour {$membership->player->username},\n\nVotre empire dans l’univers « {$membership->universe->name} » est inactif depuis au moins $stage jours.\n\nPendant cette inactivité, les protections contre le pillage liées au statut de votre empire sont suspendues.\n\nSans visite de cet univers avant le $deadline, votre empire pourra être transformé définitivement en empire oublié contrôlé par le jeu et conquérable par les autres joueurs. Votre compte sera conservé, mais vous devrez recommencer de zéro dans cet univers si vous revenez après cette transformation.\n\nPour conserver votre empire, reconnectez-vous puis ouvrez cet univers avant cette date :\n$url");
+            $text = "Bonjour {$membership->player->username},\n\nVotre empire dans l’univers « {$membership->universe->name} » est inactif depuis au moins $stage jours.";
+            if ($this->activity->forgottenEmpiresEnabled($membership->universe)) {
+                $zone = PlayerTime::timezone($membership->player);
+                $deadline = (new \DateTimeImmutable($this->activity->snapshot($membership, $now)['conversion_due_at']))->setTimezone(new \DateTimeZone($zone))->format('d/m/Y à H:i').' ('.$zone.')';
+                $text .= "\n\nPendant cette inactivité, les protections contre le pillage liées au statut de votre empire sont suspendues.\n\nSans visite de cet univers avant le $deadline, votre empire pourra être transformé définitivement en empire oublié contrôlé par le jeu et conquérable par les autres joueurs. Votre compte sera conservé, mais vous devrez recommencer de zéro dans cet univers si vous revenez après cette transformation.\n\nPour conserver votre empire, reconnectez-vous puis ouvrez cet univers avant cette date :";
+            } else {
+                $text .= "\n\nPour reprendre votre partie, ouvrez cet univers :";
+            }
+            $message = (new Email())->from($this->sender)->to($membership->player->email)->subject($subject)->text($text."\n$url");
             try {
                 $this->mailer->send($message);
             } catch (TransportExceptionInterface $exception) {

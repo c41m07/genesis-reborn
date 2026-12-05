@@ -91,26 +91,28 @@ final class FleetHold
         $this->notifications->enqueue($fleet->playerUniverse, $message, journalKind: 'arrival');
     }
 
-    /** Sous les verrous de participation, planète et flotte ; indique si les silos n’ont pas pu recevoir une partie du fret. */
-    public function install(Fleet $fleet, Planet $planet, bool $discardOverflow = false): bool
+    /**
+     * Sous les verrous de participation, planète et flotte ; le bilan exclut le carburant.
+     * @return array{sent: array<string, float|int>, delivered: array<string, float>, overflow: array<string, float>, ships: list<array{slug: string, tier: string, quantity: int}>}
+     */
+    public function install(Fleet $fleet, Planet $planet, bool $discardOverflow = false): array
     {
         if($planet->owner?->id!==$fleet->playerUniverse->id || $planet->solarSystem->galaxy->universe->id!==$fleet->playerUniverse->universe->id) {
             throw new \DomainException('La nouvelle base ne vous appartient pas dans cet univers.');
         }
         $this->economicDeployment->clear($fleet);
-        $result = $this->resources->deposit($planet, $fleet->freight());
+        $freight = $fleet->freight();
+        $result = $this->resources->deposit($planet, $freight);
         $idle = $this->repo->one(Fleet::class, ['playerUniverse' => $fleet->playerUniverse, 'homePlanet' => $planet, 'status' => 'idle']);
         if (!$idle) {
             $idle = new Fleet();$idle->playerUniverse = $fleet->playerUniverse;$idle->homePlanet = $planet;
             $this->manager->save($idle);$this->manager->flush();
         } else $this->manager->lock($idle);
         $idle->storedFuel = 0;
-        $hasOverflow = false;
         foreach ($result['overflow'] as $slug => $amount) {
             if ($amount <= 0) {
                 continue;
             }
-            $hasOverflow = true;
             // Seul le stationnement ordinaire perd le surplus de ce trajet. Le fret déjà à quai reste intact.
             if (!$discardOverflow) {
                 $idle->cargo[$slug] = ($idle->cargo[$slug] ?? 0) + $amount;
@@ -118,7 +120,11 @@ final class FleetHold
         }
         $ships = $this->repo->all(FleetShip::class, ['fleet' => $fleet]);
         $this->settleDockedFuelLocked($fleet, $planet, $ships);
+        $composition = [];
         foreach ($ships as $ship) {
+            if ($ship->quantity > 0) {
+                $composition[] = ['slug' => $ship->slug, 'tier' => $ship->tier, 'quantity' => $ship->quantity];
+            }
             $stock = $this->repo->one(FleetShip::class, ['fleet' => $idle, 'slug' => $ship->slug, 'tier' => $ship->tier]) ?? new FleetShip();
             $stock->fleet = $idle;$stock->slug = $ship->slug;$stock->tier = $ship->tier;$stock->quantity += $ship->quantity;
             $this->manager->save($stock);$this->manager->remove($ship);
@@ -130,6 +136,6 @@ final class FleetHold
         $this->resources->refreshProduction($planet);
         $this->garrison->enlist($planet);
 
-        return $hasOverflow;
+        return ['sent' => $freight, 'delivered' => $result['delivered'], 'overflow' => $result['overflow'], 'ships' => $composition];
     }
 }

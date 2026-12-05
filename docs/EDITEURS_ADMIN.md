@@ -2,6 +2,10 @@
 
 Dans le jeu, ouvrez Wiki → Guide des éditeurs. Le même guide est accessible depuis Animation → Contenus du jeu avec un compte administrateur.
 
+## Règles des univers
+
+Dans **Admin → Univers**, utilisez **Créer un univers** ou ouvrez **Gérer → Règles de jeu**. Les huit cases s’appliquent à l’univers du formulaire. Une navigation intergalactique autorisée permet ensuite d’utiliser **Ajouter une galaxie** sur la même page, y compris en production. L’aperçu présente le raccordement avant la confirmation. [Fonctionnalités et valeurs par défaut](REGLES.md#fonctionnalités-par-univers).
+
 ## Tableau de bord
 
 Depuis **Admin → Vue d’ensemble**, les indicateurs ouvrent les comptes, les univers, les missions ou la file de modération. La zone **Créer et gérer** ouvre directement la rédaction d’une patchnote, l’assistant d’événement, l’éditeur de contenus ou la création d’un univers.
@@ -43,6 +47,7 @@ Dans **Défis et contributions**, la fiche d’un défi guidé ou d’une occurr
 
 ## Univers → Gérer
 
+- **Ajouter une galaxie** permet de prévisualiser de 1 à 100 systèmes et leur nombre d’emplacements. La porte centrale de la nouvelle galaxie donne accès aux autres portes de l’univers. La paire choisie pour l’aperçu affiche ses deux coordonnées et la traversée de 2 000 UA. Lorsque la navigation est activée dans les règles de cet univers, un administrateur peut confirmer l’ouverture. L’opération est journalisée.
 - **Créer une mission pirate** reprend un modèle de campagne. Modifier le signal, les effectifs par vaisseau et par rang, l’illustration et la conclusion. Chaque vague renseignée devient une rencontre successive, avec sa reconnaissance, son combat et son convoi. Utiliser le barème du catalogue ou fixer les quantités par vague. La préparation vérifie la formation avec le moteur de l’univers. Publier dans un univers de recette permet d’y jouer la mission. Les missions ajoutées deviennent accessibles après la première campagne depuis « Missions de l’univers ». Elles gardent leur ordre, leurs numéros de dossier et leurs dates de départ. Le joueur peut poursuivre la campagne principale en parallèle. Une reconnaissance engagée conserve ses données de combat et de récompense.
 - **Bourse de ressources** regroupe les cibles de stock, le pourcentage de réassort du marchand, la taxe des offres, leur durée et le plafond de dépôt par empire. Simuler les réglages avant d’enregistrer. Le plafond comprend les offres et les transports réservés. Zéro signifie une capacité illimitée. Une diminution réserve les restrictions aux nouveaux apports.
 

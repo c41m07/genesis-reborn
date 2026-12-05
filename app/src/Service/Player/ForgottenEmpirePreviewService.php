@@ -9,12 +9,12 @@ final class ForgottenEmpirePreviewService
 {
     public function __construct(private GameRepository $repo,private EmpireActivityService $activity,private ClockInterface $clock) {}
 
-    public function preview(int $limit=100,int $afterId=0): array
+    public function preview(int $limit=100,int $afterId=0, ?array $universeIds = null): array
     {
         if($limit<1 || $limit>500) throw new \InvalidArgumentException('La limite doit être comprise entre 1 et 500.');
         if($afterId<0) throw new \InvalidArgumentException('Le curseur doit être un identifiant positif ou zéro.');
         $now=$this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
-        $memberships=$this->repo->forgottenEmpirePreviewCandidates($now,EmpireActivityService::CONVERSION_AFTER_SECONDS,$limit,$afterId,EmpireConversionSchedule::latestAt($now));
+        $memberships=$this->repo->forgottenEmpirePreviewCandidates($now,EmpireActivityService::CONVERSION_AFTER_SECONDS,$limit,$afterId,EmpireConversionSchedule::latestAt($now),$universeIds);
         $empires=[];
         foreach($memberships as $membership) {
             $activity=$this->activity->snapshot($membership,$now);

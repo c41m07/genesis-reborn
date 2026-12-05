@@ -52,6 +52,35 @@ test('Stationnement : nouvelle base, perte du carburant à quai et rendu accessi
   expect(Number(queryIsolatedSql(data.project,`SELECT SUM(quantity) FROM fleet_ship`))).toBe(4);
 });
 
+
+test('Rapport privé de stationnement : depuis le départ jusqu’au bilan du fret perdu', async ({page}) => {
+  const data = await prepare(page);
+  const id = await send(page, data);
+  expect(Number(queryIsolatedSql(data.project, `SELECT COUNT(*) FROM transport_report WHERE fleet_id=${id}`))).toBe(0);
+  runIsolatedSql(data.project, `UPDATE planet_resource SET current_stock=100000000, last_updated_at=UTC_TIMESTAMP() WHERE planet_id=${data.own.id} AND resource_type='metal'`);
+  accelerateTravelingMission(data.project, data.email, 'station');
+  await expect.poll(() => queryIsolatedSql(data.project, `SELECT status FROM fleet WHERE id=${id}`), {timeout: 20000}).toBe('completed');
+
+  await page.goto('/rapports?type=economy');
+  const preview = page.locator('.review-report-preview').filter({hasText: 'Stationnement · Nouvelle base'});
+  await preview.locator('summary').click();
+  await expect(preview.getByText('Fret excédentaire perdu à l’arrivée', {exact: true})).toBeVisible();
+  await preview.getByRole('link', {name: 'Lire la fiche complète'}).click();
+  await expect(page.getByRole('heading', {name: 'Stationnement terminé'})).toBeVisible();
+  await expect(page.getByRole('table', {name: 'Composition de la flotte installée'})).toContainText('Basique');
+  const freight = page.getByRole('table', {name: 'Quantités chargées, livrées et perdues'});
+  const metal = freight.getByRole('row').filter({hasText: 'Métal'});
+  await expect(metal.getByRole('cell')).toHaveText(['100,00', '0,00', '100,00']);
+  await expect(page.getByRole('button', {name: 'Partager le rapport'})).toHaveCount(0);
+  await expect(page.getByRole('link', {name: '← Retour aux rapports'})).toHaveAttribute('href', /type=economy/);
+
+  for (const viewport of [{width: 1440, height: 1000}, {width: 390, height: 844}]) {
+    await page.setViewportSize(viewport);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
+    expect((await new AxeBuilder({page}).include('main').analyze()).violations.filter(v => ['serious', 'critical'].includes(v.impact))).toEqual([]);
+  }
+});
+
 test('Attente : accessible malgré l’origine perdue, reprise tactile après devis',async({browser},testInfo)=>{
   const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});const page=await context.newPage();
   try {

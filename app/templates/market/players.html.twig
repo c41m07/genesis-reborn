@@ -7,7 +7,7 @@
 {% endmacro %}
 {% block body %}
 <div class="market-space market-review">
-    {% include 'market/_banner.html.twig' with {destination:'exchange',world:member.universe,cents:account.cents|default(0),banner:banner} only %}
+    {% include 'market/_banner.html.twig' with {destination:'exchange',world:member.universe,stationCoordinate:stationCoordinate,cents:account.cents|default(0),banner:banner} only %}
     {% include 'market/_navigation.html.twig' %}
     {% if not market or not market.enabled %}
         <p class="panel">La station est fermée dans cet univers.</p>
@@ -16,6 +16,7 @@
         <div class="desk-exchange">
         <section class="panel desk-book" id="market-offers"><p class="market-kicker">Acheter au dépôt</p><h2>Offres disponibles</h2>
             <form method="get" action="{{ path('app_player_market') }}#market-offers" class="desk-resource-filter" data-offer-filter>
+                {% for key, value in stationParams %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
                 <input type="hidden" name="sale" value="{{ saleResource }}">
                 <label for="market-buy-resource">Ressource à acheter</label>
                 <select id="market-buy-resource" name="resource">
@@ -61,13 +62,14 @@
                     </table>
                 </div>
             {% else %}<p>Aucune offre disponible pour cette ressource sur cette page.</p>{% endif %}
-            {% if page > 1 %}<a href="{{ path('app_player_market', {resource:resource,sale:saleResource,_fragment:'market-offers',page:page-1}) }}">Page précédente</a>{% endif %}
-            {% if more %}<a href="{{ path('app_player_market', {resource:resource,sale:saleResource,_fragment:'market-offers',page:page+1}) }}">Page suivante</a>{% endif %}
+            {% if page > 1 %}<a href="{{ path('app_player_market', stationParams|merge({resource:resource,sale:saleResource,_fragment:'market-offers',page:page-1})) }}">Page précédente</a>{% endif %}
+            {% if more %}<a href="{{ path('app_player_market', stationParams|merge({resource:resource,sale:saleResource,_fragment:'market-offers',page:page+1})) }}">Page suivante</a>{% endif %}
             </div>
         </section>
         <section class="panel desk-sale" id="market-sale"{% if draft %} data-review-draft{% endif %}>
             <p class="market-kicker">Mon offre</p><h2>{{ draft ? 'Vérifier la taxe' : 'Mettre en vente' }} · {{ labels[saleResource] }}</h2>
             <form method="get" action="{{ path('app_player_market') }}#market-sale" class="desk-resource-filter" data-sale-filter>
+                {% for key, value in stationParams %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
                 <input type="hidden" name="resource" value="{{ resource }}">
                 <label for="market-sale-resource">Ressource à vendre</label>
                 <select id="market-sale-resource" name="sale">
@@ -75,7 +77,7 @@
                 </select>
                 <button class="secondary" type="submit">Afficher</button>
             </form>
-            <p class="desk-stock">{{ account.goods[saleResource]|default(0)|quantity(0) }} unités au dépôt</p>
+            <p class="desk-stock">{{ goods[saleResource]|default(0)|quantity(0) }} unités au dépôt</p>
             <p>Prix conseillé : {{ rows[saleResource].index|number_format(2, ',', ' ') }} crédits par unité.
                La station rachète à environ {{ (rows[saleResource].bid / 100)|number_format(2, ',', ' ') }} et vend à environ {{ (rows[saleResource].ask / 100)|number_format(2, ',', ' ') }} crédits. Stock disponible : {{ rows[saleResource].available|quantity(0) }}.</p>
             <p>Dernier prix payé entre joueurs : {% if market.lastPlayerPrices[saleResource] is defined %}{{ (market.lastPlayerPrices[saleResource] / 100)|number_format(2, ',', ' ') }} crédits{% else %}aucune vente{% endif %}.</p>
@@ -84,21 +86,22 @@
                     Si tout le lot se vend, vous recevrez {{ (draft.gross / 100)|number_format(2, ',', ' ') }} crédits.</p>
                 <p>Taxe à payer maintenant : <strong>{{ (draft.fee / 100)|number_format(2, ',', ' ') }} crédits</strong>.
                     Elle reste acquise à la station si vous retirez vos invendus.</p>
-                <p>Retour des invendus après {{ draft.days|default(policy.days) }} jours{% for planet in planets %}{% if planet.id == draft.destination|default(0) %} sur {{ planet.name }}{% endif %}{% endfor %}. Le surplus sera perdu.</p>
+                <p>Retour des invendus après {{ draft.days|default(policy.days) }} jours{% if draft.destination %}{% for planet in planets %}{% if planet.id == draft.destination %} sur {{ planet.name }}{% endif %}{% endfor %}. Le surplus sera perdu.{% else %} au dépôt de cette station.{% endif %}</p>
                 {% if account.cents|default(0) < draft.fee %}
-                    <p>Votre solde ne couvre pas la taxe. <a href="{{ path('app_market', {operation:'sell', resource:saleResource}) }}">Vendre à la station pour obtenir des crédits</a></p>
-                {% elseif account.goods[saleResource]|default(0) < draft.quantity %}
+                    <p>Votre solde ne couvre pas la taxe. <a href="{{ path('app_market', stationParams|merge({operation:'sell', resource:saleResource})) }}">Vendre à la station pour obtenir des crédits</a></p>
+                {% elseif goods[saleResource]|default(0) < draft.quantity %}
                     <p>Votre dépôt ne contient plus assez de ressources pour ce lot.</p>
                 {% else %}
                     <form method="post">{{ _self.order(member, draft.key, 'list') }}<button class="primary">Payer la taxe et publier</button></form>
                 {% endif %}
                 <form method="post">{{ _self.order(member, key, 'discard') }}<button class="secondary">Revenir à la saisie</button></form>
-            {% elseif account.goods[saleResource]|default(0) > 0 %}
+            {% elseif goods[saleResource]|default(0) > 0 %}
                 <form method="post" class="market-options">{{ _self.order(member, key, 'preview') }}
-                    <label>Quantité à mettre en vente <input type="number" name="quantity" min="1" max="{{ min(maxLot, account.goods[saleResource]) }}" required></label>
+                    <label>Quantité à mettre en vente <input type="number" name="quantity" min="1" max="{{ min(maxLot, goods[saleResource]) }}" required></label>
                     <label>Prix par unité en crédits <input type="number" name="price" min="0.01" step="0.01" max="21474836.47" value="{{ rows[saleResource].index|number_format(2, '.', '') }}" required></label>
-                    <label>Colonie de retour des invendus <select name="destination">{% for planet in planets %}<option value="{{ planet.id }}">{{ planet.name }} · {{ planet.coordinates }}</option>{% endfor %}</select></label>
+                    {% if planets %}<label>Colonie de retour des invendus <select name="destination">{% for planet in planets %}<option value="{{ planet.id }}">{{ planet.name }} · {{ planet.coordinates }}</option>{% endfor %}</select></label>
                     <p>Après {{ policy.days }} jours, les invendus reviennent sur cette colonie. Le surplus est perdu si elle est pleine.</p>
+                    {% else %}<input type="hidden" name="destination" value="0"><p>Sans colonie dans cette galaxie, les invendus reviennent dans votre dépôt à la station après {{ policy.days }} jours.</p>{% endif %}
                     <p>La mise en vente coûte {{ fee }} % de la valeur totale du lot. Chaque unité vendue vous rapporte son prix intégral.</p>
                     <button type="submit" class="primary">Vérifier la taxe et le produit de la vente</button>
                 </form>
@@ -107,9 +110,9 @@
         </div>
         <section class="panel desk-depot" id="market-depot">
             <h2>Votre dépôt à la station</h2>
-            <dl class="market-data">{% for slug, label in labels %}<div><dt>{{ label }}</dt><dd>{{ account.goods[slug]|default(0)|quantity(0) }}</dd></div>{% endfor %}</dl>
-            <a href="{{ path('app_market', {operation:'deposit', resource:saleResource}) }}">Déposer des ressources par cargo</a> ·
-            <a href="{{ path('app_market', {operation:'collect', resource:saleResource}) }}">Rapatrier par cargo</a>
+            <dl class="market-data">{% for slug, label in labels %}<div><dt>{{ label }}</dt><dd>{{ goods[slug]|default(0)|quantity(0) }}</dd></div>{% endfor %}</dl>
+            <a href="{{ path('app_market', stationParams|merge({operation:'deposit', resource:saleResource})) }}">Déposer des ressources par cargo</a> ·
+            <a href="{{ path('app_market', stationParams|merge({operation:'collect', resource:saleResource})) }}">Rapatrier par cargo</a>
         </section>
     {% endif %}
 </div>

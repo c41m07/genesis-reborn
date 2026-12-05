@@ -10,7 +10,7 @@
             <h1>Préparer une flotte</h1>
             <p>Choisissez vos vaisseaux et une vague. Aucun vaisseau ne part au moment du devis.</p>
         </div>
-        <a class="secondary" href="{{ path('app_northpol', {id: board.id}) }}">Retour au tableau de défense</a>
+        <a class="secondary" href="{{ path('app_northpol', {id: board.id, wave: board.detection.id|default(null), _fragment: 'northpol-detection'}) }}">Retour au tableau de défense</a>
     </header>
     {% if not waves %}
         <section class="panel"><h2>Aucun départ ouvert</h2><p>Aucune prochaine vague ne peut recevoir de flotte pour l’instant.</p></section>
@@ -85,9 +85,9 @@
                             headingId:'northpol-composition', verifyLabel:'Vérifier le trajet'
                         } %}
                             {% block intelligence %}
-                                {% if board.next %}
-                                    <details><summary>Rapport de détection · Vague {{ board.next.number }}</summary>
-                                        {% include 'northpol/_formation.html.twig' with {wave:board.next, catalog:catalog} only %}
+                                {% if board.detection %}
+                                    <details><summary>Rapport de détection · Vague {{ board.detection.number }}</summary>
+                                        {% include 'northpol/_formation.html.twig' with {wave:board.detection, catalog:catalog} only %}
                                     </details>
                                 {% endif %}
                             {% endblock %}

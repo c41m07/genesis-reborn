@@ -30,7 +30,7 @@ final readonly class NorthpolPirateWaves
             }
             $plans[$index + 1] = [
                 'raiders' => $raiders, 'modifiers' => $scenario['modifiers'], 'rounds' => $scenario['rounds'],
-                'seed' => random_int(0, 0x7fffffff), 'recharge' => $scenario['recharge'], 'minimumDamage' => 1.0,
+                'seed' => random_int(0, 0x7fffffff), 'recharge' => $scenario['recharge'], 'minimumDamage' => 0.0,
             ];
         }
 

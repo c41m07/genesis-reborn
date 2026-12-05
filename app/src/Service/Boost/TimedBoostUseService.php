@@ -27,10 +27,22 @@ final readonly class TimedBoostUseService
         private QueueService $queues,
     ) {}
 
-    public function activate(PlayerUniverse $membership, int $id, string $requestKey): bool
+    public function replacementPreview(PlayerUniverse $membership, int $id): array
     {
-        return $this->manager->transaction(function () use ($membership, $id, $requestKey): bool {
-            $this->guard->lockMembership($membership);
+        $item = $this->repo->find(PlayerBoost::class, $id);
+        if (!$item instanceof PlayerBoost || $item->playerUniverse->id !== $membership->id
+            || $item->kind !== TimedBoostEffects::KIND || $item->status !== 'available') {
+            throw new \DomainException('Bonus indisponible.');
+        }
+        $active = $this->effects->activeBonus($membership) ?? throw new \DomainException('Aucun bonus actif à remplacer.');
+        return ['currentBonus' => $active, 'next' => TimedBoostEffects::definition($item->payload['effect']), 'id' => $id,
+            'remaining' => $active['ends_at']->getTimestamp() - $active['server_now']->getTimestamp()];
+    }
+
+    public function activate(PlayerUniverse $membership, int $id, string $requestKey, ?int $replaceId = null): bool
+    {
+        return $this->manager->transaction(function () use ($membership, $id, $requestKey, $replaceId): bool {
+            $this->guard->lockMembership($membership, currentReads: true);
             $this->vacations->assertCanManageQueues($membership);
             if (!$this->guard->receipt($membership, $requestKey)) {
                 return false;
@@ -41,25 +53,30 @@ final readonly class TimedBoostUseService
             }
             $this->manager->lockCurrent($item);
             $now = $this->clock->now();
-            if ($item->status !== 'available' || TimedBoostEffects::expiresAt($item) <= $now) {
+            if ($item->status !== 'available') {
                 throw new \DomainException('Ce boost n’est plus disponible.');
             }
             $effect = (string) ($item->payload['effect'] ?? '');
             TimedBoostEffects::definition($effect);
-            // Les activations partagent le verrou de l’empire : même avec deux objets,
-            // aucun second effet ne commence avant la fin du premier.
-            if ($this->effects->windows($membership, $now, $now) !== []) {
-                throw new \DomainException('Un boost temporaire est déjà actif. Attendez sa fin pour en activer un autre.');
+            // Le verrou d’empire lie la confirmation au bonus que le joueur a vu.
+            $active = $this->effects->windows($membership, $now, $now)[0] ?? null;
+            if ($active?->id !== $replaceId) {
+                throw new \DomainException('Le bonus actif a changé. Vérifiez le remplacement dans votre inventaire.');
             }
-            if ($effect === TimedBoostEffects::QUEUE_SPEED) {
+            $changesQueue = $effect === TimedBoostEffects::QUEUE_SPEED || $active?->operationType === TimedBoostEffects::QUEUE_SPEED;
+            if ($changesQueue) {
                 $this->queues->synchronize($membership, $now);
+            }
+            if ($active !== null) {
+                $active->payload['replaced_at'] = $now->getTimestamp();
             }
             $item->status = 'used';
             $item->usedAt = $now;
             $item->operationType = $effect;
             $this->manager->flush();
-            if ($effect === TimedBoostEffects::QUEUE_SPEED) {
-                $this->queues->activateTemporaryThroughputLocked($membership, $now, TimedBoostEffects::endsAt($item));
+            if ($changesQueue) {
+                $until = $effect === TimedBoostEffects::QUEUE_SPEED ? TimedBoostEffects::endsAt($item) : null;
+                $this->queues->activateTemporaryThroughputLocked($membership, $now, $until);
             }
             $this->grants->promoteOldestPendingLocked($membership);
             $this->manager->flush();

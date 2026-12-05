@@ -11,6 +11,7 @@
             <div><dt>Vitesse</dt><dd>{{ (scope.ratio * 100)|quantity(0) }} %</dd></div>
             <div><dt>Temps de trajet</dt><dd>{{ (quote.seconds // 3600)|quantity(0) }} h {{ (quote.seconds % 3600 // 60)|quantity(0) }} min {{ quote.seconds % 60 }} s</dd></div>
             <div><dt>Carburant réservé (aller-retour{% if quote.orbit_fuel > 0 %} et orbite{% endif %})</dt><dd>{{ quote.planet_fuel|quantity(2) }} H₂</dd></div>
+            <div><dt>Capacité de fret</dt><dd class="freight-capacity">{{ quote.freight_capacity|round(0, 'floor')|number_format(0, ',', ' ') }}</dd></div>
             <div><dt>Hydrogène disponible sur la colonie</dt><dd>{{ quote.hydrogen_stock|quantity(2) }} H₂</dd></div>
             {% if quote.freight.hydrogen|default(0) > 0 %}<div><dt>Hydrogène débité au total (carburant et fret)</dt><dd>{{ (quote.planet_fuel + quote.freight.hydrogen)|quantity(2) }} H₂</dd></div>{% endif %}
             {% if scope.orbit > 0 %}<div><dt>Séjour orbital</dt><dd>{{ scope.orbit|quantity(0) }} h</dd></div>{% endif %}

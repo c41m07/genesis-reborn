@@ -123,7 +123,7 @@ final class AdminNorthpolController extends AbstractController
         }
 
         $testPublication = $availability->isTest();
-        $canPublish = $availability->isEnabled();
+        $canPublish = $availability->isEnabled($edition->universe);
         if ($request->isMethod('POST')) {
             $calendar = $request->request->getString('calendar');
             $action = $request->request->getString('action', 'publish');

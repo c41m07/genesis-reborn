@@ -13,7 +13,6 @@ use Psr\Clock\ClockInterface;
 final readonly class TimedBoostEffects
 {
     public const KIND = 'timed_boost';
-    public const SHELF_SECONDS = 7 * 86400;
     public const ACTIVE_SECONDS = 5 * 3600;
     public const CIVIL_FUEL = 'civil_fuel';
     public const CIVIL_FREIGHT = 'civil_freight';
@@ -33,7 +32,7 @@ final readonly class TimedBoostEffects
             ['effect' => self::CIVIL_FREIGHT, 'label' => 'Soutes modulaires', 'short_effect' => 'Fret civil +20 %', 'description' => '+20 % de capacité de fret pour les transports et stationnements.', 'factor' => 1.20],
             ['effect' => self::LOOT_SHIELD, 'label' => 'Coffres renforcés', 'short_effect' => 'Part protégée ×2', 'description' => 'Double la part des entrepôts protégée du pillage : de 10 % à 20 % avec les règles habituelles.', 'factor' => 2.00],
             ['effect' => self::PVP_DEFENSE, 'label' => 'Défense renforcée', 'short_effect' => 'Dégâts en défense JcJ +10 %', 'description' => '+10 % de dégâts en défense contre un autre joueur.', 'factor' => 1.10],
-            ['effect' => self::PVP_ATTACK, 'label' => 'Offensive renforcée', 'short_effect' => 'Dégâts en attaque JcJ +10 %', 'description' => '+10 % de dégâts en attaque contre un autre joueur.', 'factor' => 1.10],
+            ['effect' => self::PVP_ATTACK, 'label' => 'Offensive renforcée', 'short_effect' => 'Dégâts en attaque +10 %', 'description' => '+10 % de dégâts en attaque contre les joueurs et les flottes de la campagne pirate.', 'factor' => 1.10],
             ['effect' => self::QUEUE_SPEED, 'label' => 'Rythme accéléré', 'short_effect' => 'Vitesse des files +25 %', 'description' => '+25 % de travail des files tant que le boost est actif.', 'factor' => 1.25],
             ['effect' => self::PRODUCTION, 'label' => 'Production renforcée', 'short_effect' => 'Production brute +15 %', 'description' => '+15 % de production brute dans vos colonies.', 'factor' => 1.15],
         ];
@@ -50,16 +49,10 @@ final readonly class TimedBoostEffects
         throw new \LogicException('Effet de boost quotidien inconnu.');
     }
 
-    /** Les durées sont des secondes écoulées, indépendantes du jour civil de retrait. */
-    public static function expiresAt(PlayerBoost $boost): \DateTimeImmutable
-    {
-        return $boost->earnedAt->setTimestamp($boost->earnedAt->getTimestamp() + self::SHELF_SECONDS);
-    }
-
     public static function endsAt(PlayerBoost $boost): \DateTimeImmutable
     {
         $start = $boost->usedAt ?? throw new \LogicException('Boost non activé.');
-        return $start->setTimestamp($start->getTimestamp() + self::ACTIVE_SECONDS);
+        return $start->setTimestamp(min($start->getTimestamp() + self::ACTIVE_SECONDS, $boost->payload['replaced_at'] ?? PHP_INT_MAX));
     }
 
     /** @return list<PlayerBoost> Fenêtres demi-ouvertes pertinentes, y compris celles déjà échues. */
@@ -69,14 +62,15 @@ final readonly class TimedBoostEffects
             return [];
         }
 
-        return $this->repo->timedBoostWindows(
+        $candidates = $this->repo->timedBoostWindows(
             $membership, $from->setTimestamp($from->getTimestamp() - self::ACTIVE_SECONDS), $to, $effect,
         );
+        return array_values(array_filter($candidates, static fn (PlayerBoost $item): bool => self::endsAt($item) > $from));
     }
 
     /**
      * Le bandeau et l’inventaire utilisent la même fenêtre, fin exclue.
-     * @return array{effect:string,label:string,short_effect:string,description:string,factor:float,ends_at:\DateTimeImmutable,server_now:\DateTimeImmutable}|null
+     * @return array{id:int,effect:string,label:string,short_effect:string,description:string,factor:float,ends_at:\DateTimeImmutable,server_now:\DateTimeImmutable}|null
      */
     public function activeBonus(PlayerUniverse $membership): ?array
     {
@@ -85,7 +79,21 @@ final readonly class TimedBoostEffects
         if ($active === null) {
             return null;
         }
-        return self::definition($active->operationType) + ['ends_at' => self::endsAt($active), 'server_now' => $now];
+        return self::definition($active->operationType) + ['id' => $active->id, 'ends_at' => self::endsAt($active), 'server_now' => $now];
+    }
+
+    public static function applyDamage(array &$unit, float $factor): void
+    {
+        if ($factor === 1.0) {
+            return;
+        }
+        // Les profils restent figés dans l’instantané, même si le worker reprend
+        // un round après l’expiration du bonus.
+        foreach (['base_attack', 'secondary_attack'] as $field) {
+            if (isset($unit[$field])) {
+                $unit[$field] *= $factor;
+            }
+        }
     }
 
     public function factor(?PlayerUniverse $membership, string $effect, ?\DateTimeImmutable $at = null): float
