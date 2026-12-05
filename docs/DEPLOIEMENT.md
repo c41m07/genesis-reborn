@@ -107,9 +107,12 @@ sous-lots partagent le même artefact du commit. Le gain de durée globale est n
 mesuré.
 
 Le workflow `Deploy Genesis Reborn` est manuel par défaut. Il transfère le Compose
-de production et le script par SSH, télécharge l'image, arrête les processus
-applicatifs, applique les migrations puis démarre et vérifie les services.
-Une courte maintenance est donc prévue. Aucun import ni compte démo n'est créé
+de production et le script par SSH, puis prépare l'image et ses dépendances
+sans couper le site. Au début de la maintenance, il arrête le site HTTP,
+puis les processus applicatifs. MariaDB, RabbitMQ et Mercure restent actifs.
+Après les migrations, il attend les contrôles des processus applicatifs avant
+de redémarrer le site HTTP et de vérifier sa santé. En cas d'échec après
+la coupure, le site n'est pas rouvert. Aucun import ni compte démo n'est créé
 automatiquement. Cette configuration ne vaut pas validation de production publique.
 
 ## Préparer le serveur une fois
