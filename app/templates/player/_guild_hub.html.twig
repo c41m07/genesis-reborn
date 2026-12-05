@@ -13,7 +13,7 @@
 </div>
 <a class="primary guild-channel-link" href="{{ path('app_messages',{channel:'guild'}) }}">Ouvrir le canal de guilde {{ ui.icon('arrow') }}</a>
 </section>
-<div id="colonies-menacees" data-watch-panel="guild">{% include 'ui/fleet_alerts.html.twig' with {alerts:chrome.fleetAlerts|default([]), guildOnly:true, timezone:preferences.timezone} only %}</div>
+<div id="colonies-menacees" data-watch-panel="guild">{% include 'ui/fleet_alerts.html.twig' with {alerts:chrome.fleetAlerts|default([]), movements:chrome.relayMovements|default([]), limited:chrome.relayLimited|default(false), guildOnly:true, timezone:preferences.timezone} only %}</div>
 <section class="panel" aria-labelledby="guild-presentation-title">
     <h2 id="guild-presentation-title">Présentation</h2>
     {% if profile.description %}<p class="guild-public-description">{{ profile.description|nl2br }}</p>{% else %}<p>Votre guilde n’a pas encore ajouté de présentation.</p>{% endif %}

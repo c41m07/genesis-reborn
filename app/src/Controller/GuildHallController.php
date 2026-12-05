@@ -186,7 +186,7 @@ final class GuildHallController extends AbstractController
             'received_donations' => ($service === 'atelier') && $hall?->placedAt !== null ? $convoy->receivedDonations($actor, $hall) : [],
             'may_build_at_hall' => $mayBuild,
             'jumps' => $jumpData,
-            'relay' => ($service === 'relay') && $hall?->placedAt !== null ? $relay->observe($actor) : null,
+            'relay' => ($service === 'relay') && $hall?->placedAt !== null ? $relay->forHall($actor) : null,
             'hall' => $hall,
             'required' => $target,
             'remaining' => $remaining,

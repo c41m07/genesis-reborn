@@ -1,5 +1,9 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Partage du Relais entre guildes alliées — 5 décembre 2026
+
+Le propriétaire étend le Relais aux défenses et aux mises en orbite entre sa guilde et ses alliées directes dans les deux sens, ainsi qu’aux attaques reçues et détectées chez ces alliées. Une attaque reçue est urgente. Un départ en renfort ou une attaque contre un ennemi déclaré est une information jaune. Les relations diplomatiques en vigueur déterminent la visibilité à chaque lecture. [Règles de surveillance](REGLES.md#surveillance-des-colonies-menacées).
+
 ## Noms des vaisseaux par rang — 5 décembre 2026
 
 Les améliorations de huit familles conservent le nom de leur coque pour que le joueur la reconnaisse au chantier, dans les flottes et dans les rapports. La progression de la classe capitale est « Vaisseau capital », « Vaisseau de commandement », puis « Vaisseau amiral ». Le [catalogue des libellés](CATALOGUE_LABELS.csv) donne les noms retenus pour chaque rang.

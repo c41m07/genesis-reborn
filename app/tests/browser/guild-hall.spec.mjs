@@ -347,3 +347,87 @@ test('Dock du Hall : sélection mixte et rang cible sur ordinateur et mobile', a
     await hall.press('Enter');
     await expect(page).toHaveURL(new RegExp('/guildes/' + guild + '$'));
 });
+
+test('Relais du Hall : renforts alliés et rupture du traité', async ({page, browser, baseURL}) => {
+    test.setTimeout(120000);
+    test.skip(process.env.GUILD_HALL_BROWSER_FIXTURE !== '1', 'Relais requis dans la pile isolée.');
+    const project = process.env.BROWSER_ROUTER;
+    const alliedContext = await browser.newContext({baseURL});
+    try {
+        const partner = await alliedContext.newPage();
+        const colonies = [];
+        for (const screen of [page, partner]) {
+            const key = crypto.randomUUID().slice(0, 8);
+            await register(screen, key);
+            const planet = Number(new URL(screen.url()).pathname.split('/').pop());
+            await screen.goto('/guildes/creer');
+            await screen.getByLabel('Nom de votre nouvelle guilde').fill('Relais ' + key);
+            await screen.getByLabel('Tag de la guilde', {exact:true}).fill(key.slice(0, 5).toUpperCase());
+            await screen.getByRole('button', {name:'Fonder une guilde'}).click();
+            const guild = Number(queryIsolatedSql(project, 'SELECT g.id FROM guild g JOIN planet p ON p.owner_id=g.leader_id WHERE p.id=' + planet));
+            expect(guild).toBeGreaterThan(0);
+            colonies.push({guild, planet, commander:'Hall-' + key});
+        }
+        const [own, ally] = colonies;
+        const rivalContext = await browser.newContext({baseURL});
+        let rival;
+        try {
+            const rivalPage = await rivalContext.newPage();
+            await register(rivalPage, crypto.randomUUID().slice(0, 8));
+            rival = Number(new URL(rivalPage.url()).pathname.split('/').pop());
+        } finally {
+            await rivalContext.close();
+        }
+        runIsolatedSql(project, `INSERT INTO guild_relation (guild_a_id,guild_b_id,proposer_id,status,version) VALUES (${own.guild},${ally.guild},${own.guild},'allies',1);
+            INSERT INTO guild_hall (guild_id,solar_system_id,required_strength,required_donors,minimum_donor_strength,strength,revision,started_at,placed_at)
+                SELECT ${own.guild},solar_system_id,32,1,1,32,1,UTC_TIMESTAMP(),UTC_TIMESTAMP() FROM planet WHERE id=${own.planet}
+                ON DUPLICATE KEY UPDATE solar_system_id=VALUES(solar_system_id),placed_at=UTC_TIMESTAMP();
+            INSERT INTO guild_hall_building (hall_id,slug,level) SELECT id,'relay',1 FROM guild_hall WHERE guild_id=${own.guild};
+            INSERT INTO fleet (player_universe_id,home_planet_id,destination_id,destination_system_id,status,mission,speed_ratio,cargo,reserved_fuel,orbit_fuel,orbit_duration_seconds,travel_seconds,departure_at,arrival_at,dispatch_token)
+                SELECT h.owner_id,h.id,t.id,t.solar_system_id,'traveling','orbit',1,'{}',0,0,3600,3600,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 HOUR),UUID()
+                FROM planet h JOIN planet t ON t.id=${own.planet} WHERE h.id=${ally.planet};`);
+        await page.goto('/guildes/hall/installations/relay');
+        const relay = page.locator('#hall-relay');
+        const refresh = relay.getByRole('button', {name:'Actualiser les contacts'});
+        await expect(page.locator('[data-relay-indicator]:visible').first()).toBeVisible();
+        await expect(page.locator('[data-watch-indicator]:visible')).toHaveCount(0);
+        for (const width of [1440,390]) {
+            await page.setViewportSize({width,height:900});
+            await expect(relay.getByRole('heading', {name:'Mouvements de flotte alliés'})).toBeVisible();
+            await expect(relay.locator('.fleet-info-panel li')).toContainText('Mise en orbite');
+            await expect(relay.locator('.fleet-info-panel li')).toContainText(ally.commander);
+            await refresh.focus();
+            await expect(refresh).toBeFocused();
+            expect(await relay.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+        }
+        await page.goto('/planetes/' + own.planet);
+        const panels = page.locator('.overview-page [data-watch-panel]');
+        const urgent = panels.getByRole('region', {name:'Alertes urgentes'});
+        const info = panels.getByRole('region', {name:'Mouvements de flotte alliés'});
+        await page.setViewportSize({width:1440,height:900});
+        await expect(info).toBeVisible();
+        const fullWidth = (await info.boundingBox()).width;
+        runIsolatedSql(project, `INSERT INTO fleet (player_universe_id,home_planet_id,destination_id,destination_system_id,status,mission,speed_ratio,cargo,reserved_fuel,orbit_fuel,orbit_duration_seconds,travel_seconds,departure_at,arrival_at,dispatch_token)
+            SELECT h.owner_id,h.id,t.id,t.solar_system_id,'traveling','attack',1,'{}',0,0,0,4200,DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 HOUR),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 10 MINUTE),UUID()
+            FROM planet h JOIN planet t ON t.id=${ally.planet} WHERE h.id=${rival}`);
+        await expect(urgent).toBeVisible({timeout:15000});
+        const left = await urgent.boundingBox();
+        const right = await info.boundingBox();
+        expect(Math.abs(left.y - right.y)).toBeLessThan(2);
+        expect(right.x).toBeGreaterThan(left.x + left.width);
+        expect(Math.abs(left.width - right.width)).toBeLessThan(2);
+        expect(fullWidth).toBeGreaterThan(left.width + right.width);
+        await page.setViewportSize({width:390,height:844});
+        const top = await urgent.boundingBox();
+        expect((await info.boundingBox()).y).toBeGreaterThanOrEqual(top.y + top.height);
+        await page.goto('/guildes/hall/installations/relay');
+        runIsolatedSql(project, `UPDATE guild_relation SET status='neutral' WHERE guild_a_id=${own.guild} AND guild_b_id=${ally.guild}`);
+        await expect(relay).toContainText('Aucun mouvement de flotte allié', {timeout:15000});
+        await expect(page.locator('[data-relay-indicator]:visible')).toHaveCount(0);
+        await refresh.press('Enter');
+        await expect(relay).toContainText('Aucun mouvement de flotte allié');
+        await expect(relay).not.toContainText(ally.commander);
+    } finally {
+        await alliedContext.close();
+    }
+});

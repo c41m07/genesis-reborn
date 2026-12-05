@@ -11,21 +11,90 @@ final readonly class FleetWatchRepository
 {
     public function __construct(private EntityManagerInterface $em) {}
 
-    /** @return list<int> Membres couverts par le relais terminé du Hall de la guilde actuelle. */
-    public function relayMembers(PlayerUniverse $viewer): array
-    {
-        return array_map('intval', $this->em->getConnection()->fetchFirstColumn(<<<'SQL'
-            SELECT peer.player_universe_id FROM guild_member roster
+    private const RELAY_COVERAGE = <<<'SQL'
+            SELECT peer.player_universe_id, g.id AS viewer_guild, covered.id AS member_guild
+            FROM guild_member roster
             JOIN guild g ON g.id = roster.guild_id AND g.archived_at IS NULL
             JOIN guild_hall h ON h.guild_id = g.id AND h.placed_at IS NOT NULL
             JOIN solar_system s ON s.id = h.solar_system_id
             JOIN galaxy area ON area.id = s.galaxy_id AND area.universe_id = g.universe_id
             JOIN guild_hall_building b ON b.hall_id = h.id AND b.slug = :relay AND b.level > 0
-            JOIN guild_member peer ON peer.guild_id = g.id
+            JOIN guild covered ON covered.universe_id = g.universe_id AND covered.archived_at IS NULL
+                AND (covered.id = g.id OR EXISTS (
+                    SELECT 1 FROM guild_relation treaty WHERE treaty.guild_a_id = LEAST(g.id, covered.id)
+                      AND treaty.guild_b_id = GREATEST(g.id, covered.id) AND treaty.status = 'allies'
+                ))
+            JOIN guild_member peer ON peer.guild_id = covered.id
             JOIN player_universe m ON m.id = peer.player_universe_id AND m.universe_id = g.universe_id
             JOIN player account ON account.id = m.player_id AND account.locked_at IS NULL
             WHERE roster.player_universe_id = :viewer AND g.universe_id = :universe AND m.forgotten_at IS NULL
-            SQL, ['viewer' => $viewer->id, 'universe' => $viewer->universe->id, 'relay' => GuildHallBuilding::RELAY]));
+            SQL;
+
+    /** @return list<int> Commandants de la guilde et de ses alliées directes couverts par le relais terminé. */
+    public function relayMembers(PlayerUniverse $viewer): array
+    {
+        return array_map('intval', $this->em->getConnection()->fetchFirstColumn(self::RELAY_COVERAGE, [
+            'viewer' => $viewer->id, 'universe' => $viewer->universe->id, 'relay' => GuildHallBuilding::RELAY,
+        ]));
+    }
+
+    public function relayMovements(PlayerUniverse $viewer, \DateTimeImmutable $now, int $limit): array
+    {
+        $utc = new \DateTimeZone('UTC');
+        // Les deux extrémités d’un renfort doivent participer à l’alliance du lecteur.
+        // Pour une offensive, vérifier l’hostilité du pilote et protéger le préavis radar du destinataire.
+        $rows = $this->em->getConnection()->fetchAllAssociative('WITH coverage AS ('.self::RELAY_COVERAGE.'), '.<<<'SQL'
+            known_system AS (
+                SELECT solar_system_id FROM player_discovery WHERE player_universe_id = :viewer
+                UNION SELECT solar_system_id FROM planet WHERE owner_id = :viewer
+            )
+            SELECT f.mission, sender.username AS commander, recipient.username AS host,
+                   CASE WHEN f.mission = :sortie THEN NULL WHEN kh.solar_system_id IS NOT NULL THEN home.name END AS origin,
+                   CASE WHEN kt.solar_system_id IS NOT NULL THEN target.name END AS destination,
+                   f.arrival_at AS arrival
+            FROM coverage pm
+            JOIN player_universe pilot ON pilot.id = pm.player_universe_id AND pilot.universe_id = :universe AND pilot.forgotten_at IS NULL
+            JOIN player sender ON sender.id = pilot.player_id AND sender.locked_at IS NULL
+            JOIN fleet f ON f.player_universe_id = pilot.id
+            JOIN planet target ON target.id = f.destination_id AND target.owner_id <> pilot.id
+            JOIN player_universe host ON host.id = target.owner_id AND host.universe_id = :universe AND host.forgotten_at IS NULL
+            JOIN player recipient ON recipient.id = host.player_id AND recipient.locked_at IS NULL
+            LEFT JOIN coverage ally ON ally.player_universe_id = host.id
+            LEFT JOIN guild_member hm ON hm.player_universe_id = host.id
+            LEFT JOIN guild hg ON hg.id = hm.guild_id AND hg.universe_id = :universe AND hg.archived_at IS NULL
+            LEFT JOIN guild_relation treaty ON treaty.guild_a_id = LEAST(pm.member_guild, hg.id) AND treaty.guild_b_id = GREATEST(pm.member_guild, hg.id)
+            LEFT JOIN alliance_contract pact ON pact.player_a_id = LEAST(pilot.id, host.id) AND pact.player_b_id = GREATEST(pilot.id, host.id)
+            JOIN planet home ON home.id = f.home_planet_id
+            JOIN solar_system hs ON hs.id = home.solar_system_id
+            JOIN galaxy home_area ON home_area.id = hs.galaxy_id AND home_area.universe_id = :universe
+            JOIN solar_system ts ON ts.id = target.solar_system_id
+            JOIN galaxy target_area ON target_area.id = ts.galaxy_id AND target_area.universe_id = :universe
+            LEFT JOIN known_system kh ON kh.solar_system_id = hs.id
+            LEFT JOIN known_system kt ON kt.solar_system_id = ts.id
+            WHERE f.status = 'traveling' AND f.departure_at <= :now AND f.arrival_at > :now
+              AND (target.acquired_at IS NULL OR target.acquired_at <= f.departure_at)
+              AND (
+                (ally.player_universe_id IS NOT NULL AND (pm.member_guild = pm.viewer_guild OR ally.member_guild = pm.viewer_guild)
+                 AND ((f.mission = 'defend' AND f.orbit_duration_seconds = 0)
+                   OR (f.mission = 'orbit' AND (JSON_EXTRACT(f.navigation, '$.orbit_request') IS NULL OR (
+                       JSON_VALUE(f.navigation, '$.orbit_request.recipient_id') = host.id
+                       AND JSON_VALUE(f.navigation, '$.orbit_request.planet_id') = target.id
+                       AND JSON_VALUE(f.navigation, '$.orbit_request.status') IN ('pending', 'accepted_auto', 'accepted_manual')
+                   )))))
+                OR (f.mission IN ('attack', :sortie) AND ally.player_universe_id IS NULL
+                    AND (treaty.status = 'enemies' OR (COALESCE(treaty.status, 'neutral') <> 'allies'
+                         AND (hg.id IS NULL OR hg.id <> pm.member_guild) AND pact.status IN (:hostile))))
+              )
+            ORDER BY f.arrival_at, f.id LIMIT :rowLimit
+            SQL, ['viewer' => $viewer->id, 'relay' => GuildHallBuilding::RELAY, 'universe' => $viewer->universe->id,
+                'sortie' => \App\Service\Guild\GuildCommandSortieDeparture::MISSION, 'hostile' => \App\Entity\AllianceContract::HOSTILE_STATUSES,
+                'now' => $now->setTimezone($utc)->format('Y-m-d H:i:s'), 'rowLimit' => $limit],
+            ['hostile' => \Doctrine\DBAL\ArrayParameterType::STRING,
+                'rowLimit' => \Doctrine\DBAL\ParameterType::INTEGER]);
+        foreach ($rows as &$row) {
+            $row['arrival'] = new \DateTimeImmutable($row['arrival'], $utc);
+        }
+        return $rows;
     }
 
     /** @return list<Fleet> Le même critère de présence sert à l’observation et à l’avis d’espionnage. */

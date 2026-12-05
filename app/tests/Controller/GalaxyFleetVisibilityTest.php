@@ -317,6 +317,120 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         self::assertFalse($this->surveillance($viewer, $galaxy)['hasUrgent']);
     }
 
+    public function testHallSharesSupportInBothDirectionsAndDetectedAttacksWithDirectGuildAllies(): void
+    {
+        $container = self::getContainer();
+        \App\Tests\Support\GuildHallFixture::enable($container);
+        $container->set(\App\Service\Guild\GuildHallScheduleProvider::class, new \App\Service\Guild\GuildHallScheduleProvider(
+            '{"levels":{"warehouse":{"1":{"cost":{"metal":15},"duration":60}},"relay":{"1":{"cost":{"metal":25},"duration":60}}},"capacities":{"1":{"metal":100}}}',
+        ));
+        [$viewer, $home] = $this->player('RelaisLocal');
+        [$ally] = $this->player('RelaisAllie');
+        $outpost = $this->hiddenOrigin($viewer, $ally, $home);
+        [$peer, $colony] = $this->player('RelaisEscorte');
+        [$other, $neutral] = $this->player('RelaisNeutre');
+        [$secondAlly, $alliedColony] = $this->player('RelaisAutreAllie');
+        $guild = new Guild();
+        $guild->universe = $home->owner->universe;
+        $guild->leader = $home->owner;
+        $guild->name = 'Relais local';
+        $this->em->persist($guild);
+        $this->joinGuild($viewer, $guild);
+        $this->joinGuild($peer, $guild);
+        $partner = new Guild();
+        $partner->universe = $guild->universe;
+        $partner->leader = $outpost->owner;
+        $partner->name = 'Relais partenaire';
+        $this->em->persist($partner);
+        $this->joinGuild($ally, $partner);
+        $this->joinGuild($secondAlly, $partner);
+        $treaty = new \App\Entity\GuildRelation();
+        $treaty->guildA = $treaty->proposer = $guild;
+        $treaty->guildB = $partner;
+        $treaty->status = 'allies';
+        $this->em->persist($treaty);
+        $hall = new \App\Entity\GuildHall();
+        $hall->guild = $guild;
+        $hall->solarSystem = $home->solarSystem;
+        $hall->startedAt = $hall->placedAt = $this->clock->now();
+        $hall->requiredStrength = $hall->requiredDonors = $hall->minimumDonorStrength = 1;
+        $this->em->persist($hall);
+        $relay = new \App\Entity\GuildHallBuilding();
+        $relay->hall = $hall;
+        $relay->slug = $relay::RELAY;
+        $relay->level = 1;
+        $this->em->persist($relay);
+        $this->clock->sleep(120);
+        $this->fleet($peer, $colony, $home, 'defend');
+        $defense = $this->fleet($peer, $colony, $outpost, 'defend');
+        $defense->cargo = ['metal' => 987654321];
+        $orbit = $this->fleet($ally, $outpost, $colony, 'orbit');
+        $orbit->navigation = ['orbit_request' => ['version' => 1, 'recipient_id' => $colony->owner->id,
+            'planet_id' => $colony->id, 'status' => 'accepted_auto']];
+        $invalid = $this->fleet($ally, $outpost, $colony, 'orbit');
+        $invalid->navigation = ['orbit_request' => ['version' => 1, 'recipient_id' => $neutral->owner->id,
+            'planet_id' => $colony->id, 'status' => 'accepted_auto']];
+        $this->fleet($other, $neutral, $colony, 'orbit');
+        $this->fleet($secondAlly, $alliedColony, $outpost, 'defend');
+        $this->fleet($ally, $outpost, $colony, 'transport');
+        $this->fleet($ally, $outpost, $colony, 'orbit', 'orbiting');
+        $outgoing = $this->fleet($ally, $outpost, $neutral, 'attack');
+        $this->fleet($peer, $colony, $neutral, 'attack');
+        $attack = $this->fleet($other, $neutral, $outpost, 'attack');
+        $attack->departureAt = $this->clock->now()->modify('-2 hours');
+        $attack->arrivalAt = $this->clock->now()->modify('+30 minutes 1 second');
+        $this->em->flush();
+        $this->client->loginUser($viewer);
+        $path = '/guildes/hall/installations/relay';
+        $this->client->request('GET', $path);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorCount(3, '#hall-relay .fleet-info-panel li');
+        self::assertSelectorTextContains('#hall-relay', $peer->username);
+        self::assertSelectorTextContains('#hall-relay', $ally->username);
+        self::assertSelectorTextNotContains('.fleet-info-panel', $secondAlly->username);
+        self::assertSelectorTextNotContains('.fleet-info-panel', $outpost->name);
+        self::assertSelectorTextContains('.fleet-info-panel', 'Destination inconnue');
+        self::assertSelectorTextContains('.fleet-info-panel', 'Origine inconnue');
+        self::assertSelectorTextNotContains('#hall-relay', '987654321');
+        self::assertSelectorNotExists('[data-watch-key="vol-'.$attack->id.'"]');
+        self::assertSelectorExists('[data-relay-indicator]:not([hidden])');
+        self::assertSelectorNotExists('[data-watch-indicator]:not([hidden])');
+        self::assertSelectorTextNotContains('.fleet-info-panel', 'Attaque');
+        $hostility = new AllianceContract();
+        $hostility->playerA = $hostility->proposer = $this->em->find(Player::class, $ally->id)->currentPlayerUniverse;
+        $hostility->playerB = $this->em->find(Player::class, $other->id)->currentPlayerUniverse;
+        $hostility->status = 'enemies';
+        $this->em->persist($hostility);
+        $this->em->flush();
+        $this->client->request('GET', '/flottes/surveillance?alerts=1&guildAlerts=1');
+        $signals = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertFalse($signals['hasUrgent']);
+        self::assertTrue($signals['hasRelayInfo']);
+        self::assertStringContainsString('Attaque', $signals['alertHtml']);
+        $this->em->find(Fleet::class, $outgoing->id)->status = 'returning';
+        $this->em->flush();
+        $this->clock->sleep(1);
+        $this->client->request('GET', $path);
+        self::assertSelectorExists('[data-watch-indicator]:not([hidden])');
+        self::assertSelectorNotExists('[data-relay-indicator]:not([hidden])');
+        self::assertSelectorTextNotContains('.fleet-info-panel', 'Attaque');
+        self::assertSelectorTextContains('#hall-relay [data-watch-key="vol-'.$attack->id.'"]', $outpost->name);
+        $this->em->find(Fleet::class, $defense->id)->status = 'returning';
+        $this->em->flush();
+        $this->client->request('GET', $path);
+        self::assertSelectorCount(2, '#hall-relay .fleet-info-panel li');
+        $this->em->find(\App\Entity\GuildRelation::class, $treaty->id)->status = 'defense';
+        $this->em->flush();
+        $this->client->request('GET', $path);
+        self::assertSelectorCount(1, '#hall-relay .fleet-info-panel li');
+        self::assertSelectorTextNotContains('#hall-relay', $ally->username);
+        self::assertSelectorNotExists('[data-watch-key="vol-'.$attack->id.'"]');
+        $this->em->find(\App\Entity\GuildHallBuilding::class, $relay->id)->level = 0;
+        $this->em->flush();
+        $this->client->request('GET', $path);
+        self::assertSelectorNotExists('#hall-relay');
+    }
+
     private function joinGuild(Player $player, Guild $guild): GuildMember
     {
         $membership = new GuildMember();

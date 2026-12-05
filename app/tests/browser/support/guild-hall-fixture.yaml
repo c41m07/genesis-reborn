@@ -5,6 +5,6 @@ services:
       GUILD_HALL_REQUIRED_STRENGTH: '32'
       GUILD_HALL_MINIMUM_DONOR_STRENGTH: '5'
       GUILD_HALL_REQUIRED_DONORS: '3'
-      GUILD_HALL_OPERATIONS_JSON: '{"levels":{"warehouse":{"1":{"cost":{"metal":15},"duration":60}},"dock":{"1":{"cost":{"metal":25},"duration":60}}},"capacities":{"1":{"metal":100}}}'
+      GUILD_HALL_OPERATIONS_JSON: '{"levels":{"warehouse":{"1":{"cost":{"metal":15},"duration":60}},"relay":{"1":{"cost":{"metal":25},"duration":60}},"dock":{"1":{"cost":{"metal":25},"duration":60}}},"capacities":{"1":{"metal":100}}}'
   worker:
     environment: *hall-fixture

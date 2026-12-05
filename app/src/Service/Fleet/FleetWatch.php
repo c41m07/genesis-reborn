@@ -13,15 +13,23 @@ use Psr\Clock\ClockInterface;
 
 final readonly class FleetWatch
 {
+    public const MOVEMENT_LIMIT = 24;
+
     public function __construct(private FleetWatchRepository $repo, private AttackDetection $radar,
         private RelationResolver $relations, private GameCatalog $catalog, private ClockInterface $clock, private VoraclysSorties $hunts) {}
 
     /** La lecture n’enregistre aucune découverte. Le relais partage le préavis du joueur attaqué. */
     public function active(PlayerUniverse $viewer, ?array $incoming = null): array
     {
+        return $this->read($viewer, $incoming, 0)['alerts'];
+    }
+
+    /** Un seul contrôle du relais pour les menaces et les informations du même écran. */
+    public function read(PlayerUniverse $viewer, ?array $incoming = null, int $movementLimit = self::MOVEMENT_LIMIT): array
+    {
         $now = $this->clock->now();
         if (!$viewer->isPlayerControlled() || $viewer->player->lockedAt !== null || !$viewer->universe->isAccessible($now)) {
-            return [];
+            return ['alerts' => [], 'movements' => [], 'limited' => false];
         }
         $relay = $this->catalog->forUniverse($viewer->universe)['features']['guilds_enabled']
             ? $this->repo->relayMembers($viewer) : [];
@@ -91,7 +99,18 @@ final readonly class FleetWatch
         }
         unset($row);
         usort($rows, static fn (array $a, array $b) => ($b['own'] <=> $a['own']) ?: strcmp($a['arrival'] ?? '', $b['arrival'] ?? ''));
-        return $rows;
+        $movements = $relay && $movementLimit > 0 ? $this->repo->relayMovements($viewer, $now, $movementLimit + 1) : [];
+        $limited = count($movements) > $movementLimit;
+        if ($limited) {
+            array_pop($movements);
+        }
+        foreach ($movements as &$movement) {
+            if ($movement['mission'] === \App\Service\Guild\GuildCommandSortieDeparture::MISSION) {
+                $movement['origin'] = 'Hall de guilde';
+            }
+            $movement['mission'] = FleetVisibility::MISSIONS[$movement['mission']];
+        }
+        return ['alerts' => $rows, 'movements' => $movements, 'limited' => $limited];
     }
 
     private function target(PlayerUniverse $viewer, Planet $planet, array $orbit, array $relay, bool $allied): array

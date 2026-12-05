@@ -349,13 +349,26 @@ html[data-theme="light"] .player-report-detail {
     border: 1px solid color-mix(in srgb, #d05260 68%, var(--line));
     color: var(--text);
 }
-[data-watch-panel]:not([data-watch-panel="guild"]):not(:has(.fleet-urgent-panel)) { display: none; }
-.fleet-urgent-panel { margin-block: 1rem; }
-.fleet-urgent-panel li { border-top: 1px solid var(--line); padding-block: .65rem; }
-.fleet-urgent-panel time { font-variant-numeric: tabular-nums; }
-.fleet-urgent-indicator { color: #ffce52; margin-inline-start: auto; font-size: 1.15rem; }
-.mobile-bottom-nav .fleet-urgent-indicator { position: absolute; top: .1rem; right: .15rem; }
-[data-theme="light"] .fleet-urgent-indicator { color: #815300; }
+[data-watch-panel]:not([data-watch-panel="guild"], [data-watch-panel="relay"]):not(:has(.fleet-urgent-panel, .fleet-info-panel)) { display: none; }
+.overview-page [data-watch-panel]:has(> section) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+    gap: 1rem;
+    margin-block: 1rem;
+}
+.overview-page [data-watch-panel] > section { margin-block: 0; min-width: 0; }
+.panel.fleet-info-panel {
+    border-color: color-mix(in srgb, #f3bb46 70%, var(--line));
+    background: color-mix(in srgb, #f3bb46 10%, var(--panel));
+}
+.fleet-urgent-panel, .fleet-info-panel { margin-block: 1rem; }
+.fleet-urgent-panel li, .fleet-info-panel li { border-top: 1px solid var(--line); padding-block: .65rem; }
+.fleet-urgent-panel time, .fleet-info-panel time { font-variant-numeric: tabular-nums; }
+.fleet-urgent-indicator, .fleet-info-indicator { color: #ffce52; margin-inline-start: auto; font-size: 1.15rem; }
+.mobile-bottom-nav :is(.fleet-urgent-indicator, .fleet-info-indicator) { position: absolute; top: .1rem; right: .15rem; }
+[data-theme="light"] .fleet-info-indicator { color: #815300; }
+.fleet-urgent-indicator { color: #ff959d; }
+[data-theme="light"] .fleet-urgent-indicator { color: #a42635; }
 @media (prefers-reduced-motion: no-preference) {
     body:not(.reduced-motion) .fleet-urgent-indicator { animation: fleet-urgent-pulse 2.4s ease-in-out infinite; }
 }
