@@ -1199,7 +1199,7 @@ Le bonus de combat est figé à l’ouverture du combat. Pour la campagne pirate
 
 La progression est propre à la participation dans l’univers. Chaque victoire ouvre la mission suivante. À la fin des vingt missions, le dossier passe à la campagne suivante. Les vingt victoires précédentes restent acquises. Le titre de chaque finale est attribué une seule fois par compte et s’équipe dans le profil.
 
-Chaque mission garde les mêmes classes et les mêmes effectifs dans les trois campagnes. Tous les pirates sont de rang Basique en T1, Intermédiaire en T2 et Supérieur en T3. La flotte de chaque nouvelle rencontre reprend les classes déjà rencontrées et ajoute celle du chapitre en cours. Le rapport de reconnaissance révèle les rangs et les effectifs. Le fret dépend de leur coût catalogue dans l’univers et reste figé dès le départ de la sonde. Les dossiers déjà engagés gardent leurs conditions.
+En T1, les pirates sont de rang basique. En T2, chaque mission ajoute aux vaisseaux intermédiaires les 524 basiques de la finale T1. En T3, chaque mission ajoute aux vaisseaux supérieurs ces 524 basiques et les 524 intermédiaires de la finale T2. Au rang de la campagne en cours, chaque chapitre conserve les classes des chapitres précédents. Le rapport de reconnaissance révèle les rangs et les effectifs. Le fret dépend de leur coût catalogue dans l’univers et reste figé dès le départ de la sonde. Les dossiers déjà engagés gardent leurs conditions.
 
 ## Rapports de campagne et fret des convois pirates
 

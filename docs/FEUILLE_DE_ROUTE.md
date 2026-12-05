@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Renforts des campagnes pirates — 5 décembre 2026
+
+Les nouvelles reconnaissances T2 et T3 révèlent les renforts des finales précédentes. Les flottes déjà reconnues restent celles du rapport d’origine. [Règles des campagnes pirates](REGLES.md#campagnes-pirates).
+
 ## Inventaire, Dock et carte solaire — 5 décembre 2026
 
 L’inventaire regroupe les exemplaires disponibles de chaque bonus. La réserve affiche jusqu’à quatre bonus par ligne sur grand écran, deux sur tablette et un sur mobile. Une page dédiée affiche le temps perdu avant un remplacement. Le Dock emploie la grille de composition de flotte puis compare les lots sélectionnés avant leur réservation commune. La file personnelle du Dock figure aussi dans « Opérations du Hall ». Les deux stations suivent leur orbite dans la vue solaire et restent fixes quand les animations sont en pause. [Règles des bonus](REGLES.md#bonus-quotidiens-temporaires) · [Règles du Dock](REGLES.md#modernisation-des-flottes-au-hall).

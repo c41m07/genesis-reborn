@@ -1,5 +1,9 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Renforts des campagnes pirates T2 et T3 — 5 décembre 2026
+
+Chaque mission standard conserve sa formation au rang de la campagne en cours. Elle reçoit en plus la formation de la mission 20 de chaque campagne précédente à son rang d’origine, une fois par rang. Cette décision remplace la composition à rang unique de T2 et T3. Les renforts entrent dans le rapport de reconnaissance, le combat et la valeur de la flotte servant au fret. La règle s’applique aux reconnaissances qui partent après le changement.
+
 ## Bonus en réserve, modernisations et orbites visuelles — 5 décembre 2026
 
 Le propriétaire confirme la conservation des bonus temporaires en inventaire, doublons compris, et cinq heures d’effet après activation. Un seul effet est actif par empire. Le joueur peut l’écraser après avoir vu le bonus et le temps qu’il abandonne. Les exemplaires que l’ancienne règle avait déjà expirés gardent leur historique. Offensive renforcée couvre aussi les attaques de la campagne pirate.
