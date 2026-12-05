@@ -61,7 +61,8 @@ jobs:
           docker run -d --name genesis-traefik-check --network traefik_network \
             -p 127.0.0.1:18443:443 -v /var/run/docker.sock:/var/run/docker.sock:ro \
             traefik:v3.8.0 --providers.docker=true --providers.docker.exposedbydefault=false \
-            --entrypoints.websecure.address=:443 --certificatesresolvers.test.acme.tlschallenge=true --certificatesresolvers.test.acme.storage=/tmp/acme.json
+            --entrypoints.websecure.address=:443 --certificatesresolvers.test.acme.tlschallenge=true --certificatesresolvers.test.acme.storage=/tmp/acme.json \
+            --certificatesresolvers.test.acme.caserver=https://127.0.0.1:9/directory
           printf ':80 {\n  respond "ok" 200\n}\n' > "$RUNNER_TEMP/game.Caddyfile"
           image=$("${dc[@]}" --profile maintenance config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["maintenance"]["image"])')
           docker run -d --name genesis-app-check --network traefik_network \
@@ -100,6 +101,8 @@ jobs:
           grep -q '<title>Maintenance en cours | Genesis Reborn</title>' "$RUNNER_TEMP/body"
           grep -q 'data:image/webp;base64,' "$RUNNER_TEMP/body"
           [[ "$(request '/.well-known/mercure')" == 503 ]]
+          [[ "$(request /planetes --head)" == 503 ]]
+          grep -qi '^Retry-After: 60' "$RUNNER_TEMP/headers"
           [[ "$(request /flotte -X POST)" == 503 ]]
           ! grep -q 'data:image/' "$RUNNER_TEMP/body"
           docker stop genesis-app-check
