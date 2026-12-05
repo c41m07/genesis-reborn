@@ -12,7 +12,9 @@ industrielle au niveau 5, tous deux du rang visé. Les [durées et
 consommations de carburant](docs/DUREES_CARBURANT.md) sont révisées par famille,
 avec conservation des commandes payées et des coefficients des missions lancées. Les missions ordinaires
 sans port de retour atteignable restent [en attente de repli](docs/REGLES.md#port-dorigine-ou-de-retour-perdu)
-sans consommer le fret ni les stocks des colonies.
+sans consommer le fret ni les stocks des colonies. Une flotte qui termine un
+stationnement génère un [rapport privé dans Économie](docs/REGLES.md#stationnement-sur-une-autre-colonie--14-novembre-2026),
+avec sa composition et le fret livré ou perdu.
 Les [unités économiques](docs/UNITES_ECONOMIQUES.md) ajoutent des récolteurs mobiles
 et des satellites fixes, avec places par rang, réservations et production locale.
 Chaque famille possède trois noms et trois illustrations propres aux rangs, selon la

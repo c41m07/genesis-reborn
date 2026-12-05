@@ -1,7 +1,7 @@
 <?php
 namespace App\Form;
 use App\Validator\DTO\PreferencesData;
-use Symfony\Component\Form\{AbstractType,FormBuilderInterface};
+use Symfony\Component\Form\{AbstractType,FormBuilderInterface,FormEvent,FormEvents};
 use Symfony\Component\Form\Extension\Core\Type\{CheckboxType,ChoiceType};
 use Symfony\Component\OptionsResolver\OptionsResolver;
 final class PreferencesType extends AbstractType
@@ -16,7 +16,16 @@ final class PreferencesType extends AbstractType
           ->add('transportReception',ChoiceType::class,['label'=>'Accepter les ressources envoyées par','empty_data'=>'allies','choices'=>['Tout le monde'=>'all','Mes alliés uniquement'=>'allies','Personne'=>'none'],'help'=>'Vos propres colonies restent autorisées. Le réglage est vérifié au départ et à l’arrivée.'])
           ->add('reducedMotion',CheckboxType::class,['label'=>'Réduire les animations de l’interface','required'=>false])
           ->add('realtimeNotifications',CheckboxType::class,['label'=>'Afficher les alertes de jeu en temps réel','required'=>false])
+          ->add('reportReception', ReportReceptionType::class)
           ->add('showLockedItems',CheckboxType::class,['label'=>'Afficher les bâtiments, technologies, vaisseaux et défenses verrouillés','required'=>false]);
+        $b->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event): void {
+            $submitted = $event->getData();
+            if (is_array($submitted) && !array_key_exists('reportReception', $submitted)) {
+                // Une version de la page ouverte avant le déploiement ne doit pas écraser ces choix.
+                $submitted['reportReception'] = $event->getForm()->getData()->reportReception;
+                $event->setData($submitted);
+            }
+        });
     }
     private function speedChoices(): array
     {

@@ -745,6 +745,12 @@ final class CombatEventService
                     $this->boostGrants->awardRiskMission($participant->playerUniverse, $participant->fleet);
                 }
             }
+            $defendingMembers = $event->planet->owner === null ? [] : [$event->planet->owner->id => true];
+            foreach ($participants as $participant) {
+                if ($participant->role === 'defender') {
+                    $defendingMembers[$participant->playerUniverse->id] = true;
+                }
+            }
             foreach ($participants as $participant) {
                 if($participant->fleet->status!=='occupying') {
                     if(in_array($participant->fleet->id,$occupationContext['fleet_ids']??[],true)) $this->releaseOccupationFuel($participant->fleet);
@@ -759,6 +765,7 @@ final class CombatEventService
                     $participant->playerUniverse,
                     'Combat terminé sur ' . $event->planet->name . ' : ' . $this->outcomeLabel($result['outcome']) . '.',
                     journalKind: 'combat',
+                    reportCategory: $participant->role === 'attacker' && !isset($defendingMembers[$participant->playerUniverse->id]) ? 'attack' : null,
                 );
             }
 

@@ -73,6 +73,7 @@ final class ForgottenEmpireJourneyTest extends WebTestCase
 
     public function testWarningsConversionRestartAndConquestOfTheOriginalEmpire(): void
     {
+        $this->placeFormerEmpireInSystemWithRoom();
         $former=$this->player->currentPlayerUniverse;$universe=$former->universe;
         $research=new PlayerTechnology();$research->playerUniverse=$former;$research->slug='weapon_calibration';$research->level=7;$this->em->persist($research);
         $this->idle($this->player,$this->planet,['fighter'=>1]);$this->em->flush();
@@ -204,7 +205,7 @@ final class ForgottenEmpireJourneyTest extends WebTestCase
     }
     private function player(string $name): Player
     {
-        $data=new RegistrationData();$data->email=strtolower($name).'@example.test';$data->username=$name;$data->plainPassword='A-test-password-2026';
+        $data=new RegistrationData();$data->email=strtolower($name).'@example.test';$data->username=$name;$data->plainPassword=bin2hex(random_bytes(16)).'Aa1!';
         $player=static::getContainer()->get(RegistrationService::class)->register($data);$player->emailVerifiedAt=$this->clock->now();$this->em->flush();
         $universe=$this->em->getRepository(Universe::class)->findOneBy(['slug'=>'omega-1']);static::getContainer()->get(UniverseService::class)->select($player,$universe->id);return $player;
     }
@@ -214,12 +215,53 @@ final class ForgottenEmpireJourneyTest extends WebTestCase
         foreach($ships as $slug=>$quantity) { $ship=new FleetShip();$ship->fleet=$fleet;$ship->slug=$slug;$ship->quantity=$quantity;$this->em->persist($ship); }
         $this->em->flush();
     }
+    private function placeFormerEmpireInSystemWithRoom(): void
+    {
+        $planets = $this->em->getRepository(Planet::class)->findBy(['owner' => null, 'npcPlanet' => false], ['id' => 'ASC']);
+        $availableBySystem = [];
+        foreach ($planets as $planet) {
+            $availableBySystem[$planet->solarSystem->id][] = $planet;
+        }
+
+        // Le redémarrage peut prendre une place. Il en faut encore une pour le conquérant.
+        if (count($availableBySystem[$this->planet->solarSystem->id] ?? []) >= 2) {
+            return;
+        }
+        foreach ($availableBySystem as $available) {
+            if (count($available) < 3) {
+                continue;
+            }
+
+            $home = $available[0];
+            $previous = $this->planet;
+            $previous->owner = null;
+            $home->acquireBy($this->player->currentPlayerUniverse, $this->clock->now());
+            static::getContainer()->get(\App\Service\Colony\ResourceService::class)->initialize($home);
+            $this->em->flush();
+            $this->planet = $home;
+
+            return;
+        }
+        self::fail('Le scénario de conquête requiert un système avec trois planètes civiles disponibles.');
+    }
+
     private function originInFormerSystem(Player $player): Planet
     {
         // Le scénario reste déterministe sans voyage intergalactique : seul le placement du fixture change.
         $member=$player->currentPlayerUniverse;$original=$this->em->getRepository(Planet::class)->findOneBy(['owner'=>$member]);
-        $planet=$this->em->getRepository(Planet::class)->findOneBy(['solarSystem'=>$this->planet->solarSystem,'owner'=>null,'npcPlanet'=>false]);self::assertNotNull($planet);
-        $original->owner=null;$planet->owner=$member;static::getContainer()->get(\App\Service\Colony\ResourceService::class)->initialize($planet);
+        self::assertNotNull($original);
+        $planet = $original;
+        if ($original->solarSystem->id !== $this->planet->solarSystem->id) {
+            $planet = $this->em->getRepository(Planet::class)->findOneBy([
+                'solarSystem' => $this->planet->solarSystem,
+                'owner' => null,
+                'npcPlanet' => false,
+            ]);
+            self::assertNotNull($planet);
+            $original->owner = null;
+            $planet->acquireBy($member, $this->clock->now());
+            static::getContainer()->get(\App\Service\Colony\ResourceService::class)->initialize($planet);
+        }
         $criteria=['playerUniverse'=>$member,'solarSystem'=>$planet->solarSystem];
         if($this->em->getRepository(PlayerDiscovery::class)->findOneBy($criteria)===null) { $discovery=new PlayerDiscovery();$discovery->playerUniverse=$member;$discovery->solarSystem=$planet->solarSystem;$this->em->persist($discovery); }
         $this->em->flush();return $planet;

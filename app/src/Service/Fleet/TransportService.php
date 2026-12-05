@@ -85,9 +85,10 @@ final class TransportService
             $report->snapshot['returned'] = $result['overflow'];
         }
         $message = $allowed ? 'Transport livré sur '.$target->name.'. Le surplus éventuel revient avec la flotte.' : 'Transport non livré : propriétaire ou autorisation modifiés. La cargaison revient.';
-        $this->notifications->enqueue($fleet->playerUniverse, $message,journalKind:'transport');
+        $category = !$report || !$allowed ? null : ($report->recipient->id === $report->sender->id ? 'transport_internal' : 'transport_outgoing');
+        $this->notifications->enqueue($fleet->playerUniverse, $message, journalKind: 'transport', reportCategory: $category);
         if ($report && $recipient->id !== $fleet->playerUniverse->id) {
-            $this->notifications->enqueue($recipient, 'Transport de '.$report->snapshot['sender'].' : '.($allowed ? 'livraison effectuée.' : 'livraison refusée.').' Consultez vos rapports économiques.',journalKind:'transport');
+            $this->notifications->enqueue($recipient, 'Transport de '.$report->snapshot['sender'].' : '.($allowed ? 'livraison effectuée.' : 'livraison refusée.').' Consultez vos rapports économiques.', journalKind: 'transport', reportCategory: $allowed ? 'transport_incoming' : null);
         }
     }
 

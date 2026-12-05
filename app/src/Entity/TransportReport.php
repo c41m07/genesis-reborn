@@ -7,6 +7,14 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'transport_created_idx', columns: ['created_at'])]
 class TransportReport
 {
+    public const STATUS_STATIONED = 'stationed';
+    public const KIND_STATIONING = 'stationing';
+
+    public function isStationing(): bool
+    {
+        return $this->status === self::STATUS_STATIONED;
+    }
+
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public ?int $id = null;
     #[ORM\OneToOne, ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]

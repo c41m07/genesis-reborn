@@ -781,6 +781,20 @@ de sa liste n’affecte pas celle d’un autre participant. Archive/restauration
 individuelle ou par sélection, sans supprimer ni altérer les rapports d’origine.
 Le retrait définitif depuis les archives masque le rapport pour ce joueur dans les deux listes. **Tout supprimer**, depuis les archives non filtrées, retire tous les rapports archivés de sa participation dans l’univers, toutes pages confondues. Les rapports actifs restent en place, et les autres destinataires conservent leur accès. L’archivage n’accorde aucun droit de consultation supplémentaire.
 
+Dans **Préférences → Réception des rapports**, le réglage par catégorie s’applique
+à tous les univers du compte, sans ouvrir l’accès à un rapport d’un autre
+univers. Par défaut, **Normal** conserve l’affichage et les alertes existants.
+**Silencieux** garde la fiche dans les rapports actifs sans pastille du menu
+Rapports ni alerte liée à la fiche. **Classé** la range dans l’onglet Rapports
+classés, sans pastille ni alerte liée à la fiche. Un changement réorganise aussi
+les rapports existants sans les marquer comme lus, les archiver ou les supprimer.
+Les demandes à traiter, les combats où le joueur défend, les échecs de
+livraison et les avis d’espionnage détecté chez le joueur ne sont pas filtrés.
+Un stationnement entraînant une perte de fret garde son avertissement, même
+si vous avez choisi de recevoir sa fiche en mode Silencieux ou Classé.
+Les avertissements d’attaque et autres alertes hors rapport, le journal et
+les archives personnelles restent indépendants.
+
 Un administrateur actif peut attribuer un type/rang de vaisseaux existant au
 stock au sol d’une colonie du joueur désigné. Motif et confirmation obligatoires,
 audit avant/après et protection contre une double soumission. Le joueur, la
@@ -1114,6 +1128,12 @@ s’installent et chaque silo reçoit ce qui tient. Le surplus du trajet est per
 à l’installation, y compris après un rappel ou un repli. La notification
 d’arrivée signale la perte. Le fret déjà à quai reste disponible au déchargement
 manuel. Ce changement ne concerne pas les missions Transport ou les convois de guilde.
+
+Une fois la flotte installée, un rapport privé apparaît dans **Rapports → Économie**
+pour son propriétaire, même sans fret. Il indique la colonie de départ, la base
+effectivement atteinte, les vaisseaux installés et le fret livré ou perdu faute
+de place, hors carburant. Un repli en attente ne donne pas encore de rapport ;
+un rappel ou un repli achevé mentionne la base effectivement atteinte.
 
 Si la destination est perdue, repli vers l’origine si elle reste possédée et
 atteignable avec la réserve, sinon vers la colonie possédée atteignable au trajet
