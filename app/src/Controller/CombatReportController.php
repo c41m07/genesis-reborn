@@ -66,9 +66,13 @@ final class CombatReportController extends AbstractController
                 $this->addFlash('success', 'Les rapports sélectionnés sont marqués comme lus.');
             } elseif ($removal !== '') {
                 $keys = $removal === 'selection' ? $request->request->all('selected') : [$removal];
-                // Le service exige l’archivage pour chaque clé ; le filtre visible n’est pas une autorisation.
-                $archives->removeFromArchives($member, $keys);
-                $this->addFlash('success', 'Rapports retirés de vos archives personnelles.');
+                // Les anciens formulaires de retrait sans vue provenaient des archives.
+                if ($request->request->getString('view', 'archives') === 'archives') {
+                    $archives->removeFromArchives($member, $keys);
+                } else {
+                    $archives->removeUnarchived($member, $keys);
+                }
+                $this->addFlash('success', 'Suppression effectuée dans vos rapports personnels.');
             } else {
                 if (!in_array($operation, ['archive', 'restore'], true)) {
                     throw new \DomainException('Action sur les rapports invalide.');

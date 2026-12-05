@@ -1,5 +1,21 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Partage du Relais entre guildes alliées — 5 décembre 2026
+
+Le propriétaire étend le Relais aux défenses et aux mises en orbite entre sa guilde et ses alliées directes dans les deux sens, ainsi qu’aux attaques reçues et détectées chez ces alliées. Une attaque reçue est urgente. Un départ en renfort ou une attaque contre un ennemi déclaré est une information jaune. Les relations diplomatiques en vigueur déterminent la visibilité à chaque lecture. [Règles de surveillance](REGLES.md#surveillance-des-colonies-menacées).
+
+## Noms des vaisseaux par rang — 5 décembre 2026
+
+Les améliorations de huit familles conservent le nom de leur coque pour que le joueur la reconnaisse au chantier, dans les flottes et dans les rapports. La progression de la classe capitale est « Vaisseau capital », « Vaisseau de commandement », puis « Vaisseau amiral ». Le [catalogue des libellés](CATALOGUE_LABELS.csv) donne les noms retenus pour chaque rang.
+
+## Attribution aléatoire de la planète mère — 5 décembre 2026
+
+À la demande du propriétaire, le placement des nouveaux empires d’un univers agrandi se fait par tirage au sort entre les galaxies accessibles disposant d’une planète libre hors PNJ. Chacune a la même chance, même si leurs nombres de places diffèrent. Un second tirage choisit la planète dans cette galaxie. Cette règle remplace le remplissage successif des galaxies.
+
+## Renforts des campagnes pirates T2 et T3 — 5 décembre 2026
+
+Chaque mission standard conserve sa formation au rang de la campagne en cours. Elle reçoit en plus la formation de la mission 20 de chaque campagne précédente à son rang d’origine, une fois par rang. Cette décision remplace la composition à rang unique de T2 et T3. Les renforts entrent dans le rapport de reconnaissance, le combat et la valeur de la flotte servant au fret. La règle s’applique aux reconnaissances qui partent après le changement.
+
 ## Bonus en réserve, modernisations et orbites visuelles — 5 décembre 2026
 
 Le propriétaire confirme la conservation des bonus temporaires en inventaire, doublons compris, et cinq heures d’effet après activation. Un seul effet est actif par empire. Le joueur peut l’écraser après avoir vu le bonus et le temps qu’il abandonne. Les exemplaires que l’ancienne règle avait déjà expirés gardent leur historique. Offensive renforcée couvre aussi les attaques de la campagne pirate.

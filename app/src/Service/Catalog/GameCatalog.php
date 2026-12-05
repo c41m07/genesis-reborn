@@ -206,7 +206,10 @@ final class GameCatalog
                 if(isset($config['catalog'][$group][$slug])&&is_array($override))$config['catalog'][$group][$slug]=array_replace_recursive($config['catalog'][$group][$slug],$override);
             }
         }
-        $config['catalog']['technologies'][Universe::NAVIGATION]['available_in_universe'] = $config['features'][Universe::NAVIGATION];
+        // Un catalogue historique peut ne pas contenir cette recherche.
+        if (isset($config['catalog']['technologies'][Universe::NAVIGATION])) {
+            $config['catalog']['technologies'][Universe::NAVIGATION]['available_in_universe'] = $config['features'][Universe::NAVIGATION];
+        }
         return $config;
     }
     public function getForUniverse(Universe $universe,string $group,string $slug):array

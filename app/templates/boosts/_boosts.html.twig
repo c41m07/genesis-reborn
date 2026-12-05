@@ -27,7 +27,7 @@
                     <div><dt>Après</dt><dd>{{ duration_label(row.seconds_after) }}</dd></div>
                 </dl>
                 <p class="muted">Estimation à l’ouverture de la page ; la durée est recalculée à la confirmation.</p>
-                <form method="post" action="{{ path('app_boost_use', {type:'queue', id:item.id}) }}" data-action="submit->inventory-review#review" data-review-title="Vérifier l’accélération" data-review-copy="{{ row.label }} · {{ item.planet.name }} : utiliser un boost pour retirer {{ duration_reduction_percent|number_format(2, ',', ' ') }} % du temps restant." data-review-confirm="Utiliser un boost">
+                <form method="post" action="{{ path('app_boost_use', {type:'queue', id:item.id}) }}" data-action="submit->inventory-review#review" data-review-title="Valider l’accélération" data-review-copy="{{ row.label }} · {{ item.planet.name }} : utiliser un boost pour retirer {{ duration_reduction_percent|number_format(2, ',', ' ') }} % du temps restant." data-review-confirm="Utiliser un boost">
                     <input type="hidden" name="_token" value="{{ csrf_token('boost-queue-' ~ item.id) }}">
                     <input type="hidden" name="request_key" value="{{ request_key() }}">
                     <p id="boost-effect-{{ item.id }}">1 boost sur {{ boost_count }} disponible{{ boost_count > 1 ? 's' : '' }} : réduit le temps restant de {{ duration_reduction_percent|number_format(2, ',', ' ') }} %.</p>

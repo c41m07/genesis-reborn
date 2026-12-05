@@ -1,19 +1,25 @@
 {% set directions = {inbound:'Entrée', outbound:'Sortie', local:'Trajet local'} %}
 <section class="panel" id="hall-relay" aria-labelledby="hall-relay-title">
     <h2 id="hall-relay-title">Relais de surveillance</h2>
-    <p>Les attaques détectées contre les membres sont transmises à la guilde. <a href="{{ path('app_guilds', {_fragment:'colonies-menacees'}) }}">Consulter les colonies menacées</a></p>
-    <p>Contacts en cours dans le système du Hall. Les sondes, le fret et la composition ne sont pas affichés.</p>
-    <p><a href="{{ path('app_map_v2', {galaxy: hall.solarSystem.galaxy.id, system: relay.systemId}) }}">Voir les mouvements dans Galaxie</a></p>
-    {% if relay.contacts is empty %}
-        <p class="muted">Aucun mouvement local détecté pour le moment.</p>
-    {% else %}
-        <ul>
-            {% for contact in relay.contacts %}
-                <li><strong>{{ directions[contact.direction] }}</strong>
-                    · suivi jusqu’à <time datetime="{{ contact.until|date('c', 'UTC') }}">{{ contact.until|date('H:i:s', player_timezone()) }} {{ player_timezone() }}</time></li>
-            {% endfor %}
-        </ul>
+    <div data-watch-panel="relay">{% include 'ui/fleet_alerts.html.twig' with {alerts:alerts, movements:movements, limited:limited, guildOnly:true, relayPanel:true, timezone:timezone} only %}</div>
+    <p><a href="{{ path('app_guilds', {_fragment:'colonies-menacees'}) }}">Consulter les colonies menacées</a></p>
+    {% if relay.local %}
+        <h3>Contacts locaux</h3>
+        <p>Contacts en cours dans le système du Hall. Les sondes, le fret et la composition ne sont pas affichés.</p>
+        <p><a href="{{ path('app_map_v2', {galaxy: hall.solarSystem.galaxy.id, system: relay.local.systemId}) }}">Voir les mouvements dans Galaxie</a></p>
+        {% if relay.local.contacts is empty %}
+            <p class="muted">Aucun mouvement local détecté pour le moment.</p>
+        {% else %}
+            <ul>
+                {% for contact in relay.local.contacts %}
+                    <li><strong>{{ directions[contact.direction] }}</strong>
+                        · suivi jusqu’à <time datetime="{{ contact.until|date('c', 'UTC') }}">{{ contact.until|date('H:i:s', player_timezone()) }} {{ player_timezone() }}</time></li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+        {% if relay.local.limited %}<p class="muted">Trafic dense : la liste n’est pas exhaustive.</p>{% endif %}
     {% endif %}
-    {% if relay.limited %}<p class="muted">Trafic dense : la liste n’est pas exhaustive.</p>{% endif %}
-    <a href="{{ path('app_guild_hall_service', {service:'relay',_fragment:'hall-relay'}) }}">Actualiser les contacts</a>
+    <form method="get" action="{{ path('app_guild_hall_service', {service:'relay'}) }}">
+        <button type="submit">Actualiser les contacts</button>
+    </form>
 </section>

@@ -80,7 +80,7 @@ test('Les 156 fiches expliquent leurs effets, bonus, accès et limites sur ordin
     await expect(counters.locator('dl dt')).toHaveText(['Chasseur', 'Capital']);
     await expect(counters).toContainText('Chasseur standard, le Chasseur furtif et l’Intercepteur');
     await expect(counters).toContainText('Le Chasseur lourd reste une famille distincte');
-    await expect(counters).not.toContainText('Dreadnought');
+    await expect(counters).not.toContainText('Vaisseau de commandement');
     await expect(counters).not.toContainText('approche silencieuse');
     await expect(counters).toContainText('dégâts et chance de toucher');
     await page.keyboard.press('Escape');

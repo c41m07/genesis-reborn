@@ -40,11 +40,13 @@ Le **Parasite violet** peut viser le métal, le nano, l’hydrogène, l’antima
 
 La poursuite de Voraclys figure dans les alertes urgentes du propriétaire dès son départ et jusqu’à l’impact. Dans la vue générale, « À surveiller » signale son arrivée vers un système où le commandant possède une colonie, puis sa présence pendant son stationnement. Le départ retire le signal de présence.
 
-Le radar de la colonie attaquée détermine le début du préavis. Un relais de surveillance terminé dans un Hall placé transmet ce préavis aux membres actuels de sa guilde, même hors du système du Hall et lorsque la cible est déconnectée. Les contacts anonymes observés localement par le relais gardent leur fonctionnement.
+Le radar de la colonie attaquée détermine le début du préavis. Un relais de surveillance terminé dans un Hall placé permet à ses membres de recevoir les alertes pour leurs colonies et celles des guildes avec lesquelles ils ont une alliance complète directe, même hors du système du Hall et lorsque la cible est déconnectée. Les contacts anonymes observés localement par le relais gardent leur fonctionnement.
+
+Dans le Relais du Hall et en Vue générale, l’information jaune « Mouvements de flotte alliés » signale les départs en attaque contre un ennemi déclaré du commandant qui attaque (hostilité de guilde ou rivalité personnelle effective), y compris les sorties du Centre de commandement. La guilde et ses alliées directes peuvent les suivre. Une colonie couverte par le Relais conserve son préavis radar pour les attaques reçues. Le même encart affiche les missions Défense et Mise en orbite entre deux commandants de la guilde, ou entre un membre et un commandant d’une guilde alliée, dans les deux sens. La liste donne les commandants, les colonies dont le système est connu et les 24 arrivées les plus proches. Un rappel, une arrivée ou la rupture de l’alliance retire le vol à la prochaine actualisation. Les renforts d’occupation, les accords personnels et les simples pactes de défense sont hors de ce partage.
 
 Une flotte en orbite auprès d’un allié reçoit le même préavis pour cette planète. Chez un joueur neutre ou ennemi, elle peut constater le combat si elle était déjà sur place à son ouverture. Deux flottes du même commandant, ou le cumul du relais et de l’orbite, donnent une seule alerte par vol. La présence et les liens diplomatiques sont revérifiés à chaque actualisation.
 
-Le triangle jaune de Vue générale et l’encart Alertes urgentes suivent les menaces actives de l’univers. Les colonies du joueur précèdent les autres. Le rappel retire le vol et l’ouverture effective du combat affiche « Combat en cours ». Galaxie dessine le vol détecté en rouge depuis son origine découverte ou sur un court segment d’approche pour une origine inconnue. L’onglet Liste des systèmes affiche les mouvements hostiles détectés dans la galaxie sélectionnée et ouvre leur tracé. Le relais partage le commandant attaquant, la cible et l’impact. Les effectifs et le fret de la flotte ennemie restent privés pour le simple observateur. Préparer une défense exige toujours un système exploré. Son devis compare l’arrivée des renforts à l’impact actuel.
+En Vue générale, les menaces et les informations alliées se partagent la ligne sous la bannière. Sur mobile, les menaces passent en premier. Le triangle rouge de Vue générale et l’encart Alertes urgentes suivent les menaces actives de l’univers. Les colonies du joueur précèdent les autres. Le rappel retire le vol et l’ouverture effective du combat affiche « Combat en cours ». Galaxie dessine le vol détecté en rouge depuis son origine découverte ou sur un court segment d’approche pour une origine inconnue. L’onglet Liste des systèmes affiche les mouvements hostiles détectés dans la galaxie sélectionnée et ouvre leur tracé. Le relais partage le commandant attaquant, la cible et l’impact. Les effectifs et le fret de la flotte ennemie restent privés pour le simple observateur. Préparer une défense exige toujours un système exploré. Son devis compare l’arrivée des renforts à l’impact actuel.
 
 Lors d’un espionnage détecté, chaque commandant allié ayant des vaisseaux présents en orbite ou en Défense reçoit un avis privé dans Rapports → Espionnage. Une seule fiche indique le lieu et l’heure, même en cas de rejeu de l’arrivée. Le compteur de Rapports est rouge jusqu’à consultation ou archivage du dernier rapport non lu de combat ou d’espionnage. Une mission d’espionnage seule ne déclenche pas le triangle.
 
@@ -329,7 +331,7 @@ Les destroyers, croiseurs, cuirassés et vaisseaux capitaux disposent d’une ar
 Depuis R14, les armes secondaires déclenchent aussi les tirs supplémentaires de la recherche de cadence, sans récursion. Leur cible doit correspondre à la catégorie configurée pour l’arme. Les classes admissibles sont décrites dans le catalogue ; une cible inadmissible ne reçoit aucun tir secondaire, ce qui est différent d’une probabilité de toucher de 0 %.
 
 
-Les noms des cibles de contre sont ceux des familles génériques de coque, communs aux trois rangs. Par exemple, la famille Capital couvre Vaisseau capital, Dreadnought et Vaisseau amiral. Les défenses au sol partagent une famille générique de cible lorsqu’aucune relation particulière à une tourelle n’est définie. La classe cible Chasseur regroupe le Chasseur standard, le Chasseur furtif et l’Intercepteur, à leurs trois rangs. Le Chasseur lourd reste séparé. Un contre exprimé envers ce groupe s’applique à chacun des trois types ; R14 utilise des relations explicites pour distinguer leurs rôles parmi les neuf classes étudiées ; leurs profils de tir offensifs et leurs statistiques restent propres à chaque coque. Lorsque des anciennes relations vers ces membres avaient des coefficients différents pour un même tireur, la classe reprend le coefficient le plus fort, sans cumul.
+Les noms des cibles de contre sont ceux des familles génériques de coque, communs aux trois rangs. Par exemple, la famille Capital couvre Vaisseau capital, Vaisseau de commandement et Vaisseau amiral. Les défenses au sol partagent une famille générique de cible lorsqu’aucune relation particulière à une tourelle n’est définie. La classe cible Chasseur regroupe le Chasseur standard, le Chasseur furtif et l’Intercepteur, à leurs trois rangs. Le Chasseur lourd reste séparé. Un contre exprimé envers ce groupe s’applique à chacun des trois types ; R14 utilise des relations explicites pour distinguer leurs rôles parmi les neuf classes étudiées ; leurs profils de tir offensifs et leurs statistiques restent propres à chaque coque. Lorsque des anciennes relations vers ces membres avaient des coefficients différents pour un même tireur, la classe reprend le coefficient le plus fort, sans cumul.
 
 
 ## R14 Alpha — règles de combat en vigueur depuis le 5 novembre 2026
@@ -789,7 +791,7 @@ du plus récent au plus ancien, avec 50 résultats par page après tri et filtra
 L’archive est personnelle à la participation dans l’univers : retirer un rapport
 de sa liste n’affecte pas celle d’un autre participant. Archive/restauration
 individuelle ou par sélection, sans supprimer ni altérer les rapports d’origine.
-Le retrait définitif depuis les archives masque le rapport pour ce joueur dans les deux listes. **Tout supprimer**, depuis les archives non filtrées, retire tous les rapports archivés de sa participation dans l’univers, toutes pages confondues. Les rapports actifs restent en place, et les autres destinataires conservent leur accès. L’archivage n’accorde aucun droit de consultation supplémentaire.
+Le joueur peut supprimer un rapport ou une sélection depuis Rapports actifs, Rapports classés ou Archives personnelles. Après confirmation, les rapports choisis disparaissent de ses listes et ne sont plus consultables par ce joueur. **Tout supprimer**, depuis les archives non filtrées, retire tous les rapports archivés de sa participation dans l’univers, toutes pages confondues. Les rapports actifs restent en place, et les autres destinataires conservent leur accès. L’archivage n’accorde aucun droit de consultation supplémentaire.
 
 Dans **Préférences → Réception des rapports**, le réglage par catégorie s’applique
 à tous les univers du compte, sans ouvrir l’accès à un rapport d’un autre
@@ -1199,7 +1201,7 @@ Le bonus de combat est figé à l’ouverture du combat. Pour la campagne pirate
 
 La progression est propre à la participation dans l’univers. Chaque victoire ouvre la mission suivante. À la fin des vingt missions, le dossier passe à la campagne suivante. Les vingt victoires précédentes restent acquises. Le titre de chaque finale est attribué une seule fois par compte et s’équipe dans le profil.
 
-Chaque mission garde les mêmes classes et les mêmes effectifs dans les trois campagnes. Tous les pirates sont de rang Basique en T1, Intermédiaire en T2 et Supérieur en T3. La flotte de chaque nouvelle rencontre reprend les classes déjà rencontrées et ajoute celle du chapitre en cours. Le rapport de reconnaissance révèle les rangs et les effectifs. Le fret dépend de leur coût catalogue dans l’univers et reste figé dès le départ de la sonde. Les dossiers déjà engagés gardent leurs conditions.
+En T1, les pirates sont de rang basique. En T2, chaque mission ajoute aux vaisseaux intermédiaires les 524 basiques de la finale T1. En T3, chaque mission ajoute aux vaisseaux supérieurs ces 524 basiques et les 524 intermédiaires de la finale T2. Au rang de la campagne en cours, chaque chapitre conserve les classes des chapitres précédents. Le rapport de reconnaissance révèle les rangs et les effectifs. Le fret dépend de leur coût catalogue dans l’univers et reste figé dès le départ de la sonde. Les dossiers déjà engagés gardent leurs conditions.
 
 ## Rapports de campagne et fret des convois pirates
 
@@ -1221,22 +1223,11 @@ Le badge manuel disparaît à la visite suivante et préserve le calendrier natu
 
 ## Première planète d’un univers agrandi
 
-Une fois une extension ouverte, le nouvel empire reçoit une planète dans la
-première galaxie admissible. Il ne commence dans la galaxie suivante que si la
-précédente ne possède plus de planète libre qui ne soit pas PNJ. Les planètes
-admissibles sont tirées au sort au sein de chaque galaxie. Une inscription qui
-arrive lorsque toutes les galaxies admissibles sont pleines est refusée ; un
-membre qui reprend son empire conserve sa planète d’origine.
+Après l’ouverture d’une extension, le jeu tire au sort la galaxie du nouvel empire, puis sa planète mère. Chaque galaxie accessible qui possède au moins une planète libre hors PNJ a la même probabilité d’être choisie, quel que soit son nombre de places. La planète est tirée au sort parmi les places libres hors PNJ de cette galaxie.
 
-Une galaxie de débordement n’accueille aucun nouveau départ si les traversées
-sont désactivées ou si aucun chemin de corridors ouverts ne la relie à la
-première galaxie. Un empire déjà présent n’est ni déplacé ni désactivé.
+La première galaxie enregistrée sert de point de départ pour vérifier les corridors. Une autre galaxie est admissible si la navigation intergalactique est activée et qu’un chemin de corridors ouverts la relie à la première. Si toutes les galaxies admissibles sont pleines, l’inscription est refusée. Un joueur qui reprend son empire conserve sa planète.
 
-La sélection applique cet ordre uniquement quand les réglages portent le marqueur
-interne `starting_galaxy_order`. La future ouverture doit inscrire la liste
-ordonnée des IDs des galaxies ouvertes dans la même transaction que l’ajout. Les
-univers sans ce réglage gardent le tirage historique entre galaxies. Aucun écran
-ni aucune commande de ce lot n’active le réglage.
+L’ouverture d’une extension enregistre la liste des galaxies de départ (`starting_galaxy_order`) en même temps que la nouvelle galaxie. Les univers sans cette liste conservent leur tirage historique parmi toutes les planètes libres hors PNJ.
 
 ## Navigation intergalactique — règle d’ouverture
 

@@ -123,8 +123,8 @@
   "description": "Unité civile fixe produisant de l’électricité, dans les places de la centrale du même rang. Le satellite ne peut pas être envoyé en mission. Sans armement et destructible en combat.",
   "tier_labels": {
     "basic": "Satellite héliocapteur",
-    "intermediate": "Plateforme solaire",
-    "superior": "Couronne héliosolaire"
+    "intermediate": "Satellite solaire à concentration",
+    "superior": "Satellite à couronne héliosolaire"
   },
   "tier_descriptions": {
     "basic": "Unité civile fixe produisant de l’électricité, dans les places de la centrale du même rang. Le satellite ne peut pas être envoyé en mission. Sans armement et destructible en combat.",

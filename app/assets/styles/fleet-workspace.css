@@ -571,6 +571,7 @@ body.authenticated .fleet-redesign .fleet-form:has(.core-fleet-composition-layou
 }
 @media(min-width:1200px) {
     .fleet-redesign .core-fleet-composition-layout { --fleet-recap-gap:16px; }
+    .core-fleet-composition-layout .core-fleet-recap-facts > div { padding-block:4px; }
     .fleet-redesign .fleet-wizard-ready .core-fleet-recap {
         grid-area:1/2;
         position:sticky;

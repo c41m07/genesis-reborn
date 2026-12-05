@@ -194,7 +194,8 @@ final class FleetService
     public function preview(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo=[],float $orbitHours=0, bool $jumpPoint = false, ?GameEvent $hunt = null): array
     {
         return $this->manager->transaction(function()use($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$orbitHours,$jumpPoint,$hunt){
-            $this->guard->lock($m,$origin,currentReads: $jumpPoint || $hunt !== null || $this->intergalacticDepartures->enabledIn($m->universe));
+            // Prendre les verrous avant de charger les règles d’univers ou d’ouvrir un instantané de lecture.
+            $this->guard->lock($m,$origin,currentReads: true);
             if ($hunt !== null) {
                 $this->lockHuntForQuote($hunt, $m);
             }
@@ -212,7 +213,7 @@ final class FleetService
     public function send(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo,string $key,float $orbitHours=0,bool $requireExactComposition=false, bool $tutorialSpy=false, bool $jumpPoint = false, ?GameEvent $hunt = null, ?array $huntReview = null, ?array $departureReview = null): bool
     {
         return $this->manager->transaction(function()use($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$key,$orbitHours,$requireExactComposition,$tutorialSpy,$jumpPoint,$hunt,$huntReview,$departureReview){
-            $this->guard->lock($m,$origin,currentReads: $jumpPoint || $hunt !== null || $this->intergalacticDepartures->enabledIn($m->universe));
+            $this->guard->lock($m,$origin,currentReads: true);
             if ($hunt !== null) {
                 $this->lockHuntForQuote($hunt, $m);
             }

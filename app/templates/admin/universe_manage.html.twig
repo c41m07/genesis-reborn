@@ -78,7 +78,7 @@
                     <h3 id="galaxy-confirm-title">Confirmer l’ouverture</h3>
                     <input type="hidden" name="_token" value="{{ csrf_token('admin_galaxy_open_' ~ universe.id) }}">
                     <input type="hidden" name="preview_token" value="{{ galaxyConfirmationToken }}">
-                    <p>La porte centrale de la nouvelle galaxie sera reliée directement aux portes des autres galaxies de cet univers. Les nouveaux joueurs commencent dans la première galaxie tant qu’il reste des places. Les attaques intergalactiques sont possibles après recherche de Navigation intergalactique.</p>
+                    <p>La porte centrale de la nouvelle galaxie sera reliée directement aux portes des autres galaxies de cet univers. Pour chaque nouveau joueur, le jeu tire au sort une galaxie accessible disposant d’une planète libre hors PNJ. Les attaques intergalactiques sont possibles après recherche de Navigation intergalactique.</p>
                     <label class="admin-feature-toggle"><input type="checkbox" name="confirmed" value="1" required> Je confirme l’ouverture de {{ galaxyPreview.galaxyName }} dans {{ universe.name }}.</label>
                     <div class="admin-design-actions"><button type="submit" class="primary">Ouvrir {{ galaxyPreview.galaxyName }}</button></div>
                 </form>

@@ -31,3 +31,18 @@
 {% elseif guildOnly %}
 <p class="muted">Aucune colonie menacée signalée par le relais.</p>
 {% endif %}
+{% if not galaxy and movements|default([]) %}
+<section class="panel fleet-info-panel" aria-label="Mouvements de flotte alliés">
+    <h2>Mouvements de flotte alliés</h2>
+    <ul class="list-unstyled mb-0 text-break">
+        {% for flight in movements %}
+            <li><strong>{{ flight.mission }}</strong> · {{ flight.commander }} ({{ flight.origin ?? 'Origine inconnue' }})
+                → {{ flight.host }} ({{ flight.destination ?? 'Destination inconnue' }})
+                · Arrivée le <time datetime="{{ flight.arrival|date('c', 'UTC') }}">{{ flight.arrival|date('d/m à H:i:s', timezone) }}</time></li>
+        {% endfor %}
+    </ul>
+    {% if limited|default(false) %}<p>Seules les {{ movements|length }} prochaines arrivées sont affichées.</p>{% endif %}
+</section>
+{% elseif relayPanel|default(false) %}
+    <p class="muted">Aucun mouvement de flotte allié à signaler.</p>
+{% endif %}

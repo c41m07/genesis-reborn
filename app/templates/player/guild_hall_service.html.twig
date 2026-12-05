@@ -28,7 +28,7 @@
         {% endif %}
         {% include 'player/_guild_received_donations.html.twig' %}
     {% elseif service == 'dock' and dock %}{% include 'player/_guild_dock.html.twig' with {hall:hall,guild:guild,dock:dock} only %}
-    {% elseif service == 'relay' and relay %}{% include 'player/_guild_hall_relay.html.twig' with {hall:hall,relay:relay} only %}
+    {% elseif service == 'relay' and relay %}{% include 'player/_guild_hall_relay.html.twig' with {hall:hall,relay:relay,alerts:chrome.fleetAlerts|default([]), movements:chrome.relayMovements|default([]), limited:chrome.relayLimited|default(false),timezone:preferences.timezone} only %}
     {% elseif service == 'jump-points' %}{% include 'player/_guild_jump_points.html.twig' with {hall:hall,guild:guild,jumps:jumps} only %}{% endif %}
     {% if service in ['dock','relay'] %}
         {% include 'player/_guild_hall_structures.html.twig' with {selected:service,hall:hall,guild:guild,warehouse:warehouse,may_build:may_build_at_hall,zone:preferences.timezone} only %}

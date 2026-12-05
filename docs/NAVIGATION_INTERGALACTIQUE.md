@@ -17,9 +17,8 @@ une recherche permanente de niveau unique, accessible après **Réseau de
 propulsion interstellaire** (`vector_propulsion:superior`) niveau **5**. La
 traversée de référence est de **2 000 UA dans les deux sens**. Les missions
 incluent l’exploration, la colonisation, le transport et le stationnement entre
-propres colonies, **ainsi que l’attaque**. Les nouveaux
-empires sont affectés à A en priorité, à B seulement si A n’a plus de planète
-admissible et que B est ouverte et éligible. La protection débutant habituelle
+propres colonies, **ainsi que l’attaque**. Pour un nouvel empire, le jeu tire au sort une galaxie accessible disposant
+d’une place, puis une planète libre hors PNJ dans cette galaxie. La protection débutant habituelle
 s’applique dans les deux sens, sans changement du combat à l’intérieur d’une galaxie. Les règles existantes de
 découverte, de planète colonisable et de limite de colonies s’appliquent en plus.
 La recherche coûte 20 000 métal, 15 000 nano, 25 000 hydrogène, 5 000
@@ -86,8 +85,7 @@ après l’échéance. Le catalogue garde la fiche connue pour les points et les
 commandes historiques, mais n’autorise pas d’achat tant que le lot est fermé.
 
 L’aperçu administratif n’écrit rien. Sa confirmation crée la
-galaxie, le corridor ouvert de 2 000 UA, l’ordre de placement des nouveaux
-empires et l’audit dans une seule transaction sous verrou d’univers, après
+galaxie, le corridor ouvert de 2 000 UA, la liste des galaxies de départ et l’audit dans une seule transaction sous verrou d’univers, après
 persistance des systèmes de la nouvelle galaxie. Si un raccordement est fermé ou si le
 drapeau des départs est coupé, les nouvelles inscriptions ne basculent pas
 vers une galaxie devenue inaccessible. Les flottes déjà planifiées conservent
@@ -99,10 +97,10 @@ d’espionnage, de conquête, d’orbite ou de renfort intergalactique n’est c
 
 Recette obligatoire avant ouverture :
 
-1. Depuis Admin dans un univers déjà joué, générer B sans toucher à A et sans
-   placer de nouvel empire en B tant que A a une place admissible ; saturer A
-   et vérifier le basculement vers B ouverte. Le second envoi du formulaire ne
-   doit pas ajouter de doublon.
+1. Depuis Admin dans un univers déjà joué, ouvrir B et vérifier qu’un nouvel empire
+   peut commencer en A ou en B lorsque les deux disposent de places. Saturer A et
+   vérifier que le prochain empire commence en B. Le second envoi du formulaire
+   d’ouverture ne doit pas ajouter de doublon.
 2. Depuis Flottes, confirmer que les destinations restent indisponibles sans
    recherche et que le refus direct n’écrit ni vol ni débit. Après déblocage,
    comparer devis, débit, réserves et rapports pour chaque mission permise,

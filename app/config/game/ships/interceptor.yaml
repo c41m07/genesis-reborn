@@ -113,7 +113,7 @@
   },
   "tier_labels": {
     "basic": "Intercepteur atmosphérique",
-    "intermediate": "Chasseur d’interdiction vectorielle",
+    "intermediate": "Intercepteur d’interdiction",
     "superior": "Intercepteur de supériorité"
   },
   "tier_descriptions": {

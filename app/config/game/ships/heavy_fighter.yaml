@@ -113,13 +113,13 @@
   },
   "tier_labels": {
     "basic": "Chasseur lourd",
-    "intermediate": "Chasseur-bombardier lourd",
-    "superior": "Chasseur d’appui blindé"
+    "intermediate": "Chasseur lourd d’assaut",
+    "superior": "Chasseur lourd d’appui blindé"
   },
   "tier_descriptions": {
     "basic": "Chasseur plus résistant qu’un modèle classique, mais moins rapide. Il sert à percer les défenses légères et à attaquer les petites unités de guerre comme chasseurs, bombardiers et frégates. Armement visible : deux canons rotatifs à plasma sous les ailes, projetant des tirs énergétiques verts.",
-    "intermediate": "Chasseur-bombardier lourd renforcé pour les assauts rapprochés contre les petites coques militaires. Il conserve une bonne pression contre chasseurs et bombardiers, tout en menaçant les frégates. Armement visible : canons rotatifs à plasma verts sous les ailes, avec cadence accrue.",
-    "superior": "Chasseur d’appui blindé destiné à ouvrir des brèches dans les escortes légères. Sa résistance et ses armes à plasma en font une menace directe pour les frégates isolées. Armement visible : doubles canons rotatifs à plasma lourd, tirant des projectiles verts concentrés."
+    "intermediate": "Chasseur lourd d’assaut renforcé pour les assauts rapprochés contre les petites coques militaires. Il conserve une bonne pression contre chasseurs et bombardiers, tout en menaçant les frégates. Armement visible : canons rotatifs à plasma verts sous les ailes, avec cadence accrue.",
+    "superior": "Chasseur lourd d’appui blindé destiné à ouvrir des brèches dans les escortes légères. Sa résistance et ses armes à plasma en font une menace directe pour les frégates isolées. Armement visible : doubles canons rotatifs à plasma lourd, tirant des projectiles verts concentrés."
   },
   "description": "Vaisseau d’assaut rapproché plus résistant qu’un chasseur classique, mais moins rapide. Il attaque chasseurs, bombardiers et frégates avec deux canons rotatifs à plasma sous les ailes.",
   "combat_tier_growth": 1.5

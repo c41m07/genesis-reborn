@@ -1,5 +1,13 @@
 # Roadmap Genesis Reborn
 
+## Suppression des rapports personnels — 5 décembre 2026
+
+Les listes Rapports actifs et Rapports classés proposent la suppression individuelle ou par sélection, avec confirmation. La suppression concerne uniquement le destinataire qui la demande. [Règles des rapports](REGLES.md#rapports-personnels-et-corrections-administratives--lot-e).
+
+## Renforts des campagnes pirates — 5 décembre 2026
+
+Les nouvelles reconnaissances T2 et T3 révèlent les renforts des finales précédentes. Les flottes déjà reconnues restent celles du rapport d’origine. [Règles des campagnes pirates](REGLES.md#campagnes-pirates).
+
 ## Inventaire, Dock et carte solaire — 5 décembre 2026
 
 L’inventaire regroupe les exemplaires disponibles de chaque bonus. La réserve affiche jusqu’à quatre bonus par ligne sur grand écran, deux sur tablette et un sur mobile. Une page dédiée affiche le temps perdu avant un remplacement. Le Dock emploie la grille de composition de flotte puis compare les lots sélectionnés avant leur réservation commune. La file personnelle du Dock figure aussi dans « Opérations du Hall ». Les deux stations suivent leur orbite dans la vue solaire et restent fixes quand les animations sont en pause. [Règles des bonus](REGLES.md#bonus-quotidiens-temporaires) · [Règles du Dock](REGLES.md#modernisation-des-flottes-au-hall).
@@ -27,16 +35,15 @@ ne crée ni galaxie ni corridor.
 La confirmation liée à l’aperçu revalide sous verrou
 l’univers ouvert, la carte, le registre du trajet et le rôle de l’administrateur.
 La transaction crée la galaxie sans changer les systèmes, planètes ou flottes
-préexistants, ouvre le corridor, ajoute la galaxie en dernier dans l’ordre des
-premiers départs et inscrit l’action au journal. Un aperçu périmé, un rejeu ou
+préexistants, ouvre le corridor, ajoute la galaxie à la liste des
+galaxies de départ et inscrit l’action au journal. Un aperçu périmé, un rejeu ou
 une sixième galaxie est refusé. La création ne dépose jamais une galaxie fermée
 entre deux actions. Pas de migration requise.
 
 En production, l’ouverture exige désormais le choix **Navigation intergalactique** enregistré dans les règles de cet univers et la confirmation de l’aperçu. Les nouvelles routes du jeu restent soumises à
 la recherche **Navigation intergalactique** et aux protections existantes.
 Le [tirage de première planète](REGLES.md#première-planète-dun-univers-agrandi)
-continue de favoriser la première galaxie, sans repli vers une galaxie isolée
-ou inaccessible.
+donne la même chance à chaque galaxie accessible qui dispose d’une planète libre hors PNJ.
 
 ## Défense de Northpol — 5 décembre 2026
 

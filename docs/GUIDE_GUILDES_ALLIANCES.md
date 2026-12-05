@@ -39,7 +39,7 @@ Les relations restent limitées au même univers. Les projets et les grades néc
 
 ## Suivre une attaque
 
-Avec un relais construit dans le Hall, les membres voient dans **Guilde → Colonies menacées** les attaques détectées contre les autres membres. Depuis **Vue générale → Alertes urgentes**, « Voir sur Galaxie » centre la carte sur le vol. « Préparer une défense » ouvre le choix des renforts pour la planète visée. Un système encore inconnu doit d’abord être exploré. [Surveillance et orbites](REGLES.md#surveillance-des-colonies-menacées).
+Avec un relais construit dans le Hall, les membres voient dans **Guilde → Colonies menacées** les attaques détectées contre les membres et les colonies de leurs guildes alliées. **Hall → Relais de surveillance** montre aussi les flottes en route pour défendre ou rejoindre en orbite la colonie d’un autre membre ou d’une guilde alliée, ainsi que les renforts que ces alliés envoient chez vous. L’information jaune signale aussi une attaque de votre guilde ou d’une guilde alliée contre un ennemi déclaré du commandant qui attaque. Une attaque détectée chez vous ou chez un allié déclenche l’alerte urgente, prioritaire sur le signal jaune. Depuis **Vue générale → Alertes urgentes**, « Voir sur Galaxie » centre la carte sur le vol. « Préparer une défense » ouvre le choix des renforts pour la planète visée. Un système encore inconnu doit d’abord être exploré. [Surveillance et orbites](REGLES.md#surveillance-des-colonies-menacées).
 
 ## Grades et permissions
 

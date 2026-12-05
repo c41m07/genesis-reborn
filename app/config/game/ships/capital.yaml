@@ -163,14 +163,14 @@
   "secondary_precision_modifier": 50,
   "tier_labels": {
     "basic": "Vaisseau capital",
-    "intermediate": "Dreadnought",
+    "intermediate": "Vaisseau de commandement",
     "superior": "Vaisseau amiral"
   },
   "tier_descriptions": {
-    "basic": "Vaisseau amiral stratégique formant le centre de commandement d’une flotte. Extrêmement résistant, il soutient les alliés et menace les plus grandes structures ennemies. Armement visible : lance énergétique Titan intégré à la proue, avec longue phase de charge avant un rayon dévastateur.",
-    "intermediate": "Dreadnought de commandement capable de concentrer la puissance stratégique d’une flotte. Il menace cuirassés, autres capitaux, stations spatiales et forteresses orbitales. Armement visible : émetteur énergétique Titan renforcé dans la proue, avec charge lumineuse prolongée.",
+    "basic": "Vaisseau capital formant le centre de commandement d’une flotte. Extrêmement résistant, il soutient les alliés et menace les plus grandes structures ennemies. Armement visible : lance énergétique Titan intégré à la proue, avec longue phase de charge avant un rayon dévastateur.",
+    "intermediate": "Vaisseau de commandement capable de concentrer la puissance stratégique d’une flotte. Il menace cuirassés, autres capitaux, stations spatiales et forteresses orbitales. Armement visible : émetteur énergétique Titan renforcé dans la proue, avec charge lumineuse prolongée.",
     "superior": "Vaisseau amiral ultime, centre de commandement et arme stratégique de flotte. Il domine les engagements contre cuirassés, capitaux et grandes structures orbitales. Armement visible : lance énergétique Titan massif, traversant la proue avec un rayon de charge dévastateur."
   },
-  "description": "Vaisseau amiral stratégique, extrêmement résistant, servant de centre de commandement de flotte. Il soutient les alliés et menace cuirassés, capitaux, stations spatiales et forteresses orbitales avec un lance énergétique Titan intégré à la proue.",
+  "description": "Vaisseau capital, extrêmement résistant, servant de centre de commandement de flotte. Il soutient les alliés et menace cuirassés, capitaux, stations spatiales et forteresses orbitales avec un lance énergétique Titan intégré à la proue.",
   "combat_tier_growth": 1.5
 }

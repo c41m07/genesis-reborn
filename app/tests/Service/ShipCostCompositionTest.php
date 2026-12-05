@@ -37,6 +37,8 @@ final class ShipCostCompositionTest extends TestCase
             $definition=$catalog->get('ships',$slug);$nonCost=$definition;unset($nonCost['cost_profiles']);
             // JSON peut sérialiser une valeur flottante entière sans sa partie décimale.
             $historical=$expected['non_cost_fields'];
+            // Les noms de rang ne changent ni les caractéristiques ni le budget.
+            unset($historical['tier_labels'], $nonCost['tier_labels']);
                 foreach(['levels','unlock_requirements','tier_unlock_requirements','description','tier_descriptions','fuel_capacity_note'] as $field){unset($historical[$field],$nonCost[$field]);}
                 self::assertEquals($historical,$nonCost,$slug.' : caractéristiques hors coûts');
             foreach(self::SHARES as $tier=>$shares){

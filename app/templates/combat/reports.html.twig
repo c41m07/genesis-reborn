@@ -40,20 +40,18 @@
     </form>
 </details>
 {% endif %}
-<form method="post" action="{{ path('app_report_archive_change') }}" aria-label="{{ archived ? 'Gérer mes archives' : 'Archiver des rapports' }}" data-controller="report-selection">
+<form method="post" action="{{ path('app_report_archive_change') }}" aria-label="{{ archived ? 'Gérer mes archives' : 'Gérer mes rapports' }}" data-controller="report-selection">
 <input type="hidden" name="_token" value="{{ csrf_token('report_archive') }}"><input type="hidden" name="operation" value="{{ archived ? 'restore' : 'archive' }}">
 <input type="hidden" name="type" value="{{ filter }}"><input type="hidden" name="view" value="{{ view }}"><input type="hidden" name="page" value="{{ page }}">
 {% for key,value in search_filters %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
-<div class="report-selection d-flex align-items-center flex-wrap core-report-selection"><strong>{{ archived ? 'Gérer mes archives' : 'Archiver des rapports' }}</strong>
+<div class="report-selection d-flex align-items-center flex-wrap core-report-selection"><strong>{{ archived ? 'Gérer mes archives' : 'Gérer mes rapports' }}</strong>
     <label hidden data-report-selection-target="allLabel"><input type="checkbox" data-report-selection-target="all" data-action="change->report-selection#toggleAll">Tout sélectionner sur cette page</label>
     <p class="core-report-selection-count m-0" role="status" data-report-selection-target="count"></p>
     <button type="submit" class="secondary" data-report-selection-target="submit">{{ archived ? 'Restaurer la sélection' : 'Archiver la sélection' }}</button>
     <button type="submit" class="secondary" name="read" value="selection" data-report-selection-target="submit">Marquer la sélection comme lue</button>
-    {% if archived %}
-        <button type="submit" class="secondary report-remove-action" name="remove" value="selection" data-report-selection-target="submit"
-                data-controller="confirmation" data-action="confirmation#confirm"
-                data-confirmation-message-value="Supprimer définitivement les rapports sélectionnés de vos archives personnelles ?">Supprimer la sélection</button>
-    {% endif %}
+    <button type="submit" class="secondary report-remove-action" name="remove" value="selection" data-report-selection-target="submit"
+            data-controller="confirmation" data-action="confirmation#confirm"
+            data-confirmation-message-value="Supprimer définitivement les rapports sélectionnés de vos listes personnelles ?">Supprimer la sélection</button>
 </div>
 {# Les en-têtes visuels n’ajoutent pas une seconde structure interactive : chaque lien décrit toujours son rapport. #}
 <div class="player-report-list-heading" aria-hidden="true"><span>Rapport</span><span>Type / état</span><span>Origine ou cible</span><span>Reçu</span><span></span></div>
@@ -152,12 +150,10 @@
     <a href="{{ path(routeName,search_filters|merge({id:report.id,type:filter,view:view,page:page})) }}">Lire la fiche complète</a></div>
 </details>{% endif %}
 <button type="submit" class="secondary report-archive-action" name="single" value="{{ entry.key }}" aria-label="{{ archived ? 'Restaurer' : 'Archiver' }} le rapport {{ kindLabel }} n° {{ report.id }}">{{ archived ? 'Restaurer' : 'Archiver' }}</button>
-{% if archived %}
-    <button type="submit" class="secondary report-archive-action report-remove-action" name="remove" value="{{ entry.key }}"
-            aria-label="Supprimer le rapport {{ kindLabel }} n° {{ report.id }} de mes archives"
-            data-controller="confirmation" data-action="confirmation#confirm"
-            data-confirmation-message-value="Supprimer définitivement ce rapport de vos archives personnelles ?">Supprimer</button>
-{% endif %}
+<button type="submit" class="secondary report-archive-action report-remove-action" name="remove" value="{{ entry.key }}"
+        aria-label="Supprimer le rapport {{ kindLabel }} n° {{ report.id }}"
+        data-controller="confirmation" data-action="confirmation#confirm"
+        data-confirmation-message-value="Supprimer définitivement ce rapport de vos listes personnelles ?">Supprimer</button>
 </div>
 </div>
 {% endfor %}
@@ -186,7 +182,7 @@
     <dl>
         <div><dt>Planète</dt><dd>Cible des combats et des espionnages, origine ou destination des transports, nom indiqué dans le rapport d’orbite.</dd></div>
         <div><dt>Participant</dt><dd>Commandant associé au rapport.</dd></div>
-        <div><dt>Archives</dt><dd>Vous pouvez restaurer un rapport ou le supprimer de vos archives. La suppression ne peut pas être annulée ici et ne change pas les rapports des autres joueurs.</dd></div>
+        <div><dt>Archives</dt><dd>Vous pouvez restaurer un rapport archivé ou supprimer un rapport depuis chacune de vos listes. La suppression ne peut pas être annulée ici et ne change pas les rapports des autres joueurs.</dd></div>
     </dl>
     {% if entries is empty and search_filters is not empty %}
         <a class="secondary" href="{{ path('app_combat_reports',{type:filter,view:view}) }}">Effacer les filtres</a>
