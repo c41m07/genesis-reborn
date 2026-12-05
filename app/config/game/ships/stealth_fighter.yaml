@@ -114,7 +114,7 @@
   "tier_labels": {
     "basic": "Chasseur furtif",
     "intermediate": "Chasseur d’approche silencieuse",
-    "superior": "Intercepteur à spectre effacé"
+    "superior": "Chasseur à spectre effacé"
   },
   "tier_descriptions": {
     "basic": "Chasseur léger à signature réduite. Une coque individuelle remplit ce rôle selon une conception conventionnelle.",

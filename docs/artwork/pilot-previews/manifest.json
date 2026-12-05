@@ -1237,7 +1237,7 @@
       "family": "ships",
       "slug": "stealth_fighter",
       "tier": "superior",
-      "label": "Intercepteur à spectre effacé",
+      "label": "Chasseur à spectre effacé",
       "description": "Chasseur léger à signature réduite. Une conception spécialisée pousse plus loin le rôle du vaisseau.",
       "file": "public/images/catalog/ships/stealth_fighter__superior.webp",
       "status": "integrated"
