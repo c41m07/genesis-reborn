@@ -10,9 +10,24 @@ dc=(docker compose --env-file .env.prod -f compose.prod.yaml)
 "${dc[@]}" config --quiet
 "${dc[@]}" pull
 "${dc[@]}" up -d --wait database rabbitmq mercure
-# Éviter des consommateurs anciens pendant les migrations (courte maintenance).
-"${dc[@]}" stop app worker simulation-worker relay notifier
+echo 'Site OFF : début de la maintenance.'
+"${dc[@]}" stop app
+
+# Si le redémarrage partiel échoue, ne pas laisser le HTTP servir une version dégradée.
+ensure_site_stays_off() {
+    local status=$?
+    if (( status != 0 )); then
+        echo 'Déploiement interrompu : le site reste en maintenance.' >&2
+        "${dc[@]}" stop app || echo 'Impossible de confirmer l’arrêt du site ; vérifier le VPS.' >&2
+    fi
+}
+trap ensure_site_stays_off EXIT
+
+"${dc[@]}" stop worker simulation-worker relay notifier
 "${dc[@]}" run --rm --no-deps --user www-data app php bin/console doctrine:migrations:migrate --no-interaction
-"${dc[@]}" up -d --wait --wait-timeout 180
-printf '%s\n' "$image" > deployed-image.txt
+"${dc[@]}" up -d --wait --wait-timeout 180 worker simulation-worker relay notifier
+"${dc[@]}" up -d --wait --wait-timeout 180 app
 "${dc[@]}" ps
+printf '%s\n' "$image" > deployed-image.txt
+trap - EXIT
+echo 'Site ON : services redémarrés et contrôles Docker réussis.'
