@@ -116,6 +116,18 @@ test('Archives personnelles : sélection, restauration, ordre mixte, clavier et 
   await expect(page.getByRole('heading', { name:'Aucun rapport archivé dans cette catégorie' })).toBeVisible();
   expect(Number(queryIsolatedSql(project,"SELECT COUNT(*) FROM report_archive WHERE player_universe_id="+user.memberId+" AND removed_at IS NOT NULL"))).toBe(2);
   expect(Number(queryIsolatedSql(project,"SELECT COUNT(*) FROM transport_report WHERE sender_id="+user.memberId))).toBe(1);
+
+  runIsolatedSql(project, `INSERT INTO espionage_report (sender_id,target_id,result,created_at,probes_sent,intel_categories,detection_chance,sender_espionage_level,target_espionage_level,target_counter_espionage_level,snapshot) VALUES (${user.memberId},${user.planetId},'success',UTC_TIMESTAMP(),1,0,0,0,0,0,'{}')`);
+  await page.getByRole('link', { name: 'Rapports actifs', exact: true }).click();
+  const activeRemove = entries.getByRole('button', { name: /Supprimer le rapport Espionnage/ });
+  await activeRemove.focus();
+  page.once('dialog', dialog => dialog.dismiss());
+  await page.keyboard.press('Enter');
+  await expect(entries).toHaveCount(1);
+  page.once('dialog', dialog => dialog.accept());
+  await activeRemove.click();
+  await expect(entries).toHaveCount(0);
+  expect(queryIsolatedSql(project, `SELECT COUNT(*) FROM report_archive WHERE player_universe_id=${user.memberId} AND removed_at IS NOT NULL AND archived_at IS NULL`)).toBe('1');
 });
 
 test('Administration : attribution de vaisseaux confirmée, auditée et sans double effet', async ({ page, browser }, testInfo) => {

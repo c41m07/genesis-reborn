@@ -710,9 +710,9 @@ Dans **Administration → Événements → Défense de Northpol**, ouvrez une é
 
 Le centre de rapports mélange combats, renseignements et transports du plus récent
 au plus ancien, avant pagination (50 par page). Les filtres et le choix
-Rapports actifs / Archives personnelles restent conservés en navigation.
-L’archivage individuel ou par sélection est personnel et restaurable. Depuis
-les archives, la suppression retire le rapport de vos listes, de la
+Rapports actifs / Rapports classés / Archives personnelles restent conservés en navigation.
+L’archivage individuel ou par sélection est personnel et restaurable. Dans chacune
+des trois listes, la suppression retire les rapports choisis de vos listes, de la
 consultation directe et du simulateur. Dans **Archives personnelles → Tous**,
 sans filtre, **Tout supprimer** permet de retirer vos archives de cet univers,
 toutes pages confondues, après confirmation. Les rapports actifs, les originaux

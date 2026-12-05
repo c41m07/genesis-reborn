@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Suppression des rapports personnels — 5 décembre 2026
+
+Les listes Rapports actifs et Rapports classés proposent la suppression individuelle ou par sélection, avec confirmation. La suppression concerne uniquement le destinataire qui la demande. [Règles des rapports](REGLES.md#rapports-personnels-et-corrections-administratives--lot-e).
+
 ## Renforts des campagnes pirates — 5 décembre 2026
 
 Les nouvelles reconnaissances T2 et T3 révèlent les renforts des finales précédentes. Les flottes déjà reconnues restent celles du rapport d’origine. [Règles des campagnes pirates](REGLES.md#campagnes-pirates).

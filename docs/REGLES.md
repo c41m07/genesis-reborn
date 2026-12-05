@@ -789,7 +789,7 @@ du plus récent au plus ancien, avec 50 résultats par page après tri et filtra
 L’archive est personnelle à la participation dans l’univers : retirer un rapport
 de sa liste n’affecte pas celle d’un autre participant. Archive/restauration
 individuelle ou par sélection, sans supprimer ni altérer les rapports d’origine.
-Le retrait définitif depuis les archives masque le rapport pour ce joueur dans les deux listes. **Tout supprimer**, depuis les archives non filtrées, retire tous les rapports archivés de sa participation dans l’univers, toutes pages confondues. Les rapports actifs restent en place, et les autres destinataires conservent leur accès. L’archivage n’accorde aucun droit de consultation supplémentaire.
+Le joueur peut supprimer un rapport ou une sélection depuis Rapports actifs, Rapports classés ou Archives personnelles. Après confirmation, les rapports choisis disparaissent de ses listes et ne sont plus consultables par ce joueur. **Tout supprimer**, depuis les archives non filtrées, retire tous les rapports archivés de sa participation dans l’univers, toutes pages confondues. Les rapports actifs restent en place, et les autres destinataires conservent leur accès. L’archivage n’accorde aucun droit de consultation supplémentaire.
 
 Dans **Préférences → Réception des rapports**, le réglage par catégorie s’applique
 à tous les univers du compte, sans ouvrir l’accès à un rapport d’un autre
