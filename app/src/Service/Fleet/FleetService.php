@@ -673,7 +673,7 @@ final class FleetService
                 }
                 $this->notifications->enqueue($fleet->playerUniverse,$accept
                     ?'Votre demande d’orbite sur '.$fleet->destination->name.' est acceptée. La flotte poursuit son trajet.'
-                    :'Votre demande d’orbite sur '.$fleet->destination->name.' est refusée. La flotte rentre.',journalKind:'combat');
+                    :'Votre demande d’orbite sur '.$fleet->destination->name.' est refusée. La flotte rentre.', journalKind: 'combat', reportCategory: 'orbit');
                 return;
             }
             if (!$fleet || $fleet->status !== 'orbit_pending' || !$fleet->destination || $fleet->destination->owner?->id !== $host->id) {
@@ -692,7 +692,7 @@ final class FleetService
             if (!$accept) {
                 $fleet->releaseOrbitFuel();
                 $this->startReturn($fleet);
-                $this->notifications->enqueue($fleet->playerUniverse, 'Votre demande d’orbite sur ' . $fleet->destination->name . ' a été refusée; la flotte rentre.');
+                $this->notifications->enqueue($fleet->playerUniverse, 'Votre demande d’orbite sur ' . $fleet->destination->name . ' a été refusée; la flotte rentre.', reportCategory: 'orbit');
                 return;
             }
             if ($this->combats->joinOpenDefense($fleet)) {
@@ -700,7 +700,7 @@ final class FleetService
                 return;
             }
             $this->startOrbit($fleet);
-            $this->notifications->enqueue($fleet->playerUniverse, 'Votre flotte a été acceptée en orbite sur ' . $fleet->destination->name . '.');
+            $this->notifications->enqueue($fleet->playerUniverse, 'Votre flotte a été acceptée en orbite sur ' . $fleet->destination->name . '.', reportCategory: 'orbit');
         });
     }
 

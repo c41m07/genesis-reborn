@@ -1715,6 +1715,9 @@ final class NorthpolLedgerTest extends KernelTestCase
         // Il est minuit mais le worker n'a pas encore traité ce message.
         self::assertSame('processing', $report->progress($member, $rewardId)['stage']);
         self::assertFalse($report->progress($member, $rewardId)['canRecover']);
+        // Le relais détache les entités ; la lecture suivante simule une nouvelle requête authentifiée.
+        $member = $this->em->find(\App\Entity\PlayerUniverse::class, $member->id);
+        self::assertNotNull($member);
         self::assertNull($report->delivery($member, $rewardId));
         self::assertSame([], $archive->page($member, 'economy', false, 1)['entries']);
         self::assertSame(0, $notices->count($member));

@@ -25,16 +25,18 @@ final class CombatReportController extends AbstractController
         $membership = $context->membership();
         $filter = $request->query->getString('type', 'all');
         if (!in_array($filter, ['all', 'combat', 'economy', 'espionage', 'diplomatic'], true)) $filter = 'all';
-        $archived = $request->query->getString('view') === 'archives';
+        $view = $request->query->getString('view');
+        $archived = $view === 'archives';
+        $filed = $view === 'filtered';
         $error=null;$status=200;
         try {
             $criteria=new \App\Service\Search\SearchCriteria($request->query->all(),PlayerTime::timezone($membership->player));
-            $data=$archives->page($membership,$filter,$archived,$request->query->getInt('page',1),$criteria);
+            $data=$archives->page($membership,$filter,$archived,$request->query->getInt('page',1),$criteria,$filed);
         } catch(\DomainException $e) {
             $error=$e->getMessage();$status=422;$criteria=new \App\Service\Search\SearchCriteria([]);$data=['entries'=>[],'report_count'=>0,'page'=>1,'pages'=>1];
         }
         $data['unread_report_keys'] = $notices->unreadKeys($membership, array_column($data['entries'], 'key'));
-        return $this->render('combat/reports.html.twig', $data + ['membership'=>$membership, 'filter'=>$filter, 'archived'=>$archived,'criteria'=>$criteria->values,'search_filters'=>$criteria->url(),'search_error'=>$error],new Response(status:$status));
+        return $this->render('combat/reports.html.twig', $data + ['membership'=>$membership, 'filter'=>$filter, 'archived'=>$archived,'filed'=>$filed,'criteria'=>$criteria->values,'search_filters'=>$criteria->url(),'search_error'=>$error],new Response(status:$status));
     }
 
     #[Route('/rapports/archives', name: 'app_report_archive_change', methods: ['POST'])]
@@ -44,7 +46,8 @@ final class CombatReportController extends AbstractController
         $member = $context->membership();
         $filter = $request->request->getString('type', 'all');
         if (!in_array($filter, ['all', 'combat', 'economy', 'espionage', 'diplomatic'], true)) $filter = 'all';
-        $view = $request->request->getString('view') === 'archives' ? 'archives' : '';
+        $view = $request->request->getString('view');
+        $view = in_array($view, ['archives', 'filtered'], true) ? $view : '';
         try {
             $operation = $request->request->getString('operation');
             $removal = $request->request->getString('remove');

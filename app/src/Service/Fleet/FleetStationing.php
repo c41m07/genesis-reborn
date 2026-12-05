@@ -1,7 +1,7 @@
 <?php
 namespace App\Service\Fleet;
 
-use App\Entity\{Fleet,Planet,PlayerDiscovery,PlayerUniverse};
+use App\Entity\{Fleet,Planet,PlayerDiscovery,PlayerUniverse,TransportReport};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
@@ -17,7 +17,8 @@ final class FleetStationing
         private ActionGuard $guard,private FleetHold $hold,private MovementCalculator $calculator,
         private FleetNavigation $navigation,private FleetDispatch $dispatch,private GameCatalog $catalog,
         private NotificationService $notifications,private VacationCalendar $vacations,private ClockInterface $clock,
-        private FleetFuel $fuel,private \App\Service\Colony\EconomicUnitDeployment $economicDeployment, private FleetFuelExpenseRecorder $fuelExpenses) {}
+        private FleetFuel $fuel,private \App\Service\Colony\EconomicUnitDeployment $economicDeployment, private FleetFuelExpenseRecorder $fuelExpenses,
+        private StationingReportWriter $reports) {}
 
     /** Le contrôle du jeton, de l'échéance et les verrous de participation et flotte précèdent cet appel. */
     public function arriveLocked(Fleet $fleet): void
@@ -307,12 +308,21 @@ final class FleetStationing
 
     private function install(Fleet $fleet,Planet $planet): void
     {
-        $hasOverflow = $this->hold->install($fleet, $planet, discardOverflow: true);
+        $wasRerouted = $fleet->status !== 'traveling';
+        $settlement = $this->hold->install($fleet, $planet, discardOverflow: true);
+        $reportCreated = $this->reports->record($fleet, $planet, $settlement, $wasRerouted);
         $message = 'Votre flotte est désormais basée sur '.$planet->name.'.';
-        if ($hasOverflow) {
+        $lostFreight = array_sum($settlement['overflow']) > 0;
+        if ($lostFreight) {
             $message .= ' Le fret excédant la capacité de stockage a été perdu.';
         }
-        $this->notifications->enqueue($fleet->playerUniverse, $message, journalKind: 'arrival');
+        // Une perte de fret reste signalée indépendamment du mode de lecture du rapport.
+        $this->notifications->enqueue(
+            $fleet->playerUniverse,
+            $message,
+            journalKind: 'arrival',
+            reportCategory: $reportCreated && !$lostFreight ? TransportReport::KIND_STATIONING : null,
+        );
     }
 
     private function coords(Planet $planet): array

@@ -13,6 +13,7 @@ use App\Message\{GuildAtelierManufacturingDue, GuildAtelierShipmentDue, GuildDoc
 use App\Message\{PirateAttackDue, PirateConvoyDue, PirateReconnaissanceDue, PirateSurvivorsDue};
 use Psr\Clock\ClockInterface;
 use App\Service\Performance\{InfrastructurePerformance, QueuePerfEligibleStamp};
+use App\Service\Report\ReportReception;
 
 /**
  * Relaye les événements enregistrés vers Messenger ou Mercure.
@@ -46,7 +47,17 @@ final class OutboxRelay
                         if ($notification) {
                             $clock = $measured ? hrtime(true) : null;
                             try {
-                                $this->publisher->publish(NotificationService::topic($notification->recipient), ['message' => $notification->message, 'id' => $notification->id, 'urgent' => in_array($notification->journalKind, ['spy', 'combat'], true), 'journal' => $notification->journalKind !== null && $notification->recipient->journalStartedAt !== null], 'notification-' . $notification->id);
+                                $silent = ReportReception::notificationIsSilent($notification->recipient, $outboxMessage->token);
+                                $payload = [
+                                    'message' => $silent ? '' : $notification->message,
+                                    'id' => $notification->id,
+                                    'urgent' => !$silent && in_array($notification->journalKind, ['spy', 'combat'], true),
+                                    'journal' => $notification->journalKind !== null && $notification->recipient->journalStartedAt !== null,
+                                ];
+                                if ($silent) {
+                                    $payload['silent'] = true;
+                                }
+                                $this->publisher->publish(NotificationService::topic($notification->recipient), $payload, 'notification-' . $notification->id);
                             } catch (\Throwable $error) {
                                 if ($measured) {
                                     $timings['mercure_error'] = 0;

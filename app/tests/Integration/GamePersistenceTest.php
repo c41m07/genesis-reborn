@@ -452,6 +452,43 @@ final class GamePersistenceTest extends KernelTestCase
         $clock->sleep(70);$q->complete($head->id,$token);self::assertSame(2,$this->em->getRepository(QueueItem::class)->count());
         $q->complete($head->id,$newToken);self::assertSame(1,$this->em->getRepository(QueueItem::class)->count());self::assertSame($nextDuration,$next->durationSeconds);
     }
+    public function testSilentReportStillRefreshesWithoutHidingOtherNotifications(): void
+    {
+        $player = $this->player();
+        $this->join($player);
+        $member = $player->currentPlayerUniverse;
+        $notifications = self::getContainer()->get(\App\Service\Notification\NotificationService::class);
+        $notifications->enqueue($member, 'Rapport de transport reçu', 'transport', reportCategory: 'transport_incoming');
+        $notifications->enqueue($member, 'Une flotte hostile approche', 'combat');
+        // Une préférence changée avant l’envoi Mercure est prise en compte.
+        $player->preferences['reportReception'] = ['transport_incoming' => 'silent', 'attack' => 'filed'];
+        $this->em->flush();
+        $publisher = new class implements \App\Integration\Mercure\PublisherInterface {
+            public array $messages = [];
+            public function publish(string $topic, array $data, string $id): void
+            {
+                $this->messages[] = [$topic, $data, $id];
+            }
+        };
+        $relay = new OutboxRelay(
+            self::getContainer()->get(\App\Manager\GameManager::class),
+            self::getContainer()->get(\App\Repository\GameRepository::class),
+            self::getContainer()->get(\Symfony\Component\Messenger\MessageBusInterface::class),
+            $publisher,
+            self::getContainer()->get(\Psr\Clock\ClockInterface::class),
+        );
+        self::assertSame(2, $relay->run(true));
+        [[$reportTopic, $reportPayload, $deliveryId], [$alertTopic, $alertPayload]] = $publisher->messages;
+        self::assertSame($alertTopic, $reportTopic);
+        self::assertTrue($reportPayload['silent']);
+        self::assertSame('', $reportPayload['message']);
+        self::assertFalse($reportPayload['urgent']);
+        self::assertSame('notification-'.$reportPayload['id'], $deliveryId);
+        self::assertSame('Une flotte hostile approche', $alertPayload['message']);
+        self::assertTrue($alertPayload['urgent']);
+        self::assertSame('Rapport de transport reçu', $this->em->find(\App\Entity\Notification::class, $reportPayload['id'])->message);
+    }
+
     public function testMercureFailureDoesNotBlockGameplayOutbox(): void
     {
         $p=$this->player();$planet=$this->join($p);$m=$p->currentPlayerUniverse;
