@@ -109,6 +109,8 @@ test('Flottes : les trois rangs restent alignés et arrivent ensemble au devis, 
     expect((await new AxeBuilder({ page }).include('.fleet-composition-table').analyze()).violations).toEqual([]);
 
     const recap = form.getByRole('complementary', { name: 'Récapitulatif de mission' });
+    const capacity = recap.locator('[data-fleet-preview-target="freightCapacity"]');
+    await expect(capacity).toHaveText('1 839 avant devis');
     await expect(recap.getByRole('button', { name: /Choisir la destination/ })).toBeVisible();
     await expect(form.getByRole('button', { name: /Choisir la destination/ })).toHaveCount(1);
     await form.getByRole('button', { name: /Choisir la destination/ }).click();
@@ -124,6 +126,8 @@ test('Flottes : les trois rangs restent alignés et arrivent ensemble au devis, 
     const quoted = await (await quoteFromJs).json();
     expect(quoted.composition).toEqual({ fighter: { basic: 2, intermediate: 2, superior: 3 } });
     expect(quoted.ship_adjusted).toBe(false);
+    const quotedCapacity = new Intl.NumberFormat('fr-FR').format(Math.floor(quoted.freight_capacity)).replaceAll(' ', ' ');
+    await expect(capacity).toHaveText(quotedCapacity);
     const duration = recap.locator('[data-fleet-preview-target="duration"]');
     const arrival = recap.locator('[data-fleet-preview-target="arrival"]');
     await expect(recap.getByRole('heading', { name: 'Estimation du trajet' })).toBeHidden();
@@ -135,6 +139,7 @@ test('Flottes : les trois rangs restent alignés et arrivent ensemble au devis, 
     await expect(arrival).toHaveText(formatArrival(quoted.arrival_at));
     await form.locator('[name="coordinates"]').fill('');
     await expect(duration).toHaveText('—');
+    await expect(capacity).toHaveText('1 839 avant devis');
     await expect(arrival).toHaveText('—');
     await form.locator('[name="coordinates"]').fill(coordinates);
     await expect(duration).not.toHaveText('—');

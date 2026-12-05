@@ -343,6 +343,7 @@ final class FleetDestinationTest extends WebTestCase
         $this->client->request('POST', '/flottes/envoyer', $params + ['departure_quote' => str_repeat('f', 32), 'planet_fuel' => '0']);
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('[role="alert"]', 'Carburant insuffisant');
+        self::assertSelectorTextSame('.core-fleet-quote dd.freight-capacity', number_format(floor($estimate['freight_capacity']), 0, ',', ' '));
         self::assertSelectorNotExists('.core-fleet-quote button.primary');
         self::assertSame(0, (int) $this->em->getConnection()->fetchOne("SELECT COUNT(*) FROM fleet WHERE status = 'traveling'"));
     }

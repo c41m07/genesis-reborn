@@ -19,10 +19,10 @@
     {% if tutorial_spy %}
         <label for="tutorial-probe-{{ f.id }}">Sonde de reconnaissance basique</label>
         <input id="tutorial-probe-{{ f.id }}" type="number" name="ships[probe][basic]" value="1" min="1" max="1" readonly
-               data-fleet-wizard-target="quantity" data-ship-label="Sonde de reconnaissance basique" data-ship-family="Sonde de reconnaissance" data-ship-type="probe" data-ship-tier="basic">
+               data-fleet-wizard-target="quantity" data-ship-label="Sonde de reconnaissance basique" data-ship-cargo-capacity="{{ ship_cargo_capacities.probe.basic|default(0) }}" data-ship-family="Sonde de reconnaissance" data-ship-type="probe" data-ship-tier="basic">
     {% else %}
         {% include 'fleet/_ship_selection_table.html.twig' with {
-            foldGroups: true, ships: row.ships, catalog: catalog, fleetId: f.id, fleetLimit: fleet_limit,
+            foldGroups: true, ships: row.ships, catalog: catalog, cargoCapacities: ship_cargo_capacities, fleetId: f.id, fleetLimit: fleet_limit,
             headingId: 'fleet-step-title-' ~ f.id ~ '-1',
             loaded: loaded_origin == f.homePlanet.id, loadedComposition: loaded_composition
         } only %}
