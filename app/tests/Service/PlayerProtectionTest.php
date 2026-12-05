@@ -2,6 +2,7 @@
 namespace App\Tests\Service;
 
 use App\Entity\PlayerUniverse;
+use App\Entity\Universe;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Player\PlayerProtection;
 use App\Service\Player\EmpireActivityService;
@@ -23,6 +24,7 @@ final class PlayerProtectionTest extends TestCase
         $service=new PlayerProtection(new GameCatalog(dirname(__DIR__,2).'/config/game'),$clock,$activity,$calendar,false);
         $membership=new PlayerUniverse();
         $membership->player=new \App\Entity\Player();
+        $membership->universe = new Universe();
         $membership->joinedAt=$now->modify('-6 days');
         self::assertSame(86400,$service->status($membership,7499)['remaining']);
         self::assertFalse($service->status($membership,7500)['active']);
