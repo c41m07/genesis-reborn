@@ -28,7 +28,22 @@ async function enter(page, admin = false, universe = '') {
   return { playerId, memberId, planetId, universeId };
 }
 
-test('Archives personnelles : sélection, restauration, ordre mixte, clavier et mobile', async ({ page }, testInfo) => {
+async function cancelReportRemovalWithKeyboard(page, button) {
+  await expect(page.locator('html[data-turbo-preview]')).toHaveCount(0);
+  await expect(button).toBeEnabled();
+  await button.focus();
+  await expect(button).toBeFocused();
+  await Promise.all([
+    page.waitForEvent('dialog', { timeout: 5000 }).then(async dialog => {
+      await dialog.dismiss();
+      expect(dialog.type()).toBe('confirm');
+      expect(dialog.message()).toContain('Supprimer définitivement');
+    }),
+    page.keyboard.press('Enter'),
+  ]);
+}
+
+test('Archives personnelles : sélection, restauration, ordre mixte, clavier et mobile', async ({ page, browser }, testInfo) => {
   const user = await enter(page);
   const project = process.env.BROWSER_ROUTER;
   runIsolatedSql(project, "INSERT INTO fleet (player_universe_id,home_planet_id,status,mission,speed_ratio,cargo,reserved_fuel,orbit_fuel,orbit_duration_seconds,travel_seconds,dispatch_token) VALUES ("+user.memberId+","+user.planetId+",'completed','transport',1,'{}',0,0,0,0,'')");
@@ -37,6 +52,28 @@ test('Archives personnelles : sélection, restauration, ordre mixte, clavier et 
   await page.goto('/rapports');
   const entries = page.locator('.report-archive-entry');
   await expect(entries).toHaveCount(2);
+  const noScript = await browser.newContext({
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+  });
+  try {
+    const reports = await noScript.newPage();
+    await reports.goto(page.url());
+    await expect(reports.locator('.report-archive-entry')).toHaveCount(2);
+    await expect(reports.getByRole('button', { name: /Supprimer le rapport Espionnage/ })).toBeDisabled();
+    await expect(reports.getByRole('button', { name: 'Supprimer la sélection', exact: true })).toBeDisabled();
+    await expect(reports.getByRole('button', { name: /Archiver le rapport Espionnage/ })).toBeEnabled();
+    const fallback = reports.getByText(/^Confirmer le retrait du rapport Espionnage/);
+    const confirmation = fallback.locator('..').getByRole('button', { name: 'Confirmer la suppression du rapport', exact: true });
+    await expect(confirmation).toBeHidden();
+    await fallback.press('Enter');
+    await expect(confirmation).toBeVisible();
+    await fallback.press('Enter');
+    await expect(confirmation).toBeHidden();
+    await expect(reports.locator('.report-archive-entry')).toHaveCount(2);
+  } finally {
+    await noScript.close();
+  }
   await expect(page.getByText('Tout supprimer', { exact:true })).toHaveCount(0);
   await expect(entries.first().locator('.report-row')).toContainText('Transport');
   const checkbox = entries.first().getByRole('checkbox', { name: /Sélectionner le rapport/ });
@@ -97,9 +134,7 @@ test('Archives personnelles : sélection, restauration, ordre mixte, clavier et 
   const source = await archivedReport.getAttribute('href');
   await expect(page.getByRole('button', { name:'Supprimer la sélection', exact:true })).toBeDisabled();
   const remove = page.getByRole('button', { name:/Supprimer le rapport Espionnage/ });
-  await remove.focus();
-  page.once('dialog', dialog => dialog.dismiss());
-  await page.keyboard.press('Enter');
+  await cancelReportRemovalWithKeyboard(page, remove);
   await expect(archivedReport).toHaveCount(1);
   page.once('dialog', dialog => dialog.accept());
   await remove.click();
@@ -120,10 +155,9 @@ test('Archives personnelles : sélection, restauration, ordre mixte, clavier et 
   runIsolatedSql(project, `INSERT INTO espionage_report (sender_id,target_id,result,created_at,probes_sent,intel_categories,detection_chance,sender_espionage_level,target_espionage_level,target_counter_espionage_level,snapshot) VALUES (${user.memberId},${user.planetId},'success',UTC_TIMESTAMP(),1,0,0,0,0,0,'{}')`);
   await page.getByRole('link', { name: 'Rapports actifs', exact: true }).click();
   const activeRemove = entries.getByRole('button', { name: /Supprimer le rapport Espionnage/ });
-  await activeRemove.focus();
-  page.once('dialog', dialog => dialog.dismiss());
-  await page.keyboard.press('Enter');
+  await cancelReportRemovalWithKeyboard(page, activeRemove);
   await expect(entries).toHaveCount(1);
+  expect(queryIsolatedSql(project, `SELECT COUNT(*) FROM report_archive WHERE player_universe_id=${user.memberId} AND removed_at IS NOT NULL AND archived_at IS NULL`)).toBe('0');
   page.once('dialog', dialog => dialog.accept());
   await activeRemove.click();
   await expect(entries).toHaveCount(0);
