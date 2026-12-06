@@ -12,7 +12,7 @@ use App\Service\Player\{FirstStepsView, LeaderboardService, PreferencesService, 
 use App\Service\Catalog\GameCatalog;
 use App\Service\Guild\{GuildHallFunding, GuildRelayTraffic};
 use App\Service\Market\{MarketTerms, MarketTraffic};
-use App\Service\Fleet\{GalaxyGeometry, IntergalacticDeparturePolicy, MovementCalculator};
+use App\Service\Fleet\{FleetService, GalaxyGeometry, IntergalacticDeparturePolicy, MovementCalculator};
 use App\Manager\GameManager;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\{Request, Response, JsonResponse};
@@ -591,7 +591,7 @@ final class ColonyController extends AbstractController
                 $mapCorridorError = $error->getMessage();
             }
         }
-        $mapIntergalacticAttacks = [];
+        $mapAttacks = [];
         $mapStock = [];
         $mapFleetLimit = max(1, (int) ($catalog->forUniverse($m->universe)['limits']['max_fleet_size'] ?? 1000000));
         if ($mapOrigin) {
@@ -603,6 +603,8 @@ final class ColonyController extends AbstractController
             }
         }
         $mapMissionShips = [];
+        $preferredProbes = (int) ($m->player->preferences['galaxySpyQuantity'] ?? PreferencesService::DEFAULTS['galaxySpyQuantity']);
+        $remainingProbes = min($mapFleetLimit, FleetService::QUICK_SPY_LIMIT, max(1, $preferredProbes));
         foreach (['probe', 'colony_ship'] as $slug) {
             foreach (GameCatalog::TIERS as $tier) {
                 $quantity = $mapStock[$slug][$tier] ?? 0;
@@ -612,6 +614,11 @@ final class ColonyController extends AbstractController
                         'label' => $catalog->getTierForUniverse($m->universe, 'ships', $slug, $tier)['label'],
                         'quantity' => $quantity,
                     ];
+                    if ($slug === 'probe') {
+                        $selected = min($remainingProbes, $quantity);
+                        $mapMissionShips[$slug][$tier]['selected'] = $selected;
+                        $remainingProbes -= $selected;
+                    }
                 }
             }
         }
@@ -644,15 +651,14 @@ final class ColonyController extends AbstractController
         $mapOccupations = [];
         $mapConquerable = [];
         $mapReinforceable = [];
-        $mapContestable = [];
         // Partager les lectures de protection par commandant, comme dans le sélecteur de destinations.
-        $crossAttackFilter = $mapIntergalactic && $mapCorridorError === null
+        $attackFilter = $mapOrigin !== null && $mapCorridorError === null
             ? $this->combats->attackFilter($m, candidates: $discoveredPlanets)
             : null;
         foreach ($systems as $row) {
             foreach ($row['planets'] as $planet) {
-                if ($crossAttackFilter !== null && $planet->owner?->id !== $m->id) {
-                    $mapIntergalacticAttacks[$planet->id] = $crossAttackFilter($planet);
+                if ($attackFilter !== null && ($planet->npcPlanet || $planet->owner !== null) && $planet->owner?->id !== $m->id) {
+                    $mapAttacks[$planet->id] = $attackFilter($planet);
                 }
                 if (!$mapIntergalactic && ($planet->npcPlanet || $planet->owner?->isForgotten())) {
                     $mapConquerable[$planet->id] = $this->combats->canConquer($m, $planet);
@@ -664,7 +670,6 @@ final class ColonyController extends AbstractController
                 $mapOccupations[$planet->id] = $occupation;
                 if (!$mapIntergalactic) {
                     $mapReinforceable[$planet->id] = $this->combats->canDefend($m, $planet);
-                    $mapContestable[$planet->id] = $this->combats->canAttack($m, $planet);
                 }
             }
         }
@@ -768,7 +773,7 @@ final class ColonyController extends AbstractController
             'map_origin' => $mapOrigin,
             'map_intergalactic' => $mapIntergalactic,
             'map_corridor_error' => $mapCorridorError,
-            'map_intergalactic_attacks' => $mapIntergalacticAttacks,
+            'map_attacks' => $mapAttacks,
             'map_tiers' => $catalog->tiers(),
             'map_mission_ships' => $mapMissionShips,
             'map_fleet_limit' => $mapFleetLimit,
@@ -791,7 +796,6 @@ final class ColonyController extends AbstractController
             'map_occupations' => $mapOccupations,
             'map_conquerable' => $mapConquerable,
             'map_reinforceable' => $mapReinforceable,
-            'map_contestable' => $mapContestable,
             'map_can_colonize' => $hasColonySlot && !empty($mapMissionShips['colony_ship']),
             'map_can_spy' => !empty($mapMissionShips['probe']),
             'map_can_explore' => !empty($mapMissionShips['probe']),

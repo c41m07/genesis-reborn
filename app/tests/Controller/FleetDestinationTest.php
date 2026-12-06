@@ -226,6 +226,7 @@ final class FleetDestinationTest extends WebTestCase
         $superior->slug = 'probe';
         $superior->tier = 'superior';
         $superior->quantity = 3;
+        $this->home->owner->player->preferences['galaxySpyQuantity'] = 12;
         $this->em->persist($superior);
         $this->em->flush();
         $this->client->request('GET', '/planetes/' . $this->home->id);
@@ -235,6 +236,7 @@ final class FleetDestinationTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertCount(1, $forms);
         self::assertSame(['10', '0', '3'], $forms->filter('input[type="number"]')->extract(['max']));
+        self::assertSame(['10', '0', '2'], $forms->filter('input[type="number"]')->extract(['value']));
         self::assertCount(1, $forms->filter('input[name="probes[intermediate]"]:disabled'));
         $before = $this->quickMissionFuel();
         $params = $forms->form()->getPhpValues();

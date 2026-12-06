@@ -6,12 +6,13 @@ use App\Service\Report\ReportReception;
 use App\Validator\DTO\PreferencesData;
 final class PreferencesService
 {
-    public const DEFAULTS=['timezone'=>'Europe/Paris','reducedMotion'=>false,'realtimeNotifications'=>true,'theme'=>'dark','showLockedItems'=>false,'galaxySpySpeed'=>1.0,'galaxyColonizeSpeed'=>1.0,'transportReception'=>'allies','firstStepsGuide'=>true];
+    public const DEFAULTS=['timezone'=>'Europe/Paris','reducedMotion'=>false,'realtimeNotifications'=>true,'theme'=>'dark','showLockedItems'=>false,'galaxySpySpeed'=>1.0,'galaxySpyQuantity'=>1,'galaxyColonizeSpeed'=>1.0,'transportReception'=>'allies','firstStepsGuide'=>true];
     public function __construct(private GameManager $manager){}
     private function preferencesFor(Player $player):array
     { return array_replace(self::DEFAULTS, $player->preferences ?? [], ['timezone' => PlayerTime::timezone($player)]); }
     public function hydrate(Player $player,PreferencesData $data):void
     { $prefs=$this->preferencesFor($player);$data->transportReception=$prefs['transportReception'];$data->timezone=$prefs['timezone'];$data->theme=$prefs['theme'];$data->reducedMotion=(bool)$prefs['reducedMotion'];$data->realtimeNotifications=(bool)$prefs['realtimeNotifications'];$data->showLockedItems=(bool)$prefs['showLockedItems'];$data->galaxySpySpeed=(float)$prefs['galaxySpySpeed'];$data->galaxyColonizeSpeed=(float)$prefs['galaxyColonizeSpeed'];
+        $data->galaxySpyQuantity = (int) $prefs['galaxySpyQuantity'];
         $data->reportReception = array_replace(
             array_fill_keys(array_keys(ReportReception::LABELS), ReportReception::NORMAL),
             ReportReception::normalize($prefs[ReportReception::KEY] ?? null),
@@ -24,7 +25,7 @@ final class PreferencesService
                 throw new \DomainException('Préférence de réception des rapports invalide.');
             }
         }
-        $this->manager->transaction(function()use($player,$data){$this->manager->lock($player);$player->preferences=array_replace($player->preferences,['timezone'=>$data->timezone,'reducedMotion'=>$data->reducedMotion,'realtimeNotifications'=>$data->realtimeNotifications,'theme'=>$data->theme,'showLockedItems'=>$data->showLockedItems,'galaxySpySpeed'=>$data->galaxySpySpeed,'galaxyColonizeSpeed'=>$data->galaxyColonizeSpeed,'transportReception'=>$data->transportReception]);
+        $this->manager->transaction(function()use($player,$data){$this->manager->lock($player);$player->preferences=array_replace($player->preferences,['timezone'=>$data->timezone,'reducedMotion'=>$data->reducedMotion,'realtimeNotifications'=>$data->realtimeNotifications,'theme'=>$data->theme,'showLockedItems'=>$data->showLockedItems,'galaxySpySpeed'=>$data->galaxySpySpeed,'galaxySpyQuantity'=>$data->galaxySpyQuantity,'galaxyColonizeSpeed'=>$data->galaxyColonizeSpeed,'transportReception'=>$data->transportReception]);
             $reception = ReportReception::normalize($data->reportReception);
             if ($reception === []) {
                 unset($player->preferences[ReportReception::KEY]);

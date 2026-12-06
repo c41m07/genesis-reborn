@@ -1086,7 +1086,9 @@ absent. Les résultats sont paginés par 50 et les dates utilisent le fuseau cho
 
 Dans la liste des renseignements et dans le rapport, l’expéditeur voit le propriétaire observé à l’arrivée. Pour les anciens rapports, le nom est affiché lorsque la date d’acquisition confirme la possession de la planète. Les coordonnées du rapport ouvrent son système sur la carte. Dans un nouveau rapport de détection reçu, le défenseur voit le nom de l’expéditeur si le système d’origine lui était connu lors de la détection.
 
-Depuis les deux vues de Galaxie, l’envoi rapide permet de combiner les rangs dans la limite de 100 sondes au total et de la taille de flotte autorisée. Le stock de la colonie de départ est vérifié pour chaque rang au départ.
+Depuis les deux vues de Galaxie, l’envoi rapide permet de combiner les rangs dans la limite de 100 sondes au total et de la taille de flotte autorisée. Le stock de la colonie de départ est vérifié pour chaque rang au départ. Dans Préférences → Raccourcis de la galaxie, le joueur peut définir un total de 1 à 100 sondes (1 par défaut). La fiche présélectionne les sondes disponibles du rang le plus bas au plus élevé, dans les limites du stock et de la flotte. Chaque quantité reste modifiable avant l’envoi.
+
+Sur une planète découverte et attaquable, « Attaquer » ouvre la préparation de flotte depuis la colonie active, avec la mission et la destination renseignées. Le même raccourci figure dans le rapport de vos sondes ou le rapport privé d’un combat sur cette planète. Le départ exige la confirmation habituelle.
 
 Le risque de détection de base vaut 50 % pour une sonde Basique, 40 % pour une Intermédiaire et 30 % pour une Supérieure. Pour plusieurs rangs, prendre la moyenne pondérée par leurs quantités, sans arrondi intermédiaire.
 

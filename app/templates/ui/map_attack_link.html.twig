@@ -1,0 +1,4 @@
+{% if map_attacks[p.id]|default(false) %}
+    <a class="{{ map_action_class }}" href="{{ path('app_fleet_prepare', {origin:map_origin.id, mission:'attack', planet:p.id}) }}">Attaquer</a>
+    {% if map_occupations[p.id]|default(null) and not map_intergalactic %}<small>{{ map_reinforceable[p.id]|default(false) ? 'Attaque des forces restantes.' : 'Contestation de l’occupation.' }}</small>{% endif %}
+{% endif %}

@@ -8,6 +8,10 @@ La carte et sa légende distinguent les neuf positions et les relations diplomat
 
 Les devis de flotte et du Hall indiquent les places disponibles contre la cible. La vérification à l’envoi protège la dernière place lorsque deux commandants partent simultanément. Les compteurs commencent avec les nouveaux ordres. Pour activer ce lot sur une base existante, appliquer la migration `Version20261206143000` après autorisation et vérification de la sauvegarde. [Paliers de score, riposte et quotas](REGLES.md#attaques-entre-joueurs).
 
+## Raccourcis d’attaque et d’espionnage — 6 décembre 2026
+
+Depuis la fiche Galaxie, un rapport de vos sondes ou un rapport privé de combat, le bouton Attaquer prépare une mission depuis la colonie active. Les préférences règlent le nombre de sondes présélectionnées.
+
 ## Renseignements du Relais — 6 décembre 2026
 
 Vue générale et le Hall présentent la force totale des attaques reçues et des mouvements alliés. L’heure et le temps restant se lisent ensemble dans les encarts existants. [Règles de surveillance](REGLES.md#surveillance-des-colonies-menacées).
