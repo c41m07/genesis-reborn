@@ -69,6 +69,7 @@ final class CombatEventService
         private \App\Service\Fleet\FleetFuelExpenseRecorder $fuelExpenses,
         private TimedBoostEffects $timedBoosts,
         private FleetNavigation $navigation,
+        private \App\Repository\AttackCommitmentRepository $commitments,
     ) {}
 
     public function canAttack(PlayerUniverse $attacker, Planet $target, ?\DateTimeImmutable $departedAt = null): bool
@@ -118,7 +119,7 @@ final class CombatEventService
         };
     }
 
-    private function canAttackCommander(PlayerUniverse $attacker, PlayerUniverse $defender, ?\DateTimeImmutable $departedAt, ?int &$attackerScore): bool
+    private function canAttackCommander(PlayerUniverse $attacker, PlayerUniverse $defender, ?\DateTimeImmutable $departedAt, ?array &$attackerScore): bool
     {
         if ($defender->universe->id !== $attacker->universe->id || $this->relations->allied($attacker, $defender)) return false;
         if ($this->vacations->isActive($attacker) || $this->vacations->isActive($defender)) return false;
@@ -130,10 +131,13 @@ final class CombatEventService
         $defenderProtection = $row['protection'] ?? $this->playerProtection->status($defender, $defenderScore);
         if ($defenderProtection['active']) return false;
         if (($defenderProtection['status'] ?? null) === 'inactive') return true;
-        $attackerScore ??= $this->leaderboard->scoreFor($attacker)['total_points'] ?? 0;
-        $ratio = max(1.0, (float) ($protection['attacker_score_ratio'] ?? 5));
-        return $attackerScore <= max(1, $defenderScore) * $ratio
-            || $this->repo->hasRecentAttack($defender, $attacker, $departedAt ?? $this->clock->now());
+        if ($defenderScore >= AttackStrength::UNRESTRICTED_FROM) return true;
+        $attackerScore ??= $this->leaderboard->scoreFor($attacker) ?? [];
+        $at = ($departedAt ?? $this->clock->now())->setTimezone(new \DateTimeZone('UTC'));
+        return AttackStrength::allows($attackerScore['total_points'] ?? 0, $defenderScore,
+            $attackerScore['fleet_points'] ?? 0, $row['fleet_points'] ?? 0, $protection['attacker_score_ratio'] ?? 5)
+            || $this->commitments->hasRecentDeparture($defender, $attacker, $at)
+            || $this->repo->hasRecentAttack($defender, $attacker, $at);
     }
 
     public function canConquer(PlayerUniverse $attacker, ?Planet $target): bool

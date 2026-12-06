@@ -23,7 +23,7 @@ $layout-utilities: (
   "flex-shrink": 0, "position": (relative, absolute), "top": 0, "width": 100,
   "height": 100, "padding": 0, "border": 0, "rounded": circle, "overflow": hidden,
   "margin-start": auto, "margin": 0, "margin-bottom": 3, "gap": (2, 3), "object-fit": cover,
-  "text-align": (center, end), "text-decoration": none
+  "text-align": (center, end), "text-decoration": (none, underline), "color": reset
 );
 
 :where(main, .bootstrap-navigation, .entry-public-header) {

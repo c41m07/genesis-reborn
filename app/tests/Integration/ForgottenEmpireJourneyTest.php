@@ -146,7 +146,8 @@ final class ForgottenEmpireJourneyTest extends WebTestCase
         $this->client->loginUser($this->player);
         foreach(['/carte','/carte-v2'] as $route) {
             $this->client->request('GET',$route.'?system='.$this->planet->solarSystem->id.'&galaxy='.$this->planet->solarSystem->galaxy->id);self::assertResponseIsSuccessful();
-            self::assertSelectorExists('a[href="/flottes/preparer?mission=attack&planet='.$this->planet->id.'"]');
+            // La carte transmet la colonie de départ avec la cible au formulaire de flotte.
+            self::assertSelectorExists('a[href="/flottes/preparer?origin='.$newHome->id.'&mission=attack&planet='.$this->planet->id.'"]');
             self::assertSelectorExists('a[href="/flottes/preparer?mission=conquer&planet='.$this->planet->id.'"]');
             self::assertSelectorNotExists('a[href="/flottes/preparer?mission=defend&planet='.$this->planet->id.'"]');
         }
@@ -155,7 +156,7 @@ final class ForgottenEmpireJourneyTest extends WebTestCase
         foreach(['/carte','/carte-v2'] as $route) {
             $this->client->request('GET',$route.'?system='.$this->planet->solarSystem->id.'&galaxy='.$this->planet->solarSystem->galaxy->id);self::assertResponseIsSuccessful();
             self::assertSelectorExists('a[href="/flottes/preparer?mission=defend&planet='.$this->planet->id.'"]');
-            self::assertSelectorNotExists('a[href="/flottes/preparer?mission=attack&planet='.$this->planet->id.'"]');
+            self::assertSelectorNotExists('a[href^="/flottes/preparer?"][href*="mission=attack"][href$="&planet='.$this->planet->id.'"]');
             self::assertSelectorNotExists('a[href="/flottes/preparer?mission=conquer&planet='.$this->planet->id.'"]');
         }
         $this->planet=$this->em->find(Planet::class,$this->planet->id);

@@ -385,7 +385,8 @@ test('Relais du Hall : renforts alliés et rupture du traité', async ({page, br
             INSERT INTO guild_hall_building (hall_id,slug,level) SELECT id,'relay',1 FROM guild_hall WHERE guild_id=${own.guild};
             INSERT INTO fleet (player_universe_id,home_planet_id,destination_id,destination_system_id,status,mission,speed_ratio,cargo,reserved_fuel,orbit_fuel,orbit_duration_seconds,travel_seconds,departure_at,arrival_at,dispatch_token)
                 SELECT h.owner_id,h.id,t.id,t.solar_system_id,'traveling','orbit',1,'{}',0,0,3600,3600,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 HOUR),UUID()
-                FROM planet h JOIN planet t ON t.id=${own.planet} WHERE h.id=${ally.planet};`);
+                FROM planet h JOIN planet t ON t.id=${own.planet} WHERE h.id=${ally.planet};
+            INSERT INTO fleet_ship (fleet_id,slug,tier,quantity) VALUES (LAST_INSERT_ID(),'fighter','basic',12);`);
         await page.goto('/guildes/hall/installations/relay');
         const relay = page.locator('#hall-relay');
         const refresh = relay.getByRole('button', {name:'Actualiser les contacts'});
@@ -396,6 +397,9 @@ test('Relais du Hall : renforts alliés et rupture du traité', async ({page, br
             await expect(relay.getByRole('heading', {name:'Mouvements de flotte alliés'})).toBeVisible();
             await expect(relay.locator('.fleet-info-panel li')).toContainText('Mise en orbite');
             await expect(relay.locator('.fleet-info-panel li')).toContainText(ally.commander);
+            await expect(relay.locator('.fleet-info-panel li')).toContainText('12 vaisseaux');
+            await expect(relay.locator('.fleet-info-panel li time')).toHaveText(/à \d{2}:\d{2}:\d{2}/);
+            await expect(relay.locator('.fleet-info-panel li [data-relay-remaining]')).toContainText('dans');
             await refresh.focus();
             await expect(refresh).toBeFocused();
             expect(await relay.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
@@ -409,8 +413,12 @@ test('Relais du Hall : renforts alliés et rupture du traité', async ({page, br
         const fullWidth = (await info.boundingBox()).width;
         runIsolatedSql(project, `INSERT INTO fleet (player_universe_id,home_planet_id,destination_id,destination_system_id,status,mission,speed_ratio,cargo,reserved_fuel,orbit_fuel,orbit_duration_seconds,travel_seconds,departure_at,arrival_at,dispatch_token)
             SELECT h.owner_id,h.id,t.id,t.solar_system_id,'traveling','attack',1,'{}',0,0,0,4200,DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 HOUR),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 10 MINUTE),UUID()
-            FROM planet h JOIN planet t ON t.id=${ally.planet} WHERE h.id=${rival}`);
+            FROM planet h JOIN planet t ON t.id=${ally.planet} WHERE h.id=${rival};
+            INSERT INTO fleet_ship (fleet_id,slug,tier,quantity) VALUES (LAST_INSERT_ID(),'fighter','basic',37);`);
         await expect(urgent).toBeVisible({timeout:15000});
+        await expect(urgent).toContainText('37 vaisseaux');
+        await expect(urgent.getByText('Impact le', {exact:false}).first()).toBeVisible();
+        await expect(urgent.locator('[data-relay-remaining]')).toContainText('dans');
         const left = await urgent.boundingBox();
         const right = await info.boundingBox();
         expect(Math.abs(left.y - right.y)).toBeLessThan(2);
@@ -418,8 +426,21 @@ test('Relais du Hall : renforts alliés et rupture du traité', async ({page, br
         expect(Math.abs(left.width - right.width)).toBeLessThan(2);
         expect(fullWidth).toBeGreaterThan(left.width + right.width);
         await page.setViewportSize({width:390,height:844});
-        const top = await urgent.boundingBox();
-        expect((await info.boundingBox()).y).toBeGreaterThanOrEqual(top.y + top.height);
+        for (const theme of ['dark', 'light']) {
+            runIsolatedSql(project, "UPDATE player u JOIN player_universe m ON m.player_id=u.id JOIN planet p ON p.owner_id=m.id SET u.preferences=JSON_SET(IF(JSON_TYPE(u.preferences)='OBJECT',u.preferences,JSON_OBJECT()),'$.theme','" + theme + "') WHERE p.id=" + own.planet);
+            await page.reload();
+            await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
+            await expect(urgent).toContainText('37 vaisseaux');
+            await expect(info).toContainText('12 vaisseaux');
+            const top = await urgent.boundingBox();
+            expect((await info.boundingBox()).y).toBeGreaterThanOrEqual(top.y + top.height);
+            for (const panel of [urgent, info]) {
+                expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+            }
+            const galaxyLink = urgent.getByRole('link', {name:'Voir sur Galaxie'});
+            await galaxyLink.focus();
+            await expect(galaxyLink).toBeFocused();
+        }
         await page.goto('/guildes/hall/installations/relay');
         runIsolatedSql(project, `UPDATE guild_relation SET status='neutral' WHERE guild_a_id=${own.guild} AND guild_b_id=${ally.guild}`);
         await expect(relay).toContainText('Aucun mouvement de flotte allié', {timeout:15000});
@@ -430,4 +451,50 @@ test('Relais du Hall : renforts alliés et rupture du traité', async ({page, br
     } finally {
         await alliedContext.close();
     }
+});
+
+
+test('Le système avec un Hall installé affiche un point vert dans son anneau de colonie', async ({page}) => {
+    test.skip(process.env.GUILD_HALL_BROWSER_FIXTURE !== '1', 'Hall activé dans la pile isolée.');
+    const project = process.env.BROWSER_ROUTER;
+    const key = crypto.randomUUID().slice(0, 8);
+    await register(page, key);
+    const colony = Number(new URL(page.url()).pathname.split('/').pop());
+    await page.goto('/guildes/creer');
+    await page.getByLabel('Nom de votre nouvelle guilde').fill('Observatoire ' + key);
+    await page.getByLabel('Tag de la guilde', {exact:true}).fill('OBS');
+    await page.getByRole('button', {name:'Fonder une guilde'}).click();
+    const guild = Number(queryIsolatedSql(project, 'SELECT g.id FROM guild g JOIN planet p ON p.owner_id=g.leader_id WHERE p.id=' + colony));
+    const system = Number(queryIsolatedSql(project, 'SELECT solar_system_id FROM planet WHERE id=' + colony));
+    runIsolatedSql(project, `INSERT INTO guild_hall (guild_id,solar_system_id,required_strength,required_donors,minimum_donor_strength,strength,revision,started_at,placed_at)
+        VALUES (${guild},${system},32,1,1,32,1,UTC_TIMESTAMP(),UTC_TIMESTAMP())
+        ON DUPLICATE KEY UPDATE solar_system_id=VALUES(solar_system_id),placed_at=UTC_TIMESTAMP()`);
+    await page.addInitScript(() => {
+        const arc = CanvasRenderingContext2D.prototype.arc;
+        const stroke = CanvasRenderingContext2D.prototype.stroke;
+        const lastArc = new WeakMap();
+        CanvasRenderingContext2D.prototype.arc = function (x, y, ...rest) {
+            lastArc.set(this, {x, y});
+            return arc.call(this, x, y, ...rest);
+        };
+        CanvasRenderingContext2D.prototype.stroke = function (...args) {
+            if (this.canvas.classList.contains('gv2-canvas--galaxy') && this.strokeStyle === '#00e676') {
+                window.ownedSystemCenter = lastArc.get(this);
+            }
+            return stroke.apply(this, args);
+        };
+    });
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.goto('/carte-v2?system=' + system);
+    const canvas = page.locator('.gv2-canvas--galaxy');
+    await expect(page.locator('.gv2-system-panel [data-system-guild-hall]')).toContainText('[OBS]');
+    await expect.poll(() => canvas.evaluate(element => {
+        const point = window.ownedSystemCenter;
+        if (!point) return [];
+        const bounds = element.getBoundingClientRect();
+        const x = Math.round(point.x * element.width / bounds.width);
+        const y = Math.round(point.y * element.height / bounds.height);
+        return Array.from(element.getContext('2d').getImageData(x, y, 1, 1).data);
+    })).toEqual([0, 230, 118, 255]);
+    await canvas.screenshot({path:'output/playwright/galaxy-hall-sectors.png'});
 });

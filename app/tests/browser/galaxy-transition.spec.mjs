@@ -188,36 +188,44 @@ test('Le système possédé garde son anneau vert et son libellé, sans maison ;
   expect(text).toEqual([ownedLabel]);
 });
 
-test('Les quatre quarts fixes suivent les catégories découvertes, les modes et les filtres', () => {
-  const gray = '#a4acb8';
-  const state = { mapMode: 'exploration', hiddenMarkers: new Set(), npcMarker: GalaxyController.prototype.npcMarker };
-  const system = { known: true, planets: ['npc', 'allied', 'neutral', 'enemy'].map(relation => ({ relation, conquestLevel: 5 })) };
-  const quarters = () => GalaxyController.prototype.systemQuarters.call(state, system);
-  expect(quarters()).toEqual(['#ff8a00', '#00e676', gray, '#ff3344']);
-  expect(GalaxyController.prototype.systemQuarters.call(state, { ...system, known: false })).toEqual([gray, gray, gray, gray]);
-  state.hiddenMarkers.add('allied');
-  expect(quarters()).toEqual(['#ff8a00', gray, gray, '#ff3344']);
+test('Les neuf positions gardent la relation du classement et répondent aux filtres', () => {
+  const markerColors = { own: 'cyan', guild: 'blue', enemy: 'red', neutral: 'gray', defense: 'teal', npc: 'orange' };
+  const state = Object.assign(Object.create(GalaxyController.prototype), {markerColors, hiddenMarkers: new Set(), mapMode:'exploration'});
+  const system = { known:true, planets: [
+    {position:9,relation:'guild'}, {position:3,relation:'npc',conquestLevel:5}, {position:5,relation:'neutral'},
+    {position:1,relation:'own'}, {position:7,relation:'enemy'}, {position:4,relation:'uninhabited'}, {position:8,relation:'defense'},
+  ] };
+  expect(state.sectorColors(system)).toEqual(['cyan',null,'orange',null,'gray',null,'red','teal','blue']);
+  expect(state.sectorColors({...system, known:false})).toEqual(Array(9).fill(null));
   state.mapMode = 'players';
-  expect(quarters()).toEqual([gray, gray, gray, '#ff3344']);
+  state.hiddenMarkers.add('guild');
+  expect(state.sectorColors(system)).toEqual(['cyan',null,null,null,'gray',null,'red','teal',null]);
   state.mapMode = 'npc';
-  expect(quarters()).toEqual(['#9555ff', gray, gray, gray]);
+  expect(state.sectorColors(system)).toEqual(['cyan',null,'#9555ff',null,null,null,null,null,null]);
   state.hiddenMarkers.add('npc-medium');
-  expect(quarters()).toEqual([gray, gray, gray, gray]);
+  state.hiddenMarkers.add('own');
+  expect(state.sectorColors(system)).toEqual(Array(9).fill(null));
 });
 
-test('Le disque garde quatre secteurs égaux et un anneau extérieur détaché', () => {
-  const arcs = [], fills = [];
+test('Les secteurs partent de midi dans le sens horaire et le Hall occupe le centre', () => {
+  const arcs = [], fills = [], dividers = [];
   const ctx = {
-    save() {}, restore() {}, beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, stroke() {},
-    arc(...args) { arcs.push(args); }, fill() { fills.push(this.fillStyle); },
+    save() {}, restore() {}, beginPath() {}, closePath() {}, moveTo() {}, stroke() {},
+    lineTo(x,y) { dividers.push([x,y]); }, arc(...args) { arcs.push(args); }, fill() { fills.push(this.fillStyle); },
   };
-  const colors = ['#ff8a00', '#00e676', '#a4acb8', '#ff3344'];
-  GalaxyController.prototype.drawSystemDisk.call({ systemQuarters: () => colors }, ctx, { known: true, planets: [] }, { x: 25, y: 40 }, 11, false);
-  expect(fills).toEqual(colors);
-  expect(arcs).toHaveLength(6);
-  expect(arcs[5].slice(0, 3)).toEqual([25, 40, 14]);
-  for (const arc of arcs.slice(0, 5)) expect(arc.slice(0, 3)).toEqual([25, 40, 11]);
-  for (const arc of arcs.slice(0, 4)) expect(arc[4] - arc[3]).toBeCloseTo(Math.PI / 2);
+  const colors = ['cyan', null, null, null, 'gray', null, null, null, 'red'];
+  const state = {sectorColors: () => colors};
+  GalaxyController.prototype.drawSystemDisk.call(state, ctx, {known:true, planets:[], hall:{tag:'ORB'}}, {x:25,y:40}, 11, false);
+  expect(fills).toEqual(['cyan','gray','red','#00e676']);
+  expect(dividers).toHaveLength(9);
+  expect(dividers[0]).toEqual([25,29]);
+  [0,4,8].forEach((index, i) => {
+    expect(arcs[i].slice(0,3)).toEqual([25,40,11]);
+    expect(arcs[i][3]).toBeCloseTo(-Math.PI/2 + index*2*Math.PI/9);
+    expect(arcs[i][4]-arcs[i][3]).toBeCloseTo(2*Math.PI/9);
+  });
+  expect(arcs[3][2]).toBeCloseTo(11 * .28);
+  expect(arcs.at(-1).slice(0,3)).toEqual([25,40,14]);
 });
 
 test('Le résumé ne révèle aucun contenu inconnu et compte les planètes avec leurs niveaux PNJ', () => {
@@ -408,7 +416,7 @@ test('Les deux vues utilisent les coordonnées du serveur sans modifier la géog
 });
 
 
-test('Le cercle extérieur des systèmes possédés reste vert sans modifier leurs quarts', () => {
+test('Le cercle extérieur des systèmes possédés reste vert sans modifier leurs secteurs', () => {
   for (const owned of [false, true]) for (const hovered of [false, true]) {
     const fills = [], strokes = [];
     const ctx = {
@@ -416,7 +424,7 @@ test('Le cercle extérieur des systèmes possédés reste vert sans modifier leu
       fill() { fills.push(this.fillStyle); }, stroke() { strokes.push(this.strokeStyle); },
     };
     const colors = ['#ff8a00', '#00e676', '#b4c2d2', '#ff3344'];
-    const state = { systemQuarters: () => colors };
+    const state = { sectorColors: () => colors };
     GalaxyController.prototype.drawSystemDisk.call(state, ctx, { known: true, planets: [{ ownedByCurrentPlayer: owned }] }, { x: 20, y: 30 }, 10, hovered);
     expect(fills).toEqual(colors);
     expect(strokes.at(-1)).toBe(owned ? '#00e676' : (hovered ? 'rgba(202,232,255,.9)' : 'rgba(157,202,239,.5)'));

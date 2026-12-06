@@ -23,6 +23,7 @@ final readonly class GuildCommandSortieDeparture
         private GuildCommandSortieQuote $quote,
         private GuildHallStockStore $stock,
         private FleetDispatch $dispatch,
+        private \App\Service\Combat\AttackQuota $quota,
         private FleetNavigation $navigation,
         private ClockInterface $clock,
     ) {
@@ -56,6 +57,7 @@ final readonly class GuildCommandSortieDeparture
             foreach ($fleets as $fleet) {
                 $route = $quote['routes'][$fleet->id];
                 $dock = $this->departLocked($fleet, $target, $ratio, $route['outbound']['navigation'], $arrival, $route['reserved_hall_fuel']);
+                $this->quota->reserveLocked($fleet, $target->owner, $guildId);
                 $consents[$fleet->id]->recordSortie($fleet->dispatchToken, [
                     'hall_return' => $route['hall_return']['navigation'],
                     'colony_return' => $route['colony_return']['navigation'],

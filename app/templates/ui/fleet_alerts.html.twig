@@ -14,7 +14,10 @@
                 <div>{{ a.coordinates }}{% if not a.own and a.owner %} · {{ a.owner }}{% endif %}
                     {% if a.attacker and a.appearance is not defined %} · Attaquant : {{ a.attacker }}{% endif %}
                     {% if a.orbit %} · Votre flotte est sur place{% endif %}
-                    {% if a.arrival %} · <span>Impact prévu le <time datetime="{{ a.arrival }}" data-watch-impact>{{ a.arrival|date('d/m à H:i:s', timezone) }}</time></span>{% endif %}
+                    {% if a.details is defined %}
+                        · {{ a.details.mission }} · Départ : {{ a.details.origin ?? 'Origine inconnue' }}
+                        <div>{{ _self.strength(a.details) }} · {{ _self.arrival(a.arrival, timezone, 'Impact') }}</div>
+                    {% elseif a.arrival %} · <span>Impact prévu le <time datetime="{{ a.arrival }}" data-watch-impact>{{ a.arrival|date('d/m à H:i:s', timezone) }}</time></span>{% endif %}
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-3">
@@ -38,7 +41,7 @@
         {% for flight in movements %}
             <li><strong>{{ flight.mission }}</strong> · {{ flight.commander }} ({{ flight.origin ?? 'Origine inconnue' }})
                 → {{ flight.host }} ({{ flight.destination ?? 'Destination inconnue' }})
-                · Arrivée le <time datetime="{{ flight.arrival|date('c', 'UTC') }}">{{ flight.arrival|date('d/m à H:i:s', timezone) }}</time></li>
+                <div>{{ _self.strength(flight) }} · {{ _self.arrival(flight.arrival, timezone, 'Arrivée') }}</div></li>
         {% endfor %}
     </ul>
     {% if limited|default(false) %}<p>Seules les {{ movements|length }} prochaines arrivées sont affichées.</p>{% endif %}
@@ -46,3 +49,11 @@
 {% elseif relayPanel|default(false) %}
     <p class="muted">Aucun mouvement de flotte allié à signaler.</p>
 {% endif %}
+
+{% macro strength(fleet) -%}
+    {{ fleet.shipCount|number_format(0, ',', ' ') }} vaisseau{{ fleet.shipCount > 1 ? 'x' }} · {{ fleet.fleetPoints|number_format(0, ',', ' ') }} point{{ fleet.fleetPoints > 1 ? 's' }}
+{%- endmacro %}
+
+{% macro arrival(instant, timezone, label) -%}
+    {{ label }} le <time datetime="{{ instant|date('c', 'UTC') }}">{{ instant|date('d/m à H:i:s', timezone) }}</time><span data-relay-remaining="{{ instant|date('c', 'UTC') }}"></span>
+{%- endmacro %}

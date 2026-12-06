@@ -16,6 +16,21 @@ final class GameRepository
     {
     }
 
+    /**
+     * @param array<Fleet|int> $fleets
+     * @return array<int,list<FleetShip>>
+     */
+    public function shipsByFleet(array $fleets): array
+    {
+        $ships = [];
+        foreach (array_chunk($fleets, 250) as $batch) {
+            foreach ($this->all(FleetShip::class, ['fleet' => $batch]) as $ship) {
+                $ships[$ship->fleet->id][] = $ship;
+            }
+        }
+        return $ships;
+    }
+
     /** @return array{action: string, proposal: ?string, actorId: int, actorGuildId: int}|null */
     public function latestGuildTreatyEvent(int $universeId, int $guildAId, int $guildBId): ?array
     {
@@ -1111,13 +1126,16 @@ final class GameRepository
      * @param list<int>|null $ownerIds
      * @return list<Planet>
      */
-    public function discoveredPlanets(PlayerUniverse $membership, ?array $systemIds = null, ?array $ownerIds = null): array
+    public function discoveredPlanets(PlayerUniverse $membership, ?array $systemIds = null, ?array $ownerIds = null, bool $occupiedOnly = false): array
     {
         if ($systemIds === [] || $ownerIds === []) {
             return [];
         }
         // La découverte et l’univers sont filtrés en base, avant toute sérialisation.
         $query = $this->em->createQueryBuilder()->select('p', 's', 'g', 'owner', 'player', 'former')->from(Planet::class, 'p')->join('p.solarSystem', 's')->join('s.galaxy', 'g')->leftJoin('p.owner', 'owner')->leftJoin('owner.player', 'player')->leftJoin('owner.formerPlayer', 'former')->join(PlayerDiscovery::class, 'd', 'WITH', 'd.solarSystem = s AND d.playerUniverse = :membership')->where('g.universe = :universe')->setParameter('membership', $membership)->setParameter('universe', $membership->universe);
+        if ($occupiedOnly) {
+            $query->andWhere('p.npcPlanet = true OR p.owner IS NOT NULL');
+        }
         if ($ownerIds !== null) {
             $query->andWhere('owner.id IN (:owners)')->andWhere('owner.universe = :universe')->setParameter('owners', $ownerIds);
         }

@@ -4,6 +4,8 @@
 
 La préparation de mission, le choix de l’escorte pirate et la page Flotte de l’empire partagent le tableau Élément / Basique / Intermédiaire / Supérieur. Chaque groupe reprend une catégorie du chantier spatial. Les familles sont triées par puissance croissante à partir du profil de base de l’univers. La valeur de tri est la moyenne de la coque, du bouclier et des dégâts d’une salve (attaque multipliée par le nombre moyen de tirs). Les égalités suivent l’identifiant de famille. Le récapitulatif cumule les unités possédées, y compris les satellites fixes, les flottes en vol, les cargos de Bourse et les escortes pirates encore réservées.
 
+Dans la fiche Galaxie, le nom et l’illustration de la sonde précèdent les trois colonnes d’espionnage. Chaque colonne réunit le stock, la quantité et Max. En exploration locale, les trois boutons restent côte à côte et indiquent quel modèle sera envoyé.
+
 Dans le récapitulatif en lecture seule, les en-têtes, noms longs et effectifs peuvent revenir à la ligne sur mobile. La dernière colonne ne réserve pas la largeur des boutons d’action du tableau générique. Les commandes des tableaux de préparation restent inchangées.
 
 Northpol et la campagne pirate emploient Composition, Destination et Confirmation. Le premier panneau garde les rangs, les stocks et les boutons Max. La destination dépend de la mission. La confirmation affiche le devis serveur et permet de reprendre la composition. Sans JavaScript, les deux premiers panneaux sont présents dans le formulaire natif.

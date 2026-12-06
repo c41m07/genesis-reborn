@@ -88,6 +88,31 @@ final class RelationResolver
         return $badges;
     }
 
+    /**
+     * @param list<\App\Entity\Planet> $visiblePlanets Planètes déjà filtrées par découverte et univers.
+     * @return array<int,string> Relation affichée pour chaque position connue.
+     */
+    public function mapPlanetRelations(PlayerUniverse $viewer, array $visiblePlanets): array
+    {
+        $owners = [];
+        foreach ($visiblePlanets as $planet) {
+            if ($planet->owner?->isPlayerControlled() && $planet->owner->universe->id === $viewer->universe->id) {
+                $owners[$planet->owner->id] = $planet->owner;
+            }
+        }
+        $ranking = $this->rankingPlayerRelations($viewer, $this->guild($viewer), array_values($owners));
+        $result = [];
+        foreach ($visiblePlanets as $planet) {
+            $result[$planet->id] = match (true) {
+                $planet->owner?->id === $viewer->id => 'own',
+                $planet->npcPlanet || $planet->owner?->isForgotten() => 'npc',
+                $planet->owner === null => 'uninhabited',
+                default => $ranking[$planet->owner->id]['relation'] ?? 'neutral',
+            };
+        }
+        return $result;
+    }
+
     /** @param list<PlayerUniverse> $peers */
     public function rankingPlayerRelations(PlayerUniverse $viewer, ?Guild $own, array $peers): array
     {

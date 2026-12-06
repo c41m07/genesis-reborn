@@ -25,6 +25,7 @@ final readonly class GuildCommandPlanning
         private CombatEventService $combat,
         private ClockInterface $clock,
         private GuildCommandSortieQuote $sortieQuote,
+        private \App\Service\Combat\AttackQuota $quota,
     ) {
     }
 
@@ -108,7 +109,7 @@ final readonly class GuildCommandPlanning
      * contrôles sous verrou avant de comparer l’empreinte du devis.
      *
      * @param list<int> $fleetIds
-     * @return array{duration:int,reserved_hall_fuel:float,confirmation:string}
+     * @return array{duration:int,reserved_hall_fuel:float,confirmation:string,guild_attack_slots:?int}
      */
     public function preview(PlayerUniverse $actor, int $guildId, int $hallId, int $planId, array $fleetIds, float $ratio): array
     {
@@ -121,6 +122,7 @@ final readonly class GuildCommandPlanning
                 $selection['plan'], $selection['hall'], $selection['fleets'], $selection['target'], $ratio, $this->clock->now(),
             );
             unset($quote['routes']);
+            $quote['guild_attack_slots'] = $selection['guild_attack_slots'];
 
             return $quote;
         });
@@ -132,7 +134,7 @@ final readonly class GuildCommandPlanning
      * écrits par l’appelant avant de rendre les verrous.
      *
      * @param list<int> $fleetIds
-     * @return array{plan:GuildCommandPlan,hall:GuildHall,target:Planet,fleets:list<Fleet>,consents:array<int,GuildCommandConsent>}|null
+     * @return array{plan:GuildCommandPlan,hall:GuildHall,target:Planet,fleets:list<Fleet>,consents:array<int,GuildCommandConsent>,guild_attack_slots:?int}|null
      */
     public function lockLaunch(PlayerUniverse $actor, int $guildId, int $hallId, int $planId, array $fleetIds, string $key): ?array
     {
@@ -141,7 +143,7 @@ final readonly class GuildCommandPlanning
 
     /**
      * @param list<int> $fleetIds
-     * @return array{plan:GuildCommandPlan,hall:GuildHall,target:Planet,fleets:list<Fleet>,consents:array<int,GuildCommandConsent>}|null
+     * @return array{plan:GuildCommandPlan,hall:GuildHall,target:Planet,fleets:list<Fleet>,consents:array<int,GuildCommandConsent>,guild_attack_slots:?int}|null
      */
     private function lockSelection(PlayerUniverse $actor, int $guildId, int $hallId, int $planId, array $fleetIds, ?string $key): ?array
     {
@@ -190,14 +192,16 @@ final readonly class GuildCommandPlanning
                 if (!$this->combat->canAttack($owner, $target, $at)) {
                     throw new \DomainException('La protection de la cible empêche au moins une flotte de participer.');
                 }
-                $owners[$consent->ownerId] = true;
+                $owners[$consent->ownerId] = 0;
             }
+            ++$owners[$consent->ownerId];
             $fleets[] = $fleet;
             // La réserve est attachée au même accord déjà verrouillé, pas à une nouvelle lecture.
             $consents[$fleetId] = $consent;
         }
 
-        return ['plan' => $plan, 'hall' => $hall, 'target' => $target, 'fleets' => $fleets, 'consents' => $consents];
+        $quota = $this->quota->forSelection($actor, $target->owner, $guildId, $owners);
+        return ['plan' => $plan, 'hall' => $hall, 'target' => $target, 'fleets' => $fleets, 'consents' => $consents, 'guild_attack_slots' => $quota['guild'] ?? null];
     }
 
     private function lockPlanTarget(GuildHall $hall, GuildCommandPlan $plan): Planet

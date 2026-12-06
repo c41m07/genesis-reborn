@@ -23,7 +23,7 @@ final class FleetSurveillanceController extends AbstractController
         $member=$context->membership();
         $incoming = $visibility->incoming($member, includeDetails: !$request->query->has('galaxy'));
         $showAlerts = $request->query->getBoolean('alerts');
-        $signals = $watch->read($member, $incoming, $showAlerts && !$request->query->getInt('watchGalaxy') ? $watch::MOVEMENT_LIMIT : 1);
+        $signals = $watch->read($member, $incoming, $showAlerts && !$request->query->getInt('watchGalaxy') ? $watch::MOVEMENT_LIMIT : 1, $showAlerts);
         $alerts = $signals['alerts'];
         $payload=['hasUrgent' => $alerts !== [], 'hasRelayInfo' => $signals['movements'] !== [], 'membership'=>$member->id,'serverNow'=>$clock->now()->format(DATE_ATOM),
             'html'=>$this->renderView('ui/incoming_attacks_list.html.twig', [

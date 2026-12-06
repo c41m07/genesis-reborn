@@ -41,6 +41,44 @@ final class ReportArchiveTest extends WebTestCase
         $this->client->loginUser($this->player);
     }
 
+    public function testAttackShortcutsUseTheActiveColonyAndOnlyDiscoveredReportTargets(): void
+    {
+        $member = $this->player->currentPlayerUniverse;
+        $home = $this->home($this->player);
+        $second = $this->em->getRepository(Planet::class)->findOneBy(['solarSystem' => $home->solarSystem, 'owner' => null, 'npcPlanet' => false]);
+        self::assertNotNull($second);
+        $second->owner = $member;
+        $target = $this->em->createQuery('SELECT p FROM App\Entity\Planet p JOIN p.solarSystem s WHERE s.galaxy = :galaxy AND s != :home AND p.npcPlanet = true AND p.owner IS NULL')
+            ->setParameter('galaxy', $home->solarSystem->galaxy)->setParameter('home', $home->solarSystem)->setMaxResults(1)->getSingleResult();
+        [$combatId, $spyId] = array_map(static fn(string $key): int => (int) explode(':', $key)[1], $this->keys);
+        $this->em->find(EspionageReport::class, $spyId)->target = $target;
+        $this->em->find(CombatLog::class, $combatId)->combatEvent->planet = $target;
+        $this->em->flush();
+        $connection = $this->em->getConnection();
+        $reports = ['/rapports/combat/'.$combatId, '/rapports/espionnage/'.$spyId];
+        $this->client->request('GET', '/planetes/'.$second->id);
+        self::assertResponseIsSuccessful();
+        foreach ($reports as $url) {
+            $page = $this->client->request('GET', $url);
+            self::assertResponseIsSuccessful();
+            self::assertCount(0, $page->selectLink('Attaquer'));
+        }
+        $connection->insert('player_discovery', ['player_universe_id' => $member->id, 'solar_system_id' => $target->solarSystem->id]);
+        foreach ($reports as $url) {
+            $page = $this->client->request('GET', $url);
+            $link = $page->selectLink('Attaquer')->link();
+            parse_str(parse_url($link->getUri(), PHP_URL_QUERY), $params);
+            self::assertSame(['origin' => (string) $second->id, 'mission' => 'attack', 'planet' => (string) $target->id], $params);
+            $this->client->click($link);
+            self::assertResponseIsSuccessful();
+            $page = $this->client->request('GET', $url);
+            $this->client->submit($page->selectButton('Partager le rapport')->form());
+            $shared = $this->client->followRedirect();
+            self::assertCount(0, $shared->selectLink('Attaquer'));
+        }
+        self::assertSame(0, (int) $connection->fetchOne("SELECT COUNT(*) FROM fleet WHERE status = 'traveling'"));
+    }
+
     public function testReportPreferencesSeparateInboxFromBadgesWithoutLosingAccess(): void
     {
         $member = $this->player->currentPlayerUniverse;

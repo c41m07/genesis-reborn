@@ -789,6 +789,133 @@ final class CombatEventTest extends KernelTestCase
         self::getContainer()->get(TimedBoostUseService::class)->activate($item->playerUniverse, $item->id, str_repeat('d', 32));
     }
 
+    private function prepareRaid(Planet $origin, Planet $target): void
+    {
+        $pilot = $origin->owner;
+        $fleet = $this->em->getRepository(Fleet::class)->findOneBy(['homePlanet' => $origin, 'status' => 'idle']) ?? new Fleet();
+        $fleet->playerUniverse = $pilot;
+        $fleet->homePlanet = $origin;
+        $this->em->persist($fleet);
+        $ship = $fleet->id ? $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $fleet, 'slug' => 'fighter']) : null;
+        $ship ??= new FleetShip();
+        $ship->fleet = $fleet;
+        $ship->slug = 'fighter';
+        $ship->quantity = 8;
+        $this->em->persist($ship);
+        $known = ['playerUniverse' => $pilot, 'solarSystem' => $target->solarSystem];
+        if (!$this->em->getRepository(\App\Entity\PlayerDiscovery::class)->findOneBy($known)) {
+            $discovery = new \App\Entity\PlayerDiscovery();
+            $discovery->playerUniverse = $pilot;
+            $discovery->solarSystem = $target->solarSystem;
+            $this->em->persist($discovery);
+        }
+        $this->em->flush();
+    }
+
+    public function testPlayerQuotaFollowsDefenderAcrossColoniesAndReleasesAtRecallOrImpactPlusOneDay(): void
+    {
+        $clock = $this->clock();
+        $origin = $this->join($this->player('RaidPilot'));
+        $target = $this->join($this->player('RaidTarget'));
+        $second = $this->em->getRepository(Planet::class)->findOneBy(['solarSystem' => $target->solarSystem, 'owner' => null, 'npcPlanet' => false]);
+        self::assertNotNull($second);
+        $second->owner = $target->owner;
+        $this->prepareRaid($origin, $target);
+        $this->prepareRaid($target, $origin);
+        $flights = self::getContainer()->get(\App\Service\Fleet\FleetService::class);
+        $flights->send($target->owner, $target, 'attack', $origin->id, ['fighter' => 1], 1, [], str_repeat('a', 32));
+        $pilot = $origin->owner;
+        for ($i = 1; $i <= 3; ++$i) {
+            $destination = $i === 3 ? $second : $target;
+            $quote = $flights->preview($pilot, $origin, 'attack', $destination->id, ['fighter' => 1], 1);
+            self::assertSame(['personal' => 4 - $i, 'guild' => null], $quote['attack_quota']);
+            $key = str_repeat((string) $i, 32);
+            $flights->send($pilot, $origin, 'attack', $destination->id, ['fighter' => 1], 1, [], $key);
+            self::assertFalse($flights->send($pilot, $origin, 'attack', $destination->id, ['fighter' => 1], 1, [], $key));
+        }
+        try {
+            $flights->quote($pilot, $origin, 'attack', $target->id, ['fighter' => 1], 1);
+            self::fail('Même une riposte reste soumise au quota personnel.');
+        } catch (\DomainException $error) {
+            self::assertStringContainsString('Quota par commandant', $error->getMessage());
+        }
+
+        $clock->sleep(1);
+        $recall = self::getContainer()->get(\App\Service\Fleet\FleetRecallService::class);
+        $fleet = $this->em->getRepository(Fleet::class)->findOneBy(['destination' => $second, 'mission' => 'attack']);
+        $oldToken = $fleet->dispatchToken;
+        $review = $recall->preview($pilot, $fleet);
+        self::assertTrue($recall->recall($pilot, $fleet->id, null, $review['version'], str_repeat('e', 32)));
+        $flights->arrive($fleet->id, $oldToken);
+        $slots = fn () => $flights->quote($pilot, $origin, 'attack', $target->id, ['fighter' => 1], 1)['attack_quota']['personal'];
+        self::assertSame(1, $slots());
+        $attacks = $this->em->getRepository(Fleet::class)->findBy(['destination' => $target, 'mission' => 'attack']);
+        self::assertCount(2, $attacks);
+        $clock->modify($attacks[0]->arrivalAt->format(DATE_ATOM));
+        foreach ($attacks as $incoming) {
+            $token = $incoming->dispatchToken;
+            $flights->arrive($incoming->id, $token);
+            $flights->arrive($incoming->id, $token);
+        }
+        self::assertSame(2, (int) $this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM attack_commitment WHERE impact_at IS NOT NULL'));
+        $clock->sleep(86399);
+        self::assertSame(1, $slots());
+        $clock->sleep(1);
+        self::assertSame(3, $slots());
+    }
+
+    public function testTwoPilotsCompeteForTheSixthGuildSlot(): void
+    {
+        $clock = $this->clock();
+        $target = $this->join($this->player('GuildRaidTarget'));
+        $homes = [];
+        foreach (['FirstPilot', 'SecondPilot', 'ThirdPilot'] as $name) {
+            $home = $this->join($this->player($name));
+            $this->prepareRaid($home, $target);
+            $homes[] = $home;
+        }
+        $this->prepareRaid($target, $homes[0]);
+        $diplomacy = self::getContainer()->get(\App\Service\Player\DiplomacyService::class);
+        $diplomacy->create($homes[0]->owner, 'Raiders', 'RAID');
+        $guild = $this->em->getRepository(Guild::class)->findOneBy(['leader' => $homes[0]->owner]);
+        foreach (array_slice($homes, 1) as $home) {
+            $member = new GuildMember();
+            $member->guild = $guild;
+            $member->playerUniverse = $home->owner;
+            $this->em->persist($member);
+        }
+        $this->em->flush();
+        $flights = self::getContainer()->get(\App\Service\Fleet\FleetService::class);
+        foreach ([$homes[0], $homes[0], $homes[0], $homes[1], $homes[1]] as $i => $home) {
+            $flights->send($home->owner, $home, 'attack', $target->id, ['fighter' => 1], 1, [], str_repeat((string) $i, 32));
+        }
+        $db = $this->em->getConnection();
+        $db->beginTransaction();
+        $processes = [];
+        try {
+            $db->fetchOne('SELECT id FROM universe WHERE id = ? FOR UPDATE', [$target->owner->universe->id]);
+            foreach (array_slice($homes, 1) as $index => $home) {
+                $process = new \Symfony\Component\Process\Process([PHP_BINARY, dirname(__DIR__).'/Support/concurrent_pvp_departure.php',
+                    $clock->now()->format(DATE_ATOM), (string) $home->id, (string) $target->id, str_repeat((string) (7 + $index), 32)]);
+                $process->start();
+                $processes[] = $process;
+                $this->waitForLock($process, 'universe');
+            }
+        } finally {
+            $db->commit();
+        }
+        $codes = [];
+        foreach ($processes as $process) {
+            $codes[] = $process->wait();
+            self::assertContains(end($codes), [0, 10], $process->getErrorOutput());
+        }
+        sort($codes);
+        self::assertSame([0, 10], $codes);
+        self::assertSame(6, (int) $db->fetchOne('SELECT COUNT(*) FROM attack_commitment WHERE guild_id = ?', [$guild->id]));
+        $diplomacy->leave($homes[1]->owner);
+        self::assertSame(6, (int) $db->fetchOne('SELECT COUNT(*) FROM attack_commitment WHERE guild_id = ?', [$guild->id]));
+    }
+
     public function testBeginnerProtectionExpiresAndBlocksFiveToOneScoreAdvantage(): void
     {
         $clock = $this->clock();

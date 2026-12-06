@@ -23,7 +23,7 @@ final class FleetService
 {
     public const QUICK_SPY_LIMIT = 100;
 
-    public function __construct(private GameRepository $repo,private GameManager $manager,private ActionGuard $guard,private ResourceService $resources,private GameCatalog $catalog,private MovementCalculator $calculator,private NotificationService $notifications,private ClockInterface $clock,private \App\Service\Queue\QueueService $queues,private \App\Service\Combat\CombatEventService $combats,private EspionageService $espionage,private BoostGrantService $boostGrants,private BoostEventService $boostEvents,private \App\Service\Universe\PlanetNameGenerator $planetNames,private \App\Service\Combat\TechnologyEffectCalculator $technologyEffects,private TransportService $transports,private VacationCalendar $vacations,private \App\Service\Combat\OccupationService $occupations, private \App\Service\Admin\FleetMissionTraceService $traces,private FleetNavigation $navigation,private OrbitPolicy $orbitPolicy,private OrbitRequestState $orbitRequests,private FleetRecallPlanner $recallPlanner,private \App\Service\Colony\ColonizationKitPolicy $colonizationKits,private FleetHold $hold,private FleetDispatch $dispatch,private FleetStationing $stationing,private \App\Service\Colony\EconomicUnitCapacity $economicUnits,private \App\Service\Colony\EconomicUnitDeployment $economicDeployment, private FirstSteps $firstSteps, private DiplomaticReportWriter $diplomaticReports, private FleetFuelExpenseRecorder $fuelExpenses, private TimedBoostEffects $timedBoosts, private GuildHallConvoyWorker $hallConvoys, private GuildJumpLink $jumps, private GuildCommandSortieArrival $sortieArrival, private GuildCommandSortieReturn $sortieReturn, private \App\Service\Player\Achievements $achievements, private NorthpolArrival $northpolArrival, private NorthpolFlights $northpolFlights, private VoraclysSorties $hunts, private VoraclysHunt $huntArrival, private VoraclysDamageForecast $huntForecast, private IntergalacticDeparturePolicy $intergalacticDepartures, private IntergalacticNavigation $intergalacticNavigation) {}
+    public function __construct(private GameRepository $repo,private GameManager $manager,private ActionGuard $guard,private ResourceService $resources,private GameCatalog $catalog,private MovementCalculator $calculator,private NotificationService $notifications,private ClockInterface $clock,private \App\Service\Queue\QueueService $queues,private \App\Service\Combat\CombatEventService $combats,private EspionageService $espionage,private BoostGrantService $boostGrants,private BoostEventService $boostEvents,private \App\Service\Universe\PlanetNameGenerator $planetNames,private \App\Service\Combat\TechnologyEffectCalculator $technologyEffects,private TransportService $transports,private VacationCalendar $vacations,private \App\Service\Combat\OccupationService $occupations, private \App\Service\Admin\FleetMissionTraceService $traces,private FleetNavigation $navigation,private OrbitPolicy $orbitPolicy,private OrbitRequestState $orbitRequests,private FleetRecallPlanner $recallPlanner,private \App\Service\Colony\ColonizationKitPolicy $colonizationKits,private FleetHold $hold,private FleetDispatch $dispatch,private FleetStationing $stationing,private \App\Service\Colony\EconomicUnitCapacity $economicUnits,private \App\Service\Colony\EconomicUnitDeployment $economicDeployment, private FirstSteps $firstSteps, private DiplomaticReportWriter $diplomaticReports, private FleetFuelExpenseRecorder $fuelExpenses, private TimedBoostEffects $timedBoosts, private GuildHallConvoyWorker $hallConvoys, private GuildJumpLink $jumps, private GuildCommandSortieArrival $sortieArrival, private GuildCommandSortieReturn $sortieReturn, private \App\Service\Player\Achievements $achievements, private NorthpolArrival $northpolArrival, private NorthpolFlights $northpolFlights, private VoraclysSorties $hunts, private VoraclysHunt $huntArrival, private VoraclysDamageForecast $huntForecast, private IntergalacticDeparturePolicy $intergalacticDepartures, private IntergalacticNavigation $intergalacticNavigation, private \App\Service\Combat\AttackQuota $attackQuota) {}
     private function coords(SolarSystem $s,?int $position): array { return [$s->id,$s->galaxy->id,$s->coordX,$s->coordY,$position]; }
     public function quote(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo=[],float $orbitHours=0, bool $requireUnexplored = false, bool $jumpPoint = false, ?GameEvent $hunt = null): array
     {
@@ -163,7 +163,8 @@ final class FleetService
         }
         $maximum=[];$loaded=array_sum($freight);
         foreach($available as $resource=>$amount) $maximum[$resource]=(int)min($amount,max(0,floor($quote['freight_capacity']-$loaded+($freight[$resource]??0))));
-        return $quote+$fuelSource+['movement_ships'=>$ships,'target'=>$target,'system'=>$system,'composition'=>$valid,'freight'=>$freight,'idle'=>$idle,'cargo_available'=>$available,'cargo_maximum'=>$maximum,'ship_available'=>$stock,'ship_adjusted'=>$shipsAdjusted,'adjusted'=>$adjusted,
+        $quota = $mission === 'attack' ? $this->attackQuota->forPilot($m, $target->owner) : null;
+        return ['attack_quota' => $quota]+$quote+$fuelSource+['movement_ships'=>$ships,'target'=>$target,'system'=>$system,'composition'=>$valid,'freight'=>$freight,'idle'=>$idle,'cargo_available'=>$available,'cargo_maximum'=>$maximum,'ship_available'=>$stock,'ship_adjusted'=>$shipsAdjusted,'adjusted'=>$adjusted,
             'hydrogen_stock'=>$hydrogenStock,'fuel_missing'=>$fuelMissing];
     }
 
@@ -206,7 +207,7 @@ final class FleetService
                 'hunt_review' => $this->hunts->review($hunt, $origin, $q),
                 'damage_forecast' => $this->huntForecast->series($hunt->parameters['voraclys'], $q['movement_ships'], $this->clock->now(), $mission === VoraclysSorties::INTERCEPT, $q['seconds']),
             ];
-            return $review + ['arrival_at'=>$this->clock->now()->modify('+'.$q['seconds'].' seconds')->format(DATE_ATOM)]+array_intersect_key($q,array_flip(['distance','normal_distance','hyper_distance','seconds','one_way_fuel','orbit_fuel','total_fuel','stored_fuel_used','planet_fuel','fuel_capacity','cargo_capacity','freight_capacity','composition','freight','cargo_available','cargo_maximum','ship_available','ship_adjusted','adjusted','jump_point','hydrogen_stock','fuel_missing','route_signature']));
+            return $review + ['arrival_at'=>$this->clock->now()->modify('+'.$q['seconds'].' seconds')->format(DATE_ATOM)]+array_intersect_key($q,array_flip(['distance','normal_distance','hyper_distance','seconds','one_way_fuel','orbit_fuel','total_fuel','stored_fuel_used','planet_fuel','fuel_capacity','cargo_capacity','freight_capacity','composition','freight','cargo_available','cargo_maximum','ship_available','ship_adjusted','adjusted','jump_point','hydrogen_stock','fuel_missing','route_signature','attack_quota']));
         });
     }
     /** @param array{seconds:int, planet_fuel:float, composition:array, freight:array}|null $departureReview Devis mémorisé par le serveur pour une préparation ordinaire. */
@@ -266,6 +267,7 @@ final class FleetService
                 if (!$this->combats->canAttack($m, $f->destination)) {
                     throw new \DomainException('Cette planète ne peut plus être attaquée.');
                 }
+                $this->attackQuota->reserveLocked($f, $f->destination->owner);
                 $m->recoveryProtectedUntil = null;
             }
             $f->firstStepsSpy = $tutorialSpy;
@@ -422,7 +424,8 @@ final class FleetService
         if ($arrival === null) {
             return;
         }
-        if ($arrival['may_join'] && $this->combats->joinAttack($fleet)) {
+        $originalTarget = $this->attackQuota->recordImpactLocked($fleet);
+        if ($arrival['may_join'] && $originalTarget && $this->combats->joinAttack($fleet)) {
             return;
         }
 
@@ -460,7 +463,7 @@ final class FleetService
             $f=$this->repo->find(Fleet::class,$id);if(!$f) return;
             $m=$f->playerUniverse;
             $normalizeArrival = $f->mission === 'transport' || $f->mission === NorthpolFlights::MISSION || in_array($f->mission, VoraclysSorties::MISSIONS, true);
-            $currentReads = $normalizeArrival || FleetStationing::supportsPortRecovery($f) || IntergalacticNavigation::usesV2($f->navigation);
+            $currentReads = $normalizeArrival || $f->mission === 'attack' || FleetStationing::supportsPortRecovery($f) || IntergalacticNavigation::usesV2($f->navigation);
             $this->guard->lockMembershipForProcessing($m, currentReads: $currentReads);
             if ($currentReads) {
                 $this->manager->lockCurrent($f);
@@ -561,7 +564,9 @@ final class FleetService
                 $this->notifications->enqueue($m,'Votre flotte est rentrée sur '.$processingPlanet->name.'.',journalKind:'arrival');return;
             }
             $oneWay=max(0,($f->reservedFuel-$f->orbitFuel)/2);$this->fuelExpenses->burnLocked($f, $oneWay, 'outbound');$f->reservedFuel-=$oneWay;
-            if($m->isForgotten()) {
+            // Le contact consomme la place même si une protection empêche le combat.
+            $originalTarget = $f->mission !== 'attack' || $this->attackQuota->recordImpactLocked($f);
+            if($m->isForgotten() || !$originalTarget) {
                 $f->releaseOrbitFuel();$this->transports->recordConversionRecall($f);$this->startReturn($f,$f->arrivalAt);return;
             }
             if($f->mission!=='transport' && ($this->vacations->isActive($m) || ($f->destination?->owner!==null && $this->vacations->isActive($f->destination->owner)))) {

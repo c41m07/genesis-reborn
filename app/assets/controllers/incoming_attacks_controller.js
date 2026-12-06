@@ -209,12 +209,20 @@ export default class extends Controller {
         this.statusTarget.textContent = 'Surveillance temporairement indisponible. Actualisez la page pour vérifier les flottes entrantes.';
     }
 
+    duration(seconds) {
+        return Math.floor(seconds / 3600) + ' h ' + Math.floor(seconds % 3600 / 60) + ' min ' + seconds % 60 + ' s';
+    }
+
     tick() {
         const now = Date.now() + this.offset;
         for (const time of document.querySelectorAll('[data-watch-impact]')) {
             const seconds = Math.max(0, Math.ceil((Date.parse(time.dateTime) - now) / 1000));
             time.parentElement.firstChild.textContent = seconds ? 'Impact dans ' : '';
-            time.textContent = seconds ? Math.floor(seconds / 3600) + ' h ' + Math.floor(seconds % 3600 / 60) + ' min ' + seconds % 60 + ' s' : 'Impact imminent';
+            time.textContent = seconds ? this.duration(seconds) : 'Impact imminent';
+        }
+        for (const remaining of document.querySelectorAll('[data-relay-remaining]')) {
+            const seconds = Math.max(0, Math.ceil((Date.parse(remaining.dataset.relayRemaining) - now) / 1000));
+            remaining.textContent = seconds ? ' · dans ' + this.duration(seconds) : ' · arrivée imminente';
         }
         if (!this.panelValue) return;
         // La progression partage l’horloge serveur des échéances, même si le poste est décalé.
@@ -227,7 +235,7 @@ export default class extends Controller {
         }
         for (const time of this.contentTarget.querySelectorAll('[data-incoming-impact]')) {
             const seconds = Math.max(0, Math.ceil((Date.parse(time.dataset.incomingImpact) - now) / 1000));
-            time.textContent = seconds ? Math.floor(seconds / 3600) + ' h ' + Math.floor(seconds % 3600 / 60) + ' min ' + seconds % 60 + ' s' : (time.dataset.incomingKind === 'arrival' ? 'Arrivée en cours' : 'Impact imminent · arrivée en cours');
+            time.textContent = seconds ? this.duration(seconds) : (time.dataset.incomingKind === 'arrival' ? 'Arrivée en cours' : 'Impact imminent · arrivée en cours');
         }
     }
 }

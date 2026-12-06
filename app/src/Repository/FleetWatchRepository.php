@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
-use App\Entity\{CombatEvent, Fleet, FleetShip, GuildHallBuilding, Planet, PlayerUniverse};
+use App\Entity\{CombatEvent, Fleet, FleetShip, GuildHallBuilding, Planet, PlayerDiscovery, PlayerUniverse, SolarSystem};
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class FleetWatchRepository
@@ -43,14 +43,12 @@ final readonly class FleetWatchRepository
         $utc = new \DateTimeZone('UTC');
         // Les deux extrémités d’un renfort doivent participer à l’alliance du lecteur.
         // Pour une offensive, vérifier l’hostilité du pilote et protéger le préavis radar du destinataire.
-        $rows = $this->em->getConnection()->fetchAllAssociative('WITH coverage AS ('.self::RELAY_COVERAGE.'), '.<<<'SQL'
-            known_system AS (
-                SELECT solar_system_id FROM player_discovery WHERE player_universe_id = :viewer
-                UNION SELECT solar_system_id FROM planet WHERE owner_id = :viewer
-            )
-            SELECT f.mission, sender.username AS commander, recipient.username AS host,
-                   CASE WHEN f.mission = :sortie THEN NULL WHEN kh.solar_system_id IS NOT NULL THEN home.name END AS origin,
-                   CASE WHEN kt.solar_system_id IS NOT NULL THEN target.name END AS destination,
+        $rows = $this->em->getConnection()->fetchAllAssociative('WITH coverage AS ('.self::RELAY_COVERAGE.') '.<<<'SQL'
+            SELECT f.id, f.mission, sender.username AS commander, recipient.username AS host,
+                   CASE WHEN f.mission = :sortie THEN JSON_VALUE(f.navigation, '$.origin[0]') ELSE hs.id END AS originSystem,
+                   CASE WHEN f.mission = :sortie THEN NULL ELSE home.name END AS originName,
+                   CASE WHEN f.mission = :sortie THEN 0 ELSE home.position END AS originPosition,
+                   ts.id AS destinationSystem, target.name AS destinationName, target.position AS destinationPosition,
                    f.arrival_at AS arrival
             FROM coverage pm
             JOIN player_universe pilot ON pilot.id = pm.player_universe_id AND pilot.universe_id = :universe AND pilot.forgotten_at IS NULL
@@ -69,8 +67,6 @@ final readonly class FleetWatchRepository
             JOIN galaxy home_area ON home_area.id = hs.galaxy_id AND home_area.universe_id = :universe
             JOIN solar_system ts ON ts.id = target.solar_system_id
             JOIN galaxy target_area ON target_area.id = ts.galaxy_id AND target_area.universe_id = :universe
-            LEFT JOIN known_system kh ON kh.solar_system_id = hs.id
-            LEFT JOIN known_system kt ON kt.solar_system_id = ts.id
             WHERE f.status = 'traveling' AND f.departure_at <= :now AND f.arrival_at > :now
               AND (target.acquired_at IS NULL OR target.acquired_at <= f.departure_at)
               AND (
@@ -95,6 +91,21 @@ final readonly class FleetWatchRepository
             $row['arrival'] = new \DateTimeImmutable($row['arrival'], $utc);
         }
         return $rows;
+    }
+
+    /** @return array<int,SolarSystem> Systèmes explorés ou possédés parmi les étapes des vols autorisés. */
+    public function knownRouteSystems(PlayerUniverse $viewer, array $ids): array
+    {
+        if (!$ids) {
+            return [];
+        }
+
+        return $this->em->createQueryBuilder()->select('s', 'g')->from(SolarSystem::class, 's', 's.id')
+            ->join('s.galaxy', 'g')->where('s.id IN (:ids) AND g.universe = :universe')
+            ->andWhere('EXISTS (SELECT d.id FROM '.PlayerDiscovery::class.' d WHERE d.solarSystem = s AND d.playerUniverse = :viewer)
+                OR EXISTS (SELECT p.id FROM '.Planet::class.' p WHERE p.solarSystem = s AND p.owner = :viewer)')
+            ->setParameter('ids', $ids)->setParameter('viewer', $viewer)->setParameter('universe', $viewer->universe)
+            ->getQuery()->getResult();
     }
 
     /** @return list<Fleet> Le même critère de présence sert à l’observation et à l’avis d’espionnage. */
@@ -122,7 +133,7 @@ final readonly class FleetWatchRepository
     /** @return list<Fleet> */
     public function approaches(PlayerUniverse $viewer, array $owners, array $orbitPlanets): array
     {
-        return $this->em->createQueryBuilder()->select('f', 'p', 's', 'g', 'host', 'pilot', 'senderAccount', 'hostAccount')
+        return $this->em->createQueryBuilder()->select('f', 'p', 's', 'g', 'host', 'pilot', 'senderAccount', 'hostAccount', 'home', 'hs', 'hg')
             ->from(Fleet::class, 'f')->join('f.destination', 'p')->join('p.owner', 'host')
             ->join('p.solarSystem', 's')->join('s.galaxy', 'g')->join('f.playerUniverse', 'pilot')
             ->leftJoin('pilot.player', 'senderAccount')->leftJoin('host.player', 'hostAccount')

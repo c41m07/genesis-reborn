@@ -1,0 +1,3 @@
+{% if not shared_report|default(false) and chrome.membership|default(null) and report_attack_available(chrome.membership, chrome.planet, target) %}
+    <a class="rr-action" href="{{ path('app_fleet_prepare', {origin:chrome.planet.id, mission:'attack', planet:target.id}) }}">Attaquer</a>
+{% endif %}

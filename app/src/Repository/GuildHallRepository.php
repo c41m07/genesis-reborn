@@ -168,7 +168,7 @@ final readonly class GuildHallRepository
                 JOIN solar_system s ON s.id = h.solar_system_id
                 JOIN galaxy a ON a.id = s.galaxy_id AND a.universe_id = g.universe_id
                 JOIN player_discovery d ON d.solar_system_id = s.id
-                WHERE g.universe_id = ? AND d.player_universe_id = ? AND s.id IN (?)',
+                WHERE h.placed_at IS NOT NULL AND g.universe_id = ? AND d.player_universe_id = ? AND s.id IN (?)',
             [$viewer->universe->id, $viewer->id, $systemIds],
             [\Doctrine\DBAL\ParameterType::INTEGER, \Doctrine\DBAL\ParameterType::INTEGER, ArrayParameterType::INTEGER],
         );

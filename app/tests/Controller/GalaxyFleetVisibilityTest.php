@@ -264,6 +264,8 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         self::assertStringNotContainsString($source->name, json_encode($live));
         $this->client->request('GET', '/planetes/'.$home->id);
         self::assertSelectorTextContains('[data-watch-panel]', 'Colonie alliée attaquée');
+        self::assertSelectorTextContains('[data-watch-panel]', 'Origine inconnue');
+        self::assertSelectorTextNotContains('[data-watch-panel]', $source->coordinates());
         self::assertSelectorExists('[data-watch-indicator]:not([hidden])');
         $this->client->request('GET', '/carte?galaxy='.$galaxy);
         self::assertSelectorTextContains('[data-watch-panel="galaxy"]', 'Mouvements hostiles détectés');
@@ -287,6 +289,9 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         self::assertSelectorTextContains('[data-watch-panel]', 'Voir ma flotte');
         $this->em->find(\App\Entity\GuildHallBuilding::class, $relay->id)->level = 0;
         $this->em->flush();
+        $this->client->request('GET', '/planetes/'.$home->id);
+        self::assertSelectorTextContains('[data-watch-panel]', 'Votre flotte est sur place');
+        self::assertSelectorTextNotContains('[data-watch-panel]', 'vaisseau');
         self::assertSame('Surveillance en orbite', $this->row($this->surveillance($viewer, $galaxy), $attack)['relationLabel']);
         $this->em->find(Fleet::class, $orbit->id)->status = 'returning';
         $this->em->flush();
@@ -364,6 +369,8 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         $this->fleet($peer, $colony, $home, 'defend');
         $defense = $this->fleet($peer, $colony, $outpost, 'defend');
         $defense->cargo = ['metal' => 987654321];
+        $this->ship($defense, 'fighter', 'basic', 4);
+        $this->ship($defense, 'fighter', 'intermediate', 3);
         $orbit = $this->fleet($ally, $outpost, $colony, 'orbit');
         $orbit->navigation = ['orbit_request' => ['version' => 1, 'recipient_id' => $colony->owner->id,
             'planet_id' => $colony->id, 'status' => 'accepted_auto']];
@@ -375,8 +382,11 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         $this->fleet($ally, $outpost, $colony, 'transport');
         $this->fleet($ally, $outpost, $colony, 'orbit', 'orbiting');
         $outgoing = $this->fleet($ally, $outpost, $neutral, 'attack');
+        $this->ship($outgoing, 'fighter', 'basic', 11);
         $this->fleet($peer, $colony, $neutral, 'attack');
         $attack = $this->fleet($other, $neutral, $outpost, 'attack');
+        $ships = [$this->ship($attack, 'fighter', 'basic', 13)];
+        $points = $container->get(LeaderboardService::class)->fleetPoints($attack, $ships);
         $attack->departureAt = $this->clock->now()->modify('-2 hours');
         $attack->arrivalAt = $this->clock->now()->modify('+30 minutes 1 second');
         $this->em->flush();
@@ -392,6 +402,9 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         self::assertSelectorTextContains('.fleet-info-panel', 'Destination inconnue');
         self::assertSelectorTextContains('.fleet-info-panel', 'Origine inconnue');
         self::assertSelectorTextNotContains('#hall-relay', '987654321');
+        self::assertSelectorTextContains('.fleet-info-panel', '7 vaisseaux');
+        self::assertSelectorTextContains('.fleet-info-panel', $home->coordinates());
+        self::assertSelectorTextNotContains('.fleet-info-panel', 'fighter');
         self::assertSelectorNotExists('[data-watch-key="vol-'.$attack->id.'"]');
         self::assertSelectorExists('[data-relay-indicator]:not([hidden])');
         self::assertSelectorNotExists('[data-watch-indicator]:not([hidden])');
@@ -407,6 +420,15 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         self::assertFalse($signals['hasUrgent']);
         self::assertTrue($signals['hasRelayInfo']);
         self::assertStringContainsString('Attaque', $signals['alertHtml']);
+        self::assertStringContainsString('11 vaisseaux', $signals['alertHtml']);
+        $sortie = $this->em->find(Fleet::class, $outgoing->id);
+        $sortie->mission = \App\Service\Guild\GuildCommandSortieDeparture::MISSION;
+        $sortie->navigation = ['origin' => [$home->solarSystem->id]];
+        $this->em->flush();
+        $this->client->request('GET', $path);
+        $hallCoordinates = $home->solarSystem->galaxy->coordinateCode().':'.$home->solarSystem->number();
+        self::assertSelectorTextContains('.fleet-info-panel', 'Hall de guilde · '.$hallCoordinates.')');
+        self::assertSelectorTextNotContains('.fleet-info-panel', $outpost->name);
         $this->em->find(Fleet::class, $outgoing->id)->status = 'returning';
         $this->em->flush();
         $this->clock->sleep(1);
@@ -415,6 +437,13 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         self::assertSelectorNotExists('[data-relay-indicator]:not([hidden])');
         self::assertSelectorTextNotContains('.fleet-info-panel', 'Attaque');
         self::assertSelectorTextContains('#hall-relay [data-watch-key="vol-'.$attack->id.'"]', $outpost->name);
+        $urgent = '#hall-relay [data-watch-key="vol-'.$attack->id.'"]';
+        self::assertSelectorTextContains($urgent, '13 vaisseaux');
+        self::assertSelectorTextContains($urgent, number_format($points, 0, ',', ' ').' point');
+        $this->reveal($viewer, $neutral);
+        $this->client->request('GET', $path);
+        self::assertSelectorTextContains($urgent, $neutral->coordinates());
+        self::assertSelectorTextNotContains($urgent, 'fighter');
         $this->em->find(Fleet::class, $defense->id)->status = 'returning';
         $this->em->flush();
         $this->client->request('GET', $path);
@@ -480,6 +509,63 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         $allied=$this->row($this->map($ally,$home),$fleet);
         self::assertSame(5,$allied['shipCount']);self::assertSame(7,$allied['fleetPoints']);self::assertNull($allied['ships']);
         self::assertNotContains($fleet->id,array_column($this->map($stranger,$home)['flights'],'id'));
+    }
+
+    public function testDiscoveredSectorsFollowRankingAndHideDistantPlanetDetails(): void
+    {
+        \App\Tests\Support\GuildHallFixture::enable(self::getContainer());
+        [$viewer, $home] = $this->player('SectorViewer');
+        [$peer] = $this->player('SectorPilot');
+        $guild = new Guild();
+        $guild->name = 'Astronomes';
+        $guild->tag = 'AST';
+        $guild->universe = $home->owner->universe;
+        $guild->leader = $home->owner;
+        $this->joinGuild($viewer, $guild);
+        $membership = $this->joinGuild($peer, $guild);
+        $galaxy = new Galaxy();
+        $galaxy->universe = $guild->universe;
+        $galaxy->name = 'Galaxie distante';
+        $system = new SolarSystem();
+        $system->galaxy = $galaxy;
+        $system->coordX = $system->coordY = 1;
+        $system->name = 'Système des astronomes';
+        $planet = new Planet();
+        $planet->solarSystem = $system;
+        $planet->position = 9;
+        $planet->name = 'Colonie distante';
+        $planet->owner = $peer->currentPlayerUniverse;
+        $hall = new \App\Entity\GuildHall();
+        $hall->guild = $guild;
+        $hall->solarSystem = $system;
+        $hall->startedAt = $hall->placedAt = $this->clock->now();
+        $hall->requiredStrength = $hall->requiredDonors = $hall->minimumDonorStrength = 1;
+        foreach ([$guild, $galaxy, $system, $planet, $hall] as $entity) {
+            $this->em->persist($entity);
+        }
+        $this->em->flush();
+        $this->client->loginUser($viewer);
+        $remote = function () use ($system): array {
+            $page = $this->client->request('GET', '/carte-v2');
+            self::assertResponseIsSuccessful();
+            $payload = json_decode($page->filter('.galaxy-v2')->attr('data-galaxy-v2-map-value'), true, flags: JSON_THROW_ON_ERROR);
+            return array_column($payload['overviewSystems'], null, 'id')[$system->id];
+        };
+        $unknown = $remote();
+        self::assertArrayNotHasKey('sectors', $unknown);
+        self::assertArrayNotHasKey('hasHall', $unknown);
+        $this->reveal($viewer, $planet);
+        $known = $remote();
+        self::assertTrue($known['hasHall']);
+        self::assertSame([['position' => 9, 'relation' => 'guild']], $known['sectors']);
+        self::assertArrayNotHasKey('planets', $known);
+        $local = $this->map($viewer, $planet);
+        $detail = array_column($local['systems'], null, 'id')[$system->id];
+        self::assertSame('AST', $detail['hall']['tag']);
+        self::assertSame('guild', $detail['planets'][0]['relation']);
+        $this->em->remove($this->em->find(GuildMember::class, $membership->id));
+        $this->em->flush();
+        self::assertSame([['position' => 9, 'relation' => 'neutral']], $remote()['sectors']);
     }
 
     public function testDiscoveryAndUniverseStillRestrictMapData(): void

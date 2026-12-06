@@ -12,7 +12,7 @@ use App\Service\Player\{FirstStepsView, LeaderboardService, PreferencesService, 
 use App\Service\Catalog\GameCatalog;
 use App\Service\Guild\{GuildHallFunding, GuildRelayTraffic};
 use App\Service\Market\{MarketTerms, MarketTraffic};
-use App\Service\Fleet\{GalaxyGeometry, IntergalacticDeparturePolicy, MovementCalculator};
+use App\Service\Fleet\{FleetService, GalaxyGeometry, IntergalacticDeparturePolicy, MovementCalculator};
 use App\Manager\GameManager;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\{Request, Response, JsonResponse};
@@ -176,6 +176,7 @@ final class ColonyController extends AbstractController
             $p,
             rememberSelection: !$isLiveJson,
             resourceSnapshot: $section === 'overview' ? null : $data['resources'],
+            colonyOverview: $section === 'overview',
         );
         if ($section === 'overview' && !$isLiveJson) {
             $data['voraclys_visits'] = $roaming->visitsFor($m, $data['overview_time'], $data['chrome']['events'], $data['chrome']['planets']);
@@ -521,8 +522,8 @@ final class ColonyController extends AbstractController
         }
         $selectedGalaxy ??= ($interactive ? $mapOrigin?->solarSystem->galaxy : null) ?? ($galaxies[0] ?? null);
 
-        // Le panorama ajoute uniquement les positions publiques des systèmes distants
-        // et l’état de découverte personnel. Leurs fiches sont chargées dans leur galaxie.
+        // Les fiches distantes sont chargées à l’ouverture de leur galaxie. Le panorama
+        // utilise seulement les marqueurs auxquels cette participation a accès.
         $overviewSystems = [];
         if ($globalMap && count($galaxies) > 1) {
             $ownedSystems = [];
@@ -534,7 +535,7 @@ final class ColonyController extends AbstractController
                 if ($system->galaxy->id === $selectedGalaxy->id) {
                     continue;
                 }
-                $overviewSystems[] = [
+                $overviewSystems[$system->id] = [
                     'id' => $system->id, 'name' => $system->name, 'number' => $system->number(),
                     'galaxyId' => $system->galaxy->id, 'galaxy' => $system->galaxy->coordinateCode(),
                     'x' => $system->coordX, 'y' => $system->coordY, 'known' => $row['known'],
@@ -558,8 +559,10 @@ final class ColonyController extends AbstractController
         foreach ($discoveredPlanets as $planet) {
             $planetsBySystem[$planet->solarSystem->id][] = $planet;
         }
+        $remoteKnownIds = array_keys(array_filter($overviewSystems, static fn(array $system): bool => $system['known']));
+        $remoteMarkers = $this->repo->discoveredPlanets($m, $remoteKnownIds, occupiedOnly: true);
         $claims = $this->hallFunding->availableIn($m->universe)
-            ? $this->guildHalls->claimsForKnownSystems($m, $systemIds) : [];
+            ? $this->guildHalls->claimsForKnownSystems($m, [...$systemIds, ...$remoteKnownIds]) : [];
         foreach ($systems as &$row) {
             $row['northpol'] = $northpolSignals[$row['system']->id] ?? [];
             $row['voraclysSignals'] = $signals[$row['system']->id] ?? [];
@@ -588,7 +591,7 @@ final class ColonyController extends AbstractController
                 $mapCorridorError = $error->getMessage();
             }
         }
-        $mapIntergalacticAttacks = [];
+        $mapAttacks = [];
         $mapStock = [];
         $mapFleetLimit = max(1, (int) ($catalog->forUniverse($m->universe)['limits']['max_fleet_size'] ?? 1000000));
         if ($mapOrigin) {
@@ -600,6 +603,8 @@ final class ColonyController extends AbstractController
             }
         }
         $mapMissionShips = [];
+        $preferredProbes = (int) ($m->player->preferences['galaxySpyQuantity'] ?? PreferencesService::DEFAULTS['galaxySpyQuantity']);
+        $remainingProbes = min($mapFleetLimit, FleetService::QUICK_SPY_LIMIT, max(1, $preferredProbes));
         foreach (['probe', 'colony_ship'] as $slug) {
             foreach (GameCatalog::TIERS as $tier) {
                 $quantity = $mapStock[$slug][$tier] ?? 0;
@@ -609,6 +614,11 @@ final class ColonyController extends AbstractController
                         'label' => $catalog->getTierForUniverse($m->universe, 'ships', $slug, $tier)['label'],
                         'quantity' => $quantity,
                     ];
+                    if ($slug === 'probe') {
+                        $selected = min($remainingProbes, $quantity);
+                        $mapMissionShips[$slug][$tier]['selected'] = $selected;
+                        $remainingProbes -= $selected;
+                    }
                 }
             }
         }
@@ -641,15 +651,14 @@ final class ColonyController extends AbstractController
         $mapOccupations = [];
         $mapConquerable = [];
         $mapReinforceable = [];
-        $mapContestable = [];
         // Partager les lectures de protection par commandant, comme dans le sélecteur de destinations.
-        $crossAttackFilter = $mapIntergalactic && $mapCorridorError === null
+        $attackFilter = $mapOrigin !== null && $mapCorridorError === null
             ? $this->combats->attackFilter($m, candidates: $discoveredPlanets)
             : null;
         foreach ($systems as $row) {
             foreach ($row['planets'] as $planet) {
-                if ($crossAttackFilter !== null && $planet->owner?->id !== $m->id) {
-                    $mapIntergalacticAttacks[$planet->id] = $crossAttackFilter($planet);
+                if ($attackFilter !== null && ($planet->npcPlanet || $planet->owner !== null) && $planet->owner?->id !== $m->id) {
+                    $mapAttacks[$planet->id] = $attackFilter($planet);
                 }
                 if (!$mapIntergalactic && ($planet->npcPlanet || $planet->owner?->isForgotten())) {
                     $mapConquerable[$planet->id] = $this->combats->canConquer($m, $planet);
@@ -661,28 +670,23 @@ final class ColonyController extends AbstractController
                 $mapOccupations[$planet->id] = $occupation;
                 if (!$mapIntergalactic) {
                     $mapReinforceable[$planet->id] = $this->combats->canDefend($m, $planet);
-                    $mapContestable[$planet->id] = $this->combats->canAttack($m, $planet);
                 }
             }
         }
         $mapPlanetRelations = [];
         if ($interactive) {
-            $ownerRelations = [];
-            foreach ($systems as $row) {
-                foreach ($row['planets'] as $planet) {
-                    $owner = $planet->owner;
-                    if ($owner?->id === $m->id) {
-                        $mapPlanetRelations[$planet->id] = 'own';
-                    } elseif ($planet->npcPlanet || $owner?->isForgotten()) {
-                        $mapPlanetRelations[$planet->id] = 'npc';
-                    } elseif ($owner === null) {
-                        $mapPlanetRelations[$planet->id] = 'uninhabited';
-                    } else {
-                        if (!isset($ownerRelations[$owner->id])) {
-                            $ownerRelations[$owner->id] = $relations->allied($m, $owner) ? 'allied' : ($relations->enemy($m, $owner) ? 'enemy' : 'neutral');
-                        }
-                        $mapPlanetRelations[$planet->id] = $ownerRelations[$owner->id];
-                    }
+            $mapPlanetRelations = $relations->mapPlanetRelations($m, [...$discoveredPlanets, ...$remoteMarkers]);
+            foreach ($remoteMarkers as $planet) {
+                $type = $mapPlanetRelations[$planet->id];
+                $sector = ['position' => $planet->position, 'relation' => $type];
+                if ($type === 'npc') {
+                    $sector['conquestLevel'] = $planet->conquestLevel;
+                }
+                $overviewSystems[$planet->solarSystem->id]['sectors'][] = $sector;
+            }
+            foreach ($remoteKnownIds as $id) {
+                if (isset($claims[$id])) {
+                    $overviewSystems[$id]['hasHall'] = true;
                 }
             }
             $mapSystems = [];
@@ -736,7 +740,7 @@ final class ColonyController extends AbstractController
             $galaxyV2Json = json_encode([
                 'geometry' => ['name' => GalaxyGeometry::SPIRAL, 'extent' => GalaxyGeometry::EXTENT, 'unitsToAu' => GalaxyGeometry::UNITS_TO_AU],
                 'systems' => $mapSystems,
-                'overviewSystems' => $overviewSystems,
+                'overviewSystems' => array_values($overviewSystems),
                 'gateLabels' => $gateLabels,
                 'localGalaxyId' => $selectedGalaxy?->id,
                 'selectedSystemId' => $selectedId > 0 ? $selectedSystem['system']->id : null,
@@ -769,8 +773,9 @@ final class ColonyController extends AbstractController
             'map_origin' => $mapOrigin,
             'map_intergalactic' => $mapIntergalactic,
             'map_corridor_error' => $mapCorridorError,
-            'map_intergalactic_attacks' => $mapIntergalacticAttacks,
+            'map_attacks' => $mapAttacks,
             'map_tiers' => $catalog->tiers(),
+            'map_probe' => $catalog->getForUniverse($m->universe, 'ships', 'probe'),
             'map_mission_ships' => $mapMissionShips,
             'map_fleet_limit' => $mapFleetLimit,
             'systems' => $systems,
@@ -792,7 +797,6 @@ final class ColonyController extends AbstractController
             'map_occupations' => $mapOccupations,
             'map_conquerable' => $mapConquerable,
             'map_reinforceable' => $mapReinforceable,
-            'map_contestable' => $mapContestable,
             'map_can_colonize' => $hasColonySlot && !empty($mapMissionShips['colony_ship']),
             'map_can_spy' => !empty($mapMissionShips['probe']),
             'map_can_explore' => !empty($mapMissionShips['probe']),

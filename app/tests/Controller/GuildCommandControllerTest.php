@@ -108,6 +108,7 @@ final class GuildCommandControllerTest extends WebTestCase
         self::assertResponseStatusCodeSame(303);
         $page = $client->followRedirect();
         self::assertSelectorExists('button[value="launch"]');
+        self::assertSelectorTextContains('section[aria-labelledby="command-selected-plan"]', 'Attaques de guilde disponibles contre ce joueur avant cette sortie : 6');
         $fleet = $this->em->find(Fleet::class, $fleetId);
         self::assertSame('hall_stationed', $fleet->status);
         $confirmation = $page->filter('button[value="launch"]')->form();
@@ -125,6 +126,18 @@ final class GuildCommandControllerTest extends WebTestCase
         $client->submit($confirmation);
         self::assertResponseStatusCodeSame(303);
         self::assertSame(1, $military->count(['kind' => OutboxMessage::HALL_FLEET, 'targetId' => $fleet->id, 'token' => $fleet->dispatchToken]));
+
+        $quota = $container->get(\App\Service\Combat\AttackQuota::class);
+        self::assertSame(['personal' => 2, 'guild' => 5], $quota->forPilot($fleet->playerUniverse, $target->owner));
+
+        $outbound = new FleetArrived($fleet->id, $fleet->dispatchToken);
+        $clock->modify($fleet->arrivalAt->format(DATE_ATOM));
+        $handler = $container->get(FleetArrivedHandler::class);
+        $handler($outbound);
+        $handler($outbound);
+        $entry = $this->em->getRepository(\App\Entity\AttackCommitment::class)->findOneBy(['fleetId' => $fleetId]);
+        self::assertSame($clock->now()->getTimestamp(), $entry?->impactAt?->getTimestamp());
+        self::assertSame(['personal' => 2, 'guild' => 5], $quota->forPilot($fleet->playerUniverse, $target->owner));
 
         // La session conserve le même numéro de plan, mais ne donne aucun droit dans l’autre guilde.
         $client->loginUser($opponent->player);
