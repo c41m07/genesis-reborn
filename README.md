@@ -689,8 +689,9 @@ Destinations des flottes : les catégories suivent la mission. Exploration propo
 les coordonnées des systèmes non explorés, en liste ou par saisie, avec vérification
 au départ. Les missions déjà lancées suivent leur trajet normal. Dans Galaxie,
 le sélecteur de colonie conserve la vue ouverte. « Ma colonie » centre la carte sur
-la planète active et ouvre sa fiche. Pour espionner, le tableau de la cible affiche le
-stock de sondes T1, T2 et T3. Les quantités de plusieurs rangs se saisissent dans
+la planète active et ouvre sa fiche. Pour explorer un système inconnu, choisir un des trois
+boutons de sonde, identifiés par modèle et stock. Pour espionner, le nom de la sonde précède
+trois colonnes T1, T2 et T3 avec leur stock et leur quantité. Les quantités de plusieurs rangs se saisissent dans
 un seul envoi, y compris depuis la liste des systèmes sans JavaScript. Colonisation propose les planètes neutres
 découvertes et colonisables ; transport, défense et orbite séparent mes planètes
 des planètes alliées. Attaque et espionnage séparent PNJ et ennemis déclarés ;

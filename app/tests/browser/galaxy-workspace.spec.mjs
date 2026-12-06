@@ -243,14 +243,33 @@ test('Ma colonie retrouve la planète active et la fiche espionnage sélectionne
     await preferred.fill('7');
     await page.getByRole('button', {name:'Enregistrer les paramètres'}).click();
     await expect(preferred).toHaveValue('7');
+    const unexplored = Number(queryIsolatedSql(project, `SELECT s.id FROM solar_system s
+        WHERE s.galaxy_id=${galaxy} AND NOT EXISTS (SELECT 1 FROM player_discovery d JOIN planet p ON p.owner_id=d.player_universe_id
+        WHERE p.id=${home} AND d.solar_system_id=s.id) LIMIT 1`));
+    expect(unexplored).toBeGreaterThan(0);
     for (const [width, theme] of [[1440,'dark'],[390,'light'],[320,'light']]) {
         sql(`UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE email='${email}'`);
         await page.setViewportSize({width,height:900});
+        await page.goto('/carte-v2?system='+unexplored);
+        const picker = page.locator('.gv2-system-panel .map-explore-picker');
+        const choices = picker.getByRole('button');
+        await expect(choices).toHaveCount(3);
+        await expect(choices.nth(1)).toBeDisabled();
+        await expect(choices.nth(2)).toContainText('Sonde d’exploration lointaine');
+        await choices.nth(0).focus();
+        await page.keyboard.press('Tab');
+        await expect(choices.nth(2)).toBeFocused();
+        const choicesBounds = await Promise.all((await choices.all()).map(el => el.boundingBox()));
+        expect(choicesBounds.every(box => Math.abs(box.y - choicesBounds[0].y) < 1 && box.width >= 44)).toBe(true);
+        await picker.screenshot({path:info.outputPath('exploration-'+width+'.png')});
         await page.goto('/carte-v2?system='+system);
         await page.locator('.gv2-planet-choice[data-planet-id="'+target.id+'"]').click();
         const form = page.locator('.gv2-planet-panel .map-probe-picker');
-        await expect(form.getByRole('row')).toHaveCount(4);
-        await expect(form.getByRole('row',{name:/T1 · Basique/})).toContainText('310');
+        await expect(form.getByRole('table',{name:'Sonde de reconnaissance'})).toBeVisible();
+        await expect(form.getByRole('columnheader')).toHaveCount(3);
+        await expect(form.getByRole('cell').first()).toContainText('(310)');
+        const columns = await Promise.all((await form.getByRole('spinbutton').all()).map(el => el.boundingBox()));
+        expect(columns.every((box,i) => Math.abs(box.y - columns[0].y) < 1 && (!i || box.x >= columns[i-1].x + columns[i-1].width))).toBe(true);
         await expect(form.getByRole('spinbutton',{name:/T2/})).toBeDisabled();
         const settingsLink = form.getByRole('link', {name:'Régler les valeurs par défaut'});
         expect(await settingsLink.evaluate(link => getComputedStyle(link).color === getComputedStyle(link.parentElement).color)).toBe(true);

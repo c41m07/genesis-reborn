@@ -185,10 +185,13 @@ final class FleetDestinationTest extends WebTestCase
             self::assertResponseIsSuccessful();
             $forms = $this->quickMissionForms($map, 'explore', $target->id);
             self::assertCount(1, $forms);
-            self::assertSame('intermediate', $forms->filter('input[name="ship_tier"]')->attr('value'));
-            self::assertStringContainsString($label . ' · 2 disponibles', $forms->text());
+            $buttons = $forms->filter('button[name="ship_tier"]');
+            self::assertSame(['basic', 'intermediate', 'superior'], $buttons->extract(['value']));
+            self::assertSame(['basic', 'superior'], $forms->filter('button:disabled')->extract(['value']));
+            $send = $forms->selectButton($label);
+            self::assertStringContainsString('2 en stock', $send->text());
         }
-        $this->client->submit($forms->form());
+        $this->client->submit($send->form());
         self::assertResponseRedirects('/carte?galaxy=' . $target->galaxy->id . '&system=' . $target->id);
         $this->client->followRedirect();
         self::assertSelectorTextContains('body', $label . ' envoyée en exploration.');

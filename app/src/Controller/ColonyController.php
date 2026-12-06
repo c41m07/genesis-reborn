@@ -775,6 +775,7 @@ final class ColonyController extends AbstractController
             'map_corridor_error' => $mapCorridorError,
             'map_attacks' => $mapAttacks,
             'map_tiers' => $catalog->tiers(),
+            'map_probe' => $catalog->getForUniverse($m->universe, 'ships', 'probe'),
             'map_mission_ships' => $mapMissionShips,
             'map_fleet_limit' => $mapFleetLimit,
             'systems' => $systems,
