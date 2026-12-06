@@ -16,6 +16,21 @@ final class GameRepository
     {
     }
 
+    /**
+     * @param array<Fleet|int> $fleets
+     * @return array<int,list<FleetShip>>
+     */
+    public function shipsByFleet(array $fleets): array
+    {
+        $ships = [];
+        foreach (array_chunk($fleets, 250) as $batch) {
+            foreach ($this->all(FleetShip::class, ['fleet' => $batch]) as $ship) {
+                $ships[$ship->fleet->id][] = $ship;
+            }
+        }
+        return $ships;
+    }
+
     /** @return array{action: string, proposal: ?string, actorId: int, actorGuildId: int}|null */
     public function latestGuildTreatyEvent(int $universeId, int $guildAId, int $guildBId): ?array
     {

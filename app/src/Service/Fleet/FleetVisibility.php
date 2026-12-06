@@ -78,7 +78,7 @@ final class FleetVisibility
         }
 
         // Un contact partagé par la guilde autorise uniquement la lecture du trajet.
-        $shipsByFleet = $this->shipsByFleet($withComposition);
+        $shipsByFleet = $this->repo->shipsByFleet($withComposition);
         $rows = [];
         foreach ($visible as $fleet) {
             $row = $this->row($viewer, $fleet, $known, $shipsByFleet[$fleet->id] ?? [], isset($guildTracks[$fleet->id]) || isset($sharedApproaches[$fleet->id]));
@@ -265,7 +265,7 @@ final class FleetVisibility
                 ?: ($left->id <=> $right->id);
         });
         // Charger les effectifs seulement pour les flottes visibles, en une lecture ciblée.
-        $shipsByFleet = $this->shipsByFleet($visible);
+        $shipsByFleet = $this->repo->shipsByFleet($visible);
         $transportIds = [];
         foreach ($visible as $fleet) {
             if ($fleet->mission === 'transport') {
@@ -453,21 +453,6 @@ final class FleetVisibility
         return $planet && $planet->solarSystem->galaxy->universe->id===$fleet->playerUniverse->universe->id?$planet:$fleet->homePlanet;
     }
 
-    /**
-     * @param list<Fleet> $fleets
-     * @return array<int,list<FleetShip>>
-     */
-    private function shipsByFleet(array $fleets): array
-    {
-        $ships = [];
-        foreach (array_chunk($fleets, 250) as $batch) {
-            foreach ($this->repo->all(FleetShip::class, ['fleet' => $batch]) as $ship) {
-                $ships[$ship->fleet->id][] = $ship;
-            }
-        }
-        return $ships;
-    }
-
     /** @param list<FleetShip> $preparedShips */
     private function row(PlayerUniverse $m,Fleet $fleet,array $known,array $preparedShips, bool $shareGuildTrack = false): array
     {
@@ -567,10 +552,6 @@ final class FleetVisibility
             return $row + ['guildFlight' => true];
         }
 
-        return $row + [
-            'shipCount' => array_sum(array_map(static fn (FleetShip $ship): int => $ship->quantity, $ships)),
-            'fleetPoints' => $this->leaderboard->fleetPoints($fleet, $ships),
-            'ships' => $shipsSummary,
-        ];
+        return $row + $this->leaderboard->fleetStrength($m->universe, $ships) + ['ships' => $shipsSummary];
     }
 }

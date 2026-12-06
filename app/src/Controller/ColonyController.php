@@ -176,6 +176,7 @@ final class ColonyController extends AbstractController
             $p,
             rememberSelection: !$isLiveJson,
             resourceSnapshot: $section === 'overview' ? null : $data['resources'],
+            colonyOverview: $section === 'overview',
         );
         if ($section === 'overview' && !$isLiveJson) {
             $data['voraclys_visits'] = $roaming->visitsFor($m, $data['overview_time'], $data['chrome']['events'], $data['chrome']['planets']);

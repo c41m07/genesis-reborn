@@ -385,7 +385,8 @@ test('Relais du Hall : renforts alliés et rupture du traité', async ({page, br
             INSERT INTO guild_hall_building (hall_id,slug,level) SELECT id,'relay',1 FROM guild_hall WHERE guild_id=${own.guild};
             INSERT INTO fleet (player_universe_id,home_planet_id,destination_id,destination_system_id,status,mission,speed_ratio,cargo,reserved_fuel,orbit_fuel,orbit_duration_seconds,travel_seconds,departure_at,arrival_at,dispatch_token)
                 SELECT h.owner_id,h.id,t.id,t.solar_system_id,'traveling','orbit',1,'{}',0,0,3600,3600,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 HOUR),UUID()
-                FROM planet h JOIN planet t ON t.id=${own.planet} WHERE h.id=${ally.planet};`);
+                FROM planet h JOIN planet t ON t.id=${own.planet} WHERE h.id=${ally.planet};
+            INSERT INTO fleet_ship (fleet_id,slug,tier,quantity) VALUES (LAST_INSERT_ID(),'fighter','basic',12);`);
         await page.goto('/guildes/hall/installations/relay');
         const relay = page.locator('#hall-relay');
         const refresh = relay.getByRole('button', {name:'Actualiser les contacts'});
@@ -396,6 +397,9 @@ test('Relais du Hall : renforts alliés et rupture du traité', async ({page, br
             await expect(relay.getByRole('heading', {name:'Mouvements de flotte alliés'})).toBeVisible();
             await expect(relay.locator('.fleet-info-panel li')).toContainText('Mise en orbite');
             await expect(relay.locator('.fleet-info-panel li')).toContainText(ally.commander);
+            await expect(relay.locator('.fleet-info-panel li')).toContainText('12 vaisseaux');
+            await expect(relay.locator('.fleet-info-panel li time')).toHaveText(/à \d{2}:\d{2}:\d{2}/);
+            await expect(relay.locator('.fleet-info-panel li [data-relay-remaining]')).toContainText('dans');
             await refresh.focus();
             await expect(refresh).toBeFocused();
             expect(await relay.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
@@ -409,8 +413,12 @@ test('Relais du Hall : renforts alliés et rupture du traité', async ({page, br
         const fullWidth = (await info.boundingBox()).width;
         runIsolatedSql(project, `INSERT INTO fleet (player_universe_id,home_planet_id,destination_id,destination_system_id,status,mission,speed_ratio,cargo,reserved_fuel,orbit_fuel,orbit_duration_seconds,travel_seconds,departure_at,arrival_at,dispatch_token)
             SELECT h.owner_id,h.id,t.id,t.solar_system_id,'traveling','attack',1,'{}',0,0,0,4200,DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 HOUR),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 10 MINUTE),UUID()
-            FROM planet h JOIN planet t ON t.id=${ally.planet} WHERE h.id=${rival}`);
+            FROM planet h JOIN planet t ON t.id=${ally.planet} WHERE h.id=${rival};
+            INSERT INTO fleet_ship (fleet_id,slug,tier,quantity) VALUES (LAST_INSERT_ID(),'fighter','basic',37);`);
         await expect(urgent).toBeVisible({timeout:15000});
+        await expect(urgent).toContainText('37 vaisseaux');
+        await expect(urgent.getByText('Impact le', {exact:false}).first()).toBeVisible();
+        await expect(urgent.locator('[data-relay-remaining]')).toContainText('dans');
         const left = await urgent.boundingBox();
         const right = await info.boundingBox();
         expect(Math.abs(left.y - right.y)).toBeLessThan(2);
@@ -418,8 +426,21 @@ test('Relais du Hall : renforts alliés et rupture du traité', async ({page, br
         expect(Math.abs(left.width - right.width)).toBeLessThan(2);
         expect(fullWidth).toBeGreaterThan(left.width + right.width);
         await page.setViewportSize({width:390,height:844});
-        const top = await urgent.boundingBox();
-        expect((await info.boundingBox()).y).toBeGreaterThanOrEqual(top.y + top.height);
+        for (const theme of ['dark', 'light']) {
+            runIsolatedSql(project, "UPDATE player u JOIN player_universe m ON m.player_id=u.id JOIN planet p ON p.owner_id=m.id SET u.preferences=JSON_SET(IF(JSON_TYPE(u.preferences)='OBJECT',u.preferences,JSON_OBJECT()),'$.theme','" + theme + "') WHERE p.id=" + own.planet);
+            await page.reload();
+            await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
+            await expect(urgent).toContainText('37 vaisseaux');
+            await expect(info).toContainText('12 vaisseaux');
+            const top = await urgent.boundingBox();
+            expect((await info.boundingBox()).y).toBeGreaterThanOrEqual(top.y + top.height);
+            for (const panel of [urgent, info]) {
+                expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+            }
+            const galaxyLink = urgent.getByRole('link', {name:'Voir sur Galaxie'});
+            await galaxyLink.focus();
+            await expect(galaxyLink).toBeFocused();
+        }
         await page.goto('/guildes/hall/installations/relay');
         runIsolatedSql(project, `UPDATE guild_relation SET status='neutral' WHERE guild_a_id=${own.guild} AND guild_b_id=${ally.guild}`);
         await expect(relay).toContainText('Aucun mouvement de flotte allié', {timeout:15000});

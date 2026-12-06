@@ -1,5 +1,9 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Renseignements du Relais de guilde — 6 décembre 2026
+
+Le propriétaire aligne les alertes de guilde sur le résumé des flottes entrantes du défenseur. Pour chaque attaque reçue détectée et chaque défense, orbite ou offensive déjà partagée, le Relais affiche les totaux de vaisseaux et de points. Le préavis de la cible, la découverte propre au lecteur et les relations en vigueur déterminent les renseignements accessibles. La composition et le fret restent privés. [Règles de surveillance](REGLES.md#surveillance-des-colonies-menacées).
+
 ## Partage du Relais entre guildes alliées — 5 décembre 2026
 
 Le propriétaire étend le Relais aux défenses et aux mises en orbite entre sa guilde et ses alliées directes dans les deux sens, ainsi qu’aux attaques reçues et détectées chez ces alliées. Une attaque reçue est urgente. Un départ en renfort ou une attaque contre un ennemi déclaré est une information jaune. Les relations diplomatiques en vigueur déterminent la visibilité à chaque lecture. [Règles de surveillance](REGLES.md#surveillance-des-colonies-menacées).

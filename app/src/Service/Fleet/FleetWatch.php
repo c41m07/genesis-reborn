@@ -16,16 +16,17 @@ final readonly class FleetWatch
     public const MOVEMENT_LIMIT = 24;
 
     public function __construct(private FleetWatchRepository $repo, private AttackDetection $radar,
-        private RelationResolver $relations, private GameCatalog $catalog, private ClockInterface $clock, private VoraclysSorties $hunts) {}
+        private RelationResolver $relations, private GameCatalog $catalog, private ClockInterface $clock, private VoraclysSorties $hunts,
+        private RelayFlightDetails $details) {}
 
     /** La lecture n’enregistre aucune découverte. Le relais partage le préavis du joueur attaqué. */
     public function active(PlayerUniverse $viewer, ?array $incoming = null): array
     {
-        return $this->read($viewer, $incoming, 0)['alerts'];
+        return $this->read($viewer, $incoming, 0, false)['alerts'];
     }
 
     /** Un seul contrôle du relais pour les menaces et les informations du même écran. */
-    public function read(PlayerUniverse $viewer, ?array $incoming = null, int $movementLimit = self::MOVEMENT_LIMIT): array
+    public function read(PlayerUniverse $viewer, ?array $incoming = null, int $movementLimit = self::MOVEMENT_LIMIT, bool $showDetails = true): array
     {
         $now = $this->clock->now();
         if (!$viewer->isPlayerControlled() || $viewer->player->lockedAt !== null || !$viewer->universe->isAccessible($now)) {
@@ -57,6 +58,7 @@ final readonly class FleetWatch
         }
         $levels = $this->radar->levels(array_values($hosts));
         $rows = [];
+        $relayRoutes = [];
         foreach ($approaches as $fleet) {
             $planet = $fleet->destination;
             $host = $planet->owner;
@@ -64,7 +66,11 @@ final readonly class FleetWatch
             if (!$this->radar->detected($fleet, $now, $level)) {
                 continue;
             }
-            $rows[] = $this->target($viewer, $planet, $orbit, $relay, true) + [
+            $target = $this->target($viewer, $planet, $orbit, $relay, true);
+            if ($showDetails && $target['relay']) {
+                $relayRoutes[] = $this->details->approach($fleet);
+            }
+            $rows[] = $target + [
                 'attacker' => $fleet->playerUniverse->getDisplayName(),
                 'flight' => $fleet->id, 'battle' => null, 'arrival' => $fleet->arrivalAt->format(DATE_ATOM),
                 'detectedAt' => $this->radar->visibleFrom($fleet, $level)->format(DATE_ATOM),
@@ -104,13 +110,22 @@ final readonly class FleetWatch
         if ($limited) {
             array_pop($movements);
         }
-        foreach ($movements as &$movement) {
-            if ($movement['mission'] === \App\Service\Guild\GuildCommandSortieDeparture::MISSION) {
-                $movement['origin'] = 'Hall de guilde';
+        $summaries = $showDetails ? $this->details->summaries($viewer, [...$relayRoutes, ...$movements]) : [];
+        foreach ($rows as &$row) {
+            if ($row['relay'] && isset($summaries[$row['flight']])) {
+                $row['details'] = $summaries[$row['flight']];
             }
-            $movement['mission'] = FleetVisibility::MISSIONS[$movement['mission']];
         }
-        return ['alerts' => $rows, 'movements' => $movements, 'limited' => $limited];
+        unset($row);
+        $visibleMovements = [];
+        foreach ($movements as $movement) {
+            $visibleMovements[] = [
+                'commander' => $movement['commander'],
+                'host' => $movement['host'],
+                'arrival' => $movement['arrival'],
+            ] + ($summaries[$movement['id']] ?? []);
+        }
+        return ['alerts' => $rows, 'movements' => $visibleMovements, 'limited' => $limited];
     }
 
     private function target(PlayerUniverse $viewer, Planet $planet, array $orbit, array $relay, bool $allied): array

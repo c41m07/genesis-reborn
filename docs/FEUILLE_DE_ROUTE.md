@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Renseignements du Relais — 6 décembre 2026
+
+Vue générale et le Hall présentent la force totale des attaques reçues et des mouvements alliés. L’heure et le temps restant se lisent ensemble dans les encarts existants. [Règles de surveillance](REGLES.md#surveillance-des-colonies-menacées).
+
 ## Suppression des rapports personnels — 5 décembre 2026
 
 Les listes Rapports actifs et Rapports classés proposent la suppression individuelle ou par sélection, avec confirmation. La suppression concerne uniquement le destinataire qui la demande. [Règles des rapports](REGLES.md#rapports-personnels-et-corrections-administratives--lot-e).

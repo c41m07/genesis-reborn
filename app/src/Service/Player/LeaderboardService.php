@@ -1,7 +1,7 @@
 <?php
 namespace App\Service\Player;
 
-use App\Entity\{Fleet,FleetShip,MarketTrade,Planet,PlanetBuilding,PlanetDefense,PlayerTechnology,PlayerUniverse};
+use App\Entity\{Fleet,FleetShip,MarketTrade,Planet,PlanetBuilding,PlanetDefense,PlayerTechnology,PlayerUniverse,Universe};
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
 
@@ -194,11 +194,25 @@ final class LeaderboardService
 
     public function fleetPoints(Fleet $fleet, array $ships): int
     {
+        return $this->fleetStrength($fleet->playerUniverse->universe, $ships)['fleetPoints'];
+    }
+
+    /**
+     * @param list<FleetShip> $ships
+     * @return array{shipCount:int, fleetPoints:int}
+     */
+    public function fleetStrength(Universe $universe, array $ships): array
+    {
+        $count = 0;
         $resources = 0;
         foreach ($ships as $ship) {
-            if ($ship->quantity > 0) $resources += $this->unitCost($fleet->playerUniverse->universe, 'ships', $ship->slug, $ship->quantity, $ship->tier);
+            if ($ship->quantity <= 0) {
+                continue;
+            }
+            $count += $ship->quantity;
+            $resources += $this->unitCost($universe, 'ships', $ship->slug, $ship->quantity, $ship->tier);
         }
-        return intdiv($resources, self::MATERIALS_PER_POINT);
+        return ['shipCount' => $count, 'fleetPoints' => intdiv($resources, self::MATERIALS_PER_POINT)];
     }
 
     /** Points courants des bâtiments à partir des niveaux déjà lus pour les colonies du propriétaire. */

@@ -8,7 +8,7 @@ final class GameShell
 {
     public function __construct(private GameRepository $repo,private ResourceService $resources,private ClockInterface $clock,private RequestStack $requests,private \App\Service\Event\EventPanelService $eventPanel,private \App\Service\Player\LeaderboardService $leaderboard,private \App\Service\Player\SocialMessageService $messages,private \App\Service\Catalog\GameCatalog $catalog,private \App\Service\Player\VacationCalendar $vacations,private \App\Service\Player\EmpireActivityService $activity,private \App\Service\Notification\JournalService $journal,private \App\Service\Fleet\FleetVisibility $visibility, private \App\Service\Fleet\FleetWatch $watch, private \App\Repository\AdventWindowRepository $adventWindows, private \App\Service\Player\GuildRecruitmentView $recruitment, private \App\Service\Player\Achievements $achievements) {}
     /** @param array|null $resourceSnapshot Relevé économique de la même colonie autorisée, préparé pendant cette requête. */
-    public function get(?Player $player, ?Planet $selected = null, bool $rememberSelection = true, ?array $resourceSnapshot = null): array
+    public function get(?Player $player, ?Planet $selected = null, bool $rememberSelection = true, ?array $resourceSnapshot = null, bool $colonyOverview = false): array
     {
         $m=$player?->currentPlayerUniverse;
         if(!$m || !$m->isPlayerControlled() || $m->player->id!==$player->id || !$m->universe->isAccessible($this->clock->now())) return ['membership'=>null,'planet'=>null,'planets'=>[],'resources'=>[],'notifications'=>[],'events'=>[]];
@@ -33,10 +33,9 @@ final class GameShell
         $incoming = $this->visibility->incoming($m);
         $request = $this->requests->getCurrentRequest();
         $route = $request?->attributes->get('_route');
-        $showMovements = $route === 'app_guilds'
-            || ($route === 'app_guild_hall_service' && $request->attributes->get('service') === 'relay')
-            || ($route === 'app_colony' && $request->query->get('section', 'overview') === 'overview');
-        $watch = $this->watch->read($m, $incoming, $showMovements ? $this->watch::MOVEMENT_LIMIT : 1);
+        $showMovements = $colonyOverview || $route === 'app_guilds'
+            || ($route === 'app_guild_hall_service' && $request->attributes->get('service') === 'relay');
+        $watch = $this->watch->read($m, $incoming, $showMovements ? $this->watch::MOVEMENT_LIMIT : 1, $showMovements || $route === 'app_map');
         return ['achievementUnread' => $this->achievements->unread($player), 'orbitDecisions' => $this->repo->orbitDecisionsDue($m, $this->clock->now()), 'adventUntil' => $this->adventWindows->visibleUntil($m->universe), 'guild'=>$guild,'canReviewRecruitment'=>$guild !== null && $this->recruitment->canReview($m,$guildMember),'guildRecruitmentUnread'=>$this->recruitment->unread($m,$guildMember),'fleetAlerts'=>$watch['alerts'],'relayMovements'=>$watch['movements'],'relayLimited'=>$watch['limited'],'incomingAttacks'=>$incoming,'serverNow'=>$this->clock->now()->format(DATE_ATOM),'journal'=>['unreadCount'=>$this->journal->unreadCount($m)],'colonyLimit'=>$colonyLimit,'unreadMessages'=>$this->messages->unreadPrivateCount($m)+$this->messages->unreadGuildCount($m),'membership'=>$m,'planets'=>$m->orderedColonies($planets),'notifications'=>$notifications,'events'=>$this->eventPanel->forPlayer($m)] + $this->resourceStrip($m, $selected, $resourceSnapshot ?? ($selected ? $this->resources->snapshot($selected, true) : []), $config);
     }
 
