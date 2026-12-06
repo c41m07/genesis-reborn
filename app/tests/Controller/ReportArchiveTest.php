@@ -136,7 +136,7 @@ final class ReportArchiveTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('view=filtered', $detail->filter('a.report-back')->attr('href'));
         $lastPage = $this->client->click($detail->filter('a.report-back')->link());
-        $this->client->submit($lastPage->filter('button[name="remove"][value="economy:'.$transportId.'"]')->form());
+        $this->client->submit($lastPage->filter('noscript button[name="remove"][value="economy:'.$transportId.'"]')->form());
         self::assertResponseRedirects();
         $this->client->request('GET', '/rapports/transport/'.$transportId);
         self::assertResponseStatusCodeSame(404);
@@ -353,7 +353,7 @@ final class ReportArchiveTest extends WebTestCase
         $this->client->submit($page->filter('button[name="single"]')->form());
         $page = $this->client->request('GET', '/rapports?type=combat&view=archives');
         self::assertSelectorTextContains('.report-row', 'Poursuite engagée');
-        $this->client->submit($page->filter('button[name="remove"][value="voraclys:'.$report->id.'"]')->form());
+        $this->client->submit($page->filter('noscript button[name="remove"][value="voraclys:'.$report->id.'"]')->form());
         $this->client->request('GET', $url);
         self::assertResponseStatusCodeSame(404);
     }
@@ -708,7 +708,8 @@ final class ReportArchiveTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/rapports');
         $token = $crawler->filter('input[name="_token"]')->attr('value');
-        self::assertCount(5, $crawler->filter('button[name="remove"]'));
+        self::assertCount(5, $crawler->filter('button[name="remove"][disabled]'));
+        self::assertCount(5, $crawler->filter('noscript button[name="remove"]:not([disabled])'));
         $this->client->request('POST', '/rapports/archives', ['_token' => $token, 'operation' => 'archive', 'selected' => $keys]);
         self::assertResponseRedirects();
 
@@ -718,8 +719,9 @@ final class ReportArchiveTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/rapports?view=archives');
         self::assertCount(4, $crawler->filter('.report-row'));
-        self::assertCount(5, $crawler->filter('button[name="remove"]'));
-        $this->client->submit($crawler->filter('button[name="remove"][value="'.$this->keys[1].'"]')->form());
+        self::assertCount(5, $crawler->filter('button[name="remove"][disabled]'));
+        self::assertCount(5, $crawler->filter('noscript button[name="remove"]:not([disabled])'));
+        $this->client->submit($crawler->filter('noscript button[name="remove"][value="'.$this->keys[1].'"]')->form());
         self::assertResponseRedirects();
 
         $crawler = $this->client->request('GET', '/rapports?view=archives');
@@ -786,7 +788,7 @@ final class ReportArchiveTest extends WebTestCase
         $foreign = $this->transport($this->foreign, $this->foreign, '2026-11-12T15:00:00Z');
         $this->em->flush();
         $page = $this->client->request('GET', '/rapports');
-        $form = $page->selectButton('Supprimer la sélection')->form();
+        $form = $page->filter('noscript button[name="remove"][value="selection"]')->form();
         $data = $form->getPhpValues();
         $this->client->request($form->getMethod(), $form->getUri(), array_replace($data, ['selected' => [$this->keys[2], 'economy:'.$foreign->id]]));
         self::assertResponseRedirects();

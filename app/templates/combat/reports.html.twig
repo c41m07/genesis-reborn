@@ -40,7 +40,7 @@
     </form>
 </details>
 {% endif %}
-<form method="post" action="{{ path('app_report_archive_change') }}" aria-label="{{ archived ? 'Gérer mes archives' : 'Gérer mes rapports' }}" data-controller="report-selection">
+<form method="post" action="{{ path('app_report_archive_change') }}" aria-label="{{ archived ? 'Gérer mes archives' : 'Gérer mes rapports' }}" data-controller="report-selection" data-action="submit->report-selection#confirmRemoval">
 <input type="hidden" name="_token" value="{{ csrf_token('report_archive') }}"><input type="hidden" name="operation" value="{{ archived ? 'restore' : 'archive' }}">
 <input type="hidden" name="type" value="{{ filter }}"><input type="hidden" name="view" value="{{ view }}"><input type="hidden" name="page" value="{{ page }}">
 {% for key,value in search_filters %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
@@ -49,9 +49,13 @@
     <p class="core-report-selection-count m-0" role="status" data-report-selection-target="count"></p>
     <button type="submit" class="secondary" data-report-selection-target="submit">{{ archived ? 'Restaurer la sélection' : 'Archiver la sélection' }}</button>
     <button type="submit" class="secondary" name="read" value="selection" data-report-selection-target="submit">Marquer la sélection comme lue</button>
-    <button type="submit" class="secondary report-remove-action" name="remove" value="selection" data-report-selection-target="submit"
-            data-controller="confirmation" data-action="confirmation#confirm"
-            data-confirmation-message-value="Supprimer définitivement les rapports sélectionnés de vos listes personnelles ?">Supprimer la sélection</button>
+    <button type="submit" class="secondary report-remove-action" name="remove" value="selection" disabled data-report-selection-target="remove"
+            data-report-removal-message="Supprimer définitivement les rapports sélectionnés de vos listes personnelles ?">Supprimer la sélection</button>
+    <noscript><details class="review-report-filters">
+        <summary>Confirmer le retrait de la sélection</summary>
+        <p>Les rapports sélectionnés seront supprimés définitivement de vos listes personnelles.</p>
+        <button type="submit" class="secondary report-remove-action" name="remove" value="selection">Confirmer la suppression de la sélection</button>
+    </details></noscript>
 </div>
 {# Les en-têtes visuels n’ajoutent pas une seconde structure interactive : chaque lien décrit toujours son rapport. #}
 <div class="player-report-list-heading" aria-hidden="true"><span>Rapport</span><span>Type / état</span><span>Origine ou cible</span><span>Reçu</span><span></span></div>
@@ -152,8 +156,13 @@
 <button type="submit" class="secondary report-archive-action" name="single" value="{{ entry.key }}" aria-label="{{ archived ? 'Restaurer' : 'Archiver' }} le rapport {{ kindLabel }} n° {{ report.id }}">{{ archived ? 'Restaurer' : 'Archiver' }}</button>
 <button type="submit" class="secondary report-archive-action report-remove-action" name="remove" value="{{ entry.key }}"
         aria-label="Supprimer le rapport {{ kindLabel }} n° {{ report.id }}"
-        data-controller="confirmation" data-action="confirmation#confirm"
-        data-confirmation-message-value="Supprimer définitivement ce rapport de vos listes personnelles ?">Supprimer</button>
+        disabled data-report-selection-target="remove"
+        data-report-removal-message="Supprimer définitivement ce rapport de vos listes personnelles ?">Supprimer</button>
+<noscript><details class="review-report-filters">
+    <summary>Confirmer le retrait du rapport {{ kindLabel }} n° {{ report.id }}</summary>
+    <p>Ce rapport sera supprimé définitivement de vos listes personnelles.</p>
+    <button type="submit" class="secondary report-remove-action" name="remove" value="{{ entry.key }}">Confirmer la suppression du rapport</button>
+</details></noscript>
 </div>
 </div>
 {% endfor %}
