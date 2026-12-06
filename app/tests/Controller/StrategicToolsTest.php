@@ -168,11 +168,13 @@ final class StrategicToolsTest extends WebTestCase
         $detection = $this->client->request('GET', $url);
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('h1', 'Sonde adverse aperçue');
+        self::assertSelectorNotExists('a[href*="mission=attack"]');
         $this->client->submit($detection->selectButton('Partager le rapport')->form());
         self::assertResponseStatusCodeSame(303);
         $this->client->followRedirect();
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('h1', 'Sonde adverse aperçue');
+        self::assertSelectorNotExists('a[href*="mission=attack"]');
         self::assertStringNotContainsString('Stock-témoin', $this->client->getResponse()->getContent());
         $this->client->request('GET', '/simulateur?report='.$report->id);
         self::assertSelectorTextContains('main', 'Rapport inaccessible');

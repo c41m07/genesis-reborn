@@ -24,7 +24,7 @@
     </section>
     <div class="account-preference-columns d-grid align-items-start">
         <section class="panel account-panel">
-            <fieldset class="account-section"><legend>Raccourcis de la galaxie</legend><p>Dans tous vos univers, les missions rapides depuis la galaxie utilisent cette vitesse par défaut.</p><div class="account-shortcuts d-grid">{{ form_row(form.galaxySpySpeed) }}{{ form_row(form.galaxyColonizeSpeed) }}</div></fieldset>
+            <fieldset id="raccourcis-galaxie" class="account-section"><legend>Raccourcis de la galaxie</legend><p>Ces réglages s’appliquent aux missions rapides dans tous vos univers.</p><div class="account-shortcuts d-grid">{{ form_row(form.galaxySpyQuantity) }}{{ form_row(form.galaxySpySpeed) }}{{ form_row(form.galaxyColonizeSpeed) }}</div></fieldset>
         </section>
         <section class="panel account-panel">
             <fieldset class="account-section"><legend>Réception des transports</legend>{{ form_row(form.transportReception) }}</fieldset>

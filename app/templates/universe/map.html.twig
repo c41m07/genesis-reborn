@@ -97,6 +97,7 @@
                                         {% else %}<small>{{ map_corridor_error }}</small>{% endif %}
                                     {% elseif p.owner or p.npcPlanet %}
                                         {% include 'ui/map_quick_mission.html.twig' with {quick_mission:'spy',quick_target:p.id} %}
+                                        {% include 'ui/map_attack_link.html.twig' with {map_action_class:'secondary'} %}
                                     {% else %}
                                         {% include 'ui/map_quick_mission.html.twig' with {quick_mission:'colonize',quick_target:p.id} %}
                                     {% endif %}

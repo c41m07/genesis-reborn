@@ -11,8 +11,3 @@
 {% if map_reinforceable[p.id]|default(false) and not map_intergalactic|default(false) %}
     <a class="{{ map_action_class|default('map-mission') }}" href="{{ path('app_fleet_prepare',{mission:'defend',planet:p.id}) }}">Préparer un renfort →</a>
 {% endif %}
-{% if map_intergalactic_attacks[p.id]|default(false) %}
-    <a class="{{ map_action_class|default('map-mission') }}" href="{{ path('app_fleet_prepare',{mission:'attack',planet:p.id,origin:map_origin.id}) }}">Préparer l’attaque intergalactique →</a>
-{% elseif map_contestable[p.id]|default(false) and not map_intergalactic|default(false) %}
-    <a class="{{ map_action_class|default('map-mission') }}" href="{{ path('app_fleet_prepare',{mission:'attack',planet:p.id}) }}">{{ map_reinforceable[p.id]|default(false) ? 'Préparer une attaque des forces restantes' : 'Préparer une contestation de l’occupation' }} →</a>
-{% endif %}

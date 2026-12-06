@@ -232,6 +232,15 @@ test('Ma colonie retrouve la planète active et la fiche espionnage sélectionne
     for (const [rank, quantity] of [['basic',310],['superior',3]]) {
         sql(`INSERT INTO fleet_ship (fleet_id,slug,tier,quantity) SELECT id,'probe','${rank}',${quantity} FROM fleet WHERE home_planet_id=${home} AND status='idle' ON DUPLICATE KEY UPDATE quantity=VALUES(quantity)`);
     }
+    await page.goto('/carte-v2?system='+system);
+    await page.locator('.gv2-planet-choice[data-planet-id="'+target.id+'"]').click();
+    await page.locator('.gv2-planet-panel').getByRole('link',{name:'Régler les valeurs par défaut'}).click();
+    await expect(page).toHaveURL(/profil\/preferences#raccourcis-galaxie$/);
+    const preferred = page.getByLabel('Nombre de sondes par défaut');
+    await expect(preferred).toHaveValue('1');
+    await preferred.fill('7');
+    await page.getByRole('button', {name:'Enregistrer les paramètres'}).click();
+    await expect(preferred).toHaveValue('7');
     for (const [width, theme] of [[1440,'dark'],[390,'light'],[320,'light']]) {
         sql(`UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE email='${email}'`);
         await page.setViewportSize({width,height:900});
@@ -241,7 +250,10 @@ test('Ma colonie retrouve la planète active et la fiche espionnage sélectionne
         await expect(form.getByRole('row')).toHaveCount(4);
         await expect(form.getByRole('row',{name:/T1 · Basique/})).toContainText('310');
         await expect(form.getByRole('spinbutton',{name:/T2/})).toBeDisabled();
+        const settingsLink = form.getByRole('link', {name:'Régler les valeurs par défaut'});
+        expect(await settingsLink.evaluate(link => getComputedStyle(link).color === getComputedStyle(link.parentElement).color)).toBe(true);
         const basic = form.getByRole('spinbutton',{name:/T1/});
+        await expect(basic).toHaveValue('7');
         await basic.fill('291');
         await expect(basic).toHaveValue('100');
         await basic.fill('2');
@@ -256,6 +268,19 @@ test('Ma colonie retrouve la planète active et la fiche espionnage sélectionne
         expect(await stock.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
         expect((await form.boundingBox()).width).toBeGreaterThan(205);
         expect(await form.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+        const attack = page.locator('.gv2-planet-panel').getByRole('link',{name:'Attaquer',exact:true});
+        await expect(attack).toBeVisible();
+        expect(await attack.evaluate(link => link.getBoundingClientRect().top >= link.parentNode.querySelector('form').getBoundingClientRect().bottom - 1)).toBe(true);
+        await attack.focus();
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(url => url.pathname === '/flottes/preparer' && url.searchParams.get('origin') === String(home) && url.searchParams.get('planet') === String(target.id));
+        await expect(page.locator('.fleet-form [name="mission"]').first()).toHaveValue('attack');
+        await expect(page.locator('.fleet-form [name="npc_destination"]').first()).toHaveValue(String(target.id));
         expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }
+    sql(`UPDATE fleet_ship fs JOIN fleet f ON f.id=fs.fleet_id SET fs.quantity=2 WHERE f.home_planet_id=${home} AND fs.slug='probe' AND fs.tier='basic'`);
+    await page.goto('/carte?system='+system);
+    const quick = page.locator('form.map-probe-picker').filter({has:page.locator('input[name="target"][value="'+target.id+'"]')});
+    await expect(quick.locator('[name="probes[basic]"]')).toHaveValue('2');
+    await expect(quick.locator('[name="probes[superior]"]')).toHaveValue('3');
 });

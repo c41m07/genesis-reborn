@@ -6,7 +6,8 @@
 {% set zone = player_timezone() %}
 <article class="rr-sheet player-report-detail" data-page-sections="disabled">
 {% include 'ui/_report_share_bar.html.twig' %}
-<header id="combat-overview"><p id="combat-overview-title" class="rr-kicker">Rapport de combat · {{ pirate ? 'Campagne pirate' : 'N° ' ~ report.id }}</p><p>{{ location }} · <time datetime="{{ report.resolvedAt|date('c', 'UTC') }}" data-report-instant>{{ report.resolvedAt|date('d/m/Y à H:i', zone) }}</time></p></header>
+<header id="combat-overview"><p id="combat-overview-title" class="rr-kicker">Rapport de combat · {{ pirate ? 'Campagne pirate' : 'N° ' ~ report.id }}</p><p>{{ location }} · <time datetime="{{ report.resolvedAt|date('c', 'UTC') }}" data-report-instant>{{ report.resolvedAt|date('d/m/Y à H:i', zone) }}</time></p>
+{% if not pirate %}{% include 'ui/report_attack_link.html.twig' with {target:report.combatEvent.planet} %}{% endif %}</header>
 <section id="combat-result" class="rr-result {{ verdict == 'loss' ? 'rr-risk' }}"><p class="rr-kicker">Ton résultat · {{ viewer_defends ? 'Défense' : 'Attaque' }}</p><h1>{{ {win:'Victoire',loss:'Défaite',draw:'Égalité',hold:'Position maintenue'}[verdict] }}</h1><p>{{ {win:'Ton camp a gagné.',loss:'Ton camp a perdu.',draw:'Aucun camp ne l’emporte.',hold:'Ton camp conserve la position.'}[verdict] }} Voici ton bilan.</p></section>
 {% if opponent_identities is defined and not shared_report|default(false) %}
     <section class="rr-card rr-inline" id="combat-opponents">
