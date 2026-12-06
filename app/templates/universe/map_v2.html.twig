@@ -2,8 +2,8 @@
 {% import 'ui/macros.html.twig' as ui %}
 {% block title %}Galaxie · Genesis Reborn{% endblock %}
 {% block body %}
-{% set relation_labels = {own:'Votre monde', allied:'Joueur allié', enemy:'Joueur ennemi', neutral:'Joueur neutre', npc:'Faction PNJ', uninhabited:'Inhabitée'} %}
-{% set relation_symbols = {own:'⌂', allied:'⬟', enemy:'⚔', neutral:'⬟', npc:'◆', uninhabited:'○'} %}
+{% set relation_labels = {own:'Votre monde', guild:'Même guilde', 'allied-guild':'Guilde alliée', commander:'Allié commandant', defense:'Pacte de défense', 'non-aggression':'Pacte de non-agression', enemy:'Joueur ennemi', neutral:'Joueur neutre', npc:'Faction PNJ', uninhabited:'Inhabitée'} %}
+{% set relation_symbols = {own:'⌂', guild:'⬟', 'allied-guild':'⬟', commander:'⬟', defense:'⬟', 'non-aggression':'⬟', enemy:'⚔', neutral:'⬟', npc:'◆', uninhabited:'○'} %}
 <div class="page-heading core-galaxy-heading"><h1>Galaxie</h1><p class="core-galaxy-kicker">Table cartographique</p></div>
 <div class="galaxy-v2 gv2-workspace" data-view="galaxy" data-layout-key="{{ membership.id }}" data-controller="galaxy-v2" data-surveillance-galaxy="{{ selected_galaxy.id|default(0) }}" {% if global_map and galaxies|length > 1 %}data-surveillance-overview{% endif %} data-action="keydown->galaxy-v2#navigateBack"
      data-galaxy-v2-map-value="{{ galaxy_v2_json|e('html_attr') }}"
@@ -147,8 +147,9 @@
             <details class="gv2-legend">
                 <summary>Légende · <span data-galaxy-v2-target="mapModeLabel">Exploration</span></summary>
                 <ul data-galaxy-v2-target="legend"></ul>
-                <p>Quarts : PNJ ↖ · allié ↗ · neutre/vierge ↘ · ennemi ↙. Gris : absent ou masqué.</p>
-                <p>Cercle extérieur vert : au moins une de vos planètes.</p>
+                <p>De midi dans le sens horaire, chaque secteur correspond à une planète, de 1 à 9. Un secteur gris indique un joueur neutre. Un secteur sans remplissage indique une place libre ou un repère masqué.</p>
+                <p>Le point vert central indique un Hall de guilde installé. L’anneau vert entoure les systèmes où vous possédez une colonie.</p>
+                <p>Les pointillés jaunes signalent un contact actif du Relais de guilde. Les trajets de la campagne pirate sont mauves.</p>
             </details>
             </div>
         </section>
@@ -174,7 +175,7 @@
                 {% endfor %}</ul>
                 <details class="gv2-legend gv2-system-legend">
                     <summary>Légende des planètes</summary>
-                    <ul>{% for type in ['own','npc','allied','neutral','enemy','uninhabited'] %}
+                    <ul>{% for type in relation_labels|keys %}
                         <li><span class="gv2-marker gv2-marker--{{ type }}" aria-hidden="true">{{ relation_symbols[type] }}</span>{{ relation_labels[type] }}</li>
                     {% endfor %}</ul>
                     <p>Chiffre près du PNJ : niveau. Couleur du globe : décorative.</p>

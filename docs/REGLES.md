@@ -14,6 +14,12 @@ Trois cases sont décochées à la création : publication de Northpol, empires 
 
 La modification d’un bonus guidé en cours s’applique à partir de l’enregistrement administratif. Le taux de chaque période reste acquis, même si les stocks de la colonie n’ont pas encore été synchronisés. Une annulation ou un retrait arrête seulement le bonus à venir.
 
+## Lecture des systèmes sur la carte galactique
+
+Un système découvert présente neuf secteurs de 40°. Le premier commence à midi et les suivants correspondent aux positions 2 à 9 dans le sens horaire. Une colonie personnelle est cyan. Pour les autres joueurs, la couleur reprend la relation prioritaire du classement. Un joueur neutre est gris, une position inhabitée est transparente. Le mode PNJ colore chaque planète PNJ selon son propre niveau. Les filtres peuvent masquer le remplissage d’un secteur.
+
+Le point vert central indique un Hall de guilde installé et visible dans le système. L’anneau vert extérieur signale la présence d’au moins une de vos colonies. Les pointillés jaunes indiquent un contact actif du Relais. Les trajets de la campagne pirate sont mauves. La carte ne révèle les positions occupées et les Halls qu’après découverte du système.
+
 ## Voraclys dans Galaxie
 
 Pendant son créneau d’apparition, les membres de l’univers peuvent observer Voraclys depuis la carte ou la liste des systèmes. Le signal est public dans cet univers, y compris en secteur inexploré. La découverte des planètes reste personnelle. L’apparition commence à pleine vie par défaut. Pendant le repos, la récupération est continue à **1 % de la vie maximale par heure par défaut**, plafonnée au maximum. Le taux propre à l’apparition est indiqué dans Galaxie. Elle est suspendue pendant les combats et une créature morte reste à zéro. L’administrateur choisit entre une observation et une chasse ouverte.

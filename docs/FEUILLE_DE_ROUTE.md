@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Secteurs planétaires dans Galaxie — 6 décembre 2026
+
+La carte et sa légende distinguent les neuf positions et les relations diplomatiques du classement. Le panorama donne les mêmes repères pour les systèmes découverts. La fiche de la galaxie concernée conserve les noms et coordonnées détaillés. [Lecture des systèmes](REGLES.md#lecture-des-systèmes-sur-la-carte-galactique).
+
 ## Limites d’attaque contre un même commandant — 6 décembre 2026
 
 Les devis de flotte et du Hall indiquent les places disponibles contre la cible. La vérification à l’envoi protège la dernière place lorsque deux commandants partent simultanément. Les compteurs commencent avec les nouveaux ordres. Pour activer ce lot sur une base existante, appliquer la migration `Version20261206143000` après autorisation et vérification de la sauvegarde. [Paliers de score, riposte et quotas](REGLES.md#attaques-entre-joueurs).

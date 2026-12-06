@@ -94,7 +94,7 @@ body.reduced-motion .galaxy-v2 *,body.reduced-motion .galaxy-v2 *::before,body.r
 .gv2-legend li span{display:inline-block;min-width:20px;text-align:center;font-size:17px}
 .gv2-legend p{padding:4px 12px 10px;margin:0;color:#b4c5d6;font-size:12px;line-height:1.5}
 .gv2-marker{display:inline-block;min-width:18px;text-align:center;font-size:17px}
-.gv2-marker--unknown{color:#ffda66;font-weight:700}.gv2-marker--own{color:#66deff}.gv2-marker--allied{color:#00e676}.gv2-marker--enemy{color:#ff3344}.gv2-marker--neutral{color:#b4c2d2}.gv2-marker--npc{color:#ff8a00}.gv2-marker--uninhabited{color:#b4c2d2}
+.gv2-marker--unknown{color:#ffda66;font-weight:700}.gv2-marker--own{color:#66deff}.gv2-marker--guild{color:var(--relation-guild)}.gv2-marker--allied-guild{color:var(--relation-allied-guild)}.gv2-marker--commander{color:var(--relation-commander)}.gv2-marker--enemy{color:var(--relation-enemy)}.gv2-marker--non-aggression{color:var(--relation-non-aggression)}.gv2-marker--defense{color:var(--relation-defense)}.gv2-marker--neutral{color:#b4c2d2}.gv2-marker--npc{color:#ff8a00}.gv2-marker--uninhabited{color:#b4c2d2}
 .galaxy-v2 button:focus-visible,.gv2-legend summary:focus-visible,.gv2-galaxy-form select:focus-visible{outline:2px solid #66deff;outline-offset:2px}
 .gv2-map-help{font-size:12px;white-space:normal;text-align:center;max-width:calc(100% - 530px)}
 @media(max-width:720px){.gv2-map-settings{top:100px;left:12px;max-width:calc(100% - 24px);width:330px}.gv2-back,.gv2-map-controls{top:200px}.gv2-galaxy-form select,.gv2-search input{font-size:16px}.gv2-map-help{display:none}.gv2-locator{font-size:12px}.gv2-coordinate{font-size:12px}}
@@ -107,7 +107,6 @@ body.reduced-motion .galaxy-v2 *,body.reduced-motion .galaxy-v2 *::before,body.r
 .gv2-legend input[type=checkbox]{flex:0 0 17px;width:17px;height:17px;min-height:17px;margin:0;padding:0;accent-color:#66deff}
 .gv2-legend input:focus-visible{outline:2px solid #66deff;outline-offset:3px}
 
-.gv2-legend li .gv2-quarter-key{flex:0 0 18px;min-width:18px;width:18px;height:18px;border:1px solid #b4c2d2;border-radius:50%}
 
 .gv2-tooltip{width:300px;max-width:calc(100% - 16px);max-height:calc(100% - 16px);overflow:hidden;padding:14px;font-size:13px;line-height:1.5;background:#081321fa}
 .gv2-tooltip-title{display:block;color:#f1f7ff;font:600 17px 'Chakra Petch',sans-serif;overflow-wrap:anywhere}

@@ -191,6 +191,8 @@ test('Ma colonie retrouve la planète active et la fiche espionnage sélectionne
     const distant = payload.overviewSystems.find(system => system.galaxyId === elsewhere);
     expect(distant.known).toBe(false);
     expect(distant).not.toHaveProperty('planets');
+    expect(distant).not.toHaveProperty('sectors');
+    expect(distant).not.toHaveProperty('hasHall');
     const homeName = await selector.locator(`option[value="${galaxy}"]`).textContent();
     for (const width of [1440,390]) {
         await page.setViewportSize({width,height:900});

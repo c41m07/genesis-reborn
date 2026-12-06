@@ -100,11 +100,15 @@ test('GalaxieV2 relie la galaxie, le système et la planète sans casser la cart
   await expect(emptyJournal.locator('.gv2-empty-log')).toBeVisible();
   await emptyJournal.locator('summary').click();
 
-  await expect(page.locator('[data-galaxy-v2-target="legend"] li')).toHaveCount(6);
+  await expect(page.locator('[data-galaxy-v2-target="legend"] li')).toHaveCount(10);
   await expect(page.locator('.gv2-map-settings .gv2-legend')).not.toHaveAttribute('open', '');
   await page.locator('.gv2-map-settings .gv2-legend summary').click();
   await expect(page.getByRole('button', { name: 'Exploration', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('checkbox', { name: 'Vos planètes' })).toBeChecked();
+  const legend = page.locator('.gv2-map-settings .gv2-legend');
+  await expect(legend).toContainText('De midi dans le sens horaire');
+  await expect(legend.getByText('Même guilde')).toBeVisible();
+  expect(await legend.locator('[data-marker-type="guild"] + span').evaluate(el => getComputedStyle(el).color)).toBe('rgb(164, 208, 255)');
   await expect(page.getByRole('checkbox', { name: 'Inhabitée' })).toHaveCount(0);
   await page.getByRole('checkbox', { name: 'Inexploré' }).uncheck();
   await page.getByRole('button', { name: 'PNJ', exact: true }).click();
@@ -117,14 +121,14 @@ test('GalaxieV2 relie la galaxie, le système et la planète sans casser la cart
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Joueurs', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-galaxy-v2-target="legend"]')).toContainText('Joueur ennemi');
-  await page.getByRole('checkbox', { name: 'Neutre / vierge' }).focus();
+  await page.getByRole('checkbox', { name: 'Joueur neutre' }).focus();
   await page.keyboard.press('Space');
-  await expect(page.getByRole('checkbox', { name: 'Neutre / vierge' })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Joueur neutre' })).not.toBeChecked();
 
   await page.screenshot({ path: 'output/playwright/galaxy-modes-desktop.png' });
   await page.getByRole('button', { name: 'Exploration', exact: true }).click();
 
-  await expect(page.getByRole('checkbox', { name: 'Neutre / vierge' })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Joueur neutre' })).not.toBeChecked();
   expect(await page.evaluate(() => window.galaxyCoordinateLabels)).toEqual([]);
   const labelSearch = page.getByRole('searchbox', { name: 'Rechercher un système ou une planète connue' });
   await labelSearch.fill(homeSystem.name);

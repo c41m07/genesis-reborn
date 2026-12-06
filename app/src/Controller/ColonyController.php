@@ -522,8 +522,8 @@ final class ColonyController extends AbstractController
         }
         $selectedGalaxy ??= ($interactive ? $mapOrigin?->solarSystem->galaxy : null) ?? ($galaxies[0] ?? null);
 
-        // Le panorama ajoute uniquement les positions publiques des systèmes distants
-        // et l’état de découverte personnel. Leurs fiches sont chargées dans leur galaxie.
+        // Les fiches distantes sont chargées à l’ouverture de leur galaxie. Le panorama
+        // utilise seulement les marqueurs auxquels cette participation a accès.
         $overviewSystems = [];
         if ($globalMap && count($galaxies) > 1) {
             $ownedSystems = [];
@@ -535,7 +535,7 @@ final class ColonyController extends AbstractController
                 if ($system->galaxy->id === $selectedGalaxy->id) {
                     continue;
                 }
-                $overviewSystems[] = [
+                $overviewSystems[$system->id] = [
                     'id' => $system->id, 'name' => $system->name, 'number' => $system->number(),
                     'galaxyId' => $system->galaxy->id, 'galaxy' => $system->galaxy->coordinateCode(),
                     'x' => $system->coordX, 'y' => $system->coordY, 'known' => $row['known'],
@@ -559,8 +559,10 @@ final class ColonyController extends AbstractController
         foreach ($discoveredPlanets as $planet) {
             $planetsBySystem[$planet->solarSystem->id][] = $planet;
         }
+        $remoteKnownIds = array_keys(array_filter($overviewSystems, static fn(array $system): bool => $system['known']));
+        $remoteMarkers = $this->repo->discoveredPlanets($m, $remoteKnownIds, occupiedOnly: true);
         $claims = $this->hallFunding->availableIn($m->universe)
-            ? $this->guildHalls->claimsForKnownSystems($m, $systemIds) : [];
+            ? $this->guildHalls->claimsForKnownSystems($m, [...$systemIds, ...$remoteKnownIds]) : [];
         foreach ($systems as &$row) {
             $row['northpol'] = $northpolSignals[$row['system']->id] ?? [];
             $row['voraclysSignals'] = $signals[$row['system']->id] ?? [];
@@ -668,22 +670,18 @@ final class ColonyController extends AbstractController
         }
         $mapPlanetRelations = [];
         if ($interactive) {
-            $ownerRelations = [];
-            foreach ($systems as $row) {
-                foreach ($row['planets'] as $planet) {
-                    $owner = $planet->owner;
-                    if ($owner?->id === $m->id) {
-                        $mapPlanetRelations[$planet->id] = 'own';
-                    } elseif ($planet->npcPlanet || $owner?->isForgotten()) {
-                        $mapPlanetRelations[$planet->id] = 'npc';
-                    } elseif ($owner === null) {
-                        $mapPlanetRelations[$planet->id] = 'uninhabited';
-                    } else {
-                        if (!isset($ownerRelations[$owner->id])) {
-                            $ownerRelations[$owner->id] = $relations->allied($m, $owner) ? 'allied' : ($relations->enemy($m, $owner) ? 'enemy' : 'neutral');
-                        }
-                        $mapPlanetRelations[$planet->id] = $ownerRelations[$owner->id];
-                    }
+            $mapPlanetRelations = $relations->mapPlanetRelations($m, [...$discoveredPlanets, ...$remoteMarkers]);
+            foreach ($remoteMarkers as $planet) {
+                $type = $mapPlanetRelations[$planet->id];
+                $sector = ['position' => $planet->position, 'relation' => $type];
+                if ($type === 'npc') {
+                    $sector['conquestLevel'] = $planet->conquestLevel;
+                }
+                $overviewSystems[$planet->solarSystem->id]['sectors'][] = $sector;
+            }
+            foreach ($remoteKnownIds as $id) {
+                if (isset($claims[$id])) {
+                    $overviewSystems[$id]['hasHall'] = true;
                 }
             }
             $mapSystems = [];
@@ -737,7 +735,7 @@ final class ColonyController extends AbstractController
             $galaxyV2Json = json_encode([
                 'geometry' => ['name' => GalaxyGeometry::SPIRAL, 'extent' => GalaxyGeometry::EXTENT, 'unitsToAu' => GalaxyGeometry::UNITS_TO_AU],
                 'systems' => $mapSystems,
-                'overviewSystems' => $overviewSystems,
+                'overviewSystems' => array_values($overviewSystems),
                 'gateLabels' => $gateLabels,
                 'localGalaxyId' => $selectedGalaxy?->id,
                 'selectedSystemId' => $selectedId > 0 ? $selectedSystem['system']->id : null,

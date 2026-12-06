@@ -452,3 +452,49 @@ test('Relais du Hall : renforts alliés et rupture du traité', async ({page, br
         await alliedContext.close();
     }
 });
+
+
+test('Le système avec un Hall installé affiche un point vert dans son anneau de colonie', async ({page}) => {
+    test.skip(process.env.GUILD_HALL_BROWSER_FIXTURE !== '1', 'Hall activé dans la pile isolée.');
+    const project = process.env.BROWSER_ROUTER;
+    const key = crypto.randomUUID().slice(0, 8);
+    await register(page, key);
+    const colony = Number(new URL(page.url()).pathname.split('/').pop());
+    await page.goto('/guildes/creer');
+    await page.getByLabel('Nom de votre nouvelle guilde').fill('Observatoire ' + key);
+    await page.getByLabel('Tag de la guilde', {exact:true}).fill('OBS');
+    await page.getByRole('button', {name:'Fonder une guilde'}).click();
+    const guild = Number(queryIsolatedSql(project, 'SELECT g.id FROM guild g JOIN planet p ON p.owner_id=g.leader_id WHERE p.id=' + colony));
+    const system = Number(queryIsolatedSql(project, 'SELECT solar_system_id FROM planet WHERE id=' + colony));
+    runIsolatedSql(project, `INSERT INTO guild_hall (guild_id,solar_system_id,required_strength,required_donors,minimum_donor_strength,strength,revision,started_at,placed_at)
+        VALUES (${guild},${system},32,1,1,32,1,UTC_TIMESTAMP(),UTC_TIMESTAMP())
+        ON DUPLICATE KEY UPDATE solar_system_id=VALUES(solar_system_id),placed_at=UTC_TIMESTAMP()`);
+    await page.addInitScript(() => {
+        const arc = CanvasRenderingContext2D.prototype.arc;
+        const stroke = CanvasRenderingContext2D.prototype.stroke;
+        const lastArc = new WeakMap();
+        CanvasRenderingContext2D.prototype.arc = function (x, y, ...rest) {
+            lastArc.set(this, {x, y});
+            return arc.call(this, x, y, ...rest);
+        };
+        CanvasRenderingContext2D.prototype.stroke = function (...args) {
+            if (this.canvas.classList.contains('gv2-canvas--galaxy') && this.strokeStyle === '#00e676') {
+                window.ownedSystemCenter = lastArc.get(this);
+            }
+            return stroke.apply(this, args);
+        };
+    });
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.goto('/carte-v2?system=' + system);
+    const canvas = page.locator('.gv2-canvas--galaxy');
+    await expect(page.locator('.gv2-system-panel [data-system-guild-hall]')).toContainText('[OBS]');
+    await expect.poll(() => canvas.evaluate(element => {
+        const point = window.ownedSystemCenter;
+        if (!point) return [];
+        const bounds = element.getBoundingClientRect();
+        const x = Math.round(point.x * element.width / bounds.width);
+        const y = Math.round(point.y * element.height / bounds.height);
+        return Array.from(element.getContext('2d').getImageData(x, y, 1, 1).data);
+    })).toEqual([0, 230, 118, 255]);
+    await canvas.screenshot({path:'output/playwright/galaxy-hall-sectors.png'});
+});

@@ -511,6 +511,63 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         self::assertNotContains($fleet->id,array_column($this->map($stranger,$home)['flights'],'id'));
     }
 
+    public function testDiscoveredSectorsFollowRankingAndHideDistantPlanetDetails(): void
+    {
+        \App\Tests\Support\GuildHallFixture::enable(self::getContainer());
+        [$viewer, $home] = $this->player('SectorViewer');
+        [$peer] = $this->player('SectorPilot');
+        $guild = new Guild();
+        $guild->name = 'Astronomes';
+        $guild->tag = 'AST';
+        $guild->universe = $home->owner->universe;
+        $guild->leader = $home->owner;
+        $this->joinGuild($viewer, $guild);
+        $membership = $this->joinGuild($peer, $guild);
+        $galaxy = new Galaxy();
+        $galaxy->universe = $guild->universe;
+        $galaxy->name = 'Galaxie distante';
+        $system = new SolarSystem();
+        $system->galaxy = $galaxy;
+        $system->coordX = $system->coordY = 1;
+        $system->name = 'Système des astronomes';
+        $planet = new Planet();
+        $planet->solarSystem = $system;
+        $planet->position = 9;
+        $planet->name = 'Colonie distante';
+        $planet->owner = $peer->currentPlayerUniverse;
+        $hall = new \App\Entity\GuildHall();
+        $hall->guild = $guild;
+        $hall->solarSystem = $system;
+        $hall->startedAt = $hall->placedAt = $this->clock->now();
+        $hall->requiredStrength = $hall->requiredDonors = $hall->minimumDonorStrength = 1;
+        foreach ([$guild, $galaxy, $system, $planet, $hall] as $entity) {
+            $this->em->persist($entity);
+        }
+        $this->em->flush();
+        $this->client->loginUser($viewer);
+        $remote = function () use ($system): array {
+            $page = $this->client->request('GET', '/carte-v2');
+            self::assertResponseIsSuccessful();
+            $payload = json_decode($page->filter('.galaxy-v2')->attr('data-galaxy-v2-map-value'), true, flags: JSON_THROW_ON_ERROR);
+            return array_column($payload['overviewSystems'], null, 'id')[$system->id];
+        };
+        $unknown = $remote();
+        self::assertArrayNotHasKey('sectors', $unknown);
+        self::assertArrayNotHasKey('hasHall', $unknown);
+        $this->reveal($viewer, $planet);
+        $known = $remote();
+        self::assertTrue($known['hasHall']);
+        self::assertSame([['position' => 9, 'relation' => 'guild']], $known['sectors']);
+        self::assertArrayNotHasKey('planets', $known);
+        $local = $this->map($viewer, $planet);
+        $detail = array_column($local['systems'], null, 'id')[$system->id];
+        self::assertSame('AST', $detail['hall']['tag']);
+        self::assertSame('guild', $detail['planets'][0]['relation']);
+        $this->em->remove($this->em->find(GuildMember::class, $membership->id));
+        $this->em->flush();
+        self::assertSame([['position' => 9, 'relation' => 'neutral']], $remote()['sectors']);
+    }
+
     public function testDiscoveryAndUniverseStillRestrictMapData(): void
     {
         [$viewer,$home]=$this->player('MapViewer');[$outsider,$otherHome]=$this->player('OtherUniverse','turbo-1');

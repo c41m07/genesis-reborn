@@ -10,8 +10,12 @@ const missionColors = {
 const mapMarkers = {
     unknown: { symbol: '?', color: '#ffda66', label: 'Inexploré' },
     own: { symbol: '⌂', color: '#66deff', label: 'Vos planètes' },
-    allied: { symbol: '⬟', color: '#00e676', label: 'Joueur allié' },
-    enemy: { symbol: '⚔', color: '#ff3344', label: 'Joueur ennemi' },
+    guild: { symbol: '⬟', label: 'Même guilde' },
+    'allied-guild': { symbol: '⬟', label: 'Guilde alliée' },
+    commander: { symbol: '⬟', label: 'Allié commandant' },
+    'non-aggression': { symbol: '⬟', label: 'Pacte de non-agression' },
+    defense: { symbol: '⬟', label: 'Pacte de défense' },
+    enemy: { symbol: '⚔', label: 'Joueur ennemi' },
     neutral: { symbol: '⬟', color: '#b4c2d2', label: 'Joueur neutre' },
     npc: { symbol: '◆', color: '#ff8a00', label: 'PNJ' },
     uninhabited: { symbol: '○', color: '#b4c2d2', label: 'Inhabitée' },
@@ -94,6 +98,9 @@ export default class extends Controller {
         this.planetScale = 1;
         this.pointers = new Map();
         this.hiddenMarkers = new Set();
+        const styles = getComputedStyle(this.element);
+        this.markerColors = Object.fromEntries(Object.entries(mapMarkers).map(([type, marker]) =>
+            [type, marker.color || styles.getPropertyValue('--relation-' + type).trim()]));
         this.updateLegend();
         this.element.querySelector('.gv2-legend').open = false;
         this.drag = null;
@@ -787,9 +794,13 @@ export default class extends Controller {
             if (this.overviewGalaxies?.length && this.zoom <= this.baseZoom * 1.25
                 && system !== this.focusedSystem && system !== this.hoveredSystem) {
                 if (!system.known && this.hiddenMarkers.has('unknown')) continue;
-                ctx.fillStyle = (system.ownsColony || system.planets.some(planet => planet.ownedByCurrentPlayer)) ? '#00e676' : (system.known ? '#a8e7ff' : '#ffda66');
+                if (system.known) {
+                    this.drawSystemDisk(ctx, system, point, 4, false);
+                    continue;
+                }
+                ctx.fillStyle = mapMarkers.unknown.color;
                 ctx.beginPath();
-                ctx.arc(point.x, point.y, system.known ? 2.8 : 1.8, 0, Math.PI * 2);
+                ctx.arc(point.x, point.y, 1.8, 0, Math.PI * 2);
                 ctx.fill();
                 continue;
             }
@@ -967,9 +978,10 @@ export default class extends Controller {
         const labels = { exploration: 'Exploration', npc: 'PNJ', players: 'Joueurs' };
         this.mapModeTargets.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.mapMode === this.mapMode)));
         this.mapModeLabelTargets.forEach((label) => { label.textContent = labels[this.mapMode]; });
+        const players = ['own', 'guild', 'allied-guild', 'commander', 'non-aggression', 'defense', 'enemy', 'neutral'];
         const types = this.mapMode === 'npc' ? ['unknown', 'npc-low', 'npc-medium', 'npc-high', 'own']
-            : this.mapMode === 'players' ? ['unknown', 'allied', 'neutral', 'enemy', 'own']
-                : ['unknown', 'npc', 'allied', 'neutral', 'enemy', 'own'];
+            : this.mapMode === 'players' ? ['unknown', ...players]
+                : ['unknown', 'npc', ...players];
         this.legendTarget.replaceChildren(...types.map((type) => {
             const marker = type.startsWith('npc-') ? npcLevels[['npc-low', 'npc-medium', 'npc-high'].indexOf(type)] : mapMarkers[type];
             const item = document.createElement('li');
@@ -980,21 +992,10 @@ export default class extends Controller {
             checkbox.dataset.markerType = type;
             checkbox.dataset.action = 'change->galaxy-v2#toggleMarker';
             const symbol = document.createElement('span');
-            const quarter = type.startsWith('npc') ? 0 : { allied: 1, neutral: 2, enemy: 3 }[type];
-            let text = marker.label;
-            if (quarter !== undefined) {
-                const start = quarter * 90;
-                symbol.className = 'gv2-quarter-key';
-                symbol.style.background = 'conic-gradient(from 270deg, #718094 0deg ' + start + 'deg, ' + marker.color + ' ' + start + 'deg ' + (start + 90) + 'deg, #718094 ' + (start + 90) + 'deg 360deg)';
-                text = type === 'neutral' ? 'Neutre / vierge' : text;
-                label.title = ['Haut gauche', 'Haut droite', 'Bas droite', 'Bas gauche'][quarter];
-            } else {
-                symbol.textContent = marker.symbol;
-                symbol.style.color = marker.color;
-                if (type === 'own') label.title = 'Maison au survol de vos systèmes';
-            }
+            symbol.textContent = marker.symbol;
+            symbol.style.color = this.markerColors[type] || marker.color;
             symbol.setAttribute('aria-hidden', 'true');
-            label.append(checkbox, symbol, document.createTextNode(text));
+            label.append(checkbox, symbol, document.createTextNode(marker.label));
             item.append(label);
             return item;
         }));
@@ -1007,49 +1008,54 @@ export default class extends Controller {
         this.drawFrame(0);
     }
 
-    npcMarker(level) {
-        return npcLevels[level <= 3 ? 0 : level <= 6 ? 1 : 2];
-    }
-
-    systemQuarters(system) {
-        const gray = '#a4acb8';
-        const colors = [gray, gray, gray, gray];
+    sectorColors(system) {
+        const colors = Array(9).fill(null);
         if (!system.known) return colors;
-        const relations = new Set(system.planets.map((planet) => planet.relation));
-        if (this.mapMode !== 'players' && relations.has('npc')) {
-            if (this.mapMode === 'npc') {
-                const levels = system.planets.filter((planet) => planet.relation === 'npc')
-                    .map((planet) => Number(planet.conquestLevel))
-                    .filter((level) => !this.hiddenMarkers.has(level <= 3 ? 'npc-low' : level <= 6 ? 'npc-medium' : 'npc-high'));
-                if (levels.length) colors[0] = this.npcMarker(Math.max(...levels)).color;
-            } else if (!this.hiddenMarkers.has('npc')) colors[0] = mapMarkers.npc.color;
-        }
-        if (this.mapMode !== 'npc') {
-            if (relations.has('allied') && !this.hiddenMarkers.has('allied')) colors[1] = mapMarkers.allied.color;
-            if (relations.has('enemy') && !this.hiddenMarkers.has('enemy')) colors[3] = mapMarkers.enemy.color;
+        for (const planet of system.sectors || system.planets) {
+            const position = planet.position;
+            if (!Number.isInteger(position) || position < 1 || position > 9) continue;
+            const type = planet.relation;
+            if (type === 'uninhabited') continue;
+            if (type === 'npc' && this.mapMode === 'npc') {
+                const level = planet.conquestLevel <= 3 ? 0 : planet.conquestLevel <= 6 ? 1 : 2;
+                if (!this.hiddenMarkers.has(['npc-low', 'npc-medium', 'npc-high'][level])) {
+                    colors[position - 1] = npcLevels[level].color;
+                }
+            } else if (!this.hiddenMarkers.has(type) && (type === 'npc' ? this.mapMode !== 'players' : this.mapMode !== 'npc' || type === 'own')) {
+                colors[position - 1] = this.markerColors[type];
+            }
         }
         return colors;
     }
 
     drawSystemDisk(ctx, system, point, radius, isHovered) {
         ctx.save();
-        const colors = this.systemQuarters(system);
-        colors.forEach((color, index) => {
+        const angle = 2 * Math.PI / 9;
+        const top = -Math.PI / 2;
+        const colors = this.sectorColors(system);
+        colors.forEach((color, i) => {
+            if (!color) return;
             ctx.beginPath();
             ctx.moveTo(point.x, point.y);
-            ctx.arc(point.x, point.y, radius, -Math.PI + index * Math.PI / 2, -Math.PI + (index + 1) * Math.PI / 2);
+            ctx.arc(point.x, point.y, radius, top + i * angle, top + (i + 1) * angle);
             ctx.closePath();
             ctx.fillStyle = color;
             ctx.fill();
         });
-        if (system.known) {
+        ctx.beginPath();
+        for (let i = 0; i < 9; i++) {
+            ctx.moveTo(point.x, point.y);
+            ctx.lineTo(point.x + radius * Math.cos(top + i * angle), point.y + radius * Math.sin(top + i * angle));
+        }
+        ctx.lineWidth = radius < 5 ? .4 : .8;
+        ctx.strokeStyle = 'rgba(152,178,202,.72)';
+        ctx.stroke();
+        if (system.hall || system.hasHall) {
             ctx.beginPath();
-            ctx.moveTo(point.x - radius, point.y);
-            ctx.lineTo(point.x + radius, point.y);
-            ctx.moveTo(point.x, point.y - radius);
-            ctx.lineTo(point.x, point.y + radius);
-            ctx.strokeStyle = 'rgba(5,9,16,.65)';
-            ctx.lineWidth = 1;
+            ctx.arc(point.x, point.y, radius * .28, 0, 2 * Math.PI);
+            ctx.fillStyle = '#00e676';
+            ctx.fill();
+            ctx.strokeStyle = '#10231b';
             ctx.stroke();
         }
         ctx.beginPath();
@@ -1059,9 +1065,9 @@ export default class extends Controller {
         ctx.stroke();
         ctx.beginPath();
         const hasOwnedPlanet = system.ownsColony || system.planets.some((planet) => planet.ownedByCurrentPlayer);
-        ctx.arc(point.x, point.y, radius + (hasOwnedPlanet ? 6 : 3), 0, Math.PI * 2);
+        ctx.arc(point.x, point.y, radius + (radius < 5 ? 1.5 : hasOwnedPlanet ? 6 : 3), 0, Math.PI * 2);
         ctx.strokeStyle = hasOwnedPlanet ? '#00e676' : (isHovered ? 'rgba(202,232,255,.9)' : 'rgba(157,202,239,.5)');
-        ctx.lineWidth = hasOwnedPlanet ? 3 : 1;
+        ctx.lineWidth = hasOwnedPlanet && radius >= 5 ? 3 : 1;
         ctx.stroke();
         ctx.restore();
     }
@@ -1781,7 +1787,7 @@ export default class extends Controller {
 
     systemSummary(system) {
         if (!system.known) return [];
-        const labels = { own: 'Vos colonies', npc: 'Planètes PNJ', allied: 'Planètes alliées', neutral: 'Planètes neutres', enemy: 'Planètes ennemies', uninhabited: 'Planètes vierges' };
+        const labels = { own: 'Vos colonies', npc: 'Planètes PNJ', guild: 'Même guilde', 'allied-guild': 'Guilde alliée', commander: 'Allié commandant', defense: 'Pacte de défense', 'non-aggression': 'Pacte de non-agression', neutral: 'Planètes neutres', enemy: 'Planètes ennemies', uninhabited: 'Planètes vierges' };
         return Object.entries(labels).flatMap(([type, label]) => {
             const planets = system.planets.filter((planet) => planet.relation === type);
             if (!planets.length) return [];
@@ -1817,7 +1823,7 @@ export default class extends Controller {
         const facts = document.createElement('dl');
         facts.className = 'gv2-tooltip-facts';
         const summary = this.systemSummary(system);
-        if (system.known && system.hall) {
+        if (system.known && (system.hall || system.hasHall)) {
             summary.unshift({ label: 'Hall de guilde', value: 'Installé' });
         }
         for (const row of summary) {
@@ -2333,7 +2339,7 @@ export default class extends Controller {
                 ctx.fillText(planet.name, labelX, y + planetRadius + 35);
             }
             const marker = mapMarkers[planet.relation] || mapMarkers.uninhabited;
-            this.drawMarkers(ctx, [{ ...marker, symbol: marker.symbol + (planet.relation === 'npc' ? ' ' + planet.conquestLevel : '') }], x, y - planetRadius - 10);
+            this.drawMarkers(ctx, [{ ...marker, color: this.markerColors[planet.relation], symbol: marker.symbol + (planet.relation === 'npc' ? ' ' + planet.conquestLevel : '') }], x, y - planetRadius - 10);
         }
         const entry = { x: centerX + (this.solarLayoutCache.radiusX + 24) * this.systemScale, y: centerY };
         // Les stations et les signaux partagent le temps visuel. Le focus ou le survol
