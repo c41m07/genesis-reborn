@@ -361,7 +361,8 @@ final class GameplayAccessTest extends WebTestCase
         $homeRow = current(array_filter($map['systems'], static fn (array $row): bool => $row['id'] === $home->solarSystem->id));
         $relations = array_column($homeRow['planets'], 'relation', 'id');
         self::assertSame('own', $relations[$home->id]);
-        self::assertSame('allied', $relations[$targets[0]->id]);
+        // Une alliance personnelle se distingue désormais d’une alliance de guilde sur la carte.
+        self::assertSame('commander', $relations[$targets[0]->id]);
         self::assertSame('enemy', $relations[$targets[1]->id]);
         self::assertSame('neutral', $relations[$targets[2]->id]);
         self::assertSame('npc', $relations[$targets[3]->id]);
