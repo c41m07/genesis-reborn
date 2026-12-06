@@ -13,6 +13,10 @@
             <div><dt>Carburant réservé (aller-retour{% if quote.orbit_fuel > 0 %} et orbite{% endif %})</dt><dd>{{ quote.planet_fuel|quantity(2) }} H₂</dd></div>
             <div><dt>Capacité de fret</dt><dd class="freight-capacity">{{ quote.freight_capacity|round(0, 'floor')|number_format(0, ',', ' ') }}</dd></div>
             <div><dt>Hydrogène disponible sur la colonie</dt><dd>{{ quote.hydrogen_stock|quantity(2) }} H₂</dd></div>
+            {% if quote.attack_quota|default(null) %}
+                <div><dt>Attaques personnelles disponibles contre ce joueur</dt><dd>{{ quote.attack_quota.personal }}</dd></div>
+                {% if quote.attack_quota.guild is not null %}<div><dt>Attaques de guilde disponibles contre ce joueur</dt><dd>{{ quote.attack_quota.guild }}</dd></div>{% endif %}
+            {% endif %}
             {% if quote.freight.hydrogen|default(0) > 0 %}<div><dt>Hydrogène débité au total (carburant et fret)</dt><dd>{{ (quote.planet_fuel + quote.freight.hydrogen)|quantity(2) }} H₂</dd></div>{% endif %}
             {% if scope.orbit > 0 %}<div><dt>Séjour orbital</dt><dd>{{ scope.orbit|quantity(0) }} h</dd></div>{% endif %}
             {% if scope.jump %}<div><dt>Itinéraire</dt><dd>Jump Points</dd></div>{% endif %}

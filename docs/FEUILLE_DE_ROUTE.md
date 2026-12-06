@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Limites d’attaque contre un même commandant — 6 décembre 2026
+
+Les devis de flotte et du Hall indiquent les places disponibles contre la cible. La vérification à l’envoi protège la dernière place lorsque deux commandants partent simultanément. Les compteurs commencent avec les nouveaux ordres. Pour activer ce lot sur une base existante, appliquer la migration `Version20261206143000` après autorisation et vérification de la sauvegarde. [Paliers de score, riposte et quotas](REGLES.md#attaques-entre-joueurs).
+
 ## Renseignements du Relais — 6 décembre 2026
 
 Vue générale et le Hall présentent la force totale des attaques reçues et des mouvements alliés. L’heure et le temps restant se lisent ensemble dans les encarts existants. [Règles de surveillance](REGLES.md#surveillance-des-colonies-menacées).
@@ -814,7 +818,7 @@ attaques et aux informations du classement et de l'interface. La protection de
 récupération après combat n'est plus accordée à un empire inactif lorsque le
 cycle est activé. Les échéances existantes et le délai entre activations ne
 sont pas modifiés par la suspension. Un retour rétablit les règles normales,
-sans renouvellement rétroactif. Depuis la révision du 28 novembre, le statut « Inactif » lève également la limite de 5:1. Les alliances et le stock protégé continuent de s’appliquer.
+sans renouvellement rétroactif. Depuis la révision du 6 décembre, le statut « Inactif » suspend les ratios progressifs et les plafonds de 3 attaques personnelles et 6 de guilde contre le même défenseur. Les alliances et le stock protégé continuent de s’appliquer.
 
 Le nouveau réglage `FORGOTTEN_EMPIRES_ENABLED` vaut `0` par défaut ; les fichiers
 privés ne sont pas modifiés. Aucune migration ni activation réelle dans ce lot.

@@ -1,5 +1,11 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Attaques entre commandants — 6 décembre 2026
+
+Le propriétaire valide une protection progressive selon les points totaux en temps réel du défenseur. Le rapport maximal vaut 5:1 en dessous de 50 000 points, puis 10:1 en dessous de 500 000. À partir de 500 000, le défenseur peut être attaqué quel que soit le score adverse. Le dépassement du ratio est permis si le défenseur possède strictement plus de la moitié des points militaires de l’attaquant ou s’il l’a personnellement attaqué dans les 24 dernières heures.
+
+Contre un même joueur actif, chaque flotte engagée occupe une des trois places de son commandant et une des six places de sa guilde au départ. Le Hall et les départs ordinaires partagent ces plafonds, y compris pour une riposte. Les nouvelles réservations commencent avec la mise en service. Les ordres antérieurs conservent leur trajet et l’historique des attaques ordinaires reste valable pour la riposte. [Règles des attaques entre joueurs](REGLES.md#attaques-entre-joueurs).
+
 ## Renseignements du Relais de guilde — 6 décembre 2026
 
 Le propriétaire aligne les alertes de guilde sur le résumé des flottes entrantes du défenseur. Pour chaque attaque reçue détectée et chaque défense, orbite ou offensive déjà partagée, le Relais affiche les totaux de vaisseaux et de points. Le préavis de la cible, la découverte propre au lecteur et les relations en vigueur déterminent les renseignements accessibles. La composition et le fret restent privés. [Règles de surveillance](REGLES.md#surveillance-des-colonies-menacées).

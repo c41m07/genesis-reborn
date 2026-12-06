@@ -112,6 +112,12 @@ export default class extends Controller {
                 ['Hydrogène disponible sur la colonie', hydrogen(preview.hydrogen_stock)],
                 ['Capacité de fret disponible', exactNumber(Math.floor(preview.freight_capacity))],
             ];
+            if (preview.attack_quota) {
+                lines.push(['Attaques personnelles disponibles contre ce joueur', preview.attack_quota.personal]);
+                if (preview.attack_quota.guild !== null) {
+                    lines.push(['Attaques de guilde disponibles contre ce joueur', preview.attack_quota.guild]);
+                }
+            }
             const freightHydrogen = preview.freight?.hydrogen || 0;
             if (requestedHydrogen > 0 || freightHydrogen > 0) {
                 lines.push(['Hydrogène chargé en fret, hors carburant', hydrogen(freightHydrogen)]);

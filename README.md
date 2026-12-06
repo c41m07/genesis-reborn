@@ -236,7 +236,7 @@ Les envois sont désactivés par défaut dans les exemples. En local, le cycle c
 et les avertissements sont activés après accord le 8 novembre 2026 ; la crontab de
 `caim` exécute leur traitement quotidien à 00 h, heure de Paris.
 La suspension des protections débutant/après pertes dès J14 suit le choix **Empires oubliés** de l’univers. Historiquement, elle est activée localement ; les exemples restent à `0`. Une reprise d'activité rétablit uniquement
-les protections encore valables, sans renouveler leurs échéances. Le statut « Inactif » lève aussi la limite d’attaque de 5:1 jusqu’à la reprise d’activité. Les alliances et le stock protégé restent applicables.
+les protections encore valables, sans renouveler leurs échéances. Contre un joueur actif, le ratio d’attaque passe de 5:1 à 10:1 à 50 000 points, puis disparaît à 500 000. Chaque commandant dispose de 3 attaques et chaque guilde de 6 contre ce joueur sur 24 h. Le statut « Inactif » suspend ces limites. [Règles et exceptions](docs/REGLES.md#attaques-entre-joueurs). Les alliances et le stock protégé restent applicables.
 Le socle des vacances prépare les périodes et les limites de 48 h minimum,
 90 jours maximum et 15 jours entre activations. La migration d'historique
 `Version20261107230000` a été appliquée localement après accord et sauvegarde

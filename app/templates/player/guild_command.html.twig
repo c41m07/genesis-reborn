@@ -54,6 +54,7 @@
                     <p>{{ review.fleets|length }} flotte(s) · allure {{ review.speed }} % · arrivée groupée dans
                         {{ review.quote.duration // 3600 }} h {{ (review.quote.duration % 3600) // 60 }} min {{ review.quote.duration % 60 }} s.<br>
                         Réservation sur le Hall : {{ review.quote.reserved_hall_fuel|number_format(2, ',', ' ') }} hydrogène.</p>
+                    {% if review.quote.guild_attack_slots|default(null) is not null %}<p>Attaques de guilde disponibles contre ce joueur avant cette sortie : {{ review.quote.guild_attack_slots }}.</p>{% endif %}
                     <form action="{{ post }}" method="post">
                         <input type="hidden" name="_token" value="{{ token }}">
                         <input type="hidden" name="request_key" value="{{ review.key }}">

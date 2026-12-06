@@ -101,6 +101,43 @@ test('Les catégories de destination et les suggestions fonctionnent au clavier 
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test('Le devis JcJ affiche les places personnelles et refuse le quatrième départ', async ({page, browser}) => {
+  const {own, project, origin} = await prepare(page);
+  const other = await browser.newContext();
+  let defender;
+  try {
+    defender = await prepare(await other.newPage());
+  } finally {
+    await other.close();
+  }
+  runIsolatedSql(project, `UPDATE planet target JOIN planet home ON home.id=${defender.origin}
+    SET target.owner_id=home.owner_id WHERE target.id=${own.id}`);
+  runIsolatedSql(project, `UPDATE player_universe SET joined_at=UTC_TIMESTAMP()-INTERVAL 8 DAY
+    WHERE id=(SELECT owner_id FROM planet WHERE id=${own.id})`);
+  await page.goto('/flottes/preparer');
+  const form = page.locator('.fleet-form form').first();
+  await form.locator('[name="ships[fighter]"]').fill('1');
+  await form.getByRole('button', {name: /Choisir la destination/}).click();
+  await form.getByLabel('Mission', {exact: true}).selectOption('attack');
+  await form.getByLabel('Destination personnalisée', {exact: true}).check();
+  await form.locator('[name="coordinates"]').fill(own.coordinates);
+  await form.getByRole('button', {name: /Vérifier la mission/}).click();
+  const estimate = form.locator('.flight-estimate');
+  const slots = estimate.locator('div').filter({has: page.getByText('Attaques personnelles disponibles contre ce joueur', {exact: true})}).locator('dd');
+  await expect(slots).toHaveText('3');
+  await page.setViewportSize({width:390, height:844});
+  await expect(slots).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  for (let i = 0; i < 3; i++) {
+    runIsolatedSql(project, `INSERT INTO attack_commitment(universe_id,attacker_id,defender_id,fleet_id,counted,departed_at,impact_at)
+      SELECT pu.universe_id,pu.id,target.owner_id,0,1,UTC_TIMESTAMP(),UTC_TIMESTAMP()
+      FROM planet home JOIN player_universe pu ON pu.id=home.owner_id JOIN planet target ON target.id=${own.id} WHERE home.id=${origin}`);
+  }
+  await form.getByRole('button', {name: 'Estimer le trajet'}).press('Enter');
+  await expect(estimate).toContainText('Quota par commandant');
+  await expect(form.getByRole('button', {name: /Envoyer la flotte/})).toBeDisabled();
+});
+
 test('Une attaque PNJ peut être envoyée depuis PNJ sans capturer la planète ni dupliquer les vaisseaux', async ({ page }) => {
   const { npc, project, origin } = await prepare(page);
   const total = () => Number(queryIsolatedSql(project, 'SELECT COALESCE(SUM(s.quantity),0) FROM fleet_ship s JOIN fleet f ON f.id=s.fleet_id WHERE f.player_universe_id=(SELECT owner_id FROM planet WHERE id=' + origin + ')'));
