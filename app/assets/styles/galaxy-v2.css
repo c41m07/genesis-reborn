@@ -2,6 +2,16 @@
 .shell--galaxy-v2{padding:0!important;margin:0!important;min-height:0!important;overflow:hidden;display:flex;flex-direction:column}.gv2-search-result-main{min-width:0;overflow-wrap:anywhere}.gv2-search-results button:focus-visible,.gv2-panel-heading h2:focus-visible{outline:2px solid var(--gv2-cyan);outline-offset:-2px}.gv2-planet-choice-name,.gv2-panel-heading p,.gv2-panel-heading h2{overflow-wrap:anywhere}
 .footer--galaxy-v2{display:none!important}
 .galaxy-v2{--gv2-cyan:#00d4ff;--gv2-blue:#4a9eff;--gv2-amber:#ffb84a;--gv2-bg:#050910;--gv2-panel:rgba(8,15,27,.9);--gv2-line:rgba(93,142,186,.24);position:relative;isolation:isolate;flex:1;min-height:400px;overflow:hidden;background:var(--gv2-bg);color:#d9e8f8;font-family:'Outfit',sans-serif}
+/* Les teintes diplomatiques gardent leur famille, avec davantage de saturation sur les petits secteurs. */
+.galaxy-v2 {
+    --relation-guild: #62aaff;
+    --relation-allied-guild: #bc9aff;
+    --relation-commander: #91ee75;
+    --relation-non-aggression: #ffda65;
+    --relation-defense: #35ebbb;
+    --relation-enemy: #ff687d;
+}
+.galaxy-v2 .gv2-legend li span[aria-hidden="true"] { background: #101b2b; border-radius: 3px; }
 .galaxy-v2 *{box-sizing:border-box}
 .gv2-scene{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 49% 50%,#0a1a2a 0,#070e19 52%,#050910 100%)}
 .gv2-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;pointer-events:none;transition:opacity .65s ease;touch-action:none}

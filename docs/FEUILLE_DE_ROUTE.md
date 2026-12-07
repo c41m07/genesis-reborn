@@ -2,7 +2,7 @@
 
 ## Secteurs planétaires dans Galaxie — 6 décembre 2026
 
-La carte et sa légende distinguent les neuf positions et les relations diplomatiques du classement. Le panorama donne les mêmes repères pour les systèmes découverts. La fiche de la galaxie concernée conserve les noms et coordonnées détaillés. [Lecture des systèmes](REGLES.md#lecture-des-systèmes-sur-la-carte-galactique).
+La carte renforce les couleurs et les contours des secteurs sur le fond étoilé. La carte et sa légende distinguent les neuf positions et les relations diplomatiques du classement. Le panorama donne les mêmes repères pour les systèmes découverts. La fiche de la galaxie concernée conserve les noms et coordonnées détaillés. [Lecture des systèmes](REGLES.md#lecture-des-systèmes-sur-la-carte-galactique).
 
 ## Limites d’attaque contre un même commandant — 6 décembre 2026
 
@@ -10,7 +10,7 @@ Les devis de flotte et du Hall indiquent les places disponibles contre la cible.
 
 ## Raccourcis d’attaque et d’espionnage — 6 décembre 2026
 
-Depuis la fiche Galaxie, un rapport de vos sondes ou un rapport privé de combat, le bouton Attaquer prépare une mission depuis la colonie active. Les préférences règlent le nombre de sondes présélectionnées.
+Dans Galaxie, le serveur vérifie la cible au clic sur Attaquer. Pour explorer un système inconnu, le joueur choisit directement le rang de sa sonde, quelle que soit la galaxie cible. Depuis la fiche Galaxie, un rapport de vos sondes ou un rapport privé de combat, le bouton Attaquer prépare une mission depuis la colonie active. Les préférences règlent le nombre de sondes présélectionnées.
 
 ## Renseignements du Relais — 6 décembre 2026
 

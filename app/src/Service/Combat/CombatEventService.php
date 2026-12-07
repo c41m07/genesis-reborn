@@ -98,44 +98,6 @@ final class CombatEventService
         };
     }
 
-    /**
-     * @param list<Planet> $planets Planètes déjà filtrées par découverte et galaxie.
-     * @param array<int,PlanetOccupation|null> $occupations Occupations de ces mêmes planètes.
-     * @return array<int,bool> Visibilité du lien par planète pour cette ouverture de la carte.
-     */
-    public function mapAttackDecisions(PlayerUniverse $attacker, array $planets, array $occupations): array
-    {
-        $eligibility = $this->attackEligibility($attacker, $occupations);
-        $decisions = [];
-        $targetsByDefender = [];
-        foreach ($planets as $planet) {
-            if ((!$planet->npcPlanet && $planet->owner === null) || $planet->owner?->id === $attacker->id) {
-                continue;
-            }
-            $result = $eligibility($planet);
-            if (is_bool($result)) {
-                $decisions[$planet->id] = $result;
-            } else {
-                $targetsByDefender[$result->id][] = $planet;
-            }
-        }
-
-        // Les pactes, vacances et occupations ont déjà tranché les autres cas.
-        $attackerScore = null;
-        $rows = $this->leaderboard->scoresForMembers($attacker, array_keys($targetsByDefender));
-        $scores = [];
-        foreach ($rows as $row) {
-            $scores[$row['membership']->id] = $row;
-        }
-        foreach ($targetsByDefender as $id => $targets) {
-            $allowed = $this->attackAllowedByScore($attacker, $targets[0]->owner, null, $scores[$id] ?? null, $attackerScore);
-            foreach ($targets as $target) {
-                $decisions[$target->id] = $allowed;
-            }
-        }
-        return $decisions;
-    }
-
     /** @return \Closure(Planet): (bool|PlayerUniverse) Décision acquise ou défenseur dont le score reste à vérifier. */
     private function attackEligibility(PlayerUniverse $attacker, array $occupations): \Closure
     {

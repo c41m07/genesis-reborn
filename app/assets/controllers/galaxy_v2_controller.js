@@ -21,9 +21,9 @@ const mapMarkers = {
     uninhabited: { symbol: '○', color: '#b4c2d2', label: 'Inhabitée' },
 };
 const npcLevels = [
-    { symbol: '◆', color: '#3399ff', label: 'PNJ · niveaux 1–3' },
-    { symbol: '◆', color: '#9555ff', label: 'PNJ · niveaux 4–6' },
-    { symbol: '◆', color: '#ee33ff', label: 'PNJ · niveau 7 et plus' },
+    { symbol: '◆', color: '#55b6ff', label: 'PNJ · niveaux 1–3' },
+    { symbol: '◆', color: '#bd8bff', label: 'PNJ · niveaux 4–6' },
+    { symbol: '◆', color: '#ff70e7', label: 'PNJ · niveau 7 et plus' },
 ];
 const starColors = ['#7190ff', '#9db9ff', '#d1dcff', '#fff1c5', '#ffe28c', '#ffbd70', '#ff775f'];
 const planetPalettes = [
@@ -795,7 +795,7 @@ export default class extends Controller {
                 && system !== this.focusedSystem && system !== this.hoveredSystem) {
                 if (!system.known && this.hiddenMarkers.has('unknown')) continue;
                 if (system.known) {
-                    this.drawSystemDisk(ctx, system, point, 4, false);
+                    this.drawSystemDisk(ctx, system, point, 4.8, false);
                     continue;
                 }
                 ctx.fillStyle = mapMarkers.unknown.color;
@@ -1041,6 +1041,10 @@ export default class extends Controller {
             ctx.closePath();
             ctx.fillStyle = color;
             ctx.fill();
+            // Le liseré détache la portion du halo lumineux, y compris au centre de la spirale.
+            ctx.lineWidth = radius < 5 ? .5 : 1;
+            ctx.strokeStyle = '#101b2b';
+            ctx.stroke();
         });
         ctx.beginPath();
         for (let i = 0; i < 9; i++) {
@@ -1048,7 +1052,7 @@ export default class extends Controller {
             ctx.lineTo(point.x + radius * Math.cos(top + i * angle), point.y + radius * Math.sin(top + i * angle));
         }
         ctx.lineWidth = radius < 5 ? .4 : .8;
-        ctx.strokeStyle = 'rgba(152,178,202,.72)';
+        ctx.strokeStyle = 'rgba(125,156,185,.48)';
         ctx.stroke();
         if (system.hall || system.hasHall) {
             ctx.beginPath();

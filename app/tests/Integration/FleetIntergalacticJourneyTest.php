@@ -699,8 +699,19 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         $payload = $this->mapPayload($map);
         self::assertSame([], $payload['systems'][0]['planets']);
         self::assertStringNotContainsString('Terre secrète synthétique', $this->client->getResponse()->getContent());
-        self::assertStringContainsString('Terminez la recherche Navigation intergalactique', $this->client->getResponse()->getContent());
-        self::assertSame(0, $map->selectLink('Préparer l’exploration intergalactique →')->count());
+        // Le navigateur copie le fragment du système dans le panneau avant la soumission.
+        $probeForm = static function ($map) use ($systemId) {
+            $panel = new \Symfony\Component\DomCrawler\Crawler(
+                $map->filter('template[data-gv2-system="'.$systemId.'"]')->html(), $map->getUri()
+            );
+            return $panel->filter('.map-explore-probes button[value="basic"]')->form();
+        };
+        $before = $this->counts();
+        $this->client->submit($probeForm($map));
+        self::assertResponseRedirects();
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('[role="alert"]', 'Terminez la recherche Navigation intergalactique');
+        self::assertSame($before, $this->counts());
         $this->client->request('GET', '/flottes/preparer', ['mission' => 'explore', 'origin' => $originId, 'system' => $systemId]);
         self::assertResponseStatusCodeSame(404);
         $this->em = self::getContainer()->get(EntityManagerInterface::class);
@@ -709,19 +720,14 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
 
         $map = $this->client->request('GET', $mapUrl);
         self::assertResponseIsSuccessful();
-        $explore = $map->selectLink('Préparer l’exploration intergalactique →')->link();
-        $page = $this->client->click($explore);
-        self::assertResponseIsSuccessful();
-        $coordinates = $this->target->solarSystem->galaxy->coordinateCode().':'.$this->target->solarSystem->number();
-        $form = $page->filter('form[action="/flottes/envoyer"]');
-        self::assertSame((string) $originId, $form->filter('input[name="origin"]')->attr('value'));
-        self::assertSame($coordinates, $form->filter('input[name="coordinates"]')->attr('value'));
-        $input = [
-            '_token' => $form->filter('input[name="_token"]')->attr('value'), 'origin' => $originId, 'mission' => 'explore',
-            'destination_mode' => 'custom', 'coordinates' => $coordinates, 'ratio' => '1.0', 'ships' => ['probe' => ['basic' => 1]], 'cargo' => [],
-            'request_key' => bin2hex(random_bytes(16)),
-        ];
-        $flight = $this->launch($input, $this->preview($input));
+        $form = $probeForm($map);
+        $this->client->submit($form);
+        self::assertResponseRedirects('/carte-v2?galaxy='.$galaxyId.'&system='.$systemId);
+        $flight = $this->flight(mission: 'explore');
+        $after = $this->counts();
+        $this->client->submit($form);
+        self::assertResponseRedirects();
+        self::assertSame($after, $this->counts());
         $map = $this->client->request('GET', $mapUrl);
         $mapFlights = array_column($this->mapPayload($map)['flights'], null, 'id');
         self::assertTrue($mapFlights[$flight->id]['intergalactic']);
@@ -742,11 +748,12 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         $planetPage = $this->client->click($map->selectLink('Préparer la colonisation intergalactique →')->link());
         self::assertResponseIsSuccessful();
         $form = $planetPage->filter('form[action="/flottes/envoyer"]');
-        $input = array_replace($input, [
+        $input = [
+            'origin' => $originId, 'destination_mode' => 'custom', 'ratio' => '1.0', 'cargo' => [],
             '_token' => $form->filter('input[name="_token"]')->attr('value'),
             'mission' => 'colonize', 'coordinates' => $free->coordinates(),
             'ships' => ['colony_ship' => ['basic' => 1]], 'request_key' => bin2hex(random_bytes(16)),
-        ]);
+        ];
         $flight = $this->launch($input, $this->preview($input));
         self::assertSame($freeId, $flight->destination->id);
         $this->arrive($flight);

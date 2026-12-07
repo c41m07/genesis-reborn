@@ -882,7 +882,7 @@ final class FleetDestinationTest extends WebTestCase
         $this->em->flush();
     }
 
-    public function testGalaxyAttackLinksRespectEachColonyAndDepartureRechecksTheDefense(): void
+    public function testGalaxyAttackIsCheckedOnClickAndAgainAtDeparture(): void
     {
         $enemy = $this->enemy->owner;
         $enemy->manualInactiveAt = $enemy->joinedAt;
@@ -891,10 +891,17 @@ final class FleetDestinationTest extends WebTestCase
 
         $map = $this->client->request('GET', '/carte-v2', ['colony' => $this->home->id]);
         self::assertResponseIsSuccessful();
-        $linkFor = fn (Planet $planet) => $map->filter('a[href="/flottes/preparer?origin='.$this->home->id.'&mission=attack&planet='.$planet->id.'"]');
+        $linkFor = fn (Planet $planet) => $map->filter('a[href^="/flottes/preparer?origin='.$this->home->id.'&mission=attack&planet='.$planet->id.'&"]');
         self::assertGreaterThan(0, $linkFor($this->enemy)->count());
         self::assertGreaterThan(0, $linkFor($this->npc)->count());
-        foreach ([$this->home, $this->own, $this->ally, $this->neutral, $this->hidden, $this->foreign] as $planet) {
+        foreach ([$this->own, $this->ally, $this->neutral] as $planet) {
+            $this->client->click($linkFor($planet)->first()->link());
+            self::assertResponseRedirects();
+            $this->client->followRedirect();
+            self::assertResponseIsSuccessful();
+            self::assertSelectorTextContains('[role="alert"]', 'Cette planète ne peut pas être attaquée.');
+        }
+        foreach ([$this->home, $this->hidden, $this->foreign] as $planet) {
             self::assertCount(0, $linkFor($planet));
         }
         $mapData = json_decode($map->filter('.galaxy-v2')->attr('data-galaxy-v2-map-value'), true, flags: JSON_THROW_ON_ERROR);
@@ -932,7 +939,7 @@ final class FleetDestinationTest extends WebTestCase
         self::assertSame($fuel, $this->quickMissionFuel());
     }
 
-    public function testInitialGalaxyScoreReadsStayBoundedWithMoreDiscoveredCommanders(): void
+    public function testOpeningGalaxyNeverLoadsAttackScores(): void
     {
         // Activer les traces Doctrine pour ce test, même quand la suite tourne sans débogage.
         self::ensureKernelShutdown();
@@ -948,21 +955,22 @@ final class FleetDestinationTest extends WebTestCase
             self::assertResponseIsSuccessful();
             $reads = 0;
             foreach ($queries->getData()['default'] as $query) {
-                if (in_array(\App\Service\Player\LeaderboardService::class, array_column($query['backtrace'], 'class'), true)) {
+                $callers = array_column($query['backtrace'], 'class');
+                // Le bandeau commun conserve le score du joueur pour sa propre protection.
+                if (in_array(\App\Service\Player\LeaderboardService::class, $callers, true)
+                    && !in_array(\App\Service\Colony\GameShell::class, $callers, true)) {
                     ++$reads;
                 }
             }
             return $reads;
         };
-        $small = $scoreReads();
-        self::assertGreaterThan(0, $small);
+        self::assertSame(0, $scoreReads());
         $this->player = $this->em->find(Player::class, $this->player->id);
         for ($i = 1; $i <= 8; ++$i) {
             [, $colony] = $this->player('MapScore'.$i);
             $this->discover($colony);
         }
-        // Une lecture de marge pour la protection collective, aucune série SQL par nouvel empire.
-        self::assertLessThanOrEqual($small + 1, $scoreReads());
+        self::assertSame(0, $scoreReads());
     }
 
     public function testModesAreRevalidatedServerSideAndCustomExplorationRemainsPossible(): void

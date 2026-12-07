@@ -53,6 +53,11 @@ final class FleetController extends AbstractController
         try {
             $data = $view->prepare($member, (int) $request->getSession()->get('selected_planet_'.$member->id, 0), $page, $parameters);
         } catch (\DomainException $error) {
+            $returnTo = $request->query->getString('return_to');
+            if ($page === 'prepare' && $parameters['mission'] === 'attack' && in_array($returnTo, ['app_map', 'app_map_v2'], true)) {
+                $this->addFlash('error', $error->getMessage());
+                return $this->redirectToRoute($returnTo, ['galaxy' => $request->query->getInt('galaxy'), 'system' => $parameters['system'], 'colony' => $parameters['origin']]);
+            }
             throw $this->createNotFoundException($error->getMessage());
         }
         if (isset($data['composition_review'])) {
@@ -149,15 +154,16 @@ final class FleetController extends AbstractController
             if (!$destinationSystem || $destinationSystem->galaxy->universe->id !== $membership->universe->id) {
                 throw new \DomainException('Destination inaccessible.');
             }
-            if ($destinationSystem->galaxy->id !== $origin->solarSystem->galaxy->id) {
+            $remote = $destinationSystem->galaxy->id !== $origin->solarSystem->galaxy->id;
+            if ($remote && $mission !== 'explore') {
                 if ($mission === 'spy') {
                     throw new \DomainException('Cette mission ne peut pas emprunter de corridor intergalactique.');
                 }
-                // Le devis du préparateur doit être relu et confirmé avant tout envoi intergalactique.
+                // La colonisation distante conserve sa confirmation dans le préparateur.
                 return $this->redirectToRoute('app_fleet_prepare', [
                     'mission' => $mission,
                     'origin' => $origin->id,
-                    ($mission === 'explore' ? 'system' : 'planet') => $targetId,
+                    'planet' => $targetId,
                 ], Response::HTTP_SEE_OTHER);
             }
             // Un ancien formulaire ouvert avant la mise à jour demandait le rang basique.
@@ -174,6 +180,8 @@ final class FleetController extends AbstractController
                 'colonize' => (float) $savedPreferences['galaxyColonizeSpeed'],
                 default => 1.0,
             };
+            // Le clic confirme une seule sonde. Le départ contrôle à nouveau le devis et sa signature sous verrou.
+            $review = $remote ? $service->preview($membership, $origin, $mission, $targetId, $composition, $defaultSpeed) : null;
             $service->send(
                 $membership,
                 $origin,
@@ -184,6 +192,7 @@ final class FleetController extends AbstractController
                 [],
                 (string) $request->request->get('request_key'),
                 requireExactComposition: true,
+                departureReview: $review,
             );
             $shipLabel = $catalog->getTierForUniverse($membership->universe, 'ships', $shipSlug, array_key_first($ranks))['label'];
             $this->addFlash('success', match ($mission) {

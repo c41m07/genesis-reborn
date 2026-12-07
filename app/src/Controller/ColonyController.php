@@ -648,9 +648,6 @@ final class ColonyController extends AbstractController
         $campaignTraffic = [];
         $marketTraffic = [];
         $mapOccupations = $this->occupations->catalogueOccupations($discoveredPlanets);
-        $mapAttacks = $mapOrigin !== null && $mapCorridorError === null
-            ? $this->combats->mapAttackDecisions($m, $discoveredPlanets, $mapOccupations)
-            : [];
         $mapConquerable = [];
         $mapReinforceable = [];
         if (!$mapIntergalactic) {
@@ -764,7 +761,6 @@ final class ColonyController extends AbstractController
             'map_origin' => $mapOrigin,
             'map_intergalactic' => $mapIntergalactic,
             'map_corridor_error' => $mapCorridorError,
-            'map_attacks' => $mapAttacks,
             'map_tiers' => $catalog->tiers(),
             'map_probe' => $catalog->getForUniverse($m->universe, 'ships', 'probe'),
             'map_mission_ships' => $mapMissionShips,

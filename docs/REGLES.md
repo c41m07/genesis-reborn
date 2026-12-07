@@ -1088,7 +1088,7 @@ Dans la liste des renseignements et dans le rapport, l’expéditeur voit le pro
 
 Depuis les deux vues de Galaxie, l’envoi rapide permet de combiner les rangs dans la limite de 100 sondes au total et de la taille de flotte autorisée. Le stock de la colonie de départ est vérifié pour chaque rang au départ. Dans Préférences → Raccourcis de la galaxie, le joueur peut définir un total de 1 à 100 sondes (1 par défaut). La fiche présélectionne les sondes disponibles du rang le plus bas au plus élevé, dans les limites du stock et de la flotte. Chaque quantité reste modifiable avant l’envoi.
 
-Sur une planète découverte et attaquable, « Attaquer » ouvre la préparation de flotte depuis la colonie active, avec la mission et la destination renseignées. Le même raccourci figure dans le rapport de vos sondes ou le rapport privé d’un combat sur cette planète. Le départ exige la confirmation habituelle.
+Dans Galaxie, « Attaquer » vérifie au clic la cible découverte depuis la colonie active. Si elle est autorisée, la préparation de flotte s’ouvre avec sa destination renseignée. Sinon, le joueur retrouve la carte avec un message de refus. Le même raccourci figure dans le rapport de vos sondes ou le rapport privé d’un combat sur cette planète. Le départ exige la confirmation habituelle.
 
 Le risque de détection de base vaut 50 % pour une sonde Basique, 40 % pour une Intermédiaire et 30 % pour une Supérieure. Pour plusieurs rangs, prendre la moyenne pondérée par leurs quantités, sans arrondi intermédiaire.
 
@@ -1259,6 +1259,8 @@ du joueur dans cet univers, mais un corridor doit être ouvert au départ.
 La recherche dure 12 h avant les modificateurs habituels du laboratoire et
 de l’univers. Elle coûte 20 000 métal, 15 000 nano, 25 000 hydrogène et
 5 000 antimatière, plus l’électricité normale calculée sur la durée du devis.
+
+Sur une fiche de système inconnu, choisir un rang de sonde lance une exploration depuis la colonie active, y compris vers une autre galaxie. Le serveur vérifie la recherche, le corridor, le stock et le carburant au clic. Un refus ramène à la carte.
 
 Chaque galaxie dispose d’une porte en son centre, par exemple A:0, B:0 ou C:0. Une flotte quitte sa colonie, rejoint la porte de départ, traverse directement vers celle de la galaxie choisie puis rejoint sa destination. Une paire sans réglage particulier mesure 2 000 UA dans les deux sens. Les distances locales s’y ajoutent. Une attaque lancée dans la galaxie de la cible suit seulement le trajet local. La fermeture ne bloque pas l’arrivée, le rappel ou le retour
 sur un trajet déjà accepté. Les règles de découverte, les permissions de

@@ -1,6 +1,12 @@
 # Latence de Flottes et de la production
 
-## Ouverture de Galaxie — 7 décembre 2026
+## Vérification de l’attaque au clic — 7 décembre 2026
+
+Sur `/carte-v2`, les planètes découvertes présentent le raccourci d’attaque. La préparation vérifie la destination lorsque le joueur l’ouvre. Le bandeau continue de calculer la protection du joueur connecté.
+
+Comparaison avec `aabe94ae`, sur la même base MariaDB isolée et le même compte de la recette Flottes, avec 24 commandants découverts supplémentaires. PHP 8.4 et Symfony en mode test avec les traces Doctrine activées. Après une ouverture de chauffe par version, les cinq GET authentifiés passent de 339 à 112 requêtes SQL. Leur durée médiane côté serveur passe de 182 à 98 ms. Les requêtes liées aux scores passent de 17 à 8, les huit restantes servant au bandeau commun. Le temps de rendu navigateur et la latence en production sont non mesurés dans cette comparaison.
+
+## Ouverture de Galaxie avant le déplacement du contrôle — 7 décembre 2026
 
 Mesure du GET authentifié `/carte-v2` depuis `05df6274`. La comparaison conserve la même MariaDB jetable, les mêmes comptes, colonies et découvertes, et une horloge fixe. PHP 8.4, Symfony en environnement test sans débogage, cache applicatif et OPcache chauds. Après un premier GET de chauffe pour chaque compte et version, médiane de sept ouvertures. Le compteur de session MariaDB compte les instructions du traitement Symfony, hors sondes de mesure. Le temps serveur va de l’entrée dans le noyau Symfony au retour de la réponse HTML.
 
@@ -11,7 +17,7 @@ Mesure du GET authentifié `/carte-v2` depuis `05df6274`. La comparaison conserv
 
 La dernière colonne provient d’une série distincte de sept navigations Chromium locales à chaud, à 1 440 × 900. Le marqueur est la seconde animation frame suivant le premier dessin du canvas de Galaxie. Les HTML non compressés occupent environ 200 et 891 ko dans les deux versions. Les listes de systèmes, de planètes et de liens Attaquer correspondent avant et après (9 et 121 liens).
 
-Un passage de diagnostic distinct attribue au calcul des scores 56 puis 216 lectures selon le compte, contre 24 dans les deux cas après correction, bandeau compris. Les recherches individuelles d’occupation passent de 28 et 417 à zéro dans ce scénario. La carte partage les occupations lues par groupes de 250 planètes. Elle résout d’abord les interdictions et les cas propres à la planète, puis charge en lot les scores des défenseurs encore à départager. Les devis et départs relisent les règles sur le serveur. Les latences réseau, la charge et les durées de production restent non mesurées.
+Un passage de diagnostic distinct attribue au calcul des scores 56 puis 216 lectures selon le compte, contre 24 dans les deux cas après correction, bandeau compris. Les recherches individuelles d’occupation passent de 28 et 417 à zéro dans ce scénario. La carte partage les occupations lues par groupes de 250 planètes. Dans cette version, elle résolvait les interdictions et les cas propres à la planète, puis chargeait en lot les scores des défenseurs encore à départager. Les devis et départs relisent les règles sur le serveur. Les latences réseau, la charge et les durées de production restent non mesurées.
 
 ## Parcours vérifiés le 1er décembre 2026
 

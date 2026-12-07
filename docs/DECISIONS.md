@@ -1,5 +1,9 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Actions depuis Galaxie — 7 décembre 2026
+
+Le propriétaire retient le même envoi direct d’une sonde d’exploration dans la galaxie de départ et dans une galaxie distante. Le choix du rang confirme une sonde. La recherche et l’ouverture du corridor restent obligatoires pour le voyage distant. Sur une planète découverte, le clic sur « Attaquer » déclenche le contrôle de la cible. Le devis et le départ vérifient à nouveau les conditions.
+
 ## Attaques entre commandants — 6 décembre 2026
 
 Le propriétaire valide une protection progressive selon les points totaux en temps réel du défenseur. Le rapport maximal vaut 5:1 en dessous de 50 000 points, puis 10:1 en dessous de 500 000. À partir de 500 000, le défenseur peut être attaqué quel que soit le score adverse. Le dépassement du ratio est permis si le défenseur possède strictement plus de la moitié des points militaires de l’attaquant ou s’il l’a personnellement attaqué dans les 24 dernières heures.
