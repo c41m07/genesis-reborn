@@ -1,0 +1,8 @@
+when@dev:
+    framework:
+        profiler:
+            collect: false
+            collect_parameter: profile
+
+    web_profiler:
+        toolbar: true
