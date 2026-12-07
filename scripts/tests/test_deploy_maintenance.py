@@ -7,7 +7,10 @@ import unittest
 
 DEPLOY = Path(__file__).resolve().parents[1] / "deploy.sh"
 DOCKER = r"""#!/usr/bin/env bash
-shift 7
+if [[ $1 == image ]]; then echo sha256:fixture; exit; fi
+if [[ $1 == inspect ]]; then echo sha256:fixture; exit; fi
+while [[ $1 != -f ]]; do shift; done
+shift 2
 echo "$*" >> "$SEQ"
 case "$*" in
     "config --environment") echo 'APP_DOMAIN=game.example.test';;
@@ -64,9 +67,21 @@ class DeployMaintenanceTest(unittest.TestCase):
                 command = root / name
                 command.write_text(content)
                 command.chmod(0o755)
+            tools = root / "deploy-tools/scripts"
+            tools.mkdir(parents=True)
+            (tools / "deploy-backup.py").write_text("""
+import os, sys
+action = sys.argv[1]
+with open(os.environ['SEQ'], 'a') as trace:
+    print('backup:' + action, file=trace)
+if os.environ.get('FAIL_AT') == action:
+    sys.exit(12)
+if action == 'create':
+    print('deploy-20261207T010000Z-123-1')
+""")
             image = "ghcr.io/example/genesis@" + "sha256:" + "1" * 64
             env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", FAIL_AT=failure, SEQ=str(root / "seq"))
-            run = subprocess.run(["bash", str(script), image], env=env, capture_output=True, timeout=10)
+            run = subprocess.run(["bash", str(script), image, "123-1"], env=env, capture_output=True, timeout=10)
             return run, (root / "seq").read_text().splitlines(), {
                 state: (root / state).exists() for state in ("game.on", "maintenance.on", "deployed-image.txt")
             }
@@ -74,17 +89,20 @@ class DeployMaintenanceTest(unittest.TestCase):
     def test_round_trip(self):
         run, seq, state = self.simulate()
         self.assertEqual(0, run.returncode, run.stderr)
-        order = ["https:maintenance", "stop app", "stop worker simulation-worker relay notifier",
+        order = ["pull", "backup:create", "https:maintenance", "stop app", "stop worker simulation-worker relay notifier",
                  "up -d --wait --wait-timeout 180 worker simulation-worker relay notifier",
-                 "up -d --wait --wait-timeout 180 app", "stop maintenance", "https:game"]
+                 "up -d --wait --wait-timeout 180 app", "stop maintenance", "https:game", "backup:rotate"]
         self.assertEqual(sorted(seq.index(step) for step in order), [seq.index(step) for step in order])
         self.assertEqual({"game.on": True, "maintenance.on": False, "deployed-image.txt": True}, state)
 
     def test_preflight_leaves_game_online(self):
-        for failure in ("pull", "traffic", "existing"):
+        for failure in ("pull", "create", "traffic", "existing"):
             with self.subTest(failure=failure):
                 run, seq, state = self.simulate(failure)
                 self.assertNotEqual(0, run.returncode)
+                self.assertNotIn("backup:rotate", seq)
+                if failure in ("pull", "create"):
+                    self.assertNotIn("up -d --no-deps --wait --wait-timeout 45 maintenance", seq)
                 self.assertNotIn("stop app", seq)
                 self.assertTrue(state["game.on"])
                 self.assertEqual(failure == "existing", state["maintenance.on"])
@@ -96,7 +114,16 @@ class DeployMaintenanceTest(unittest.TestCase):
                 run, seq, state = self.simulate(failure)
                 self.assertNotEqual(0, run.returncode)
                 self.assertEqual({"game.on": False, "maintenance.on": True, "deployed-image.txt": False}, state)
+                self.assertNotIn("backup:rotate", seq)
                 self.assertEqual(2, seq.count("up -d --no-deps --wait --wait-timeout 45 maintenance"))
+
+    def test_rotation_failure_keeps_verified_game_online(self):
+        run, seq, state = self.simulate("rotate")
+        self.assertEqual(5, run.returncode)
+        self.assertTrue(state["game.on"])
+        self.assertFalse(state["maintenance.on"])
+        self.assertTrue(state["deployed-image.txt"])
+        self.assertLess(seq.index("https:game"), seq.index("backup:rotate"))
 
 
 if __name__ == "__main__":

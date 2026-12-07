@@ -6,6 +6,9 @@ on:
       - '.github/workflows/maintenance-check.yml'
       - 'docker/compose.prod.yaml'
       - 'docker/maintenance/**'
+      - 'scripts/deploy-backup.py'
+      - 'scripts/db-backup.sh'
+      - 'scripts/backup-tools.py'
       - 'scripts/deploy.sh'
       - 'scripts/tests/test_deploy_maintenance.py'
 permissions:

@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import tempfile
 import uuid
@@ -93,7 +94,21 @@ INSERT INTO outbox_message (kind,target_id,token,due_at) SELECT 'queue',id,dispa
             archives = temporary / "archives"
             env = dict(os.environ, GENESIS_PROJECT=source, GENESIS_COMPOSE_FILE=str(source_config), GENESIS_ENV_FILE=".env.local", BACKUP_DIR=str(archives))
             run(["bash", "scripts/db-backup.sh"], env=env)
-            archive = next(archives.glob("*.sql.gz"))
+            # Le déploiement doit aussi vérifier la cible de l’application installée.
+            run(compose(source) + ["up", "--no-start", "--no-deps", "app"])
+            deploy = runpy.run_path(str(ROOT / "scripts/deploy-backup.py"))
+            with deploy["archive_directory"](temporary, create=True) as directory:
+                with deploy["stable_schema"](compose(source)):
+                    sql(source, "UPDATE planet_resource SET current_stock=current_stock WHERE resource_type='metal';")
+                    try:
+                        sql(source, "SET lock_wait_timeout=1; CREATE TABLE must_wait_for_dump (id INT);")
+                    except RuntimeError as error:
+                        assert "Lock wait timeout" in str(error)
+                    else:
+                        raise AssertionError("Une création de table a traversé le verrou DDL.")
+                name = deploy["create"](directory, "123-1", compose(source), env)
+                deploy["rotate"](directory, name, True, source)
+                archive = next((directory / name).glob("*.sql.gz"))
             sql(target, "CREATE TABLE restore_marker (id INT PRIMARY KEY);")
             restore_env = dict(env, GENESIS_PROJECT=target, GENESIS_COMPOSE_FILE=str(target_config), RESTORE_CONFIRM=target, BACKUP_FILE=str(archive))
             run(["bash", "scripts/db-restore.sh"], env=restore_env)

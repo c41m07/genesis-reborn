@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+[[ $# == 0 || ( $# == 1 && $1 == --defer-prune ) ]] || { echo 'Option de sauvegarde inconnue.' >&2; exit 2; }
 root_dir="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root_dir"
 compose_file="${GENESIS_COMPOSE_FILE:-compose.yaml}"; env_file="${GENESIS_ENV_FILE:-.env.local}"; project="${GENESIS_PROJECT:-genesis_reborn_v2}"
 backup_dir="${BACKUP_DIR:-$root_dir/var/backups}"; retention="${BACKUP_RETENTION_DAYS:-14}"
@@ -34,5 +35,7 @@ tmp_manifest="$(mktemp "$backup_dir/.genesis-manifest.XXXXXXXXXXXX")"
 mv -- "$tmp_manifest" "$archive.sha256"; tmp_manifest=''
 python3 scripts/backup-tools.py verify --archive "$archive"
 python3 scripts/backup-tools.py record --directory "$backup_dir" --project "$project" --status ok --archive "$archive"
-python3 scripts/backup-tools.py prune --directory "$backup_dir" --project "$project" --days "$retention" --archive "$archive"
+if [[ ${1:-} != --defer-prune ]]; then
+    python3 scripts/backup-tools.py prune --directory "$backup_dir" --project "$project" --days "$retention" --archive "$archive"
+fi
 printf 'Sauvegarde créée : %s\n' "$archive"

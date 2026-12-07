@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
+bundle=$(cd -- "$(dirname -- "$0")" && pwd -P)
 cd /opt/docker-compose/genesis-reborn
 exec 9>.deploy.lock
 flock -n 9 || { echo 'Un déploiement est déjà en cours.' >&2; exit 1; }
 image=${1:?Une image GHCR avec digest est requise}
 [[ "$image" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$ ]]
+run=${2:?Identifiant et tentative GitHub requis}
+[[ "$run" =~ ^[1-9][0-9]*-[1-9][0-9]*$ ]]
 export APP_IMAGE="$image"
-dc=(docker compose --profile maintenance --env-file .env.prod -f compose.prod.yaml)
-"${dc[@]}" config --quiet
-domain=$("${dc[@]}" config --environment | sed -n 's/^APP_DOMAIN=//p')
+tools="$bundle/deploy-tools/scripts"
+candidate=(docker compose --project-directory "$PWD" -p genesis_reborn_prod --profile maintenance --env-file .env.prod -f "$bundle/compose.prod.yaml")
+
+dc=(docker compose -p genesis_reborn_prod --profile maintenance --env-file .env.prod -f compose.prod.yaml)
+"${candidate[@]}" config --quiet
+domain=$("${candidate[@]}" config --environment | sed -n 's/^APP_DOMAIN=//p')
 [[ "$domain" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
 public_url="https://$domain"
 probe_dir=$(mktemp -d)
@@ -48,8 +54,20 @@ wait_for_public_state() {
     return 1
 }
 
-"${dc[@]}" pull
-"${dc[@]}" up -d --wait database rabbitmq mercure
+"${candidate[@]}" pull
+docker image inspect "$image" --format '{{.Id}}' >/dev/null
+# Sauvegarder avec le Compose installé, avant de remplacer les fichiers ou d’arrêter le jeu.
+python3 "$tools/deploy-backup.py" candidate "$bundle/compose.prod.yaml"
+backup=$(python3 "$tools/deploy-backup.py" create "$run")
+echo "Sauvegarde validée pour la livraison $run : deploy-backups/$backup"
+
+if [[ "$bundle" != "$PWD" ]]; then
+    install -d deploy-tools/scripts maintenance
+    install -m 755 "$bundle/deploy.sh" deploy.sh
+    install -m 644 "$bundle/compose.prod.yaml" compose.prod.yaml
+    install -m 644 "$bundle/maintenance/"{Caddyfile,index.html} maintenance/
+    install -m 700 "$tools/"{db-backup.sh,deploy-backup.py,backup-tools.py,db-restore.sh} deploy-tools/scripts/
+fi
 # Si Traefik ne publie pas la nouvelle page, ne pas couper le jeu.
 previous_maintenance=$("${dc[@]}" ps --status running -q maintenance)
 if ! "${dc[@]}" up -d --no-deps --wait --wait-timeout 45 maintenance ||
@@ -64,11 +82,17 @@ maintenance_window=1
 echo 'Site OFF : page de maintenance vérifiée en HTTPS.'
 "${dc[@]}" stop app
 "${dc[@]}" stop worker simulation-worker relay notifier
+"${dc[@]}" up -d --wait database rabbitmq mercure
 "${dc[@]}" run --rm --no-deps --user www-data app php bin/console doctrine:migrations:migrate --no-interaction
 "${dc[@]}" up -d --wait --wait-timeout 180 worker simulation-worker relay notifier
 "${dc[@]}" up -d --wait --wait-timeout 180 app
 "${dc[@]}" stop maintenance
 wait_for_public_state game
+maintenance_window=0
 "${dc[@]}" ps
 printf '%s\n' "$image" > deployed-image.txt
 echo 'Site ON : services redémarrés et contrôles Docker et HTTPS réussis.'
+if ! python3 "$tools/deploy-backup.py" rotate "$backup"; then
+    echo '::error::Site en ligne et déploiement terminé. La rotation des sauvegardes a échoué.' >&2
+    exit 5
+fi

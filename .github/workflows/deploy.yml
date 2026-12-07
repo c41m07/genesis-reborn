@@ -36,6 +36,19 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           trap 'rm -f ~/.ssh/id_ed25519' EXIT
-          scp -o BatchMode=yes docker/compose.prod.yaml scripts/deploy.sh "$DEPLOY_USER@$DEPLOY_HOST:/opt/docker-compose/genesis-reborn/"
-          scp -r -o BatchMode=yes docker/maintenance "$DEPLOY_USER@$DEPLOY_HOST:/opt/docker-compose/genesis-reborn/"
-          ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" "cd /opt/docker-compose/genesis-reborn && bash deploy.sh 'ghcr.io/${REPOSITORY,,}@$DIGEST'"
+          # Le script distant prend le verrou avant d’installer le contenu de ce lot.
+          payload=$(mktemp -d)
+          install -d "$payload/deploy-tools/scripts"
+          cp docker/compose.prod.yaml scripts/deploy.sh "$payload/"
+          cp -r docker/maintenance "$payload/"
+          cp scripts/{db-backup.sh,backup-tools.py,deploy-backup.py,db-restore.sh} "$payload/deploy-tools/scripts/"
+          [[ "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*-[1-9][0-9]*$ ]]
+          tar -C "$payload" -czf - . | ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "image='ghcr.io/${REPOSITORY,,}@$DIGEST'; run='$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT';" '
+              set -eu
+              cd /opt/docker-compose/genesis-reborn
+              stage=$(mktemp -d .incoming.XXXXXXXXXX)
+              trap "rm -rf -- $stage" EXIT
+              tar -C "$stage" -xzf -
+              bash "$stage/deploy.sh" "$image" "$run"
+            '
