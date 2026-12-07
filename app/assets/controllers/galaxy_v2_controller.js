@@ -248,7 +248,7 @@ export default class extends Controller {
             const colony = this.systemById.get(Number(convoy.colonySystemId));
             const station = this.overviewGalaxies?.find(group => group.id === convoy.stationGalaxyId) || (convoy.stationHere ? { wx: 0, wy: 0 } : null);
             return {
-                ...convoy, mission: 'market', trail: [],
+                ...convoy, mission: 'market', ownedByCurrentPlayer: true, trail: [],
                 status: convoy.destinationOnly ? 'station_waiting' : (convoy.status === 'outbound' ? 'traveling' : 'returning'),
                 originSystem: colony, originGalaxy: colony ? this.gameMap.galaxy : null,
                 destinationSystem: convoy.destinationOnly ? colony : station,
@@ -1376,8 +1376,9 @@ export default class extends Controller {
         ctx.beginPath();
         ctx.strokeStyle = color;
         ctx.setLineDash([4, 5]);
-        ctx.moveTo(start.x, start.y);
-        ctx.lineTo(end.x, end.y);
+        const dx = end.x - start.x;
+        ctx.moveTo(start.x + dx * (crossing.fromFraction ?? 0), start.y);
+        ctx.lineTo(start.x + dx * (crossing.toFraction ?? 1), end.y);
         ctx.stroke();
         ctx.restore();
         const part = (progress - crossing.start) / (crossing.end - crossing.start);
