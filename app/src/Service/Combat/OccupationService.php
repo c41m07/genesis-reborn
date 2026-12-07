@@ -124,10 +124,13 @@ final class OccupationService
         if(!$this->canOccupy($fleet->playerUniverse) || !$this->policy->isConquerable($combat->planet,$fleet->playerUniverse)) return null;
         $existing=$this->activeFor($combat->planet);
         if($existing!==null && ($combat->combatSnapshot['occupation']['id']??null)!==$existing->id) return null;
-        $colonyShips=$this->repo->all(FleetShip::class,['fleet'=>$fleet,'slug'=>'colony_ship']);
+        if (!$fleet->matchesConquestTarget($combat->planet)) return null;
+        $criteria = ['fleet' => $fleet];
+        if (!$fleet->destroysNpcWorld()) $criteria['slug'] = 'colony_ship';
+        $colonyShips=$this->repo->all(FleetShip::class,$criteria);
         if(array_sum(array_map(static fn(FleetShip $ship): int=>$ship->quantity,$colonyShips))<1) return null;
         $membership=$fleet->playerUniverse;
-        if(count($this->repo->planets($membership->universe,$membership))+$this->reservedSlots($membership)>=$this->colonyLimit($membership)) return null;
+        if(!$fleet->destroysNpcWorld() && count($this->repo->planets($membership->universe,$membership))+$this->reservedSlots($membership)>=$this->colonyLimit($membership)) return null;
         $occupation=$this->repo->one(PlanetOccupation::class,['planet'=>$combat->planet]);
         if($occupation===null) { $occupation=new PlanetOccupation();$occupation->planet=$combat->planet; }
         $event=$this->policy->begin($occupation,$combat,$fleet,true,true);

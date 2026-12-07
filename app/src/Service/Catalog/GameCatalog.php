@@ -36,6 +36,13 @@ final class GameCatalog
         $this->data['combat_modifiers']['modifiers']=$this->expandCounterGroups($this->data['combat_modifiers']['relations'],$this->data['combat_modifiers']['target_groups']??[]);
     }
     public function all(string $group): array { return $this->data[$group] ?? []; }
+    /** Les niveaux de conquête peuvent dépasser le dernier modèle de départ du catalogue. */
+    public function npcPreset(int $level): array
+    {
+        $presets = $this->all('planet_conquest')['levels'];
+        return $presets[min($level, max(array_keys($presets)))] ?? throw new \DomainException('Préréglage de planète PNJ absent du catalogue.');
+    }
+
     /** Libellé de repli des anciens rapports dont l’instantané ne portait pas de nom. */
     public function displayLabel(string $key, ?string $recorded = null): string
     {

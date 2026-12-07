@@ -288,6 +288,7 @@ final class FleetController extends AbstractController
                 $cargo,
                 $orbitHours,
                 jumpPoint: $jump,
+                conquestOrder: self::conquestOrder($request, $mission),
             );
             if ($request->request->getBoolean('tutorial_spy')) {
                 FirstStepRewardPolicy::assertSpyQuote($mission, $destination, $result['composition'], $result['ship_adjusted']);
@@ -306,7 +307,7 @@ final class FleetController extends AbstractController
             if ($jump) {
                 // Le trajet normal reste une estimation ; seul le mode choisi est envoyé.
                 try {
-                    $ordinary = $service->preview($m, $origin, $mission, (int) $destination->id, $ships, $ratio, $cargo, $orbitHours);
+                    $ordinary = $service->preview($m, $origin, $mission, (int) $destination->id, $ships, $ratio, $cargo, $orbitHours, conquestOrder: self::conquestOrder($request, $mission));
                     $result['ordinary_route'] = array_intersect_key($ordinary, array_flip(['seconds', 'total_fuel', 'freight_capacity']));
                 } catch (\DomainException) {
                     $result['ordinary_route'] = null;
@@ -451,7 +452,7 @@ final class FleetController extends AbstractController
         Planet $origin, array $scope, array $ships, array $cargo,
     ): Response {
         $quote = $service->preview(
-            $member, $origin, $scope['mission'], $scope['target'], $ships, $scope['ratio'], $cargo, $scope['orbit'], jumpPoint: $scope['jump'],
+            $member, $origin, $scope['mission'], $scope['target'], $ships, $scope['ratio'], $cargo, $scope['orbit'], jumpPoint: $scope['jump'], conquestOrder: $scope['conquestOrder'] ?? 'colonize',
         );
         if ($scope['exact'] && $quote['ship_adjusted']) {
             throw new \DomainException('La composition n’est plus disponible exactement. Vérifiez à nouveau les quantités avant envoi.');
@@ -497,7 +498,7 @@ final class FleetController extends AbstractController
             $adjusted = $service->send(
                 $member, $origin, $scope['mission'], $scope['target'], $ships ?? $offer['review']['composition'],
                 $scope['ratio'], $cargo ?? $offer['review']['freight'], $scope['requestKey'],
-                $scope['orbit'], $scope['exact'], tutorialSpy: $scope['tutorial'], jumpPoint: $scope['jump'], departureReview: $offer['review'],
+                $scope['orbit'], $scope['exact'], tutorialSpy: $scope['tutorial'], jumpPoint: $scope['jump'], departureReview: $offer['review'], conquestOrder: $scope['conquestOrder'] ?? 'colonize',
             );
         } catch (FleetReviewChanged $failure) {
             // Une exception métier ferme le contexte Doctrine de la transaction.
@@ -511,9 +512,15 @@ final class FleetController extends AbstractController
         return $this->redirectToRoute('app_fleets');
     }
 
+    private static function conquestOrder(Request $request, string $mission): string
+    {
+        return $mission === 'conquer' ? $request->request->getString('conquest_order', 'colonize') : 'colonize';
+    }
+
     private static function departureScope(int $member, int $origin, int $target, string $mission, float $ratio, float $orbit, bool $jump, Request $request, string $requestKey): array
     {
         return compact('member', 'origin', 'target', 'mission', 'ratio', 'orbit', 'jump', 'requestKey') + [
+            'conquestOrder' => self::conquestOrder($request, $mission),
             'exact' => $request->request->getBoolean('require_exact_composition'),
             'tutorial' => $request->request->getBoolean('tutorial_spy'),
         ];
@@ -532,7 +539,7 @@ final class FleetController extends AbstractController
         $key = bin2hex(random_bytes(16));
         $quotes[$key] = [
             'scope' => $scope,
-            'review' => array_intersect_key($quote, array_flip(['seconds', 'planet_fuel', 'composition', 'freight', 'route_signature'])),
+            'review' => array_intersect_key($quote, array_flip(['seconds', 'planet_fuel', 'composition', 'freight', 'route_signature', 'conquest_occupation_seconds'])),
             'fuel_missing' => $quote['fuel_missing'],
             'adjusted' => $quote['adjusted'],
         ];

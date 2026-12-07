@@ -20,6 +20,7 @@ final class OutboxRelayCommand extends Command
 {
     public function __construct(
         private OutboxRelay $relay,
+        private \App\Service\Universe\NpcDevelopmentScheduler $nativeNpcs,
         private ProcessHeartbeat $heartbeat,
         private BoostEventService $boostEvents,
         private DailyLeaderboard $leaderboard,
@@ -54,7 +55,8 @@ final class OutboxRelayCommand extends Command
                 $leaderboardOk = $this->runCycle('classement', $this->leaderboard->tick(...), $output);
                 $marketOk = $this->runCycle('marchands de la Bourse', $this->merchants->tick(...), $output);
                 $offersOk = $this->runCycle('expiration des offres', $this->offers->tick(...), $output);
-                $cyclesOk = $boostOk && $leaderboardOk && $marketOk && $offersOk;
+                $npcOk = $this->runCycle('développement PNJ', $this->nativeNpcs->bootstrap(...), $output);
+                $cyclesOk = $npcOk && $boostOk && $leaderboardOk && $marketOk && $offersOk;
                 // Le relais des événements est le seul processus à entretenir les agrégats.
                 $this->performance->pruneIfDue();
             }

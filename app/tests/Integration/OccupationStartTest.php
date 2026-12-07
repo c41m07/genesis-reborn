@@ -48,15 +48,22 @@ final class OccupationStartTest extends WebTestCase
         putenv($this->environment[2]===false?$name:$name.'='.$this->environment[2]);
     }
 
-    public function testClassicNpcAttackWinsWithoutCaptureOccupationOrLootEvenWithColonyShip(): void
+    public function testClassicNpcAttackLootsUnprotectedStocksWithoutCaptureEvenWithColonyShip(): void
     {
+        $garrison = new \App\Entity\PlanetNpcShip();
+        $garrison->planet = $this->target;
+        $garrison->slug = 'fighter';
+        $garrison->quantity = 1;
+        $this->em->persist($garrison);
+        $stock = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet'=>$this->target, 'resourceType'=>'metal']);
+        $stock->currentStock = 100000;
         $fleet=$this->fleet($this->target);$fleet->mission='attack';$fleet->orbitFuel=0;$this->em->flush();
         $colony=$this->em->getRepository(FleetShip::class)->findOneBy(['fleet'=>$fleet,'slug'=>'colony_ship']);
         $log=$this->win($fleet);
         self::assertNull($this->target->owner);self::assertNull($this->target->acquiredAt);
         self::assertSame(0,$this->em->getRepository(PlanetOccupation::class)->count([]));
         self::assertSame(1,$colony->quantity);self::assertSame('returning',$fleet->status);
-        self::assertNull($log->snapshot['capture']);self::assertSame([],$log->snapshot['loot']['total']);
+        self::assertNull($log->snapshot['capture']);self::assertGreaterThan(0, $log->snapshot['loot']['total']['metal'] ?? 0);
         self::assertNotEmpty(array_filter($log->snapshot['participants'],static fn(array $p):bool=>($p['pve_npc']??false)===true));
         $event=$log->combatEvent;$reports=$this->em->getRepository(CombatLog::class)->count([]);
         static::getContainer()->get(CombatEventService::class)->resolve($event->id,$event->dispatchToken);
@@ -69,6 +76,11 @@ final class OccupationStartTest extends WebTestCase
         $target=null;
         foreach(static::getContainer()->get(GameRepository::class)->planets($this->player->currentPlayerUniverse->universe,null,true) as $candidate) if(!$candidate->npcPlanet) {$target=$candidate;break;}
         self::assertNotNull($target);$target->npcPlanet=true;$target->conquestLevel=1;
+        $garrison = new \App\Entity\PlanetNpcShip();
+        $garrison->planet = $target;
+        $garrison->slug = 'fighter';
+        $garrison->quantity = 1;
+        $this->em->persist($garrison);
         self::assertFalse($target->npcGarrisonInitialized);
         $fleet=$this->fleet($target);$fleet->mission='attack';$fleet->orbitFuel=0;$this->em->flush();
         $token=$fleet->dispatchToken;$service=static::getContainer()->get(FleetService::class);
@@ -113,13 +125,136 @@ final class OccupationStartTest extends WebTestCase
         self::assertSelectorTextContains('[data-active-fleet="'.$fleet->id.'"]','la planète ne vous appartient pas encore');
     }
 
+    #[\PHPUnit\Framework\Attributes\DataProvider('destructionModes')]
+    public function testDestructionLeavesARecolonizablePosition(bool $delayed, bool $forgotten): void
+    {
+        $member = $this->player->currentPlayerUniverse;
+        $member->universe->gameSettings['features'][Universe::FORGOTTEN_EMPIRES] = $delayed;
+        $target = $this->target;
+        if ($forgotten) {
+            $former = $this->player('ancien')->currentPlayerUniverse;
+            $target = $this->em->getRepository(Planet::class)->findOneBy(['owner' => $former]);
+            $former->detachPlayer($this->clock->now());
+        }
+        $this->em->flush();
+        $coordinates = $target->coordinates();
+        $fleet = $this->fleet($target);
+        $fleet->navigation['conquest_order'] = 'destroy';
+        $fleet->navigation['conquest_owner'] = $target->owner?->id ?? 0;
+        $this->em->getRepository(FleetShip::class)->findOneBy(['fleet'=>$fleet, 'slug'=>'colony_ship'])->quantity = 0;
+        $this->em->flush();
+        $log = $this->win($fleet);
+        if ($delayed) {
+            self::assertSame('occupying', $log->snapshot['capture']['status']);
+            self::assertSame('destroy', $log->snapshot['capture']['order']);
+            $occupation = $this->em->getRepository(PlanetOccupation::class)->findOneBy(['fleet' => $fleet]);
+            self::assertSame(0, static::getContainer()->get(OccupationService::class)->reservedSlots($member));
+            $token = $occupation->dispatchToken;
+            $this->clock->sleep(86399);
+            self::assertSame('waiting', $this->captureService()->capture($occupation->id, $token)['status']);
+            $this->clock->sleep(1);
+            self::assertSame('destroyed', $this->captureService()->capture($occupation->id, $token)['status']);
+            self::assertSame('already_finished', $this->captureService()->capture($occupation->id, $token)['status']);
+        }
+        self::assertSame('destroyed', $log->snapshot['capture']['status']);
+        self::assertNull($target->owner);
+        self::assertFalse($target->npcPlanet);
+        self::assertTrue($target->npcWorldDestroyed);
+        self::assertSame($coordinates, $target->coordinates());
+        foreach ([PlanetResource::class, \App\Entity\PlanetBuilding::class, \App\Entity\PlanetDefense::class, \App\Entity\PlanetNpcShip::class] as $class) {
+            self::assertSame(0, $this->em->getRepository($class)->count(['planet' => $target]));
+        }
+        static::getContainer()->get(UniverseImporter::class)->import();
+        self::assertFalse($target->npcPlanet);
+        $this->discover($target);
+        $this->idleShips(['colony_ship'=>1]);
+        foreach ($this->em->getRepository(PlanetResource::class)->findBy(['planet'=>$this->origin]) as $stock) $stock->currentStock = 100000;
+        $this->em->flush();
+        $fleets = static::getContainer()->get(FleetService::class);
+        $fleets->send($member, $this->origin, 'colonize', $target->id, ['colony_ship'=>1], 0.1, [], bin2hex(random_bytes(16)));
+        $settler = $this->em->getRepository(Fleet::class)->findOneBy(['mission'=>'colonize','destination'=>$target]);
+        $this->clock->sleep($settler->travelSeconds);
+        $fleets->arrive($settler->id, $settler->dispatchToken);
+        self::assertSame($member->id, $target->owner?->id);
+        self::assertGreaterThan(0, $this->em->getRepository(PlanetResource::class)->count(['planet'=>$target]));
+    }
+
+    public function testFleetFormCanLaunchDestructionAtColonyLimitWithoutAColonyShip(): void
+    {
+        $member = $this->player->currentPlayerUniverse;
+        $member->universe->gameSettings['features'][Universe::FORGOTTEN_EMPIRES] = false;
+        $this->em->remove($this->em->getRepository(PlayerTechnology::class)->findOneBy(['playerUniverse'=>$member, 'slug'=>'colonial_expansion']));
+        $this->idleShips(['battleship'=>4, 'transport'=>2]);
+        $this->discover($this->target);
+        foreach ($this->em->getRepository(PlanetResource::class)->findBy(['planet'=>$this->origin]) as $stock) $stock->currentStock = 100000;
+        $this->em->flush();
+        $this->client->loginUser($this->player);
+        $map = $this->client->request('GET', '/carte?system='.$this->target->solarSystem->id.'&galaxy='.$this->target->solarSystem->galaxy->id);
+        self::assertResponseIsSuccessful();
+        $link = $map->filter('a[href="/flottes/preparer?mission=conquer&planet='.$this->target->id.'"]')->first()->link();
+        $page = $this->client->click($link);
+        $form = $page->filter('.fleet-form form')->first()->form();
+        $form['mission'] = 'conquer';
+        $form['coordinates'] = $this->target->coordinates();
+        $form['ratio'] = '0.1';
+        $form['ships[battleship]'] = '4';
+        $form['ships[transport]'] = '2';
+        $form['conquest_order'] = 'destroy';
+        $review = $this->client->submit($form);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.core-fleet-quote dl', 'Détruire tous les biens du PNJ');
+        $this->client->submit($review->selectButton('Confirmer le départ')->form());
+        self::assertResponseRedirects('/flottes');
+        $fleet = $this->em->getRepository(Fleet::class)->findOneBy(['playerUniverse'=>$member, 'mission'=>'conquer', 'status'=>'traveling']);
+        self::assertTrue($fleet->destroysNpcWorld());
+        $this->clock->sleep($fleet->travelSeconds);
+        static::getContainer()->get(FleetService::class)->arrive($fleet->id, $fleet->dispatchToken);
+        $battle = $this->em->getRepository(CombatEvent::class)->findOneBy(['planet'=>$this->target, 'status'=>'pending']);
+        self::assertNotNull($battle);
+        $battle->seed = 123;
+        $this->em->flush();
+        $this->clock->sleep(600);
+        static::getContainer()->get(CombatEventService::class)->resolve($battle->id, $battle->dispatchToken);
+        $report = $this->em->getRepository(CombatLog::class)->findOneBy(['combatEvent'=>$battle]);
+        self::assertSame('destroyed', $report->snapshot['capture']['status']);
+        // La durée de vol simulée peut dépasser la durée de la session de préparation.
+        $this->client->restart();
+        $this->client->loginUser($this->em->find(Player::class, $this->player->id));
+        $this->client->request('GET', '/rapports/combat/'.$report->id);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.rr-sheet', 'Cette position est à nouveau colonisable');
+    }
+
+    public function testDestructionCannotHitANewHumanOwner(): void
+    {
+        $fleet = $this->fleet($this->target);
+        $fleet->navigation = ['conquest_order'=>'destroy', 'conquest_owner'=>0];
+        $this->em->flush();
+        $combat = static::getContainer()->get(CombatEventService::class);
+        self::assertTrue(static::getContainer()->get(GameManager::class)->transaction(fn () => $combat->joinAttack($fleet)));
+        $event = $this->em->getRepository(CombatEvent::class)->findOneBy(['planet'=>$this->target, 'status'=>'pending']);
+        $human = $this->player('nouveau')->currentPlayerUniverse;
+        $this->target->acquireBy($human, $this->clock->now());
+        $this->em->flush();
+        $this->clock->sleep(600);
+        $combat->resolve($event->id, $event->dispatchToken);
+        self::assertSame($human, $this->target->owner);
+        self::assertFalse($this->target->npcWorldDestroyed);
+        self::assertSame(0, $this->em->getRepository(PlanetOccupation::class)->count(['planet'=>$this->target]));
+    }
+
+    public static function destructionModes(): array
+    {
+        return [[false, false], [true, false], [false, true], [true, true]];
+    }
+
     public function testQuotePrepaysExactlyTwentyFourHoursOfStationFuel(): void
     {
         $this->idleShips(['colony_ship'=>1,'transport'=>1]);$this->discover($this->target);
         $this->client->loginUser($this->player);
         $this->client->request('GET', '/flottes/preparer?mission=conquer');
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.fleet-conquest-warning', 'Après la victoire, gardez le contrôle de la planète pendant 24 h pour la capturer.');
+        self::assertSelectorTextContains('.fleet-conquest-warning', 'Après la victoire, gardez le contrôle de la planète pendant 24 h pour appliquer l’ordre choisi.');
         $quote=static::getContainer()->get(FleetService::class)->quote($this->player->currentPlayerUniverse,$this->origin,'conquer',$this->target->id,['colony_ship'=>1,'transport'=>1],1);
         $catalog=static::getContainer()->get(\App\Service\Catalog\GameCatalog::class);
         $hourly=0;foreach(['colony_ship','transport'] as $slug) $hourly+=$catalog->getTierForUniverse($this->player->currentPlayerUniverse->universe,'ships',$slug,'basic')['fuel_orbit'];
@@ -528,7 +663,7 @@ final class OccupationStartTest extends WebTestCase
         $container=static::getContainer();
         $readiness=new \App\Service\Combat\OccupationReadiness($container->get(GameRepository::class),$container->get(\App\Service\Combat\OccupationPolicy::class),$container->get(OccupationService::class),$container->get(\App\Service\Player\RelationResolver::class));
         return new \App\Service\Combat\OccupationCaptureService($container->get(GameManager::class),$container->get(GameRepository::class),$readiness,
-            $container->get(\App\Service\Combat\OccupationPolicy::class),$container->get(\App\Service\Queue\QueueService::class),$container->get(\App\Service\Colony\ResourceService::class),
+            $container->get(\App\Service\Combat\NpcWorldDestruction::class), $container->get(\App\Service\Combat\OccupationPolicy::class),$container->get(\App\Service\Queue\QueueService::class),$container->get(\App\Service\Colony\ResourceService::class),
             $container->get(FleetService::class),$container->get(\App\Service\Boost\BoostGrantService::class),$container->get(\App\Service\Notification\NotificationService::class),
             $container->get(\App\Service\Universe\PlanetNameGenerator::class),$this->clock,true);
     }

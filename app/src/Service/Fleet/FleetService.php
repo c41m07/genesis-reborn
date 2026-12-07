@@ -23,12 +23,15 @@ final class FleetService
 {
     public const QUICK_SPY_LIMIT = 100;
 
-    public function __construct(private GameRepository $repo,private GameManager $manager,private ActionGuard $guard,private ResourceService $resources,private GameCatalog $catalog,private MovementCalculator $calculator,private NotificationService $notifications,private ClockInterface $clock,private \App\Service\Queue\QueueService $queues,private \App\Service\Combat\CombatEventService $combats,private EspionageService $espionage,private BoostGrantService $boostGrants,private BoostEventService $boostEvents,private \App\Service\Universe\PlanetNameGenerator $planetNames,private \App\Service\Combat\TechnologyEffectCalculator $technologyEffects,private TransportService $transports,private VacationCalendar $vacations,private \App\Service\Combat\OccupationService $occupations, private \App\Service\Admin\FleetMissionTraceService $traces,private FleetNavigation $navigation,private OrbitPolicy $orbitPolicy,private OrbitRequestState $orbitRequests,private FleetRecallPlanner $recallPlanner,private \App\Service\Colony\ColonizationKitPolicy $colonizationKits,private FleetHold $hold,private FleetDispatch $dispatch,private FleetStationing $stationing,private \App\Service\Colony\EconomicUnitCapacity $economicUnits,private \App\Service\Colony\EconomicUnitDeployment $economicDeployment, private FirstSteps $firstSteps, private DiplomaticReportWriter $diplomaticReports, private FleetFuelExpenseRecorder $fuelExpenses, private TimedBoostEffects $timedBoosts, private GuildHallConvoyWorker $hallConvoys, private GuildJumpLink $jumps, private GuildCommandSortieArrival $sortieArrival, private GuildCommandSortieReturn $sortieReturn, private \App\Service\Player\Achievements $achievements, private NorthpolArrival $northpolArrival, private NorthpolFlights $northpolFlights, private VoraclysSorties $hunts, private VoraclysHunt $huntArrival, private VoraclysDamageForecast $huntForecast, private IntergalacticDeparturePolicy $intergalacticDepartures, private IntergalacticNavigation $intergalacticNavigation, private \App\Service\Combat\AttackQuota $attackQuota) {}
+    public function __construct(private GameRepository $repo,private GameManager $manager,private ActionGuard $guard,private ResourceService $resources,private GameCatalog $catalog,private MovementCalculator $calculator,private NotificationService $notifications,private ClockInterface $clock,private \App\Service\Queue\QueueService $queues,private \App\Service\Combat\CombatEventService $combats,private EspionageService $espionage,private BoostGrantService $boostGrants,private BoostEventService $boostEvents,private \App\Service\Universe\PlanetNameGenerator $planetNames,private \App\Service\Combat\TechnologyEffectCalculator $technologyEffects,private TransportService $transports,private VacationCalendar $vacations,private \App\Service\Combat\OccupationService $occupations, private \App\Service\Admin\FleetMissionTraceService $traces,private FleetNavigation $navigation,private OrbitPolicy $orbitPolicy,private OrbitRequestState $orbitRequests,private FleetRecallPlanner $recallPlanner,private \App\Service\Colony\ColonizationKitPolicy $colonizationKits,private FleetHold $hold,private FleetDispatch $dispatch,private FleetStationing $stationing,private \App\Service\Colony\EconomicUnitCapacity $economicUnits,private \App\Service\Colony\EconomicUnitDeployment $economicDeployment, private FirstSteps $firstSteps, private DiplomaticReportWriter $diplomaticReports, private FleetFuelExpenseRecorder $fuelExpenses, private TimedBoostEffects $timedBoosts, private GuildHallConvoyWorker $hallConvoys, private GuildJumpLink $jumps, private GuildCommandSortieArrival $sortieArrival, private GuildCommandSortieReturn $sortieReturn, private \App\Service\Player\Achievements $achievements, private NorthpolArrival $northpolArrival, private NorthpolFlights $northpolFlights, private VoraclysSorties $hunts, private VoraclysHunt $huntArrival, private VoraclysDamageForecast $huntForecast, private IntergalacticDeparturePolicy $intergalacticDepartures, private IntergalacticNavigation $intergalacticNavigation, private \App\Service\Combat\AttackQuota $attackQuota, private \App\Service\Universe\NpcRaids $npcRaids) {}
     private function coords(SolarSystem $s,?int $position): array { return [$s->id,$s->galaxy->id,$s->coordX,$s->coordY,$position]; }
-    public function quote(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo=[],float $orbitHours=0, bool $requireUnexplored = false, bool $jumpPoint = false, ?GameEvent $hunt = null): array
+    public function quote(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo=[],float $orbitHours=0, bool $requireUnexplored = false, bool $jumpPoint = false, ?GameEvent $hunt = null, string $conquestOrder = 'colonize'): array
     {
         if($origin->owner?->id!==$m->id || $origin->solarSystem->galaxy->universe->id!==$m->universe->id) throw new \DomainException('Planète inaccessible.');
         $this->vacations->assertCanSendFleet($m);
+        if (!in_array($conquestOrder, ['colonize', 'destroy'], true) || ($conquestOrder === 'destroy' && $mission !== 'conquer')) {
+            throw new \DomainException('Ordre de conquête invalide.');
+        }
         if ($hunt !== null) {
             if ($hunt->id !== $targetId || !in_array($mission, VoraclysSorties::MISSIONS, true) || $jumpPoint || $cargo !== []) {
                 throw new \DomainException('Mission indisponible.');
@@ -60,7 +63,7 @@ final class FleetService
         if(!is_finite($orbitHours) || $orbitHours<0 || $orbitHours>Fleet::MAX_ORBIT_HOURS || ($mission==='orbit' && ($orbitHours<1 || floor($orbitHours)!==$orbitHours)) || ($mission!=='orbit' && $orbitHours!=0)) throw new \DomainException('Durée d’orbite invalide. Choisissez entre 1 et 168 heures.');
         if($mission==='colonize' && ($target->owner!==null || $target->npcPlanet)) throw new \DomainException('Cette planète doit être conquise ou n’est pas vierge.');
         $config=$this->catalog->forUniverse($m->universe);$planetLimit=$this->planetLimit($m,$config);
-        if($mission==='conquer' && count($this->repo->planets($m->universe,$m)) >= $planetLimit) throw new \DomainException('Limite de colonies atteinte; une planète conquise occupe un emplacement.');
+        if($mission==='conquer' && $conquestOrder !== 'destroy' && count($this->repo->planets($m->universe,$m)) >= $planetLimit) throw new \DomainException('Limite de colonies atteinte; une planète conquise occupe un emplacement.');
         if($mission==='colonize' && count($this->repo->planets($m->universe,$m)) >= $planetLimit) throw new \DomainException('Limite de colonies atteinte.');
         $idle=$this->repo->one(Fleet::class,['homePlanet'=>$origin,'playerUniverse'=>$m,'status'=>'idle']);$stock=[];
         if($idle) foreach($this->repo->all(FleetShip::class,['fleet'=>$idle]) as $s) $stock[$s->slug][$s->tier]=$s->quantity;
@@ -74,7 +77,7 @@ final class FleetService
             if (($ship['mobile']??true)===false || (isset($ship['allowed_missions']) && !in_array($role,$ship['allowed_missions'],true))) throw new \DomainException($ship['label'].' ne peut pas participer à cette mission.');
             $ships[]=$ship;$valid[$slug][$tier]=$n;
         }}
-        if ($hunt !== null && !array_filter($ships, static fn (array $ship): bool => ($ship['base_attack'] ?? 0) > 0)) {
+        if (($hunt !== null || $conquestOrder === 'destroy') && !array_filter($ships, static fn (array $ship): bool => ($ship['base_attack'] ?? 0) > 0)) {
             throw new \DomainException('Ajoutez au moins un vaisseau armé.');
         }
         if($mission==='station') $this->economicUnits->allocate($target,$valid);
@@ -83,9 +86,11 @@ final class FleetService
         if($mission==='attack' && $target instanceof Planet && $target->owner?->id===$m->id) throw new \DomainException('Vous ne pouvez pas attaquer votre propre colonie.');
         if($mission==='explore' && !$hasSlug('probe')) throw new \DomainException('Une sonde exploratrice est nécessaire.');
         if($mission==='spy' && (empty($valid['probe']) || count(array_filter($valid,static fn($ranks)=>array_sum($ranks)>0))!==1)) throw new \DomainException('Une mission d’espionnage exige une ou plusieurs sondes, sans escorte.');
-        if(in_array($mission,['colonize','conquer'],true) && !$hasSlug('colony_ship')) throw new \DomainException('Un vaisseau colonie survivant est nécessaire à cette mission.');
+        if(in_array($mission,['colonize','conquer'],true) && $conquestOrder !== 'destroy' && !$hasSlug('colony_ship')) throw new \DomainException('Un vaisseau colonie survivant est nécessaire à cette mission.');
         $reinforcement=$mission==='defend' && $target instanceof Planet && $this->occupations->activeFor($target)!==null;
-        $windowHours=$reinforcement?$this->occupations->reinforcementHours($target):($mission==='conquer' && $this->occupations->isEnabled($m->universe)?\App\Service\Combat\OccupationPolicy::DURATION_SECONDS/3600:(($hunt !== null || in_array($mission,['attack','conquer','defend'],true))?((int)($this->catalog->rules()['combat_window_seconds']??600)/3600):($mission==='orbit'?$orbitHours:0)));
+        $occupationSeconds = $mission === 'conquer' && $this->occupations->isEnabled($m->universe)
+            ? \App\Service\Combat\OccupationPolicy::DURATION_SECONDS : 0;
+        $windowHours=$reinforcement?$this->occupations->reinforcementHours($target):($occupationSeconds > 0 ? $occupationSeconds / 3600 :(($hunt !== null || in_array($mission,['attack','conquer','defend'],true))?((int)($this->catalog->rules()['combat_window_seconds']??600)/3600):($mission==='orbit'?$orbitHours:0)));
         $techLevels=$this->repo->levelsByTier(PlayerTechnology::class,['playerUniverse'=>$m]);
         $ships=$this->technologyEffects->applyToShips($ships,$techLevels,$m->universe);
         // Les missions ordinaires figent le tarif de l’aller dans la navigation.
@@ -164,6 +169,7 @@ final class FleetService
         $maximum=[];$loaded=array_sum($freight);
         foreach($available as $resource=>$amount) $maximum[$resource]=(int)min($amount,max(0,floor($quote['freight_capacity']-$loaded+($freight[$resource]??0))));
         $quota = $mission === 'attack' ? $this->attackQuota->forPilot($m, $target->owner) : null;
+        if ($mission === 'conquer') $quote['conquest_occupation_seconds'] = $occupationSeconds;
         return ['attack_quota' => $quota]+$quote+$fuelSource+['movement_ships'=>$ships,'target'=>$target,'system'=>$system,'composition'=>$valid,'freight'=>$freight,'idle'=>$idle,'cargo_available'=>$available,'cargo_maximum'=>$maximum,'ship_available'=>$stock,'ship_adjusted'=>$shipsAdjusted,'adjusted'=>$adjusted,
             'hydrogen_stock'=>$hydrogenStock,'fuel_missing'=>$fuelMissing];
     }
@@ -192,39 +198,42 @@ final class FleetService
         return max(0,GameCatalog::colonyLimit($ranks,$effect,(int)$config['limits']['max_planets'])-$this->occupations->reservedSlots($membership));
     }
 
-    public function preview(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo=[],float $orbitHours=0, bool $jumpPoint = false, ?GameEvent $hunt = null): array
+    public function preview(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo=[],float $orbitHours=0, bool $jumpPoint = false, ?GameEvent $hunt = null, string $conquestOrder = 'colonize'): array
     {
-        return $this->manager->transaction(function()use($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$orbitHours,$jumpPoint,$hunt){
+        return $this->manager->transaction(function()use($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$orbitHours,$jumpPoint,$hunt,$conquestOrder){
             // Prendre les verrous avant de charger les règles d’univers ou d’ouvrir un instantané de lecture.
             $this->guard->lock($m,$origin,currentReads: true);
             if ($hunt !== null) {
                 $this->lockHuntForQuote($hunt, $m);
             }
             $this->queues->synchronize($m);
-            $q=$this->quote($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$orbitHours, requireUnexplored: true, jumpPoint: $jumpPoint, hunt: $hunt);
+            $q=$this->quote($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$orbitHours, requireUnexplored: true, jumpPoint: $jumpPoint, hunt: $hunt, conquestOrder: $conquestOrder);
             // La projection décrit cette lecture. Seules les conditions du devis engagent le départ.
             $review = $hunt === null ? [] : [
                 'hunt_review' => $this->hunts->review($hunt, $origin, $q),
                 'damage_forecast' => $this->huntForecast->series($hunt->parameters['voraclys'], $q['movement_ships'], $this->clock->now(), $mission === VoraclysSorties::INTERCEPT, $q['seconds']),
             ];
-            return $review + ['arrival_at'=>$this->clock->now()->modify('+'.$q['seconds'].' seconds')->format(DATE_ATOM)]+array_intersect_key($q,array_flip(['distance','normal_distance','hyper_distance','seconds','one_way_fuel','orbit_fuel','total_fuel','stored_fuel_used','planet_fuel','fuel_capacity','cargo_capacity','freight_capacity','composition','freight','cargo_available','cargo_maximum','ship_available','ship_adjusted','adjusted','jump_point','hydrogen_stock','fuel_missing','route_signature','attack_quota']));
+            return $review + ['arrival_at'=>$this->clock->now()->modify('+'.$q['seconds'].' seconds')->format(DATE_ATOM)]+array_intersect_key($q,array_flip(['distance','normal_distance','hyper_distance','seconds','one_way_fuel','orbit_fuel','total_fuel','stored_fuel_used','planet_fuel','fuel_capacity','cargo_capacity','freight_capacity','composition','freight','cargo_available','cargo_maximum','ship_available','ship_adjusted','adjusted','jump_point','hydrogen_stock','fuel_missing','route_signature','attack_quota','conquest_occupation_seconds']));
         });
     }
     /** @param array{seconds:int, planet_fuel:float, composition:array, freight:array}|null $departureReview Devis mémorisé par le serveur pour une préparation ordinaire. */
-    public function send(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo,string $key,float $orbitHours=0,bool $requireExactComposition=false, bool $tutorialSpy=false, bool $jumpPoint = false, ?GameEvent $hunt = null, ?array $huntReview = null, ?array $departureReview = null): bool
+    public function send(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo,string $key,float $orbitHours=0,bool $requireExactComposition=false, bool $tutorialSpy=false, bool $jumpPoint = false, ?GameEvent $hunt = null, ?array $huntReview = null, ?array $departureReview = null, string $conquestOrder = 'colonize'): bool
     {
-        return $this->manager->transaction(function()use($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$key,$orbitHours,$requireExactComposition,$tutorialSpy,$jumpPoint,$hunt,$huntReview,$departureReview){
+        return $this->manager->transaction(function()use($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$key,$orbitHours,$requireExactComposition,$tutorialSpy,$jumpPoint,$hunt,$huntReview,$departureReview,$conquestOrder){
             $this->guard->lock($m,$origin,currentReads: true);
             if ($hunt !== null) {
                 $this->lockHuntForQuote($hunt, $m);
             }
             $this->queues->synchronize($m);if(!$this->guard->receipt($m,$key)) return false;
-            $q=$this->quote($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$orbitHours, requireUnexplored: true, jumpPoint: $jumpPoint, hunt: $hunt);
+            $q=$this->quote($m,$origin,$mission,$targetId,$composition,$ratio,$cargo,$orbitHours, requireUnexplored: true, jumpPoint: $jumpPoint, hunt: $hunt, conquestOrder: $conquestOrder);
             if ($hunt !== null && $huntReview !== $this->hunts->review($hunt, $origin, $q)) {
                 throw new \DomainException('La situation ou le coût de la flotte a changé. Vérifiez le nouveau devis.');
             }
             if (($q['route_signature'] ?? null) !== ($departureReview['route_signature'] ?? null)) {
                 throw new FleetReviewChanged('Le corridor ou le devis a changé. Vérifiez le nouveau trajet avant de confirmer.');
+            }
+            if ($mission === 'conquer' && $departureReview !== null && ($departureReview['conquest_occupation_seconds'] ?? null) !== $q['conquest_occupation_seconds']) {
+                throw new FleetReviewChanged('La durée d’occupation a changé. Vérifiez le nouveau devis de conquête.');
             }
             if ($departureReview !== null && ($q['planet_fuel'] > $departureReview['planet_fuel'] + 0.000001
                 || $q['seconds'] !== $departureReview['seconds'] || $q['composition'] != $departureReview['composition']
@@ -247,8 +256,13 @@ final class FleetService
                     if ($mission === 'attack' && !$this->combats->canAttack($m, $q['target'])) {
                         throw new \DomainException('Cette planète ne peut plus être attaquée.');
                     }
+                } elseif ($mission === 'conquer') {
+                    $this->manager->lockCurrent($q['target']);
                 } else {
                     $this->manager->lock($q['target']);
+                }
+                if ($mission === 'conquer' && !$this->combats->canConquer($m, $q['target'])) {
+                    throw new \DomainException('Cette planète ne peut plus être conquise.');
                 }
             }
             if ($tutorialSpy) {
@@ -260,7 +274,7 @@ final class FleetService
             $costs=$q['freight'];$costs['hydrogen']=($costs['hydrogen']??0)+$q['planet_fuel'];$this->resources->consume($origin,$costs);
             if($q['idle']) $q['idle']->storedFuel = 0;
             $cargo=$q['freight'];$cargo['hydrogen']=($cargo['hydrogen']??0)+$q['total_fuel'];
-            $f=new Fleet();$f->playerUniverse=$m;$f->homePlanet=$origin;$f->destination=$q['target'] instanceof Planet?$q['target']:null;$f->destinationSystem=$q['system'];$f->status='traveling';$f->mission=$mission;$f->speedRatio=$ratio;$f->cargo=$cargo;$f->reservedFuel=$q['total_fuel'];$f->orbitFuel=$q['orbit_fuel'];$f->orbitDurationSeconds=$mission==='defend' && $q['target'] instanceof Planet && $this->occupations->activeFor($q['target'])!==null?(int)round($this->occupations->reinforcementHours($q['target'])*3600):($mission==='conquer' && $this->occupations->isEnabled($m->universe)?\App\Service\Combat\OccupationPolicy::DURATION_SECONDS:(int)round($orbitHours*3600));$f->travelSeconds=$q['seconds'];$f->departureAt=$this->clock->now();$f->arrivalAt=$this->clock->now()->modify('+'.$f->travelSeconds.' seconds');$f->navigation = isset($q['route'])
+            $f=new Fleet();$f->playerUniverse=$m;$f->homePlanet=$origin;$f->destination=$q['target'] instanceof Planet?$q['target']:null;$f->destinationSystem=$q['system'];$f->status='traveling';$f->mission=$mission;$f->speedRatio=$ratio;$f->cargo=$cargo;$f->reservedFuel=$q['total_fuel'];$f->orbitFuel=$q['orbit_fuel'];$f->orbitDurationSeconds=$mission==='defend' && $q['target'] instanceof Planet && $this->occupations->activeFor($q['target'])!==null?(int)round($this->occupations->reinforcementHours($q['target'])*3600):($q['conquest_occupation_seconds'] ?? (int)round($orbitHours*3600));$f->travelSeconds=$q['seconds'];$f->departureAt=$this->clock->now();$f->arrivalAt=$this->clock->now()->modify('+'.$f->travelSeconds.' seconds');$f->navigation = isset($q['route'])
                 ? $this->intergalacticNavigation->freeze($q, $f->departureAt)
                 : $this->navigation->freeze($this->coords($origin->solarSystem,$origin->position),$this->coords($q['system'],$q['target'] instanceof Planet?$q['target']->position:null),$q['movement_ships'],$ratio,$this->catalog->rules()['fuel_ratio_policy'],$q,$f->departureAt);$this->manager->save($f);$this->manager->flush();
             if ($mission === 'attack' && $f->destination?->owner?->isPlayerControlled()) {
@@ -280,6 +294,10 @@ final class FleetService
             }
             if (in_array($mission, DestinationCatalogue::MISSIONS, true)) {
                 $f->navigation[Fleet::PLANETARY_FUEL_REFUND] = true;
+            }
+            if ($mission === 'conquer') {
+                $f->navigation['conquest_order'] = $conquestOrder;
+                $f->navigation['conquest_owner'] = $f->destination->owner?->id ?? 0;
             }
             if($mission==='station') $f->navigation['station']=['leg_fuel'=>$q['one_way_fuel']];
             foreach($q['composition'] as $slug=>$tiers)foreach($tiers as $tier=>$quantity) {
@@ -475,6 +493,25 @@ final class FleetService
                 $arrival = $arrival->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
             }
             if(!in_array($f->status,['traveling','returning','defending','orbiting'],true) || !hash_equals($f->dispatchToken,$token) || !$arrival || $arrival>$this->clock->now()) return;
+            if ($m->nativeNpcOrigin !== null && $f->mission === 'attack') {
+                $this->manager->lockCurrent($f->homePlanet);
+                if ($f->status === 'returning') {
+                    $this->fuelExpenses->burnLocked($f, $f->reservedFuel, 'return');
+                    $this->npcRaids->dock($f);
+                    return;
+                }
+                $oneWay = max(0, ($f->reservedFuel - $f->orbitFuel) / 2);
+                $this->fuelExpenses->burnLocked($f, $oneWay, 'outbound');
+                $f->reservedFuel -= $oneWay;
+                if ($this->combats->joinAttack($f)) {
+                    // L’arrivée validée et son impact de quota partagent la transaction.
+                    if (!$this->attackQuota->recordImpactLocked($f)) throw new \LogicException('Réservation de raid PNJ incohérente.');
+                    return;
+                }
+                $f->releaseOrbitFuel();
+                $this->startReturn($f, $arrival);
+                return;
+            }
             if ($f->mission === GuildCommandSortieDeparture::MISSION) {
                 return;
             }

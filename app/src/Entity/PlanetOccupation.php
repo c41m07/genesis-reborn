@@ -19,6 +19,8 @@ class PlanetOccupation
     public CombatEvent $originCombat;
     #[ORM\Column(length:16)]
     public string $status='active';
+    #[ORM\Column(options: ['default' => false])]
+    public bool $destructive = false;
     #[ORM\Column]
     public \DateTimeImmutable $startedAt;
     #[ORM\Column]
@@ -30,5 +32,6 @@ class PlanetOccupation
     #[ORM\Column(length:36)]
     public string $dispatchToken;
 
-    public function reservesSlot(): bool { return $this->status==='active'; }
+    public function isActive(): bool { return $this->status === 'active'; }
+    public function reservesSlot(): bool { return $this->isActive() && !$this->destructive; }
 }

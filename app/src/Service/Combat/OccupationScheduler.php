@@ -23,7 +23,7 @@ final class OccupationScheduler
     public function scheduleLocked(PlanetOccupation $occupation): string
     {
         if (!$occupation->occupant->universe->featureEnabled(Universe::FORGOTTEN_EMPIRES, $this->enabled)) return 'disabled';
-        if(!$occupation->reservesSlot()) return 'inactive';
+        if(!$occupation->isActive()) return 'inactive';
         if(!$occupation->occupant->universe->isAccessible($this->clock->now())) return 'universe_closed';
         if($this->pending($occupation)!==null) return 'already_queued';
         $outbox=new OutboxMessage();$outbox->kind='occupation';$outbox->targetId=$occupation->id;

@@ -78,7 +78,7 @@ final class EspionageService
     private function npcResearch(Planet $planet, string $slug): int
     {
         if (!$planet->npcPlanet) return 0;
-        return (int) ($this->catalog->all('planet_conquest')['levels'][$planet->conquestLevel]['research'][$slug] ?? 0);
+        return (int) ($planet->nativeResearch($this->catalog->npcPreset($planet->conquestLevel))[$slug] ?? 0);
     }
 
     private function snapshot(Planet $planet, string $detail): array
@@ -143,7 +143,7 @@ final class EspionageService
                 }
             }
         } elseif ($planet->npcPlanet) {
-            foreach ($this->catalog->all('planet_conquest')['levels'][$planet->conquestLevel]['research'] ?? [] as $slug => $level) {
+            foreach ($planet->nativeResearch($this->catalog->npcPreset($planet->conquestLevel)) as $slug => $level) {
                 if ($level > 0) {
                     $research[$slug]['basic'] = [
                         'label' => $this->catalog->getTierForUniverse($universe, 'technologies', $slug, 'basic')['label'],

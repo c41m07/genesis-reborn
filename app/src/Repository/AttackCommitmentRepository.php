@@ -28,6 +28,17 @@ final readonly class AttackCommitmentRepository
                 'guild' => $guild, 'since' => self::utc($now->modify('-24 hours'))], ['attackers' => ArrayParameterType::INTEGER]);
     }
 
+    /** Toutes les origines PNJ partagent les places du défenseur. Le verrou univers sérialise les départs. */
+    public function nativeRaidCount(PlayerUniverse $target, \DateTimeImmutable $now): int
+    {
+        return (int) $this->db->fetchOne("SELECT COUNT(*) FROM attack_commitment a
+            JOIN player_universe npc ON npc.id = a.attacker_id AND npc.native_npc_origin_id IS NOT NULL
+            JOIN fleet f ON f.id = a.fleet_id
+            WHERE a.universe_id = ? AND a.defender_id = ? AND a.counted = 1
+              AND (a.impact_at > ? OR (a.impact_at IS NULL AND f.status = 'traveling'))",
+            [$target->universe->id, $target->id, self::utc($now->modify('-24 hours'))]);
+    }
+
     public function hasRecentDeparture(PlayerUniverse $sender, PlayerUniverse $target, \DateTimeImmutable $at): bool
     {
         $at = $at->setTimezone(new \DateTimeZone('UTC'));

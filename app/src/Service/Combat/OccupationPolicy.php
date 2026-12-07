@@ -27,15 +27,16 @@ final class OccupationPolicy
             || $fleet->mission!=='conquer' || !$this->isConquerable($occupation->planet,$fleet->playerUniverse)) {
             throw new \DomainException('Cette victoire ne permet pas d’occuper cette planète JcE.');
         }
-        if(!$hasColonyShip) throw new \DomainException('Un vaisseau de colonisation survivant est nécessaire.');
-        if($occupation->reservesSlot() && isset($occupation->occupant) && $this->same($occupation->occupant,$fleet->playerUniverse)) {
+        if(!$fleet->destroysNpcWorld() && !$hasColonyShip) throw new \DomainException('Un vaisseau de colonisation survivant est nécessaire.');
+        if($occupation->isActive() && isset($occupation->occupant) && $this->same($occupation->occupant,$fleet->playerUniverse)) {
             $event=$this->event($occupation,'retained',$this->snapshot($occupation));$event->combat=$combat;return $event;
         }
-        if(!$hasCapacity) throw new \DomainException('Aucune place de colonie disponible pour cette occupation.');
+        if(!$fleet->destroysNpcWorld() && !$hasCapacity) throw new \DomainException('Aucune place de colonie disponible pour cette occupation.');
         $before=isset($occupation->occupant)?$this->snapshot($occupation):null;
-        $action=$before!==null && $occupation->reservesSlot()?'replaced':'started';
+        $action=$before!==null && $occupation->isActive()?'replaced':'started';
         $now=$this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
         $occupation->occupant=$fleet->playerUniverse;$occupation->fleet=$fleet;$occupation->originCombat=$combat;
+        $occupation->destructive = $fleet->destroysNpcWorld();
         $occupation->startedAt=$now;$occupation->captureAt=$now->modify('+'.self::DURATION_SECONDS.' seconds');
         $occupation->status='active';$occupation->endedAt=null;$occupation->endReason=null;
         $occupation->dispatchToken=Uuid::v4()->toRfc4122();
@@ -44,13 +45,13 @@ final class OccupationPolicy
 
     public function decision(PlanetOccupation $occupation,bool $combatOpen,bool $fleetPresent,bool $hasColonyShip,bool $hasCapacity,bool $hostileForcesPresent=false,bool $hostileReturnPending=false): string
     {
-        if(!$occupation->reservesSlot()) return 'inactive';
+        if(!$occupation->isActive()) return 'inactive';
         if(!$occupation->occupant->isPlayerControlled()) return 'occupant_unavailable';
         if(!$this->isConquerable($occupation->planet,$occupation->occupant)) return 'target_claimed';
         if($combatOpen) return 'combat_pending';
         if(!$fleetPresent) return 'abandoned';
-        if(!$hasColonyShip) return 'colony_ship_destroyed';
-        if(!$hasCapacity) return 'planet_limit';
+        if(!$occupation->destructive && !$hasColonyShip) return 'colony_ship_destroyed';
+        if(!$occupation->destructive && !$hasCapacity) return 'planet_limit';
         if($hostileForcesPresent) return 'hostile_forces';
         if($hostileReturnPending) return 'hostile_returns';
         return $this->clock->now()<$occupation->captureAt?'waiting':'ready';
@@ -59,11 +60,11 @@ final class OccupationPolicy
     /** La capture physique et la consommation du vaisseau seront coordonnées dans la même transaction. */
     public function finish(PlanetOccupation $occupation,string $decision): ?OccupationEvent
     {
-        if(!$occupation->reservesSlot()) return null;
+        if(!$occupation->isActive()) return null;
         if($decision!=='ready' && !in_array($decision,self::FAILURE_REASONS,true)) throw new \DomainException('L’occupation ne peut pas encore se terminer.');
         if($decision==='ready' && $this->clock->now()<$occupation->captureAt) throw new \DomainException('Les 24 heures d’occupation ne sont pas écoulées.');
         $before=$this->snapshot($occupation);
-        $occupation->status=$decision==='ready'?'captured':'failed';$occupation->endReason=$decision==='ready'?null:$decision;
+        $occupation->status=$decision==='ready'?($occupation->destructive ? 'destroyed' : 'captured'):'failed';$occupation->endReason=$decision==='ready'?null:$decision;
         $occupation->endedAt=$this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
         $occupation->dispatchToken=Uuid::v4()->toRfc4122();
         return $this->event($occupation,$occupation->status,$before);
@@ -76,7 +77,7 @@ final class OccupationPolicy
     private function snapshot(PlanetOccupation $occupation): array
     {
         return ['occupant_id'=>$occupation->occupant->id,'fleet_id'=>$occupation->fleet->id,'combat_id'=>$occupation->originCombat->id,
-            'status'=>$occupation->status,'started_at'=>$occupation->startedAt->format(DATE_ATOM),
+            'status'=>$occupation->status,'destructive'=>$occupation->destructive,'started_at'=>$occupation->startedAt->format(DATE_ATOM),
             'capture_at'=>$occupation->captureAt->format(DATE_ATOM),'end_reason'=>$occupation->endReason,'token'=>$occupation->dispatchToken];
     }
     private function event(PlanetOccupation $occupation,string $action,?array $before): OccupationEvent

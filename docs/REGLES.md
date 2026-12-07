@@ -14,6 +14,14 @@ Trois cases sont décochées à la création : publication de Northpol, empires 
 
 La modification d’un bonus guidé en cours s’applique à partir de l’enregistrement administratif. Le taux de chaque période reste acquis, même si les stocks de la colonie n’ont pas encore été synchronisés. Une annulation ou un retrait arrête seulement le bonus à venir.
 
+## Développement des planètes PNJ
+
+Un PNJ natif commence avec une infrastructure d’une valeur proche des points de bâtiments de la colonie de joueur la plus développée de son système. Sans colonie de joueur, son niveau et son infrastructure de départ dépendent de sa position. Il construit ses propres vaisseaux. Une installation ultérieure de joueur ne recalcule pas ce départ. Une garnison déjà initialisée conserve ses biens.
+
+Le PNJ paie ses commandes avec ses stocks. Sa production est multipliée par cinq et ses durées de construction et de recherche sont divisées par cinq. Son niveau n’a pas de plafond de jeu. Au-dessus du niveau de départ, chaque tranche de 1 000 points de bâtiments, recherches, vaisseaux et défenses possédés détermine son niveau.
+
+Dès le niveau 5, il peut envoyer ses vaisseaux armés contre une colonie de sa galaxie. Les protections du joueur et les rapports de force s’appliquent. Dans un univers, chaque commandant dispose de trois places d’attaques PNJ reçues pour toutes ses colonies réunies. Une place est réservée au départ et se libère 24 heures après l’impact. Le combat produit un rapport privé pour le défenseur.
+
 ## Lecture des systèmes sur la carte galactique
 
 Un système découvert présente neuf secteurs de 40°. Le premier commence à midi et les suivants correspondent aux positions 2 à 9 dans le sens horaire. Une colonie personnelle est cyan. Pour les autres joueurs, la couleur reprend la relation prioritaire du classement. Un joueur neutre est gris, une position inhabitée est transparente. Le mode PNJ colore chaque planète PNJ selon son propre niveau. Les filtres peuvent masquer le remplissage d’un secteur.
@@ -277,7 +285,9 @@ Les opérations en retard sont rejouées à leurs dates théoriques avant dépen
 
 Guildes : candidature depuis la recherche ou la présentation, à accepter par le commandant ou un grade autorisé ; invitation d’un commandant sans guilde, à accepter par le destinataire. Adhésion exclusive dans chaque univers, transfert du commandement à un autre membre, départ après transfert, dissolution par le dirigeant. Alliances personnelles et alliances de guildes exigent le consentement réciproque. Une hostilité de guilde invalide les contrats personnels incompatibles.
 
-PNJ : les planètes PNJ découvertes du même univers peuvent être combattues par la mission Attaque, sans capture ni butin de ressources PNJ. Leur capture reste réservée à Conquête JcE, avec vaisseau colonie survivant, place disponible et règles d’occupation existantes (24 heures lorsque ce mécanisme est activé). Le récapitulatif de mission affiche le délai de capture après la victoire séparément de la durée du trajet. Les bâtiments et stocks suivent les règles de conservation de la capture. Les planètes vierges restent colonisables ; les joueurs actifs ou simplement inactifs ne sont pas conquérables. Les empires déjà oubliés suivent les règles spécifiques détaillées ci-dessous.
+La mission **Attaque** permet de piller les stocks des PNJ natifs et des empires oubliés. Le butin respecte la part protégée et la place libre en soute. La planète garde son statut.
+
+En **Conquête JcE**, choisissez l’ordre avant l’envoi de la flotte. **Coloniser** conserve les bâtiments et les stocks, consomme un vaisseau colonie survivant et utilise un emplacement. **Détruire** exige une flotte armée au départ. Les actifs du PNJ rattachés à cette colonie sont détruits et ses coordonnées redeviennent colonisables. Cet ordre ne réserve aucun emplacement. L’ordre s’applique à la victoire ou après 24 heures de contrôle lorsque l’occupation est activée. Seuls les mondes natifs et les colonies d’empires oubliés sont concernés.
 
 Espionnage : une mission cible une planète connue du même univers autre que celles de l’émetteur. Elle transporte uniquement des sondes, détruites à l’arrivée. La détection avertit le propriétaire, lui donne un rapport d’observation et empêche la collecte de renseignements ; les règles de détection actuelles sont décrites dans la section [Espionnage](#espionnage), les archives conservant les décisions initiales.
 
@@ -798,7 +808,7 @@ des missions actives continue de couvrir toutes les colonies de l’univers.
 Les listes et suggestions respectent les droits de mission existants. Une liste
 ne remplace jamais les contrôles de la prévisualisation et de l’envoi : découverte,
 origine, univers, diplomatie, vacances, composition, carburant et capacités restent
-appliqués. La garnison PNJ est initialisée une seule fois, sous verrou à l’arrivée.
+appliqués. Le premier cycle de développement ou la première mission qui en a besoin initialise la garnison PNJ sous verrou.
 Une attaque classique n’engage aucune capture, même avec un vaisseau colonie.
 Les récompenses générales de combat et les valeurs de jeu restent inchangées.
 

@@ -135,6 +135,9 @@ final class ResourceService
         }
         $factories=[];
         $eventMultiplier=$productionMultiplier??$this->productionMultiplier($planet,$at??$this->clock->now());
+        if ($planet->npcPlanet && $planet->owner === null) {
+            $eventMultiplier *= Planet::NPC_SPEED;
+        }
         $damageAt = ($at ?? $this->clock->now())->getTimestamp();
         foreach($base as $slug=>$rate)$base[$slug]*=$eventMultiplier * VoraclysProduction::factor($planet, $slug, at: $damageAt);
         foreach($civilSources as $slug => &$sources)foreach($sources as &$rate)$rate*=$eventMultiplier * VoraclysProduction::factor($planet, $slug, at: $damageAt);

@@ -592,13 +592,23 @@ final class ColonyController extends AbstractController
             }
         }
         $mapStock = [];
-        $mapFleetLimit = max(1, (int) ($catalog->forUniverse($m->universe)['limits']['max_fleet_size'] ?? 1000000));
+        $mapRules = $catalog->forUniverse($m->universe);
+        $mapFleetLimit = max(1, (int) ($mapRules['limits']['max_fleet_size'] ?? 1000000));
         if ($mapOrigin) {
             $idleFleet = $this->repo->one(Fleet::class, ['homePlanet' => $mapOrigin, 'playerUniverse' => $m, 'status' => 'idle']);
             if ($idleFleet) {
                 foreach ($this->repo->all(FleetShip::class, ['fleet' => $idleFleet]) as $ship) {
                     $mapStock[$ship->slug][$ship->tier] = $ship->quantity;
                 }
+            }
+        }
+        $hasConquestEscort = false;
+        foreach ($mapStock as $slug => $tiers) {
+            if (array_sum($tiers) < 1) continue;
+            $ship = $mapRules['catalog']['ships'][$slug] ?? [];
+            if (($ship['mobile'] ?? true) && ($ship['base_attack'] ?? 0) > 0 && in_array('conquer', $ship['allowed_missions'] ?? ['conquer'], true)) {
+                $hasConquestEscort = true;
+                break;
             }
         }
         $mapMissionShips = [];
@@ -787,7 +797,7 @@ final class ColonyController extends AbstractController
             'map_can_colonize' => $hasColonySlot && !empty($mapMissionShips['colony_ship']),
             'map_can_spy' => !empty($mapMissionShips['probe']),
             'map_can_explore' => !empty($mapMissionShips['probe']),
-            'map_can_conquer' => (bool) ($catalog->forUniverse($m->universe)['features']['planet_conquest'] ?? false) && $hasColonySlot && !empty($mapMissionShips['colony_ship']),
+            'map_can_conquer' => (bool) ($mapRules['features']['planet_conquest'] ?? false) && ($hasConquestEscort || ($hasColonySlot && !empty($mapMissionShips['colony_ship']))),
         ];
     }
 }

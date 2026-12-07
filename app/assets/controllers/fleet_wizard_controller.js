@@ -78,9 +78,15 @@ export default class extends Controller {
         return Boolean(field && !field.disabled && field.value);
     }
 
+    missionLabel(field) {
+        const label = field?.selectedOptions[0]?.textContent.trim() || 'Mission';
+        const order = this.element.elements.conquest_order;
+        return field?.value === 'conquer' && order ? label + ' · ' + order.selectedOptions[0].textContent : label;
+    }
+
     updateSummary() {
         const missionField = this.element.querySelector('[name="mission"]');
-        const mission = missionField?.selectedOptions[0]?.textContent.trim() || 'Mission';
+        const mission = this.missionLabel(missionField);
         const targetField = this.destinationField();
         const option = targetField?.selectedOptions?.[0];
         const destination = (option ? (missionField.value === 'explore' ? option.dataset.systemCoordinates : option.textContent.trim()) : targetField?.value.trim()) || 'destination à confirmer';
@@ -167,7 +173,7 @@ export default class extends Controller {
 
         const field = this.destinationField();
         const missionField = this.element.querySelector('[name="mission"]');
-        if (this.hasRecapMissionTarget) this.recapMissionTarget.textContent = missionField?.selectedOptions[0]?.textContent ?? 'À choisir';
+        if (this.hasRecapMissionTarget) this.recapMissionTarget.textContent = this.missionLabel(missionField);
         this.settlementTarget.hidden = missionField?.value !== 'colonize';
         if (this.hasConquestWarningTarget) this.conquestWarningTarget.hidden = missionField?.value !== 'conquer';
         const option = field?.selectedOptions?.[0];

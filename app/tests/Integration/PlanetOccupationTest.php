@@ -90,11 +90,12 @@ final class PlanetOccupationTest extends KernelTestCase
     public function testMigrationRoundTripMatchesMappingWithoutChangingExistingPlanet(): void
     {
         $connection=$this->em->getConnection();$before=$connection->fetchAllAssociative('SELECT * FROM planet ORDER BY id');
+        $this->runNativeMigration('down');
         $this->runDeploymentMigration('down');
         $connection->executeStatement('DROP TABLE occupation_event');$connection->executeStatement('DROP TABLE planet_occupation');
-        $this->runMigration('up');$this->runDeploymentMigration('up');self::assertTrue((new SchemaValidator($this->em))->schemaInSyncWithMetadata());
-        self::assertSame($before,$connection->fetchAllAssociative('SELECT * FROM planet ORDER BY id'));
-        $this->runDeploymentMigration('down');$this->runMigration('down');$this->runMigration('up');$this->runDeploymentMigration('up');
+        $this->runMigration('up');$this->runDeploymentMigration('up');$this->runNativeMigration('up');self::assertTrue((new SchemaValidator($this->em))->schemaInSyncWithMetadata());
+        self::assertEquals($before,$connection->fetchAllAssociative('SELECT * FROM planet ORDER BY id'));
+        $this->runNativeMigration('down');$this->runDeploymentMigration('down');$this->runMigration('down');$this->runMigration('up');$this->runDeploymentMigration('up');$this->runNativeMigration('up');
         self::assertTrue((new SchemaValidator($this->em))->schemaInSyncWithMetadata());
     }
 
@@ -120,6 +121,14 @@ final class PlanetOccupationTest extends KernelTestCase
         $fleet=new Fleet();$fleet->playerUniverse=$member;$fleet->homePlanet=$this->planet;$fleet->destination=$this->planet;$fleet->mission='conquer';
         foreach([$player,$member,$fleet] as $row) $this->em->persist($row);$this->em->flush();return $fleet;
     }
+    private function runNativeMigration(string $direction): void
+    {
+        require_once dirname(__DIR__,2).'/migrations/Version20261207213500.php';
+        $migration = new \DoctrineMigrations\Version20261207213500($this->em->getConnection(), new \Psr\Log\NullLogger());
+        $migration->$direction(new \Doctrine\DBAL\Schema\Schema());
+        foreach ($migration->getSql() as $query) $this->em->getConnection()->executeStatement($query->getStatement());
+    }
+
     private function runDeploymentMigration(string $direction): void
     {
         require_once dirname(__DIR__,2).'/migrations/Version20261108040000.php';

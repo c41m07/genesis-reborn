@@ -9,6 +9,7 @@ class OutboxMessage
     public const HALL_FLEET = 'guild_hall_fleet';
     public const NORTHPOL_FLEET = 'northpol_fleet';
     public const EVENT_KINDS = [
+        \App\Message\NativeNpcDue::KIND,
         'queue',
         'fleet',
         self::HALL_FLEET,
@@ -38,6 +39,7 @@ class OutboxMessage
         \App\Message\GuildAtelierManufacturingDue::KIND,
     ];
     public const HELD_UNTIL_DUE = [
+        \App\Message\NativeNpcDue::KIND,
         self::HALL_FLEET,
         self::NORTHPOL_FLEET,
         \App\Message\VoraclysDue::KIND,

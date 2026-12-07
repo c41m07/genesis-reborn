@@ -580,7 +580,7 @@ final class GamePersistenceTest extends KernelTestCase
         $this->consumeRelayQueue($transport, $bus);
         self::assertNotNull($this->em->find(QueueItem::class, $slow['item']));
         self::assertNull($this->em->find(QueueItem::class, $fast['item']));
-        self::assertCount(1, $transport->getAcknowledged());
+        self::assertSame([$fast['item']], $this->acknowledgedQueueIds($transport));
 
         self::assertSame(0, $command->execute([]));
         self::assertNull($this->em->find(OutboxMessage::class, $slow['outbox']));
@@ -593,7 +593,7 @@ final class GamePersistenceTest extends KernelTestCase
         $clock->sleep(1);
         $this->consumeRelayQueue($transport, $bus);
         self::assertNull($this->em->find(QueueItem::class, $slow['item']));
-        self::assertCount(3, $transport->getAcknowledged());
+        self::assertSame([$fast['item'], $slow['item'], $slow['item']], $this->acknowledgedQueueIds($transport));
         foreach ([$slow, $fast] as $finished) {
             self::assertSame(1, $this->em->getRepository(PlanetBuilding::class)->findOneBy([
                 'planet' => $finished['planet'],
@@ -688,6 +688,19 @@ final class GamePersistenceTest extends KernelTestCase
             array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), $transport->getSent()),
             static fn (object $message): bool => $message instanceof QueueItemFinished,
         ));
+    }
+
+    /** @return list<int> */
+    private function acknowledgedQueueIds(InMemoryTransport $transport): array
+    {
+        $ids = [];
+        foreach ($transport->getAcknowledged() as $envelope) {
+            $message = $envelope->getMessage();
+            if ($message instanceof QueueItemFinished) {
+                $ids[] = $message->queueItemId;
+            }
+        }
+        return $ids;
     }
 
     private function relayCommand(): CommandTester
@@ -1637,7 +1650,7 @@ final class GamePersistenceTest extends KernelTestCase
     }
 
 
-    public function testNpcSpyReportInitializesGarrisonAndUsesItsCounterTechnology(): void
+    public function testNpcSpyReportUsesTheDevelopedGarrisonAndItsCounterTechnology(): void
     {
         $clock = $this->clock();
         $sender = $this->player('NpcSpy');
@@ -1650,6 +1663,13 @@ final class GamePersistenceTest extends KernelTestCase
         }
         self::assertNotNull($target);
         $target->conquestLevel = 5;
+        self::getContainer()->get(\App\Service\Universe\PlanetNpcSeeder::class)->seed($target);
+        $target->npcDevelopment['research']['intelligence_countermeasures'] = 4;
+        $local = new \App\Entity\PlanetNpcShip();
+        $local->planet = $target;
+        $local->slug = 'probe';
+        $local->quantity = 3;
+        $this->em->persist($local);
         $discovery = $this->em->getRepository(\App\Entity\PlayerDiscovery::class)->findOneBy(['playerUniverse' => $sender->currentPlayerUniverse, 'solarSystem' => $target->solarSystem]);
         if (!$discovery) { $discovery = new \App\Entity\PlayerDiscovery(); $discovery->playerUniverse = $sender->currentPlayerUniverse; $discovery->solarSystem = $target->solarSystem; $this->em->persist($discovery); }
         $this->em->flush();

@@ -9,7 +9,7 @@ final class LeaderboardService
 {
     public const SCORE_VERSION = 1;
     // Deux unités équivalent hydrogène par métal : 100 métal donnent toujours un point.
-    private const MATERIALS_PER_POINT = 200;
+    public const MATERIALS_PER_POINT = 200;
 
     public function __construct(private GameRepository $repo, private GameCatalog $catalog, private PlayerProtection $protection) {}
 
@@ -45,7 +45,7 @@ final class LeaderboardService
     {
         $universe = $context->universe;
         $definitions = $this->catalog->forUniverse($universe)['catalog'];
-        $memberships = $selected ?? $this->repo->all(PlayerUniverse::class, ['universe' => $universe]);
+        $memberships = $selected ?? $this->repo->all(PlayerUniverse::class, ['universe' => $universe, 'nativeNpcOrigin' => null]);
         $planets = $this->repo->planets($universe, owners: $selected);
         $fleets = $this->repo->all(Fleet::class, ['playerUniverse' => $memberships]);
         $rows = [];
@@ -237,6 +237,47 @@ final class LeaderboardService
         return $points;
     }
 
+    /** Budget initial des PNJ, exprimé avec le barème de la fiche Mes colonies. */
+    public function strongestColonyBuildingPoints(\App\Entity\SolarSystem $system): ?int
+    {
+        $colonies = $this->repo->playerColoniesInSystem($system);
+        if ($colonies === []) {
+            return null;
+        }
+        $levels = [];
+        foreach ($this->repo->all(PlanetBuilding::class, ['planet' => $colonies]) as $building) {
+            $levels[$building->planet->id][$building->slug][$building->tier] = $building->level;
+        }
+        $scores = $this->colonyBuildingPoints($colonies[0]->owner, $levels);
+        return $scores === [] ? 0 : max($scores);
+    }
+
+    /** Valeur actuelle des biens PNJ au même barème, y compris ses vaisseaux en vol. */
+    public function nativeNpcPoints(Planet $planet, array $buildings, array $research): array
+    {
+        $universe = $planet->solarSystem->galaxy->universe;
+        $definitions = $this->catalog->forUniverse($universe)['catalog'];
+        $building = $tech = $military = 0;
+        foreach ($buildings as $slug => $tiers) {
+            foreach ($tiers as $tier => $level) {
+                $building += $this->cumulativeCost($definitions, 'buildings', $slug, $level, $tier);
+            }
+        }
+        foreach ($research as $slug => $level) {
+            $tech += $this->cumulativeCost($definitions, 'technologies', $slug, $level, 'basic');
+        }
+        foreach (['ships' => \App\Entity\PlanetNpcShip::class, 'defenses' => PlanetDefense::class] as $group => $class) {
+            foreach ($this->repo->all($class, ['planet' => $planet]) as $unit) {
+                if ($unit->quantity > 0) $military += $this->unitCost($universe, $group, $unit->slug, $unit->quantity, $unit->tier);
+            }
+        }
+        foreach ($this->repo->nativeShipsInFlight($planet) as $ship) {
+            $military += $this->unitCost($universe, 'ships', $ship['slug'], (int) $ship['quantity'], $ship['tier']);
+        }
+        $military = intdiv($military, self::MATERIALS_PER_POINT);
+        return ['military' => $military, 'total' => $military + intdiv($building, self::MATERIALS_PER_POINT) + intdiv($tech, self::MATERIALS_PER_POINT)];
+    }
+
     private function cumulativeCost(array $definitions, string $group, string $slug, int $level, string $tier): int
     {
         $definition = $this->catalog->withTier($definitions[$group][$slug], $tier);
@@ -254,7 +295,7 @@ final class LeaderboardService
     }
 
     /** Le même panier sert au classement et à l’évaluation du droit d’attaque. */
-    private static function materialValue(array $costs): int
+    public static function materialValue(array $costs): int
     {
         $total = 0;
         foreach (GameCatalog::MATERIAL_WEIGHTS as $resource => $weight) {

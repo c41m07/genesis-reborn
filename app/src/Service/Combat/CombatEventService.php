@@ -58,6 +58,7 @@ final class CombatEventService
         private \App\Service\Player\Achievements $achievements,
         private ClockInterface $clock,
         private PlanetNpcSeeder $npcSeeder,
+        private \App\Service\Universe\NpcRaids $npcRaids,
         private PlanetNameGenerator $planetNames,
         private BoostGrantService $boostGrants,
         private BoostEventService $boostEvents,
@@ -65,6 +66,7 @@ final class CombatEventService
         private VacationCalendar $vacations,
         private GuildCommandSortieReturn $sortieReturn,
         private OccupationService $occupations,
+        private NpcWorldDestruction $worldDestruction,
         private \App\Service\Player\EmpireReconstructionScheduler $reconstruction,
         private \App\Service\Queue\QueueService $queues,
         private \App\Service\Fleet\FleetFuelExpenseRecorder $fuelExpenses,
@@ -181,8 +183,8 @@ final class CombatEventService
             return $this->occupations->canStartOnUnoccupied($attacker, $target)
                 && (bool) ($this->catalog->forUniverse($attacker->universe)['features']['planet_conquest'] ?? false);
         }
-        return $target->owner === null
-            && $target->npcPlanet
+        return $attacker->isPlayerControlled()
+            && (($target->owner === null && $target->npcPlanet) || $target->owner?->isForgotten())
             && $target->solarSystem->galaxy->universe->id === $attacker->universe->id
             && !$this->vacations->isActive($attacker)
             && (bool) ($this->catalog->forUniverse($attacker->universe)['features']['planet_conquest'] ?? false);
@@ -346,6 +348,14 @@ final class CombatEventService
         return false;
     }
 
+    private function canJoinAttack(Fleet $fleet, Planet $target): bool
+    {
+        if ($fleet->playerUniverse->nativeNpcOrigin !== null) {
+            return $this->npcRaids->canArrive($fleet, $target);
+        }
+        return $this->canAttack($fleet->playerUniverse, $target, $fleet->departureAt);
+    }
+
     /** Enregistre une arrivée d'attaque dans une fenêtre ouverte ou en crée une. */
     public function joinAttack(Fleet $fleet): bool
     {
@@ -355,15 +365,15 @@ final class CombatEventService
         }
         if ($fleet->mission === 'conquer') {
             if(!$this->occupations->isEnabled($fleet->playerUniverse->universe) && $fleet->orbitDurationSeconds===OccupationPolicy::DURATION_SECONDS) return false;
-            if (!$this->canConquer($fleet->playerUniverse, $planet)) return false;
-        } elseif (!$this->canAttack($fleet->playerUniverse, $planet, $fleet->departureAt)) {
+            if (!$fleet->matchesConquestTarget($planet) || !$this->canConquer($fleet->playerUniverse, $planet)) return false;
+        } elseif (!$this->canJoinAttack($fleet, $planet)) {
             return false;
         }
 
         $this->manager->lock($planet);
         if ($fleet->mission === 'conquer') {
-            if (!$this->canConquer($fleet->playerUniverse, $planet)) return false;
-        } elseif(!$this->canAttack($fleet->playerUniverse, $planet, $fleet->departureAt)) {
+            if (!$fleet->matchesConquestTarget($planet) || !$this->canConquer($fleet->playerUniverse, $planet)) return false;
+        } elseif(!$this->canJoinAttack($fleet, $planet)) {
             return false;
         }
         if($planet->owner===null && $planet->npcPlanet) $this->npcSeeder->seed($planet);
@@ -539,7 +549,9 @@ final class CombatEventService
                 }
                 $fleet = $participant->fleet;
                 $membershipId = $participant->playerUniverse->id;
-                $technologyLevels[$membershipId] ??= $this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $participant->playerUniverse]);
+                $technologyLevels[$membershipId] ??= $fleet->playerUniverse->nativeNpcOrigin !== null
+                    ? $fleet->navigation['npc_research']
+                    : $this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $participant->playerUniverse]);
                 $composition=[];
                 foreach($this->repo->all(FleetShip::class,['fleet'=>$fleet],['id'=>'ASC']) as $fleetShip) if($fleetShip->quantity>0) $composition[$fleetShip->slug][$fleetShip->tier]=$fleetShip->quantity;
                 $units=$this->unitFactory->ships($participant->playerUniverse->universe,$composition,$technologyLevels[$membershipId]);
@@ -589,7 +601,7 @@ final class CombatEventService
                     if ($npcShip->quantity > 0) $npcUnits[] = $this->catalog->getForUniverse($event->planet->solarSystem->galaxy->universe, 'ships', $npcShip->slug) + ['quantity' => $npcShip->quantity];
                 }
                 if ($npcUnits !== []) {
-                    $npcResearch = $this->catalog->all('planet_conquest')['levels'][$event->planet->conquestLevel]['research'] ?? [];
+                    $npcResearch = $event->planet->nativeResearch($this->catalog->npcPreset($event->planet->conquestLevel));
                     $npcUnits = $this->technologyEffects->applyToShips($npcUnits, $npcResearch, $event->planet->solarSystem->galaxy->universe);
                     $npcId = 'npc:' . $event->planet->id;
                     $combatParticipants[] = ['id' => $npcId, 'role' => 'defender', 'camp' => $this->occupationNpcCamp($event,$occupationContext), 'arrival_round' => 1, 'units' => $npcUnits];
@@ -749,7 +761,7 @@ final class CombatEventService
                 }
             }
             $loot = $this->collectLoot($participants, $result['outcome'], $event, $technologyLevels);
-            $capture = $occupationContext!==null?$this->resolveOccupationBattle($participants,$result,$event):$this->capturePlanet($participants, $result['outcome'], $event, $result['losses']);
+            $capture = $occupationContext!==null?$this->resolveOccupationBattle($participants,$result,$event):$this->capturePlanet($participants, $result['outcome'], $event, $result['losses'], $result['winner_camp'] ?? null);
             $winningAttackerCamps = [];
             $occupationRewardCamp=$occupationContext!==null?($result['winner_camp']??null):null;
             $participantCamps=[];
@@ -763,6 +775,7 @@ final class CombatEventService
             }
             foreach ($participants as $participant) {
                 if($occupationContext!==null && ($occupationRewardCamp===null || ($participantCamps[$participant->fleet->id]??null)!==$occupationRewardCamp)) continue;
+                if ($participant->playerUniverse->nativeNpcOrigin !== null) continue;
                 if ($participant->role === 'attacker' && $participant->fleet->mission === 'attack' && $result['outcome'] === 'attacker_wins') {
                     $camp = $campByMembership[$participant->playerUniverse->id] ?? null;
                     if ($camp !== null && isset($winningAttackerCamps[$camp])) {
@@ -795,6 +808,7 @@ final class CombatEventService
                     }
                     $this->sendFleetHome($participant);
                 }
+                if ($participant->playerUniverse->nativeNpcOrigin !== null) continue;
                 $this->notifications->enqueue(
                     $participant->playerUniverse,
                     'Combat terminé sur ' . $event->planet->name . ' : ' . $this->outcomeLabel($result['outcome']) . '.',
@@ -839,7 +853,7 @@ final class CombatEventService
     private function accumulateDamage(array &$byMembership, array $memberships, int $round, int $fleetId, float $damage): void
     {
         $membership = $memberships[$fleetId] ?? null;
-        if ($membership === null) {
+        if ($membership === null || $membership->nativeNpcOrigin !== null) {
             return;
         }
         $byMembership[$round][$membership->id] ??= ['membership' => $membership, 'damage' => 0.0];
@@ -864,7 +878,7 @@ final class CombatEventService
             'fleets' => [],
             'total' => [],
         ];
-        if ($outcome !== 'attacker_wins' || !$event->planet->owner) {
+        if ($outcome !== 'attacker_wins' || ($event->planet->owner === null && !$event->planet->npcPlanet)) {
             return $result;
         }
 
@@ -873,7 +887,7 @@ final class CombatEventService
             if ($participant->role !== 'attacker') {
                 continue;
             }
-            if($participant->fleet->mission==='conquer' && ($this->occupations->isEnabled($participant->playerUniverse->universe) || $participant->fleet->orbitDurationSeconds===OccupationPolicy::DURATION_SECONDS)) continue;
+            if ($participant->fleet->mission === 'conquer') continue;
             $membership = $participant->playerUniverse;
             $levels = $technologyLevels[$membership->id] ??= $this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $membership]);
             $space = $this->remainingLootSpace($participant->fleet, $levels);
@@ -1000,9 +1014,8 @@ final class CombatEventService
         return max(0, (int) floor($cargoCapacity - $occupied - max(0.0, $onboardFuel - $tankCapacity)));
     }
 
-    /** Résout le transfert de planète à partir des vaisseaux colonie survivants. */
-    /** Prise d'une planète neutre après une victoire JcE et avec un vaisseau colonie survivant. */
-    private function capturePlanet(array $participants, string $outcome, CombatEvent $event, array &$losses): ?array
+    /** Seule une flotte survivante du camp victorieux applique son ordre de départ. */
+    private function capturePlanet(array $participants, string $outcome, CombatEvent $event, array &$losses, ?string $winnerCamp): ?array
     {
         $candidates = array_values(array_filter($participants, static fn (CombatParticipant $participant): bool =>
             $participant->role === 'attacker' && $participant->fleet->mission === 'conquer'
@@ -1016,25 +1029,40 @@ final class CombatEventService
         $reason = 'colony_ship_destroyed';
         foreach ($candidates as $participant) {
             $fleet = $participant->fleet;
-            $colonyShips=$this->repo->all(FleetShip::class,['fleet'=>$fleet,'slug'=>'colony_ship']);
+            if (!$fleet->matchesConquestTarget($event->planet) || !$this->occupations->canOccupy($participant->playerUniverse)) {
+                $reason = 'target_claimed';
+                continue;
+            }
+            if ($winnerCamp !== null && !array_filter($event->combatSnapshot['participants'], static fn (array $row): bool =>
+                ($row['fleet_id'] ?? null) === $fleet->id && $row['camp'] === $winnerCamp)) continue;
+            $survivors = $this->repo->all(FleetShip::class, ['fleet' => $fleet]);
+            if (!array_filter($survivors, static fn (FleetShip $ship): bool => $ship->quantity > 0)) continue;
+            $colonyShips = array_filter($survivors, static fn (FleetShip $ship): bool => $ship->slug === 'colony_ship');
             $colonyShip=null;foreach($colonyShips as $candidate)if($candidate->quantity>0){$colonyShip=$candidate;break;}
-            if(!$colonyShip)continue;
+            if (!$fleet->destroysNpcWorld() && !$colonyShip) continue;
             if(!$this->occupations->isEnabled($fleet->playerUniverse->universe) && $fleet->orbitDurationSeconds===OccupationPolicy::DURATION_SECONDS) { $reason='occupation_disabled';continue; }
             if($this->occupations->isEnabled($fleet->playerUniverse->universe)) {
                 $occupation=$this->occupations->beginAfterVictoryLocked($event,$fleet);
                 if($occupation!==null) {
-                    $this->notifications->enqueue($participant->playerUniverse,'Occupation JcE commencée sur '.$event->planet->name.'. Votre flotte reste sur place pendant 24 heures ; la planète ne vous appartient pas encore.',journalKind:'combat');
+                    $this->notifications->enqueue($participant->playerUniverse,'Occupation JcE commencée sur '.$event->planet->name.'. Votre flotte doit garder le contrôle pendant 24 heures avant de pouvoir '.($occupation->destructive ? 'détruire le monde PNJ.' : 'coloniser la planète.'),journalKind:'combat');
                     return ['status'=>'occupying','reason'=>null,'fleet_id'=>$fleet->id,'captor_player_universe_id'=>$participant->playerUniverse->id,
-                        'occupation_id'=>$occupation->id,'capture_at'=>$occupation->captureAt->format(DATE_ATOM)];
+                        'occupation_id'=>$occupation->id,'order'=>$occupation->destructive ? 'destroy' : 'colonize','capture_at'=>$occupation->captureAt->format(DATE_ATOM)];
                 }
                 $reason=$this->occupations->activeFor($event->planet)!==null?'target_claimed':'planet_limit';continue;
             }
-            if ($event->planet->owner !== null) { $reason = 'target_claimed'; continue; }
-            $config = $this->catalog->forUniverse($participant->playerUniverse->universe);
+            if ($fleet->destroysNpcWorld()) {
+                $this->worldDestruction->destroyLocked($event->planet, $fleet);
+                $this->notifications->enqueue($participant->playerUniverse, 'Monde PNJ détruit. La position '.$event->planet->coordinates().' est à nouveau colonisable.', journalKind: 'combat');
+                return ['status' => 'destroyed', 'fleet_id' => $fleet->id, 'captor_player_universe_id' => $participant->playerUniverse->id];
+            }
             if (count($this->repo->planets($participant->playerUniverse->universe, $participant->playerUniverse)) >= $this->planetLimit($participant->playerUniverse)) {
                 $reason = 'planet_limit'; continue;
             }
 
+            if ($event->planet->owner !== null) {
+                $this->queues->cancelForCaptureLocked($event->planet, $event->planet->owner);
+                $this->resources->materialize($event->planet, $this->clock->now());
+            }
             --$colonyShip->quantity;
             $lossKey = $fleet->id . ':colony_ship';
             $losses[$lossKey] = ($losses[$lossKey] ?? 0) + 1;
@@ -1267,7 +1295,7 @@ final class CombatEventService
         foreach($this->repo->all(Fleet::class,['destination'=>$event->planet,'playerUniverse'=>$holder,'status'=>'occupying']) as $fleet) {
             foreach($this->repo->all(FleetShip::class,['fleet'=>$fleet]) as $ship) { $heldShips+=$ship->quantity;if($ship->slug==='colony_ship') $heldColonies+=$ship->quantity; }
         }
-        $retained=($winner===null || $winner==='occupant-'.$holder->id) && $heldShips>0 && $heldColonies>0 && $this->occupations->canOccupy($holder);
+        $retained=($winner===null || $winner==='occupant-'.$holder->id) && $heldShips>0 && ($occupation->destructive || $heldColonies>0) && $this->occupations->canOccupy($holder);
         if($retained) {
             $this->occupations->retainAfterBattleLocked($occupation,$event);
         } else {
@@ -1279,16 +1307,16 @@ final class CombatEventService
                 $new=$this->occupations->beginAfterVictoryLocked($event,$participant->fleet);
                 if($new!==null) break;
             }
-            if($new===null) $this->occupations->failAfterBattleLocked($occupation,$heldColonies<1?'colony_ship_destroyed':'abandoned');
+            if($new===null) $this->occupations->failAfterBattleLocked($occupation,!$occupation->destructive && $heldColonies<1?'colony_ship_destroyed':'abandoned');
         }
         foreach($participants as $participant) {
             if(!in_array($participant->fleet->id,$context['fleet_ids'],true)) continue;
             $quantity=array_sum(array_map(static fn(FleetShip $ship): int=>$ship->quantity,$this->repo->all(FleetShip::class,['fleet'=>$participant->fleet])));
             if(!$retained || $quantity<1) $participant->fleet->status='defending';
         }
-        if(!$occupation->reservesSlot()) return ['status'=>'failed','reason'=>$occupation->endReason,'occupation_id'=>$occupation->id];
+        if(!$occupation->isActive()) return ['status'=>'failed','reason'=>$occupation->endReason,'occupation_id'=>$occupation->id];
         return ['status'=>'occupying','reason'=>null,'fleet_id'=>$occupation->fleet->id,'captor_player_universe_id'=>$occupation->occupant->id,
-            'occupation_id'=>$occupation->id,'capture_at'=>$occupation->captureAt->format(DATE_ATOM)];
+            'occupation_id'=>$occupation->id,'order'=>$occupation->destructive ? 'destroy' : 'colonize','capture_at'=>$occupation->captureAt->format(DATE_ATOM)];
     }
     private function releaseOccupationFuel(Fleet $fleet): void
     {

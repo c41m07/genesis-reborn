@@ -168,7 +168,7 @@ final class OccupationCaptureTest extends KernelTestCase
     {
         $readiness=new OccupationReadiness(self::getContainer()->get(GameRepository::class),self::getContainer()->get(OccupationPolicy::class),self::getContainer()->get(OccupationService::class),self::getContainer()->get(\App\Service\Player\RelationResolver::class));
         return new OccupationCaptureService(self::getContainer()->get(GameManager::class),self::getContainer()->get(GameRepository::class),$readiness,
-            self::getContainer()->get(OccupationPolicy::class),self::getContainer()->get(QueueService::class),self::getContainer()->get(ResourceService::class),
+            self::getContainer()->get(\App\Service\Combat\NpcWorldDestruction::class), self::getContainer()->get(OccupationPolicy::class),self::getContainer()->get(QueueService::class),self::getContainer()->get(ResourceService::class),
             self::getContainer()->get(FleetService::class),self::getContainer()->get(\App\Service\Boost\BoostGrantService::class),self::getContainer()->get(\App\Service\Notification\NotificationService::class),
             self::getContainer()->get(\App\Service\Universe\PlanetNameGenerator::class),$this->clock,$enabled);
     }

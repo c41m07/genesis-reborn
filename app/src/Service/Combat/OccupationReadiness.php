@@ -17,9 +17,11 @@ final class OccupationReadiness
         $present=[];$colonyShipIds=[];$hostile=$this->repo->hasPlanetHostileUnits($planet);
         foreach($this->repo->fleetsPresentForOccupation($planet) as $fleet) {
             if($fleet->playerUniverse->id===$member->id && $fleet->status==='occupying') {
-                $present[]=$fleet->id;
-                foreach($this->repo->all(FleetShip::class,['fleet'=>$fleet,'slug'=>'colony_ship'],['id'=>'ASC']) as $ship) {
-                    if($ship->quantity>0) $colonyShipIds[]=$ship->id;
+                if (!$occupation->destructive) $present[$fleet->id] = $fleet->id;
+                foreach($this->repo->all(FleetShip::class,['fleet'=>$fleet],['id'=>'ASC']) as $ship) {
+                    if ($ship->quantity < 1) continue;
+                    $present[$fleet->id] = $fleet->id;
+                    if ($ship->slug === 'colony_ship') $colonyShipIds[] = $ship->id;
                 }
             } elseif($fleet->playerUniverse->id!==$member->id && !$this->relations->allied($member,$fleet->playerUniverse)) $hostile=true;
         }
@@ -29,9 +31,9 @@ final class OccupationReadiness
         }
         $hasCapacity=count($this->repo->planets($member->universe,$member))+$this->occupations->reservedSlots($member)<=$this->occupations->colonyLimit($member);
         $decision=$this->policy->decision($occupation,$combatOpen,$present!==[],$colonyShipIds!==[],$hasCapacity,$hostile,$pendingReturns!==[]);
-        if($occupation->reservesSlot() && !$this->occupations->canOccupy($member)) $decision='occupant_unavailable';
+        if($occupation->isActive() && !$this->occupations->canOccupy($member)) $decision='occupant_unavailable';
         sort($colonyShipIds,SORT_NUMERIC);
-        return ['decision'=>$decision,'combat_open'=>$combatOpen,'fleet_ids'=>$present,'colony_ship_ids'=>$colonyShipIds,
+        return ['decision'=>$decision,'combat_open'=>$combatOpen,'fleet_ids'=>array_values($present),'colony_ship_ids'=>$colonyShipIds,
             'hostile_forces'=>$hostile,'pending_return_ids'=>$pendingReturns,'has_capacity'=>$hasCapacity];
     }
 }

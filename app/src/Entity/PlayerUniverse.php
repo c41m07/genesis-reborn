@@ -15,6 +15,9 @@ class PlayerUniverse
     public ?Player $player = null;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     public ?Player $formerPlayer = null;
+    /** Identité de combat sans compte humain, propre à une planète PNJ native. */
+    #[ORM\OneToOne, ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    public ?Planet $nativeNpcOrigin = null;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable: false)]
     public Universe $universe;
     #[ORM\Column]
@@ -56,6 +59,7 @@ class PlayerUniverse
     public function isPlayerControlled(): bool { return $this->player !== null && !$this->isForgotten(); }
     public function getDisplayName(): string
     {
+        if ($this->nativeNpcOrigin !== null) return 'Commandant PNJ';
         return $this->player?->username ?? ($this->formerPlayer!==null?$this->formerPlayer->username.' · empire oublié':'Empire oublié');
     }
 

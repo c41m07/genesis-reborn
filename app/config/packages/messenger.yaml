@@ -44,6 +44,7 @@ framework:
             'App\Message\GuildHallConstructionDue': async
             'App\Message\GuildAtelierManufacturingDue': async
             'App\Message\OccupationDue': async
+            'App\Message\NativeNpcDue': async
             'App\Message\EmpireReconstructionDue': async
             'App\Message\UniverseClosureDue': async
 when@test:

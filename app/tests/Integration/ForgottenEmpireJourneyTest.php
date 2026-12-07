@@ -146,8 +146,9 @@ final class ForgottenEmpireJourneyTest extends WebTestCase
         $this->client->loginUser($this->player);
         foreach(['/carte','/carte-v2'] as $route) {
             $this->client->request('GET',$route.'?system='.$this->planet->solarSystem->id.'&galaxy='.$this->planet->solarSystem->galaxy->id);self::assertResponseIsSuccessful();
-            // La carte transmet la colonie de départ avec la cible au formulaire de flotte.
-            self::assertSelectorExists('a[href="/flottes/preparer?origin='.$newHome->id.'&mission=attack&planet='.$this->planet->id.'"]');
+            $attack = $this->client->getCrawler()->selectLink('Attaquer')->reduce(fn ($link): bool =>
+                str_contains($link->attr('href'), 'mission=attack&planet='.$this->planet->id.'&'))->first()->link();
+            self::assertStringContainsString('origin='.$newHome->id, $attack->getUri());
             self::assertSelectorExists('a[href="/flottes/preparer?mission=conquer&planet='.$this->planet->id.'"]');
             self::assertSelectorNotExists('a[href="/flottes/preparer?mission=defend&planet='.$this->planet->id.'"]');
         }
@@ -156,8 +157,13 @@ final class ForgottenEmpireJourneyTest extends WebTestCase
         foreach(['/carte','/carte-v2'] as $route) {
             $this->client->request('GET',$route.'?system='.$this->planet->solarSystem->id.'&galaxy='.$this->planet->solarSystem->galaxy->id);self::assertResponseIsSuccessful();
             self::assertSelectorExists('a[href="/flottes/preparer?mission=defend&planet='.$this->planet->id.'"]');
-            self::assertSelectorNotExists('a[href^="/flottes/preparer?"][href*="mission=attack"][href$="&planet='.$this->planet->id.'"]');
+            $attack = $this->client->getCrawler()->selectLink('Attaquer')->reduce(fn ($link): bool =>
+                str_contains($link->attr('href'), 'mission=attack&planet='.$this->planet->id.'&'))->first()->link();
             self::assertSelectorNotExists('a[href="/flottes/preparer?mission=conquer&planet='.$this->planet->id.'"]');
+            $this->client->click($attack);
+            self::assertResponseRedirects();
+            $this->client->followRedirect();
+            self::assertSelectorTextContains('main', 'Cette planète ne peut pas être attaquée.');
         }
         $this->planet=$this->em->find(Planet::class,$this->planet->id);
         $message=new \App\Message\OccupationDue($occupation->id,$occupation->dispatchToken);$handler=static::getContainer()->get(\App\MessageHandler\OccupationDueHandler::class);

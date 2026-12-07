@@ -19,8 +19,8 @@ final class OccupationReportState
             if(!is_array($before) || $event->occupation->planet->id!==$report->combatEvent->planet->id
                 || (int)($before['occupant_id']??0)!==(int)$capture['captor_player_universe_id']
                 || ($before['capture_at']??null)!==$capture['capture_at']) continue;
-            if(!in_array($event->action,['captured','failed','replaced'],true)) continue;
-            $capture['status']=$event->action==='captured'?'captured':'failed';
+            if(!in_array($event->action,['captured','destroyed','failed','replaced'],true)) continue;
+            $capture['status']=$event->action==='replaced'?'failed':$event->action;
             $capture['reason']=$event->action==='replaced'?'occupation_lost':($event->snapshot['after']['end_reason']??null);
             $capture[$event->action==='captured'?'captured_at':'ended_at']=$event->occurredAt->format(DATE_ATOM);
             return $capture;
