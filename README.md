@@ -433,6 +433,8 @@ Les fichiers `.env`, `.env.local`, `.env.prod` et les secrets sont exclus par [.
 | `LOCAL_UID`, `LOCAL_GID` | Identifiants utilisés lors de la construction et par les processus locaux ; défaut 1000. |
 | `OPS_ALERT_*` | Activation, destination privée et seuils des alertes ; envois désactivés par défaut. |
 
+Le déploiement manuel associe le digest à une CI Alpha complète, vérifie la sauvegarde MariaDB avant la maintenance et applique la rotation après le contrôle HTTPS public. [Chaîne de livraison et reprise](docs/DEPLOIEMENT.md#audit-du-7-décembre-2026).
+
 Les variables de l’image et du proxy de production (`APP_IMAGE`, `APP_DOMAIN`, `TRAEFIK_CERTRESOLVER`, `SYMFONY_TRUSTED_PROXIES`) sont documentées dans [DEPLOIEMENT.md](docs/DEPLOIEMENT.md). Les paramètres de sauvegarde sont maintenus dans [SAUVEGARDES.md](docs/SAUVEGARDES.md). Aucun fournisseur SMTP de production ni destinataire privé n’est imposé par ce README.
 
 Les huit fonctionnalités de jeu se choisissent dans **Admin → Univers**, à la création ou dans **Gérer → Règles de jeu**. Un choix enregistré s’applique à cet univers sans modification du fichier d’environnement ni redémarrage. Les cinq anciens paramètres d’ouverture restent des valeurs de repli pour les univers dont le réglage n’a pas encore été enregistré. [Fonctionnalités et valeurs par défaut](docs/REGLES.md#fonctionnalités-par-univers).
@@ -638,7 +640,7 @@ Le nom public de l’éditeur et du responsable des données se renseigne avec `
 
 `make start` démarre huit services du jeu. L’application Web utilise `app`, MariaDB utilise `database` et les messages transitent par `rabbitmq`. Le consommateur `worker` traite les missions et les autres actions différées. Le consommateur `simulation-worker` traite les simulations de combat. Le relais `relay` transmet les événements du jeu et `notifier` publie les notifications via `mercure`.
 
-En développement local (`APP_ENV=dev`), ajouter `?profile=1` à la page à diagnostiquer, par exemple `/carte-v2?profile=1`. La barre Symfony ouvre le profil de cette requête et le panneau Doctrine détaille les lectures SQL. Une installation existante récupère la dépendance avec `make install-php`. Le bundle est une dépendance Composer de développement. L’image Alpha utilise `--no-dev` et `APP_ENV=prod`. Les [mesures de Galaxie](docs/LATENCE_PARCOURS_JOUEURS.md) ont été prises hors collecte du profiler.
+En développement local (`APP_ENV=dev`), ajouter `?_debug_profile=1` à la page à diagnostiquer, par exemple `/carte-v2?_debug_profile=1`. La barre Symfony ouvre le profil de cette requête et le panneau Doctrine détaille les lectures SQL. Une installation existante récupère la dépendance avec `make install-php`. Le bundle est une dépendance Composer de développement. L’image Alpha utilise `--no-dev` et `APP_ENV=prod`. Les [mesures de Galaxie](docs/LATENCE_PARCOURS_JOUEURS.md) ont été prises hors collecte du profiler.
 
 `make test-php` démarre aussi `database-test`, la base PHPUnit en mémoire du profil `test`. Après les essais, `make stop` arrête tous les services du projet, y compris cette base si elle existe. `make down` retire leurs conteneurs et conserve les volumes de données du jeu. Les tests navigateur utilisent un projet Compose temporaire distinct.
 

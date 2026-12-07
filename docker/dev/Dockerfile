@@ -14,6 +14,8 @@ COPY --from=combat-engine /usr/local/bin/genesis-combat-engine /usr/local/bin/ge
 COPY --from=composer:2@sha256:af98f42dfff7c68ba8d53c2164fd9fde1087b7d449514baa38c418b1f6bc4bac /usr/bin/composer /usr/local/bin/composer
 COPY docker/dev/apache.conf /etc/apache2/sites-available/000-default.conf
 RUN printf 'date.timezone=UTC\nexpose_php=Off\n' > /usr/local/etc/php/conf.d/genesis.ini
+# La compilation à froid des templates de développement dépasse 128 Mio avec le profiler.
+RUN printf 'memory_limit=256M\n' > /usr/local/etc/php/php-cli.ini
 WORKDIR /app
 ARG LOCAL_UID=1000
 ARG LOCAL_GID=1000

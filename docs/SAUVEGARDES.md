@@ -156,3 +156,22 @@ déjà sorties de l'outbox.
 Les archives SQL ne contiennent pas les logos et bannières. Sauvegarder séparément le volume logique Compose `guild_media`, en conservant les noms des fichiers, en même temps que la base contenant leurs références dans `guild_profile`. Une sauvegarde de la base seule ne permet pas de restaurer les images.
 
 Toute restauration doit coordonner ces deux sauvegardes et rétablir les droits du dossier privé pour l’utilisateur web de l’image déployée. Ne pas supprimer le volume lors d’une mise à jour. Aucune sauvegarde ou restauration de production n’est revendiquée par l’ajout de cette documentation. Les tests de persistance utilisent uniquement leurs propres volumes jetables.
+
+## Sauvegarde avant déploiement
+
+Le workflow transfère ses outils avec la version candidate. Le script prend le verrou de déploiement du VPS, vérifie les configurations Compose candidate et installée, le conteneur applicatif et la base du service `database` de `genesis_reborn_prod`. Une connexion MariaDB conserve `BACKUP STAGE BLOCK_DDL` pendant l’inventaire et le dump transactionnel. Les écritures ordinaires InnoDB restent possibles. Un moteur non pris en charge, une vue, un verrou indisponible ou perdu, une identité de base inattendue ou un espace estimé insuffisant interrompent la livraison avant la maintenance. Le point de reprise est celui du dump à chaud. Les écritures acceptées entre ce point et la maintenance peuvent manquer lors d’une restauration.
+
+Dans `/opt/docker-compose/genesis-reborn/deploy-backups/` (0700), chercher le dossier `deploy-<UTC>-<run_id>-<tentative>` indiqué dans le journal de livraison. Chaque dossier terminé contient le SQL compressé, son manifeste SHA-256 et `completed.json`. Le script de sauvegarde existant vérifie le succès du dump et de la compression. Le workflow relit gzip, compare l’empreinte et les noms de toutes les tables avec l’inventaire verrouillé avant de renommer le dossier temporaire. Une archive validée en production n’a pas, de ce seul fait, été restaurée. Une copie sur le VPS seul reste vulnérable à la perte de cet hôte.
+
+Pour une répétition autorisée sur le VPS, placer les quatre scripts du lot (`db-backup.sh`, `backup-tools.py`, `db-restore.sh`, `deploy-backup.py`) dans un répertoire privé, sous un même dossier `scripts/`. Depuis la racine du projet Compose, sélectionner le digest en service, puis utiliser le chemin réel vers ce lot. Les commandes suivantes ne démarrent ni maintenance, ni dump, ni suppression. Le premier contrôle prend brièvement le verrou DDL.
+
+```bash
+cd /opt/docker-compose/genesis-reborn
+export APP_IMAGE="$(cat deployed-image.txt)"
+python3 deploy-tools/scripts/deploy-backup.py preflight
+python3 deploy-tools/scripts/deploy-backup.py simulate
+```
+
+La simulation relit toutes les copies reconnues. Après un déploiement réussi, la rotation applique le même inventaire sous verrou exclusif, conserve au moins les deux plus récentes et celle du déploiement courant et retire uniquement les copies terminées de plus de 14 jours. Une copie reconnue incohérente suspend toute suppression. Les sauvegardes manuelles, les dossiers incomplets et les autres mécanismes gardent leur propre stockage. La planification quotidienne est non vérifiable depuis le dépôt.
+
+Pour répéter une restauration, copier uniquement le couple `.sql.gz` / `.sha256` vers un hôte de test privé, créer un projet Compose et un volume MariaDB **jetables**, puis appliquer la procédure de restauration isolée ci-dessus avec le projet, le fichier Compose et l’environnement de cette cible. Le dump contient `DROP DATABASE` et `USE genesis_v2` et doit donc être importé sur une instance MariaDB isolée. `make test-backup` exerce cette procédure sur des données synthétiques, compare les tables et contrôle la progression du compte restauré. Aucune restauration automatique ne suit un échec de livraison.

@@ -66,6 +66,8 @@ test('Une recherche ajoutée depuis une autre colonie rejoint la même file et l
     await page.goto(`/planetes/${two}?section=technologies`);
     await expect(card.getByRole('button', { name: /Rechercher le niveau 2/ })).toBeVisible();
     await card.getByRole('button', { name: /Rechercher le niveau 2/ }).click();
+    // Le clic lance un POST asynchrone. Attendre la réponse affichée avant de lire la file en base.
+    await expect(card.getByRole('button', { name: /Rechercher le niveau 3/ })).toBeVisible();
     expect(queryIsolatedSql(project, `SELECT COUNT(*) FROM queue_item WHERE player_universe_id=${membership} AND queue_type='research'`)).toBe('2');
     expect(queryIsolatedSql(project, `SELECT COUNT(*) FROM queue_item WHERE player_universe_id=${membership} AND queue_type='research' AND started_at IS NOT NULL`)).toBe('1');
     expect(queryIsolatedSql(project, `SELECT item_level FROM queue_item WHERE planet_id=${two} AND queue_type='research'`)).toBe('2');
@@ -74,7 +76,6 @@ test('Une recherche ajoutée depuis une autre colonie rejoint la même file et l
     await expect(queue.locator('.queue-detail-item').nth(0)).toContainText('En cours · Aster');
     await expect(queue.locator('.queue-detail-item').nth(1).locator('small'))
         .toHaveText(/^Niveau 2 · En attente · (?:\d+ (?:j|h|min|s) ?)+ estimé · Beryl$/);
-    await expect(card.getByRole('button', { name: /Rechercher le niveau 3/ })).toBeVisible();
     for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         // Mesurer la file développée, et non une page qui tient parce que la file est masquée.

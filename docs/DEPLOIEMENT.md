@@ -1,6 +1,29 @@
 # Hébergement de l’Alpha et déploiement GitHub Actions
 
-## État connu au 7 novembre 2026
+## Audit du 7 décembre 2026
+
+**Chaîne observée.** PR brouillon vers dev → contrôles légers → PR prête → CI complète → fusion dev. La PR de promotion vers Alpha valide son commit de fusion provisoire. Le push Alpha valide le véritable commit intégré, puis construit et publie l’image. Le déploiement manuel acceptait un digest et transférait les fichiers par SSH. Le VPS vérifiait la maintenance, migrait et sondait le HTTPS public. Le workflow ne reliait pas le digest saisi à cette CI et n’appelait pas le script de sauvegarde.
+
+**Chaîne préparée sur dev.** PR → mêmes contrôles complets → Alpha protégée → CI du SHA Alpha, migrations MariaDB et navigateurs → image OCI étiquetée avec ce SHA et reçu du digest → vérification du reçu avant SSH → téléchargement et contrôle local de l’image → sauvegarde vérifiée → maintenance 503 → migration → santé et identité des conteneurs → HTTPS 200 et corps `ok` → rotation. Le contrôle HTTPS passe par le domaine public depuis le VPS. Une sonde depuis un autre réseau reste à prévoir pour une mesure indépendante.
+
+| Exécution observée | Résultat et durée |
+| --- | --- |
+| [PR de promotion](https://github.com/c41m07/genesis-reborn/actions/runs/47704756021) puis [push Alpha](https://github.com/c41m07/genesis-reborn/actions/runs/47707609622) | 26 min 18 s, puis 26 min 54 s sur le SHA intégré `ac6d868c`. Sur le push, le lot Empire 1/3 a pris 22 min 44 s, dont 21 min 25 s de parcours. Les navigateurs ont démarré environ 2–3 s après leur prérequis. Les cinq bilans ont pris 2–4 s chacun. La publication a pris 2 min 42 s. |
+| [Échec Alpha](https://github.com/c41m07/genesis-reborn/actions/runs/47693773562/attempts/1) et [relance](https://github.com/c41m07/genesis-reborn/actions/runs/47693773562/attempts/2) | Flottes en échec sur le même SHA, 27 min 23 s puis 22 min 56 s. Publication ignorée. |
+| [PR rouge](https://github.com/c41m07/genesis-reborn/actions/runs/47688391294/attempts/1) puis [relance verte](https://github.com/c41m07/genesis-reborn/actions/runs/47688391294/attempts/2) | 27 min 03 s puis 18 min 41 s. Une relance des échecs conserve les résultats des groupes déjà réussis de cette exécution sur le même SHA. Toute correction crée un nouveau candidat. |
+| [Déploiement réussi](https://github.com/c41m07/genesis-reborn/actions/runs/47711002976) et [ancien échec](https://github.com/c41m07/genesis-reborn/actions/runs/46618431883) | 98 s et 9 min 11 s. Durées de workflows, pas de mesure de la durée exacte d’indisponibilité. |
+
+Les temps proviennent des horodatages des tentatives et des étapes GitHub Actions. La CI répartissait déjà les parcours selon leur durée, annulait les runs obsolètes d’une même PR et utilisait les caches npm, Composer et Buildx. Les huit lots navigateur du push examiné recompilaient chacun les mêmes assets. Le job de référence les compile désormais une fois et les transmet dans l’artefact propre à l’exécution et au SHA. Le nombre de compilations navigateur passe de huit à une. Le gain de temps mur et la durée du dump sur le VPS restent non mesurés. La compilation de contrôle et celle de l’image de production gardent leurs propres environnements.
+
+**Protections effectivement relues via l’API GitHub.** `dev` accepte les push directs et ne lance pas de CI sur push. `alpha` exige une PR à jour, les cinq contrôles Actions historiques et applique la protection aux administrateurs. Le nombre minimal d’avis est zéro. L’environnement `production` ne présentait ni approbateur obligatoire ni filtre de branches. Proposition à valider côté GitHub : restreindre les secrets de cet environnement à Alpha et choisir avec le propriétaire si un approbateur est nécessaire. Le filtre versionné d’un job ne protège pas l’environnement contre une autre définition de workflow.
+
+**Ciblage proposé en développement.** Pour un changement limité à un test PHPUnit, lancer sa famille. Pour un parcours Twig/Stimulus, lancer les fichiers Playwright concernés avec leurs fixtures. Pour la sauvegarde, lancer `make test-backup` et la recette de maintenance. Pour les règles d’accès, les services partagés, les migrations, les workflows ou un périmètre incertain, lancer la suite complète. Ces sélections servent au diagnostic en brouillon. Une dispense de suite complète avant fusion vers dev demande une décision sur les contrôles obligatoires. La CI principale se déclenche indépendamment des chemins et produit les cinq bilans sur tout candidat complet, même si sa sélection échoue.
+
+Pour suivre un candidat, ouvrir les contrôles de la PR puis le run lié au SHA. Chaque job affiche l’attente, l’exécution et sa conclusion. Après fusion Alpha, suivre le run du **push**, puis le reçu du job `publish`. Un échec, un job ignoré ou annulé interdit la publication. Le job de vérification du déploiement relit la CI avec la seule permission supplémentaire `actions: read`, hors environnement de production. Il compare le dépôt, le workflow, la branche, le SHA courant d’Alpha et la tentative réussie au reçu. Un reçu absent, expiré (30 jours) ou incohérent arrête la livraison. Pour une ancienne publication sans reçu, une nouvelle CI complète autorisée d’Alpha est nécessaire.
+
+La lecture seule du VPS communiquée par l’exploitant confirme le Compose et le script de livraison installés et le conteneur MariaDB du projet. Elle ne confirme pas l’identité octet par octet du script installé avec celui du dépôt. Trois copies manuelles existent dans un autre dossier. La présence d’un cron quotidien ailleurs et celle d’une copie hors hôte restent à vérifier.
+
+## Historique au 7 novembre 2026
 
 Le propriétaire confirme que **l’Alpha est déjà hébergée**. Ce fait ne constitue
 pas une vérification technique du serveur. Cette mission n’a effectué ni accès
@@ -117,7 +140,7 @@ automatiquement. Cette configuration ne vaut pas validation de production publiq
 
 ## Préparer le serveur une fois
 
-Prérequis : serveur Linux amd64, Docker avec Compose v2, Bash et `flock`.
+Prérequis : serveur Linux amd64, Docker avec Compose v2, Bash, Python 3, gzip, sha256sum et `flock`.
 Un Traefik existant doit être connecté au réseau `traefik_network`, avec
 l'entrypoint `websecure` sur 443 et un résolveur de certificats opérationnel.
 Configurer le DNS du domaine vers le serveur et l'accès HTTPS dans le pare-feu.
@@ -176,12 +199,11 @@ avec un compte de test après la livraison.
 
 ## Installer les outils d’exploitation séparément
 
-Le workflow SSH transfère **uniquement** `docker/compose.prod.yaml`, `scripts/deploy.sh`
-(installé comme `deploy.sh` dans le répertoire distant) et `docker/maintenance/` (installé comme `maintenance/`). Il ne synchronise pas un
+Le workflow SSH transfère le Compose, le script de déploiement, la page de maintenance et les quatre outils de sauvegarde dans un dossier temporaire privé. Après validation de la sauvegarde, le script installe les outils dans `deploy-tools/scripts/`. Il ne synchronise pas un
 checkout complet, le Makefile ou les autres scripts hôte. La présence de commandes
 dans le dépôt ne signifie donc pas leur installation sur l’Alpha.
 
-Pour activer sauvegardes et alertes, l’opérateur doit installer une version
+Pour activer les sauvegardes planifiées, les demandes administratives et les alertes, l’opérateur doit installer une version
 cohérente de `scripts/db-backup.sh`, `scripts/db-restore.sh`,
 `scripts/backup-tools.py` et `scripts/operations-check.sh`, en conservant leur
 arborescence et leurs chemins configurés. Vérifier leurs prérequis (Python 3,
@@ -250,9 +272,7 @@ Autoriser GitHub Actions à publier des packages et créer l'environnement
 La clé publique correspondante doit figurer dans `authorized_keys` du serveur.
 SSH utilise le port 22. Le répertoire distant est `/opt/docker-compose/genesis-reborn`.
 
-Après une CI réussie sur `alpha` ou la branche par défaut, lancer `Deploy Genesis Reborn`
-depuis Actions sur cette même branche, et fournir seulement le digest
-`sha256:...` indiqué par la CI. Utiliser l'image construite pour la version du
+Après la CI complète réussie sur `alpha`, lancer `Deploy Genesis Reborn` sur `alpha`. Fournir l’identifiant numérique du run de publication et le digest `sha256:...` de son résumé. Utiliser l'image construite pour la version du
 Compose sélectionnée. La référence du dernier déploiement réussi est conservée
 sur le serveur dans `deployed-image.txt` ; sa valeur doit être recopiée dans
 `APP_IMAGE` de `.env.prod` pour les commandes manuelles suivantes.
@@ -279,10 +299,7 @@ Les journaux des conteneurs sont accessibles via `docker compose logs`.
 Une migration échouée arrête le déploiement et laisse les processus applicatifs
 arrêtés pour éviter leur exécution sur un schéma partiellement modifié. Examiner
 les journaux et corriger ou restaurer la base avant de relancer le workflow.
-Il n'y a pas de retour arrière automatique des données. Pour reprendre une image
-antérieure, sélectionner son digest dans le workflow uniquement après avoir
-vérifié sa compatibilité avec le schéma courant ; conserver également le Compose
-de cette version. Les modifications de schéma incompatibles nécessitent une
+Il n'y a pas de retour arrière automatique des données. Pour revenir au code précédent, préparer un revert sur dev, le valider puis le promouvoir par la chaîne normale. Vérifier la compatibilité avec le schéma en place et le Compose. Le workflow exige une image du candidat Alpha courant. Une restauration des données demande un accord explicite, une répétition isolée et une décision sur les écritures postérieures à la sauvegarde. Les modifications de schéma incompatibles nécessitent une
 procédure de restauration spécifique.
 
 ## Vérification locale de l'image
@@ -327,7 +344,7 @@ Voir [la reprise](MESSAGERIE_MARKDOWN.md).
 
 ### Page de maintenance
 
-L’image est téléchargée avant de couper le jeu. Le script démarre ensuite le
+L’image est téléchargée et son label de révision vérifié avant de couper le jeu. Le script valide ensuite la sauvegarde à chaud et démarre le
 service dédié et vérifie que le domaine HTTPS renvoie la page de maintenance
 (code 503, sans cache) avant d’arrêter le site et les consommateurs. La page
 ne dépend ni de Symfony ni de la base. Son routeur Traefik prend la priorité sur
@@ -336,7 +353,7 @@ le jeu et Mercure tant que le conteneur tourne. Le profil Compose
 
 Après migration, le script attend la santé des consommateurs puis de
 l’application. Il arrête la page, vérifie le retour de `/health` sur le domaine
-et enregistre le digest. Si la bascule initiale échoue, il ne coupe pas le jeu.
+et enregistre le digest. Il déclenche alors la rotation. Un échec de rotation est signalé séparément (code 5), le site reste ouvert. Si la bascule initiale échoue, il ne coupe pas le jeu.
 Si la migration ou la remise en ligne échoue, il tente de maintenir ou de
 rétablir l’écran de maintenance et ne marque pas l’image comme déployée.
 En cas d’incident de schéma, ne pas forcer l’arrêt du conteneur de maintenance
