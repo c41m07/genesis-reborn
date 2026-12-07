@@ -854,6 +854,14 @@ final class FleetDestinationTest extends WebTestCase
 
         // Une occupation peut interdire une seule des colonies du même commandant.
         $planet = $this->em->find(Planet::class, $this->enemy->id);
+        $this->occupyWithOwnFleet($planet);
+        $search('attack', 10);
+        $rows = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertNotContains($planet->id, array_column($rows['suggestions'], 'id'));
+    }
+
+    private function occupyWithOwnFleet(Planet $planet): void
+    {
         $launch = $this->em->find(Fleet::class, $this->idle->id);
         $now = new \DateTimeImmutable();
         $combat = new \App\Entity\CombatEvent();
@@ -872,9 +880,89 @@ final class FleetDestinationTest extends WebTestCase
         $occupation->dispatchToken = 'occupied-destination';
         $this->em->persist($occupation);
         $this->em->flush();
-        $search('attack', 10);
-        $rows = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
-        self::assertNotContains($planet->id, array_column($rows['suggestions'], 'id'));
+    }
+
+    public function testGalaxyAttackLinksRespectEachColonyAndDepartureRechecksTheDefense(): void
+    {
+        $enemy = $this->enemy->owner;
+        $enemy->manualInactiveAt = $enemy->joinedAt;
+        $this->own->acquireBy($enemy, self::getContainer()->get('clock')->now());
+        $this->occupyWithOwnFleet($this->own);
+
+        $map = $this->client->request('GET', '/carte-v2', ['colony' => $this->home->id]);
+        self::assertResponseIsSuccessful();
+        $linkFor = fn (Planet $planet) => $map->filter('a[href="/flottes/preparer?origin='.$this->home->id.'&mission=attack&planet='.$planet->id.'"]');
+        self::assertGreaterThan(0, $linkFor($this->enemy)->count());
+        self::assertGreaterThan(0, $linkFor($this->npc)->count());
+        foreach ([$this->home, $this->own, $this->ally, $this->neutral, $this->hidden, $this->foreign] as $planet) {
+            self::assertCount(0, $linkFor($planet));
+        }
+        $mapData = json_decode($map->filter('.galaxy-v2')->attr('data-galaxy-v2-map-value'), true, flags: JSON_THROW_ON_ERROR);
+        $systems = array_column($mapData['systems'], null, 'id');
+        self::assertFalse($systems[$this->hidden->solarSystem->id]['known']);
+        self::assertSame([], $systems[$this->hidden->solarSystem->id]['planets']);
+
+        $prepare = $this->client->click($linkFor($this->enemy)->first()->link());
+        $form = $prepare->filter('form[action="/flottes/envoyer"]');
+        $params = [
+            '_token' => $form->filter('input[name="_token"]')->attr('value'),
+            'request_key' => $form->filter('input[name="request_key"]')->attr('value'),
+            'origin' => $this->home->id, 'mission' => 'attack', 'ratio' => '1',
+            'ships' => ['fighter' => ['basic' => 1]],
+            'destination_mode' => 'enemies', 'enemies_destination' => $this->enemy->id,
+        ];
+        $this->client->request('POST', '/flottes/estimer', $params);
+        self::assertResponseIsSuccessful();
+        $quote = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame(0, $quote['fuel_missing']);
+        self::assertArrayHasKey('departure_quote', $quote);
+
+        // Le défenseur retrouve sa protection débutant entre le devis et sa confirmation.
+        $db = $this->em->getConnection();
+        $db->update('player_universe', ['manual_inactive_at' => null], ['id' => $enemy->id]);
+        $fuel = $this->quickMissionFuel();
+        $this->client->request('POST', '/flottes/envoyer', [
+            '_token' => $params['_token'], 'mission' => 'attack', 'review_only' => '1',
+            'departure_quote' => $quote['departure_quote'],
+        ]);
+        self::assertResponseRedirects('/flottes/preparer?mission=attack');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('[role="alert"]', 'Cette planète ne peut pas être attaquée');
+        self::assertSame(0, (int) $db->fetchOne("SELECT COUNT(*) FROM fleet WHERE status = 'traveling'"));
+        self::assertSame($fuel, $this->quickMissionFuel());
+    }
+
+    public function testInitialGalaxyScoreReadsStayBoundedWithMoreDiscoveredCommanders(): void
+    {
+        // Activer les traces Doctrine pour ce test, même quand la suite tourne sans débogage.
+        self::ensureKernelShutdown();
+        $this->client = self::createClient(['debug' => true], ['HTTP_HOST' => 'genesis-reborn.localhost']);
+        $this->client->disableReboot();
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+        $this->player = $this->em->find(Player::class, $this->player->id);
+        $this->client->loginUser($this->player);
+        $queries = self::getContainer()->get('doctrine.debug_data_holder');
+        $scoreReads = function () use ($queries): int {
+            $queries->reset();
+            $this->client->request('GET', '/carte-v2');
+            self::assertResponseIsSuccessful();
+            $reads = 0;
+            foreach ($queries->getData()['default'] as $query) {
+                if (in_array(\App\Service\Player\LeaderboardService::class, array_column($query['backtrace'], 'class'), true)) {
+                    ++$reads;
+                }
+            }
+            return $reads;
+        };
+        $small = $scoreReads();
+        self::assertGreaterThan(0, $small);
+        $this->player = $this->em->find(Player::class, $this->player->id);
+        for ($i = 1; $i <= 8; ++$i) {
+            [, $colony] = $this->player('MapScore'.$i);
+            $this->discover($colony);
+        }
+        // Une lecture de marge pour la protection collective, aucune série SQL par nouvel empire.
+        self::assertLessThanOrEqual($small + 1, $scoreReads());
     }
 
     public function testModesAreRevalidatedServerSideAndCustomExplorationRemainsPossible(): void

@@ -1,6 +1,5 @@
 name: Genesis Reborn CI
 on:
-  # alpha est aussi la branche par défaut ; adapter ce filtre si elle change.
   push:
     branches: [alpha]
   pull_request:
@@ -48,6 +47,7 @@ jobs:
           CATEGORY: ${{ github.event.pull_request.draft && 'development' || inputs.category || 'all' }}
         run: |
           python3 -m unittest discover -s app/tests/scripts -p test_ci_browser_batches.py
+          python3 -m unittest discover -s app/tests/scripts -p test_release_proof.py
           python3 scripts/ci-categories.py
 
   static:
@@ -112,9 +112,10 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: ./.github/actions/prepare-ci
-        with:
-          frontend: install
-      - run: make test-browser BROWSER_ARGS="--prepare-reference $RUNNER_TEMP/browser-reference"
+      - run: |
+          make test-browser BROWSER_ARGS="--prepare-reference $RUNNER_TEMP/browser-reference"
+          test -s app/public/build/entrypoints.json
+          cp -a app/public/build "$RUNNER_TEMP/browser-reference/assets"
       - name: Répartir les fichiers découverts sur ce commit
         id: batches
         env:
@@ -144,10 +145,17 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: ./.github/actions/prepare-ci
+        with:
+          frontend: install
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: browser-reference-${{ github.sha }}
           path: ${{ runner.temp }}/browser-reference
+      - name: Installer les assets compilés du commit testé
+        run: |
+          test -s "$RUNNER_TEMP/browser-reference/assets/entrypoints.json"
+          mkdir -p app/public/build
+          cp -a "$RUNNER_TEMP/browser-reference/assets/." app/public/build/
       - name: Chromium
         working-directory: app
         run: npx playwright install --with-deps chromium
@@ -161,12 +169,12 @@ jobs:
 
   complete:
     needs: [select, static, php, backup, reference, browser]
-    if: always() && needs.select.outputs.scope == 'all'
-    # Ces cinq noms sont déjà obligatoires sur dev et alpha. Les publier seulement
-    # pour le bilan complet évite de modifier les protections pendant la transition.
+    if: always() && (github.event_name == 'push' || (github.event_name == 'pull_request' && !github.event.pull_request.draft) || inputs.category == 'Suite complète')
+    # Une sélection défaillante doit aussi produire les cinq bilans rouges sur un candidat complet.
     strategy:
+      fail-fast: false
       matrix:
-        check: ${{ fromJSON(needs.select.outputs.scope == 'all' && '["quality (php, lot 0)","quality (browser, lot 1)","quality (browser, lot 2)","quality (browser, lot 3)","quality (browser, lot 4)"]' || '["Fin de sélection"]') }}
+        check: ${{ fromJSON((github.event_name == 'push' || (github.event_name == 'pull_request' && !github.event.pull_request.draft) || inputs.category == 'Suite complète') && '["quality (php, lot 0)","quality (browser, lot 1)","quality (browser, lot 2)","quality (browser, lot 3)","quality (browser, lot 4)"]' || '["Fin de sélection"]') }}
     name: ${{ matrix.check }}
     runs-on: ubuntu-latest
     steps:
@@ -183,7 +191,7 @@ jobs:
           PYTHON
   publish:
     needs: complete
-    if: needs.complete.result == 'success' && (inputs.category == '' || inputs.category == 'Suite complète') && (github.ref == 'refs/heads/alpha' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) && github.event_name != 'pull_request'
+    if: needs.complete.result == 'success' && (inputs.category == '' || inputs.category == 'Suite complète') && github.ref == 'refs/heads/alpha' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -204,8 +212,18 @@ jobs:
         env:
           IMAGE: ${{ steps.image.outputs.name }}
         run: |
-          docker build -f docker/prod/Dockerfile -t "$IMAGE:$GITHUB_SHA" --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" .
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -f docker/prod/Dockerfile -t "$IMAGE:$GITHUB_SHA" --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" .
           docker push "$IMAGE:$GITHUB_SHA" | tee /tmp/push-result
           DIGEST=$(sed -n 's/.*digest: \(sha256:[a-f0-9]*\).*/\1/p' /tmp/push-result)
-          test -n "$DIGEST"
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$DIGEST" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$RUNNER_TEMP/release.txt"
+          printf 'CI Alpha [%s, tentative %s](%s/%s/actions/runs/%s) · commit `%s`\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           printf 'Image à déployer : `%s@%s`\n' "$IMAGE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release.txt
+          if-no-files-found: error
+          retention-days: 30

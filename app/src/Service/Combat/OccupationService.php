@@ -49,12 +49,20 @@ final class OccupationService
     }
     public function canStartOn(PlayerUniverse $membership,Planet $planet): bool
     {
-        return $this->isEnabled($membership->universe) && $this->canOccupy($membership) && $this->policy->isConquerable($planet,$membership) && $this->activeFor($planet)===null;
+        return $this->canStartOnUnoccupied($membership, $planet) && $this->activeFor($planet) === null;
+    }
+    public function canStartOnUnoccupied(PlayerUniverse $membership, Planet $planet): bool
+    {
+        return $this->isEnabled($membership->universe) && $this->canOccupy($membership) && $this->policy->isConquerable($planet, $membership);
     }
     public function canReinforce(PlayerUniverse $member,Planet $planet): bool
     {
-        $occupation=$this->activeFor($planet);
-        return $this->isEnabled($member->universe) && $occupation!==null && $this->canOccupy($member) && $this->canOccupy($occupation->occupant)
+        $occupation = $this->activeFor($planet);
+        return $occupation !== null && $this->canReinforceOccupation($member, $occupation);
+    }
+    public function canReinforceOccupation(PlayerUniverse $member, PlanetOccupation $occupation): bool
+    {
+        return $this->isEnabled($member->universe) && $this->canOccupy($member) && $this->canOccupy($occupation->occupant)
             && $member->universe->id===$occupation->occupant->universe->id
             && ($member->id===$occupation->occupant->id || $this->relations->allied($member,$occupation->occupant));
     }

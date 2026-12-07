@@ -11,6 +11,7 @@ use App\Entity\GuildMember;
 use App\Entity\Notification;
 use App\Entity\OutboxMessage;
 use App\Entity\Planet;
+use App\Entity\PlanetOccupation;
 use App\Entity\PlanetDefense;
 use App\Entity\PlanetBuilding;
 use App\Entity\PlanetNpcShip;
@@ -83,11 +84,64 @@ final class CombatEventService
      */
     public function attackFilter(PlayerUniverse $attacker, ?\DateTimeImmutable $departedAt = null, array $candidates = []): \Closure
     {
-        $occupations = $this->occupations->catalogueOccupations($candidates);
+        $eligibility = $this->attackEligibility($attacker, $this->occupations->catalogueOccupations($candidates));
+        $decisions = [];
+        $attackerScore = null;
+        return function (Planet $target) use ($attacker, $departedAt, $eligibility, &$decisions, &$attackerScore): bool {
+            $result = $eligibility($target);
+            if (is_bool($result)) {
+                return $result;
+            }
+            return $decisions[$result->id] ??= $this->attackAllowedByScore(
+                $attacker, $result, $departedAt, $this->leaderboard->scoreFor($result), $attackerScore
+            );
+        };
+    }
+
+    /**
+     * @param list<Planet> $planets Planètes déjà filtrées par découverte et galaxie.
+     * @param array<int,PlanetOccupation|null> $occupations Occupations de ces mêmes planètes.
+     * @return array<int,bool> Visibilité du lien par planète pour cette ouverture de la carte.
+     */
+    public function mapAttackDecisions(PlayerUniverse $attacker, array $planets, array $occupations): array
+    {
+        $eligibility = $this->attackEligibility($attacker, $occupations);
+        $decisions = [];
+        $targetsByDefender = [];
+        foreach ($planets as $planet) {
+            if ((!$planet->npcPlanet && $planet->owner === null) || $planet->owner?->id === $attacker->id) {
+                continue;
+            }
+            $result = $eligibility($planet);
+            if (is_bool($result)) {
+                $decisions[$planet->id] = $result;
+            } else {
+                $targetsByDefender[$result->id][] = $planet;
+            }
+        }
+
+        // Les pactes, vacances et occupations ont déjà tranché les autres cas.
+        $attackerScore = null;
+        $rows = $this->leaderboard->scoresForMembers($attacker, array_keys($targetsByDefender));
+        $scores = [];
+        foreach ($rows as $row) {
+            $scores[$row['membership']->id] = $row;
+        }
+        foreach ($targetsByDefender as $id => $targets) {
+            $allowed = $this->attackAllowedByScore($attacker, $targets[0]->owner, null, $scores[$id] ?? null, $attackerScore);
+            foreach ($targets as $target) {
+                $decisions[$target->id] = $allowed;
+            }
+        }
+        return $decisions;
+    }
+
+    /** @return \Closure(Planet): (bool|PlayerUniverse) Décision acquise ou défenseur dont le score reste à vérifier. */
+    private function attackEligibility(PlayerUniverse $attacker, array $occupations): \Closure
+    {
         $pacts = [];
         $commanderDecisions = [];
-        $attackerScore = null;
-        return function (Planet $target) use ($attacker, $departedAt, $occupations, &$pacts, &$commanderDecisions, &$attackerScore): bool {
+        return function (Planet $target) use ($attacker, $occupations, &$pacts, &$commanderDecisions): bool|PlayerUniverse {
             $defender = $target->owner;
             if (!$attacker->isPlayerControlled() || $target->solarSystem->galaxy->universe->id !== $attacker->universe->id) {
                 return false;
@@ -115,17 +169,21 @@ final class CombatEventService
             if ($defender === null) {
                 return $target->npcPlanet && !$this->vacations->isActive($attacker);
             }
-            return $commanderDecisions[$defender->id] ??= $this->canAttackCommander($attacker, $defender, $departedAt, $attackerScore);
+            return $commanderDecisions[$defender->id] ??= $this->commanderEligibility($attacker, $defender);
         };
     }
 
-    private function canAttackCommander(PlayerUniverse $attacker, PlayerUniverse $defender, ?\DateTimeImmutable $departedAt, ?array &$attackerScore): bool
+    private function commanderEligibility(PlayerUniverse $attacker, PlayerUniverse $defender): bool|PlayerUniverse
     {
         if ($defender->universe->id !== $attacker->universe->id || $this->relations->allied($attacker, $defender)) return false;
         if ($this->vacations->isActive($attacker) || $this->vacations->isActive($defender)) return false;
         if($defender->isForgotten()) return true;
+        return $defender;
+    }
+
+    private function attackAllowedByScore(PlayerUniverse $attacker, PlayerUniverse $defender, ?\DateTimeImmutable $departedAt, ?array $row, ?array &$attackerScore): bool
+    {
         $rules = $this->catalog->rules();
-        $row = $this->leaderboard->scoreFor($defender);
         $defenderScore = $row['total_points'] ?? 0;
         $protection = $rules['new_player_protection'] ?? [];
         $defenderProtection = $row['protection'] ?? $this->playerProtection->status($defender, $defenderScore);
@@ -142,16 +200,26 @@ final class CombatEventService
 
     public function canConquer(PlayerUniverse $attacker, ?Planet $target): bool
     {
-        if($target!==null && (($target->owner!==null && $this->relations->nonAggression($attacker,$target->owner))
-            || (($holder=$this->occupations->activeFor($target)?->occupant)!==null && $this->relations->nonAggression($attacker,$holder)))) return false;
-        if($target!==null && ($occupation=$this->occupations->activeFor($target))!==null) return $this->occupations->isEnabled($attacker->universe)
-            && $this->occupations->canOccupy($attacker) && $attacker->universe->id===$occupation->occupant->universe->id
-            && $attacker->id!==$occupation->occupant->id && !$this->relations->allied($attacker,$occupation->occupant)
-            && (bool)($this->catalog->forUniverse($attacker->universe)['features']['planet_conquest']??false);
-        if($this->occupations->isEnabled($attacker->universe)) return $target!==null && $this->occupations->canStartOn($attacker,$target)
-            && (bool)($this->catalog->forUniverse($attacker->universe)['features']['planet_conquest']??false);
-        return $target !== null
-            && $target->owner === null
+        return $target !== null && $this->canConquerWithOccupation($attacker, $target, $this->occupations->activeFor($target));
+    }
+
+    public function canConquerWithOccupation(PlayerUniverse $attacker, Planet $target, ?PlanetOccupation $occupation): bool
+    {
+        if (($target->owner !== null && $this->relations->nonAggression($attacker, $target->owner))
+            || ($occupation !== null && $this->relations->nonAggression($attacker, $occupation->occupant))) {
+            return false;
+        }
+        if ($occupation !== null) {
+            return $this->occupations->isEnabled($attacker->universe)
+                && $this->occupations->canOccupy($attacker) && $attacker->universe->id === $occupation->occupant->universe->id
+                && $attacker->id !== $occupation->occupant->id && !$this->relations->allied($attacker, $occupation->occupant)
+                && (bool) ($this->catalog->forUniverse($attacker->universe)['features']['planet_conquest'] ?? false);
+        }
+        if ($this->occupations->isEnabled($attacker->universe)) {
+            return $this->occupations->canStartOnUnoccupied($attacker, $target)
+                && (bool) ($this->catalog->forUniverse($attacker->universe)['features']['planet_conquest'] ?? false);
+        }
+        return $target->owner === null
             && $target->npcPlanet
             && $target->solarSystem->galaxy->universe->id === $attacker->universe->id
             && !$this->vacations->isActive($attacker)

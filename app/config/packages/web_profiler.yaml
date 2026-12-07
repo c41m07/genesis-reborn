@@ -1,0 +1,9 @@
+when@dev:
+    framework:
+        profiler:
+            collect: false
+            # Le nom « profile » appartient déjà au formulaire Symfony des identifiants.
+            collect_parameter: _debug_profile
+
+    web_profiler:
+        toolbar: true

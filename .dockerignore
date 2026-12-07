@@ -5,6 +5,8 @@
 .env*
 !.env.example
 app/vendor
+app/config/packages/web_profiler.yaml
+app/config/routes/web_profiler.yaml
 app/node_modules
 app/var
 app/public/build
