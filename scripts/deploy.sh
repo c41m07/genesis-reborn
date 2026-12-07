@@ -8,6 +8,8 @@ image=${1:?Une image GHCR avec digest est requise}
 [[ "$image" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$ ]]
 run=${2:?Identifiant et tentative GitHub requis}
 [[ "$run" =~ ^[1-9][0-9]*-[1-9][0-9]*$ ]]
+revision=${3:?Commit Alpha requis}
+[[ "$revision" =~ ^[a-f0-9]{40}$ ]]
 export APP_IMAGE="$image"
 tools="$bundle/deploy-tools/scripts"
 candidate=(docker compose --project-directory "$PWD" -p genesis_reborn_prod --profile maintenance --env-file .env.prod -f "$bundle/compose.prod.yaml")
@@ -55,7 +57,12 @@ wait_for_public_state() {
 }
 
 "${candidate[@]}" pull
-docker image inspect "$image" --format '{{.Id}}' >/dev/null
+expected_id=$(docker image inspect "$image" --format '{{.Id}}')
+[[ "$expected_id" =~ ^sha256:[a-f0-9]{64}$ ]]
+if [[ $(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}') != "$revision" ]]; then
+    echo 'Le commit inscrit dans l’image ne correspond pas au candidat Alpha.' >&2
+    exit 1
+fi
 # Sauvegarder avec le Compose installé, avant de remplacer les fichiers ou d’arrêter le jeu.
 python3 "$tools/deploy-backup.py" candidate "$bundle/compose.prod.yaml"
 backup=$(python3 "$tools/deploy-backup.py" create "$run")
@@ -86,6 +93,13 @@ echo 'Site OFF : page de maintenance vérifiée en HTTPS.'
 "${dc[@]}" run --rm --no-deps --user www-data app php bin/console doctrine:migrations:migrate --no-interaction
 "${dc[@]}" up -d --wait --wait-timeout 180 worker simulation-worker relay notifier
 "${dc[@]}" up -d --wait --wait-timeout 180 app
+for service in app worker simulation-worker relay notifier; do
+    id=$("${dc[@]}" ps --status running -q "$service")
+    if [[ ! "$id" =~ ^[a-f0-9]{12,64}$ || $(docker inspect --format '{{.Image}}' "$id") != "$expected_id" ]]; then
+        echo "Image en service inattendue pour $service." >&2
+        exit 1
+    fi
+done
 "${dc[@]}" stop maintenance
 wait_for_public_state game
 maintenance_window=0

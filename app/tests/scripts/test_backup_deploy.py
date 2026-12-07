@@ -1,3 +1,5 @@
+from contextlib import nullcontext
+from datetime import datetime, timezone
 import gzip
 import hashlib
 import importlib.util
@@ -6,8 +8,8 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
-from datetime import datetime, timezone
 
 spec = importlib.util.spec_from_file_location("deploy_backup", Path(__file__).resolve().parents[3] / "scripts/deploy-backup.py")
 backup = importlib.util.module_from_spec(spec)
@@ -85,12 +87,10 @@ class DeployBackups(unittest.TestCase):
         self.assertTrue(old.exists())
 
     def test_short_space_and_dump_failure_do_not_publish(self):
-        from contextlib import nullcontext
-        from shutil import disk_usage
         for failure in ("space", "dump"):
             with self.subTest(failure=failure), patch.object(backup, "check_target"), patch.object(
                 backup, "stable_schema", return_value=nullcontext((sorted(backup.REQUIRED), 1024))
-            ), patch.object(backup.shutil, "disk_usage", return_value=type(disk_usage(self.root))(10**9, 0, 0 if failure=="space" else 10**9)), patch.object(
+            ), patch.object(backup.shutil, "disk_usage", return_value=SimpleNamespace(free=0 if failure == "space" else 10**9)), patch.object(
                 backup, "command", side_effect=backup.BackupError("Dump en échec")
             ) as cmd:
                 with self.assertRaisesRegex(backup.BackupError, "Espace disque|Dump en échec"):

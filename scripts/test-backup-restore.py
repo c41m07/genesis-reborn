@@ -106,6 +106,23 @@ INSERT INTO outbox_message (kind,target_id,token,due_at) SELECT 'queue',id,dispa
                         assert "Lock wait timeout" in str(error)
                     else:
                         raise AssertionError("Une création de table a traversé le verrou DDL.")
+                # Seul le client dump de la source jetable reçoit un port fermé. Le gzip
+                # peut terminer avec succès même lorsque le véritable mariadb-dump échoue.
+                client = compose(source) + ["exec", "-T", "database", "sh", "-ec"]
+                wrapper = "/usr/local/bin/mariadb-dump"
+                run(client + [f'test ! -e {wrapper}; cat > {wrapper}; chmod 755 {wrapper}; '
+                              f'test "$(command -v mariadb-dump)" = {wrapper}'],
+                    data='#!/bin/sh\nexec /usr/bin/mariadb-dump "$@" --host=127.0.0.1 --port=1 --protocol=tcp\n')
+                try:
+                    try:
+                        deploy["create"](directory, "122-1", compose(source), env)
+                    except deploy["BackupError"] as error:
+                        assert "Échec du dump" in str(error)
+                    else:
+                        raise AssertionError("Un échec de mariadb-dump a publié une archive.")
+                    assert not list(directory.iterdir())
+                finally:
+                    run(client + [f"rm -f {wrapper}"])
                 name = deploy["create"](directory, "123-1", compose(source), env)
                 deploy["rotate"](directory, name, True, source)
                 archive = next((directory / name).glob("*.sql.gz"))

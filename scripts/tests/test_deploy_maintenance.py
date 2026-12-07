@@ -7,8 +7,18 @@ import unittest
 
 DEPLOY = Path(__file__).resolve().parents[1] / "deploy.sh"
 DOCKER = r"""#!/usr/bin/env bash
-if [[ $1 == image ]]; then echo sha256:fixture; exit; fi
-if [[ $1 == inspect ]]; then echo sha256:fixture; exit; fi
+if [[ $1 == image ]]; then
+    if [[ ${!#} == *Labels* ]]; then
+        [[ ${FAIL_AT:-} == revision ]] || printf '%040d\n' 0
+    else
+        printf 'sha256:%064d\n' 1
+    fi
+    exit 0
+fi
+if [[ $1 == inspect ]]; then
+    [[ ${FAIL_AT:-} == running_image ]] || printf 'sha256:%064d\n' 1
+    exit 0
+fi
 while [[ $1 != -f ]]; do shift; done
 shift 2
 echo "$*" >> "$SEQ"
@@ -19,6 +29,7 @@ case "$*" in
     "stop maintenance") rm -f maintenance.on;;
     "stop app") rm -f game.on;;
     "up -d --wait --wait-timeout 180 app") touch game.on;;
+    "ps --status running -q "*) printf '%064d\n' 2;;
     "pull") [[ ${FAIL_AT:-} != pull ]] || exit 12;;
     run\ *) [[ ${FAIL_AT:-} != migration ]] || exit 13;;
     "up -d --wait --wait-timeout 180 worker simulation-worker relay notifier")
@@ -81,7 +92,7 @@ if action == 'create':
 """)
             image = "ghcr.io/example/genesis@" + "sha256:" + "1" * 64
             env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", FAIL_AT=failure, SEQ=str(root / "seq"))
-            run = subprocess.run(["bash", str(script), image, "123-1"], env=env, capture_output=True, timeout=10)
+            run = subprocess.run(["bash", str(script), image, "123-1", "0" * 40], env=env, capture_output=True, timeout=10)
             return run, (root / "seq").read_text().splitlines(), {
                 state: (root / state).exists() for state in ("game.on", "maintenance.on", "deployed-image.txt")
             }
@@ -96,12 +107,12 @@ if action == 'create':
         self.assertEqual({"game.on": True, "maintenance.on": False, "deployed-image.txt": True}, state)
 
     def test_preflight_leaves_game_online(self):
-        for failure in ("pull", "create", "traffic", "existing"):
+        for failure in ("pull", "revision", "candidate", "create", "traffic", "existing"):
             with self.subTest(failure=failure):
                 run, seq, state = self.simulate(failure)
                 self.assertNotEqual(0, run.returncode)
                 self.assertNotIn("backup:rotate", seq)
-                if failure in ("pull", "create"):
+                if failure in ("pull", "revision", "candidate", "create"):
                     self.assertNotIn("up -d --no-deps --wait --wait-timeout 45 maintenance", seq)
                 self.assertNotIn("stop app", seq)
                 self.assertTrue(state["game.on"])
@@ -109,7 +120,7 @@ if action == 'create':
                 self.assertFalse(state["deployed-image.txt"])
 
     def test_failures_hold_maintenance(self):
-        for failure in ("migration", "workers", "public"):
+        for failure in ("migration", "workers", "running_image", "public"):
             with self.subTest(failure=failure):
                 run, seq, state = self.simulate(failure)
                 self.assertNotEqual(0, run.returncode)

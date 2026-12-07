@@ -2,6 +2,10 @@ name: Deploy Genesis Reborn
 on:
   workflow_dispatch:
     inputs:
+      ci_run:
+        description: 'Identifiant de la CI Alpha ayant publié le digest'
+        type: string
+        required: true
       digest:
         description: 'Digest publié par la CI (sha256:...)'
         required: true
@@ -11,11 +15,47 @@ concurrency:
   group: genesis-production
   cancel-in-progress: false
 jobs:
+  verify:
+    name: Vérifier la CI Alpha et le digest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    env:
+      CI_RUN: ${{ inputs.ci_run }}
+      DIGEST: ${{ inputs.digest }}
+    steps:
+      - name: Exiger une livraison depuis Alpha
+        run: test "$GITHUB_REF" = refs/heads/alpha
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Lire l’exécution et la branche candidates
+        id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$CI_RUN" =~ ^[1-9][0-9]*$ && "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN" > "$RUNNER_TEMP/run.json"
+          echo "attempt=$(jq -er '.run_attempt | numbers' "$RUNNER_TEMP/run.json")" >> "$GITHUB_OUTPUT"
+          echo "ALPHA_HEAD=$(gh api "repos/$GITHUB_REPOSITORY/branches/alpha" --jq .commit.sha)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.ci_run }}
+          name: release-${{ inputs.ci_run }}-${{ steps.ci.outputs.attempt }}
+          path: ${{ runner.temp }}/proof
+      - name: Comparer le reçu de publication, la CI, la branche et le digest
+        run: |
+          python3 scripts/verify-release.py "$RUNNER_TEMP/run.json" "$RUNNER_TEMP/proof/release.txt"
+          printf 'CI validée [%s](%s/%s/actions/runs/%s) · commit `%s` · digest `%s`\n' "$CI_RUN" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$CI_RUN" "$GITHUB_SHA" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
   deploy:
-    if: github.ref == 'refs/heads/alpha' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: verify
+    if: github.ref == 'refs/heads/alpha' && needs.verify.result == 'success'
     environment: production
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Deploy immutable image over SSH
@@ -44,11 +84,11 @@ jobs:
           cp scripts/{db-backup.sh,backup-tools.py,deploy-backup.py,db-restore.sh} "$payload/deploy-tools/scripts/"
           [[ "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*-[1-9][0-9]*$ ]]
           tar -C "$payload" -czf - . | ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" \
-            "image='ghcr.io/${REPOSITORY,,}@$DIGEST'; run='$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT';" '
+            "image='ghcr.io/${REPOSITORY,,}@$DIGEST'; run='$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT'; sha='$GITHUB_SHA';" '
               set -eu
               cd /opt/docker-compose/genesis-reborn
               stage=$(mktemp -d .incoming.XXXXXXXXXX)
               trap "rm -rf -- $stage" EXIT
               tar -C "$stage" -xzf -
-              bash "$stage/deploy.sh" "$image" "$run"
+              bash "$stage/deploy.sh" "$image" "$run" "$sha"
             '

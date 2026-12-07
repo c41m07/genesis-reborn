@@ -433,6 +433,8 @@ Les fichiers `.env`, `.env.local`, `.env.prod` et les secrets sont exclus par [.
 | `LOCAL_UID`, `LOCAL_GID` | Identifiants utilisés lors de la construction et par les processus locaux ; défaut 1000. |
 | `OPS_ALERT_*` | Activation, destination privée et seuils des alertes ; envois désactivés par défaut. |
 
+Le déploiement manuel associe le digest à une CI Alpha complète, vérifie la sauvegarde MariaDB avant la maintenance et applique la rotation après le contrôle HTTPS public. [Chaîne de livraison et reprise](docs/DEPLOIEMENT.md#audit-du-7-décembre-2026).
+
 Les variables de l’image et du proxy de production (`APP_IMAGE`, `APP_DOMAIN`, `TRAEFIK_CERTRESOLVER`, `SYMFONY_TRUSTED_PROXIES`) sont documentées dans [DEPLOIEMENT.md](docs/DEPLOIEMENT.md). Les paramètres de sauvegarde sont maintenus dans [SAUVEGARDES.md](docs/SAUVEGARDES.md). Aucun fournisseur SMTP de production ni destinataire privé n’est imposé par ce README.
 
 Les huit fonctionnalités de jeu se choisissent dans **Admin → Univers**, à la création ou dans **Gérer → Règles de jeu**. Un choix enregistré s’applique à cet univers sans modification du fichier d’environnement ni redémarrage. Les cinq anciens paramètres d’ouverture restent des valeurs de repli pour les univers dont le réglage n’a pas encore été enregistré. [Fonctionnalités et valeurs par défaut](docs/REGLES.md#fonctionnalités-par-univers).
