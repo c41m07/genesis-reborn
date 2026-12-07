@@ -1,5 +1,18 @@
 # Latence de Flottes et de la production
 
+## Ouverture de Galaxie — 7 décembre 2026
+
+Mesure du GET authentifié `/carte-v2` depuis `05df6274`. La comparaison conserve la même MariaDB jetable, les mêmes comptes, colonies et découvertes, et une horloge fixe. PHP 8.4, Symfony en environnement test sans débogage, cache applicatif et OPcache chauds. Après un premier GET de chauffe pour chaque compte et version, médiane de sept ouvertures. Le compteur de session MariaDB compte les instructions du traitement Symfony, hors sondes de mesure. Le temps serveur va de l’entrée dans le noyau Symfony au retour de la réponse HTML.
+
+| Compte synthétique | Temps serveur médian | Requêtes SQL | Navigation jusqu’au premier dessin de la carte |
+| --- | ---: | ---: | ---: |
+| 3 systèmes connus, 20 planètes, 5 autres commandants | 163 → 137 ms | 197 → 138 | 557 → 481 ms |
+| 48 systèmes connus, 297 planètes, 25 autres commandants | 431 → 234 ms | 999 → 391 | 931 → 679 ms |
+
+La dernière colonne provient d’une série distincte de sept navigations Chromium locales à chaud, à 1 440 × 900. Le marqueur est la seconde animation frame suivant le premier dessin du canvas de Galaxie. Les HTML non compressés occupent environ 200 et 891 ko dans les deux versions. Les listes de systèmes, de planètes et de liens Attaquer correspondent avant et après (9 et 121 liens).
+
+Un passage de diagnostic distinct attribue au calcul des scores 56 puis 216 lectures selon le compte, contre 24 dans les deux cas après correction, bandeau compris. Les recherches individuelles d’occupation passent de 28 et 417 à zéro dans ce scénario. La carte partage les occupations lues par groupes de 250 planètes. Elle résout d’abord les interdictions et les cas propres à la planète, puis charge en lot les scores des défenseurs encore à départager. Les devis et départs relisent les règles sur le serveur. Les latences réseau, la charge et les durées de production restent non mesurées.
+
 ## Parcours vérifiés le 1er décembre 2026
 
 Le scénario Flottes cherche un commandant par pseudo dans les destinations découvertes. Dans le chantier spatial, le joueur saisit une quantité puis utilise Max. Dans Bâtiments, il lance une mine et attend le retour sur la page qui affiche sa file.

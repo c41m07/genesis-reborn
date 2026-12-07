@@ -33,7 +33,7 @@ final class LeaderboardService
         return $this->scoreRows($membership, [$membership])[0] ?? null;
     }
 
-    /** @param list<int> $ids Participations visibles sur la page du classement. */
+    /** @param list<int> $ids Participations sélectionnées dans l’univers du demandeur. */
     public function scoresForMembers(PlayerUniverse $viewer, array $ids): array
     {
         $members = $this->repo->membershipIdentities($viewer->universe, $ids);

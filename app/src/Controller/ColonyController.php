@@ -591,7 +591,6 @@ final class ColonyController extends AbstractController
                 $mapCorridorError = $error->getMessage();
             }
         }
-        $mapAttacks = [];
         $mapStock = [];
         $mapFleetLimit = max(1, (int) ($catalog->forUniverse($m->universe)['limits']['max_fleet_size'] ?? 1000000));
         if ($mapOrigin) {
@@ -648,28 +647,20 @@ final class ColonyController extends AbstractController
         $guildFlightFilterAvailable = false;
         $campaignTraffic = [];
         $marketTraffic = [];
-        $mapOccupations = [];
+        $mapOccupations = $this->occupations->catalogueOccupations($discoveredPlanets);
+        $mapAttacks = $mapOrigin !== null && $mapCorridorError === null
+            ? $this->combats->mapAttackDecisions($m, $discoveredPlanets, $mapOccupations)
+            : [];
         $mapConquerable = [];
         $mapReinforceable = [];
-        // Partager les lectures de protection par commandant, comme dans le sélecteur de destinations.
-        $attackFilter = $mapOrigin !== null && $mapCorridorError === null
-            ? $this->combats->attackFilter($m, candidates: $discoveredPlanets)
-            : null;
-        foreach ($systems as $row) {
-            foreach ($row['planets'] as $planet) {
-                if ($attackFilter !== null && ($planet->npcPlanet || $planet->owner !== null) && $planet->owner?->id !== $m->id) {
-                    $mapAttacks[$planet->id] = $attackFilter($planet);
+        if (!$mapIntergalactic) {
+            foreach ($discoveredPlanets as $planet) {
+                $occupation = $mapOccupations[$planet->id];
+                if ($planet->npcPlanet || $planet->owner?->isForgotten()) {
+                    $mapConquerable[$planet->id] = $this->combats->canConquerWithOccupation($m, $planet, $occupation);
                 }
-                if (!$mapIntergalactic && ($planet->npcPlanet || $planet->owner?->isForgotten())) {
-                    $mapConquerable[$planet->id] = $this->combats->canConquer($m, $planet);
-                }
-                $occupation = $this->occupations->activeFor($planet);
-                if ($occupation === null) {
-                    continue;
-                }
-                $mapOccupations[$planet->id] = $occupation;
-                if (!$mapIntergalactic) {
-                    $mapReinforceable[$planet->id] = $this->combats->canDefend($m, $planet);
+                if ($occupation !== null) {
+                    $mapReinforceable[$planet->id] = $this->occupations->canReinforceOccupation($m, $occupation);
                 }
             }
         }
