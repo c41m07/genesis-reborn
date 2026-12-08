@@ -284,6 +284,20 @@ test('Le récapitulatif suit la composition sous la barre de ressources', async 
     for (const [width, height] of [[1920, 1080], [768, 900], [390, 844], [320, 680]]) {
         await page.setViewportSize({ width, height });
         await expect(recap).toBeVisible();
+        const totals = await recap.locator('.core-fleet-recap-total').evaluate(panel => {
+            const count = panel.firstElementChild.getBoundingClientRect();
+            const points = panel.lastElementChild.getBoundingClientRect();
+            const style = getComputedStyle(panel);
+            return {
+                gap: points.left - count.right,
+                centerOffset: (points.top + points.bottom - count.top - count.bottom) / 2,
+                rightInset: panel.getBoundingClientRect().right - points.right,
+                padding: parseFloat(style.paddingRight) + parseFloat(style.borderRightWidth),
+            };
+        });
+        expect(totals.gap).toBeGreaterThan(0);
+        expect(Math.abs(totals.centerOffset)).toBeLessThan(1);
+        expect(totals.rightInset).toBeCloseTo(totals.padding, 0);
         const start = await page.locator('.core-fleet-composition-layout').evaluate(layout =>
             layout.getBoundingClientRect().top + window.scrollY);
         for (const distance of [80, 240]) {
