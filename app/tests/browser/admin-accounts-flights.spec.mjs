@@ -261,41 +261,59 @@ test('Flottes actives : aller, retour, noms longs et thème clair', async ({ pag
 
 
 test('Relais admin : échéance, retard, nature inconnue et lecture mobile sans jeton', async ({page}, testInfo) => {
+  test.setTimeout(90_000);
   await enter(page, true);
-  const token=crypto.randomUUID();
-  runIsolatedSql(process.env.BROWSER_ROUTER, `INSERT INTO outbox_message (kind,target_id,token,due_at) VALUES ('diagnostic_test',987654,'${token}',UTC_TIMESTAMP()-INTERVAL 5 MINUTE),
-    ('combat_sim_expiration',987654,'${token}',UTC_TIMESTAMP()+INTERVAL 1 DAY),
-    ('advent_capture',987654,'${token}',UTC_TIMESTAMP()+INTERVAL 1 DAY)`);
-  await page.goto('/admin/exploitation');
-  const details=page.locator('.admin-operations details');
-  await details.locator('summary').focus();await page.keyboard.press('Enter');
-  const relayId = Number(queryIsolatedSql(process.env.BROWSER_ROUTER, "SELECT id FROM outbox_message WHERE kind='diagnostic_test' AND target_id=987654"));
-  expect(relayId).toBeGreaterThan(0);
-  const rows = details.getByRole('region', { name: 'Relais en attente, tableau défilant' });
-  const summary = details.getByRole('region', { name: 'Échéances par nature de relais' });
-  for (const label of ['Expiration des simulations de combat', 'Inscription des participants à l’Avent']) {
-    await expect(summary.getByRole('rowheader', { name: label, exact: true })).toBeVisible();
-    const scheduled = rows.getByRole('row').filter({ has: page.getByRole('cell', { name: label, exact: true }) });
-    await expect(scheduled.locator('[data-label="Diagnostic"]')).toHaveText(/Échéance future.*Le relais attend l’échéance/);
-  }
-  const row = rows.getByRole('row').filter({ has: page.getByRole('rowheader', { name: '#'+relayId, exact: true }) });
-  await expect(row.getByRole('cell', { name: '#987654', exact: true })).toBeVisible();
-  await expect(row.getByRole('cell', { name: /3\d{2} s/ })).toBeVisible();
-  await expect(row.getByRole('cell', { name: /Examen humain requis.*Aucune reprise proposée/ })).toBeVisible();
-  await expect(details).toContainText('ne sont pas enregistrées');
-  await expect(details).not.toContainText(token);
-  for(const width of [1440,768,390]) {
-    await page.setViewportSize({width,height:900});
-    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await expect(row).toBeVisible();
-    await row.scrollIntoViewIfNeeded();
-    if(width===390) {
-      // La fiche mobile conserve les six colonnes, diagnostic compris.
-      await expect(row.locator('th, td')).toHaveCount(6);
-      await expect(row.locator('[data-label="Nature"]')).toContainText('Autres traitements');
-      await expect(row.locator('[data-label="Cible"]')).toContainText('#987654');
-      expect(await row.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  const project = process.env.BROWSER_ROUTER;
+  expect(project).toMatch(/^genesis-browser-test-[0-9]+-[0-9]+$/);
+  const compose = ['compose', '-p', project, '--env-file', '.env.local', '-f', 'compose.yaml', '-f', 'compose.browser-test.yaml'];
+  if (process.env.BROWSER_PERSISTENCE === '1') compose.push('-f', 'compose.browser-persistence.yaml');
+  const consumers = ['relay', 'worker', 'simulation-worker', 'notifier'];
+  const docker = (...args) => execFileSync('docker', [...compose, ...args], { timeout: 45_000, stdio: 'pipe' });
+
+  // Figer la file jetable de ce scénario, sans modifier la limite ni le tri côté serveur.
+  docker('stop', '--timeout', '3', ...consumers);
+  try {
+    runIsolatedSql(project, 'DELETE FROM outbox_message');
+    const token=crypto.randomUUID();
+    runIsolatedSql(project, `INSERT INTO outbox_message (kind,target_id,token,due_at) VALUES ('diagnostic_test',987654,'${token}',UTC_TIMESTAMP()-INTERVAL 5 MINUTE),
+      ('combat_sim_expiration',987654,'${token}',UTC_TIMESTAMP()+INTERVAL 1 DAY),
+      ('advent_capture',987654,'${token}',UTC_TIMESTAMP()+INTERVAL 1 DAY)`);
+    runIsolatedSql(project, `INSERT INTO outbox_message (kind,target_id,token,due_at)
+      SELECT 'native_npc', id, UUID(), UTC_TIMESTAMP()+INTERVAL 2 DAY FROM planet ORDER BY id LIMIT 25`);
+    await page.goto('/admin/exploitation');
+    const details=page.locator('.admin-operations details');
+    await details.locator('summary').focus();await page.keyboard.press('Enter');
+    const relayId = Number(queryIsolatedSql(project, "SELECT id FROM outbox_message WHERE kind='diagnostic_test' AND target_id=987654"));
+    expect(relayId).toBeGreaterThan(0);
+    const rows = details.getByRole('region', { name: 'Relais en attente, tableau défilant' });
+    const summary = details.getByRole('region', { name: 'Échéances par nature de relais' });
+    await expect(rows.getByRole('rowheader', { name: /^#\d+$/ })).toHaveCount(20);
+    for (const label of ['Expiration des simulations de combat', 'Inscription des participants à l’Avent']) {
+      await expect(summary.getByRole('rowheader', { name: label, exact: true })).toBeVisible();
+      const scheduled = rows.getByRole('row').filter({ has: page.getByRole('cell', { name: label, exact: true }) });
+      await expect(scheduled.locator('[data-label="Diagnostic"]')).toHaveText(/Échéance future.*Le relais attend l’échéance/);
     }
-    await page.screenshot({path:testInfo.outputPath(`pending-relays-${width}.png`),animations:'disabled'});
+    const row = rows.getByRole('row').filter({ has: page.getByRole('rowheader', { name: '#'+relayId, exact: true }) });
+    await expect(row.getByRole('cell', { name: '#987654', exact: true })).toBeVisible();
+    await expect(row.getByRole('cell', { name: /3\d{2} s/ })).toBeVisible();
+    await expect(row.getByRole('cell', { name: /Examen humain requis.*Aucune reprise proposée/ })).toBeVisible();
+    await expect(details).toContainText('ne sont pas enregistrées');
+    await expect(details).not.toContainText(token);
+    for(const width of [1440,768,390]) {
+      await page.setViewportSize({width,height:900});
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await expect(row).toBeVisible();
+      await row.scrollIntoViewIfNeeded();
+      if(width===390) {
+        // La fiche mobile conserve les six colonnes, diagnostic compris.
+        await expect(row.locator('th, td')).toHaveCount(6);
+        await expect(row.locator('[data-label="Nature"]')).toContainText('Autres traitements');
+        await expect(row.locator('[data-label="Cible"]')).toContainText('#987654');
+        expect(await row.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      }
+      await page.screenshot({path:testInfo.outputPath(`pending-relays-${width}.png`),animations:'disabled'});
+    }
+  } finally {
+    docker('up', '-d', ...consumers);
   }
 });
