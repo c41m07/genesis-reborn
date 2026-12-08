@@ -351,8 +351,6 @@ body[data-theme=light] .catalog-workspace .catalog-build-action.primary:not(:dis
 .catalog-workspace .core-construction-cost .building-costs > span.insufficient { border-color:currentColor; }
 .catalog-workspace .core-construction-cost .building-costs > span[hidden] { display:none; }
 .catalog-workspace .core-unit-details .card-benefits { margin:8px 0 0; }
-.core-unit-price { list-style:none; padding:0; margin:0; }
-.core-unit-price li { margin:4px 0; }
 .catalog-workspace .catalog-condensed .core-unit-gain { grid-area:1/2; }
 .catalog-workspace .catalog-condensed .core-unit-details { grid-area:2/2; }
 .catalog-workspace .catalog-condensed .core-unit-details .card-benefits { grid-area:auto; }

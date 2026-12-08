@@ -145,13 +145,13 @@ final class CatalogueDetailsTest extends KernelTestCase
         self::assertStringContainsString('Vos recherches sont incluses',$html);
         self::assertStringNotContainsString('Prix unitaire', $html);
         $quoted = $twig->render('ui/catalogue_benefits.html.twig', [
-            'card' => ['maximum' => false, 'benefits' => array_values($rows), 'costs' => ['metal' => 987, 'nano' => 0]],
+            'card' => ['maximum' => false, 'benefits' => array_values($rows), 'costs' => ['metal' => 987, 'nano' => 0], 'scorePoints' => 42],
             'group' => 'ships', 'd' => $definition,
             'resources' => ['metal' => ['label' => 'Métal'], 'nano' => ['label' => 'Nano']],
         ]);
-        self::assertStringContainsString('Prix unitaire', $quoted);
-        self::assertStringContainsString('Métal : <strong>987</strong>', $quoted);
-        self::assertStringNotContainsString('Nano : <strong>', $quoted);
+        self::assertStringNotContainsString('prix unitaire', strtolower($quoted));
+        self::assertStringNotContainsString('987', $quoted);
+        self::assertStringContainsString('Points pour une unité', $quoted);
         self::assertStringContainsString('876,25', $quoted);
     }
 

@@ -55,6 +55,10 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
         for (const group of ['buildings', 'technologies', 'ships', 'defenses']) {
             await page.goto(`${user.path}?section=${group}`);
             await expect(page.locator('.building-catalog-ready')).toBeVisible();
+            if (group === 'buildings') {
+                const gain = page.locator('#item-mine_metal-basic [data-catalogue-main-gain]');
+                await expect(gain.locator(':scope > span')).toHaveText('Production de métal');
+            }
             if (group === 'defenses') {
                 const attack = page.locator('#item-ground_turret_anti_light-basic [data-catalogue-main-gain]');
                 await expect(attack).toContainText('Attaque moyenne');
@@ -79,7 +83,19 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
             expect((await second.boundingBox()).y).toBeGreaterThanOrEqual((await first.boundingBox()).y + (await first.boundingBox()).height);
             await expect(first.locator('.building-rank:not([hidden]) .catalog-card-art')).toBeVisible();
             if (group === 'ships' || group === 'defenses') {
-                const heading = first.getByRole('tabpanel').locator('.catalogue-card-identity');
+                const panel = first.getByRole('tabpanel');
+                const details = panel.locator('.core-unit-details');
+                await expect(details.locator('summary')).toHaveText('Détails');
+                await details.locator('summary').press('Enter');
+                await expect(details.locator('[data-construction-quantity-target="points"]')).toBeVisible();
+                await expect(details).not.toContainText(/prix unitaire/i);
+                await details.locator('summary').press('Enter');
+                await panel.getByRole('button', {name: /^Informations sur/}).press('Enter');
+                const dialog = page.getByRole('dialog');
+                await expect(dialog.getByRole('heading', {name: 'Durée de construction'})).toBeVisible();
+                await expect(dialog.locator('.catalog-info-costs')).toHaveCount(0);
+                await page.keyboard.press('Escape');
+                const heading = panel.locator('.catalogue-card-identity');
                 const field = heading.getByRole('spinbutton', { name: 'Quantité' });
                 await field.click();
                 await expect(field).toBeFocused();
@@ -139,18 +155,14 @@ test('L7B : manques multiples, devis de lot et suivi dépliable conservés aprè
     await expect(ship.locator('[data-catalogue-main-gain]')).toContainText('Attaque moyenne');
     await expect(ship.locator('[data-catalogue-main-gain] strong')).toContainText('par round');
     await expect(ship.getByRole('button', { name: 'Construire : Chasseur de patrouille × 1', exact: true })).toBeVisible();
-    await expect(ship.locator('.core-unit-price')).toBeHidden();
-    const unitMetalPrice = Number((await ship.locator('.building-costs>[data-resource=metal]').getAttribute('title')).split(' : ')[1].replace(/\s/g, ''));
     await ship.getByLabel('Quantité', { exact: true }).fill('5');
     const previewResponse = page.waitForResponse(response => response.url().includes('/construction-maximum'));
     await ship.getByLabel('Quantité', { exact: true }).press('Tab');
     const preview = await (await previewResponse).json();
     await expect(ship.locator('[data-construction-quantity-target=costHeading]')).toHaveText('Coût du lot × 5');
     await ship.locator('.core-unit-details summary').click();
-    const unitMetalDetail = ship.locator('.core-unit-price li').filter({ hasText: 'Métal' });
-    await expect(unitMetalDetail).toBeVisible();
-    const detailAmount = await unitMetalDetail.locator('strong').innerText();
-    expect(Number(detailAmount.replace(/\s/g, ''))).toBe(unitMetalPrice);
+    await expect(ship.locator('.core-unit-details')).not.toContainText(/prix unitaire/i);
+    await expect(ship.locator('.card-benefits [data-construction-quantity-target="points"]')).toBeVisible();
     await ship.locator('.core-unit-details summary').click();
     for (const [resource, amount] of Object.entries(preview.costs).filter(([,amount]) => amount > 0)) {
         const title = await ship.locator(`.building-costs>[data-resource=${resource}]`).getAttribute('title');
@@ -224,10 +236,6 @@ test('L7B : manques multiples, devis de lot et suivi dépliable conservés aprè
     const fullOrder = ['metal', 'nano', 'hydrogen', 'antimatter', 'electricity'];
     expect(await unavailable.locator('.building-costs > [data-resource]').evaluateAll(cells => cells.map(cell => cell.dataset.resource)))
         .toEqual(fullOrder);
-    await unavailable.locator('.core-unit-details summary').click();
-    expect(await unavailable.locator('.core-unit-price li').evaluateAll(cells => cells.map(cell => cell.dataset.resource)))
-        .toEqual(fullOrder);
-    await unavailable.locator('.core-unit-details summary').click();
     await expect(unavailable.getByRole('button', { name: /Max :/ })).toBeDisabled();
     const unavailableResponse = page.waitForResponse(response => response.url().includes('/construction-maximum'));
     const unavailableQuantity = unavailable.getByLabel('Quantité', { exact: true });
