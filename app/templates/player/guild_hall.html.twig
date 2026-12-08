@@ -25,11 +25,10 @@
                                 <input type="hidden" name="hall" value="{{ hall.id }}">
                                 <input type="hidden" name="member" value="{{ sharing_member.id }}">
                                 <button type="submit" class="secondary d-inline-flex align-items-center gap-2" role="switch"
-                                        aria-checked="{{ sharing_member.shareProduction ? 'true' : 'false' }}" aria-describedby="share-help"
+                                        aria-checked="{{ sharing_member.shareProduction ? 'true' : 'false' }}"
                                         name="enabled" value="{{ sharing_member.shareProduction ? '0' : '1' }}" {{ not may_act ? 'disabled' }}>
                                     Partager ma production avec le Hall <span class="building-switch-track" aria-hidden="true"></span>
                                 </button>
-                                <small id="share-help">Le Hall reçoit 1 % des matériaux produits sur vos colonies, dans la limite de sa capacité.</small>
                             </form>
                         {% endif %}
                         <div class="guild-hall-actions">

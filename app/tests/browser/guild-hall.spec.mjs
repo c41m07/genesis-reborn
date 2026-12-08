@@ -278,6 +278,7 @@ test('Hall installé : chaque membre peut régler son partage de production au c
         ON DUPLICATE KEY UPDATE solar_system_id=VALUES(solar_system_id),placed_at=UTC_TIMESTAMP()`);
     await page.goto('/guildes/hall');
     const sharing = page.getByRole('switch', {name:'Partager ma production avec le Hall'});
+    await expect(sharing).toHaveAccessibleDescription('');
     for (const [width, checked] of [[1440, true], [390, false]]) {
         await page.setViewportSize({width, height:900});
         await expect(sharing).toHaveAttribute('aria-checked', String(checked));
