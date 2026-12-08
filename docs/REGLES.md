@@ -26,6 +26,8 @@ Le PNJ paie ses commandes avec ses stocks. Sa production est multipliée par cin
 
 Dès le niveau 5, il peut envoyer ses vaisseaux armés contre une colonie de sa galaxie. Les protections du joueur et les rapports de force s’appliquent. Dans un univers, chaque commandant dispose de trois places d’attaques PNJ reçues pour toutes ses colonies réunies. Une place est réservée au départ et se libère 24 heures après l’impact. Le combat produit un rapport privé pour le défenseur.
 
+Coloniser une position libérée par destruction d’un monde PNJ ne donne pas accès aux anciens rapports de cette destruction ou de l’occupation qui la préparait. Les participants gardent l’accès à leur rapport privé.
+
 ## Lecture des systèmes sur la carte galactique
 
 Un système découvert présente neuf secteurs de 40°. Le premier commence à midi et les suivants correspondent aux positions 2 à 9 dans le sens horaire. Une colonie personnelle est cyan. Pour les autres joueurs, la couleur reprend la relation prioritaire du classement. Un joueur neutre est gris, une position inhabitée est transparente. Le mode PNJ colore chaque planète PNJ selon son propre niveau. Les filtres peuvent masquer le remplissage d’un secteur.

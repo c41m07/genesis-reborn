@@ -1086,19 +1086,26 @@ final class GameRepository
             ->getQuery()->getArrayResult();
     }
 
+    public function combatReportVisible(PlayerUniverse $membership, int $id): bool
+    {
+        return $this->em->getConnection()->fetchOne(
+            'SELECT 1 '.CombatReportAccess::SOURCE.' WHERE r.id = :id AND '.CombatReportAccess::VISIBLE,
+            ['id' => $id, 'member' => $membership->id, 'universe' => $membership->universe->id],
+        ) !== false;
+    }
+
     public function combatLogsFor(PlayerUniverse $membership, int $limit = 50): array
     {
-        return $this->em->createQueryBuilder()
-            ->select('DISTINCT l')->from(CombatLog::class, 'l')
-            ->join('l.combatEvent', 'e')
-            ->join('e.planet', 'p')
-            ->leftJoin(CombatParticipant::class, 'cp', 'WITH', 'cp.combatEvent = e')
-            ->where('(cp.playerUniverse = :membership OR p.owner = :membership)')
-            ->andWhere(ReportArchiveRepository::notRemovedDql('l.id', 'combat', ':membership'))
-            ->setParameter('membership', $membership)
-            ->orderBy('l.resolvedAt', 'DESC')
-            ->setMaxResults(max(1, min(100, $limit)))
-            ->getQuery()->getResult();
+        $ids = $this->em->getConnection()->fetchFirstColumn(
+            'SELECT r.id '.CombatReportAccess::SOURCE.' WHERE '.CombatReportAccess::VISIBLE."
+            AND NOT EXISTS (SELECT 1 FROM report_archive a WHERE a.report_id = r.id AND a.kind = 'combat'
+                            AND a.player_universe_id = :member AND a.removed_at IS NOT NULL)
+            ORDER BY r.resolved_at DESC, r.id DESC LIMIT " .max(1, min(100, $limit)),
+            ['member' => $membership->id, 'universe' => $membership->universe->id],
+        );
+
+        return $ids === [] ? [] : $this->em->getRepository(CombatLog::class)
+            ->findBy(['id' => $ids], ['resolvedAt' => 'DESC', 'id' => 'DESC']);
     }
 
     /** @return list<PlanetResource> */

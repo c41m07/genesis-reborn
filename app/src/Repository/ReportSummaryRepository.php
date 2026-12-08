@@ -21,19 +21,13 @@ final class ReportSummaryRepository
         if ($ids === []) {
             return [];
         }
-        $rows = $this->em->getConnection()->fetchAllAssociative(<<<'SQL'
-        SELECT r.id, r.outcome, r.resolved_at, e.planet_id,
-               COALESCE(JSON_LENGTH(r.snapshot, '$.participants'), 0) AS participant_count
-        FROM combat_log r
-        JOIN combat_event e ON e.id = r.combat_event_id
-        JOIN planet p ON p.id = e.planet_id
-        JOIN solar_system s ON s.id = p.solar_system_id
-        JOIN galaxy g ON g.id = s.galaxy_id
-        WHERE r.id IN (:ids) AND g.universe_id = :universe
-          AND (p.owner_id = :viewer OR EXISTS (
-              SELECT 1 FROM combat_participant cp WHERE cp.combat_event_id = e.id AND cp.player_universe_id = :viewer
-          ))
-        SQL, ['ids' => $ids, 'universe' => $viewer->universe->id, 'viewer' => $viewer->id], ['ids' => ArrayParameterType::INTEGER]);
+        $rows = $this->em->getConnection()->fetchAllAssociative(
+            "SELECT r.id, r.outcome, r.resolved_at, e.planet_id,
+                    COALESCE(JSON_LENGTH(r.snapshot, '$.participants'), 0) AS participant_count "
+            .CombatReportAccess::SOURCE.' WHERE r.id IN (:ids) AND '.CombatReportAccess::VISIBLE,
+            ['ids' => $ids, 'universe' => $viewer->universe->id, 'member' => $viewer->id],
+            ['ids' => ArrayParameterType::INTEGER],
+        );
         if ($rows === []) {
             return [];
         }
