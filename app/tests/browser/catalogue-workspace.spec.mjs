@@ -158,12 +158,15 @@ test('L7B : manques multiples, devis de lot et suivi dépliable conservés aprè
     }
     await page.evaluate(() => window.dispatchEvent(new Event('genesis:refresh')));
     await expect(ship.getByLabel('Quantité', { exact: true })).toHaveValue('5');
+    await expect(ship.locator('.card-benefits [data-construction-quantity-target="points"]')).toHaveText('150');
     await capture(page, info, 'lot-cinq-unites', 1440);
     await ship.getByRole('button', { name: 'Construire : Chasseur de patrouille × 5', exact: true }).click();
     const queue = page.locator('[data-catalog-disclosure=queue-shipyard]');
     await expect(queue).toHaveAttribute('data-queue-occupied', 'true');
     await expect(queue.locator(':scope>summary')).toContainText('1 en cours');
-    await expect(ship.getByRole('button', { name: 'Ajouter à la file : Chasseur de patrouille × 1', exact: true })).toBeVisible();
+    const queuedAction = ship.getByRole('button', { name: 'Ajouter : Chasseur de patrouille × 1', exact: true });
+    await expect(queuedAction).toBeVisible();
+    await expect(queuedAction.locator('.catalog-action-label > span').first()).toHaveCSS('white-space', 'nowrap');
     await queue.locator(':scope>summary').click();
     await expect(queue.locator('.queue-detail-list')).toContainText('× 5');
     await expect(queue.getByRole('link', { name: /Préparer l’annulation/ })).toBeVisible();

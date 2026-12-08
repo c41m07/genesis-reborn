@@ -50,8 +50,13 @@ final class RelationResolver
 
     public function guild(PlayerUniverse $p): ?Guild
     {
-        $guild = $p->isPlayerControlled() ? $this->repo->one(GuildMember::class, ['playerUniverse' => $p])?->guild : null;
-        return $guild?->archivedAt === null ? $guild : null;
+        return $this->guildMembership($p)?->guild;
+    }
+
+    public function guildMembership(PlayerUniverse $p): ?GuildMember
+    {
+        $member = $p->isPlayerControlled() ? $this->repo->one(GuildMember::class, ['playerUniverse' => $p]) : null;
+        return $member !== null && $member->guild->archivedAt === null && $member->guild->universe->id === $p->universe->id ? $member : null;
     }
 
     public function guildStatus(?Guild $a, ?Guild $b): string

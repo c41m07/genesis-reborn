@@ -14,15 +14,18 @@
 {% include 'fleet/_steps.html.twig' only %}
 <p class="fleet-wizard-error" role="alert" data-fleet-wizard-target="error" hidden></p>
 <section class="fleet-wizard-panel" id="fleet-step-{{ f.id }}-1" data-fleet-wizard-target="step" data-step="1" aria-labelledby="fleet-step-title-{{ f.id }}-1">
-    <h3 id="fleet-step-title-{{ f.id }}-1" tabindex="-1">Composez votre flotte</h3>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <h3 id="fleet-step-title-{{ f.id }}-1" tabindex="-1">Composez votre flotte</h3>
+                {% if not tutorial_spy %}<button type="button" class="secondary" hidden data-fleet-quantity-target="progressiveMax" data-action="fleet-quantity#selectAll">Tout sélectionner</button>{% endif %}
+            </div>
     <p class="muted">Départ depuis {{ f.homePlanet.name }} · sélectionnez les vaisseaux de cette colonie.</p>
     {% if tutorial_spy %}
         <label for="tutorial-probe-{{ f.id }}">Sonde de reconnaissance basique</label>
         <input id="tutorial-probe-{{ f.id }}" type="number" name="ships[probe][basic]" value="1" min="1" max="1" readonly
-               data-fleet-wizard-target="quantity" data-ship-label="Sonde de reconnaissance basique" data-ship-cargo-capacity="{{ ship_cargo_capacities.probe.basic|default(0) }}" data-ship-family="Sonde de reconnaissance" data-ship-type="probe" data-ship-tier="basic">
+               data-fleet-wizard-target="quantity" data-score-materials="{{ fleet_score_materials(catalog.probe, 'basic')|json_encode }}" data-ship-label="Sonde de reconnaissance basique" data-ship-cargo-capacity="{{ ship_cargo_capacities.probe.basic|default(0) }}" data-ship-family="Sonde de reconnaissance" data-ship-type="probe" data-ship-tier="basic">
     {% else %}
         {% include 'fleet/_ship_selection_table.html.twig' with {
-            foldGroups: true, ships: row.ships, catalog: catalog, cargoCapacities: ship_cargo_capacities, fleetId: f.id, fleetLimit: fleet_limit,
+            score: true, foldGroups: true, ships: row.ships, catalog: catalog, cargoCapacities: ship_cargo_capacities, fleetId: f.id, fleetLimit: fleet_limit,
             headingId: 'fleet-step-title-' ~ f.id ~ '-1',
             loaded: loaded_origin == f.homePlanet.id, loadedComposition: loaded_composition
         } only %}

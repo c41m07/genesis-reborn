@@ -10,6 +10,10 @@ Les exemples de commandes visent le développement local, sauf mention explicite
 de la production. Les règles de jeu restent définies dans [REGLES.md](REGLES.md)
 et [DECISIONS.md](DECISIONS.md).
 
+## Production commune au Hall
+
+Le relais des événements parcourt les membres participants par lots de dix, avec une transaction par empire. Après un tour complet, il attend une minute avant le prochain passage. Il traite les échéances de la colonie avant de partager sa production réelle. Chaque règlement avance le même horodatage de stock que les dépenses et crédite le Hall dans la même transaction. Une reprise ou deux lectures au même instant ne créent pas de versement supplémentaire. [Règles de partage](GUIDE_GUILDES_ALLIANCES.md#partage-de-production).
+
 ## Vue d’ensemble et responsabilités
 
 ```text

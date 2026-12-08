@@ -10,7 +10,7 @@ use App\Service\Report\DiplomaticReportWriter;
 use App\Service\Notification\NotificationService;
 final class DiplomacyService
 {
-    public function __construct(private GameRepository $repo,private GameManager $manager,private RelationResolver $relations,private GameCatalog $catalog,private ClockInterface $clock,private EmpireActivityService $activity,private DiplomacyAccessPolicy $access,private GuildProjectService $projects,private GuildHallRepository $guildHalls, private DiplomaticReportWriter $diplomaticReports, private NotificationService $notifications, private GuildCommandReturn $hallReturns) {}
+    public function __construct(private GameRepository $repo,private GameManager $manager,private RelationResolver $relations,private GameCatalog $catalog,private ClockInterface $clock,private EmpireActivityService $activity,private DiplomacyAccessPolicy $access,private GuildProjectService $projects,private GuildHallRepository $guildHalls, private DiplomaticReportWriter $diplomaticReports, private NotificationService $notifications, private GuildCommandReturn $hallReturns, #[\Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure(\App\Service\Guild\GuildProductionCollection::class)] private \Closure $production) {}
     private function lock(PlayerUniverse $m,bool $guildFeature=false): void
     {
         // Verrouiller avec des lectures courantes : une lecture ordinaire avant l’univers
@@ -31,7 +31,7 @@ final class DiplomacyService
             if($this->repo->one(Guild::class,['universe'=>$m->universe,'name'=>$name])) throw new \DomainException('Ce nom de guilde existe déjà.');
             if($this->repo->one(Guild::class,['universe'=>$m->universe,'tag'=>$tag])) throw new \DomainException('Ce tag est déjà utilisé dans cet univers.');
             $g=new Guild();$g->tag=$tag;$g->name=$name;$g->universe=$m->universe;$g->leader=$m;$this->manager->save($g);
-            $member=new GuildMember();$member->guild=$g;$member->playerUniverse=$m;$this->manager->save($member);
+            $member=new GuildMember($this->clock->now());$member->guild=$g;$member->playerUniverse=$m;$this->manager->save($member);
             $this->closeRecruitmentFor($m);
         });
     }
@@ -121,7 +121,7 @@ final class DiplomacyService
                 return;
             }
             $this->assertRecruitable($candidate);
-            $member = new GuildMember();
+            $member = new GuildMember($this->clock->now());
             $member->guild = $guild;
             $member->playerUniverse = $candidate;
             $this->manager->save($member);
@@ -193,6 +193,7 @@ final class DiplomacyService
             foreach ($this->repo->all(GuildJumpPoint::class, ['member' => $member]) as $point) {
                 $point->destabilize($now);
             }
+            ($this->production)()->settle($m, $now);
             $this->hallReturns->evacuateLocked($member->guild, $m, $now);
             $this->manager->remove($member);
         });

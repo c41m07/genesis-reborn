@@ -48,7 +48,7 @@ final class GuildHallController extends AbstractController
         GuildHallConvoyRepository $convoyRepository,
     ): Response
     {
-        [$actor, $guild, $target] = $this->contextForHall();
+        [$actor, $guild, $target, $guildMember] = $this->contextForHall();
         $hall = $this->halls->forGuild($guild);
         $target = $hall?->requiredStrength ?? $target;
         $remaining = $target - ($hall?->strength ?? 0);
@@ -119,7 +119,7 @@ final class GuildHallController extends AbstractController
         $deliveryData = null;
         $manufacturing = null;
         if (($service === 'atelier') && $mayAct && ($warehouseData['enabled'] ?? false) && ($warehouseData['atelier_built'] ?? false)
-            && $policy->allows($game->one(GuildMember::class, ['guild' => $guild, 'playerUniverse' => $actor]), DiplomacyAccessPolicy::ATELIER_DELIVERY)) {
+            && $policy->allows($guildMember, DiplomacyAccessPolicy::ATELIER_DELIVERY)) {
             $deliveryData = $delivery->describe($actor, $hall);
             $manufacturing = [
                 'colonies' => $game->planets($actor->universe, $actor),
@@ -200,6 +200,7 @@ final class GuildHallController extends AbstractController
             'ordinary_limit' => $limits['ordinary'],
             'qualifies_from' => $limits['qualifiesFrom'],
             'resource_fields' => $this->funding->fields($maximum),
+            'sharing_member' => ($warehouseData['enabled'] ?? false) ? $guildMember : null,
             'may_act' => $mayAct,
             'may_place' => $mayPlace,
             'colonies' => $maximum > 0 ? $game->colonyChoices($actor) : [],
@@ -221,6 +222,26 @@ final class GuildHallController extends AbstractController
         return $this->render('player/_guild_dock_lots.html.twig', [
             'queue' => $dock->queue($actor, $hall, $clock->now()),
         ], new Response(headers: ['Cache-Control' => 'private, no-store']));
+    }
+
+    #[Route('/guildes/hall/partage', name: 'app_guild_hall_share', methods: ['POST'])]
+    public function share(Request $request, \App\Service\Guild\GuildProductionCollection $collection): Response
+    {
+        [$actor, $guild] = $this->contextForHall();
+        $hallId = $request->request->getInt('hall');
+        $memberId = $request->request->getInt('member');
+        if (!$this->isCsrfTokenValid('hall_share_'.$hallId.'_'.$memberId, $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException('Formulaire expiré. Rouvrez le Hall.');
+        }
+        try {
+            $enabled = $request->request->getString('enabled');
+            if (!in_array($enabled, ['0', '1'], true)) throw new \DomainException('Choix de partage invalide.');
+            $collection->setPreference($actor, $guild->id, $hallId, $memberId, $enabled === '1');
+            $this->addFlash('success', $enabled === '1' ? 'Votre partage de production est activé.' : 'Votre partage de production est désactivé.');
+        } catch (\DomainException $error) {
+            $this->addFlash('error', $error->getMessage());
+        }
+        return $this->redirectToRoute('app_guild_hall', status: Response::HTTP_SEE_OTHER);
     }
 
     #[Route('/guildes/hall/donner', name: 'app_guild_hall_contribute', methods: ['POST'])]
@@ -581,17 +602,18 @@ final class GuildHallController extends AbstractController
         return (int) $amount;
     }
 
-    /** @return array{PlayerUniverse, Guild, int} */
+    /** @return array{PlayerUniverse, Guild, int, GuildMember} */
     private function contextForHall(): array
     {
         $actor = $this->context->membership();
-        $guild = $this->relations->guild($actor);
+        $member = $this->relations->guildMembership($actor);
+        $guild = $member?->guild;
         $target = $this->funding->target($actor->universe);
         if (!$guild || $target === null || !$this->funding->availableIn($actor->universe)) {
             throw $this->createNotFoundException('Hall de guilde indisponible.');
         }
 
-        return [$actor, $guild, $target];
+        return [$actor, $guild, $target, $member];
     }
     private function returnToService(string $service, array $parameters = []): Response
     {

@@ -95,6 +95,9 @@ test('Flottes : les trois rangs restent alignés et arrivent ensemble au devis, 
     const firstSteps = page.locator('details[data-controller~="first-steps-guide"][open] summary');
     if (await firstSteps.count()) await firstSteps.click();
     const basic = ship(table, 'basic');
+    await form.getByRole('button', { name: 'Tout sélectionner' }).press('Enter');
+    await expect(basic).toHaveValue('7');
+    await expect(form.locator('[data-fleet-quantity-target="points"]')).toHaveText('210');
     await basic.fill('2');
     await ship(table, 'intermediate').fill('2');
     const maximum = table.getByRole('button', { name: /maximum de Chasseur d’assaut orbital · Supérieur/ });
@@ -146,6 +149,7 @@ test('Flottes : les trois rangs restent alignés et arrivent ensemble au devis, 
     await form.getByRole('button', { name: /Vérifier la mission/ }).click();
     await expect(form.getByRole('heading', { name: 'Confirmez votre mission' })).toBeFocused();
     const reviewTable = form.locator('[data-fleet-wizard-target="summary"]').getByRole('table', { name: 'Composition', exact: true });
+    await expect(recap.locator('[data-fleet-quantity-target="points"]')).toBeVisible();
     await expect(reviewTable).toBeVisible();
     await expect(reviewTable.getByRole('columnheader')).toHaveText(['Unité', 'Rang', 'Quantité']);
     await expect(reviewTable.getByRole('row')).toHaveCount(4);

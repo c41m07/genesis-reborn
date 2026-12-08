@@ -21,7 +21,7 @@
             <legend id="market-composition" tabindex="-1">Composez votre convoi</legend>
             <p>Départ de {{ planet.name }} · {{ planet.coordinates }}</p>
             {% include 'fleet/_ship_selection_table.html.twig' with {
-                ships: cargoShips, catalog: cargoCatalog, fleetId: 'market-' ~ planet.id, fleetLimit: fleetLimit,
+                score: true, ships: cargoShips, catalog: cargoCatalog, fleetId: 'market-' ~ planet.id, fleetLimit: fleetLimit,
                 headingId: 'market-composition', loaded: true, loadedComposition: {transport:selected}, progressiveMax: true, foldGroups: true
             } only %}
             {% set atDock = cargoShips|filter(ship => ship.quantity > 0) %}
@@ -67,6 +67,7 @@
     <aside class="core-fleet-recap panel" aria-labelledby="market-recap-title" data-market-wizard-target="recap" data-timezone="{{ zone }}" hidden>
         <h3 id="market-recap-title">{{ ui.icon('overview') }} Récapitulatif du convoi</h3>
         <p class="core-fleet-recap-total"><strong data-market-wizard-target="count">0</strong> cargos sélectionnés</p>
+        <p>Points de flotte · {% include 'fleet/_points.html.twig' only %}</p>
         <p class="core-fleet-recap-ranks" data-market-wizard-target="ranks"></p>
         <dl class="core-fleet-recap-facts">
             <div><dt>Départ et retour</dt><dd>{{ planet.name }} · {{ planet.coordinates }}</dd></div>

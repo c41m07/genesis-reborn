@@ -2,7 +2,7 @@ import { Controller } from '@hotwired/stimulus';
 import { exactNumber } from '../quantity.js';
 
 export default class extends Controller {
-    static targets = ['ship', 'cargo', 'cargoMax', 'status', 'progressiveMax'];
+    static targets = ['ship', 'cargo', 'cargoMax', 'status', 'progressiveMax', 'points'];
     static values = { limit: Number };
 
     connect() {
@@ -21,7 +21,23 @@ export default class extends Controller {
         return Math.max(0, Math.floor(Math.min(this.available[input.dataset.resource] || 0, this.capacity - others)));
     }
     updateShipBounds() {
-        for (const input of this.shipTargets) input.max = String(this.shipMaximum(input));
+        const inputs = this.shipTargets;
+        const total = inputs.reduce((sum, field) => sum + (Number(field.value) || 0), 0);
+        for (const input of inputs) {
+            input.max = String(Math.max(0, Math.min(Number(input.dataset.available), this.limitValue - total + Number(input.value))));
+        }
+        if (this.hasPointsTarget) {
+            const weights = JSON.parse(this.pointsTarget.dataset.weights);
+            let value = 0;
+            for (const input of this.element.querySelectorAll('[data-score-materials]:enabled')) {
+                const quantity = input.valueAsNumber;
+                if (!(quantity > 0)) continue;
+                for (const [material, cost] of Object.entries(JSON.parse(input.dataset.scoreMaterials))) {
+                    value += Math.ceil(cost * quantity) * weights[material];
+                }
+            }
+            this.pointsTarget.textContent = exactNumber(Math.floor(value / Number(this.pointsTarget.dataset.divisor)));
+        }
     }
     clampShip(event) {
         this.clamp(event.target, this.shipMaximum(event.target));
@@ -36,6 +52,21 @@ export default class extends Controller {
             input.value = String(maximum);
             this.statusTarget.textContent = 'Quantité ajustée au maximum disponible : ' + exactNumber(maximum) + '.';
         }
+    }
+    selectAll() {
+        let remaining = this.limitValue;
+        const inputs = this.shipTargets.filter(input => !input.disabled);
+        let limited = false;
+        for (const input of inputs) {
+            const available = Number(input.dataset.available);
+            const quantity = Math.min(available, remaining);
+            input.value = String(quantity);
+            remaining -= quantity;
+            limited ||= quantity < available;
+        }
+        // Un seul événement réactualise le récapitulatif et invalide le devis précédent.
+        inputs[0]?.dispatchEvent(new Event('input', { bubbles: true }));
+        this.statusTarget.textContent = limited ? 'Limite de flotte atteinte : ' + exactNumber(this.limitValue) + ' vaisseaux.' : '';
     }
     maximumShip(event) {
         const input = this.field(event);

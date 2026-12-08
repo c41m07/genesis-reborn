@@ -13,7 +13,9 @@
             </div>
         </div>
     {% endif %}
-    <p class="core-fleet-recap-total"><strong data-fleet-wizard-target="recapCount">0</strong> vaisseaux sélectionnés</p>
+    <p class="core-fleet-recap-total align-items-center"><strong data-fleet-wizard-target="recapCount">0</strong>
+        <span>vaisseaux sélectionnés <span class="d-block">Points de flotte · {% include 'fleet/_points.html.twig' only %}</span></span>
+    </p>
     <p class="core-fleet-recap-ranks" data-fleet-wizard-target="recapRanks" hidden></p>
     <ul class="core-fleet-recap-ships list-unstyled p-0" data-fleet-wizard-target="recapShips" hidden></ul>
     <dl class="core-fleet-recap-facts">

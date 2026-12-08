@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Points de classement et production du Hall — 8 décembre 2026
+
+Les fiches du catalogue détaillent les points du niveau ou du lot. Les missions totalisent les points sélectionnés. La sélection globale respecte la limite de flotte. La migration `Version20261208190000` prépare le [partage personnel du Hall](GUIDE_GUILDES_ALLIANCES.md#partage-de-production) pour les membres existants et futurs.
+
 ## Progression autonome des planètes PNJ — 7 décembre 2026
 
 Le joueur choisit le sort du monde PNJ dans la préparation de flotte et le retrouve sur le devis et le rapport. La destruction restitue une position vierge. Le relais amorce les mondes natifs par petits lots. Le worker traite leurs achats, leurs livraisons puis leurs départs de flotte. La migration `Version20261207213500` est nécessaire avant mise en service. Les tests isolés exercent le budget de départ local, les commandes payées, la concurrence sur la troisième place, le rapport du défenseur, le retour de flotte et le rejeu des messages. [Développement des planètes PNJ](REGLES.md#développement-des-planètes-pnj).

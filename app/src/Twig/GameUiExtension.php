@@ -27,7 +27,8 @@ final class GameUiExtension extends AbstractExtension
 
     public function getFunctions():array
     {
-        return [new TwigFunction('ship_table_groups', $this->filters->shipTableGroups(...)),
+        return [new TwigFunction('fleet_score_materials', $this->catalog->fleetScoreMaterials(...)),
+            new TwigFunction('ship_table_groups', $this->filters->shipTableGroups(...)),
             new TwigFunction('catalog_table_groups', $this->filters->groupedDefinitions(...)),
             new TwigFunction('catalog_family_icon', $this->filters->familyIcon(...)),
             new TwigFunction('ship_category_icon', $this->filters->shipIcon(...)),

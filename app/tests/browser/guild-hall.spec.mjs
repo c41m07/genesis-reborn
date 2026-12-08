@@ -263,6 +263,31 @@ test('Pilote Hall : don natif, confirmation du commandant et présentation depui
     await expect(page).toHaveURL(new RegExp('/guildes/' + guild + '$'));
 });
 
+test('Hall installé : chaque membre peut régler son partage de production au clavier', async ({page}) => {
+    test.skip(process.env.GUILD_HALL_BROWSER_FIXTURE !== '1', 'Hall installé requis.');
+    const project = process.env.BROWSER_ROUTER;
+    const key = crypto.randomUUID().slice(0, 8);
+    await register(page, key);
+    const colony = Number(new URL(page.url()).pathname.split('/').pop());
+    await page.goto('/guildes/creer');
+    await page.getByLabel('Nom de votre nouvelle guilde').fill('Partage ' + key);
+    await page.getByLabel('Tag de la guilde', {exact:true}).fill('SHR');
+    await page.getByRole('button', {name:'Fonder une guilde'}).click();
+    runIsolatedSql(project, `INSERT INTO guild_hall (guild_id,solar_system_id,required_strength,required_donors,minimum_donor_strength,strength,revision,started_at,placed_at)
+        SELECT g.id,p.solar_system_id,32,1,1,32,1,UTC_TIMESTAMP(),UTC_TIMESTAMP() FROM planet p JOIN guild g ON g.leader_id=p.owner_id WHERE p.id=${colony}
+        ON DUPLICATE KEY UPDATE solar_system_id=VALUES(solar_system_id),placed_at=UTC_TIMESTAMP()`);
+    await page.goto('/guildes/hall');
+    const sharing = page.getByRole('switch', {name:'Partager ma production avec le Hall'});
+    for (const [width, checked] of [[1440, true], [390, false]]) {
+        await page.setViewportSize({width, height:900});
+        await expect(sharing).toHaveAttribute('aria-checked', String(checked));
+        await sharing.press('Space');
+        await expect(sharing).toHaveAttribute('aria-checked', String(!checked));
+        await page.reload();
+        await expect(sharing).toHaveAttribute('aria-checked', String(!checked));
+    }
+});
+
 test('Dock du Hall : sélection mixte et rang cible sur ordinateur et mobile', async ({page}) => {
     test.skip(process.env.GUILD_HALL_BROWSER_FIXTURE !== '1', 'Barème du Dock requis dans la pile isolée.');
     const project = process.env.BROWSER_ROUTER;

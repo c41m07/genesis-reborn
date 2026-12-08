@@ -43,6 +43,89 @@ final class GuildHallTest extends KernelTestCase
         self::getContainer()->get(UniverseImporter::class)->import();
     }
 
+    public function testProductionSharingSettlesOfflineOnceAndOnlyForTheConsentingMember(): void
+    {
+        $container = self::getContainer();
+        $clock = new MockClock('now', new \DateTimeZone('UTC'));
+        $container->set('clock', $clock);
+        $container->set(GuildHallScheduleProvider::class, new GuildHallScheduleProvider(
+            '{"levels":{"warehouse":{"1":{"cost":{"metal":15},"duration":60}}},"capacities":{"1":{"metal":100}}}',
+        ));
+        [$owner, $planet, $guild] = $this->guild('HallSharing', 'SHR');
+        [$outsider, $other] = $this->player('HallOutside');
+        $hallService = GuildHallFixture::enable($container);
+        $hall = $hallService->contribute($owner, $guild->id, $planet->id, 0, ['hydrogen' => 32]);
+        $hall = $hallService->place($owner, $guild->id, $planet->solarSystem->id, $hall->revision);
+        $member = $this->em->getRepository(\App\Entity\GuildMember::class)->findOneBy(['playerUniverse' => $owner]);
+        $resources = $container->get(ResourceService::class);
+        $collection = $container->get(\App\Service\Guild\GuildProductionCollection::class);
+        $db = $this->em->getConnection();
+        $db->executeStatement('UPDATE planet_resource SET current_stock = 0 WHERE planet_id = ?', [$planet->id]);
+        $this->em->clear();
+        $owner = $this->em->find(PlayerUniverse::class, $owner->id);
+        $planet = $this->em->find(Planet::class, $planet->id);
+        $before = $resources->snapshot($planet)['metal'];
+        self::assertTrue($member->shareProduction);
+        self::assertGreaterThan(0, $before['rate']);
+        $clock->sleep(3600);
+        $preview = $resources->snapshot($planet)['metal']['stock'];
+        $collection->tick();
+        $balance = function () use ($db, $hall): float {
+            $row = $db->fetchAssociative('SELECT materials, production_fractions FROM guild_hall_stock WHERE hall_id = ?', [$hall->id]);
+            return json_decode($row['materials'], true)['metal'] + json_decode($row['production_fractions'], true)['metal'];
+        };
+        $first = $balance();
+        self::assertGreaterThan(0, $first);
+        self::assertEqualsWithDelta($preview, $this->stock($planet, 'metal'), 0.00001);
+        self::assertEqualsWithDelta($first * 99, $preview, 0.00001);
+        $resources->materialize($planet);
+        self::assertSame($first, $balance());
+
+        $collection->setPreference($owner, $guild->id, $hall->id, $member->id, false);
+        $clock->sleep(3600);
+        $collection->tick();
+        $collection->setPreference($owner, $guild->id, $hall->id, $member->id, true);
+        $resources->materialize($planet);
+        self::assertSame($first, $balance());
+        self::assertEqualsWithDelta($preview + $first * 100, $this->stock($planet, 'metal'), 0.00001);
+        $clock->sleep(3600);
+        $collection->tick();
+        self::assertEqualsWithDelta($first * 2, $balance(), 0.00001);
+
+        $this->expectException(\DomainException::class);
+        $collection->setPreference($this->em->find(PlayerUniverse::class, $outsider->id), $guild->id, $hall->id, $member->id, false);
+    }
+
+    public function testConcurrentProductionCannotOverfillTheLastWarehouseUnit(): void
+    {
+        $container = self::getContainer();
+        [$leader, $first, $guild] = $this->guild('HallFirst', 'TAX');
+        [$peer, $second] = $this->player('HallSecond');
+        GuildRecruitmentFixture::enrol($container->get(DiplomacyService::class), $container->get(\App\Repository\GameRepository::class), $peer, $guild->id);
+        $service = GuildHallFixture::enable($container);
+        $hall = $service->contribute($leader, $guild->id, $first->id, 0, ['hydrogen' => 32]);
+        $hall = $service->place($leader, $guild->id, $first->solarSystem->id, $hall->revision);
+        $db = $this->em->getConnection();
+        $db->insert('guild_hall_stock', ['hall_id' => $hall->id, 'materials' => '{"metal":14}']);
+        $now = $hall->placedAt->modify('+1 day');
+        $resources = $container->get(ResourceService::class);
+        $expected = 0.0;
+        $actions = [];
+        foreach ([[$leader, $first], [$peer, $second]] as [$actor, $planet]) {
+            $db->executeStatement('UPDATE planet_resource SET current_stock = 0, last_updated_at = ? WHERE planet_id = ?',
+                [$hall->placedAt->format('Y-m-d H:i:s'), $planet->id]);
+            // Dans ce noyau le barème est fermé. Sa projection donne la production avant partage.
+            $this->em->clear();
+            $planet = $this->em->find(Planet::class, $planet->id);
+            $expected += $resources->snapshot($planet, observedAt: $now)['metal']['stock'];
+            $actions[] = ['action' => 'stop_sharing', 'member' => $actor->id, 'guild' => $guild->id, 'hall' => $hall->id,
+                'roster_id' => $db->fetchOne('SELECT id FROM guild_member WHERE player_universe_id = ?', [$actor->id]), 'now' => $now->format(DATE_ATOM)];
+        }
+        self::assertSame(['accepted', 'accepted'], $this->race($leader->universe->id, $actions));
+        self::assertEquals(15, $db->fetchOne("SELECT JSON_VALUE(materials, '$.metal') FROM guild_hall_stock WHERE hall_id = ?", [$hall->id]));
+        self::assertEqualsWithDelta($expected - 1, $this->stock($first, 'metal') + $this->stock($second, 'metal'), 0.00001);
+    }
+
     public function testRealConvoyCreditsTheHallAndKeepsOverflowOnReturnWithoutReplayingEitherEffect(): void
     {
         $clock = new MockClock('now', new \DateTimeZone('UTC'));

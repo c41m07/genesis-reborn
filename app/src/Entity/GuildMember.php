@@ -5,6 +5,17 @@ use Doctrine\ORM\Mapping as ORM;
 
 class GuildMember
 {
+    #[ORM\Column(options: ['default' => true])]
+    public bool $shareProduction = true;
+
+    #[ORM\Column(options: ['default' => 'CURRENT_TIMESTAMP'])]
+    public \DateTimeImmutable $shareSince;
+
+    public function __construct(?\DateTimeImmutable $joinedAt = null)
+    {
+        $this->shareSince = $joinedAt ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+    }
+
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public ?int $id = null;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable: false)]

@@ -1101,6 +1101,30 @@ final class GameRepository
             ->getQuery()->getResult();
     }
 
+    /** @return list<PlanetResource> */
+    public function workingProductionStocks(Planet $planet): array
+    {
+        // La lecture courante sérialise aussi deux règlements dans des transactions ayant
+        // déjà lu l’ancien stock. Préserver une dépense locale encore en attente du flush.
+        $rows = $this->em->createQueryBuilder()
+            ->select('r, r.currentStock AS stock, r.lastUpdatedAt AS anchor')->from(PlanetResource::class, 'r')
+            ->where('r.planet = :planet')->setParameter('planet', $planet)->orderBy('r.id', 'ASC')
+            ->getQuery()->setLockMode(\Doctrine\DBAL\LockMode::PESSIMISTIC_WRITE)->getResult();
+        $stocks = [];
+        foreach ($rows as $row) {
+            $resource = $row[0];
+            $original = $this->em->getUnitOfWork()->getOriginalEntityData($resource);
+            if ($resource->currentStock == $original['currentStock'] && $resource->lastUpdatedAt == $original['lastUpdatedAt']) {
+                $resource->currentStock = $row['stock'];
+                $resource->lastUpdatedAt = $row['anchor'];
+            } elseif ($row['stock'] != $original['currentStock'] || $row['anchor'] != $original['lastUpdatedAt']) {
+                throw new \DomainException('Les stocks de la colonie ont changé. Rechargez avant de réessayer.');
+            }
+            $stocks[] = $resource;
+        }
+        return $stocks;
+    }
+
     /** @return list<PlanetResource> Lecture courante pour un dépôt sous verrou de planète. */
     public function lockedPlanetResources(Planet $planet): array
     {

@@ -220,6 +220,14 @@ locales, la CI requise avant fusion et le déploiement, non réalisé pour ce lo
 
 Ce nouveau lot nécessite sa migration et son stockage persistant avant activation sur une base existante ; voir le [suivi](PROFILS_JOUEURS_GUILDES.md). Aucun déploiement Alpha n’est annoncé.
 
+### Partage de production
+
+Dans le Hall installé, **Partager ma production avec le Hall** règle la contribution de votre empire dans cet univers. Le partage est activé à l’adhésion. Chaque colonie verse 1 % du métal, des nanomatériaux, de l’hydrogène et de l’antimatière effectivement produits après la consommation locale. L’électricité reste sur la colonie. Les livraisons, dons et stocks acquis avant l’activation sont exclus.
+
+Pour dix colonies produisant chacune 100 métal par heure, le Hall reçoit 10 métal et l’empire en conserve 990. Si le Hall ne peut recevoir que 4 métal, l’empire en conserve 996 dans la limite de ses dépôts. Les fractions s’accumulent au Hall. Les matériaux entiers peuvent servir aux chantiers. Le quai accepte les matériaux du premier Entrepôt selon le barème de l’univers.
+
+Le relais règle aussi les empires hors ligne. Une désactivation règle la production acquise puis suspend les versements. La réactivation commence à l’heure du nouveau choix.
+
 ### Sorties du Centre de commandement
 
 Dans Hall de guilde → Centre de commandement, le chef ou un officier habilité

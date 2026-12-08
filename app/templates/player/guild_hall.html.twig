@@ -19,6 +19,19 @@
                         <p class="eyebrow guild-design-eyebrow">Station de guilde / {{ system.galaxy.coordinateCode() }}:{{ system.number() }} / Position 0</p>
                         <h2 id="hall-station-title">Station de {{ guild.name }}</h2>
                         <p>{{ system.name }} · Les dons d’installation sont clos.</p>
+                        {% if sharing_member %}
+                            <form method="post" action="{{ path('app_guild_hall_share') }}" class="my-2">
+                                <input type="hidden" name="_token" value="{{ csrf_token('hall_share_' ~ hall.id ~ '_' ~ sharing_member.id) }}">
+                                <input type="hidden" name="hall" value="{{ hall.id }}">
+                                <input type="hidden" name="member" value="{{ sharing_member.id }}">
+                                <button type="submit" class="secondary d-inline-flex align-items-center gap-2" role="switch"
+                                        aria-checked="{{ sharing_member.shareProduction ? 'true' : 'false' }}" aria-describedby="share-help"
+                                        name="enabled" value="{{ sharing_member.shareProduction ? '0' : '1' }}" {{ not may_act ? 'disabled' }}>
+                                    Partager ma production avec le Hall <span class="building-switch-track" aria-hidden="true"></span>
+                                </button>
+                                <small id="share-help">Le Hall reçoit 1 % des matériaux produits sur vos colonies, dans la limite de sa capacité.</small>
+                            </form>
+                        {% endif %}
                         <div class="guild-hall-actions">
                             <strong class="guild-design-state">Hall installé</strong>
                             <a class="secondary guild-hall-site-link" href="{{ path('app_map_v2', {galaxy:system.galaxy.id, system:system.id}) }}">{{ ui.icon('galaxy') }} Voir le système dans Galaxie</a>

@@ -2,7 +2,7 @@ import { Controller } from '@hotwired/stimulus';
 import { compactNumber, exactNumber } from '../quantity.js';
 
 export default class extends Controller {
-    static targets = ['input', 'max', 'submit', 'status', 'label', 'arrow', 'form', 'cost', 'costHeading', 'duration', 'wait', 'waitText'];
+    static targets = ['input', 'max', 'submit', 'status', 'label', 'arrow', 'form', 'cost', 'costHeading', 'duration', 'wait', 'waitText', 'points', 'pointsLabel'];
     static values = { url: String };
 
     connect() {
@@ -53,6 +53,7 @@ export default class extends Controller {
                 data.quantity = data.maximum;
                 data.displayCosts = data.maximumPlan.costs;
                 data.displayDuration = data.maximumPlan.duration;
+                data.scorePoints = data.maximumPlan.scorePoints;
             }
             const requested = Number(this.inputTarget.value);
             const maximum = data.maximum;
@@ -77,7 +78,7 @@ export default class extends Controller {
             const missing = this.costTargets.map(cell => cell.dataset.resource)
                 .filter(resource => data.missingResources?.[resource]);
             this.submitTarget.classList.toggle('has-missing-resources', missing.length > 0);
-            this.labelTarget.replaceChildren(document.createTextNode(maximum === 0 ? (missing.length ? 'Il manque :' : data.unavailableLabel) : this.orderLabel(data.quantity)));
+            this.labelTarget.replaceChildren(...(maximum === 0 ? [missing.length ? 'Il manque :' : data.unavailableLabel] : this.orderLabel(data.quantity)));
             for (const key of missing) {
                 const resource = data.missingResources[key];
                 const line = document.createElement('span');
@@ -108,7 +109,15 @@ export default class extends Controller {
         // Le bandeau de la colonie est rafraîchi indépendamment d’un formulaire modifié.
         const queue = this.element.closest('.catalog-workspace')?.querySelector('[data-queue-type="shipyard"]');
         const occupied = (queue?.dataset.queueOccupied ?? this.submitTarget.dataset.queueOccupied) === 'true';
-        return (occupied ? 'Ajouter à la file' : 'Construire') + ' : ' + this.submitTarget.dataset.orderName + ' × ' + exactNumber(quantity);
+        const name = this.submitTarget.dataset.orderName;
+        if (!occupied) return ['Construire : ' + name + ' × ' + exactNumber(quantity)];
+        const unit = document.createElement('span');
+        unit.className = 'visually-hidden';
+        unit.textContent = name + ' × ';
+        const label = document.createElement('span');
+        label.className = 'text-nowrap';
+        label.append('Ajouter : ', unit, exactNumber(quantity));
+        return [label];
     }
 
     updateWait(text, estimate = null) {
@@ -132,6 +141,11 @@ export default class extends Controller {
     }
 
     renderPreview(data) {
+        if (data.scorePoints !== undefined) {
+            const quantity = Math.max(1, data.quantity);
+            for (const label of this.pointsLabelTargets) label.textContent = quantity === 1 ? 'Points pour une unité' : 'Points pour ' + exactNumber(quantity) + ' unités';
+            for (const points of this.pointsTargets) points.textContent = data.scorePoints.toLocaleString('fr-FR');
+        }
         const costs = data.displayCosts ?? data.costs;
         for (const cost of this.costTargets) {
             const resource = cost.dataset.resource;

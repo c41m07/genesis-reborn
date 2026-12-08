@@ -620,7 +620,7 @@ body.authenticated .fleet-redesign .fleet-form:has(.core-fleet-composition-layou
 
 /* À la confirmation, les données déjà présentes dans le tableau ne doublent
    pas la hauteur du devis et ne repoussent pas l'action de départ. */
-.fleet-wizard-ready[data-fleet-step="3"] .core-fleet-recap :is(.core-fleet-recap-total,.core-fleet-recap-ranks,.core-fleet-recap-ships,.core-fleet-recap-facts) {
+.fleet-wizard-ready[data-fleet-step="3"] .core-fleet-recap :is(.core-fleet-recap-ranks,.core-fleet-recap-ships,.core-fleet-recap-facts) {
     display:none;
 }
 body.authenticated .fleet-redesign .fleet-wizard-ready[data-fleet-step="3"] .core-fleet-recap-quote .core-fleet-quote {

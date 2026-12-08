@@ -8,6 +8,7 @@
                 <div><h2 id="catalog-info-title-{{ group }}-{{ d.slug }}-{{ card.tier }}">{{ d.label }}</h2></div>
                 <form method="dialog"><button type="submit" class="catalog-info-close" aria-label="Fermer la fiche de {{ d.label }}">×</button></form>
             </header>
+            {% include 'ui/_catalogue_points.html.twig' with {card:card, group:group} only %}
             <p class="catalog-info-intro">{{ info.intro }}</p>
             <p class="catalog-info-scope"><strong>Portée :</strong> {{ info.scope }}</p>
 

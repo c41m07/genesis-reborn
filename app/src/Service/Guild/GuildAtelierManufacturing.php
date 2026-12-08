@@ -95,9 +95,9 @@ final readonly class GuildAtelierManufacturing
             $order->startedAt = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
             $order->dueAt = $order->startedAt->modify('+'.$quote['duration'].' seconds');
 
+            $this->resources->consume($colony, ['electricity' => $order->paidElectricity], lockStocks: true);
             $this->materials->consumeLocked($hall, $order->paidMaterials);
             $this->ships->reserveProductionCapacityLocked($hall, $order->composition());
-            $this->resources->consume($colony, ['electricity' => $order->paidElectricity], lockStocks: true);
             $this->manager->save($order);
             $this->manager->flush();
 

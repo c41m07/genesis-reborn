@@ -1,5 +1,9 @@
 # Synthèse de conception
 
+## Partage de production au Hall
+
+Le partage personnel est activé par défaut pour chaque membre. Un Hall installé reçoit 1 % de la production nette de matériaux effectivement stockable sur chaque colonie. La capacité du Hall limite le versement et l’empire conserve le reste. L’électricité, les ressources déjà en stock et les transferts de fret sont exclus. [Réglage, fractions et exemple](GUIDE_GUILDES_ALLIANCES.md#partage-de-production).
+
 ## Évolution validée de la Bourse
 
 La future Bourse sera propre à chaque galaxie. La colonie utilisera par défaut sa station locale et pourra rejoindre une station distante par convoi intergalactique. La version jouable conserve actuellement la station unique de l’univers. [Décision et périmètre](BOURSE_DE_RESSOURCES.md#évolution-validée-des-stations).
@@ -590,6 +594,8 @@ Le compte désigné comme Centre de commandement est hors classement individuel 
 Dans **Profil → Apparence du profil**, le joueur peut équiper jusqu’à deux titres acquis et une bannière. Les titres équipés s’affichent sous son pseudo dans le classement et sur sa fiche publique dès l’enregistrement. La bannière équipée, par exemple « Nuit polaire », apparaît en fond de ligne et dans l’en-tête de la fiche publique, derrière le pseudo et les titres.
 
 Le classement distingue les membres de la même guilde, les guildes alliées, les pactes actifs et les liens personnels. Un pacte peut être affiché avec une alliance ou une rivalité personnelle. Le badge « En vacances » donne accès à l’échéance. Quand le suivi des empires oubliés est activé, « Inactif » signale 14 jours sans visite dans cet univers, hors vacances. Pendant l’inactivité, un adversaire peut attaquer quel que soit son score. Les règles diplomatiques, le stock protégé et les conditions de conquête continuent de s’appliquer. Le statut disparaît à la reprise d’activité et les protections correspondant à son score s’appliquent de nouveau.
+
+Les détails des bâtiments et des recherches indiquent la valeur du niveau visé. Les détails du chantier spatial et des défenses donnent la valeur de la quantité choisie. Ces valeurs conservent les fractions de point avant l’arrondi de chaque catégorie. Le récapitulatif d’une mission donne les points entiers de sa composition au prix du catalogue de l’univers et du rang, avant toute remise de recherche.
 
 Tous les classements (points totaux des joueurs, bâtiments, recherche, flotte, nombre de colonies, crédits et guildes) sont figés entre deux calculs quotidiens, à 00 h et 12 h en Europe/Paris, en tenant compte des changements d’heure. Les points affichés dans l’aperçu de colonie et l’API utilisent le même instantané. Les points sont la valeur des biens actuellement possédés aux prix catalogue courants : (H + 2 M + 4 N + 8 A) / 200, hors électricité, arrondie à l’inférieur séparément pour bâtiments, recherches et militaire (vaisseaux et défenses). En Alpha, le premier calcul pondéré se compare au dernier classement disponible, même établi avec l’ancienne formule. Les scores utilisés pour les protections et combats restent en temps réel : la protection débutant dure tant que les 7 jours ne sont pas écoulés et que le score reste inférieur à 7 500.
 

@@ -16,7 +16,7 @@ final class ResourceService
     public const DISPLAY_ORDER = ['metal', 'nano', 'hydrogen', 'antimatter', 'electricity'];
 
 
-    public function __construct(private GameRepository $repo,private GameManager $manager,private GameCatalog $catalog,private ClockInterface $clock,private \App\Service\Event\GameEventService $events,private VacationCalendar $vacations,private EconomicUnitCapacity $economicUnits, private TimedBoostEffects $timedBoosts) {}
+    public function __construct(private GameRepository $repo,private GameManager $manager,private GameCatalog $catalog,private ClockInterface $clock,private \App\Service\Event\GameEventService $events,private VacationCalendar $vacations,private EconomicUnitCapacity $economicUnits, private TimedBoostEffects $timedBoosts, private ?\App\Service\Guild\GuildProductionSharing $sharing = null) {}
     public static function stock(float $stock,float $rate,\DateTimeImmutable $last,\DateTimeImmutable $now,float $cap): float
     {
         return min(max($cap,$stock),max(0,$stock)+max(0,$now->getTimestamp()-$last->getTimestamp())*$rate);
@@ -177,10 +177,10 @@ final class ResourceService
         return $result;
     }
 
-    private function simulate(Planet $planet,array $levels,array $stocks,int $elapsed,?\DateTimeImmutable $at=null,?array $economicInventory=null,?float $productionMultiplier=null,bool $includeTotals=false):array
+    private function simulate(Planet $planet,array $levels,array $stocks,int $elapsed,?\DateTimeImmutable $at=null,?array $economicInventory=null,?float $productionMultiplier=null,bool $includeTotals=false,array $hallRoom=[]):array
     {
         $input=$this->operatingInput($planet,$levels,$at,productionMultiplier:$productionMultiplier,economicInventory:$economicInventory);$capacities=[];foreach($this->catalog->rules()['resources'] as $slug=>$label)$capacities[$slug]=$this->capacity($planet,$slug,$levels,$at);
-        $result=FactoryEconomy::simulate($input['base'],$input['factories'],$stocks,$capacities,$elapsed,(float)($this->catalog->rules()['minimum_factory_efficiency']??.1),$includeTotals);
+        $result=FactoryEconomy::simulate($input['base'],$input['factories'],$stocks,$capacities,$elapsed,(float)($this->catalog->rules()['minimum_factory_efficiency']??.1),$includeTotals,$hallRoom);
         // Distinguer les sources civiles du socle passif sans ajouter de consommation fictive.
         foreach($input['civil_sources'] as $resource=>$sources) {
             $result['sources'][$resource]['base']-=array_sum($sources);
@@ -231,7 +231,7 @@ final class ResourceService
             * $this->timedBoosts->factor($planet->owner, TimedBoostEffects::PRODUCTION, $at);
     }
 
-    private function simulateRange(Planet $planet, array $levels, array $stocks, \DateTimeImmutable $from, \DateTimeImmutable $to, ?array $economicInventory = null, ?array $windows = null, ?ProductionTimeline $timeline = null, ?array $periods = null): array
+    private function simulateRange(Planet $planet, array $levels, array $stocks, \DateTimeImmutable $from, \DateTimeImmutable $to, ?array $economicInventory = null, ?array $windows = null, ?ProductionTimeline $timeline = null, ?array $periods = null, ?array $sharing = null): array
     {
         $universe = $planet->solarSystem->galaxy->universe;
         $cursor = $from;
@@ -246,6 +246,14 @@ final class ResourceService
                     $points[] = new \DateTimeImmutable('@'.$deadline);
                 }
             }
+        }
+        if ($sharing !== null && $planet->acquiredAt !== null) {
+            $sharing['since'] = max($sharing['since'], $planet->acquiredAt);
+        }
+        $room = $sharing['room'] ?? [];
+        $shared = array_fill_keys(array_keys($room), 0.0);
+        if ($sharing !== null && $sharing['since'] > $from && $sharing['since'] < $to) {
+            $points[] = $sharing['since'];
         }
         $points[] = $to;
         $periods ??= $planet->owner !== null ? $this->vacations->periods($planet->owner) : [];
@@ -275,11 +283,18 @@ final class ResourceService
         foreach ($points as $point) {
             $seconds = max(0, $point->getTimestamp() - $cursor->getTimestamp());
             if ($seconds > 0 && !$this->vacations->activeAt($periods, $cursor)) {
-                $stocks = $this->simulate($planet, $levels, $stocks, $seconds, $cursor, $economicInventory, $multiplier($cursor))['stocks'];
+                $eligible = $sharing !== null && $cursor >= $sharing['since'];
+                $segment = $this->simulate($planet, $levels, $stocks, $seconds, $cursor, $economicInventory, $multiplier($cursor), hallRoom: $eligible ? $room : []);
+                $stocks = $segment['stocks'];
+                foreach ($segment['shared'] as $slug => $amount) {
+                    $room[$slug] = max(0.0, $room[$slug] - $amount);
+                    $shared[$slug] += $amount;
+                }
             }
             $cursor = $point;
         }
-        $result = $this->simulate($planet, $levels, $stocks, 0, $to, $economicInventory, $multiplier($to));
+        $result = $this->simulate($planet, $levels, $stocks, 0, $to, $economicInventory, $multiplier($to), hallRoom: $sharing !== null && $to >= $sharing['since'] ? $room : []);
+        $result['shared'] = $shared;
 
         return $this->vacations->activeAt($periods, $to) ? $this->pause($result) : $result;
     }
@@ -293,9 +308,10 @@ final class ResourceService
             $rows[$resource->resourceType] = $resource;
         }
         $from = $this->stockAnchor($rows, $now);
+        $sharing = $this->sharing?->forPlanet($planet);
         return $this->snapshotFromRows($planet, $rows, $levels, $this->economicUnits->inventory($planet),
             $this->timedBoosts->windows($planet->owner, $from, $now), $this->events->productionTimeline($planet->solarSystem->galaxy->universe),
-            $now, $includeEconomy);
+            $now, $includeEconomy, $sharing);
     }
 
     /** @param list<Planet> $planets Colonies du registre autorisé. */
@@ -333,10 +349,11 @@ final class ResourceService
         $timeline = $this->events->productionTimeline($owner->universe);
         $periods = $this->vacations->periods($owner);
         $inventories = $this->economicUnits->inventories($owner, $planets);
+        $sharing = $this->sharing?->context($owner);
         $snapshots = [];
         foreach ($planets as $planet) {
             $snapshots[$planet->id] = $this->snapshotFromRows($planet, $rows[$planet->id] ?? [], $levels[$planet->id] ?? [],
-                $inventories[$planet->id], $windows, $timeline, $now, false, $periods);
+                $inventories[$planet->id], $windows, $timeline, $now, false, $sharing, $periods);
         }
         return ['resources' => $snapshots, 'building_levels' => $levels];
     }
@@ -347,7 +364,7 @@ final class ResourceService
     }
 
     private function snapshotFromRows(Planet $planet, array $rows, array $levels, array $economicInventory,
-        array $windows, ProductionTimeline $timeline, \DateTimeImmutable $now, bool $includeEconomy, ?array $periods = null): array
+        array $windows, ProductionTimeline $timeline, \DateTimeImmutable $now, bool $includeEconomy, ?array &$sharing, ?array $periods = null): array
     {
         $from = $this->stockAnchor($rows, $now);
         $baseProtection = (float) ($this->catalog->rules()['combat_loot_protected_storage_ratio'] ?? 0.1);
@@ -367,7 +384,10 @@ final class ResourceService
         foreach ($rows as $slug => $resource) {
             $stocks[$slug] = $resource->currentStock;
         }
-        $simulation = $this->simulateRange($planet, $levels, $stocks, $from, $now, $economicInventory, $windows, $timeline, $periods);
+        $simulation = $this->simulateRange($planet, $levels, $stocks, $from, $now, $economicInventory, $windows, $timeline, $periods, $sharing);
+        foreach ($simulation['shared'] as $slug => $amount) {
+            $sharing['room'][$slug] = max(0.0, $sharing['room'][$slug] - $amount);
+        }
         foreach($this->catalog->rules()['resources'] as $slug=>$label){
             $result[$slug]['stock']=max(0.0,(float)($simulation['stocks'][$slug]??0));
             $rate = (float) ($simulation['rates'][$slug] ?? 0.0);
@@ -399,6 +419,8 @@ final class ResourceService
                 if(in_array($slug,['electricity','hydrogen'],true)) foreach($input['factories'] as $factory) if($factory[$slug]>0) {
                     $consumerSources[$factory['slug']]=['gross'=>(float)$factory[$slug],'actual'=>(float)($simulation['consumption_sources'][$slug][$factory['slug']]??0.0)];
                 }
+                $share = $simulation['consumption_sources'][$slug]['guild_hall'] ?? 0;
+                if ($share > 0) $consumerSources['guild_hall'] = ['gross' => $share, 'actual' => $share];
                 $result[$slug]['consumerSources']=$consumerSources;
                 $result[$slug]['consumptionPotential']=array_sum(array_column($consumerSources,'gross'));
             }
@@ -412,11 +434,36 @@ final class ResourceService
 
     public function materialize(Planet $planet,?\DateTimeImmutable $at=null,bool $lockStocks=false):array
     {
-        $at??=$this->clock->now();$levels=$this->repo->levelsByTier(PlanetBuilding::class,['planet'=>$planet]);$rows=[];
-        $resources = $lockStocks ? $this->repo->lockedPlanetResources($planet) : $this->repo->all(PlanetResource::class, ['planet' => $planet]);
-        foreach($resources as $resource)$rows[$resource->resourceType]=$resource;if($rows===[])return [];
-        $anchor=$rows['electricity']->lastUpdatedAt??array_values($rows)[0]->lastUpdatedAt;$effective=$at<$anchor?$anchor:$at;$stocks=[];foreach($rows as $slug=>$resource)$stocks[$slug]=$resource->currentStock;$simulation=$this->simulateRange($planet,$levels,$stocks,$anchor,$effective);
-        foreach($rows as $slug=>$resource){$resource->currentStock=max(0.0,(float)($simulation['stocks'][$slug]??$resource->currentStock));$resource->lastUpdatedAt=$effective;}return $rows;
+        $locked = $this->manager->isInTransaction();
+        $sharing = $this->sharing?->forPlanet($planet, lock: $locked);
+        if ($sharing !== null && !$locked) {
+            return $this->manager->transaction(fn () => $this->materialize($planet, $at, true));
+        }
+        $at ??= $this->clock->now();
+        $levels = $this->repo->levelsByTier(PlanetBuilding::class, ['planet' => $planet]);
+        $resources = match (true) {
+            $lockStocks => $this->repo->lockedPlanetResources($planet),
+            $sharing !== null => $this->repo->workingProductionStocks($planet),
+            default => $this->repo->all(PlanetResource::class, ['planet' => $planet]),
+        };
+        $rows = [];
+        $stocks = [];
+        foreach ($resources as $resource) {
+            $rows[$resource->resourceType] = $resource;
+            $stocks[$resource->resourceType] = $resource->currentStock;
+        }
+        if ($rows === []) return [];
+        $anchor = $rows['electricity']->lastUpdatedAt ?? reset($rows)->lastUpdatedAt;
+        $effective = max($at, $anchor);
+        $simulation = $this->simulateRange($planet, $levels, $stocks, $anchor, $effective, sharing: $sharing);
+        foreach ($rows as $slug => $resource) {
+            $resource->currentStock = max(0.0, $simulation['stocks'][$slug] ?? $resource->currentStock);
+            $resource->lastUpdatedAt = $effective;
+        }
+        if ($sharing !== null && array_sum($simulation['shared']) > 0) {
+            $this->sharing->creditLocked($sharing['id'], $simulation['shared']);
+        }
+        return $rows;
     }
 
     public function consume(Planet $planet,array $costs,bool $lockStocks=false): void
