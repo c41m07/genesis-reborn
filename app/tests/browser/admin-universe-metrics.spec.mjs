@@ -91,7 +91,14 @@ test('Mesures par univers : accès admin, lecture seule, données manquantes et 
   await page.screenshot({ path: testInfo.outputPath('mesures-mobile.png'), fullPage: true });
   // Les colonies sans lignes de ressources doivent rester indisponibles, jamais devenir des stocks nuls.
   const membership = Number(queryIsolatedSql(project, `SELECT pu.id FROM player_universe pu JOIN player p ON p.id=pu.player_id WHERE p.email='${email}'`));
-  const freePlanets = queryIsolatedSql(project, `SELECT p.id FROM planet p JOIN solar_system s ON s.id=p.solar_system_id JOIN galaxy g ON g.id=s.galaxy_id WHERE g.universe_id=${universe} AND p.owner_id IS NULL ORDER BY p.id LIMIT 25`).split(/\s+/).map(Number);
+  // Une planète PNJ sans propriétaire joueur peut déjà avoir des stocks alimentés par le worker.
+  const freePlanets = queryIsolatedSql(project, `
+    SELECT p.id FROM planet p
+    JOIN solar_system s ON s.id=p.solar_system_id JOIN galaxy g ON g.id=s.galaxy_id
+    WHERE g.universe_id=${universe} AND p.owner_id IS NULL AND p.npc_planet=0
+      AND NOT EXISTS (SELECT 1 FROM planet_resource r WHERE r.planet_id=p.id)
+    ORDER BY p.id LIMIT 25
+  `).split(/\s+/).map(Number);
   expect(freePlanets).toHaveLength(25);
   runIsolatedSql(project, `UPDATE planet SET owner_id=${membership} WHERE id IN (${freePlanets.join(',')})`);
   // Fixtures sans message associé : le relevé doit uniquement lire ces lignes, sans jouer ni solder de mission.
@@ -122,6 +129,7 @@ test('Mesures par univers : accès admin, lecture seule, données manquantes et 
            UTC_TIMESTAMP() - INTERVAL 5 MINUTE, UTC_TIMESTAMP() - INTERVAL 4 MINUTE, 0
     FROM pirate_reconnaissance WHERE membership_id=${membership} AND mission_key IN ('metrics-win', 'metrics-pending')
   `);
+  expect(stocks(), 'le jeu de données ne doit pas introduire de stocks avant la lecture').toBe(before);
   const nativeContext = await browser.newContext({ storageState: await page.context().storageState(), javaScriptEnabled: false, viewport: { width: 390, height: 900 } });
   const native = await nativeContext.newPage();
   await native.goto(url);
