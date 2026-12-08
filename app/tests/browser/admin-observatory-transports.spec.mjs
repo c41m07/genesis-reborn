@@ -33,20 +33,33 @@ test('Observatoire : le relais et le worker mesurent RabbitMQ, le notifier mesur
 
   const member = Number(queryIsolatedSql(project, `SELECT pu.id FROM player_universe pu JOIN player p ON p.id=pu.player_id WHERE p.email='${email}'`));
   expect(member).toBeGreaterThan(0);
-  // Ne mesurer que les deux envois contrôlés. Le broker et le hub ne sont ni arrêtés ni remplacés.
+  const colony = Number(queryIsolatedSql(project, `SELECT id FROM planet WHERE owner_id=${member} ORDER BY id LIMIT 1`));
+  expect(colony).toBeGreaterThan(0);
+  const mineLevel = () => Number(queryIsolatedSql(project, `SELECT COALESCE(MAX(level), 0) FROM planet_building
+    WHERE planet_id=${colony} AND slug='mine_metal' AND tier='basic'`));
+  // Arrêter les consommateurs concurrents. Le broker et le hub restent réels.
   await docker('stop', '--timeout', '3', 'worker', 'relay', 'notifier');
   try {
     const token = crypto.randomUUID();
+    const nextLevel = mineLevel() + 1;
     runIsolatedSql(project, `INSERT INTO notification (recipient_id, message, created_at)
       VALUES (${member}, 'Recette Mercure', UTC_TIMESTAMP())`);
     runIsolatedSql(project, `INSERT INTO outbox_message (kind, target_id, token, due_at)
       SELECT 'notification', MAX(id), '${token}', UTC_TIMESTAMP() FROM notification
       WHERE recipient_id=${member} AND message='Recette Mercure'`);
+    runIsolatedSql(project, `INSERT INTO queue_item
+      (planet_id, player_universe_id, queue_type, item_slug, tier, item_level, quantity, duration_seconds, started_at, queued_at, dispatch_token, first_steps_guided)
+      VALUES (${colony}, ${member}, 'building', 'mine_metal', 'basic', ${nextLevel}, 1, 1,
+        UTC_TIMESTAMP() - INTERVAL 3 SECOND, UTC_TIMESTAMP() - INTERVAL 4 SECOND, '${token}', 0)`);
     runIsolatedSql(project, `INSERT INTO outbox_message (kind, target_id, token, due_at)
-      VALUES ('queue', 2147483647, '${token}', UTC_TIMESTAMP() - INTERVAL 2 SECOND)`);
-    // Un item inexistant ne change pas le jeu : ce test vérifie la livraison réelle, pas la construction.
+      SELECT 'queue', id, '${token}', UTC_TIMESTAMP() - INTERVAL 2 SECOND FROM queue_item
+      WHERE dispatch_token='${token}' AND planet_id=${colony}`);
     await sample('app:outbox:relay', '--kind=events');
-    await sample('messenger:consume', 'async', '--limit=1', '--time-limit=12');
+    // Un message PNJ déjà dans RabbitMQ peut passer avant la commande de recette.
+    // Borner le temps, puis prouver le traitement de notre commande, pas du premier message venu.
+    await sample('messenger:consume', 'async', '--time-limit=12');
+    expect(mineLevel()).toBe(nextLevel);
+    expect(queryIsolatedSql(project, `SELECT COUNT(*) FROM queue_item WHERE dispatch_token='${token}'`)).toBe('0');
     await sample('app:outbox:relay', '--kind=notifications');
 
     const observed = queryIsolatedSql(project, `
