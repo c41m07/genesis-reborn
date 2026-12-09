@@ -447,3 +447,30 @@ test('Sur mobile, les ressources et la file partagent un volet sans modifier les
     await expect(page.locator('.pont-files [data-live-region=queues]')).toBeVisible();
     await expect(queue).toHaveCount(0);
 });
+
+test('Chantier mobile : atteindre un rang éloigné et lire sa fiche au clavier', async ({ page, browser }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    const user = await enter(page, { starter: true });
+    const path = user.path + '?section=ships&showLockedItems=1';
+    await page.goto(path);
+    const family = page.locator('.building-card.card--ships').last();
+    const rank = family.locator('[data-building-catalog-target=panel][data-tier=superior]');
+    const id = await rank.getAttribute('id');
+    await page.goto(path + '&focusItem=1#' + id);
+    const info = rank.getByRole('button', { name: /Informations sur/ });
+    await expect(info).toBeVisible();
+    await info.focus();
+    await info.press('Enter');
+    const dialog = rank.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(info).toBeFocused();
+    const native = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 900 }, storageState: await page.context().storageState() });
+    try {
+        const document = await native.newPage();
+        await document.goto(path + '#' + id);
+        await expect(document.locator('#' + id).getByRole('heading').first()).toBeInViewport();
+    } finally {
+        await native.close();
+    }
+});

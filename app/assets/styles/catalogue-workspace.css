@@ -3,6 +3,13 @@
 .development-navigation .secondary { min-height:44px; font-size:12px; }
 .development-navigation [aria-current=page] { background:var(--active,#173341); color:var(--accent); border-color:var(--accent); }
 body[data-ui-page="catalogues"] .catalog-workspace { display:block; }
+/* Le chantier complet conserve ses rangs et ses liens ; les cartes éloignées peuvent attendre le défilement. */
+@media (max-width: 600px) {
+    .catalog-workspace .building-card.card--ships:nth-of-type(n + 3) {
+        content-visibility: auto;
+        contain-intrinsic-block-size: auto 490px;
+    }
+}
 body[data-ui-page="catalogues"] .app-frame > .catalog-operations-rail {
     --catalog-sticky-top:calc(var(--topbar-height,68px) + var(--resource-stack-height,88px));
     position:sticky;
