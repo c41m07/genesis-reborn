@@ -483,6 +483,7 @@ test('Chantier mobile : atteindre un rang éloigné et lire sa fiche au clavier'
     const path = user.path + '?section=ships&showLockedItems=1';
     await page.goto(path);
     const family = page.locator('.building-card.card--ships').last();
+    await expect(family).toHaveCSS('content-visibility', 'auto');
     const rank = family.locator('[data-building-catalog-target=panel][data-tier=superior]');
     const id = await rank.getAttribute('id');
     await page.goto(path + '&focusItem=1#' + id);
@@ -498,7 +499,14 @@ test('Chantier mobile : atteindre un rang éloigné et lire sa fiche au clavier'
     try {
         const document = await native.newPage();
         await document.goto(path + '#' + id);
-        await expect(document.locator('#' + id).getByRole('heading').first()).toBeInViewport();
+        await document.evaluate(() => window.document.fonts.ready);
+        const title = document.locator('#' + id).getByRole('heading').first();
+        await expect(title).toBeInViewport({ratio: 1});
+        await expect.poll(() => title.evaluate(element => {
+            const rect = element.getBoundingClientRect();
+            const top = element.ownerDocument.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+            return element.contains(top);
+        })).toBe(true);
     } finally {
         await native.close();
     }
