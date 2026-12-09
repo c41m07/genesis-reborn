@@ -108,7 +108,7 @@ test('GalaxieV2 relie la galaxie, le système et la planète sans casser la cart
   const legend = page.locator('.gv2-map-settings .gv2-legend');
   await expect(legend).toContainText('De midi dans le sens horaire');
   await expect(legend.getByText('Même guilde')).toBeVisible();
-  expect(await legend.locator('[data-marker-type="guild"] + span').evaluate(el => getComputedStyle(el).color)).toBe('rgb(164, 208, 255)');
+  expect(await legend.locator('[data-marker-type="guild"] + span').evaluate(el => getComputedStyle(el).color)).toBe('rgb(98, 170, 255)');
   await expect(page.getByRole('checkbox', { name: 'Inhabitée' })).toHaveCount(0);
   await page.getByRole('checkbox', { name: 'Inexploré' }).uncheck();
   await page.getByRole('button', { name: 'PNJ', exact: true }).click();

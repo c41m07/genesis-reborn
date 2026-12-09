@@ -201,7 +201,7 @@ test('Les neuf positions gardent la relation du classement et répondent aux fil
   state.hiddenMarkers.add('guild');
   expect(state.sectorColors(system)).toEqual(['cyan',null,null,null,'gray',null,'red','teal',null]);
   state.mapMode = 'npc';
-  expect(state.sectorColors(system)).toEqual(['cyan',null,'#9555ff',null,null,null,null,null,null]);
+  expect(state.sectorColors(system)).toEqual(['cyan',null,'#bd8bff',null,null,null,null,null,null]);
   state.hiddenMarkers.add('npc-medium');
   state.hiddenMarkers.add('own');
   expect(state.sectorColors(system)).toEqual(Array(9).fill(null));

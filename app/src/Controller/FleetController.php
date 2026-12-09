@@ -53,6 +53,11 @@ final class FleetController extends AbstractController
         try {
             $data = $view->prepare($member, (int) $request->getSession()->get('selected_planet_'.$member->id, 0), $page, $parameters);
         } catch (\DomainException $error) {
+            $returnTo = $request->query->getString('return_to');
+            if ($page === 'prepare' && $parameters['mission'] === 'attack' && in_array($returnTo, ['app_map', 'app_map_v2'], true)) {
+                $this->addFlash('error', $error->getMessage());
+                return $this->redirectToRoute($returnTo, ['galaxy' => $request->query->getInt('galaxy'), 'system' => $parameters['system'], 'colony' => $parameters['origin']]);
+            }
             throw $this->createNotFoundException($error->getMessage());
         }
         if (isset($data['composition_review'])) {
@@ -149,15 +154,16 @@ final class FleetController extends AbstractController
             if (!$destinationSystem || $destinationSystem->galaxy->universe->id !== $membership->universe->id) {
                 throw new \DomainException('Destination inaccessible.');
             }
-            if ($destinationSystem->galaxy->id !== $origin->solarSystem->galaxy->id) {
+            $remote = $destinationSystem->galaxy->id !== $origin->solarSystem->galaxy->id;
+            if ($remote && $mission !== 'explore') {
                 if ($mission === 'spy') {
                     throw new \DomainException('Cette mission ne peut pas emprunter de corridor intergalactique.');
                 }
-                // Le devis du préparateur doit être relu et confirmé avant tout envoi intergalactique.
+                // La colonisation distante conserve sa confirmation dans le préparateur.
                 return $this->redirectToRoute('app_fleet_prepare', [
                     'mission' => $mission,
                     'origin' => $origin->id,
-                    ($mission === 'explore' ? 'system' : 'planet') => $targetId,
+                    'planet' => $targetId,
                 ], Response::HTTP_SEE_OTHER);
             }
             // Un ancien formulaire ouvert avant la mise à jour demandait le rang basique.
@@ -174,6 +180,8 @@ final class FleetController extends AbstractController
                 'colonize' => (float) $savedPreferences['galaxyColonizeSpeed'],
                 default => 1.0,
             };
+            // Le clic confirme une seule sonde. Le départ contrôle à nouveau le devis et sa signature sous verrou.
+            $review = $remote ? $service->preview($membership, $origin, $mission, $targetId, $composition, $defaultSpeed) : null;
             $service->send(
                 $membership,
                 $origin,
@@ -184,6 +192,7 @@ final class FleetController extends AbstractController
                 [],
                 (string) $request->request->get('request_key'),
                 requireExactComposition: true,
+                departureReview: $review,
             );
             $shipLabel = $catalog->getTierForUniverse($membership->universe, 'ships', $shipSlug, array_key_first($ranks))['label'];
             $this->addFlash('success', match ($mission) {
@@ -279,6 +288,7 @@ final class FleetController extends AbstractController
                 $cargo,
                 $orbitHours,
                 jumpPoint: $jump,
+                conquestOrder: self::conquestOrder($request, $mission),
             );
             if ($request->request->getBoolean('tutorial_spy')) {
                 FirstStepRewardPolicy::assertSpyQuote($mission, $destination, $result['composition'], $result['ship_adjusted']);
@@ -297,7 +307,7 @@ final class FleetController extends AbstractController
             if ($jump) {
                 // Le trajet normal reste une estimation ; seul le mode choisi est envoyé.
                 try {
-                    $ordinary = $service->preview($m, $origin, $mission, (int) $destination->id, $ships, $ratio, $cargo, $orbitHours);
+                    $ordinary = $service->preview($m, $origin, $mission, (int) $destination->id, $ships, $ratio, $cargo, $orbitHours, conquestOrder: self::conquestOrder($request, $mission));
                     $result['ordinary_route'] = array_intersect_key($ordinary, array_flip(['seconds', 'total_fuel', 'freight_capacity']));
                 } catch (\DomainException) {
                     $result['ordinary_route'] = null;
@@ -442,7 +452,7 @@ final class FleetController extends AbstractController
         Planet $origin, array $scope, array $ships, array $cargo,
     ): Response {
         $quote = $service->preview(
-            $member, $origin, $scope['mission'], $scope['target'], $ships, $scope['ratio'], $cargo, $scope['orbit'], jumpPoint: $scope['jump'],
+            $member, $origin, $scope['mission'], $scope['target'], $ships, $scope['ratio'], $cargo, $scope['orbit'], jumpPoint: $scope['jump'], conquestOrder: $scope['conquestOrder'] ?? 'colonize',
         );
         if ($scope['exact'] && $quote['ship_adjusted']) {
             throw new \DomainException('La composition n’est plus disponible exactement. Vérifiez à nouveau les quantités avant envoi.');
@@ -488,7 +498,7 @@ final class FleetController extends AbstractController
             $adjusted = $service->send(
                 $member, $origin, $scope['mission'], $scope['target'], $ships ?? $offer['review']['composition'],
                 $scope['ratio'], $cargo ?? $offer['review']['freight'], $scope['requestKey'],
-                $scope['orbit'], $scope['exact'], tutorialSpy: $scope['tutorial'], jumpPoint: $scope['jump'], departureReview: $offer['review'],
+                $scope['orbit'], $scope['exact'], tutorialSpy: $scope['tutorial'], jumpPoint: $scope['jump'], departureReview: $offer['review'], conquestOrder: $scope['conquestOrder'] ?? 'colonize',
             );
         } catch (FleetReviewChanged $failure) {
             // Une exception métier ferme le contexte Doctrine de la transaction.
@@ -502,9 +512,15 @@ final class FleetController extends AbstractController
         return $this->redirectToRoute('app_fleets');
     }
 
+    private static function conquestOrder(Request $request, string $mission): string
+    {
+        return $mission === 'conquer' ? $request->request->getString('conquest_order', 'colonize') : 'colonize';
+    }
+
     private static function departureScope(int $member, int $origin, int $target, string $mission, float $ratio, float $orbit, bool $jump, Request $request, string $requestKey): array
     {
         return compact('member', 'origin', 'target', 'mission', 'ratio', 'orbit', 'jump', 'requestKey') + [
+            'conquestOrder' => self::conquestOrder($request, $mission),
             'exact' => $request->request->getBoolean('require_exact_composition'),
             'tutorial' => $request->request->getBoolean('tutorial_spy'),
         ];
@@ -523,7 +539,7 @@ final class FleetController extends AbstractController
         $key = bin2hex(random_bytes(16));
         $quotes[$key] = [
             'scope' => $scope,
-            'review' => array_intersect_key($quote, array_flip(['seconds', 'planet_fuel', 'composition', 'freight', 'route_signature'])),
+            'review' => array_intersect_key($quote, array_flip(['seconds', 'planet_fuel', 'composition', 'freight', 'route_signature', 'conquest_occupation_seconds'])),
             'fuel_missing' => $quote['fuel_missing'],
             'adjusted' => $quote['adjusted'],
         ];

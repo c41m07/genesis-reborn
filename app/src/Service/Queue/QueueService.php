@@ -291,7 +291,7 @@ final class QueueService
         $state = $this->constructionState($membership, $planet, $group, $slug, $tier);
         $maximum = $state['maximum'];
         $quantity = min(max(1, $requested), $maximum);
-        $plan = $this->calculator->calculate($state['definition'], $group, 1, max(1, $quantity), $state['buildings'], $state['config'], $state['technologies']);
+        $plan = $this->calculator->calculate($state['definition'], $group, 1, max(1, $quantity), $state['buildings'], $state['config'], $state['technologies'], withPoints: true);
         $reason = $state['reason'];
         $missing = [];
         $missingResources = [];
@@ -309,7 +309,7 @@ final class QueueService
         }
         // Si Max est choisi pendant ce devis, le navigateur peut appliquer le lot maximal de ce même instant.
         $maximumPlan = $quantity < $maximum
-            ? $this->calculator->calculate($state['definition'], $group, 1, $maximum, $state['buildings'], $state['config'], $state['technologies'])
+            ? $this->calculator->calculate($state['definition'], $group, 1, $maximum, $state['buildings'], $state['config'], $state['technologies'], withPoints: true)
             : null;
         return [
             'maximum' => $maximum,
@@ -319,6 +319,7 @@ final class QueueService
             'duration' => $quantity > 0 ? $plan['duration'] : 0,
             // Même indisponible, le catalogue explique le prix d’une unité sans changer le devis exécutable.
             'displayCosts' => $plan['costs'],
+            'scorePoints' => $plan['scorePoints'],
             'displayDuration' => $plan['duration'],
             'missingResources' => $missingResources,
             'paymentWait' => $paymentWait,

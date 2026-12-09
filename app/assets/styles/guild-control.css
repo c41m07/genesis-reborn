@@ -141,6 +141,12 @@ body.authenticated .guild-control .guild-rank-navigation a[aria-current="page"] 
     max-width: 260px;
 }
 
+/* Les champs natifs de cet éditeur n’héritent pas tous du focus Bootstrap. */
+body.authenticated .guild-control .guild-rank-fields input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
 .guild-control .guild-rank-editor fieldset {
     max-width: 1020px;
     border: 0;

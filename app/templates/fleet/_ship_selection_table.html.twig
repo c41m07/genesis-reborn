@@ -65,6 +65,7 @@
                                 <input id="{{ inputId }}" type="number" min="0" max="{{ min(quantity, fleetLimit) }}" step="1" value="{{ quantity > 0 ? selected : 0 }}"
                                        aria-label="Quantité · {{ label }} · {{ rank }}" aria-describedby="{{ stockId }}{% if targets %} {{ hintId }}{% endif %}"
                                        {% if cargoCapacities is defined %}data-ship-cargo-capacity="{{ cargoCapacities[slug][tier]|default(0) }}"{% endif %}
+                                       {% if score|default(false) %}data-score-materials="{{ fleet_score_materials(definition, tier)|json_encode }}"{% endif %}
                                        data-available="{{ quantity }}" data-ship-label="{{ label }}" data-ship-family="{{ definition.label }}" data-ship-type="{{ slug }}" data-ship-tier="{{ tier }}"
                                        data-fleet-wizard-target="quantity" data-fleet-quantity-target="ship" data-action="input->fleet-quantity#clampShip"
                                        {% if not isEscort %}

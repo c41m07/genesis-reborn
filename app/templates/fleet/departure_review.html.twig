@@ -6,6 +6,7 @@
         {% set missionLabels = {explore: 'Exploration', spy: 'Espionnage', colonize: 'Colonisation', station: 'Stationnement', transport: 'Transport', orbit: 'Mise en orbite', attack: 'Attaque', defend: 'Défense', conquer: 'Conquête'} %}
         <dl>
             <div><dt>Mission</dt><dd>{{ missionLabels[scope.mission]|default('Flotte') }}</dd></div>
+            {% if scope.mission == 'conquer' %}<div><dt>Ordre de conquête</dt><dd>{{ scope.conquestOrder|default('colonize') == 'destroy' ? 'Détruire tous les biens du PNJ et rendre la planète vierge' : 'Coloniser avec un vaisseau colonie survivant' }} · {{ quote.conquest_occupation_seconds ? 'après 24 h d’occupation' : 'dès la victoire' }}</dd></div>{% endif %}
             <div><dt>Origine</dt><dd>{{ origin.name }} · {{ origin.coordinates() }}</dd></div>
             <div><dt>Destination</dt><dd>{% if scope.mission == 'explore' %}{{ destination.galaxy.coordinateCode() }}:{{ destination.number() }}{% else %}{{ destination.coordinates() }}{% endif %}</dd></div>
             <div><dt>Vitesse</dt><dd>{{ (scope.ratio * 100)|quantity(0) }} %</dd></div>

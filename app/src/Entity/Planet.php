@@ -2,10 +2,14 @@
 namespace App\Entity;
 use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
+#[ORM\Index(name: 'native_npc_due_idx', columns: ['npc_planet', 'owner_id', 'npc_next_action_at', 'id'])]
 #[ORM\Index(name: 'planet_acquisition_idx', columns: ['owner_id', 'acquired_at'])]
 #[ORM\UniqueConstraint(name: 'planet_unique', columns: ['solar_system_id', 'position'])]
 class Planet
 {
+    public const NPC_SPEED = 5;
+    public const NPC_POINTS_PER_LEVEL = 1000;
+
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public ?int $id = null;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable: false)]
@@ -24,6 +28,19 @@ class Planet
     public int $conquestLevel = 1;
     #[ORM\Column(options: ['default' => false])]
     public bool $npcGarrisonInitialized = false;
+    #[ORM\Column(options: ['default' => false])]
+    public bool $npcWorldDestroyed = false;
+    /** Ordre payé, recherches achevées et prochain choix de production de ce PNJ. */
+    #[ORM\Column(type: 'json', nullable: true)]
+    public ?array $npcDevelopment = null;
+    #[ORM\Column(nullable: true)]
+    public ?\DateTimeImmutable $npcNextActionAt = null;
+
+    public function nativeResearch(array $preset): array
+    {
+        return $this->npcDevelopment['research'] ?? $preset['research'] ?? [];
+    }
+
     #[ORM\Column(nullable: true)]
     public ?\DateTimeImmutable $buildingQueueStartedAt = null;
     #[ORM\Column(nullable: true)]
@@ -38,6 +55,8 @@ class Planet
     {
         if($this->owner===$owner || ($this->owner?->id!==null && $this->owner->id===$owner->id)) return;
         $this->voraclysDamage = null;
+        $this->npcDevelopment = null;
+        $this->npcNextActionAt = null;
         $this->owner=$owner;
         $this->acquiredAt=$at->setTimezone(new \DateTimeZone('UTC'));
     }

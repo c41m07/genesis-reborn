@@ -36,6 +36,13 @@ final class GameCatalog
         $this->data['combat_modifiers']['modifiers']=$this->expandCounterGroups($this->data['combat_modifiers']['relations'],$this->data['combat_modifiers']['target_groups']??[]);
     }
     public function all(string $group): array { return $this->data[$group] ?? []; }
+    /** Les niveaux de conquête peuvent dépasser le dernier modèle de départ du catalogue. */
+    public function npcPreset(int $level): array
+    {
+        $presets = $this->all('planet_conquest')['levels'];
+        return $presets[min($level, max(array_keys($presets)))] ?? throw new \DomainException('Préréglage de planète PNJ absent du catalogue.');
+    }
+
     /** Libellé de repli des anciens rapports dont l’instantané ne portait pas de nom. */
     public function displayLabel(string $key, ?string $recorded = null): string
     {
@@ -320,7 +327,16 @@ final class GameCatalog
         return $this->materialQuote($definition, $level, $quantity, $operationGroup, $definitions, []);
     }
 
-    private function materialQuote(array $definition, int $level, int $quantity, ?string $operationGroup, ?array $definitions, array $ancestors): array
+    /** Prix unitaires avant arrondi, pour reproduire le devis catalogue de toute quantité sélectionnée. */
+    public function fleetScoreMaterials(array $definition, string $tier): array
+    {
+        if (!in_array($tier, self::availableTiers($definition), true)) {
+            return [];
+        }
+        return $this->materialQuote($this->withTier($definition, $tier), 1, 1, 'ships', null, [], roundMaterials: false);
+    }
+
+    private function materialQuote(array $definition, int $level, int $quantity, ?string $operationGroup, ?array $definitions, array $ancestors, bool $roundMaterials = true): array
     {
         if($level<1||$quantity<1)throw new \InvalidArgumentException('Niveau ou quantité de coût invalide.');
         $tier=(string)($definition['_tier']??'basic');
@@ -354,7 +370,7 @@ final class GameCatalog
             if ($rankPricing && abs(round($scaled) - $scaled) <= min(1e-9, 4 * PHP_FLOAT_EPSILON * $scaled)) {
                 $scaled = round($scaled);
             }
-            $result[$resource]=(int)ceil($scaled);
+            $result[$resource]=$roundMaterials ? (int)ceil($scaled) : $scaled;
         }
         return $result;
     }

@@ -172,7 +172,7 @@
                     {% else %}
                         {% set wait = not queueFull ? card.payment.paymentWait : null %}
                         {% set estimate = wait ? card.payment.paymentEstimate : null %}
-                        {% set actionLabel = group=='buildings' ? 'Améliorer au niveau '~card.target : (group=='technologies' ? 'Rechercher le niveau '~card.target : ((currentQueue ? 'Ajouter à la file' : 'Construire') ~ ' : ' ~ d.label ~ ' × 1')) %}
+                        {% set actionLabel = group=='buildings' ? 'Améliorer au niveau '~card.target : (group=='technologies' ? 'Rechercher le niveau '~card.target : ('Construire : ' ~ d.label ~ ' × 1')) %}
                         <form data-action="submit->colony-live#order" method="post" action="{{ path('app_queue_add', {id: planet.id}) }}"{% if not leveled %} id="{{ orderFormId }}" data-construction-quantity-target="form"{% endif %}>
                             <input type="hidden" name="_token" value="{{ csrf_token('build'~planet.id) }}">
                             <input type="hidden" name="request_key" value="{{ request_key() }}">
@@ -185,7 +185,7 @@
                                 <div class="core-construction-cost">{{ costsOverview }}</div>
                             {% endif %}
                             <div class="catalog-payment">
-                                <button class="{{ not blocked ? 'primary' : 'secondary' }} full catalog-build-action{{ missingResources and not queueFull ? ' has-missing-resources' : '' }}"{% if blocked %} disabled{% endif %}{% if not leveled %} data-construction-quantity-target="submit" data-order-name="{{ d.label }}" data-queue-occupied="{{ currentQueue ? 'true' : 'false' }}"{% endif %}><span class="catalog-action-label"{% if not leveled %} data-construction-quantity-target="label"{% endif %}>{% if queueFull %}File pleine{% elseif missingResources %}Il manque :{% for resource in resourceOrder|filter(key => missingResources[key] is defined) %}{% set missing = missingResources[resource] %}<span class="catalog-missing-resource" data-resource="{{ resource }}">{{ missing.label }} : {{ missing.amount|number_format(0, ',', ' ') }}</span>{% endfor %}{% elseif card.capacity_full|default(false) %}Aucune place disponible{% else %}{{ actionLabel }}{% endif %}</span><span{% if blocked %} hidden{% endif %}{% if not leveled %} data-construction-quantity-target="arrow"{% endif %}>{{ ui.icon('arrow') }}</span></button>
+                                <button class="{{ not blocked ? 'primary' : 'secondary' }} full catalog-build-action{{ missingResources and not queueFull ? ' has-missing-resources' : '' }}"{% if blocked %} disabled{% endif %}{% if not leveled %} data-construction-quantity-target="submit" data-order-name="{{ d.label }}" data-queue-occupied="{{ currentQueue ? 'true' : 'false' }}"{% endif %}><span class="catalog-action-label"{% if not leveled %} data-construction-quantity-target="label"{% endif %}>{% if queueFull %}File pleine{% elseif missingResources %}Il manque :{% for resource in resourceOrder|filter(key => missingResources[key] is defined) %}{% set missing = missingResources[resource] %}<span class="catalog-missing-resource" data-resource="{{ resource }}">{{ missing.label }} : {{ missing.amount|number_format(0, ',', ' ') }}</span>{% endfor %}{% elseif card.capacity_full|default(false) %}Aucune place disponible{% elseif not leveled and currentQueue %}<span class="text-nowrap">Ajouter : <span class="visually-hidden">{{ d.label }} × </span>1</span>{% else %}{{ actionLabel }}{% endif %}</span><span{% if blocked %} hidden{% endif %}{% if not leveled %} data-construction-quantity-target="arrow"{% endif %}>{{ ui.icon('arrow') }}</span></button>
                                 {% if wait or not leveled %}
                                     <div class="catalog-wait"{% if not wait %} hidden{% endif %} data-construction-quantity-target="wait">
                                         <span data-construction-quantity-target="waitText" data-resource-eta-target="timer"
@@ -201,7 +201,7 @@
                             <button type="button" class="secondary full catalog-blocked-action" disabled>{{ card.maximum ? (maximumPending ? 'Niveau maximum en file' : 'Niveau maximum atteint') : 'Mode vacances' }}</button>
                         {% endif %}
                     </div>{% endif %}
-                    {% if not leveled or (not card.maximum and card.benefits) %}
+                    {% if not leveled or (not card.maximum and (card.benefits or card.scorePoints is defined)) %}
                         <div class="core-unit-details">{% include 'ui/catalogue_benefits.html.twig' %}</div>
                     {% endif %}
                 </div>

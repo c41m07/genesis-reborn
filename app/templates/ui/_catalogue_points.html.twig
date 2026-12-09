@@ -1,0 +1,4 @@
+{% if not card.maximum and card.scorePoints is defined %}
+    <div><span data-construction-quantity-target="pointsLabel">{{ group in ['buildings', 'technologies'] ? 'Points du niveau ' ~ card.target : 'Points pour une unité' }}</span>
+        <strong data-construction-quantity-target="points">{{ card.scorePoints|number_format(3, ',', ' ')|trim('0', 'right')|trim(',', 'right') }}</strong></div>
+{% endif %}

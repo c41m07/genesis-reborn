@@ -18,7 +18,7 @@ final class EmpireConversionService
     public function __construct(private GameManager $manager,private GameRepository $repo,private ActionGuard $guard,
         private EmpireActivityService $activity,private FleetService $fleets,private QueueService $queues,private ClockInterface $clock,private \App\Service\Combat\OccupationService $occupations,
         #[Autowire('%env(bool:FORGOTTEN_EMPIRES_ENABLED)%')] private bool $enabled, private GuildProjectService $projects,private EmpireReconstructionScheduler $reconstruction,private GuildHallRepository $guildHalls,
-        private GuildCommandReturn $hallReturns) {}
+        private GuildCommandReturn $hallReturns, #[\Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure(\App\Service\Guild\GuildProductionCollection::class)] private \Closure $production) {}
 
     public function convert(PlayerUniverse $membership): array
     {
@@ -73,6 +73,7 @@ final class EmpireConversionService
             }
             $log->effects['cancelled_occupation_ids']=$this->occupations->cancelForConversionLocked($membership);
             $log->effects['returned_fleet_ids']=array_values(array_unique([...$supportReturns,...$this->fleets->returnFleetsForEmpireConversionLocked($membership)]));
+            if ($membership->universe->isAccessible($now)) ($this->production)()->settle($membership, $now);
             $log->effects['social']=$this->leaveSocialLinks($membership,$now);
             if ($accountDeletion) {
                 foreach ($this->repo->all(\App\Entity\VacationPeriod::class,['membership'=>$membership,'endedAt'=>null]) as $vacation) {

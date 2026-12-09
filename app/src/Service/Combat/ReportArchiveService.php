@@ -4,7 +4,7 @@ namespace App\Service\Combat;
 
 use App\Entity\{CombatLog, DiplomaticReport, EspionageReport, PlayerUniverse, ReportArchive, TransportReport};
 use App\Manager\GameManager;
-use App\Repository\{GameRepository, NorthpolReportRepository, PirateReportRepository, VoraclysReportRepository};
+use App\Repository\{CombatReportAccess, GameRepository, NorthpolReportRepository, PirateReportRepository, VoraclysReportRepository};
 use App\Service\Fleet\EspionageReportReader;
 use App\Service\Report\ReportReception;
 use Doctrine\ORM\EntityManagerInterface;
@@ -38,7 +38,10 @@ final class ReportArchiveService
     ): array
     {
         $page = max(1, min(1000000, $page));
-        $queries = ['combat' => "SELECT 'combat' AS kind, r.id, r.resolved_at AS happened_at FROM combat_log r JOIN combat_event e ON e.id=r.combat_event_id JOIN planet p ON p.id=e.planet_id JOIN solar_system s ON s.id=p.solar_system_id JOIN galaxy g ON g.id=s.galaxy_id WHERE g.universe_id=:universe AND (p.owner_id=:member OR EXISTS (SELECT 1 FROM combat_participant cp WHERE cp.combat_event_id=e.id AND cp.player_universe_id=:member))", 'espionage' => "SELECT 'espionage' AS kind, r.id, r.created_at AS happened_at FROM espionage_report r JOIN player_universe sender ON sender.id=r.sender_id WHERE (r.sender_id=:member OR (r.detected_by_id=:member AND r.result='detected')) AND sender.universe_id=:universe", 'economy' => "SELECT 'economy' AS kind, r.id, r.created_at AS happened_at FROM transport_report r JOIN player_universe sender ON sender.id=r.sender_id JOIN player_universe recipient ON recipient.id=r.recipient_id WHERE (r.sender_id=:member OR r.recipient_id=:member) AND sender.universe_id=:universe AND recipient.universe_id=:universe",
+        $queries = [
+            'combat' => "SELECT 'combat' AS kind, r.id, r.resolved_at AS happened_at "
+                .CombatReportAccess::SOURCE.' WHERE '.CombatReportAccess::VISIBLE,
+            'espionage' => "SELECT 'espionage' AS kind, r.id, r.created_at AS happened_at FROM espionage_report r JOIN player_universe sender ON sender.id=r.sender_id WHERE (r.sender_id=:member OR (r.detected_by_id=:member AND r.result='detected')) AND sender.universe_id=:universe", 'economy' => "SELECT 'economy' AS kind, r.id, r.created_at AS happened_at FROM transport_report r JOIN player_universe sender ON sender.id=r.sender_id JOIN player_universe recipient ON recipient.id=r.recipient_id WHERE (r.sender_id=:member OR r.recipient_id=:member) AND sender.universe_id=:universe AND recipient.universe_id=:universe",
             'diplomatic' => "SELECT 'diplomatic' AS kind, r.id, r.created_at AS happened_at
                 FROM diplomatic_report r JOIN player_universe recipient ON recipient.id=r.recipient_id
                 WHERE recipient.id=:member AND recipient.universe_id=:universe",

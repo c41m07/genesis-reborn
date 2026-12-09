@@ -153,12 +153,7 @@ Le tableau conserve les essais du 4 décembre. La décision du 5 décembre porte
 
 ## Vérifications d’intégration à ne pas sauter
 
-- Flottes : le devis de session actuel ne mémorise pas le trajet ; étendre
-  `FleetController::rememberDepartureQuote` et `FleetService::send` pour
-  comparer la signature de corridor, y compris si le prix ne change pas.
-  La mission rapide de Galaxie appelle actuellement `send` sans devis
-  confirmé : elle est refusée pour un départ intergalactique tant qu’elle ne
-  sait pas rediriger vers la préparation ou confirmer les mêmes données.
+- Flottes conserve la signature du corridor dans le devis et la vérifie au départ. Depuis Galaxie, choisir le rang d’une sonde confirme une exploration. Pour une destination distante, le serveur calcule le devis au clic, puis le vérifie sous verrou avant l’envoi. La colonisation distante conserve sa confirmation dans le préparateur.
 - Combat : `CombatEventService::canAttack` est réutilisé au devis, sous les
   verrous du départ et à l’arrivée, avec les conventions de protection, de
   pacte, d’occupation et de score déjà appliquées. À la résolution, les

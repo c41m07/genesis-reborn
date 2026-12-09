@@ -1,13 +1,18 @@
 <?php
 namespace App\Service\Queue;
 use App\Service\Catalog\GameCatalog;
+use App\Service\Player\LeaderboardService;
 final class OperationCalculator
 {
     public function __construct(private GameCatalog $catalog) {}
-    public function calculate(array $d,string $group,int $level,int $quantity,array $buildings,array $universe,array $technologies=[]):array
+    public function calculate(array $d,string $group,int $level,int $quantity,array $buildings,array $universe,array $technologies=[], bool $withPoints=false):array
     {
         $plan = $this->plan($d, $group, $level, $quantity, $buildings, $universe, $technologies);
-        return ['duration' => $plan['duration'], 'costs' => $plan['costs']];
+        $result = ['duration' => $plan['duration'], 'costs' => $plan['costs']];
+        if ($withPoints) {
+            $result['scorePoints'] = LeaderboardService::materialValue($plan['catalogue_costs']) / LeaderboardService::MATERIALS_PER_POINT;
+        }
+        return $result;
     }
     /** Le devis et le futur rythme utilisent la même base et le même arrondi. */
     public function calculateQueuePlan(array $definition, string $group, int $level, int $quantity, array $buildings, array $universe, array $technologies): array
@@ -44,11 +49,12 @@ final class OperationCalculator
         }
         $duration=max(1,(int)ceil($rawDuration));
         $costs=$this->catalog->costs($d,$level,$quantity,$group,$universe['catalog'] ?? null);
+        $catalogueCosts = $costs;
         $discountSlug=match($group){'buildings'=>'nanomaterial_synthesis','ships'=>'naval_engineering',default=>null};
         if($discountSlug!==null){$costCap=(float)($this->catalog->rules()['cost_reduction_max_percent']??40);$discount=$this->discountProduct($universe,$discountSlug,$technologies[$discountSlug]??[],'cost_discount',$costCap);foreach($costs as $resource=>$amount)$costs[$resource]=$amount>0?max(1,(int)ceil($amount*(1-$discount/100))):0;}
         if(in_array($group,['technologies','ships','defenses'],true)) $costs['electricity']=($costs['electricity']??0)+100*(int)ceil($duration/60);
         if (!$captureTiming) {
-            return ['duration' => $duration, 'costs' => $costs, 'raw_duration' => $rawDuration];
+            return ['duration' => $duration, 'costs' => $costs, 'raw_duration' => $rawDuration, 'catalogue_costs' => $catalogueCosts];
         }
         $source = match ($group) {
             'buildings' => $universe['catalog']['technologies']['engineering_foundations'] ?? null,

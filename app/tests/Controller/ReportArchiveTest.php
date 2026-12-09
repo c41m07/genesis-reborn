@@ -499,6 +499,37 @@ final class ReportArchiveTest extends WebTestCase
         self::assertFalse($notices->consult($foreign, 'combat', $id, new \DateTimeImmutable()));
     }
 
+    public function testNewOwnerCannotReadTheReportOfADestroyedNpcWorld(): void
+    {
+        $id = (int) substr($this->keys[0], strlen('combat:'));
+        $log = $this->em->find(CombatLog::class, $id);
+        $attacker = $this->player->currentPlayerUniverse;
+        $newOwner = $this->outsider->currentPlayerUniverse;
+        $log->combatEvent->planet->owner = $newOwner;
+        $this->em->persist(new \App\Entity\ReportNotice($newOwner, $log));
+        $this->em->persist(new \App\Entity\ReportNotice($attacker, $log));
+        $reader = self::getContainer()->get(\App\Service\Combat\CombatReportReader::class);
+        $archives = self::getContainer()->get(ReportArchiveService::class);
+        $summaries = self::getContainer()->get(\App\Repository\ReportSummaryRepository::class);
+        $notices = self::getContainer()->get(\App\Repository\ReportNoticeRepository::class);
+
+        foreach ([['status' => 'destroyed'], ['status' => 'occupying', 'order' => 'destroy']] as $capture) {
+            $log->snapshot['capture'] = $capture;
+            $this->em->flush();
+            self::assertNull($reader->findVisible($newOwner, $id));
+            self::assertSame([], $reader->list($newOwner));
+            self::assertSame([], $archives->page($newOwner, 'combat', false, 1)['entries']);
+            self::assertSame([], $summaries->combats($newOwner, [$id]));
+            self::assertSame(0, $notices->count($newOwner));
+            self::assertFalse($notices->consult($newOwner, 'combat', $id, new \DateTimeImmutable()));
+
+            self::assertSame($log, $reader->findVisible($attacker, $id));
+            self::assertCount(1, $archives->page($attacker, 'combat', false, 1)['entries']);
+            self::assertArrayHasKey($id, $summaries->combats($attacker, [$id]));
+            self::assertSame(1, $notices->count($attacker));
+        }
+    }
+
     public function testUnreadTransportIgnoresInconsistentLegacyParticipantsAcrossUniverses(): void
     {
         $report = $this->transport($this->player, $this->foreign, '2026-11-12T14:00:00Z');

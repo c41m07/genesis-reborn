@@ -1,13 +1,11 @@
 {% set ranks = map_mission_ships[quick_mission == 'colonize' ? 'colony_ship' : 'probe']|default([]) %}
 {% if quick_mission == 'colonize' and not map_can_colonize and not map_intergalactic|default(false) %}
     <small>{% if ranks is empty %}Vaisseau colonie absent. {% if map_origin %}<a href="{{ path('app_colony',{id:map_origin.id,section:'ships'}) }}">Construire un colonisateur</a>{% endif %}{% else %}Limite de colonies atteinte. <a href="{{ path('app_technology_tree') }}#tech-colonial_expansion-basic">Consulter l’expansion coloniale</a>{% endif %}</small>
-{% elseif map_origin and map_intergalactic|default(false) %}
+{% elseif map_origin and map_intergalactic|default(false) and quick_mission != 'explore' %}
     {% if map_corridor_error %}
         <small>{{ map_corridor_error }}</small>
     {% elseif quick_mission == 'spy' %}
         <small>L’espionnage intergalactique n’est pas disponible.</small>
-    {% elseif quick_mission == 'explore' %}
-        <a class="{{ map_action_class|default('secondary') }}" href="{{ path('app_fleet_prepare',{mission:'explore',system:quick_target,origin:map_origin.id}) }}">Préparer l’exploration intergalactique →</a>
     {% else %}
         <a class="{{ map_action_class|default('secondary') }}" href="{{ path('app_fleet_prepare',{mission:'colonize',planet:quick_target,origin:map_origin.id}) }}">Préparer la colonisation intergalactique →</a>
     {% endif %}

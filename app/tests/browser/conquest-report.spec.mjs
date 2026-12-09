@@ -1,6 +1,6 @@
 import { test, expect } from './support/isolated-test.mjs';
 import { execFileSync } from 'node:child_process';
-import { prepareOwnedColony, revealNpcPlanet, grantSecondColony, accelerateTravelingMission } from './support/game-fixtures.mjs';
+import { prepareOwnedColony, revealNpcPlanet, grantSecondColony, accelerateTravelingMission, queryIsolatedSql } from './support/game-fixtures.mjs';
 
 async function enter(page) {
   const id = crypto.randomUUID().slice(0, 8);
@@ -25,20 +25,27 @@ function sql(project, query) {
   execFileSync('docker', ['compose', '--project-name', project, '--env-file', '.env.local', 'exec', '-T', 'app', 'php', 'bin/console', 'dbal:run-sql', query], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
-test('Conquête PNJ : rapport détaillé, résultat, responsive et confidentialité', async ({ page, browser }, testInfo) => {
+for (const conquestOrder of ['colonize', 'destroy']) {
+  test('Conquête PNJ (' + conquestOrder + ') : rapport détaillé, résultat, responsive et confidentialité', async ({ page, browser }, testInfo) => {
+    await checkConquest(page, browser, testInfo, conquestOrder);
+  });
+}
+
+async function checkConquest(page, browser, testInfo, conquestOrder) {
   test.setTimeout(180000);
   const email = await enter(page);
   const project = process.env.BROWSER_ROUTER;
   expect(project).toMatch(/^genesis-browser-test-[0-9]+-[0-9]+$/);
   prepareOwnedColony(project,email);
-  grantSecondColony(project,email);
+  if (conquestOrder === 'colonize') grantSecondColony(project,email);
   const target = revealNpcPlanet(project,email);
 
   // Une inscription neuve ne crée pas de flotte tant qu'aucune unité n'est construite.
   const createFleet = "INSERT INTO fleet (status, mission, speed_ratio, cargo, reserved_fuel, orbit_fuel, orbit_duration_seconds, travel_seconds, dispatch_token, player_universe_id, home_planet_id) SELECT 'idle', 'idle', 1, '{}', 0, 0, 0, 0, '00000000-0000-4000-8000-000000000001', pu.id, planet.id FROM player_universe pu INNER JOIN player p ON p.id=pu.player_id INNER JOIN planet ON planet.owner_id=pu.id WHERE p.email='" + email + "' LIMIT 1";
   sql(project, createFleet);
   // Le fixture isolé crédite une flotte puissante; les écrans de production sont couverts par les scénarios de chantier.
-  for (const [slug, quantity] of [['fighter', 10], ['colony_ship', 1]]) {
+  const ships = conquestOrder === 'destroy' ? [['fighter', 10]] : [['fighter', 10], ['colony_ship', 1]];
+  for (const [slug, quantity] of ships) {
     const insert = "INSERT INTO fleet_ship (fleet_id, slug, quantity) SELECT f.id, '" + slug + "', " + quantity + " FROM fleet f INNER JOIN player_universe pu ON pu.id=f.player_universe_id INNER JOIN player p ON p.id=pu.player_id WHERE p.email='" + email + "' AND f.status='idle' LIMIT 1 ON DUPLICATE KEY UPDATE quantity=VALUES(quantity)";
     sql(project, insert);
   }
@@ -46,7 +53,7 @@ test('Conquête PNJ : rapport détaillé, résultat, responsive et confidentiali
   await page.goto('/flottes/preparer');
   const form = page.locator('.fleet-form form').first();
   await form.locator('[name="ships[fighter]"]').fill('10');
-  await form.locator('[name="ships[colony_ship]"]').fill('1');
+  if (conquestOrder === 'colonize') await form.locator('[name="ships[colony_ship]"]').fill('1');
   await form.getByRole('button', { name: /Choisir la destination/ }).click();
   const mission = form.locator('[name="mission"]');
   const settlement = form.locator('[data-fleet-wizard-target="settlement"]');
@@ -58,6 +65,12 @@ test('Conquête PNJ : rapport détaillé, résultat, responsive et confidentiali
   await expect(settlement).toBeHidden();
   await mission.selectOption('conquer');
   await expect(warning).toBeVisible();
+  const order = form.getByLabel('Ordre de conquête');
+  await expect(order).toHaveValue('colonize');
+  await order.focus();
+  await page.keyboard.press('End');
+  await expect(order).toHaveValue('destroy');
+  await expect(form.locator('[data-fleet-wizard-target="recapMission"]')).toContainText('rendre la planète vierge');
   await expect(warning).toContainText('Attention · Conquête JcE');
   await expect(warning).toContainText('dès la victoire');
   await expect(settlement).toBeHidden();
@@ -65,6 +78,8 @@ test('Conquête PNJ : rapport détaillé, résultat, responsive et confidentiali
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(warning).toBeVisible();
   await expect(form.locator('.core-fleet-recap h2 + [role="status"]')).toContainText('Conquête JcE');
+  await expect(order).toBeVisible();
+  await order.selectOption(conquestOrder);
   await warning.screenshot({ path: testInfo.outputPath('conquete-avertissement-mobile.png') });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.setViewportSize(desktop);
@@ -109,7 +124,9 @@ test('Conquête PNJ : rapport détaillé, résultat, responsive et confidentiali
   expect(await page.locator('.rr-unit').count()).toBeGreaterThan(0);
   await expect(page.getByRole('heading', { name: 'Conquête JcE', exact: true })).toBeVisible();
 
-  await expect(page.locator('main')).toContainText(/Vous avez conquis cette planète PNJ|La conquête a échoué|la limite de colonies empêche|déjà été revendiquée|aucun vaisseau colonie n’a survécu/i);
+  if (conquestOrder === 'destroy') {
+    await expect(page.locator('main')).toContainText('Cette position est à nouveau colonisable');
+  } else await expect(page.locator('main')).toContainText(/Vous avez conquis cette planète PNJ|La conquête a échoué|la limite de colonies empêche|déjà été revendiquée|aucun vaisseau colonie n’a survécu/i);
   await expect(page.getByRole('link', { name: 'Retour aux rapports' })).toBeVisible();
   for (const width of [1440, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -121,9 +138,25 @@ test('Conquête PNJ : rapport détaillé, résultat, responsive et confidentiali
 
   expect(reportName).toBeTruthy();
 
-  const outsider = await browser.newPage();
-  await enter(outsider);
-  const deniedReport = await outsider.goto(reportUrl);
-  expect(deniedReport?.status()).toBe(404);
-  await outsider.close();
-});
+  const outsiderContext = await browser.newContext();
+  try {
+    const outsider = await outsiderContext.newPage();
+    const outsiderEmail = await enter(outsider);
+    const outsiderId = Number(queryIsolatedSql(project, `SELECT current_player_universe_id FROM player WHERE email='${outsiderEmail}'`));
+    const attackerId = Number(queryIsolatedSql(project, `SELECT current_player_universe_id FROM player WHERE email='${email}'`));
+    expect(outsiderId).toBeGreaterThan(0);
+    expect(outsiderId).not.toBe(attackerId);
+    if (conquestOrder === 'destroy') {
+      // Rendre le cas indépendant du choix aléatoire du monde de départ.
+      sql(project, `UPDATE planet SET owner_id=${outsiderId}, acquired_at=UTC_TIMESTAMP()
+        WHERE id=${targetId} AND owner_id IS NULL AND npc_planet=0`);
+      expect(queryIsolatedSql(project, `SELECT owner_id FROM planet WHERE id=${targetId}`)).toBe(String(outsiderId));
+    }
+    const deniedReport = await outsider.goto(reportUrl);
+    expect(deniedReport?.status()).toBe(404);
+    await outsider.goto('/rapports?type=combat');
+    await expect(outsider.locator(`a[href^="${new URL(reportUrl).pathname}?"], a[href="${new URL(reportUrl).pathname}"]`)).toHaveCount(0);
+  } finally {
+    await outsiderContext.close();
+  }
+}

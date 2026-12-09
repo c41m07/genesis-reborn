@@ -2,7 +2,7 @@
 {% if occupation %}
     <p class="{{ map_note_class|default('muted') }}">Occupation JcE par {{ occupation.occupant.displayName }}.
         Échéance : <time datetime="{{ occupation.captureAt|date('c', 'UTC') }}">{{ occupation.captureAt|date('d/m/Y à H:i', player_timezone()) }} {{ player_timezone() }}</time>.
-        La planète n’est pas encore acquise.
+        {{ occupation.occupant.id == membership.id and occupation.destructive ? 'Une destruction est prévue à l’échéance.' : 'La planète n’est pas encore acquise.' }}
     </p>
 {% endif %}
 {% if map_conquerable[p.id]|default(false) and map_can_conquer and not map_intergalactic|default(false) %}

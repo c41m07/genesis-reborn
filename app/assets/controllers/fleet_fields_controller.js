@@ -1,11 +1,15 @@
 import {Controller} from '@hotwired/stimulus';
 export default class extends Controller {
-    static targets=['coordinate','coordinateHelp','cargo','orbit'];
+    static targets=['coordinate','coordinateHelp','cargo','orbit','conquest'];
     connect(){this.update();}
     dirty(){this.element.dataset.dirty='true';}
     update(event){
         if(event)this.dirty();
         const mission=this.element.elements.mission.value;
+        if (this.hasConquestTarget) {
+            this.conquestTarget.hidden = mission !== 'conquer';
+            this.conquestTarget.querySelector('select').disabled = mission !== 'conquer';
+        }
         const exploring=mission==='explore';
         const input=this.coordinateTarget.querySelector('input[name="coordinates"]');
         this.coordinateTarget.querySelector('label').textContent=exploring?'Système cible (GALAXIE:SYSTÈME)':'Planète cible (GALAXIE:SYSTÈME:PLANÈTE)';

@@ -50,6 +50,18 @@ class Fleet
     #[ORM\Column(options: ['default' => false])]
     public bool $firstStepsSpy = false;
 
+    public function destroysNpcWorld(): bool
+    {
+        return $this->mission === 'conquer' && ($this->navigation['conquest_order'] ?? 'colonize') === 'destroy';
+    }
+
+    public function matchesConquestTarget(Planet $planet): bool
+    {
+        return $this->destination?->id === $planet->id
+            && (($planet->owner === null && $planet->npcPlanet) || $planet->owner?->isForgotten())
+            && (!isset($this->navigation['conquest_owner']) || $this->navigation['conquest_owner'] === ($planet->owner?->id ?? 0));
+    }
+
     public function getDestinationName(): ?string
     {
         if ($this->mission === GuildHallConvoy::MISSION && $this->destinationSystem !== null) {

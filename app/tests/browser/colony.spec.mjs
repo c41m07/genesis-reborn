@@ -124,7 +124,7 @@ test('Chantier, estimation, colonisation, transport et exploration réels', asyn
   }
   for(const [slug,label] of [['probe','Sonde de reconnaissance'],['colony_ship','Vaisseau colonisateur'],['transport','Cargo de ligne']]) {
     await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Chantier spatial',exact:true}).click();
-    const action=card(slug).getByRole('button',{name:new RegExp('^(Construire|Ajouter à la file) : '+label+' × 1$')});
+    const action=card(slug).getByRole('button',{name:new RegExp('^(Construire|Ajouter) : '+label+' × 1$')});
     await expect(action).toBeEnabled();
     await placeOrder(action);
   }

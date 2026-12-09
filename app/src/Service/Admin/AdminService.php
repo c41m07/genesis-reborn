@@ -20,6 +20,7 @@ final class AdminService
         private DatabaseScopePurger $purger,
         private UniverseCreationService $universeCreation,
         private EmpireActivityService $activity,
+        private \App\Service\Guild\GuildHallFunding $hallFunding,
     ) {}
 
     public function reportMessage(PlayerUniverse $reporter, int $messageId, string $reason): void
@@ -278,7 +279,11 @@ final class AdminService
             $oldFeatures = $universe->gameSettings['features'] ?? [];
             $settings['features'] = array_replace(is_array($oldFeatures) ? $oldFeatures : [], $settings['features']);
             $settings['catalog_overrides']=$universe->gameSettings['catalog_overrides']??[];
+            $hallWasOpen = $this->hallFunding->availableIn($universe);
             $universe->gameSettings = array_replace($universe->gameSettings, $settings);
+            if (!$hallWasOpen && $this->hallFunding->availableIn($universe)) {
+                $universe->gameSettings['guild_production_reopened_at'] = $this->clock->now()->format(DATE_ATOM);
+            }
             if ($resume) {
                 foreach ($this->repo->missingForgottenEmpireMessages($universeId) as $message) {
                     $this->manager->save($message);

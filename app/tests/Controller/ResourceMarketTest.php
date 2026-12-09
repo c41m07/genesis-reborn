@@ -254,6 +254,14 @@ final class ResourceMarketTest extends WebTestCase
         self::assertSame($quote['legSeconds'], $trade->dueAt->getTimestamp() - $trade->departedAt->getTimestamp());
         self::assertSame([], $markets->reserved($world)['outgoing']);
         self::assertSame($quote['received'], $markets->reserved($world, $remote->id)['outgoing']['nano']);
+        $traffic = self::getContainer()->get(\App\Service\Market\MarketTraffic::class);
+        $route = $traffic->forViewer($member)[0];
+        $system = $origin->solarSystem;
+        self::assertSame($system->id, $route['mapLegs'][0]['fromSystemId']);
+        self::assertSame(-$system->galaxy->id, $route['mapLegs'][0]['toSystemId']);
+        self::assertSame($system->galaxy->id, $route['transitRanges'][0]['fromGalaxyId']);
+        self::assertSame($remote->id, $route['transitRanges'][0]['toGalaxyId']);
+        self::assertSame(1800 / $trade->legSeconds, $route['transitRanges'][0]['start']);
         $world->gameSettings['features'][Universe::NAVIGATION] = false;
         $this->em->flush();
         $this->clock->sleep($trade->legSeconds);
@@ -262,6 +270,12 @@ final class ResourceMarketTest extends WebTestCase
         $convoys->processDue($trade->id, $token);
         self::assertSame('returning', $trade->status);
         self::assertSame($trade->legSeconds, $trade->dueAt->getTimestamp() - $this->clock->now()->getTimestamp());
+        $route = $traffic->forViewer($member)[0];
+        self::assertSame($remote->id, $route['transitRanges'][0]['fromGalaxyId']);
+        self::assertSame($system->galaxy->id, $route['transitRanges'][0]['toGalaxyId']);
+        self::assertSame(-$system->galaxy->id, $route['mapLegs'][0]['fromSystemId']);
+        self::assertSame($system->id, $route['mapLegs'][0]['toSystemId']);
+        self::assertSame($route['transitRanges'][0]['end'], $route['mapLegs'][0]['start']);
         self::assertSame($this->targets()['metal'], $markets->find($world)->stock['metal']);
         self::assertSame($this->targets()['metal'] + 100, $markets->find($world, $remote->id)->stock['metal']);
         $this->clock->sleep($trade->legSeconds);
@@ -269,6 +283,29 @@ final class ResourceMarketTest extends WebTestCase
         $convoys->processDue($trade->id, $token);
         $convoys->processDue($trade->id, $token);
         self::assertSame('completed', $trade->status);
+
+        $world->gameSettings['features'][Universe::NAVIGATION] = true;
+        $this->em->flush();
+        foreach ([900, 1801] as $elapsed) {
+            $quote = $convoys->preview($member, $origin, $input + ['station' => $remote->id]);
+            $convoys->depart($member, $origin, $quote, bin2hex(random_bytes(16)));
+            $id = $traffic->forViewer($member)[0]['id'];
+            $this->clock->sleep($elapsed);
+            $convoys->recall($member, $id);
+            $route = $traffic->forViewer($member)[0];
+            if ($elapsed === 900) {
+                self::assertSame([], $route['transitRanges']);
+                self::assertEquals(0.5, $route['mapLegs'][0]['fromFraction']);
+            } else {
+                self::assertSame($remote->id, $route['transitRanges'][0]['fromGalaxyId']);
+                self::assertEqualsWithDelta(1 - 1 / ($quote['legSeconds'] - 1800), $route['transitRanges'][0]['fromFraction'], 1e-9);
+                self::assertEqualsWithDelta(1 / $elapsed, $route['mapLegs'][0]['start'], 1e-9);
+            }
+            $this->clock->sleep($elapsed);
+            $convoys->processDue($id, $this->em->find(MarketTrade::class, $id)->token);
+        }
+        $world->gameSettings['features'][Universe::NAVIGATION] = false;
+        $this->em->flush();
 
         $this->client->loginUser($player);
         $this->client->request('GET', '/bourse?station='.$remote->id.'&planet='.$origin->id);

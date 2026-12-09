@@ -8,6 +8,7 @@
                 <div><h2 id="catalog-info-title-{{ group }}-{{ d.slug }}-{{ card.tier }}">{{ d.label }}</h2></div>
                 <form method="dialog"><button type="submit" class="catalog-info-close" aria-label="Fermer la fiche de {{ d.label }}">×</button></form>
             </header>
+            {% include 'ui/_catalogue_points.html.twig' with {card:card, group:group} only %}
             <p class="catalog-info-intro">{{ info.intro }}</p>
             <p class="catalog-info-scope"><strong>Portée :</strong> {{ info.scope }}</p>
 
@@ -72,10 +73,15 @@
                 {% if card.failures %}<p class="catalog-info-requirements"><strong>Accès bloqué :</strong> {{ card.failures|join(', ') }}</p>{% else %}<p class="catalog-info-ready">Rang débloqué</p>{% endif %}
             </section>
 
-            {% if not card.maximum %}
+            {% if not card.maximum and group in ['ships', 'defenses'] %}
+                <section aria-label="Durée de construction">
+                    <h3>Durée de construction</h3>
+                    <p><strong>{{ duration_label(card.duration) }}</strong> par unité. Le temps d’attente des opérations déjà en file s’ajoute à cette durée.</p>
+                </section>
+            {% elseif not card.maximum %}
                 <section aria-label="Coût et durée">
-                    <h3>{{ group in ['ships','defenses'] ? 'Construire une unité de ce rang' : (group == 'buildings' ? 'Améliorer au niveau '~card.target : 'Rechercher le niveau '~card.target) }}</h3>
-                    <p>Durée : <strong>{{ duration_label(card.duration) }}</strong>{% if group in ['ships','defenses'] %} par unité{% endif %}.</p>
+                    <h3>{{ group == 'buildings' ? 'Améliorer au niveau '~card.target : 'Rechercher le niveau '~card.target }}</h3>
+                    <p>Durée : <strong>{{ duration_label(card.duration) }}</strong>.</p>
                     <ul class="catalog-info-costs" aria-label="Coût avec vos réductions actuelles">
                         {% for resource in constant('App\\Service\\Colony\\ResourceService::DISPLAY_ORDER') %}{% set cost = card.costs[resource]|default(0) %}{% if cost > 0 %}<li data-resource="{{ resource }}">{{ resources[resource].label|default(resource|catalog_label) }} <strong>{{ cost|quantity }}</strong></li>{% endif %}{% endfor %}
                     </ul>

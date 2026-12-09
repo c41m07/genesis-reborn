@@ -6,6 +6,26 @@ use PHPUnit\Framework\TestCase;
 
 final class FactoryEconomyTest extends TestCase
 {
+    public function testTenColoniesShareNetProductionUntilEachMaterialIsFull(): void
+    {
+        $room = ['metal' => 10, 'nano' => 0.4];
+        $colonyMetal = $hallMetal = $colonyNano = $hallNano = 0.0;
+        for ($colony = 0; $colony < 10; ++$colony) {
+            $result = FactoryEconomy::simulate(['metal' => 100/3600, 'nano' => 100/3600, 'electricity' => 1], [],
+                ['metal' => 0, 'nano' => 0, 'electricity' => 0], ['metal' => 1000, 'nano' => 1000, 'electricity' => 4000], 3600, hallRoom: $room);
+            $colonyMetal += $result['stocks']['metal'];
+            $colonyNano += $result['stocks']['nano'];
+            $hallMetal += $result['shared']['metal'];
+            $hallNano += $result['shared']['nano'];
+            self::assertEqualsWithDelta(3600, $result['stocks']['electricity'], 0.000001);
+            foreach ($room as $material => $free) $room[$material] -= $result['shared'][$material];
+        }
+        self::assertEqualsWithDelta(990, $colonyMetal, 0.000001);
+        self::assertEqualsWithDelta(10, $hallMetal, 0.000001);
+        self::assertEqualsWithDelta(999.6, $colonyNano, 0.000001);
+        self::assertEqualsWithDelta(0.4, $hallNano, 0.000001);
+    }
+
     public function testBalanceReconcilesGrossConsumptionAndUncreditedProduction():void
     {
         foreach([0,50,100] as $stock) {

@@ -296,4 +296,46 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
     await expect(map.locator('canvas[data-market-route-drawn]')).toHaveCount(1);
     await page.locator('.gv2-flight-entry[data-market-trade] a').click();
     await expect(page.locator('.market-trip:target')).toContainText('Vers la station');
+
+    // Sur la même carte, un convoi distant rejoint les deux noyaux dans l’ordre.
+    runIsolatedSql(project, `UPDATE market_trade SET station=${otherGalaxy},leg_seconds=5400,
+        due_at=departed_at + INTERVAL 5400 SECOND WHERE origin_id=${home} AND status='outbound'`);
+    runIsolatedSql(project, 'UPDATE resource_market SET enabled=1 WHERE universe_id=' + universe);
+    await page.addInitScript(() => {
+        const proto = CanvasRenderingContext2D.prototype;
+        const lineTo = proto.lineTo;
+        const moveTo = proto.moveTo;
+        proto.moveTo = function (x, y) {
+            this.testMove = [x, y];
+            return moveTo.call(this, x, y);
+        };
+        proto.lineTo = function (x, y) {
+            if (this.canvas.classList.contains('gv2-canvas--galaxy') && this.getLineDash().join(',') === '2,5'
+                && this.strokeStyle.startsWith('rgba(255, 211, 120,')) {
+                window.marketSegments = [...(window.marketSegments || []).slice(-1), [this.testMove, [x, y]]];
+            }
+            return lineTo.call(this, x, y);
+        };
+    });
+    for (const width of [1440, 390]) {
+        await page.setViewportSize({width, height:900});
+        await page.goto('/carte-v2?galaxy=0');
+        await page.getByRole('button', {name:'Vue entière'}).press('Enter');
+        await expect.poll(() => page.evaluate(() => {
+            const segments = window.marketSegments;
+            if (segments?.length !== 2) return false;
+            const [[colony, gate], [entry, exit]] = segments;
+            const matchesStation = (point, label) => {
+                const station = document.querySelector(`.gv2-station--market[aria-label*="${label}"]`);
+                return station && !station.hidden && ['x', 'y'].every((axis, i) =>
+                    Math.abs(parseFloat(station.style.getPropertyValue('--station-' + axis)) - point[i]) < 0.1);
+            };
+            return Math.hypot(colony[0] - gate[0], colony[1] - gate[1]) > 1
+                && matchesStation(gate, 'A:0:0') && matchesStation(entry, 'A:0:0') && matchesStation(exit, 'B:0:0');
+        })).toBe(true);
+    }
+    await page.goto('/carte-v2?galaxy=' + otherGalaxy);
+    await expect(remote).toBeVisible();
+    await expect(page.locator('.gv2-flight-entry[data-market-trade]')).toContainText('Bourse · B:0:0');
+    await expect(map.locator('canvas[data-market-route-drawn]')).toHaveCount(0);
 });

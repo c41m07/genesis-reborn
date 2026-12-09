@@ -8,6 +8,26 @@ use PHPUnit\Framework\TestCase;
 
 final class RankEconomyTest extends TestCase
 {
+    public function testCataloguePointsBeforeDiscountsAndElectricity(): void
+    {
+        $catalog = new GameCatalog(dirname(__DIR__, 2).'/config/game');
+        $calculator = new OperationCalculator($catalog);
+        $universe = new \App\Entity\Universe();
+        $universe->slug = 'omega-1';
+        $config = $catalog->forUniverse($universe);
+        foreach (['buildings' => 'mine_metal', 'technologies' => 'engineering_foundations', 'ships' => 'fighter', 'defenses' => 'ground_turret_anti_light'] as $group => $slug) {
+            $definition = $catalog->withTier($catalog->get($group, $slug), 'basic');
+            $quantity = in_array($group, ['ships', 'defenses'], true) ? 3 : 1;
+            $level = $quantity === 1 ? 2 : 1;
+            $plan = $calculator->calculate($definition, $group, $level, $quantity, [], $config, [
+                'naval_engineering' => ['basic' => 25], 'nanomaterial_synthesis' => ['basic' => 25],
+            ], withPoints: true);
+            $raw = $catalog->costs($definition, $level, $quantity, $group);
+            self::assertEquals(($raw['metal'] * 2 + $raw['nano'] * 4 + $raw['antimatter'] * 8 + $raw['hydrogen']) / 200, $plan['scorePoints']);
+            if (in_array($group, ['ships', 'buildings'], true)) self::assertLessThan($raw['metal'], $plan['costs']['metal']);
+        }
+    }
+
     public function testEconomicPriceAtEveryBracketBoundary(): void
     {
         $catalog = new GameCatalog(dirname(__DIR__, 2).'/config/game');

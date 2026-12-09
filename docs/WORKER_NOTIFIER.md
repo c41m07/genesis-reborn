@@ -10,6 +10,10 @@ Les exemples de commandes visent le développement local, sauf mention explicite
 de la production. Les règles de jeu restent définies dans [REGLES.md](REGLES.md)
 et [DECISIONS.md](DECISIONS.md).
 
+## Production commune au Hall
+
+Le relais des événements parcourt les membres participants par lots de dix, avec une transaction par empire. Après un tour complet, il attend une minute avant le prochain passage. Il traite les échéances de la colonie avant de partager sa production réelle. Chaque règlement avance le même horodatage de stock que les dépenses et crédite le Hall dans la même transaction. Une reprise ou deux lectures au même instant ne créent pas de versement supplémentaire. [Règles de partage](GUIDE_GUILDES_ALLIANCES.md#partage-de-production).
+
 ## Vue d’ensemble et responsabilités
 
 ```text
@@ -115,7 +119,7 @@ L’outbox évite de coupler directement le commit métier à un appel réseau v
 
 ## Publication des événements par relay
 
-`GameRepository::outbox(false)` sélectionne au maximum 100 lignes, par `id` croissant, parmi les natures de `OutboxMessage::EVENT_KINDS`. Celles de `HELD_UNTIL_DUE` deviennent éligibles à leur échéance. Les autres peuvent être transmises en avance. Le tableau présente les principaux parcours. [Natures et échéances retenues en base](../app/src/Entity/OutboxMessage.php)
+`GameRepository::outbox(false)` sélectionne au maximum 100 lignes, par `id` croissant, parmi les natures de `OutboxMessage::EVENT_KINDS`. Celles de `HELD_UNTIL_DUE` deviennent éligibles à leur échéance. Les autres peuvent être transmises en avance. Une fermeture d’univers reste en base jusqu’à son échéance : le calendrier peut la retirer ou la déplacer sans créer de délai RabbitMQ de plusieurs mois ou années. Le tableau présente les principaux parcours. [Natures et échéances retenues en base](../app/src/Entity/OutboxMessage.php)
 
 | Nature | Message Messenger | Gestionnaire et service appelé |
 | --- | --- | --- |

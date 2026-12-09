@@ -1,5 +1,9 @@
 # Synthèse de conception
 
+## Partage de production au Hall
+
+Le partage personnel est activé par défaut pour chaque membre. Un Hall installé reçoit 1 % de la production nette de matériaux effectivement stockable sur chaque colonie. La capacité du Hall limite le versement et l’empire conserve le reste. L’électricité, les ressources déjà en stock et les transferts de fret sont exclus. [Réglage, fractions et exemple](GUIDE_GUILDES_ALLIANCES.md#partage-de-production).
+
 ## Évolution validée de la Bourse
 
 La future Bourse sera propre à chaque galaxie. La colonie utilisera par défaut sa station locale et pourra rejoindre une station distante par convoi intergalactique. La version jouable conserve actuellement la station unique de l’univers. [Décision et périmètre](BOURSE_DE_RESSOURCES.md#évolution-validée-des-stations).
@@ -13,6 +17,16 @@ Trois cases sont décochées à la création : publication de Northpol, empires 
 ## Bonus temporaires de production
 
 La modification d’un bonus guidé en cours s’applique à partir de l’enregistrement administratif. Le taux de chaque période reste acquis, même si les stocks de la colonie n’ont pas encore été synchronisés. Une annulation ou un retrait arrête seulement le bonus à venir.
+
+## Développement des planètes PNJ
+
+Un PNJ natif commence avec une infrastructure d’une valeur proche des points de bâtiments de la colonie de joueur la plus développée de son système. Sans colonie de joueur, son niveau et son infrastructure de départ dépendent de sa position. Il construit ses propres vaisseaux. Une installation ultérieure de joueur ne recalcule pas ce départ. Une garnison déjà initialisée conserve ses biens.
+
+Le PNJ paie ses commandes avec ses stocks. Sa production est multipliée par cinq et ses durées de construction et de recherche sont divisées par cinq. Son niveau n’a pas de plafond de jeu. Au-dessus du niveau de départ, chaque tranche de 1 000 points de bâtiments, recherches, vaisseaux et défenses possédés détermine son niveau.
+
+Dès le niveau 5, il peut envoyer ses vaisseaux armés contre une colonie de sa galaxie. Les protections du joueur et les rapports de force s’appliquent. Dans un univers, chaque commandant dispose de trois places d’attaques PNJ reçues pour toutes ses colonies réunies. Une place est réservée au départ et se libère 24 heures après l’impact. Le combat produit un rapport privé pour le défenseur.
+
+Coloniser une position libérée par destruction d’un monde PNJ ne donne pas accès aux anciens rapports de cette destruction ou de l’occupation qui la préparait. Les participants gardent l’accès à leur rapport privé.
 
 ## Lecture des systèmes sur la carte galactique
 
@@ -277,7 +291,9 @@ Les opérations en retard sont rejouées à leurs dates théoriques avant dépen
 
 Guildes : candidature depuis la recherche ou la présentation, à accepter par le commandant ou un grade autorisé ; invitation d’un commandant sans guilde, à accepter par le destinataire. Adhésion exclusive dans chaque univers, transfert du commandement à un autre membre, départ après transfert, dissolution par le dirigeant. Alliances personnelles et alliances de guildes exigent le consentement réciproque. Une hostilité de guilde invalide les contrats personnels incompatibles.
 
-PNJ : les planètes PNJ découvertes du même univers peuvent être combattues par la mission Attaque, sans capture ni butin de ressources PNJ. Leur capture reste réservée à Conquête JcE, avec vaisseau colonie survivant, place disponible et règles d’occupation existantes (24 heures lorsque ce mécanisme est activé). Le récapitulatif de mission affiche le délai de capture après la victoire séparément de la durée du trajet. Les bâtiments et stocks suivent les règles de conservation de la capture. Les planètes vierges restent colonisables ; les joueurs actifs ou simplement inactifs ne sont pas conquérables. Les empires déjà oubliés suivent les règles spécifiques détaillées ci-dessous.
+La mission **Attaque** permet de piller les stocks des PNJ natifs et des empires oubliés. Le butin respecte la part protégée et la place libre en soute. La planète garde son statut.
+
+En **Conquête JcE**, choisissez l’ordre avant l’envoi de la flotte. **Coloniser** conserve les bâtiments et les stocks, consomme un vaisseau colonie survivant et utilise un emplacement. **Détruire** exige une flotte armée au départ. Les actifs du PNJ rattachés à cette colonie sont détruits et ses coordonnées redeviennent colonisables. Cet ordre ne réserve aucun emplacement. L’ordre s’applique à la victoire ou après 24 heures de contrôle lorsque l’occupation est activée. Seuls les mondes natifs et les colonies d’empires oubliés sont concernés.
 
 Espionnage : une mission cible une planète connue du même univers autre que celles de l’émetteur. Elle transporte uniquement des sondes, détruites à l’arrivée. La détection avertit le propriétaire, lui donne un rapport d’observation et empêche la collecte de renseignements ; les règles de détection actuelles sont décrites dans la section [Espionnage](#espionnage), les archives conservant les décisions initiales.
 
@@ -581,6 +597,8 @@ Dans **Profil → Apparence du profil**, le joueur peut équiper jusqu’à deux
 
 Le classement distingue les membres de la même guilde, les guildes alliées, les pactes actifs et les liens personnels. Un pacte peut être affiché avec une alliance ou une rivalité personnelle. Le badge « En vacances » donne accès à l’échéance. Quand le suivi des empires oubliés est activé, « Inactif » signale 14 jours sans visite dans cet univers, hors vacances. Pendant l’inactivité, un adversaire peut attaquer quel que soit son score. Les règles diplomatiques, le stock protégé et les conditions de conquête continuent de s’appliquer. Le statut disparaît à la reprise d’activité et les protections correspondant à son score s’appliquent de nouveau.
 
+Les détails des bâtiments et des recherches indiquent la valeur du niveau visé. Les détails du chantier spatial et des défenses donnent la valeur de la quantité choisie. Ces valeurs conservent les fractions de point avant l’arrondi de chaque catégorie. Le récapitulatif d’une mission donne les points entiers de sa composition au prix du catalogue de l’univers et du rang, avant toute remise de recherche.
+
 Tous les classements (points totaux des joueurs, bâtiments, recherche, flotte, nombre de colonies, crédits et guildes) sont figés entre deux calculs quotidiens, à 00 h et 12 h en Europe/Paris, en tenant compte des changements d’heure. Les points affichés dans l’aperçu de colonie et l’API utilisent le même instantané. Les points sont la valeur des biens actuellement possédés aux prix catalogue courants : (H + 2 M + 4 N + 8 A) / 200, hors électricité, arrondie à l’inférieur séparément pour bâtiments, recherches et militaire (vaisseaux et défenses). En Alpha, le premier calcul pondéré se compare au dernier classement disponible, même établi avec l’ancienne formule. Les scores utilisés pour les protections et combats restent en temps réel : la protection débutant dure tant que les 7 jours ne sont pas écoulés et que le score reste inférieur à 7 500.
 
 ### Attaques entre joueurs
@@ -798,7 +816,7 @@ des missions actives continue de couvrir toutes les colonies de l’univers.
 Les listes et suggestions respectent les droits de mission existants. Une liste
 ne remplace jamais les contrôles de la prévisualisation et de l’envoi : découverte,
 origine, univers, diplomatie, vacances, composition, carburant et capacités restent
-appliqués. La garnison PNJ est initialisée une seule fois, sous verrou à l’arrivée.
+appliqués. Le premier cycle de développement ou la première mission qui en a besoin initialise la garnison PNJ sous verrou.
 Une attaque classique n’engage aucune capture, même avec un vaisseau colonie.
 Les récompenses générales de combat et les valeurs de jeu restent inchangées.
 
@@ -1088,7 +1106,7 @@ Dans la liste des renseignements et dans le rapport, l’expéditeur voit le pro
 
 Depuis les deux vues de Galaxie, l’envoi rapide permet de combiner les rangs dans la limite de 100 sondes au total et de la taille de flotte autorisée. Le stock de la colonie de départ est vérifié pour chaque rang au départ. Dans Préférences → Raccourcis de la galaxie, le joueur peut définir un total de 1 à 100 sondes (1 par défaut). La fiche présélectionne les sondes disponibles du rang le plus bas au plus élevé, dans les limites du stock et de la flotte. Chaque quantité reste modifiable avant l’envoi.
 
-Sur une planète découverte et attaquable, « Attaquer » ouvre la préparation de flotte depuis la colonie active, avec la mission et la destination renseignées. Le même raccourci figure dans le rapport de vos sondes ou le rapport privé d’un combat sur cette planète. Le départ exige la confirmation habituelle.
+Dans Galaxie, « Attaquer » vérifie au clic la cible découverte depuis la colonie active. Si elle est autorisée, la préparation de flotte s’ouvre avec sa destination renseignée. Sinon, le joueur retrouve la carte avec un message de refus. Le même raccourci figure dans le rapport de vos sondes ou le rapport privé d’un combat sur cette planète. Le départ exige la confirmation habituelle.
 
 Le risque de détection de base vaut 50 % pour une sonde Basique, 40 % pour une Intermédiaire et 30 % pour une Supérieure. Pour plusieurs rangs, prendre la moyenne pondérée par leurs quantités, sans arrondi intermédiaire.
 
@@ -1259,6 +1277,8 @@ du joueur dans cet univers, mais un corridor doit être ouvert au départ.
 La recherche dure 12 h avant les modificateurs habituels du laboratoire et
 de l’univers. Elle coûte 20 000 métal, 15 000 nano, 25 000 hydrogène et
 5 000 antimatière, plus l’électricité normale calculée sur la durée du devis.
+
+Sur une fiche de système inconnu, choisir un rang de sonde lance une exploration depuis la colonie active, y compris vers une autre galaxie. Le serveur vérifie la recherche, le corridor, le stock et le carburant au clic. Un refus ramène à la carte.
 
 Chaque galaxie dispose d’une porte en son centre, par exemple A:0, B:0 ou C:0. Une flotte quitte sa colonie, rejoint la porte de départ, traverse directement vers celle de la galaxie choisie puis rejoint sa destination. Une paire sans réglage particulier mesure 2 000 UA dans les deux sens. Les distances locales s’y ajoutent. Une attaque lancée dans la galaxie de la cible suit seulement le trajet local. La fermeture ne bloque pas l’arrivée, le rappel ou le retour
 sur un trajet déjà accepté. Les règles de découverte, les permissions de

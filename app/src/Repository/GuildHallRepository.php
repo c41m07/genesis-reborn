@@ -16,6 +16,61 @@ final readonly class GuildHallRepository
 
     public const SITE_PAGE_SIZE = 12;
 
+    public const COLLECTION_BATCH = 10;
+
+    public function sharingEmpiresAfter(int $cursor): array
+    {
+        return array_map('intval', $this->em->getConnection()->fetchFirstColumn(
+            'SELECT m.player_universe_id FROM guild_member m
+             JOIN guild_hall h ON h.guild_id = m.guild_id JOIN guild g ON g.id = m.guild_id
+             WHERE m.share_production = 1 AND m.player_universe_id > ? AND g.archived_at IS NULL
+               AND h.placed_at IS NOT NULL AND h.solar_system_id IS NOT NULL
+             ORDER BY m.player_universe_id LIMIT '.self::COLLECTION_BATCH, [$cursor],
+        ));
+    }
+
+    public function productionAccount(PlayerUniverse $owner, bool $lock): ?array
+    {
+        $row = $this->em->getConnection()->fetchAssociative(
+            'SELECT h.id AS hall_id, GREATEST(h.placed_at, m.share_since) AS share_from,
+                    b.level AS warehouse_level, s.materials, s.production_fractions, s.hydrogen_fraction
+             FROM guild_member m JOIN guild g ON g.id = m.guild_id
+             JOIN guild_hall h ON h.guild_id = g.id
+             JOIN solar_system sys ON sys.id = h.solar_system_id
+             JOIN galaxy gal ON gal.id = sys.galaxy_id AND gal.universe_id = g.universe_id
+             LEFT JOIN guild_hall_building b ON b.hall_id = h.id AND b.slug = ?
+             LEFT JOIN guild_hall_stock s ON s.hall_id = h.id
+             WHERE m.player_universe_id = ? AND m.share_production = 1 AND g.universe_id = ?
+               AND g.archived_at IS NULL AND h.placed_at IS NOT NULL'.($lock ? ' FOR UPDATE' : ''),
+            [\App\Entity\GuildHallBuilding::WAREHOUSE, $owner->id, $owner->universe->id],
+        );
+        return $row ?: null;
+    }
+
+    public function reservedSortieFuel(int $hallId, bool $lock): float
+    {
+        return (float) array_sum($this->em->getConnection()->fetchFirstColumn(
+            'SELECT c.reserved_hall_fuel FROM guild_command_plan p
+             JOIN guild_command_consent c ON c.plan_id = p.id WHERE p.hall_id = ?
+             AND c.hall_fuel_settled_at IS NULL AND c.reserved_hall_fuel IS NOT NULL'.($lock ? ' FOR UPDATE' : ''),
+            [$hallId],
+        ));
+    }
+
+    public function productionStockLocked(int $hallId): \App\Entity\GuildHallStock
+    {
+        $hall = $this->em->getReference(GuildHall::class, $hallId);
+        $stock = $this->em->find(\App\Entity\GuildHallStock::class, $hallId, LockMode::PESSIMISTIC_WRITE);
+        if ($stock !== null) {
+            $this->em->refresh($stock, LockMode::PESSIMISTIC_WRITE);
+            return $stock;
+        }
+        $stock = new \App\Entity\GuildHallStock();
+        $stock->hall = $hall;
+        $this->em->persist($stock);
+        return $stock;
+    }
+
     public function forGuild(Guild $guild): ?GuildHall
     {
         return $this->em->getRepository(GuildHall::class)->findOneBy(['guild' => $guild]);

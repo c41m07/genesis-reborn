@@ -5,11 +5,14 @@
     <div class="event-departure-steps">
         <p class="fleet-wizard-error" role="alert" data-fleet-wizard-target="error" hidden></p>
         <section class="fleet-wizard-panel" data-fleet-wizard-target="step" data-step="1">
-            <h3 tabindex="-1">Composez votre {{ escort ? 'escorte' : 'flotte' }}</h3>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <h3 tabindex="-1">Composez votre {{ escort ? 'escorte' : 'flotte' }}</h3>
+                <button type="button" class="secondary" hidden data-fleet-quantity-target="progressiveMax" data-action="fleet-quantity#selectAll">Tout sélectionner</button>
+            </div>
             {% block intelligence %}{% endblock %}
             <div class="table-scroll event-ship-table" role="region" aria-label="Vaisseaux disponibles" tabindex="0">
                 {% include 'fleet/_ship_selection_table.html.twig' with {
-                    foldGroups:true, rankedFields:true, progressiveMax:true, ships:ships, catalog:catalog,
+                    score:true, foldGroups:true, rankedFields:true, progressiveMax:true, ships:ships, catalog:catalog,
                     fleetId:fleetId, fleetLimit:fleetLimit, headingId:headingId, isEscort:escort,
                     effectiveTargets:effectiveTargets|default([]), loaded:true, loadedComposition:composition|default([])
                 } only %}
@@ -32,6 +35,7 @@
         <div class="panel core-fleet-recap">
             <h3>Récapitulatif de mission</h3>
             <output data-fleet-wizard-target="selectionCount" aria-live="polite"></output>
+            <p>Points de flotte · {% include 'fleet/_points.html.twig' only %}</p>
             {% block recapShips %}{% endblock %}
             <dl class="core-fleet-recap-facts">
                 <div><dt>Départ</dt><dd>{{ originName }}</dd></div>

@@ -48,6 +48,7 @@ final class GameShell
             'hydrogen'=>'Production d’hydrogène', 'antimatter'=>'Production d’antimatière',
             default=>$building['label'],
         },$config['catalog']['buildings']);
+        $consumerLabels['guild_hall'] = 'Partage avec le Hall';
         return [
             'planet' => $planet,
             'protection' => $this->leaderboard->scoreFor($membership)['protection'] ?? null,

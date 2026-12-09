@@ -13,7 +13,7 @@ ouvrent directement la Bourse. La page Bourse, aussi accessible depuis le
 menu Opérations, affiche les cours puis le formulaire de convoi. Par défaut, le bandeau du comptoir montre les cargos aux quais de la station. Celui du marché des joueurs montre deux commandants devant la baie vitrée. Le récapitulatif se place à côté de la saisie sur grand écran et en dessous sur mobile. Le suivi est propre à
 l’empire qui a envoyé le convoi. Le panneau **Flottes en vol** compte ses
 convois et donne accès à leur suivi. Dans **Galaxie**, le journal et la
-carte suivent l’aller vers la station choisie, puis le retour vers la colonie. Un rappel
+carte suivent l’aller vers la station choisie, puis le retour vers la colonie. Pour une Bourse distante, la vue globale trace l’approche de la porte de départ, puis la traversée entre les deux noyaux. Au retour, le convoi parcourt ces étapes en sens inverse. Un rappel
 repart du point déjà atteint. Si la colonie de retour change, la carte
 repère la nouvelle destination. Le suivi continue si la Bourse ferme.
 

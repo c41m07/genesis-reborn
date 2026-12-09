@@ -91,6 +91,7 @@ final class OutboxRelay
                             'combat' => new CombatEventDue($outboxMessage->targetId, $outboxMessage->token),
                             PlayerCombatSimulationDue::KIND => new PlayerCombatSimulationDue($outboxMessage->targetId, $outboxMessage->token),
                             PlayerCombatSimulationDue::EXPIRY => new PlayerCombatSimulationDue($outboxMessage->targetId, $outboxMessage->token, true),
+                            \App\Message\NativeNpcDue::KIND => new \App\Message\NativeNpcDue($outboxMessage->targetId, $outboxMessage->token),
                             'reconstruction' => new EmpireReconstructionDue($outboxMessage->targetId, $outboxMessage->token),
                             'guild_project' => new GuildProjectRewardsDue($outboxMessage->targetId, $outboxMessage->token),
                             'occupation' => new OccupationDue($outboxMessage->targetId, $outboxMessage->token),

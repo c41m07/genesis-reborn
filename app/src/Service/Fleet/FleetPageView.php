@@ -75,7 +75,7 @@ final class FleetPageView
             $target = $parameters['planet'] ? $this->repo->find(Planet::class, $parameters['planet']) : null;
             if ($parameters['planet'] && (!$target || !$this->destinations->canPrefill($member, $target, $mission)
                 || ($tutorialSpy && !FirstStepRewardPolicy::isNativeNpc($target)))) {
-                throw new \DomainException('Destination inaccessible.');
+                throw new \DomainException($mission === 'attack' ? 'Cette planète ne peut pas être attaquée.' : 'Destination inaccessible.');
             }
             $deepTarget = $mission === 'explore' ? ($system ?? $target?->solarSystem) : $target;
             if ($selectedPlanet && $deepTarget !== null) {

@@ -1,5 +1,21 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Production commune au Hall — 8 décembre 2026
+
+Chaque membre décide pour son empire et son univers. Le réglage est activé par défaut. Dès que le Hall installé dispose de son barème de stockage, il reçoit 1 % de la production nette positive de chaque matériau sur l’ensemble des colonies participantes. Lorsqu’il manque de la place, la part refusée reste sur la colonie dans la limite de ses stocks. La décision maintient les convois volontaires et la réservation de place pour le retour du carburant du Centre. [Règles du partage](GUIDE_GUILDES_ALLIANCES.md#partage-de-production).
+
+## Progression des planètes PNJ — 7 décembre 2026
+
+Les PNJ natifs financent leur progression avec leurs ressources. À leur initialisation, les points de bâtiments de la plus grosse colonie de joueur du système déterminent le budget d’infrastructure et le niveau de départ. Sans colonie de joueur, les bâtiments et le niveau habituels de la position s’appliquent. Les nouveaux PNJ construisent ensuite leur flotte. La progression n’a pas de plafond de jeu et un niveau représente environ 1 000 points. Une planète PNJ produit, construit et recherche cinq fois plus vite. Les PNJ déjà initialisés conservent leurs biens.
+
+Au niveau 5 inclus, un PNJ peut attaquer un joueur dans sa galaxie. Un joueur peut recevoir trois attaques PNJ sur 24 heures glissantes, tous PNJ et toutes ses colonies de l’univers confondus. La place est réservée au départ et libérée 24 heures après le contact. Les protections du défenseur restent applicables.
+
+Les PNJ natifs et les empires oubliés sont pillables. Au départ d’une conquête, le joueur choisit de coloniser ou de détruire la colonie. La colonisation consomme un colonisateur survivant et nécessite une place libre. La destruction supprime les biens du PNJ rattachés à la planète et libère la position pour une nouvelle fondation. L’ordre est exécuté à la victoire ou, dans un univers avec occupation, après 24 heures de contrôle. Les anciennes flottes de conquête conservent leur ordre de colonisation.
+
+## Actions depuis Galaxie — 7 décembre 2026
+
+Le propriétaire retient le même envoi direct d’une sonde d’exploration dans la galaxie de départ et dans une galaxie distante. Le choix du rang confirme une sonde. La recherche et l’ouverture du corridor restent obligatoires pour le voyage distant. Sur une planète découverte, le clic sur « Attaquer » déclenche le contrôle de la cible. Le devis et le départ vérifient à nouveau les conditions.
+
 ## Attaques entre commandants — 6 décembre 2026
 
 Le propriétaire valide une protection progressive selon les points totaux en temps réel du défenseur. Le rapport maximal vaut 5:1 en dessous de 50 000 points, puis 10:1 en dessous de 500 000. À partir de 500 000, le défenseur peut être attaqué quel que soit le score adverse. Le dépassement du ratio est permis si le défenseur possède strictement plus de la moitié des points militaires de l’attaquant ou s’il l’a personnellement attaqué dans les 24 dernières heures.

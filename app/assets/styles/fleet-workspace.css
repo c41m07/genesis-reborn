@@ -620,7 +620,7 @@ body.authenticated .fleet-redesign .fleet-form:has(.core-fleet-composition-layou
 
 /* À la confirmation, les données déjà présentes dans le tableau ne doublent
    pas la hauteur du devis et ne repoussent pas l'action de départ. */
-.fleet-wizard-ready[data-fleet-step="3"] .core-fleet-recap :is(.core-fleet-recap-total,.core-fleet-recap-ranks,.core-fleet-recap-ships,.core-fleet-recap-facts) {
+.fleet-wizard-ready[data-fleet-step="3"] .core-fleet-recap :is(.core-fleet-recap-ranks,.core-fleet-recap-ships,.core-fleet-recap-facts) {
     display:none;
 }
 body.authenticated .fleet-redesign .fleet-wizard-ready[data-fleet-step="3"] .core-fleet-recap-quote .core-fleet-quote {
@@ -628,6 +628,24 @@ body.authenticated .fleet-redesign .fleet-wizard-ready[data-fleet-step="3"] .cor
 }
 .fleet-wizard-ready[data-fleet-step="3"] .core-fleet-recap .flight-estimate { padding:12px; }
 .fleet-wizard-ready[data-fleet-step="3"] .core-fleet-recap-actions .fleet-wizard-actions { margin-block-start:12px; }
+@media (min-width:1200px) {
+    /* Les actions secondaires occupent une seule ligne sur grand écran.
+       Le devis, les points et le bouton d’envoi restent visibles ensemble. */
+    .fleet-wizard-ready[data-fleet-step="3"] .core-fleet-recap-actions .fleet-wizard-actions {
+        grid-template-columns:repeat(2,minmax(0,1fr));
+    }
+    .fleet-wizard-ready[data-fleet-step="3"] .core-fleet-recap-actions .fleet-wizard-actions > .primary {
+        grid-column:1/-1;
+    }
+    .fleet-wizard-ready[data-fleet-step="3"] .core-fleet-recap .flight-estimate dl {
+        gap:6px 12px;
+        margin-block:0;
+        line-height:1.35;
+    }
+    .fleet-wizard-ready[data-fleet-step="3"] .core-fleet-recap .flight-estimate dd {
+        margin-block:2px 0;
+    }
+}
 .fleet-redesign .fleet-review-grid .fleet-mission-summary {
     display:grid; gap:12px; min-width:0; overflow-wrap:anywhere;
 }

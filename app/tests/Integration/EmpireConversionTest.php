@@ -149,6 +149,7 @@ final class EmpireConversionTest extends KernelTestCase
 
     public function testGuildArchiveRetainsMessagesAndRosterHistory(): void
     {
+        $hall = GuildHallFixture::enable(self::getContainer());
         $inactive=$this->membership('inactive');$inactive->lastActivityAt=$this->clock->now()->modify('-15 days');
         $guild=$this->guild([$this->old,$inactive]);
         $system = $this->installHallFixture($guild);
@@ -173,7 +174,6 @@ final class EmpireConversionTest extends KernelTestCase
             $this->em->persist($discovery);
             $this->em->flush();
         }
-        $hall = GuildHallFixture::enable(self::getContainer());
         $planet = $this->em->getRepository(Planet::class)->findOneBy(['owner' => $inactive]);
         $funded = $hall->contribute($inactive, $nextGuild->id, $planet->id, 0, ['hydrogen' => 32]);
         self::assertSame($system->id, $hall->place($inactive, $nextGuild->id, $system->id, $funded->revision)->solarSystem->id);
@@ -389,7 +389,8 @@ final class EmpireConversionTest extends KernelTestCase
     private function conversion(bool $enabled=true): EmpireConversionService
     {
         return new EmpireConversionService(self::getContainer()->get(GameManager::class),self::getContainer()->get(GameRepository::class),self::getContainer()->get(ActionGuard::class),$this->activity(),self::getContainer()->get(FleetService::class),self::getContainer()->get(QueueService::class),$this->clock,self::getContainer()->get(\App\Service\Combat\OccupationService::class),$enabled,self::getContainer()->get(\App\Service\Player\GuildProjectService::class),self::getContainer()->get(\App\Service\Player\EmpireReconstructionScheduler::class), self::getContainer()->get(\App\Repository\GuildHallRepository::class),
-            self::getContainer()->get(\App\Service\Guild\GuildCommandReturn::class));
+            self::getContainer()->get(\App\Service\Guild\GuildCommandReturn::class),
+            fn () => self::getContainer()->get(\App\Service\Guild\GuildProductionCollection::class));
     }
     private function membership(string $name, string $universeSlug = 'omega-1'): PlayerUniverse
     {

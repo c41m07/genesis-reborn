@@ -16,6 +16,58 @@ final class GameRepository
     {
     }
 
+    /** @return list<int> Travail d’amorçage borné, y compris pour les univers déjà peuplés. */
+    public function unstartedNativeNpcs(\DateTimeImmutable $now): array
+    {
+        $rows = $this->em->createQueryBuilder()->select('p.id')->from(Planet::class, 'p')
+            ->join('p.solarSystem', 's')->join('s.galaxy', 'g')->join('g.universe', 'u')
+            ->where('p.npcPlanet = true AND p.owner IS NULL AND p.npcNextActionAt IS NULL')
+            ->andWhere("u.status = 'active' AND (u.startsAt IS NULL OR u.startsAt <= :now) AND (u.endsAt IS NULL OR u.endsAt > :now)")
+            ->orderBy('p.id')->setParameter('now', $now)->setMaxResults(4)->getQuery()->getSingleColumnResult();
+        return array_map('intval', $rows);
+    }
+
+    /** @return list<Planet> */
+    public function nativeRaidTargets(Planet $origin, int $afterId): array
+    {
+        $query = $this->em->createQueryBuilder()->select('p', 'pilot')->from(Planet::class, 'p')
+            ->join('p.solarSystem', 's')->join('p.owner', 'pilot')
+            ->where('s.galaxy = :galaxy AND pilot.universe = :universe AND pilot.player IS NOT NULL AND pilot.forgottenAt IS NULL')
+            ->andWhere('p.id > :after')->setParameter('after', $afterId)
+            ->setParameter('galaxy', $origin->solarSystem->galaxy)->setParameter('universe', $origin->solarSystem->galaxy->universe)
+            ->orderBy('p.id')->setMaxResults(4);
+        return $query->getQuery()->getResult();
+    }
+
+    /** @return list<Fleet> Flottes de cet empire encore rattachées au monde à détruire. */
+    public function remainingNpcFleets(Planet $planet, PlayerUniverse $pilot): array
+    {
+        return $this->em->createQueryBuilder()->select('f')->from(Fleet::class, 'f')
+            ->where("f.homePlanet = :planet AND f.playerUniverse = :pilot AND f.status NOT IN ('completed', 'failed')")
+            ->setParameter('planet', $planet)->setParameter('pilot', $pilot)->orderBy('f.id')
+            ->getQuery()->getResult();
+    }
+
+    /** @return list<array{slug:string,tier:string,quantity:int|string}> */
+    public function nativeShipsInFlight(Planet $planet): array
+    {
+        return $this->em->createQueryBuilder()->select('ship.slug, ship.tier, SUM(ship.quantity) AS quantity')
+            ->from(FleetShip::class, 'ship')->join('ship.fleet', 'fleet')->join('fleet.playerUniverse', 'pilot')
+            ->where("pilot.nativeNpcOrigin = :origin AND fleet.homePlanet = :origin AND fleet.status != 'completed' AND ship.quantity > 0")
+            ->setParameter('origin', $planet)->groupBy('ship.slug, ship.tier')->getQuery()->getArrayResult();
+    }
+
+    /** @return list<Planet> Colonies de joueurs servant de référence au démarrage des PNJ du système. */
+    public function playerColoniesInSystem(SolarSystem $system): array
+    {
+        return $this->em->createQueryBuilder()
+            ->select('planet', 'owner')->from(Planet::class, 'planet')->join('planet.owner', 'owner')
+            ->where('planet.solarSystem = :system')->andWhere('owner.universe = :universe')
+            ->andWhere('owner.player IS NOT NULL')->andWhere('owner.forgottenAt IS NULL')
+            ->setParameter('system', $system)->setParameter('universe', $system->galaxy->universe)
+            ->getQuery()->getResult();
+    }
+
     /**
      * @param array<Fleet|int> $fleets
      * @return array<int,list<FleetShip>>
@@ -159,7 +211,7 @@ final class GameRepository
 
     public function occupationReservations(PlayerUniverse $membership): int
     {
-        return $this->em->getRepository(\App\Entity\PlanetOccupation::class)->count(['occupant' => $membership, 'status' => 'active']);
+        return $this->em->getRepository(\App\Entity\PlanetOccupation::class)->count(['occupant' => $membership, 'status' => 'active', 'destructive' => false]);
     }
 
     /** @return list<\App\Entity\PlanetOccupation> */
@@ -1034,19 +1086,50 @@ final class GameRepository
             ->getQuery()->getArrayResult();
     }
 
+    public function combatReportVisible(PlayerUniverse $membership, int $id): bool
+    {
+        return $this->em->getConnection()->fetchOne(
+            'SELECT 1 '.CombatReportAccess::SOURCE.' WHERE r.id = :id AND '.CombatReportAccess::VISIBLE,
+            ['id' => $id, 'member' => $membership->id, 'universe' => $membership->universe->id],
+        ) !== false;
+    }
+
     public function combatLogsFor(PlayerUniverse $membership, int $limit = 50): array
     {
-        return $this->em->createQueryBuilder()
-            ->select('DISTINCT l')->from(CombatLog::class, 'l')
-            ->join('l.combatEvent', 'e')
-            ->join('e.planet', 'p')
-            ->leftJoin(CombatParticipant::class, 'cp', 'WITH', 'cp.combatEvent = e')
-            ->where('(cp.playerUniverse = :membership OR p.owner = :membership)')
-            ->andWhere(ReportArchiveRepository::notRemovedDql('l.id', 'combat', ':membership'))
-            ->setParameter('membership', $membership)
-            ->orderBy('l.resolvedAt', 'DESC')
-            ->setMaxResults(max(1, min(100, $limit)))
-            ->getQuery()->getResult();
+        $ids = $this->em->getConnection()->fetchFirstColumn(
+            'SELECT r.id '.CombatReportAccess::SOURCE.' WHERE '.CombatReportAccess::VISIBLE."
+            AND NOT EXISTS (SELECT 1 FROM report_archive a WHERE a.report_id = r.id AND a.kind = 'combat'
+                            AND a.player_universe_id = :member AND a.removed_at IS NOT NULL)
+            ORDER BY r.resolved_at DESC, r.id DESC LIMIT " .max(1, min(100, $limit)),
+            ['member' => $membership->id, 'universe' => $membership->universe->id],
+        );
+
+        return $ids === [] ? [] : $this->em->getRepository(CombatLog::class)
+            ->findBy(['id' => $ids], ['resolvedAt' => 'DESC', 'id' => 'DESC']);
+    }
+
+    /** @return list<PlanetResource> */
+    public function workingProductionStocks(Planet $planet): array
+    {
+        // La lecture courante sérialise aussi deux règlements dans des transactions ayant
+        // déjà lu l’ancien stock. Préserver une dépense locale encore en attente du flush.
+        $rows = $this->em->createQueryBuilder()
+            ->select('r, r.currentStock AS stock, r.lastUpdatedAt AS anchor')->from(PlanetResource::class, 'r')
+            ->where('r.planet = :planet')->setParameter('planet', $planet)->orderBy('r.id', 'ASC')
+            ->getQuery()->setLockMode(\Doctrine\DBAL\LockMode::PESSIMISTIC_WRITE)->getResult();
+        $stocks = [];
+        foreach ($rows as $row) {
+            $resource = $row[0];
+            $original = $this->em->getUnitOfWork()->getOriginalEntityData($resource);
+            if ($resource->currentStock == $original['currentStock'] && $resource->lastUpdatedAt == $original['lastUpdatedAt']) {
+                $resource->currentStock = $row['stock'];
+                $resource->lastUpdatedAt = $row['anchor'];
+            } elseif ($row['stock'] != $original['currentStock'] || $row['anchor'] != $original['lastUpdatedAt']) {
+                throw new \DomainException('Les stocks de la colonie ont changé. Rechargez avant de réessayer.');
+            }
+            $stocks[] = $resource;
+        }
+        return $stocks;
     }
 
     /** @return list<PlanetResource> Lecture courante pour un dépôt sous verrou de planète. */

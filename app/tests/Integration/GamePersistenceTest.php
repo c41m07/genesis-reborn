@@ -54,29 +54,53 @@ final class GamePersistenceTest extends KernelTestCase
     }
     public function testTemporaryUniverseClosesAsynchronouslyAndKeepsItsState(): void
     {
-        $player=$this->player();$planet=$this->join($player);$membershipId=$player->currentPlayerUniverse->id;
-        $universeId=$player->currentPlayerUniverse->universe->id;$planetId=$planet->id;
-        $metal=$this->em->getRepository(PlanetResource::class)->findOneBy(['planet'=>$planet,'resourceType'=>'metal']);$stock=$metal->currentStock;
-        $lifecycle=self::getContainer()->get(UniverseLifecycleService::class);
-        $lifecycle->setEndDate($universeId,new \DateTimeImmutable('+1 day'));
-        $outbox=$this->em->getRepository(OutboxMessage::class)->findOneBy(['kind'=>'universe','targetId'=>$universeId]);
-        self::assertNotNull($outbox);
-        $relay=self::getContainer()->get(OutboxRelay::class);self::assertSame(1,$relay->run());
-        $transport=self::getContainer()->get('messenger.transport.async');$sent=$transport->getSent();self::assertCount(1,$sent);
-        $early=$sent[0]->getMessage();self::assertInstanceOf(UniverseClosureDue::class,$early);
-        $handler=self::getContainer()->get(UniverseClosureDueHandler::class);$handler($early);
-        self::assertSame('active',$this->em->find(Universe::class,$universeId)->status);
+        $clock = $this->clock();
+        $player = $this->player();
+        $planet = $this->join($player);
+        $membershipId = $player->currentPlayerUniverse->id;
+        $universeId = $player->currentPlayerUniverse->universe->id;
+        $planetId = $planet->id;
+        $stock = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $planet, 'resourceType' => 'metal'])->currentStock;
+        $lifecycle = self::getContainer()->get(UniverseLifecycleService::class);
+        $relay = self::getContainer()->get(OutboxRelay::class);
+        $transport = self::getContainer()->get('messenger.transport.async');
+        $handler = self::getContainer()->get(UniverseClosureDueHandler::class);
+        $pending = fn () => $this->em->getRepository(OutboxMessage::class)->findOneBy(['kind' => 'universe', 'targetId' => $universeId]);
 
-        $lifecycle->setEndDate($universeId,new \DateTimeImmutable('-1 hour'));
-        $handler($early);
-        self::assertSame('active',$this->em->find(Universe::class,$universeId)->status);
-        self::assertSame(1,$relay->run());$sent=$transport->getSent();self::assertCount(2,$sent);
-        $due=$sent[1]->getMessage();self::assertInstanceOf(UniverseClosureDue::class,$due);
-        $handler($due);$handler($due);$this->em->clear();
+        $longDate = $clock->now()->modify('+1 year');
+        $lifecycle->setEndDate($universeId, $longDate);
+        self::assertNotNull($pending());
+        self::assertSame(0, $relay->run());
+        self::assertSame([], $transport->getSent());
+        self::assertNotNull($pending());
 
-        $closed=$this->em->find(Universe::class,$universeId);self::assertSame('closed',$closed->status);
-        $preserved=$this->em->find(Planet::class,$planetId);self::assertSame($membershipId,$preserved->owner->id);
-        self::assertEqualsWithDelta($stock,$this->em->getRepository(PlanetResource::class)->findOneBy(['planet'=>$preserved,'resourceType'=>'metal'])->currentStock,.000001);
+        // Simuler un ancien message déjà publié et reçu après annulation.
+        $stale = new UniverseClosureDue($universeId, UniverseLifecycleService::closureToken($universeId, $longDate));
+        $lifecycle->setEndDate($universeId, null);
+        $handler($stale);
+        self::assertNull($pending());
+        $open = $this->em->find(Universe::class, $universeId);
+        self::assertNull($open->endsAt);
+        self::assertSame('active', $open->status);
+
+        $lifecycle->setEndDate($universeId, $clock->now()->modify('+1 hour'));
+        $clock->sleep(3600);
+        $handler($stale);
+        self::assertSame('active', $this->em->find(Universe::class, $universeId)->status);
+        self::assertSame(1, $relay->run());
+        $sent = $transport->getSent();
+        self::assertCount(1, $sent);
+        $due = $sent[0]->getMessage();
+        self::assertInstanceOf(UniverseClosureDue::class, $due);
+        $handler($due);
+        $handler($due);
+        $this->em->clear();
+
+        $closed = $this->em->find(Universe::class, $universeId);
+        self::assertSame('closed', $closed->status);
+        $preserved = $this->em->find(Planet::class, $planetId);
+        self::assertSame($membershipId, $preserved->owner->id);
+        self::assertEqualsWithDelta($stock, $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $preserved, 'resourceType' => 'metal'])->currentStock, .000001);
     }
     public function testElectricityIsPaidOnceAndCancellationPreviewMatchesDependentRefunds(): void
     {
@@ -580,7 +604,7 @@ final class GamePersistenceTest extends KernelTestCase
         $this->consumeRelayQueue($transport, $bus);
         self::assertNotNull($this->em->find(QueueItem::class, $slow['item']));
         self::assertNull($this->em->find(QueueItem::class, $fast['item']));
-        self::assertCount(1, $transport->getAcknowledged());
+        self::assertSame([$fast['item']], $this->acknowledgedQueueIds($transport));
 
         self::assertSame(0, $command->execute([]));
         self::assertNull($this->em->find(OutboxMessage::class, $slow['outbox']));
@@ -593,7 +617,7 @@ final class GamePersistenceTest extends KernelTestCase
         $clock->sleep(1);
         $this->consumeRelayQueue($transport, $bus);
         self::assertNull($this->em->find(QueueItem::class, $slow['item']));
-        self::assertCount(3, $transport->getAcknowledged());
+        self::assertSame([$fast['item'], $slow['item'], $slow['item']], $this->acknowledgedQueueIds($transport));
         foreach ([$slow, $fast] as $finished) {
             self::assertSame(1, $this->em->getRepository(PlanetBuilding::class)->findOneBy([
                 'planet' => $finished['planet'],
@@ -688,6 +712,19 @@ final class GamePersistenceTest extends KernelTestCase
             array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), $transport->getSent()),
             static fn (object $message): bool => $message instanceof QueueItemFinished,
         ));
+    }
+
+    /** @return list<int> */
+    private function acknowledgedQueueIds(InMemoryTransport $transport): array
+    {
+        $ids = [];
+        foreach ($transport->getAcknowledged() as $envelope) {
+            $message = $envelope->getMessage();
+            if ($message instanceof QueueItemFinished) {
+                $ids[] = $message->queueItemId;
+            }
+        }
+        return $ids;
     }
 
     private function relayCommand(): CommandTester
@@ -1637,7 +1674,7 @@ final class GamePersistenceTest extends KernelTestCase
     }
 
 
-    public function testNpcSpyReportInitializesGarrisonAndUsesItsCounterTechnology(): void
+    public function testNpcSpyReportUsesTheDevelopedGarrisonAndItsCounterTechnology(): void
     {
         $clock = $this->clock();
         $sender = $this->player('NpcSpy');
@@ -1650,6 +1687,13 @@ final class GamePersistenceTest extends KernelTestCase
         }
         self::assertNotNull($target);
         $target->conquestLevel = 5;
+        self::getContainer()->get(\App\Service\Universe\PlanetNpcSeeder::class)->seed($target);
+        $target->npcDevelopment['research']['intelligence_countermeasures'] = 4;
+        $local = new \App\Entity\PlanetNpcShip();
+        $local->planet = $target;
+        $local->slug = 'probe';
+        $local->quantity = 3;
+        $this->em->persist($local);
         $discovery = $this->em->getRepository(\App\Entity\PlayerDiscovery::class)->findOneBy(['playerUniverse' => $sender->currentPlayerUniverse, 'solarSystem' => $target->solarSystem]);
         if (!$discovery) { $discovery = new \App\Entity\PlayerDiscovery(); $discovery->playerUniverse = $sender->currentPlayerUniverse; $discovery->solarSystem = $target->solarSystem; $this->em->persist($discovery); }
         $this->em->flush();

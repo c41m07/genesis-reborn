@@ -182,7 +182,7 @@
                 </details>
             {% else %}
                 <p class="gv2-panel-note">Les coordonnées sont connues, mais le système n’a pas encore été cartographié.</p>
-                {% if map_can_explore or map_intergalactic %}{% include 'ui/map_quick_mission.html.twig' with {quick_mission:'explore',quick_target:system.id,quick_return_to:'app_map_v2',map_action_class:'gv2-action-link'} %}{% else %}<p class="gv2-panel-note">Aucune sonde exploratrice disponible sur {{ map_origin ? map_origin.name : 'une planète de départ' }}.</p>{% endif %}
+                {% if map_can_explore %}{% include 'ui/map_quick_mission.html.twig' with {quick_mission:'explore',quick_target:system.id,quick_return_to:'app_map_v2',map_action_class:'gv2-action-link'} %}{% else %}<p class="gv2-panel-note">Aucune sonde exploratrice disponible sur {{ map_origin ? map_origin.name : 'une planète de départ' }}.</p>{% endif %}
             {% endif %}
         </template>
         {% if row.known %}{% for p in row.planets %}

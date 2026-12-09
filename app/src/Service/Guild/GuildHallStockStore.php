@@ -7,15 +7,15 @@ namespace App\Service\Guild;
 use App\Entity\{GuildCommandConsent, GuildHall, GuildHallBuilding, GuildHallStock};
 use App\Manager\GameManager;
 use App\Repository\GameRepository;
-use Doctrine\DBAL\Connection;
+use App\Repository\GuildHallRepository;
 
-/** Stock interne ; ni route publique, ni transfert direct depuis la colonie. */
+/** Stock des matériaux disponibles pour les livraisons, les chantiers et les sorties. */
 final readonly class GuildHallStockStore
 {
     public function __construct(
         private GameManager $manager,
         private GameRepository $repository,
-        private Connection $connection,
+        private GuildHallRepository $halls,
     ) {
     }
 
@@ -31,7 +31,12 @@ final readonly class GuildHallStockStore
         $stock = $this->existingLocked($hall);
         // Les réserves ouvertes occupent encore la place du carburant susceptible
         // de revenir. Un dépôt n'accepte que des unités entières.
-        $occupied = ($stock?->hydrogenFraction ?? 0.0) + $this->openSortieFuelLocked($hall);
+        foreach ($stock?->productionFractions ?? [] as $material => $fraction) {
+            if ($fraction > 0) {
+                $capacity[$material] = max(0, ($capacity[$material] ?? 0) - 1);
+            }
+        }
+        $occupied = ($stock?->hydrogenFraction ?? 0.0) + $this->halls->reservedSortieFuel($hall->id, true);
         if ($occupied > 0.0) {
             $capacity['hydrogen'] = max(0, ($capacity['hydrogen'] ?? 0) - (int) ceil($occupied));
         }
@@ -161,23 +166,6 @@ final readonly class GuildHallStockStore
             || $consent->plan->universeId !== $hall->guild->universe->id) {
             throw new \DomainException('Ce reçu ne correspond pas au Hall.');
         }
-    }
-
-    private function openSortieFuelLocked(GuildHall $hall): float
-    {
-        // Lecture courante : un dépôt qui attend le verrou du Hall doit inclure
-        // la réserve qui vient d'être validée, même s'il a lu auparavant.
-        $rows = $this->connection->fetchFirstColumn(
-            'SELECT c.reserved_hall_fuel
-             FROM guild_command_plan p
-             INNER JOIN guild_command_consent c ON c.plan_id = p.id
-             WHERE p.hall_id = ? AND c.hall_fuel_settled_at IS NULL
-               AND c.reserved_hall_fuel IS NOT NULL
-             FOR UPDATE',
-            [$hall->id],
-        );
-
-        return (float) array_sum($rows);
     }
 
     private function existingLocked(GuildHall $hall): ?GuildHallStock

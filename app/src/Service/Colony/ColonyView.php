@@ -226,7 +226,7 @@ final class ColonyView
                     if ($group === 'defenses') {
                         $level = 0;
                     }
-                    $operation = $this->calculator->calculate($definition, $group, $target, 1, $buildings, $universeConfig, $technologies);
+                    $operation = $this->calculator->calculate($definition, $group, $target, 1, $buildings, $universeConfig, $technologies, withPoints: true);
                     $benefits = $this->insights->benefits($definition, $group, $maximum ? null : $target, $planet, $buildings, $technologies, $productionContext);
                     // Le résultat acquis reste celui du rang réellement installé. Un dernier niveau dans la
                     // file se présente comme une projection, jamais comme un bonus déjà actif.
@@ -247,6 +247,7 @@ final class ColonyView
                         'quantity' => $group === 'ships' ? $cardShipQuantities[$slug][$tier] ?? 0 : ($group === 'defenses' ? $defenseQuantities[$slug][$tier] ?? 0 : 0),
                         'duration' => $operation['duration'],
                         'costs' => $operation['costs'],
+                        'scorePoints' => $operation['scorePoints'],
                         'failures' => array_values(array_unique($failures)),
                         'missing_research_laboratory' => $missingResearchLaboratories[$tier] ?? null,
                         'maximum' => $maximum,

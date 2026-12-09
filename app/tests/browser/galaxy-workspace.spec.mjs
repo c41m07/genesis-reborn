@@ -247,10 +247,14 @@ test('Ma colonie retrouve la planète active et la fiche espionnage sélectionne
         WHERE s.galaxy_id=${galaxy} AND NOT EXISTS (SELECT 1 FROM player_discovery d JOIN planet p ON p.owner_id=d.player_universe_id
         WHERE p.id=${home} AND d.solar_system_id=s.id) LIMIT 1`));
     expect(unexplored).toBeGreaterThan(0);
+    const remoteSystem = Number(distant.id);
+    // Le même formulaire fonctionne avec un système distant encore inconnu.
+    sql(`UPDATE universe SET game_settings=JSON_MERGE_PATCH(game_settings,'{"features":{"intergalactic_navigation":true}}')
+        WHERE id=(SELECT universe_id FROM galaxy WHERE id=${galaxy})`);
     for (const [width, theme] of [[1440,'dark'],[390,'light'],[320,'light']]) {
         sql(`UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE email='${email}'`);
         await page.setViewportSize({width,height:900});
-        await page.goto('/carte-v2?system='+unexplored);
+        await page.goto('/carte-v2?system='+(width === 1440 ? unexplored : remoteSystem));
         const picker = page.locator('.gv2-system-panel .map-explore-picker');
         const choices = picker.getByRole('button');
         await expect(choices).toHaveCount(3);
@@ -262,6 +266,10 @@ test('Ma colonie retrouve la planète active et la fiche espionnage sélectionne
         const choicesBounds = await Promise.all((await choices.all()).map(el => el.boundingBox()));
         expect(choicesBounds.every(box => Math.abs(box.y - choicesBounds[0].y) < 1 && box.width >= 44)).toBe(true);
         await picker.screenshot({path:info.outputPath('exploration-'+width+'.png')});
+        if (width === 390) {
+            await choices.nth(2).press('Enter');
+            await expect(page.getByRole('alert').filter({hasText:'Terminez la recherche Navigation intergalactique'})).toBeVisible();
+        }
         await page.goto('/carte-v2?system='+system);
         await page.locator('.gv2-planet-choice[data-planet-id="'+target.id+'"]').click();
         const form = page.locator('.gv2-planet-panel .map-probe-picker');

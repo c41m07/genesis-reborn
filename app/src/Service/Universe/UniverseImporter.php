@@ -36,10 +36,10 @@ final class UniverseImporter
                             if(!$existingSystem) continue;
                             foreach($sd['planets'] as $pd) {
                                 $existingPlanet=$this->repo->one(Planet::class,['solarSystem'=>$existingSystem,'position'=>(int)$pd['position']]);
-                                if($existingPlanet && !$existingPlanet->npcGarrisonInitialized && $existingPlanet->owner===null) {
+                                if($existingPlanet && !$existingPlanet->npcWorldDestroyed && !$existingPlanet->npcGarrisonInitialized && $existingPlanet->owner===null) {
                                     $existingPlanet->npcPlanet=(bool)($pd['npc_planet']??false);
                                     $existingPlanet->conquestLevel=(int)($pd['conquest_level']??1);
-                                    if($existingPlanet->conquestLevel<1||$existingPlanet->conquestLevel>5) throw new \DomainException('Niveau de conquête invalide.');
+                                    if($existingPlanet->conquestLevel<1) throw new \DomainException('Niveau de conquête invalide.');
                                 }
                             }
                         }
@@ -56,7 +56,7 @@ final class UniverseImporter
                         foreach($sd['planets'] as $pd) {
                             $pos=filter_var($pd['position'],FILTER_VALIDATE_INT);
                             if($pos===false || $pos<1 || $pos>9 || isset($positions[$pos])) throw new \DomainException('Position de planète invalide ou dupliquée.');$positions[$pos]=true;
-                            $p=new Planet();$p->solarSystem=$s;$p->position=$pos;$p->name=$s->name.' · '.$pos;$p->npcPlanet=(bool)($pd['npc_planet']??false);$p->conquestLevel=(int)($pd['conquest_level']??1);if($p->conquestLevel<1||$p->conquestLevel>5) throw new \DomainException('Niveau de conquête invalide.');$this->manager->save($p);++$count;
+                            $p=new Planet();$p->solarSystem=$s;$p->position=$pos;$p->name=$s->name.' · '.$pos;$p->npcPlanet=(bool)($pd['npc_planet']??false);$p->conquestLevel=(int)($pd['conquest_level']??1);if($p->conquestLevel<1) throw new \DomainException('Niveau de conquête invalide.');$this->manager->save($p);++$count;
                         }
                     }
                 }

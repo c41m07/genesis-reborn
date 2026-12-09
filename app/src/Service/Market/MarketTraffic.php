@@ -14,7 +14,8 @@ final readonly class MarketTraffic
 
     /**
      * @return list<array{id:int,status:string,label:string,from:string,to:string,shipCount:int,
-     *     departureAt:?string,arrivalAt:?string,colonySystemId:int,station:int,stationGalaxyId:int,stationHere:bool,destinationOnly:bool,returnFraction:float|int}>
+     *     departureAt:?string,arrivalAt:?string,colonySystemId:int,station:int,stationGalaxyId:int,stationHere:bool,destinationOnly:bool,returnFraction:float|int,
+     *     intergalactic?:bool,mapLegs?:list<array>,transitRanges?:list<array>}>
      */
     public function forViewer(PlayerUniverse $member, ?Galaxy $galaxy = null): array
     {
@@ -66,6 +67,11 @@ final readonly class MarketTraffic
             if ($galaxy && ($redirected || $waiting) && !$ownGalaxy) {
                 continue;
             }
+            $route = [];
+            if (!$redirected && !$waiting && $row['systemId'] !== null && (int) $row['galaxyId'] !== $destination->id
+                && $trade->legSeconds > MarketTerms::LEG_SECONDS) {
+                $route = $this->corridorRoute($trade, $duration, (int) $row['systemId'], (int) $row['galaxyId'], $destination->id);
+            }
             $movements[] = [
                 'id' => $trade->id, 'status' => $trade->status,
                 'label' => $label,
@@ -74,8 +80,40 @@ final readonly class MarketTraffic
                 'colonySystemId' => (int) $row['systemId'], 'stationHere' => $atStation,
                 'station' => $trade->station, 'stationGalaxyId' => $destination->id,
                 'destinationOnly' => $redirected || $waiting, 'returnFraction' => $duration / $trade->legSeconds,
-            ];
+            ] + $route;
         }
         return $movements;
+    }
+
+    /** Projette uniquement la portion parcourue à l’aller, dans le sens du mouvement actuel. */
+    private function corridorRoute(MarketTrade $trade, int $duration, int $system, int $homeGalaxy, int $stationGalaxy): array
+    {
+        $outbound = $trade->status === 'outbound';
+        $approach = min($duration, MarketTerms::LEG_SECONDS);
+        $crossing = $duration - $approach;
+        $gateTime = $outbound ? $approach / $duration : $crossing / $duration;
+        $localLeg = [
+            'fromSystemId' => $outbound ? $system : -$homeGalaxy,
+            'toSystemId' => $outbound ? -$homeGalaxy : $system,
+            'start' => $outbound ? 0 : $gateTime,
+            'end' => $outbound ? $gateTime : 1,
+            'fromFraction' => $outbound ? 0 : 1 - $approach / MarketTerms::LEG_SECONDS,
+            'toFraction' => 1,
+        ];
+
+        $transit = [];
+        if ($crossing > 0) {
+            $transit[] = [
+                'centralGates' => true,
+                'fromGalaxyId' => $outbound ? $homeGalaxy : $stationGalaxy,
+                'toGalaxyId' => $outbound ? $stationGalaxy : $homeGalaxy,
+                'start' => $outbound ? $gateTime : 0,
+                'end' => $outbound ? 1 : $gateTime,
+                'fromFraction' => $outbound ? 0 : 1 - $crossing / ($trade->legSeconds - MarketTerms::LEG_SECONDS),
+                'toFraction' => 1,
+            ];
+        }
+
+        return ['intergalactic' => true, 'mapLegs' => [$localLeg], 'transitRanges' => $transit];
     }
 }

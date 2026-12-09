@@ -10,8 +10,11 @@
         </ol>
         <p role="status" class="quantity-status" data-fleet-quantity-target="status"></p>
         <section data-hall-step="0">
-            <h3 id="hall-compose" tabindex="-1">Composez votre flotte</h3>
-            {% include 'fleet/_ship_selection_table.html.twig' with {ships:convoy.selection,catalog:convoy.catalogue,foldGroups:true,rankedFields:true,headingId:'hall-compose',fleetId:'hall',fleetLimit:convoy.fleet_limit,progressiveMax:true,loaded:false} only %}
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <h3 id="hall-compose" tabindex="-1">Composez votre flotte</h3>
+                <button type="button" class="secondary" hidden data-fleet-quantity-target="progressiveMax" data-action="fleet-quantity#selectAll">Tout sélectionner</button>
+            </div>
+            {% include 'fleet/_ship_selection_table.html.twig' with {ships:convoy.selection,catalog:convoy.catalogue,score:true, foldGroups:true,rankedFields:true,headingId:'hall-compose',fleetId:'hall',fleetLimit:convoy.fleet_limit,progressiveMax:true,loaded:false} only %}
             <button class="primary" type="button" data-hall-next hidden>{{ carriesMaterials ? 'Choisir le fret et le trajet' : 'Régler le trajet' }} →</button>
         </section>
         <section data-hall-step="1">
@@ -37,6 +40,7 @@
             <div><dt>Départ</dt><dd>{{ convoy.origin.name }} · {{ convoy.origin.coordinates() }}</dd></div>
             <div><dt>Destination</dt><dd>{{ guild.name }} · {{ hall.solarSystem.galaxy.coordinateCode() }}:{{ hall.solarSystem.number() }}:0</dd></div>
             <div><dt>Vaisseaux</dt><dd data-hall-total>0</dd></div>
+            <div><dt>Points de flotte</dt><dd>{% include 'fleet/_points.html.twig' only %}</dd></div>
             <div><dt>Fret</dt><dd data-hall-cargo>{{ carriesMaterials ? 'Aucun' : 'Sans fret' }}</dd></div>
             <div><dt>Allure</dt><dd data-hall-speed>100 %</dd></div>
         </dl>

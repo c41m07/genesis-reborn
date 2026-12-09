@@ -7,11 +7,12 @@ final class FactoryEconomy
     private const STOCK_EPSILON=1e-7;
 
     /** L'option de mesure ajoute les intégrales par ressource sans modifier les débits ni les stocks. */
-    public static function simulate(array $baseRates,array $factories,array $stocks,array $capacities,int $elapsed,float $minimumEfficiency=0.1,bool $includeTotals=false):array
+    public static function simulate(array $baseRates,array $factories,array $stocks,array $capacities,int $elapsed,float $minimumEfficiency=0.1,bool $includeTotals=false,array $hallRoom=[]):array
     {
         if($elapsed<0||!is_finite($minimumEfficiency)||$minimumEfficiency<0||$minimumEfficiency>1)throw new \InvalidArgumentException('Paramètres de production invalides.');
         foreach($baseRates as $rate)if(!is_finite((float)$rate)||$rate<0)throw new \InvalidArgumentException('Débit de production invalide.');
         $stocks=array_map(static fn($v):float=>max(0.0,(float)$v),$stocks);$remaining=(float)$elapsed;$guard=0;
+        $shared = array_fill_keys(array_keys($hallRoom), 0.0);
         $totals=[];
         if ($includeTotals) {
             foreach (['production','consumption','uncredited'] as $field) {
@@ -21,6 +22,13 @@ final class FactoryEconomy
         while($remaining>1e-9&&++$guard<=64){
             $stocks=self::normalizeStocks($stocks,$capacities);
             $point=self::operatingPoint($baseRates,$factories,$stocks,$capacities,$minimumEfficiency);$flows=$point['flows'];$step=$remaining;
+            // Une frontière de plus termine le partage dès que le Hall est plein.
+            $shareRates = self::shareRates($flows, $hallRoom);
+            foreach ($shareRates as $resource => $rate) {
+                $flows[$resource] -= $rate;
+                if ($includeTotals) $point['consumption'][$resource] += $rate;
+                $step = min($step, $hallRoom[$resource] / $rate);
+            }
             foreach($flows as $resource=>$flow){$stock=$stocks[$resource]??0.0;$cap=(float)($capacities[$resource]??INF);if($flow>1e-12&&$stock<$cap-1e-9)$step=min($step,($cap-$stock)/$flow);elseif($flow< -1e-12&&$stock>1e-9){$step=min($step,$stock/-$flow);if($stock>$cap+self::STOCK_EPSILON)$step=min($step,($stock-$cap)/-$flow);}}
             if($step<=0)throw new \LogicException('La simulation de production ne progresse plus.');
             // Mesurer chaque segment réel, y compris les frontières fractionnaires de stockage.
@@ -33,14 +41,37 @@ final class FactoryEconomy
                 unset($amounts);
             }
             foreach($flows as $resource=>$flow){$cap=(float)($capacities[$resource]??INF);$stocks[$resource]=min(max($cap,$stocks[$resource]??0.0),max(0.0,($stocks[$resource]??0.0)+$flow*$step));}
+            foreach ($shareRates as $resource => $rate) {
+                $amount = $step >= $hallRoom[$resource] / $rate ? $hallRoom[$resource] : $step * $rate;
+                $shared[$resource] += $amount;
+                $hallRoom[$resource] -= $amount;
+            }
             $remaining-=$step;
         }
         if($remaining>1e-9)throw new \LogicException('La simulation de production n’a pas intégré toute la durée.');
         $stocks=self::normalizeStocks($stocks,$capacities);
         $point=self::operatingPoint($baseRates,$factories,$stocks,$capacities,$minimumEfficiency);
         $result=['production'=>$point['production'],'consumption'=>$point['consumption'],'sources'=>$point['sources'],'consumption_sources'=>$point['consumption_sources'],'uncredited'=>$point['uncredited'],'stocks'=>$stocks,'rates'=>$point['flows'],'efficiency'=>$point['efficiency'],'antimatter_efficiency'=>$point['antimatter_efficiency'],'electricity_consumption'=>$point['electricity_consumption'],'hydrogen_consumption'=>$point['hydrogen_consumption']];
+        $result['shared'] = $shared;
+        foreach (self::shareRates($result['rates'], $hallRoom) as $resource => $rate) {
+            $result['rates'][$resource] -= $rate;
+            $result['consumption'][$resource] += $rate;
+            $result['consumption_sources'][$resource]['guild_hall'] = $rate;
+        }
         if($includeTotals) $result['totals']=$totals;
         return $result;
+    }
+
+    /** Le partage porte sur la production nette positive effectivement stockable. */
+    private static function shareRates(array $flows, array $room): array
+    {
+        $rates = [];
+        foreach ($room as $resource => $available) {
+            if ($available > 0.0 && ($flows[$resource] ?? 0) > 0) {
+                $rates[$resource] = $flows[$resource] / 100;
+            }
+        }
+        return $rates;
     }
 
     private static function normalizeStocks(array $stocks,array $capacities):array

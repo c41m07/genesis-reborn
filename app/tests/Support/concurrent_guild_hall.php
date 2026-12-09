@@ -20,6 +20,12 @@ if (($params['host'] ?? '') !== 'database-test' || ($params['dbname'] ?? '') !==
     throw new RuntimeException('Base de recette non isolée.');
 }
 $actor = $em->find(PlayerUniverse::class, $input['member']);
+if ($input['action'] === 'stop_sharing') {
+    $container->set('clock', new \Symfony\Component\Clock\MockClock($input['now']));
+    $container->set(\App\Service\Guild\GuildHallScheduleProvider::class, new \App\Service\Guild\GuildHallScheduleProvider(
+        '{"levels":{"warehouse":{"1":{"cost":{"metal":15},"duration":60}}},"capacities":{"1":{"metal":100}}}',
+    ));
+}
 $hall = GuildHallFixture::enable($container);
 file_put_contents($input['ready'], (string) $connection->fetchOne('SELECT CONNECTION_ID()'));
 $deadline = microtime(true) + 15;
@@ -32,6 +38,9 @@ while (!is_file($input['barrier'])) {
 
 try {
     match ($input['action']) {
+        'stop_sharing' => $container->get(\App\Service\Guild\GuildProductionCollection::class)->setPreference(
+            $actor, $input['guild'], $input['hall'], $input['roster_id'], false,
+        ),
         'contribute' => $hall->contribute($actor, $input['guild'], $input['planet'], 0, ['hydrogen' => 8]),
         'place' => $hall->place($actor, $input['guild'], $input['system'], 1),
     };

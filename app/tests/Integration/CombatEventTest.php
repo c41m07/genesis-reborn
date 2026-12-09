@@ -1743,6 +1743,13 @@ final class CombatEventTest extends KernelTestCase
         $combat = self::getContainer()->get(CombatEventService::class);
         $manager = self::getContainer()->get(\App\Manager\GameManager::class);
 
+        foreach (['fighter', 'probe'] as $slug) {
+            $unit = new PlanetNpcShip();
+            $unit->planet = $target;
+            $unit->slug = $slug;
+            $unit->quantity = 1;
+            $this->em->persist($unit);
+        }
         $fleet = $this->attackFleet($attacker, $origin, $target, 'npc-loss-a');
         $fleet->mission = 'conquer';
         $battleship = new FleetShip(); $battleship->fleet = $fleet; $battleship->slug = 'battleship'; $battleship->quantity = 8; $this->em->persist($battleship);
