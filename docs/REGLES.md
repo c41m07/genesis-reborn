@@ -24,7 +24,11 @@ Un PNJ natif commence avec une infrastructure d’une valeur proche des points d
 
 Le PNJ paie ses commandes avec ses stocks. Sa production est multipliée par cinq et ses durées de construction et de recherche sont divisées par cinq. Son niveau n’a pas de plafond de jeu. Au-dessus du niveau de départ, chaque tranche de 1 000 points de bâtiments, recherches, vaisseaux et défenses possédés détermine son niveau.
 
-Dès le niveau 5, il peut envoyer ses vaisseaux armés contre une colonie de sa galaxie. Les protections du joueur et les rapports de force s’appliquent. Dans un univers, chaque commandant dispose de trois places d’attaques PNJ reçues pour toutes ses colonies réunies. Une place est réservée au départ et se libère 24 heures après l’impact. Le combat produit un rapport privé pour le défenseur.
+Dès le niveau 5, chaque planète PNJ native peut tenter un raid toutes les 24 heures réelles. Sa première tentative a lieu au premier cycle éligible. Même sans cible, vaisseaux ou carburant, la tentative engage le délai de 24 heures. Les chantiers et recherches gardent leurs propres échéances. Après une interruption, le PNJ effectue au plus une tentative à la reprise.
+
+Le PNJ tire au hasard les joueurs possédant au moins une colonie dans sa galaxie. Chaque joueur a la même chance indépendamment de son nombre de colonies. Le PNJ essaie les colonies d’un joueur éligible dans un ordre aléatoire et poursuit le tirage si aucune n’est à portée de carburant. Un seul raid peut partir par tentative.
+
+Les points de flotte actuels du joueur (vaisseaux et défenses de tout son empire dans cet univers) doivent être inférieurs ou égaux au double des points des vaisseaux que le PNJ envoie effectivement. Une flotte PNJ de 100 points peut donc attaquer un joueur à 200 points de flotte, et doit passer son tour à 201. Le mode vacances, les protections actives et les rapports de force habituels continuent de s’appliquer. Le propriétaire, les protections et les points du joueur sont revérifiés à l’arrivée. Dans un univers, chaque commandant dispose de trois places d’attaques PNJ reçues pour toutes ses colonies réunies. Une place est réservée au départ et se libère 24 heures après l’impact. Le combat produit un rapport privé pour le défenseur.
 
 Coloniser une position libérée par destruction d’un monde PNJ ne donne pas accès aux anciens rapports de cette destruction ou de l’occupation qui la préparait. Les participants gardent l’accès à leur rapport privé.
 

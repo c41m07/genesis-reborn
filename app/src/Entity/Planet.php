@@ -30,7 +30,7 @@ class Planet
     public bool $npcGarrisonInitialized = false;
     #[ORM\Column(options: ['default' => false])]
     public bool $npcWorldDestroyed = false;
-    /** Ordre payé, recherches achevées et prochain choix de production de ce PNJ. */
+    /** Progression du PNJ et horodatages distincts de son prochain développement et de son prochain raid. */
     #[ORM\Column(type: 'json', nullable: true)]
     public ?array $npcDevelopment = null;
     #[ORM\Column(nullable: true)]

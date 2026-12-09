@@ -1,5 +1,9 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Raids quotidiens des commandants PNJ — 9 décembre 2026
+
+Le propriétaire fixe une tentative par planète PNJ toutes les 24 heures et un tirage par joueur. À 100 points de vaisseaux envoyés, une cible à 200 points de flotte est admissible et une cible à 201 est exclue. Les trois places partagées par défenseur, le périmètre de la galaxie et les protections précédentes restent applicables. Un départ antérieur initialise le nouveau délai. Les raids déjà en vol conservent leurs conditions d’arrivée. [Règles des raids](REGLES.md#développement-des-planètes-pnj).
+
 ## Production commune au Hall — 8 décembre 2026
 
 Chaque membre décide pour son empire et son univers. Le réglage est activé par défaut. Dès que le Hall installé dispose de son barème de stockage, il reçoit 1 % de la production nette positive de chaque matériau sur l’ensemble des colonies participantes. Lorsqu’il manque de la place, la part refusée reste sur la colonie dans la limite de ses stocks. La décision maintient les convois volontaires et la réservation de place pour le retour du carburant du Centre. [Règles du partage](GUIDE_GUILDES_ALLIANCES.md#partage-de-production).

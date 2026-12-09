@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Raids quotidiens des PNJ — 9 décembre 2026
+
+La fréquence des raids est indépendante des chantiers. Une tentative tire les joueurs de la galaxie et vérifie leur score militaire face à la flotte envoyée. [Fréquence, sélection et quota](REGLES.md#développement-des-planètes-pnj).
+
 ## Points de classement et production du Hall — 8 décembre 2026
 
 Les fiches du catalogue détaillent les points du niveau ou du lot. Les missions totalisent les points sélectionnés. La sélection globale respecte la limite de flotte. La migration `Version20261208190000` prépare le [partage personnel du Hall](GUIDE_GUILDES_ALLIANCES.md#partage-de-production) pour les membres existants et futurs.

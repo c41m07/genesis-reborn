@@ -21,7 +21,7 @@ final class LeaderboardService
     /** Les protections et les totaux de guilde portent sur tous les empires contrôlés. */
     public function playerScores(PlayerUniverse $context): array
     {
-        return $this->scoreRows($context);
+        return $this->scoreRows($context->universe);
     }
 
     /** Score courant utilisé par les protections, y compris les cargos du couloir commercial. */
@@ -30,20 +30,20 @@ final class LeaderboardService
         if (!$membership->isPlayerControlled()) {
             return null;
         }
-        return $this->scoreRows($membership, [$membership])[0] ?? null;
+        return $this->scoreRows($membership->universe, [$membership])[0] ?? null;
     }
 
     /** @param list<int> $ids Participations sélectionnées dans l’univers du demandeur. */
-    public function scoresForMembers(PlayerUniverse $viewer, array $ids): array
+    public function scoresForMembers(PlayerUniverse|Universe $viewer, array $ids): array
     {
-        $members = $this->repo->membershipIdentities($viewer->universe, $ids);
-        return $members === [] ? [] : $this->scoreRows($viewer, $members);
+        $universe = $viewer instanceof Universe ? $viewer : $viewer->universe;
+        $members = $this->repo->membershipIdentities($universe, $ids);
+        return $members === [] ? [] : $this->scoreRows($universe, $members);
     }
 
     /** @param list<PlayerUniverse>|null $selected */
-    private function scoreRows(PlayerUniverse $context, ?array $selected = null): array
+    private function scoreRows(Universe $universe, ?array $selected = null): array
     {
-        $universe = $context->universe;
         $definitions = $this->catalog->forUniverse($universe)['catalog'];
         $memberships = $selected ?? $this->repo->all(PlayerUniverse::class, ['universe' => $universe, 'nativeNpcOrigin' => null]);
         $planets = $this->repo->planets($universe, owners: $selected);

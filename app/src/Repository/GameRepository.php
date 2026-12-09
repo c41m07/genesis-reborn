@@ -27,16 +27,24 @@ final class GameRepository
         return array_map('intval', $rows);
     }
 
-    /** @return list<Planet> */
-    public function nativeRaidTargets(Planet $origin, int $afterId): array
+    /** Une seule entrée par joueur, quel que soit le nombre de colonies dans la galaxie. */
+    public function nativeRaidPlayerIds(Planet $origin): array
     {
-        $query = $this->em->createQueryBuilder()->select('p', 'pilot')->from(Planet::class, 'p')
+        return $this->em->createQueryBuilder()->select('DISTINCT pilot.id')->from(Planet::class, 'p')
             ->join('p.solarSystem', 's')->join('p.owner', 'pilot')
             ->where('s.galaxy = :galaxy AND pilot.universe = :universe AND pilot.player IS NOT NULL AND pilot.forgottenAt IS NULL')
-            ->andWhere('p.id > :after')->setParameter('after', $afterId)
             ->setParameter('galaxy', $origin->solarSystem->galaxy)->setParameter('universe', $origin->solarSystem->galaxy->universe)
-            ->orderBy('p.id')->setMaxResults(4);
-        return $query->getQuery()->getResult();
+            ->getQuery()->getSingleColumnResult();
+    }
+
+    /** @return list<Planet> */
+    public function nativeRaidColonies(Planet $origin, PlayerUniverse $player): array
+    {
+        return $this->em->createQueryBuilder()->select('p', 's')->from(Planet::class, 'p')->join('p.solarSystem', 's')
+            ->join('p.owner', 'pilot')->where('pilot = :player AND s.galaxy = :galaxy AND pilot.universe = :universe')
+            ->andWhere('pilot.player IS NOT NULL AND pilot.forgottenAt IS NULL')
+            ->setParameter('player', $player)->setParameter('galaxy', $origin->solarSystem->galaxy)
+            ->setParameter('universe', $origin->solarSystem->galaxy->universe)->getQuery()->getResult();
     }
 
     /** @return list<Fleet> Flottes de cet empire encore rattachées au monde à détruire. */

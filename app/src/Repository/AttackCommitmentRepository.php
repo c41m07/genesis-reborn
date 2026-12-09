@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
-use App\Entity\{Fleet, PlayerUniverse};
+use App\Entity\{Fleet, Planet, PlayerUniverse};
 use Doctrine\DBAL\{ArrayParameterType, Connection};
 
 final readonly class AttackCommitmentRepository
@@ -26,6 +26,15 @@ final readonly class AttackCommitmentRepository
             ORDER BY impact
             SQL, ['universe' => $target->universe->id, 'target' => $target->id, 'attackers' => $attackerIds,
                 'guild' => $guild, 'since' => self::utc($now->modify('-24 hours'))], ['attackers' => ArrayParameterType::INTEGER]);
+    }
+
+    /** Reprendre les raids déjà lancés avant l’introduction du calendrier individuel. */
+    public function lastNativeDeparture(Planet $origin): ?int
+    {
+        $at = $this->db->fetchOne('SELECT MAX(a.departed_at) FROM attack_commitment a
+            JOIN player_universe npc ON npc.id = a.attacker_id
+            WHERE npc.native_npc_origin_id = ? AND a.universe_id = ?', [$origin->id, $origin->solarSystem->galaxy->universe->id]);
+        return $at === null ? null : (new \DateTimeImmutable($at, new \DateTimeZone('UTC')))->getTimestamp();
     }
 
     /** Toutes les origines PNJ partagent les places du défenseur. Le verrou univers sérialise les départs. */
