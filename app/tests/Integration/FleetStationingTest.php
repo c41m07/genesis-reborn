@@ -526,6 +526,59 @@ final class FleetStationingTest extends WebTestCase
         $this->em->flush();
     }
 
+    #[\PHPUnit\Framework\Attributes\DataProvider('persistedStationFuel')]
+    public function testWorkerChecksPersistedStationFuel(float $reserve, float $hydrogen, float $leg, bool $canDock): void
+    {
+        $fleet = $this->send(['metal' => 100]);
+        $message = new FleetArrived($fleet->id, $fleet->dispatchToken);
+        $fleet->reservedFuel = $reserve;
+        $fleet->cargo['hydrogen'] = $hydrogen;
+        $fleet->navigation['station']['leg_fuel'] = $leg;
+        $targetMetal = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $this->target, 'resourceType' => 'metal']);
+        $targetMetal->currentStock = 1e8;
+        $this->em->flush();
+        $this->clock->sleep($fleet->arrivalAt->getTimestamp() - $this->clock->now()->getTimestamp() + 600);
+        $this->em->clear();
+
+        $handler = self::getContainer()->get(FleetArrivedHandler::class);
+        if (!$canDock) {
+            try {
+                $handler($message);
+                self::fail('Le manque de carburant aurait dû bloquer le transfert.');
+            } catch (\DomainException $error) {
+                self::assertSame('Réserve de stationnement incohérente. Aucun transfert effectué.', $error->getMessage());
+            }
+            $db = $this->em->getConnection();
+            self::assertSame('traveling', $db->fetchOne('SELECT status FROM fleet WHERE id = ?', [$fleet->id]));
+            self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM fleet_fuel_expense WHERE fleet_id = ?', [$fleet->id]));
+            self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM transport_report WHERE fleet_id = ?', [$fleet->id]));
+            return;
+        }
+
+        $handler($message);
+        $this->em->clear();
+        $handler($message);
+        self::assertSame('completed', $this->em->find(Fleet::class, $fleet->id)->status);
+        $expenses = $this->em->getRepository(FleetFuelExpense::class)->findBy(['fleetId' => $fleet->id]);
+        self::assertCount(1, $expenses);
+        self::assertEqualsWithDelta(min($hydrogen, $reserve, $leg), $expenses[0]->hydrogen, 1e-8);
+        $reports = $this->em->getRepository(TransportReport::class)->findBy(['fleet' => $fleet->id]);
+        self::assertCount(1, $reports);
+        self::assertEquals(0, $reports[0]->snapshot['delivered']['metal']);
+        self::assertEquals(100, $reports[0]->snapshot['lost']['metal']);
+        self::assertSame(2, $reports[0]->snapshot['ships'][0]['quantity']);
+    }
+
+    public static function persistedStationFuel(): array
+    {
+        return [
+            'réserve arrondie au-dessus de la soute' => [135090.52524695, 135090.52524694504, 67545.26262347252, true],
+            'réserve arrondie en dessous du dernier tronçon' => [135090.52524694, 135090.52524694495, 135090.52524694495, true],
+            'hydrogène réellement manquant' => [135090.52524695, 135090.52524690, 67545.26262347252, false],
+            'réserve réellement inférieure au trajet' => [135090.52524694, 135091.0, 135090.52524699, false],
+        ];
+    }
+
     public function testArrivalRoundingCannotCreateOnboardFuel(): void
     {
         $fleet=$this->send();$hydrogen=$fleet->cargo['hydrogen'];
