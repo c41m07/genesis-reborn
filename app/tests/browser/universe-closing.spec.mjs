@@ -58,26 +58,60 @@ test('Fermeture : vues joueur, date serveur, actualisation, échéance, mobile e
     const value = queryIsolatedSql(project, `SELECT COALESCE(DATE_FORMAT(ends_at, '%Y-%m-%dT%H:%i:%s'), '') FROM universe WHERE id=${universe}`);
     return value ? `${value}Z` : null;
   };
-  const waitForClock = async (label, action) => {
-    const expectedDeadline = currentDeadline();
-    const [response] = await Promise.all([
-      page.waitForResponse(response => response.request().method() === 'GET'
-        && new URL(response.url()).pathname === closingPath, { timeout: 10000 }),
-      action(),
-    ]);
-    expect(response.status(), `${label} : HTTP ${response.status()} sur ${closingPath}`).toBe(200);
-    expect(response.headers()['content-type'], `${label} : réponse JSON`).toContain('application/json');
-    const state = await response.json();
+  // Observe la vraie réponse dans le document qui la reçoit, sans interception
+  // réseau. Une navigation invalide le corps côté protocole Chromium.
+  await page.addInitScript(path => {
+    const nativeFetch = window.fetch;
+    const readings = window.__testClosingReadings = [];
+    window.fetch = async (input, options) => {
+      if (typeof input !== 'string' || new URL(input, location.href).pathname !== path
+        || options?.headers?.Accept !== 'application/json' || options.cache !== 'no-store') {
+        return nativeFetch.call(window, input, options);
+      }
+      const reading = {};
+      readings.push(reading);
+      try {
+        const response = await nativeFetch.call(window, input, options);
+        reading.status = response.status;
+        reading.contentType = response.headers.get('content-type');
+        response.clone().json().then(
+          state => { reading.state = state; reading.settled = true; },
+          error => { reading.error = String(error); reading.settled = true; },
+        );
+        return response;
+      } catch (error) {
+        reading.error = String(error);
+        reading.settled = true;
+        throw error;
+      }
+    };
+  }, closingPath);
+
+  const waitForClock = async (label, index, expectedDeadline) => {
+    await expect.poll(() => page.evaluate(i => window.__testClosingReadings?.[i]?.settled, index),
+      { message: `${label} : la lecture du contrôleur doit aboutir`, timeout: 10000 }).toBe(true);
+    const reading = await page.evaluate(i => window.__testClosingReadings[i], index);
+    expect(reading.error, `${label} : erreur réseau ou JSON`).toBeUndefined();
+    expect(reading.status, `${label} : statut HTTP sur ${closingPath}`).toBe(200);
+    expect(reading.contentType, `${label} : réponse JSON`).toContain('application/json');
+    const { state } = reading;
     expect(state.status, `${label} : statut de l’univers`).toBe('active');
     expect(state.endsAt === null ? null : Date.parse(state.endsAt), `${label} : échéance servie comparée à MariaDB`)
       .toBe(expectedDeadline === null ? null : Date.parse(expectedDeadline));
-    await expect(closingError, `${label} : actualisation visible réussie`).toBeHidden();
+    await expect(closingError, `${label} : actualisation visible réussie`).toHaveJSProperty('hidden', true);
   };
-  // La connexion du contrôleur lance déjà une lecture. L'attendre avant
-  // de modifier la fixture évite de la confondre avec la lecture déclenchée.
-  await waitForClock('Connexion du contrôleur', () => page.goto(home));
-  const refresh = label => waitForClock(label, () =>
-    page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))));
+  const expectedInitialDeadline = currentDeadline();
+  await page.goto(home);
+  await waitForClock('Connexion du contrôleur', 0, expectedInitialDeadline);
+  const refresh = async label => {
+    const expectedDeadline = currentDeadline();
+    const index = await page.evaluate(() => {
+      const index = window.__testClosingReadings.length;
+      document.dispatchEvent(new Event('visibilitychange'));
+      return index;
+    });
+    await waitForClock(label, index, expectedDeadline);
+  };
 
   update('DATE_ADD(UTC_TIMESTAMP(), INTERVAL 3 SECOND)');
   await refresh('Échéance imminente');
