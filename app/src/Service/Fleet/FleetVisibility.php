@@ -29,12 +29,16 @@ final class FleetVisibility
         $level = $this->detection->level($viewer);
         $now = $this->clock->now();
         $fleets = $this->repo->activeFleetsInUniverse($viewer->universe, $overview ? null : $galaxy);
-        $guilds = $this->mapGuilds($viewer, $fleets);
-        $viewerGuild = $guilds[$viewer->id] ?? null;
+        $owners = [];
+        foreach ($fleets as $fleet) {
+            $owners[$fleet->playerUniverse->id] = $fleet->playerUniverse;
+        }
+        $relations = $this->relations->mapFleetRelations($viewer, array_values($owners));
+        $viewerGuild = $this->catalog->forUniverse($viewer->universe)['features']['guilds_enabled']
+            ? $relations[$viewer->id]['guildId'] : null;
         $visible = [];
         $withComposition = [];
         $guildTracks = [];
-        $allies = [];
         $sharedApproaches = [];
         $trackedApproaches = [];
         foreach ($fleets as $fleet) {
@@ -47,9 +51,8 @@ final class FleetVisibility
             }
             $owner = $fleet->playerUniverse;
             $guildPeer = $viewerGuild !== null && $owner->id !== $viewer->id
-                && ($guilds[$owner->id] ?? null) === $viewerGuild;
+                && ($relations[$owner->id]['guildId'] ?? null) === $viewerGuild && $owner->player?->lockedAt === null;
             $guildFlight = $guildPeer && isset($known[$origin->id], $known[$destination->id]);
-            $allies[$owner->id] ??= $guildPeer || $this->relations->allied($viewer, $owner);
             $approach = $fleet->status === 'traveling' && AttackDetection::isAttackMission($fleet->mission)
                 ? $approaches[$fleet->id] ?? null : null;
             if ($approach && $approach['planet'] !== $fleet->destination?->id) {
@@ -59,7 +62,7 @@ final class FleetVisibility
             if (!$overview && $approach && !isset($known[$origin->id]) && $destination->galaxy->id !== $galaxy->id) {
                 continue;
             }
-            if (!$this->visible($viewer, $fleet, $known, $level, $now, $allies[$owner->id], $guildFlight)) {
+            if (!$this->visible($viewer, $fleet, $known, $level, $now, $relations[$owner->id]['allied'] ?? false, $guildFlight)) {
                 if (!$approach) {
                     continue;
                 }
@@ -180,32 +183,6 @@ final class FleetVisibility
         }
 
         return $row + $this->intergalacticMap->project($fleet, $galaxy?->id, $known, $own);
-    }
-
-    /**
-     * Relire les adhésions actuelles à chaque réponse de carte, en une requête.
-     * Une alliance personnelle ou entre guildes ne donne pas accès aux sondes.
-     * @param list<Fleet> $fleets
-     * @return array<int, int>
-     */
-    private function mapGuilds(PlayerUniverse $viewer, array $fleets): array
-    {
-        if (!$this->catalog->forUniverse($viewer->universe)['features']['guilds_enabled']) {
-            return [];
-        }
-        $memberships = [$viewer->id => $viewer];
-        foreach ($fleets as $fleet) {
-            $owner = $fleet->playerUniverse;
-            if ($owner->isPlayerControlled() && $owner->player->lockedAt === null) {
-                $memberships[$owner->id] = $owner;
-            }
-        }
-        $guilds = [];
-        foreach ($this->repo->guildMemberships(array_values($memberships), $viewer->universe) as $member) {
-            $guilds[$member->playerUniverse->id] = $member->guild->id;
-        }
-
-        return $guilds;
     }
 
     /**

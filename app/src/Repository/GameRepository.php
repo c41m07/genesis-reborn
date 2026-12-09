@@ -435,12 +435,15 @@ final class GameRepository
         return $query->getQuery()->getResult();
     }
 
-    public function personalContracts(PlayerUniverse $viewer, ?array $peers = null): array
+    public function personalContracts(PlayerUniverse $viewer, ?array $peers = null, bool $canonicalPairsOnly = false): array
     {
         if ($peers === []) {
             return [];
         }
         $query = $this->em->createQueryBuilder()->select('contract', 'a', 'b', 'playerA', 'playerB')->from(\App\Entity\AllianceContract::class, 'contract')->join('contract.playerA', 'a')->join('contract.playerB', 'b')->leftJoin('a.player', 'playerA')->leftJoin('b.player', 'playerB')->where('a = :viewer OR b = :viewer')->andWhere('a.universe = :universe AND b.universe = :universe')->setParameter('viewer', $viewer)->setParameter('universe', $viewer->universe)->orderBy('contract.id', 'ASC');
+        if ($canonicalPairsOnly) {
+            $query->andWhere('a.id < b.id');
+        }
         if ($peers !== null) {
             $query->andWhere('(a = :viewer AND b IN (:peers)) OR (b = :viewer AND a IN (:peers))')->setParameter('peers', $peers);
         }
@@ -448,12 +451,15 @@ final class GameRepository
     }
 
     /** @return array<int,\App\Entity\GuildRelation> */
-    public function guildRelations(\App\Entity\Guild $guild, ?array $peers = null): array
+    public function guildRelations(\App\Entity\Guild $guild, ?array $peers = null, bool $canonicalPairsOnly = false): array
     {
         if ($peers === []) {
             return [];
         }
         $query = $this->em->createQueryBuilder()->select('relation', 'a', 'b')->from(\App\Entity\GuildRelation::class, 'relation')->join('relation.guildA', 'a')->join('relation.guildB', 'b')->where('a = :guild OR b = :guild')->andWhere('a.universe = :universe AND b.universe = :universe')->setParameter('guild', $guild)->setParameter('universe', $guild->universe);
+        if ($canonicalPairsOnly) {
+            $query->andWhere('a.id < b.id');
+        }
         if ($peers !== null) {
             $query->andWhere('(a = :guild AND b IN (:peers)) OR (b = :guild AND a IN (:peers))')->setParameter('peers', $peers);
         }

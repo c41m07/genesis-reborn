@@ -630,6 +630,7 @@ résolution du catalogue de l’univers, y compris effect.tier_max_levels.
 FleetVisibility centralise les autorisations et les DTO cartographiques avant
 sérialisation : participation contrôlée, univers accessible, propriétaire,
 relations, découvertes, sonde privée et seuil de l’attaque ciblant le lecteur.
+Pour chaque lecture de carte, `RelationResolver::mapFleetRelations` charge en lot les adhésions, les traités et les contrats des propriétaires de flottes dans l’univers du lecteur. Une rivalité entre guildes prime sur un contrat personnel. Le partage de trajectoire entre membres exige une guilde active et la découverte des deux systèmes.
 Le JSON contient uniquement les données autorisées ; les colonnes d’origine
 inconnue et les données techniques des attaques entrantes sont nulles.
 Le calcul des points conserve LeaderboardService::fleetPoints.
