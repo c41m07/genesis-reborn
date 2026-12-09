@@ -6,13 +6,13 @@ body[data-ui-page="catalogues"] .catalog-workspace { display:block; }
 /* Le script affiche un rang par carte. Sans lui, les trois rangs occupent leur hauteur réelle. */
 @media (max-width: 600px) and (scripting: enabled) {
     /* Les capacités et réservations des unités civiles font dépasser le gabarit estimé. */
-    .catalog-workspace .building-card.card--ships:nth-of-type(n + 3):not([data-economic-unit]) {
+    .catalog-workspace:not(:has(.card--ships .building-rank:target)) .building-card.card--ships:nth-of-type(n + 3):not([data-economic-unit]) {
         content-visibility: auto;
         contain-intrinsic-block-size: auto 490px;
     }
 }
-@media (max-width: 600px) and (scripting: none) {
-    /* Le navigateur doit caler l’ancre après la mise en page, sans animer un trajet calculé trop tôt. */
+@media (max-width: 600px) {
+    /* Avec un lien vers un rang, les barres et les cartes prennent leur taille avant le défilement natif. */
     html:has(.card--ships .building-rank:target) { scroll-behavior: auto; }
 }
 body[data-ui-page="catalogues"] .app-frame > .catalog-operations-rail {

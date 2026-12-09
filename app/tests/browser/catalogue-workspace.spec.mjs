@@ -460,8 +460,9 @@ async function expectUncoveredHeading(rank) {
     await expect.poll(() => title.evaluate(element => {
         const rect = element.getBoundingClientRect();
         const top = element.ownerDocument.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-        return element.contains(top);
-    })).toBe(true);
+        if (element.contains(top)) return null;
+        return { rank: location.hash, y: Math.round(rect.y), obstruction: top?.id || top?.className || top?.tagName || 'hors écran' };
+    })).toBeNull();
 }
 
 test('Chantier mobile : atteindre un rang éloigné et lire sa fiche au clavier', async ({ page, browser }) => {
@@ -482,6 +483,8 @@ test('Chantier mobile : atteindre un rang éloigné et lire sa fiche au clavier'
             const rank = family.locator('[data-building-catalog-target=panel][data-tier=superior]');
             const id = await rank.getAttribute('id');
             await page.goto(path + '&focusItem=1#' + id);
+            await expect(deferredFamily).toHaveCSS('content-visibility', 'visible');
+            await expect(family.getByRole('tab', { selected: true })).toBeFocused();
             await expectUncoveredHeading(rank);
             const info = rank.getByRole('button', { name: /Informations sur/ });
             await expect(info).toBeVisible();
