@@ -3,7 +3,7 @@ import { prepareOwnedColony, queryIsolatedSql, runIsolatedSql } from './support/
 import { readdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 
-async function enter(page) {
+async function enter(page, { starter = false } = {}) {
     const suffix = crypto.randomUUID().slice(0, 8);
     const email = `catalog-workspace-${suffix}@example.test`;
     const password = crypto.randomUUID() + 'aA1!';
@@ -22,6 +22,7 @@ async function enter(page) {
     const planet = Number(path.split('/').pop());
     const project = process.env.BROWSER_ROUTER;
     const member = Number(queryIsolatedSql(project, `SELECT owner_id FROM planet WHERE id=${planet}`));
+    if (starter) return { email, planet, member, project, path };
     prepareOwnedColony(project, email, { stock: 100000000, showLockedItems: true });
     // Ces niveaux synthétiques ne sont écrits que dans la base jetable du parcours.
     for (const [group, table, owner] of [['buildings', 'planet_building', `planet_id`], ['technologies', 'player_technology', `player_universe_id`]]) {
@@ -454,6 +455,7 @@ test('Chantier mobile : atteindre un rang éloigné et lire sa fiche au clavier'
     const path = user.path + '?section=ships&showLockedItems=1';
     await page.goto(path);
     const family = page.locator('.building-card.card--ships').last();
+    await expect(family).toHaveCSS('content-visibility', 'auto');
     const rank = family.locator('[data-building-catalog-target=panel][data-tier=superior]');
     const id = await rank.getAttribute('id');
     await page.goto(path + '&focusItem=1#' + id);
@@ -469,7 +471,14 @@ test('Chantier mobile : atteindre un rang éloigné et lire sa fiche au clavier'
     try {
         const document = await native.newPage();
         await document.goto(path + '#' + id);
-        await expect(document.locator('#' + id).getByRole('heading').first()).toBeInViewport();
+        await document.evaluate(() => window.document.fonts.ready);
+        const title = document.locator('#' + id).getByRole('heading').first();
+        await expect(title).toBeInViewport({ratio: 1});
+        await expect.poll(() => title.evaluate(element => {
+            const rect = element.getBoundingClientRect();
+            const top = element.ownerDocument.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+            return element.contains(top);
+        })).toBe(true);
     } finally {
         await native.close();
     }
