@@ -16,15 +16,47 @@ final readonly class GuildCommandRepository
     }
 
     /** @return list<GuildCommandPlan> */
-    public function openPlans(GuildHall $hall): array
+    public function openPlans(GuildHall $hall, int $page = 1): array
     {
-        return $this->em->getRepository(GuildCommandPlan::class)->findBy([
+        return $this->em->getRepository(GuildCommandPlan::class)->findBy(
+            $this->openCriteria($hall), ['id' => 'DESC'], 30, ($page - 1) * 30,
+        );
+    }
+
+    public function openPlanPages(GuildHall $hall): int
+    {
+        $count = $this->em->getRepository(GuildCommandPlan::class)->count($this->openCriteria($hall));
+        return max(1, (int) ceil($count / 30));
+    }
+
+    public function openPlan(GuildHall $hall, int $id): ?GuildCommandPlan
+    {
+        return $this->em->getRepository(GuildCommandPlan::class)->findOneBy($this->openCriteria($hall) + ['id' => $id]);
+    }
+
+    /** @param list<GuildCommandPlan> $plans @return array<int, Planet> */
+    public function planTargets(array $plans, PlayerUniverse $viewer): array
+    {
+        if ($plans === []) {
+            return [];
+        }
+        $targets = $this->em->createQueryBuilder()->select('target', 'world', 'galaxy')
+            ->from(Planet::class, 'target')->join('target.solarSystem', 'world')->join('world.galaxy', 'galaxy')
+            ->where('galaxy.universe = :universe AND target.id IN (:ids)')
+            ->setParameter('universe', $viewer->universe)->setParameter('ids', array_unique(array_column($plans, 'targetColonyId')))
+            ->getQuery()->getResult();
+        return array_column($targets, null, 'id');
+    }
+
+    private function openCriteria(GuildHall $hall): array
+    {
+        return [
             'universeId' => $hall->guild->universe->id,
             'guildId' => $hall->guild->id,
             'hallId' => $hall->id,
             'closedAt' => null,
             'launchedAt' => null,
-        ], ['id' => 'DESC'], 30);
+        ];
     }
 
     /** @return list<GuildCommandConsent> */

@@ -89,7 +89,18 @@ final class GuildCommandControllerTest extends WebTestCase
         $opened = $this->em->getRepository(GuildCommandPlan::class)->findOneBy(['hallId' => $hall->id]);
         self::assertInstanceOf(GuildCommandPlan::class, $opened);
         self::assertSame((int) $targetId, $opened->targetColonyId);
-        $client->followRedirect();
+        $planning = $container->get(\App\Service\Guild\GuildCommandPlanning::class);
+        $owner = $this->em->find(PlayerUniverse::class, $owner->id);
+        for ($i = 0; $i < 30; ++$i) {
+            $planning->open($owner, $guild->id, $hall->id, (int) $targetId, bin2hex(random_bytes(16)));
+        }
+        $page = $client->followRedirect();
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('#command-selected-plan', 'Plan #'.$opened->id);
+        self::assertCount(30, $page->filter('#command-open-plans + ul li'));
+        $page = $client->click($page->selectLink('Page suivante')->link());
+        self::assertCount(1, $page->filter('#command-open-plans + ul li'));
+        $client->click($page->filter('#command-open-plans + ul a')->link());
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('#command-selected-plan', 'Plan #'.$opened->id);
         self::assertSelectorNotExists('button[value="launch"]');
@@ -139,9 +150,44 @@ final class GuildCommandControllerTest extends WebTestCase
         self::assertSame($clock->now()->getTimestamp(), $entry?->impactAt?->getTimestamp());
         self::assertSame(['personal' => 2, 'guild' => 5], $quota->forPilot($fleet->playerUniverse, $target->owner));
 
-        // La session conserve le même numéro de plan, mais ne donne aucun droit dans l’autre guilde.
-        $client->loginUser($opponent->player);
         $client->request('GET', '/guildes/hall/centre?plan='.$opened->id);
+        self::assertResponseStatusCodeSame(404);
+
+        $open = $this->em->getRepository(GuildCommandPlan::class)->findOneBy(['hallId' => $hall->id, 'launchedAt' => null]);
+        [$member] = $this->participant('CommandCrew');
+        $crew = new \App\Entity\GuildMember($clock->now());
+        $crew->playerUniverse = $member;
+        $crew->guild = $this->em->find(Guild::class, $guild->id);
+        $this->em->persist($crew);
+        $this->em->flush();
+        $client->loginUser($member->player);
+        $client->request('GET', '/guildes/hall/centre?plan='.$open->id);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('#command-selected-plan', 'Plan #'.$open->id);
+        self::assertSelectorNotExists('button[value="open"]');
+        self::assertSelectorNotExists('button[value="review"]');
+
+        // Avec son propre Centre construit, l’officier rival ne peut pas ouvrir le plan de la première guilde.
+        $opponent = $this->em->find(PlayerUniverse::class, $opponent->id);
+        $rivalHall = $halls->contribute($opponent, $rivals->id, $target->id, 0, ['hydrogen' => 32]);
+        $rivalHall = $halls->place($opponent, $rivals->id, $target->solarSystem->id, $rivalHall->revision);
+        $command = new GuildHallBuilding();
+        $command->hall = $rivalHall;
+        $command->slug = GuildHallBuilding::COMMAND;
+        $command->level = 1;
+        $this->em->persist($command);
+        $this->em->flush();
+        $client->loginUser($opponent->player);
+        $client->request('GET', '/guildes/hall/centre');
+        self::assertResponseIsSuccessful();
+        $client->request('GET', '/guildes/hall/centre?plan='.$open->id);
+        self::assertResponseStatusCodeSame(404);
+
+        $open = $this->em->find(GuildCommandPlan::class, $open->id);
+        $open->closedAt = $clock->now();
+        $this->em->flush();
+        $client->loginUser($member->player);
+        $client->request('GET', '/guildes/hall/centre?plan='.$open->id);
         self::assertResponseStatusCodeSame(404);
     }
 

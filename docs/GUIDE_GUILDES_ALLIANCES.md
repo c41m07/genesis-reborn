@@ -240,6 +240,10 @@ le chemin du Hall d’origine ou de sa colonie. Si elle ne peut plus s’amarrer
 Hall pendant son retour, elle utilise ensuite sa réserve personnelle pour
 évacuer ; si la colonie a changé de propriétaire, elle ne dépose rien chez le tiers.
 
+Dans le Dépôt et les Docks, le menu des colonies change aussi la planète qui fournit les vaisseaux.
+
+Le Centre affiche les plans ouverts du plus récent au plus ancien, par pages de 30. Un lien direct ouvre le plan tant qu’il reste en préparation dans votre Hall. Après son lancement ou sa clôture, il disparaît de cette liste.
+
 Le Hall finance la sortie, séparément de la réserve privée du stationnement.
 Un reliquat transporté revient uniquement au Hall d’origine s’il existe toujours.
 Une flotte détruite perd sa soute. La consommation effective des trajets du
