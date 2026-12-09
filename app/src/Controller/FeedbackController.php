@@ -43,27 +43,27 @@ final class FeedbackController extends AbstractController
                 'improvement',
                 'other',
             ], true)) {
-                $errors[] = 'Choisissez un type de feedback valide.';
+                $errors['type'] = 'Choisissez un type de feedback valide.';
             }
             if (!in_array($priority, ['low', 'medium', 'high'], true)) {
-                $errors[] = 'Choisissez une priorité valide.';
+                $errors['priority'] = 'Choisissez une priorité valide.';
             }
             if ($title === '' || mb_strlen($title) > 120) {
-                $errors[] = 'Le titre est obligatoire (120 caractères maximum).';
+                $errors['title'] = 'Le titre est obligatoire (120 caractères maximum).';
             }
             if ($description === '' || mb_strlen($description) > 5000) {
-                $errors[] = 'La description est obligatoire (5 000 caractères maximum).';
+                $errors['description'] = 'La description est obligatoire (5 000 caractères maximum).';
             }
             if ($contextUrl !== '' && (mb_strlen($contextUrl) > 500 || !filter_var($contextUrl, FILTER_VALIDATE_URL) || !in_array(strtolower((string) parse_url($contextUrl, PHP_URL_SCHEME)), ['http', 'https'], true))) {
-                $errors[] = 'Le lien de la page concernée doit être une URL HTTP ou HTTPS valide (500 caractères maximum).';
+                $errors['context_url'] = 'Le lien de la page concernée doit être une URL HTTP ou HTTPS valide (500 caractères maximum).';
             }
             $screenshot = $request->files->get('screenshot');
             $extension = null;
             if ($screenshot !== null) {
                 if (!$screenshot instanceof \Symfony\Component\HttpFoundation\File\UploadedFile || !$screenshot->isValid()) {
-                    $errors[] = 'La capture n’a pas pu être téléversée.';
+                    $errors['screenshot'] = 'La capture n’a pas pu être téléversée.';
                 } elseif (($screenshot->getSize() ?? 0) > 5 * 1024 * 1024) {
-                    $errors[] = 'La capture doit faire 5 Mo maximum.';
+                    $errors['screenshot'] = 'La capture doit faire 5 Mo maximum.';
                 } else {
                     $extension = match ($screenshot->getMimeType()) {
                         'image/jpeg' => 'jpg',
@@ -72,14 +72,14 @@ final class FeedbackController extends AbstractController
                         default => null,
                     };
                     if ($extension === null) {
-                        $errors[] = 'Format refusé. Utilisez une image JPEG, PNG ou WebP.';
+                        $errors['screenshot'] = 'Format refusé. Utilisez une image JPEG, PNG ou WebP.';
                     }
                 }
             }
             $since = $clock->now()->modify('-1 hour');
             $recent = (int) $em->createQuery('SELECT COUNT(f.id) FROM App\Entity\UserFeedback f WHERE f.player = :player AND f.createdAt >= :since')->setParameter('player', $player)->setParameter('since', $since)->getSingleScalarResult();
             if ($recent >= 3) {
-                $errors[] = 'Vous avez déjà envoyé plusieurs retours récemment. Réessayez dans une heure.';
+                $errors['form'] = 'Vous avez déjà envoyé plusieurs retours récemment. Réessayez dans une heure.';
             }
             if (!$errors) {
                 $feedback = new UserFeedback();
