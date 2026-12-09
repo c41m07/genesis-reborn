@@ -177,6 +177,109 @@ final class NativeNpcDevelopmentTest extends KernelTestCase
         self::assertNull($npc->npcDevelopment);
     }
 
+    public function testDailyAttemptUsesOnlyEmbarkedPointsAndKeepsThePaidOrderDeadline(): void
+    {
+        $start = $this->clock->now()->getTimestamp();
+        $basic = ['metal' => 10000, 'nano' => 0, 'antimatter' => 0, 'hydrogen' => 0];
+        $this->universe->gameSettings['limits']['max_fleet_size'] = 1;
+        $this->universe->gameSettings['catalog_overrides']['ships']['fighter']['cost_profiles']['basic'] = $basic;
+        $basic['metal'] = 100;
+        $this->universe->gameSettings['catalog_overrides']['defenses']['ground_turret_anti_light']['cost_profiles']['basic'] = $basic;
+        // Cinq colonies d’un débutant doivent lui donner un seul ticket, et aucune attaque.
+        $beginner = new PlayerUniverse();
+        $account = new Player();
+        $account->username = 'SecondNativeFixture';
+        $account->email = 'second-native@example.test';
+        $account->password = 'fixture';
+        $beginner->player = $account;
+        $beginner->universe = $this->universe;
+        $beginner->joinedAt = $this->clock->now();
+        $this->em->persist($account);
+        $this->em->persist($beginner);
+        $neighbor = $this->system($this->galaxy, 4);
+        for ($position = 1; $position <= 5; ++$position) {
+            $this->planet($neighbor, $position, false)->owner = $beginner;
+        }
+        $target = $this->planet($this->system, 1, false);
+        $this->building($target, 70);
+        $secondColony = $this->planet($this->system, 2, false);
+        $defense = new \App\Entity\PlanetDefense();
+        $defense->planet = $secondColony;
+        $defense->slug = 'ground_turret_anti_light';
+        $defense->quantity = 201;
+        $this->em->persist($defense);
+        $npc = $this->planet($this->system, 3, true);
+        $npc->conquestLevel = 5;
+        $npc->npcGarrisonInitialized = true;
+        $order = ['group' => 'technologies', 'slug' => 'weapon_calibration', 'level' => 1];
+        $npc->npcDevelopment = ['starting_level' => 5, 'research' => [], 'order' => $order, 'development_at' => $start + 172800];
+        $unit = new PlanetNpcShip();
+        $unit->planet = $npc;
+        $unit->slug = 'fighter';
+        $unit->quantity = 5;
+        $this->em->persist($unit);
+        $this->em->flush();
+        self::getContainer()->get(ResourceService::class)->initialize($npc);
+        $this->em->flush();
+        $hydrogen = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $npc, 'resourceType' => 'hydrogen']);
+        $hydrogen->currentStock = 50000;
+        $scheduler = self::getContainer()->get(NpcDevelopmentScheduler::class);
+        $scheduler->schedule($npc, $this->clock->now());
+        $this->em->flush();
+
+        $repository = self::getContainer()->get(GameRepository::class);
+        self::assertEqualsCanonicalizing([$this->player->id, $beginner->id], $repository->nativeRaidPlayerIds($npc));
+        self::assertCount(2, $repository->nativeRaidColonies($npc, $this->player));
+        $flights = $this->em->getRepository(Fleet::class);
+        $this->process($npc);
+        self::assertSame(0, $flights->count(['homePlanet' => $npc]), '201 points dépassent le double des 100 points embarquables.');
+        self::assertSame($start + 86400, $npc->npcNextActionAt->getTimestamp());
+        self::assertSame($order, $npc->npcDevelopment['order']);
+
+        $defense->quantity = 200;
+        $this->em->flush();
+        $this->clock->sleep(86399);
+        $this->process($npc);
+        self::assertSame(0, $flights->count(['homePlanet' => $npc]));
+        $this->clock->sleep(1);
+        $this->process($npc);
+        $fleet = $flights->findOneBy(['homePlanet' => $npc]);
+        self::assertNotNull($fleet);
+        self::assertSame($this->player, $fleet->destination->owner);
+        self::assertSame(100, $fleet->navigation['npc_raid_points']);
+        self::assertSame(4, $unit->quantity);
+        self::assertSame($order, $npc->npcDevelopment['order']);
+        $raids = self::getContainer()->get(NpcRaids::class);
+        self::assertTrue($raids->canArrive($fleet, $fleet->destination));
+        $defense->quantity = 201;
+        $this->em->flush();
+        self::assertFalse($raids->canArrive($fleet, $fleet->destination));
+        $legacy = clone $fleet;
+        unset($legacy->navigation['npc_raid_points']);
+        self::assertTrue($raids->canArrive($legacy, $fleet->destination));
+
+        // Un ancien état ne contient pas encore d’échéance de raid. Son dernier départ fait foi.
+        unset($npc->npcDevelopment['next_raid_at']);
+        $this->clock->sleep(3600);
+        $scheduler->schedule($npc, $this->clock->now());
+        $this->em->flush();
+        $this->process($npc);
+        self::assertSame($start + 172800, $npc->npcNextActionAt->getTimestamp());
+        self::assertSame($order, $npc->npcDevelopment['order']);
+        $this->clock->sleep(82800);
+        $this->process($npc);
+        self::assertSame(1, $npc->npcDevelopment['research']['weapon_calibration']);
+        self::assertSame($start + 259200, $npc->npcDevelopment['next_raid_at']);
+        self::assertSame(1, $flights->count(['homePlanet' => $npc]));
+
+        $defense->quantity = 200;
+        $this->em->flush();
+        $this->clock->sleep(3 * 86400);
+        $this->process($npc);
+        self::assertSame(2, $flights->count(['homePlanet' => $npc]), 'Une reprise tardive déclenche au plus une attaque.');
+        self::assertSame($this->clock->now()->getTimestamp() + 86400, $npc->npcDevelopment['next_raid_at']);
+    }
+
     public function testRaidCrossesSystemsAndSharesThreeSlotsUntilOneDayAfterImpact(): void
     {
         $target = $this->planet($this->system($this->galaxy, 3), 1, false);

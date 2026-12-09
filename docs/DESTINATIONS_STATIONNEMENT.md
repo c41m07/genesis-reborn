@@ -1,5 +1,18 @@
 # Destinations et Stationnement — lot 5
 
+## Arrivée d’un stationnement après un échec du worker
+
+À l’arrivée, le contrôle du carburant tient compte de l’arrondi de la réserve
+enregistrée en base. La flotte consomme au plus l’hydrogène présent à bord.
+Une réserve réellement insuffisante bloque toujours le transfert avant le dépôt.
+
+Si le worker a déjà épuisé ses tentatives avec « Réserve de stationnement
+incohérente », le déploiement du correctif ne relance pas le trajet. Pour une
+reprise autorisée, vérifier la mission et son échéance, puis rejouer uniquement
+son message d’arrivée d’origine avec son jeton, selon les modalités du
+[transport d’échecs](WORKER_NOTIFIER.md#diagnostic-et-commandes). Contrôler le
+rapport privé dans **Rapports → Économie** et les vaisseaux à quai à destination.
+
 ## Complément unités économiques — 16 novembre 2026
 
 Les récolteurs se déplacent uniquement entre colonies possédées, par Stationnement.

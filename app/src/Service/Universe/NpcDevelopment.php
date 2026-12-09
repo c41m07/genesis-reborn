@@ -57,7 +57,11 @@ final class NpcDevelopment
             $planet->npcDevelopment['research'] ??= $this->catalog->npcPreset($planet->conquestLevel)['research'];
             $planet->npcDevelopment['starting_level'] ??= $planet->conquestLevel;
             $this->resources->materialize($planet, $now, true);
-            if (isset($planet->npcDevelopment['order'])) {
+            // Une échéance de raid peut réveiller le PNJ au milieu d’un chantier payé.
+            // Les anciens états ont une seule échéance, celle du développement.
+            $developmentAt = $planet->npcDevelopment['development_at'] ?? $planet->npcNextActionAt->getTimestamp();
+            $develop = $developmentAt <= $now->getTimestamp();
+            if ($develop && isset($planet->npcDevelopment['order'])) {
                 $this->finish($planet, $planet->npcDevelopment['order']);
                 unset($planet->npcDevelopment['order']);
                 $this->manager->flush();
@@ -65,9 +69,15 @@ final class NpcDevelopment
             $buildings = $this->repo->levelsByTier(PlanetBuilding::class, ['planet' => $planet]);
             $points = $this->leaderboard->nativeNpcPoints($planet, $buildings, $planet->npcDevelopment['research']);
             $planet->conquestLevel = max($planet->npcDevelopment['starting_level'], intdiv($points['total'], Planet::NPC_POINTS_PER_LEVEL));
-            if ($planet->conquestLevel >= NpcRaids::MINIMUM_LEVEL) $this->raids->depart($planet, $points, $now);
-            $delay = $this->chooseOrder($planet, $buildings);
-            $this->scheduler->schedule($planet, $now->modify('+'.$delay.' seconds'));
+            $raidAt = null;
+            if ($planet->conquestLevel >= NpcRaids::MINIMUM_LEVEL) {
+                $raidAt = $this->raids->depart($planet, $points, $now);
+            }
+            if ($develop) {
+                $developmentAt = $now->getTimestamp() + $this->chooseOrder($planet, $buildings);
+            }
+            $planet->npcDevelopment['development_at'] = $developmentAt;
+            $this->scheduler->schedule($planet, $now->setTimestamp(min($developmentAt, $raidAt ?? $developmentAt)));
         });
     }
 

@@ -52,26 +52,86 @@ test('Fermeture : vues joueur, date serveur, actualisation, échéance, mobile e
   await page.goto('/univers');
   const card = page.locator('.universe-card').filter({ has: page.locator(`[data-universe-closing-url-value="/univers/${universe}/fermeture"]`) });
   await expect(card.locator('.universe-closing')).toBeVisible();
-  await page.goto(home);
-  const refresh = async () => {
-    const [response] = await Promise.all([page.waitForResponse(response => response.url().endsWith(`/univers/${universe}/fermeture`)), page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))]);
-    await response.finished();
+  const closingPath = `/univers/${universe}/fermeture`;
+  const closingError = banner.locator('[data-universe-closing-target="error"]');
+  const currentDeadline = () => {
+    const value = queryIsolatedSql(project, `SELECT COALESCE(DATE_FORMAT(ends_at, '%Y-%m-%dT%H:%i:%s'), '') FROM universe WHERE id=${universe}`);
+    return value ? `${value}Z` : null;
   };
+  // Observe la vraie réponse dans le document qui la reçoit, sans interception
+  // réseau. Une navigation invalide le corps côté protocole Chromium.
+  await page.addInitScript(path => {
+    const nativeFetch = window.fetch;
+    const readings = window.__testClosingReadings = [];
+    window.fetch = async (input, options) => {
+      if (typeof input !== 'string' || new URL(input, location.href).pathname !== path
+        || options?.headers?.Accept !== 'application/json' || options.cache !== 'no-store') {
+        return nativeFetch.call(window, input, options);
+      }
+      const reading = {};
+      readings.push(reading);
+      try {
+        const response = await nativeFetch.call(window, input, options);
+        reading.status = response.status;
+        reading.contentType = response.headers.get('content-type');
+        response.clone().json().then(
+          state => { reading.state = state; reading.settled = true; },
+          error => { reading.error = String(error); reading.settled = true; },
+        );
+        return response;
+      } catch (error) {
+        reading.error = String(error);
+        reading.settled = true;
+        throw error;
+      }
+    };
+  }, closingPath);
+
+  const waitForClock = async (label, index, expectedDeadline) => {
+    await expect.poll(() => page.evaluate(i => window.__testClosingReadings?.[i]?.settled, index),
+      { message: `${label} : la lecture du contrôleur doit aboutir`, timeout: 10000 }).toBe(true);
+    const reading = await page.evaluate(i => window.__testClosingReadings[i], index);
+    expect(reading.error, `${label} : erreur réseau ou JSON`).toBeUndefined();
+    expect(reading.status, `${label} : statut HTTP sur ${closingPath}`).toBe(200);
+    expect(reading.contentType, `${label} : réponse JSON`).toContain('application/json');
+    const { state } = reading;
+    expect(state.status, `${label} : statut de l’univers`).toBe('active');
+    expect(state.endsAt === null ? null : Date.parse(state.endsAt), `${label} : échéance servie comparée à MariaDB`)
+      .toBe(expectedDeadline === null ? null : Date.parse(expectedDeadline));
+    await expect(closingError, `${label} : actualisation visible réussie`).toHaveJSProperty('hidden', true);
+  };
+  const expectedInitialDeadline = currentDeadline();
+  await page.goto(home);
+  await waitForClock('Connexion du contrôleur', 0, expectedInitialDeadline);
+  const refresh = async label => {
+    const expectedDeadline = currentDeadline();
+    const index = await page.evaluate(() => {
+      const index = window.__testClosingReadings.length;
+      document.dispatchEvent(new Event('visibilitychange'));
+      return index;
+    });
+    await waitForClock(label, index, expectedDeadline);
+  };
+
   update('DATE_ADD(UTC_TIMESTAMP(), INTERVAL 3 SECOND)');
-  await refresh();
+  await refresh('Échéance imminente');
   await expect(banner).toContainText('Échéance de fermeture atteinte', { timeout: 10000 });
   await expect(banner.getByRole('timer')).toHaveText('');
   update('NULL');
-  await refresh();
+  await refresh('Sans échéance');
   await expect(banner).toBeHidden();
   update('DATE_ADD(UTC_TIMESTAMP(), INTERVAL 2 DAY)');
-  await refresh();
+  await refresh('Hors de la fenêtre d’affichage');
   await expect(banner).toBeHidden();
   update('DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 HOUR)');
-  await refresh();
+  await refresh('Retour de l’échéance');
   await expect(banner).toBeVisible();
   await page.route('**/univers/*/fermeture', route => route.abort());
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await Promise.all([
+    page.waitForEvent('requestfailed', { predicate: request =>
+      new URL(request.url()).pathname === closingPath, timeout: 10000 }),
+    page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))),
+  ]);
   await expect(banner).toContainText('Actualisation indisponible');
   await expect(banner.getByRole('timer')).not.toHaveText('');
 });

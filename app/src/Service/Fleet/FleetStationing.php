@@ -24,10 +24,17 @@ final class FleetStationing
     /** Le contrôle du jeton, de l'échéance et les verrous de participation et flotte précèdent cet appel. */
     public function arriveLocked(Fleet $fleet): void
     {
-        $legFuel=(float)($fleet->navigation['station']['leg_fuel']??NAN);$hydrogen=(float)($fleet->cargo['hydrogen']??0);
-        $tolerance=max(1e-9,abs($fleet->reservedFuel)*PHP_FLOAT_EPSILON*64);
-        if(!is_finite($legFuel) || $legFuel<0 || !is_finite($fleet->reservedFuel) || $fleet->reservedFuel<0 || !is_finite($hydrogen) || $hydrogen<0 || $fleet->reservedFuel+$tolerance<$legFuel
-            || ($fleet->cargo['hydrogen']??0)+$tolerance<$fleet->reservedFuel) {
+        $legFuel = (float) ($fleet->navigation['station']['leg_fuel'] ?? NAN);
+        $hydrogen = (float) ($fleet->cargo['hydrogen'] ?? 0);
+        $reserve = $fleet->reservedFuel;
+        $tolerance = max(1e-9, abs($reserve) * PHP_FLOAT_EPSILON * 64);
+
+        // La colonne DOUBLE peut contenir la valeur liée par PDO à 14 chiffres
+        // significatifs, tandis que le JSON conserve la précision du départ.
+        $legExceedsReserve = $legFuel > $reserve + $tolerance && $reserve !== (float) sprintf('%.14H', $legFuel);
+        $reserveExceedsCargo = $reserve > $hydrogen + $tolerance && $reserve !== (float) sprintf('%.14H', $hydrogen);
+        if (!is_finite($legFuel) || $legFuel < 0 || !is_finite($reserve) || $reserve < 0
+            || !is_finite($hydrogen) || $hydrogen < 0 || $legExceedsReserve || $reserveExceedsCargo) {
             throw new \DomainException('Réserve de stationnement incohérente. Aucun transfert effectué.');
         }
         $fleet->reservedFuel=min($fleet->reservedFuel,$hydrogen);
