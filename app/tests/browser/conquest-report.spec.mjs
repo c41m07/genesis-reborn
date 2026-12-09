@@ -1,6 +1,6 @@
 import { test, expect } from './support/isolated-test.mjs';
 import { execFileSync } from 'node:child_process';
-import { prepareOwnedColony, revealNpcPlanet, grantSecondColony, accelerateTravelingMission } from './support/game-fixtures.mjs';
+import { prepareOwnedColony, revealNpcPlanet, grantSecondColony, accelerateTravelingMission, queryIsolatedSql } from './support/game-fixtures.mjs';
 
 async function enter(page) {
   const id = crypto.randomUUID().slice(0, 8);
@@ -138,9 +138,25 @@ async function checkConquest(page, browser, testInfo, conquestOrder) {
 
   expect(reportName).toBeTruthy();
 
-  const outsider = await browser.newPage();
-  await enter(outsider);
-  const deniedReport = await outsider.goto(reportUrl);
-  expect(deniedReport?.status()).toBe(404);
-  await outsider.close();
+  const outsiderContext = await browser.newContext();
+  try {
+    const outsider = await outsiderContext.newPage();
+    const outsiderEmail = await enter(outsider);
+    const outsiderId = Number(queryIsolatedSql(project, `SELECT current_player_universe_id FROM player WHERE email='${outsiderEmail}'`));
+    const attackerId = Number(queryIsolatedSql(project, `SELECT current_player_universe_id FROM player WHERE email='${email}'`));
+    expect(outsiderId).toBeGreaterThan(0);
+    expect(outsiderId).not.toBe(attackerId);
+    if (conquestOrder === 'destroy') {
+      // Rendre le cas indépendant du choix aléatoire du monde de départ.
+      sql(project, `UPDATE planet SET owner_id=${outsiderId}, acquired_at=UTC_TIMESTAMP()
+        WHERE id=${targetId} AND owner_id IS NULL AND npc_planet=0`);
+      expect(queryIsolatedSql(project, `SELECT owner_id FROM planet WHERE id=${targetId}`)).toBe(String(outsiderId));
+    }
+    const deniedReport = await outsider.goto(reportUrl);
+    expect(deniedReport?.status()).toBe(404);
+    await outsider.goto('/rapports?type=combat');
+    await expect(outsider.locator(`a[href^="${new URL(reportUrl).pathname}?"], a[href="${new URL(reportUrl).pathname}"]`)).toHaveCount(0);
+  } finally {
+    await outsiderContext.close();
+  }
 }

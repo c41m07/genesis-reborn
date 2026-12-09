@@ -28,18 +28,8 @@ final readonly class ReportNoticeRepository
             .' AND r.id=n.northpol_reward_id AND seat.id=n.player_universe_id)',
         'campaign' => 'EXISTS (SELECT 1'.PirateReportRepository::SOURCE.' WHERE '.PirateReportRepository::OWNER.'
             AND seat.id=n.player_universe_id AND seat.universe_id=:universe AND r.id=n.pirate_mission_report_id)',
-        'combat' => <<<'SQL'
-            EXISTS (
-                SELECT 1 FROM combat_log report JOIN combat_event ce ON ce.id = report.combat_event_id
-                JOIN planet p ON p.id = ce.planet_id JOIN solar_system s ON s.id = p.solar_system_id
-                JOIN galaxy g ON g.id = s.galaxy_id
-                WHERE report.id = n.combat_log_id AND g.universe_id = :universe
-                  AND (p.owner_id = n.player_universe_id OR EXISTS (
-                    SELECT 1 FROM combat_participant participant WHERE participant.combat_event_id = ce.id
-                      AND participant.player_universe_id = n.player_universe_id
-                  ))
-            )
-            SQL,
+        'combat' => 'EXISTS (SELECT 1 '.CombatReportAccess::SOURCE
+            .' WHERE r.id = n.combat_log_id AND '.CombatReportAccess::VISIBLE.')',
         'espionage' => <<<'SQL'
             EXISTS (SELECT 1 FROM espionage_report report JOIN player_universe sender ON sender.id = report.sender_id
                 WHERE report.id = n.espionage_report_id AND sender.universe_id = :universe
