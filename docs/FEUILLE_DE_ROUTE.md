@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Recette de l’audit du 9 décembre 2026
+
+Les correctifs du sélecteur de colonie, du suivi des flottes et des catalogues mobiles sont suivis par lot. Le [bilan de recette](AUDIT_DECEMBRE_2026.md) regroupe les mesures sur données de test, les liens de revue et les vérifications d’exploitation restantes.
+
 ## Raids quotidiens des PNJ — 9 décembre 2026
 
 La fréquence des raids est indépendante des chantiers. Une tentative tire les joueurs de la galaxie et vérifie leur score militaire face à la flotte envoyée. [Fréquence, sélection et quota](REGLES.md#développement-des-planètes-pnj).
