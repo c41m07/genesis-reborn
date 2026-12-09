@@ -159,7 +159,15 @@ test('Chantier, estimation, colonisation, transport et exploration réels', asyn
   await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Vue générale',exact:true}).click();await expect(page.getByLabel('Choisir une colonie')).toHaveValue(String(origin));
   await page.waitForLoadState('load');await expect(page.locator('#sidebar-colony option')).toHaveCount(2);await page.getByLabel('Choisir une colonie').selectOption(String(target.id));await expect(page).toHaveURL(new RegExp('/planetes/'+target.id+'$'));
   await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Recherche',exact:true}).click();await expect(page.locator('#panel-technologies')).toBeVisible();
-  await page.waitForLoadState('load');await page.getByLabel('Choisir une colonie').selectOption(String(origin));await expect(page).toHaveURL(url=>url.pathname==='/planetes/'+origin&&url.search==='?section=technologies');await expect(page.locator('#panel-technologies')).toBeVisible();
+  await page.waitForLoadState('load');
+  await page.getByLabel('Choisir une colonie').selectOption(String(origin));
+  await expect(page).toHaveURL(url =>
+    url.pathname === '/planetes/' + origin
+    && url.searchParams.get('section') === 'technologies'
+    && url.searchParams.get('showLockedItems') === '1'
+    && url.searchParams.size === 2
+  );
+  await expect(page.locator('#panel-technologies')).toBeVisible();
   await page.getByRole('navigation',{name:'Navigation principale',exact:true}).getByRole('link',{name:'Vue générale',exact:true}).click();await expect(page).toHaveURL(new RegExp('/planetes/'+origin+'$'));
   await page.getByRole('navigation',{name:page.viewportSize().width<=740?'Navigation mobile':'Navigation principale'}).getByRole('link',{name:'Flottes',exact:true}).click();
   // Le même sélecteur conserve la page Missions et charge les ressources de la nouvelle colonie.
