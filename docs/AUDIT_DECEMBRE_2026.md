@@ -52,10 +52,10 @@ Le relevé nominatif joint au rapport donne le fichier et le résultat de chaque
 | 9. Textes et informations publiques | Les descriptions des recherches précisent le bénéfice du rang. Les Réservoirs contiennent davantage d’hydrogène. Seule la part qui dépasse leur capacité occupe de la place en soute et le trajet consomme autant d’hydrogène. L’aide au vaisseau de colonisation suit la mission choisie. Premiers pas garde son lien vers la mine. | [PR 293](https://github.com/c41m07/genesis-reborn/pull/293) |
 | 10. Relations des flottes | Les trajets de 1, 10 et 50 propriétaires et leurs règles de visibilité ont été comparés sur la même carte. Une carte vide conserve le marqueur de combat indépendant et le filtre de guilde lorsqu’il est disponible. | [PR 290](https://github.com/c41m07/genesis-reborn/pull/290) |
 | 11a. Pages publiques | La connexion charge quatre feuilles, 53 138 octets gzip contre 124 951. Les comparaisons de dix écrans à 390 et 1440 px, thèmes clair et sombre, incluent la géométrie des contrôles et les styles de focus. | [PR 294](https://github.com/c41m07/genesis-reborn/pull/294) |
-| 11b. Rendu du chantier | Sur téléphone, le navigateur peut attendre que les cartes éloignées approchent pour calculer leur mise en page. Le HTML contient toujours tous les rangs, les prérequis, les boutons et les liens. | [PR 299](https://github.com/c41m07/genesis-reborn/pull/299) |
+| 11b. Rendu du chantier | Sur téléphone, le navigateur peut attendre que les cartes éloignées approchent pour calculer leur mise en page. Le satellite et le collecteur gardent leur hauteur réelle. Le HTML contient tous les rangs, prérequis, boutons et liens. | [PR 299](https://github.com/c41m07/genesis-reborn/pull/299) |
 | 12. Fiabilité des tests | Les vérifications concurrentes du Hall utilisent le même barème dans les deux processus. Northpol utilise le DNS du projet de test et les scénarios Bourse sont séparés. Le contre-audit a aussi rendu déterministe le test de changement de barème sur Turbo. | [PR 298](https://github.com/c41m07/genesis-reborn/pull/298) |
 
-Les branches de correction sont ouvertes vers `dev`. Le jeu de corrections réuni pour la recette porte la révision `11751c43`. La CI d’ensemble et les contrôles par PR permettent de suivre les résultats avant fusion. [Vérifications de la branche d’ensemble](https://github.com/c41m07/genesis-reborn/actions/workflows/ci.yml?query=branch%3Afix%2Fcorrections-audit-decembre)
+Les branches de correction sont ouvertes vers `dev`. La recette finale des changements applicatifs porte la révision `9f7c7e59`. La CI d’ensemble et les contrôles par PR permettent de suivre les résultats avant fusion. [Vérifications de la branche d’ensemble](https://github.com/c41m07/genesis-reborn/actions/workflows/ci.yml?query=branch%3Afix%2Fcorrections-audit-decembre)
 
 ## Ce que la contre-revue a ajouté
 
@@ -76,16 +76,20 @@ Le suivi des missions montre les défenses de Northpol en attente de leur vague 
 
 ## Premier rendu du chantier et du guide
 
-Médianes sur cinq ouvertures par condition à 390 × 900. Le premier affichage correspond au premier contenu peint (FCP). Le volume réseau inclut le document, les styles, les scripts et les images.
+Médianes sur cinq ouvertures par condition à 390 × 900, entre la révision témoin et la version finale du chantier (`9f7c7e59`). Le premier affichage correspond au premier contenu peint (FCP). Le volume réseau inclut le document, les styles, les scripts et les images.
 
 | Écran et cache | Premier contenu avant → après | Calcul de mise en page avant → après | Transfert avant → après |
 | --- | ---: | ---: | ---: |
-| Chantier, à froid | 1 948 → 1 512 ms | 1 331 → 525 ms | 2 073 058 → 1 546 864 octets |
-| Chantier, à chaud | 1 700 → 1 184 ms | 1 223 → 313 ms | 60 569 → 60 729 octets |
-| Guide, à froid | 1 296 → 944 ms | 495 → 538 ms | 22 855 122 → 22 855 909 octets |
-| Guide, à chaud | 616 → 816 ms | 314 → 323 ms | 44 912 → 44 829 octets |
+| Chantier, à froid | 1 948 → 1 384 ms | 1 331 → 643 ms | 2 073 058 → 1 547 011 octets |
+| Chantier, à chaud | 1 700 → 932 ms | 1 222 → 294 ms | 60 569 → 144 293 octets |
+| Guide, à froid | 1 296 → 928 ms | 495 → 453 ms | 22 855 122 → 22 856 035 octets |
+| Guide, à chaud | 616 → 636 ms | 314 → 264 ms | 44 912 → 44 826 octets |
 
-Le chantier conserve ses 13 227 éléments HTML (13 222 avant), le guide ses 3 842. La charge de la machine varie entre deux séries. Pour isoler l’effet du CSS, un second essai a alterné les deux variantes sur le même chantier corrigé et avec le cache désactivé. Sur trois passages par variante, différer la mise en page des cartes éloignées a ramené sa médiane de 1 432 à 629 ms. Le premier contenu est apparu à 1 944 ms contre 2 712 ms. Le test du dernier rang a vérifié que son titre restait visible et accessible sous les barres fixes, y compris via son lien direct sans JavaScript. À 390 × 900, le titre du Collecteur d’hydrogène apparaît entre 492 et 532 px, la barre du haut se terminant à 439 px. Échap rend le focus au bouton après lecture de la fiche.
+Le chantier conserve ses 13 227 éléments HTML (13 222 avant), le guide ses 3 842. La charge de la machine varie entre deux séries. Pendant la mise au point, un essai a alterné les deux variantes de mise en page sur le même chantier avec le cache désactivé, avant l’exception ajoutée pour les deux unités civiles. Sur trois passages par variante, différer la mise en page des cartes éloignées a ramené sa médiane de 1 432 à 629 ms. Le premier contenu est apparu à 1 944 ms contre 2 712 ms. Le test du dernier rang a vérifié que son titre restait visible et accessible sous les barres fixes, y compris via son lien direct sans JavaScript. À 390 × 900, le titre du Collecteur d’hydrogène apparaît entre 492 et 532 px, la barre du haut se terminant à 439 px. Échap rend le focus au bouton après lecture de la fiche.
+
+À 390 × 1 000, le bouton d’un collecteur pouvait se retrouver à 1 070 px après un passage depuis la vue ordinateur. La hauteur provisoire de sa carte était de 492 px, contre 1 249 px une fois le contenu affiché. La version finale calcule immédiatement la hauteur des deux unités économiques. Le scénario vérifie que chacun des deux boutons entre complètement dans la fenêtre. Un essai distinct ouvre les derniers rangs de la sonde et du collecteur avec et sans JavaScript, puis vérifie que le titre reste découvert et que le focus revient à la fermeture de la fiche.
+
+Sur la branche corrigée du chantier, un dernier essai a alterné cinq fois à froid, sur le même compte, le rendu immédiat de toutes les cartes et le rendu différé de 12 cartes sur 16. Le calcul de mise en page passe de 619 à 528 ms et le transfert de 2 073 330 à 1 248 057 octets. Le navigateur demande cinq illustrations au lieu de huit. Le premier contenu apparaît en 1 440 ms contre 708 ms sur le témoin. À chaud, le calcul de mise en page passe de 720 à 305 ms, avec environ 61 ko sur le réseau dans les deux cas. Le bénéfice mesuré porte sur la mise en page et les transferts à froid. Les mesures de première peinture varient selon les passages.
 
 Le chantier peut donc garder les fiches dans le document pour le clavier, les liens directs et la lecture sans JavaScript. Sur le guide, la première économie à rechercher concerne le poids des illustrations.
 
