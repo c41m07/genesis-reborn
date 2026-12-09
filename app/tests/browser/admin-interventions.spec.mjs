@@ -110,7 +110,7 @@ test('Flotte bloquée : alerte de traitement, retour forcé protégé et journal
   await page.goto('/admin/exploitation');
   const health=page.getByRole('region',{name:'Voyages des flottes à contrôler'});
   await expect(health.getByRole('link',{name:`Flotte n° ${id}`,exact:true})).toBeVisible();
-  await expect(health).toContainText('Planification absente');
+  await expect(health).toContainText('Jeton de départ manquant');
   expect(state()).toBe(before);
   for (const width of [1440,390]) {
     await page.setViewportSize({width,height:900});

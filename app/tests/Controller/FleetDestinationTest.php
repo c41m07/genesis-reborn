@@ -497,6 +497,66 @@ final class FleetDestinationTest extends WebTestCase
         }
     }
 
+    public function testMonitoringListsSpecialMissionsAndSeparatesLateFlightsFromMissingTokens(): void
+    {
+        $this->player->roles = ['ROLE_ADMIN'];
+        $this->em->flush();
+        $this->client->loginUser($this->player);
+        $now = static::getContainer()->get('clock')->now();
+        $flights = [];
+        foreach ([
+            ['northpol_defense', 'northpol_waiting', '', '+1 hour'],
+            ['voraclys_assault', 'traveling', '', '+1 hour'],
+            ['guild_hall_convoy', 'returning', 'return-token', '-2 hours'],
+            ['hall_command', 'traveling', '', '-2 hours'],
+        ] as [$mission, $state, $token, $arrival]) {
+            $fleet = new Fleet();
+            $fleet->playerUniverse = $this->home->owner;
+            $fleet->homePlanet = $this->home;
+            $fleet->destination = $this->own;
+            $fleet->mission = $mission;
+            $fleet->status = $state;
+            $fleet->arrivalAt = $now->modify($arrival);
+            $fleet->dispatchToken = $token;
+            $this->em->persist($fleet);
+            $flights[] = $fleet;
+        }
+        $this->em->flush();
+        $page = $this->client->request('GET', '/admin/flottes');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextSame('.admin-metric:first-child strong', '4');
+        foreach ($flights as $fleet) {
+            self::assertSelectorExists('#mission-type option[value="'.$fleet->mission.'"]');
+            self::assertSelectorExists('a[href="/admin/flottes/'.$fleet->id.'"]');
+        }
+        $this->client->submit($page->selectButton('Filtrer les missions')->form(['mission' => 'northpol_defense']));
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextSame('.admin-metric:first-child strong', '1');
+        self::assertSelectorTextContains('.admin-missions-table', 'Défense de Northpol');
+        $this->client->request('GET', '/admin/flottes/'.$flights[0]->id);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('main', 'En attente de la vague de Northpol');
+        $resolved = $this->em->find(Fleet::class, $flights[0]->id);
+        $resolved->status = 'completed';
+        $this->em->flush();
+        $this->client->request('GET', '/admin/flottes?mission=northpol_defense');
+        self::assertSelectorTextSame('.admin-metric:first-child strong', '0');
+        self::assertSelectorNotExists('a[href="/admin/flottes/'.$flights[0]->id.'"]');
+
+        $page = $this->client->request('GET', '/admin/exploitation');
+        self::assertResponseIsSuccessful();
+        foreach ([
+            [1, true, false], [2, false, true], [3, true, true],
+        ] as [$index, $missing, $late]) {
+            $row = $page->filter('.admin-ops-table tr')->reduce(
+                fn ($node) => $node->filter('a[href="/admin/flottes/'.$flights[$index]->id.'"]')->count() > 0,
+            );
+            $diagnostic = $row->filter('[data-label="Anomalie"]')->text();
+            self::assertSame($missing, str_contains($diagnostic, 'Jeton de départ manquant'));
+            self::assertSame($late, str_contains($diagnostic, 'Retard supérieur'));
+        }
+    }
+
     public function testColonySelectorKeepsTheCurrentFleetPageIncludingAfterLiveRefresh(): void
     {
         $homeId = $this->home->id;
