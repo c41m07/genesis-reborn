@@ -119,7 +119,7 @@ L’outbox évite de coupler directement le commit métier à un appel réseau v
 
 ## Publication des événements par relay
 
-`GameRepository::outbox(false)` sélectionne au maximum 100 lignes, par `id` croissant, parmi les natures de `OutboxMessage::EVENT_KINDS`. Celles de `HELD_UNTIL_DUE` deviennent éligibles à leur échéance. Les autres peuvent être transmises en avance. Le tableau présente les principaux parcours. [Natures et échéances retenues en base](../app/src/Entity/OutboxMessage.php)
+`GameRepository::outbox(false)` sélectionne au maximum 100 lignes, par `id` croissant, parmi les natures de `OutboxMessage::EVENT_KINDS`. Celles de `HELD_UNTIL_DUE` deviennent éligibles à leur échéance. Les autres peuvent être transmises en avance. Une fermeture d’univers reste en base jusqu’à son échéance : le calendrier peut la retirer ou la déplacer sans créer de délai RabbitMQ de plusieurs mois ou années. Le tableau présente les principaux parcours. [Natures et échéances retenues en base](../app/src/Entity/OutboxMessage.php)
 
 | Nature | Message Messenger | Gestionnaire et service appelé |
 | --- | --- | --- |

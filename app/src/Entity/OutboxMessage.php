@@ -39,6 +39,7 @@ class OutboxMessage
         \App\Message\GuildAtelierManufacturingDue::KIND,
     ];
     public const HELD_UNTIL_DUE = [
+        'universe',
         \App\Message\NativeNpcDue::KIND,
         self::HALL_FLEET,
         self::NORTHPOL_FLEET,
