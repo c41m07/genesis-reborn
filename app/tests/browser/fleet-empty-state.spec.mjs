@@ -73,6 +73,7 @@ test('L’état Espionnage sans flotte conduit au chantier réel', async ({ page
   await filters.locator('button[data-category="all"]').click();
   await expect(help).toBeVisible();
   await expect(emptyFilter).toBeHidden();
+  await catalog.locator('.catalog-preferences > summary').press('Enter');
   const visibility = catalog.getByRole('switch', { name: 'Afficher les éléments verrouillés' });
   await visibility.click();
   await expect(visibility).toHaveAttribute('aria-checked', 'true');

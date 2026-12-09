@@ -202,6 +202,7 @@ test('P20 : feedback non envoyé et deux patchnotes publiées', async ({ page, b
     const errors = page.locator('.feedback-errors');
     await expect(errors).toContainText('Le titre est obligatoire');
     await expect(errors).toBeFocused();
+    await expect(errors.getByRole('link', {name:/Le titre est obligatoire/})).toHaveAttribute('href', '#title');
     await page.waitForLoadState('load');
     await page.evaluate(() => document.fonts.ready);
     // Ne pas déplacer le document dans le test : l’erreur doit rester
@@ -260,6 +261,22 @@ test('P20 : feedback non envoyé et deux patchnotes publiées', async ({ page, b
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
       await page.screenshot({ path: info.outputPath(`P20-B-patchnotes-${theme}-${viewport.width}.png`), animations:'disabled', scale:'css' });
+    }
+    const touch = await browser.newContext({
+      baseURL, storageState: await page.context().storageState(), hasTouch: true, viewport: { width: 390, height: 844 },
+    });
+    try {
+      const phone = await touch.newPage();
+      await phone.goto('/feedback');
+      await fillFeedback(phone);
+      await phone.getByLabel('Titre', { exact: true }).fill('   ');
+      await phone.getByRole('button', { name: 'Envoyer mon retour' }).tap();
+      await expectVisibleFeedbackError(phone);
+      await phone.locator('#feedback-errors a[href="#title"]').tap();
+      await expect(phone.getByLabel('Titre', { exact: true })).toBeFocused();
+      await expect(phone.getByLabel('Description détaillée')).toHaveValue('Je consulte la page puis je recharge. Voici les étapes et le résultat attendu.');
+    } finally {
+      await touch.close();
     }
   }
   const native = await browser.newContext({

@@ -96,11 +96,12 @@ final class GuildHallController extends AbstractController
                 'may_build' => $mayAct && $policy->canCommand($actor, $guild),
             ]);
         }
+        $selectedColony = (int) $request->getSession()->get('selected_planet_'.$actor->id, 0);
         $purpose = match ($service) { 'atelier' => 'donation', 'command' => 'station', default => '' };
         $donation = ($warehouseData['atelier_built'] ?? false) && $purpose === 'donation';
         $station = ($warehouseData['command_built'] ?? false) && $purpose === 'station';
         $convoyData = ($service === 'depot' || $donation || $station) && $mayAct && ($warehouseData['enabled'] ?? false)
-            ? $convoy->describe($actor, $request->query->getInt('convoy_origin'), $donation || $station) : null;
+            ? $convoy->describe($actor, $request->query->getInt('convoy_origin', $selectedColony), $donation || $station) : null;
         if ($convoyData !== null) {
             $convoyData['donation_available'] = $warehouseData['atelier_built'];
             $convoyData['station_available'] = $warehouseData['command_built'];
@@ -153,7 +154,7 @@ final class GuildHallController extends AbstractController
 
         $dockData = null;
         if (($service === 'dock') && $mayAct && ($warehouseData['enabled'] ?? false) && ($warehouseData['dock_built'] ?? false)) {
-            $dockData = $dock->describe($actor, $request->query->getInt('dock_origin'));
+            $dockData = $dock->describe($actor, $request->query->getInt('dock_origin', $selectedColony));
             $saved = $request->getSession()->get(self::DOCK_REVIEW);
             if (is_array($saved) && $saved['actor'] === $actor->id && $saved['guild'] === $guild->id
                 && $saved['hall'] === $hall->id && $saved['origin'] === $dockData['origin']?->id

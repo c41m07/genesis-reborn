@@ -3,14 +3,23 @@ namespace App\Service\Admin;
 
 use App\Entity\{AdminAuditLog, CombatLog, CombatParticipant, EspionageReport, Fleet, FleetMissionTrace, FleetShip, Player, TransportReport, Universe};
 use App\Service\Catalog\GameCatalog;
+use App\Service\Fleet\FleetVisibility;
+use App\Service\Guild\{GuildCommandBerth, GuildCommandSortieReturn};
+use App\Service\Northpol\{NorthpolArrival, NorthpolFlights};
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
 final class AdminMissionMonitoring
 {
-    public const MISSIONS = ['explore'=>'Exploration', 'transport'=>'Transport', 'colonize'=>'Colonisation', 'attack'=>'Attaque', 'spy'=>'Espionnage', 'defend'=>'Défense alliée', 'orbit'=>'Mise en orbite', 'station'=>'Stationnement', 'conquer'=>'Conquête JcE'];
-    public const STATUSES = ['traveling'=>'Aller', 'returning'=>'Retour', 'attacking'=>'Combat', 'defending'=>'Défense', 'orbiting'=>'Orbite', 'orbit_pending'=>'En attente d’accord', 'occupying'=>'Occupation JcE', 'station_waiting'=>'Stationnement en attente', 'completed'=>'Terminée'];
-    private const ACTIVE = ['traveling', 'returning', 'attacking', 'defending', 'orbiting', 'orbit_pending', 'occupying', 'station_waiting'];
+    public const MISSIONS = ['defend' => 'Défense alliée', NorthpolFlights::MISSION => NorthpolFlights::MISSION_LABEL] + FleetVisibility::MISSIONS;
+    private const ACTIVE = [
+        'traveling' => 'Aller', 'returning' => 'Retour', 'attacking' => 'Combat', 'defending' => 'Défense',
+        'orbiting' => 'Orbite', 'orbit_pending' => 'En attente d’accord', 'occupying' => 'Occupation JcE',
+        'station_waiting' => 'Stationnement en attente', 'hall_wait' => 'En attente au Hall',
+        GuildCommandBerth::DOCKED => 'À quai au Hall', GuildCommandSortieReturn::RESOLVED => 'Retour du Hall à organiser',
+        'voraclys_engaged' => 'Au combat contre Voraclys', NorthpolArrival::WAITING => 'En attente de la vague de Northpol',
+    ];
+    public const STATUSES = self::ACTIVE + ['completed' => 'Terminée'];
 
     public function __construct(private EntityManagerInterface $em, private GameCatalog $catalog, private ClockInterface $clock) {}
 
@@ -24,7 +33,7 @@ final class AdminMissionMonitoring
         foreach (['universe'=>'u.id', 'mission'=>'f.mission'] as $key=>$field) {
             if ($filters[$key] !== '' && $filters[$key] !== 0) $query->andWhere($field.' = :'.$key)->setParameter($key, $filters[$key]);
         }
-        if ($filters['status'] === 'active') $query->andWhere('f.status IN (:active)')->setParameter('active', self::ACTIVE);
+        if ($filters['status'] === 'active') $query->andWhere('f.status IN (:active)')->setParameter('active', array_keys(self::ACTIVE));
         elseif ($filters['status'] !== '') $query->andWhere('f.status = :status')->setParameter('status', $filters['status']);
         if ($filters['q'] !== '') {
             $query->andWhere('LOWER(p.username) LIKE :search OR LOWER(former.username) LIKE :search OR LOWER(h.name) LIKE :search OR LOWER(d.name) LIKE :search OR LOWER(s.name) LIKE :search OR LOWER(targetPlayer.username) LIKE :search')
@@ -43,8 +52,8 @@ final class AdminMissionMonitoring
             'combat_events'=>$this->pendingCombats($fleets),
             'countsByStatus' => $counts,
             'summary'=>[
-                'active'=>(int) array_sum(array_intersect_key($counts, array_flip(self::ACTIVE))),
-                'combat'=>(int) ($counts['attacking'] ?? 0) + (int) ($counts['defending'] ?? 0),
+                'active'=>(int) array_sum(array_intersect_key($counts, self::ACTIVE)),
+                'combat'=>(int) ($counts['attacking'] ?? 0) + (int) ($counts['defending'] ?? 0) + (int) ($counts['voraclys_engaged'] ?? 0),
                 'returning'=>(int) ($counts['returning'] ?? 0), 'waiting'=>(int) ($counts['orbit_pending'] ?? 0),
             ],
         ];

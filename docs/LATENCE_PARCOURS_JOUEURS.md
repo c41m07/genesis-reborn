@@ -134,3 +134,18 @@ Les 28 vues couvrent 390 et 1 440 px, thèmes clair et sombre. Les 16 452 va
 | Publication du classement des guildes | Comparer la durée et les lectures du traitement de publication avec plusieurs volumes de guildes et de membres. Les mesures du lot 2 portent sur la consultation du classement publié. |
 
 Les cas de non-régression couvrent les destinations cachées ou hors univers, les refus d’attaque, l’évolution de la protection et l’occupation d’une seule colonie du commandant. Le test de recherche compare deux volumes et borne l’augmentation des lectures. Les suites de production couvrent aussi les doubles soumissions et les files concurrentes. Le retour arrière consiste à retirer le lot de code et à recompiler ses assets. Le schéma et les formats persistés restent compatibles.
+
+## Carte Galaxie et feuilles publiques — 9 décembre 2026
+
+Mesure de Galaxie sur une base MariaDB jetable. Le client Symfony ouvre `/carte-v2?galaxy=…` avec un commandant connecté qui reçoit les transports. Chaque série contient successivement 1, 10 et 50 vols. Le tirage des colonies utilise la même graine pseudo-aléatoire (271828) dans les deux versions. Après un premier passage, on vide l’identité Doctrine puis on compte les commandes SQL de la même connexion jusqu’à la réponse HTML, lectures et écritures comprises. La sonde de comptage est soustraite.
+
+| Propriétaires des vols | Avant, 1 / 10 / 50 vols | Après, 1 / 10 / 50 vols |
+| --- | --- | --- |
+| Un seul | 97 / 97 / 97 | 95 / 95 / 95 |
+| Un par vol | 97 / 124 / 259 | 95 / 95 / 110 |
+
+Les quatre séries renvoient respectivement 1, 10 et 50 trajets. La carte relit les relations diplomatiques en lot à chaque réponse. Avec le tirage libre du premier audit, la série à 50 propriétaires passait par 253 commandes. Le nombre varie avec les systèmes et planètes découverts. Les temps de réponse sous charge sur ce poste ne permettent pas de conclure sur la latence. Le [test de visibilité Galaxie](../app/tests/Controller/GalaxyFleetVisibilityTest.php) couvre le changement de volume, les relations, la révocation d’un lien, la composition des flottes et les origines inconnues.
+
+Sur le même protocole, une carte sans vol actif dans un univers aux guildes désactivées passe de 87 commandes avec la première lecture groupée à 83 après le traitement du cas vide. Le filtre reste disponible aux membres si les guildes sont activées. Les marqueurs des combats observés sont conservés.
+
+À l’ouverture de la connexion, les feuilles du build de production local représentent **53 138 octets gzip** après séparation de l’entrée publique, contre **124 951 octets** auparavant (cache vide, compression gzip niveau 9, somme des fichiers CSS locaux référencés dans le HTML). La mesure inclut le socle, la mise en page générale et Bootstrap. Sur dix pages publiques à 390 et 1440 px, on a substitué les anciennes feuilles jeu et wiki/Bourse à l’entrée publique, en conservant le même HTML et le même socle. Le contrôle porte sur les dimensions, les positions et les styles des éléments visibles dans les deux thèmes, focus compris. La taille sur le réseau de production et le temps de rendu sur un téléphone physique restent non mesurés.

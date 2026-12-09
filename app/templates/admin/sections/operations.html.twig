@@ -27,20 +27,20 @@
   {% if not health.available %}
     <p class="admin-monitor-warning" role="status">État inconnu : collecte des voyages indisponible. Vérifiez les journaux.</p>
   {% elseif health.total %}
-    <p class="admin-monitor-warning" role="status">{{ health.total }} flotte(s) à contrôler : {{ health.unscheduled }} sans planification et {{ health.overdue }} en retard. Une flotte peut cumuler les deux anomalies, même lorsque les processus tournent et qu’aucun relais n’attend.</p>
+    <p class="admin-monitor-warning" role="status">{{ health.total }} flotte(s) à contrôler : {{ health.unscheduled }} sans jeton de départ et {{ health.overdue }} en retard. Une flotte peut cumuler les deux anomalies, même lorsque les processus tournent et qu’aucun relais n’attend.</p>
     <div class="table-wrap" role="region" tabindex="0" aria-label="Voyages des flottes à contrôler">
       <table class="admin-ops-table" role="table"><caption>Les 20 voyages anormaux les plus anciens</caption>
         <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Flotte</th><th scope="col" role="columnheader">Mission</th><th scope="col" role="columnheader">État</th><th scope="col" role="columnheader">Échéance ({{ player_timezone() }})</th><th scope="col" role="columnheader">Anomalie</th></tr></thead>
         <tbody role="rowgroup">{% for fleet in health.pending %}<tr role="row">
           <th scope="row" role="rowheader"><a href="{{ path('app_admin_mission', {id:fleet.id}) }}">Flotte n° {{ fleet.id }}</a></th>
-          <td role="cell" data-label="Mission">{{ {explore:'Exploration',spy:'Espionnage',transport:'Transport',attack:'Attaque',conquer:'Conquête',defend:'Défense',orbit:'Mise en orbite',station:'Stationnement',colonize:'Colonisation'}[fleet.mission]|default(constant('App\\Service\\Fleet\\FleetVisibility::MISSIONS')[fleet.mission]|default('Mission archivée')) }}</td>
+          <td role="cell" data-label="Mission">{{ constant('App\\Service\\Admin\\AdminMissionMonitoring::MISSIONS')[fleet.mission]|default('Mission archivée') }}</td>
           <td role="cell" data-label="État">{{ fleet.status == 'returning' ? 'Retour' : 'Aller' }}</td>
           <td role="cell" data-label="Échéance ({{ player_timezone() }})">{{ fleet.due_at|date('d/m/Y H:i:s', player_timezone()) }}</td>
-          <td role="cell" data-label="Anomalie">{% if fleet.unscheduled %}Planification absente{% endif %}{% if fleet.unscheduled and fleet.overdue %} · {% endif %}{% if fleet.overdue %}Retard supérieur à {{ fleet.late_minutes }} min{% endif %}</td>
+          <td role="cell" data-label="Anomalie">{% if fleet.unscheduled %}Jeton de départ manquant{% endif %}{% if fleet.unscheduled and fleet.overdue %} · {% endif %}{% if fleet.overdue %}Retard supérieur à {{ fleet.late_minutes }} min{% endif %}</td>
         </tr>{% endfor %}</tbody>
       </table>
     </div>
-  {% else %}<p>Aucun voyage sans planification ni en retard au-delà du seuil de son univers.</p>{% endif %}
+  {% else %}<p>Aucun voyage sans jeton de départ ni en retard au-delà du seuil de son univers.</p>{% endif %}
   <p>Contrôle en lecture seule des trajets aller et retour. Le seuil de retard reprend le réglage de surveillance de chaque univers (5 minutes par défaut). Aucune mission n’est relancée automatiquement.</p>
   {% if operations.outbox_available %}
   <details><summary>Consulter les relais en attente</summary>

@@ -119,9 +119,9 @@
     "superior": "Synchronisation des salves de flotte"
   },
   "tier_descriptions": {
-    "basic": "Accroît la possibilité de tir supplémentaire des vaisseaux de combat. Une première méthode établit les bases de cette spécialité. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux.",
-    "intermediate": "Accroît la possibilité de tir supplémentaire des vaisseaux de combat. Une approche technique plus intégrée fait progresser cette spécialité. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux.",
-    "superior": "Accroît la possibilité de tir supplémentaire des vaisseaux de combat. Une doctrine systémique applique cette spécialité à l’ensemble des unités concernées. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux."
+    "basic": "Chaque tir de base de vos vaisseaux armés peut déclencher un second tir de la même arme.",
+    "intermediate": "Chaque tir de base de vos vaisseaux armés peut déclencher un second tir de la même arme.",
+    "superior": "Chaque tir de base de vos vaisseaux armés peut déclencher un second tir de la même arme."
   },
-  "description": "Accroît la possibilité de tir supplémentaire des vaisseaux de combat. Une première méthode établit les bases de cette spécialité. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux."
+  "description": "Chaque tir de base de vos vaisseaux armés peut déclencher un second tir de la même arme."
 }

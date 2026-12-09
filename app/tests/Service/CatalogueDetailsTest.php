@@ -59,6 +59,20 @@ final class CatalogueDetailsTest extends KernelTestCase
         }
     }
 
+    public function testHelpExplainsSecondarySalvosAndIntergalacticDeliveries(): void
+    {
+        $paragraphs = function (string $group, string $slug): string {
+            $details = $this->describe($group, $slug);
+            return implode(' ', array_merge(...array_column($details['sections'], 'paragraphs')));
+        };
+
+        self::assertStringContainsString('armes principales et secondaires', $paragraphs('technologies', 'rapid_fire_cycle'));
+        self::assertStringContainsString('tir secondaire supplémentaire', $paragraphs('ships', 'battleship'));
+        $transport = $paragraphs('ships', 'transport');
+        self::assertStringContainsString('vos colonies dans une autre galaxie', $transport);
+        self::assertStringContainsString('corridor ouvert', $transport);
+    }
+
     public function testMilitarySheetIncludesResearchAndLocalFortressWithoutChangingBaseStats():void
     {
         $max=['basic'=>25,'intermediate'=>25,'superior'=>25];

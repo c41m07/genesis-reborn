@@ -6,11 +6,13 @@ use App\Service\Admin\CatalogBalanceService;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Colony\ResourceService;
 use App\Service\Player\RegistrationService;
+use App\Service\Queue\QueueService;
 use App\Service\Universe\{UniverseImporter,UniverseService};
 use App\Validator\DTO\RegistrationData;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\MockClock;
 
 final class CatalogBalanceTest extends KernelTestCase
 {
@@ -59,12 +61,54 @@ final class CatalogBalanceTest extends KernelTestCase
         $service=static::getContainer()->get(CatalogBalanceService::class);$universe=$this->universe();$values=$this->values($service,$universe,'ships','fighter');$values['max_level']=30;
         $this->expectException(\DomainException::class);$service->save($this->admin,$universe->id,'ships','fighter',$values,$service->revision($universe,'ships','fighter'),'Essai isolé du catalogue');
     }
-    public function testNewBuildsUseOverridesWhileExistingQueueSnapshotsStayFixed():void
+    public function testNewBuildsUseOverridesWhileExistingQueueSnapshotsStayFixed(): void
     {
-        $data=new RegistrationData();$data->email='queue-builder@example.test';$data->username='QueueBuilder';$data->plainPassword='Long-test-password-2026';$player=static::getContainer()->get(RegistrationService::class)->register($data);$universe=$this->universe();static::getContainer()->get(UniverseService::class)->select($player,$universe->id);$planet=$this->em->getRepository(\App\Entity\Planet::class)->findOneBy(['owner'=>$player->currentPlayerUniverse]);$queues=static::getContainer()->get(\App\Service\Queue\QueueService::class);$queues->add($player->currentPlayerUniverse,$planet,'buildings','mine_metal',1,str_repeat('a',32));$first=$this->em->getRepository(\App\Entity\QueueItem::class)->findOneBy(['itemSlug'=>'mine_metal']);$oldCosts=$first->paidCosts;$oldDuration=$first->durationSeconds;
-        $balance=static::getContainer()->get(CatalogBalanceService::class);$values=$this->values($balance,$universe,'buildings','mine_metal');$values['cost_profiles.basic.metal']=5000;$values['base_build_time']=600;$balance->save($this->admin,$universe->id,'buildings','mine_metal',$values,$balance->revision($universe,'buildings','mine_metal'),'Essai isolé du catalogue');
-        self::assertSame($oldCosts,$first->paidCosts);self::assertSame($oldDuration,$first->durationSeconds);$queues->add($player->currentPlayerUniverse,$planet,'buildings','mine_metal',1,str_repeat('b',32));$items=$this->em->getRepository(\App\Entity\QueueItem::class)->findBy(['itemSlug'=>'mine_metal'],['id'=>'ASC']);self::assertCount(2,$items);self::assertSame(5500,$items[1]->paidCosts['metal']);self::assertGreaterThan($oldDuration,$items[1]->durationSeconds);
+        // Sur Turbo, la première mine dure une seconde. Garder les deux achats au même instant.
+        $clock = new MockClock('2026-12-09 12:00:00 UTC');
+        static::getContainer()->set('clock', $clock);
+        $data = new RegistrationData();
+        $data->email = 'queue-builder@example.test';
+        $data->username = 'QueueBuilder';
+        $data->plainPassword = 'Long-test-password-2026';
+        $player = static::getContainer()->get(RegistrationService::class)->register($data);
+        $universe = $this->universe();
+        static::getContainer()->get(UniverseService::class)->select($player, $universe->id);
+        $membership = $player->currentPlayerUniverse;
+        $planet = $this->em->getRepository(\App\Entity\Planet::class)->findOneBy(['owner' => $membership]);
+        $queues = static::getContainer()->get(QueueService::class);
+        $orders = $this->em->getRepository(\App\Entity\QueueItem::class);
+        $queues->add($membership, $planet, 'buildings', 'mine_metal', 1, str_repeat('a', 32));
+        $first = $orders->findOneBy(['planet' => $planet, 'itemSlug' => 'mine_metal']);
+        $oldCosts = $first->paidCosts;
+        $oldDuration = $first->durationSeconds;
+
+        $balance = static::getContainer()->get(CatalogBalanceService::class);
+        $values = $this->values($balance, $universe, 'buildings', 'mine_metal');
+        $values['cost_profiles.basic.metal'] = 5000;
+        $values['base_build_time'] = 600;
+        $revision = $balance->revision($universe, 'buildings', 'mine_metal');
+        $balance->save($this->admin, $universe->id, 'buildings', 'mine_metal', $values, $revision, 'Essai isolé du catalogue');
+        $queues->add($membership, $planet, 'buildings', 'mine_metal', 1, str_repeat('b', 32));
+
+        $items = $orders->findBy(['planet' => $planet, 'itemSlug' => 'mine_metal'], ['id' => 'ASC']);
+        self::assertCount(2, $items);
+        $this->em->refresh($items[0]);
+        self::assertSame($oldCosts, $items[0]->paidCosts);
+        self::assertSame($oldDuration, $items[0]->durationSeconds);
+        self::assertSame(1, $oldDuration);
+        self::assertSame(5500, $items[1]->paidCosts['metal']);
+        // Au niveau 2, le barème réel donne 600 × 1,1225 × 0,01, arrondi à la seconde supérieure.
+        self::assertSame(7, $items[1]->durationSeconds);
+        self::assertNull($items[1]->startedAt);
+
+        $clock->sleep($oldDuration);
+        $queues->synchronize($membership);
+        $remaining = $orders->findBy(['planet' => $planet, 'itemSlug' => 'mine_metal']);
+        self::assertCount(1, $remaining);
+        self::assertSame($items[1]->id, $remaining[0]->id);
+        self::assertEquals($clock->now(), $remaining[0]->startedAt);
     }
+
     public function testBuildingProductionChangeMaterializesThenRefreshesExistingColony():void
     {
         $data=new RegistrationData();$data->email='builder@example.test';$data->username='Builder';$data->plainPassword='Long-test-password-2026';$player=static::getContainer()->get(RegistrationService::class)->register($data);$universe=$this->universe();static::getContainer()->get(UniverseService::class)->select($player,$universe->id);$planet=$this->em->getRepository(\App\Entity\Planet::class)->findOneBy(['owner'=>$player->currentPlayerUniverse]);

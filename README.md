@@ -462,6 +462,8 @@ docker compose --env-file .env.local restart worker simulation-worker relay noti
 
 Chaque consommateur publie son propre témoin de santé. Docker vérifie séparément celui des missions et celui des simulations de combat.
 
+Les pages publiques d’accueil, de compte et d’information juridique utilisent l’entrée CSS `public-pages`. Les pages du jeu conservent leurs feuilles de catalogue, de flotte, de wiki et de Bourse. Les deux parcours partagent le socle, le thème Bootstrap et la mise en page générale.
+
 Relancer `make watch` après un changement de configuration Encore pour prendre en compte les nouvelles entrées. Compiler avant les tests navigateur : la compilation remplace les fichiers de `app/public/build/`. Les dépendances et résultats générés (`app/vendor/`, `app/node_modules/`, `app/var/`, `app/public/build/`, `app/test-results/`, `app/playwright-report/`, `output/` et les rapports de couverture) sont ignorés par Git. Les captures conservées comme documentation restent dans `docs/ui-ux/captures/`.
 
 ## Base de données et données de développement
@@ -521,7 +523,7 @@ git diff --check
 - `make test` utilise `database-test` et `genesis_v2_test` en mémoire, un transport Messenger en mémoire et un transport mail nul ; il lance aussi les tests Python des sauvegardes. Lancer une seule suite PHP à la fois sur cette base. PHPUnit est limité à 512 Mo pour ce seul processus, sans changer PHP pour le jeu.
 - `make test-php PHP_TEST_PATH=tests/Twig` lance une famille PHPUnit. `make test-python` lance les tests des scripts de sauvegarde.
 - `make test-browser BROWSER_ARGS=--project=audits` sélectionne les audits d’interface.
-- `make test-browser` prépare un projet Docker et une base jetables propres à l’exécution. `BROWSER_PERSISTENCE=1` ajoute la persistance temporaire nécessaire aux essais de redémarrage complet ; les volumes sont retirés en fin de test. Les mails et alertes externes y sont neutralisés. Le script npm `test:browser` seul ne prépare pas cet environnement.
+- `make test-browser` prépare un projet Docker et une base jetables propres à l’exécution. `BROWSER_PERSISTENCE=1` ajoute la persistance temporaire nécessaire aux essais de redémarrage complet ; les volumes sont retirés en fin de test. Les mails et alertes externes y sont neutralisés. Chromium et le client HTTP Node de Playwright résolvent le nom propre au projet sur `127.0.0.1` pendant la recette. Le script npm `test:browser` seul ne prépare pas cet environnement.
 - `make verify-install` prépare une installation temporaire, réinstalle les dépendances et vérifie que le compte démo et sa participation active sont conservés après redémarrage, avant de rejouer le seed et l’import. Son existence ne vaut pas preuve d’une exécution récente ; consulter le suivi pour les commandes réellement exécutées.
 
 Preuve de référence sur `dev` après le lot K, le 7 novembre 2026 : [PR #13](https://github.com/c41m07/genesis-reborn/pull/13), six contrôles locaux réussis, **229 tests PHP**, **13 tests Python**, **97 scénarios Playwright** (95 parcours et 2 tests JavaScript déterministes). La suite complète locale a réussi en deux lots ; une reprise ciblée finale de trois cas a aussi réussi. Les **11 contrôles GitHub** ont réussi et la restauration CI a vérifié 38 tables, les comptes et la progression. Les résultats détaillés et les livraisons suivantes sont dans [le suivi Alpha](docs/audits/SUIVI_ALPHA.md).

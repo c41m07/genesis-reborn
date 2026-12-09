@@ -102,9 +102,9 @@
     "superior": "Contre-renseignement distribué"
   },
   "tier_descriptions": {
-    "basic": "Augmente le risque de détection des sondes qui espionnent vos planètes. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux.",
-    "intermediate": "Augmente le risque de détection des sondes qui espionnent vos planètes. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux.",
-    "superior": "Augmente le risque de détection des sondes qui espionnent vos planètes. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux."
+    "basic": "Augmente le risque de détection des sondes qui espionnent vos planètes.",
+    "intermediate": "Augmente le risque de détection des sondes qui espionnent vos planètes.",
+    "superior": "Augmente le risque de détection des sondes qui espionnent vos planètes."
   },
-  "description": "Augmente le risque de détection des sondes qui espionnent vos planètes. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux."
+  "description": "Augmente le risque de détection des sondes qui espionnent vos planètes."
 }

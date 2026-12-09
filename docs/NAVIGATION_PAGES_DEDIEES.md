@@ -246,6 +246,10 @@ connecteur sur cet endpoint. Aucun déploiement n’a été effectué.
 - `docs/wiki.json`
 
 
+## Changer de colonie depuis le menu
+
+Le sélecteur conserve la rubrique. Dans un catalogue, les éléments verrouillés restent affichés ou masqués selon le choix du joueur. Dans Rapports, les archives, le type et les critères de recherche restent sélectionnés. Sur la carte, le panorama ou la galaxie consultée reste à l’écran. Le simulateur rouvre le résultat privé déjà calculé pour cet empire. Dans Flottes, la préparation garde la mission et ouvre les disponibilités de la nouvelle colonie. Le joueur choisit de nouveau la destination et les quantités avant d’estimer le trajet. Depuis la fiche d’un rapport ou le chargement d’une composition, le sélecteur ramène à la liste correspondante.
+
 ## Lot 2 — Flottes (complexité 5/5)
 
 ### Pages et choix

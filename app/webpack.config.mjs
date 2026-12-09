@@ -66,6 +66,13 @@ Encore
         './assets/styles/entry-workspace.css',
         './assets/styles/information-workspace.css',
     ])
+    // Garder l’ordre de la cascade du jeu quand webpack regroupe les modules communs.
+    .addStyleEntry('public-pages', [
+        './assets/styles/journey.css?public',
+        './assets/styles/approved-pages.css?public',
+        './assets/styles/entry-workspace.css?public',
+        './assets/styles/information-workspace.css?public',
+    ])
     .addStyleEntry('galaxy-map', [
         './assets/styles/galaxy-v2.css',
         './assets/styles/galaxy-workspace.css',

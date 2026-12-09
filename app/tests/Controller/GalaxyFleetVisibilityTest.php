@@ -72,6 +72,63 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         return $rows[$fleet->id];
     }
 
+    public function testMapWithoutFlightsKeepsGuildFilterAndBattleContacts(): void
+    {
+        [$viewer, $home] = $this->player('MapWithoutFlights');
+        $membership = $viewer->currentPlayerUniverse;
+        $guild = new Guild();
+        $guild->universe = $membership->universe;
+        $guild->leader = $membership;
+        $guild->name = 'Veilleurs du port';
+        $this->em->persist($guild);
+        $this->joinGuild($viewer, $guild);
+
+        foreach ([true, false] as $enabled) {
+            $membership->universe->gameSettings['features']['guilds_enabled'] = $enabled;
+            $this->em->flush();
+            $map = $this->map($viewer, $home);
+            self::assertSame([], $map['flights']);
+            self::assertSame($enabled, $map['guildFilterAvailable']);
+        }
+
+        $galaxy = $home->solarSystem->galaxy;
+        $contact = ['flight' => null, 'battle' => 17, 'galaxy' => $galaxy->id, 'name' => $home->name,
+            'coordinates' => $home->coordinates(), 'system' => $home->solarSystem->id, 'planet' => $home->id];
+        $display = static::getContainer()->get(\App\Service\Fleet\FleetVisibility::class)
+            ->forMap($membership, $galaxy, [$contact, array_replace($contact, ['battle' => 18, 'galaxy' => -1])]);
+        self::assertSame([-17], array_column($display['flights'], 'id'));
+        self::assertTrue($display['flights'][0]['watchBattle']);
+        self::assertFalse($display['guildFilterAvailable']);
+    }
+
+    public function testMapQueryGrowthRemainsBoundedForDistinctOwners(): void
+    {
+        [$viewer, $home] = $this->player('MapVolumeViewer');
+        $viewerId = $viewer->id;
+        $homeId = $home->id;
+        $db = $this->em->getConnection();
+        $queries = [];
+        for ($count = 1; $count <= 12; ++$count) {
+            [$owner, $origin] = $this->player('MapVolumePilot'.$count);
+            $this->fleet($owner, $origin, $this->em->find(Planet::class, $homeId), 'transport');
+            if ($count !== 1 && $count !== 12) {
+                continue;
+            }
+
+            // Chauffer la même route, puis mesurer avec une identité Doctrine neuve.
+            $this->map($this->em->find(Player::class, $viewerId), $this->em->find(Planet::class, $homeId));
+            $this->em->clear();
+            $viewer = $this->em->find(Player::class, $viewerId);
+            $home = $this->em->find(Planet::class, $homeId);
+            $before = (int) $db->fetchNumeric("SHOW SESSION STATUS LIKE 'Questions'")[1];
+            $map = $this->map($viewer, $home);
+            $queries[$count] = (int) $db->fetchNumeric("SHOW SESSION STATUS LIKE 'Questions'")[1] - $before - 1;
+            self::assertCount($count, $map['flights']);
+        }
+        // La découverte de secteurs ajoute quelques lectures à la route (+0 pour dix pilotes dans les deux séries).
+        self::assertLessThanOrEqual($queries[1] + 10, $queries[12]);
+    }
+
     public function testLocalMapLegsUseFrozenDurationsAndExcludeHyperspace(): void
     {
         [$owner, $home] = $this->player('LocalMapOwner');
@@ -759,6 +816,12 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         self::assertSame(2,$this->row($this->map($ally,$target),$fleet)['shipCount']);
         $contract=$this->em->find(AllianceContract::class,$contract->id);$contract->status='revoked';$this->em->flush();
         self::assertNotContains($fleet->id,array_column($this->map($ally,$target)['flights'],'id'));
+        // Une ancienne paire stockée dans l’ordre inverse ne confère pas d’alliance.
+        $contract->playerA = $ally->currentPlayerUniverse;
+        $contract->playerB = $sender->currentPlayerUniverse;
+        $contract->status = 'accepted';
+        $this->em->flush();
+        self::assertNotContains($fleet->id, array_column($this->map($ally, $target)['flights'], 'id'));
     }
 
     public function testBoostedDeadlineReturnSpyAndRepeatedReadsDoNotMutateAnything(): void

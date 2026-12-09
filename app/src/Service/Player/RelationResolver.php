@@ -20,10 +20,7 @@ final class RelationResolver
         array $guildRelations,
     ): array
     {
-        $guilds = [];
-        foreach ($this->repo->guildMemberships($players, $viewer->universe) as $member) {
-            $guilds[$member->playerUniverse->id] = $member->guild;
-        }
+        $guilds = $this->guildsByPlayer($viewer, $players);
         $byPeer = [];
         foreach ($contracts as $contract) {
             $byPeer[$contract->playerA->id === $viewer->id ? $contract->playerB->id : $contract->playerA->id] = $contract;
@@ -41,11 +38,69 @@ final class RelationResolver
                 'player' => $player,
                 'contract' => $contract,
                 'guildStatus' => $status,
-                'allied' => $status !== 'enemies' && ($status === 'allies' || $contract?->status === 'accepted'),
+                'allied' => $this->hasAlliance($status, $contract?->status),
                 'enemy' => $status === 'enemies' || $status !== 'allies' && in_array($contract?->status, AllianceContract::HOSTILE_STATUSES, true),
             ];
         }
         return $rows;
+    }
+
+    /**
+     * @param list<PlayerUniverse> $players
+     * @return array<int,Guild>
+     */
+    private function guildsByPlayer(PlayerUniverse $viewer, array $players): array
+    {
+        $guilds = [];
+        foreach ($this->repo->guildMemberships($players, $viewer->universe) as $member) {
+            $guilds[$member->playerUniverse->id] = $member->guild;
+        }
+        return $guilds;
+    }
+
+    /**
+     * Relations courantes des propriétaires de flottes, limitées à l’univers de la carte.
+     * @param list<PlayerUniverse> $owners
+     * @return array<int,array{guildId:?int,allied:bool}>
+     */
+    public function mapFleetRelations(PlayerUniverse $viewer, array $owners): array
+    {
+        $players = [$viewer->id => $viewer];
+        foreach ($owners as $owner) {
+            if ($owner->isPlayerControlled() && $owner->universe->id === $viewer->universe->id) {
+                $players[$owner->id] = $owner;
+            }
+        }
+        $guilds = $this->guildsByPlayer($viewer, array_values($players));
+        $own = $guilds[$viewer->id] ?? null;
+        $relations = [$viewer->id => ['guildId' => $own?->id, 'allied' => true]];
+        unset($players[$viewer->id]);
+        if ($players === []) {
+            return $relations;
+        }
+
+        // Les lectures individuelles de la diplomatie utilisent également la paire ordonnée.
+        $treaties = $own ? $this->repo->guildRelations($own, array_values($guilds), canonicalPairsOnly: true) : [];
+        $contracts = [];
+        foreach ($this->repo->personalContracts($viewer, array_values($players), canonicalPairsOnly: true) as $contract) {
+            $peer = $contract->playerA->id === $viewer->id ? $contract->playerB : $contract->playerA;
+            $contracts[$peer->id] = $contract->status;
+        }
+        foreach ($players as $peer) {
+            $guild = $guilds[$peer->id] ?? null;
+            $status = $own !== null && $guild?->id === $own->id ? 'allies' : ($treaties[$guild?->id]->status ?? 'neutral');
+            $relations[$peer->id] = [
+                'guildId' => $guild?->id,
+                'allied' => $this->hasAlliance($status, $contracts[$peer->id] ?? null),
+            ];
+        }
+
+        return $relations;
+    }
+
+    private function hasAlliance(string $guildStatus, ?string $contractStatus): bool
+    {
+        return $guildStatus !== 'enemies' && ($guildStatus === 'allies' || $contractStatus === 'accepted');
     }
 
     public function guild(PlayerUniverse $p): ?Guild
@@ -121,10 +176,7 @@ final class RelationResolver
     /** @param list<PlayerUniverse> $peers */
     public function rankingPlayerRelations(PlayerUniverse $viewer, ?Guild $own, array $peers): array
     {
-        $guilds = [];
-        foreach ($this->repo->guildMemberships($peers, $viewer->universe) as $member) {
-            $guilds[$member->playerUniverse->id] = $member->guild;
-        }
+        $guilds = $this->guildsByPlayer($viewer, $peers);
         $guildBadges = $this->rankingGuildBadges($own, array_values($guilds));
         $contracts = [];
         foreach ($this->repo->personalContracts($viewer, $peers) as $contract) {
