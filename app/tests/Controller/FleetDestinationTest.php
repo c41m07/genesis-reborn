@@ -558,43 +558,6 @@ final class FleetDestinationTest extends WebTestCase
         }
     }
 
-    public function testShipyardKeepsExplicitLockedItemVisibilityWithoutThePreviousItem(): void
-    {
-        foreach ([1 => [$this->home, $this->own], 0 => [$this->own, $this->home]] as $show => [$origin, $next]) {
-            $page = $this->client->request('GET', '/planetes/'.$origin->id, [
-                'section' => 'ships', 'showLockedItems' => $show, 'focusItem' => 1,
-            ]);
-            $menu = $page->filter('[data-live-region="colony-selector"] form')->form();
-            $this->client->submit($menu, ['colony' => $next->id]);
-            self::assertResponseRedirects('/planetes/'.$next->id.'?section=ships&showLockedItems='.$show);
-            $page = $this->client->followRedirect();
-            self::assertResponseIsSuccessful();
-            self::assertSame($show ? 'true' : 'false', $page->filter('#panel-ships [role="switch"][data-building-catalog-target="visibilitySwitch"]')->attr('aria-checked'));
-            self::assertSelectorExists('#sidebar-colony option[selected][value="'.$next->id.'"]');
-        }
-    }
-
-    public function testChangingColonyKeepsArchiveFiltersAndRejectsAnInaccessiblePlanet(): void
-    {
-        $page = $this->client->request('GET', '/rapports?view=archives&type=espionage');
-        $form = $page->filter('[data-live-region="colony-selector"] form')->form();
-        $this->client->submit($form, ['colony' => (string) $this->own->id]);
-        self::assertResponseRedirects('/rapports?view=archives&type=espionage', 303);
-        $this->client->followRedirect();
-        self::assertSelectorExists('#sidebar-colony option[value="'.$this->own->id.'"][selected]');
-        $page = $this->client->request('GET', '/recompense-quotidienne?colony='.$this->home->id);
-        $form = $page->filter('[data-live-region="colony-selector"] form')->form();
-        $this->client->submit($form, ['colony' => (string) $this->own->id]);
-        self::assertResponseIsSuccessful();
-        self::assertSelectorExists('#sidebar-colony option[value="'.$this->own->id.'"][selected]');
-        foreach ([$this->enemy, $this->foreign] as $planet) {
-            $this->client->request('GET', '/planetes/selection', ['colony' => $planet->id, 'destination' => 'app_combat_reports']);
-            self::assertResponseStatusCodeSame(404);
-        }
-        $this->client->request('GET', '/');
-        self::assertResponseRedirects('/planetes/'.$this->own->id);
-    }
-
     public function testColonySelectorKeepsTheCurrentFleetPageIncludingAfterLiveRefresh(): void
     {
         $homeId = $this->home->id;
@@ -631,6 +594,43 @@ final class FleetDestinationTest extends WebTestCase
             $this->client->request('GET', '/');
             self::assertResponseRedirects('/planetes/'.$otherId);
         }
+    }
+
+    public function testShipyardKeepsExplicitLockedItemVisibilityWithoutThePreviousItem(): void
+    {
+        foreach ([1 => [$this->home, $this->own], 0 => [$this->own, $this->home]] as $show => [$origin, $next]) {
+            $page = $this->client->request('GET', '/planetes/'.$origin->id, [
+                'section' => 'ships', 'showLockedItems' => $show, 'focusItem' => 1,
+            ]);
+            $menu = $page->filter('[data-live-region="colony-selector"] form')->form();
+            $this->client->submit($menu, ['colony' => $next->id]);
+            self::assertResponseRedirects('/planetes/'.$next->id.'?section=ships&showLockedItems='.$show);
+            $page = $this->client->followRedirect();
+            self::assertResponseIsSuccessful();
+            self::assertSame($show ? 'true' : 'false', $page->filter('#panel-ships [role="switch"][data-building-catalog-target="visibilitySwitch"]')->attr('aria-checked'));
+            self::assertSelectorExists('#sidebar-colony option[selected][value="'.$next->id.'"]');
+        }
+    }
+
+    public function testChangingColonyKeepsArchiveFiltersAndRejectsAnInaccessiblePlanet(): void
+    {
+        $page = $this->client->request('GET', '/rapports?view=archives&type=espionage');
+        $form = $page->filter('[data-live-region="colony-selector"] form')->form();
+        $this->client->submit($form, ['colony' => (string) $this->own->id]);
+        self::assertResponseRedirects('/rapports?view=archives&type=espionage', 303);
+        $this->client->followRedirect();
+        self::assertSelectorExists('#sidebar-colony option[value="'.$this->own->id.'"][selected]');
+        $page = $this->client->request('GET', '/recompense-quotidienne?colony='.$this->home->id);
+        $form = $page->filter('[data-live-region="colony-selector"] form')->form();
+        $this->client->submit($form, ['colony' => (string) $this->own->id]);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('#sidebar-colony option[value="'.$this->own->id.'"][selected]');
+        foreach ([$this->enemy, $this->foreign] as $planet) {
+            $this->client->request('GET', '/planetes/selection', ['colony' => $planet->id, 'destination' => 'app_combat_reports']);
+            self::assertResponseStatusCodeSame(404);
+        }
+        $this->client->request('GET', '/');
+        self::assertResponseRedirects('/planetes/'.$this->own->id);
     }
 
     public function testLegacyUrlsPreservePreparationAndRejectForeignColonies(): void
