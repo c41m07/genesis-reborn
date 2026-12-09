@@ -134,8 +134,14 @@ test('Univers : création, brouillons conservés, calendrier local et univers fe
   }
   await calendar.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('universe-calendar-saved-390.png'), animations: 'disabled' });
-  await calendar.getByLabel('Fermeture planifiée (Europe/Paris)').fill('');
+  const closure = calendar.getByLabel('Fermeture planifiée (Europe/Paris)');
+  await expect(closure).toHaveValue('2030-06-12T18:45');
+  expect(queryIsolatedSql(project, `SELECT COUNT(*) FROM outbox_message WHERE kind='universe' AND target_id=${id}`)).toBe('1');
+  await closure.fill('');
+  await expect(closure).toHaveValue('');
   await calendar.getByRole('button', { name: 'Enregistrer le calendrier' }).click();
+  await expect(page.locator('.flash.success')).toContainText('Calendrier de l’univers enregistré');
+  await expect(closure).toHaveValue('');
   await expect.poll(() => queryIsolatedSql(project, `SELECT ends_at IS NULL FROM universe WHERE id=${id}`)).toBe('1');
   expect(queryIsolatedSql(project, `SELECT COUNT(*) FROM outbox_message WHERE kind='universe' AND target_id=${id}`)).toBe('0');
   expect(queryIsolatedSql(project, `SELECT game_settings FROM universe WHERE id=${id}`)).toBe(config);
