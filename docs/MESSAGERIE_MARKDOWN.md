@@ -1,5 +1,9 @@
 # Messagerie : raccourci et Markdown
 
+## Recherche
+
+Le filtre « Auteur ou interlocuteur » accepte le nom affiché dans le fil, y compris celui d’un empire oublié. Après l’effacement du lien avec le compte, le filtre peut retrouver « Empire oublié ». La recherche respecte l’accès aux conversations. Si la période saisie est invalide, les formulaires Messages et Rapports conservent les autres champs pour permettre de corriger la date.
+
 ## Images et mise en forme dans les conversations
 
 Dans un MP, le canal de guilde ou le canal Global, sélectionnez du texte puis choisissez une icône au-dessus du champ de rédaction. Survolez une icône pour lire son nom (Gras, Italique, Liste, Citation, Code ou Lien). Pour un lien, remplacez l’adresse sélectionnée. Collez une capture dans le champ ou utilisez l’icône de paysage **Joindre une image**. L’aperçu peut être retiré avant l’envoi. Cliquer sur la miniature reçue ouvre l’image en grand.

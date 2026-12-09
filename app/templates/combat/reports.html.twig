@@ -28,7 +28,7 @@
 <details class="review-report-filters"{% if search_filters or search_error %} open{% endif %}><summary>Rechercher un rapport</summary>
 <form method="get" class="panel search-filters report-search" role="search"><input type="hidden" name="type" value="{{ filter }}"><input type="hidden" name="view" value="{{ view }}"><label for="report-planet">Nom de planète<input id="report-planet" name="planet" maxlength="80" value="{{ criteria.planet|default('') }}"></label><label for="report-person">Nom du participant<input id="report-person" name="participant" maxlength="80" value="{{ criteria.participant|default('') }}"></label><label for="report-from">Du<input id="report-from" name="from" type="date" value="{{ criteria.from|default('') }}"></label><label for="report-until">Au<input id="report-until" name="until" type="date" value="{{ criteria.until|default('') }}"></label><div class="report-search-actions d-flex flex-wrap align-items-center"><button class="primary">Rechercher les rapports</button><a class="secondary" href="{{ path('app_combat_reports',{type:filter,view:view}) }}">Réinitialiser les filtres</a></div></form></details>
 {% if entries is not empty %}
-{% if archived and filter == 'all' and search_filters is empty %}
+{% if archived and filter == 'all' and search_filters is empty and not search_error %}
 <details class="review-report-filters">
     <summary>Tout supprimer</summary>
     <form method="post" action="{{ path('app_report_archive_change') }}" aria-label="Vider mes archives personnelles">
