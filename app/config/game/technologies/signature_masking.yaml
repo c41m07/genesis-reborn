@@ -102,9 +102,9 @@
     "superior": "Voile spectral coordonné"
   },
   "tier_descriptions": {
-    "basic": "Réduit le risque de détection de vos sondes en espionnage. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux.",
-    "intermediate": "Réduit le risque de détection de vos sondes en espionnage. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux.",
-    "superior": "Réduit le risque de détection de vos sondes en espionnage. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux."
+    "basic": "Réduit le risque de détection de vos sondes en espionnage.",
+    "intermediate": "Réduit le risque de détection de vos sondes en espionnage.",
+    "superior": "Réduit le risque de détection de vos sondes en espionnage."
   },
-  "description": "Réduit le risque de détection de vos sondes en espionnage. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux."
+  "description": "Réduit le risque de détection de vos sondes en espionnage."
 }
