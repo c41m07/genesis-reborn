@@ -69,4 +69,4 @@ fi
 compose up -d --wait app database rabbitmq mercure
 compose up -d --wait worker simulation-worker relay notifier
 
-PLAYWRIGHT_RESET_DB=1 PLAYWRIGHT_WORKERS=1 PLAYWRIGHT_BASE_URL="http://$BROWSER_HOST" app/node_modules/.bin/playwright test --config app/playwright.config.mjs "$@" --workers=1
+NODE_OPTIONS="--require=./app/tests/browser/support/isolated-host.cjs ${NODE_OPTIONS:-}" PLAYWRIGHT_RESET_DB=1 PLAYWRIGHT_WORKERS=1 PLAYWRIGHT_BASE_URL="http://$BROWSER_HOST" app/node_modules/.bin/playwright test --config app/playwright.config.mjs "$@" --workers=1
