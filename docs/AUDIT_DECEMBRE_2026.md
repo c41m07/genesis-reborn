@@ -55,7 +55,7 @@ Le relevé nominatif joint au rapport donne le fichier et le résultat de chaque
 | 11b. Rendu du chantier | Sur téléphone, le navigateur peut attendre que les cartes éloignées approchent pour calculer leur mise en page. Le HTML contient toujours tous les rangs, les prérequis, les boutons et les liens. | [PR 299](https://github.com/c41m07/genesis-reborn/pull/299) |
 | 12. Fiabilité des tests | Les vérifications concurrentes du Hall utilisent le même barème dans les deux processus. Northpol utilise le DNS du projet de test et les scénarios Bourse sont séparés. Le contre-audit a aussi rendu déterministe le test de changement de barème sur Turbo. | [PR 298](https://github.com/c41m07/genesis-reborn/pull/298) |
 
-Les branches de correction sont ouvertes vers `dev`. Le jeu de corrections réuni pour la recette porte la révision `11751c43`. La CI d’ensemble et les contrôles par PR permettent de suivre les résultats avant fusion. [Exécution d’ensemble](https://github.com/c41m07/genesis-reborn/actions/runs/48408690484)
+Les branches de correction sont ouvertes vers `dev`. Le jeu de corrections réuni pour la recette porte la révision `11751c43`. La CI d’ensemble et les contrôles par PR permettent de suivre les résultats avant fusion. [Vérifications de la branche d’ensemble](https://github.com/c41m07/genesis-reborn/actions/workflows/ci.yml?query=branch%3Afix%2Fcorrections-audit-decembre)
 
 ## Ce que la contre-revue a ajouté
 
@@ -64,6 +64,8 @@ Les branches de correction sont ouvertes vers `dev`. Le jeu de corrections réun
 - Les vaisseaux verrouillés disparaissaient si leur affichage avait été demandé depuis le lien du chantier. Le sélecteur transporte désormais les valeurs explicites 0 et 1. Une fiche ouverte et un ancien devis sont propres à la colonie d’origine.
 - Sur la carte vide, charger les relations du lecteur ajoutait du travail même lorsque les guildes étaient désactivées. La même route passe de 87 à 83 commandes SQL, tout en conservant l’affichage d’une bataille observée.
 - Sur Turbo, la première construction du scénario de changement de barème pouvait se terminer avant le second achat. Le test utilise désormais une horloge fixe et vérifie aussi ce qui se produit une seconde plus tard. Deux exécutions indépendantes ont réussi avec dix assertions chacune.
+
+Le pilote navigateur facultatif du Hall a révélé un autre décalage. Il attendait un premier don de 16 puis deux dons de 8. Son propre barème fixe un objectif de 32 et réserve 5 points à chacun des deux autres commandants. Le maximum correct est donc 22. Après les trois dons, le scénario cherchait aussi un Atelier absent de sa configuration de test. La recette corrigée finance et installe le Hall, ouvre l’Atelier et le Dépôt, puis retrouve la station sur la carte et ouvre le profil de guilde au clavier. Sur la branche livrée, elle passe en 35,1 s avec le délai d’origine de 60 s et ses douze captures. [PR 301](https://github.com/c41m07/genesis-reborn/pull/301)
 
 ## Exploitation et coûts de lecture
 
