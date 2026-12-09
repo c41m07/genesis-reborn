@@ -354,6 +354,8 @@ de la Vue générale ; [recette et captures](../REFONTE_VISUELLE_INTERFACES.md).
 
 ## Catalogues du cœur de jeu
 
+Sur téléphone, le volet « Affichage » regroupe la vue condensée et les éléments verrouillés. Les filtres de catégorie restent accessibles sur une ligne défilante.
+
 Les cartes suivent le même ordre que les filtres. Le pictogramme de catégorie accompagne le libellé sur les trois rangs. La sélection des vaisseaux pour une mission ou une escorte pirate reprend les pictogrammes du chantier, sur ordinateur et sur mobile.
 
 - Bâtiments : énergie, production, stockage, infrastructures, fortifications.
