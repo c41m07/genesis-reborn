@@ -17,6 +17,12 @@
 - Exercer le parcours depuis son entrée réelle. Consigner le critère, le résultat observé et la vérification dans la PR ou le compte rendu du lot. Relire le diff pour repérer code provisoire, commentaires périmés et modifications étrangères.
 - Terminer les branchements relevant du lot. Si une décision ou une dépendance externe manque, garder le lot ouvert et inscrire le blocage, le travail restant et le critère de clôture dans le suivi de reprise. Pour une fonctionnalité désactivée, citer la décision correspondante. Si le déclenchement dépend d’un VPS inaccessible, indiquer « planification non vérifiable depuis le dépôt » et préciser le contrôle d’exploitation restant.
 
+## Utiliser les compétences Codex
+
+Choisir parmi les compétences disponibles dans la session celles qui répondent à la tâche. Quand une compétence est pertinente, lire son `SKILL.md` et appliquer ses instructions au parcours concerné, même si le propriétaire ne la cite pas. Si aucune ne convient, poursuivre avec les outils du dépôt.
+
+Par exemple, utiliser [`genesis-ui-ux`](.agents/skills/genesis-ui-ux/SKILL.md) pour harmoniser un écran du jeu, `playwright-cli` pour vérifier un parcours dans le navigateur et `humanizer` pour retravailler le ton d’un texte destiné aux joueurs. Les compétences du pack Agent Skills peuvent aussi guider un diagnostic ou une revue de code. Les vérifications du lot et les règles de protection des données du dépôt restent applicables.
+
 ## Choisir les vérifications du lot
 
 Partir des cibles du [Makefile](Makefile). Choisir les lignes qui correspondent aux risques de la modification. Exercer les opérations qui changent un état sur des données synthétiques en environnement isolé.
