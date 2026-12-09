@@ -5,7 +5,8 @@
 body[data-ui-page="catalogues"] .catalog-workspace { display:block; }
 /* Le script affiche un rang par carte. Sans lui, les trois rangs occupent leur hauteur réelle. */
 @media (max-width: 600px) and (scripting: enabled) {
-    .catalog-workspace .building-card.card--ships:nth-of-type(n + 3) {
+    /* Les capacités et réservations des unités civiles font dépasser le gabarit estimé. */
+    .catalog-workspace .building-card.card--ships:nth-of-type(n + 3):not([data-economic-unit]) {
         content-visibility: auto;
         contain-intrinsic-block-size: auto 490px;
     }
