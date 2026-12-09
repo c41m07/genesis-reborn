@@ -24,18 +24,26 @@ final class FleetVisibility
             return ['flights' => [], 'guildFilterAvailable' => false];
         }
         $alerts ??= $this->watch->active($viewer);
+        $fleets = $this->repo->activeFleetsInUniverse($viewer->universe, $overview ? null : $galaxy);
+        $guildsEnabled = $this->catalog->forUniverse($viewer->universe)['features']['guilds_enabled'];
+        if ($fleets === []) {
+            // Le filtre de guilde et les combats déjà observés restent visibles même sans vol actif.
+            return [
+                'flights' => $this->withBattleContacts([], $alerts, $galaxy, $overview),
+                'guildFilterAvailable' => $guildsEnabled && $this->repo->guildMemberships([$viewer], $viewer->universe) !== [],
+            ];
+        }
+
         $approaches = array_column(array_filter($alerts, static fn (array $alert) => $alert['flight'] !== null), null, 'flight');
         $known = $this->knownSystems($viewer);
         $level = $this->detection->level($viewer);
         $now = $this->clock->now();
-        $fleets = $this->repo->activeFleetsInUniverse($viewer->universe, $overview ? null : $galaxy);
         $owners = [];
         foreach ($fleets as $fleet) {
             $owners[$fleet->playerUniverse->id] = $fleet->playerUniverse;
         }
         $relations = $this->relations->mapFleetRelations($viewer, array_values($owners));
-        $viewerGuild = $this->catalog->forUniverse($viewer->universe)['features']['guilds_enabled']
-            ? $relations[$viewer->id]['guildId'] : null;
+        $viewerGuild = $guildsEnabled ? $relations[$viewer->id]['guildId'] : null;
         $visible = [];
         $withComposition = [];
         $guildTracks = [];
@@ -115,6 +123,14 @@ final class FleetVisibility
             $rows[] = $row;
         }
 
+        return [
+            'flights' => $this->withBattleContacts($rows, $alerts, $galaxy, $overview),
+            'guildFilterAvailable' => $viewerGuild !== null,
+        ];
+    }
+
+    private function withBattleContacts(array $rows, array $alerts, Galaxy $galaxy, bool $overview): array
+    {
         foreach ($alerts as $alert) {
             if ($alert['battle'] === null || (!$overview && $alert['galaxy'] !== $galaxy->id)) {
                 continue;
@@ -127,7 +143,7 @@ final class FleetVisibility
                 'destinationGalaxy' => explode(':', $alert['coordinates'], 2)[0], 'arrivalAt' => null];
         }
 
-        return ['flights' => $rows, 'guildFilterAvailable' => $viewerGuild !== null];
+        return $rows;
     }
 
     /** La carte ne doit pas dévoiler la trajectoire, ni l'heure de départ, d'une approche détectée sans origine connue. */

@@ -72,6 +72,35 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
         return $rows[$fleet->id];
     }
 
+    public function testMapWithoutFlightsKeepsGuildFilterAndBattleContacts(): void
+    {
+        [$viewer, $home] = $this->player('MapWithoutFlights');
+        $membership = $viewer->currentPlayerUniverse;
+        $guild = new Guild();
+        $guild->universe = $membership->universe;
+        $guild->leader = $membership;
+        $guild->name = 'Veilleurs du port';
+        $this->em->persist($guild);
+        $this->joinGuild($viewer, $guild);
+
+        foreach ([true, false] as $enabled) {
+            $membership->universe->gameSettings['features']['guilds_enabled'] = $enabled;
+            $this->em->flush();
+            $map = $this->map($viewer, $home);
+            self::assertSame([], $map['flights']);
+            self::assertSame($enabled, $map['guildFilterAvailable']);
+        }
+
+        $galaxy = $home->solarSystem->galaxy;
+        $contact = ['flight' => null, 'battle' => 17, 'galaxy' => $galaxy->id, 'name' => $home->name,
+            'coordinates' => $home->coordinates(), 'system' => $home->solarSystem->id, 'planet' => $home->id];
+        $display = static::getContainer()->get(\App\Service\Fleet\FleetVisibility::class)
+            ->forMap($membership, $galaxy, [$contact, array_replace($contact, ['battle' => 18, 'galaxy' => -1])]);
+        self::assertSame([-17], array_column($display['flights'], 'id'));
+        self::assertTrue($display['flights'][0]['watchBattle']);
+        self::assertFalse($display['guildFilterAvailable']);
+    }
+
     public function testMapQueryGrowthRemainsBoundedForDistinctOwners(): void
     {
         [$viewer, $home] = $this->player('MapVolumeViewer');
