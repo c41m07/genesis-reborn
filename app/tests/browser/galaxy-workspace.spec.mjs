@@ -90,7 +90,16 @@ test('L7C : système et globe conservent clic, rotation, zoom, gestes tactiles e
         const rectangle = coord.getBoundingClientRect();
         const zoom = [...document.querySelectorAll('.gv2-map-controls button')].map(button => button.getBoundingClientRect());
         const canvas = document.querySelector('.gv2-scene').getBoundingClientRect();
-        return rectangle.x >= search.right && rectangle.height < search.height
+        const selector = hud.querySelector('select');
+        const input = hud.querySelector('input[type="search"]');
+        function fits(field, text) {
+            const style = getComputedStyle(field);
+            const context = document.createElement('canvas').getContext('2d');
+            context.font = style.font;
+            return context.measureText(text).width <= field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        }
+        return rectangle.bottom <= search.top && selector.getBoundingClientRect().bottom <= search.top
+          && fits(selector, 'Vue globale') && fits(input, input.placeholder)
           && coord.scrollWidth <= coord.clientWidth + 1
           && zoom.every(button => Math.abs(button.y - zoom[0].y) <= 1 && button.width >= 44 && button.bottom <= canvas.top);
     })).toBe(true);
@@ -203,6 +212,25 @@ test('Ma colonie retrouve la planète active et la fiche espionnage sélectionne
                 && left.y > 0 && right.y > 0;
         }, homeName)).toBe(true);
         await page.locator('.gv2-map-stage').screenshot({path:info.outputPath('global-'+width+'.png')});
+    }
+    for (const width of [320, 390]) {
+        await page.setViewportSize({width, height: 900});
+        await selector.press('ArrowDown');
+        await expect(page).toHaveURL(url => url.searchParams.get('galaxy') === String(galaxy));
+        const map = page.locator('.gv2-workspace');
+        const data = JSON.parse(await map.getAttribute('data-galaxy-v2-map-value'));
+        const homeSystem = data.systems.find(system => system.planets.some(planet => planet.ownedByCurrentPlayer));
+        const search = page.getByRole('searchbox', {name:'Rechercher un système ou une planète connue'});
+        await search.fill(homeSystem.name);
+        await search.press('ArrowDown');
+        const result = page.locator('.gv2-search-result').first();
+        await expect(result).toBeFocused();
+        await result.press('Enter');
+        await page.getByRole('button', {name:'Entrer dans le système', exact:true}).press('Enter');
+        await expect(map).toHaveAttribute('data-view', 'system');
+        await expect(page.locator('.core-galaxy-toolbar').getByRole('link', {name:'Liste des systèmes'})).toBeVisible();
+        await page.goto('/carte-v2?galaxy=0');
+        await expect(selector).toHaveValue('0');
     }
     await page.getByRole('searchbox', {name:'Rechercher un système ou une planète connue'}).fill('Système témoin');
     await page.locator('.gv2-search-results button').filter({hasText:'Système témoin'}).click();
