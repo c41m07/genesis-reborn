@@ -1674,7 +1674,8 @@ final class GamePersistenceTest extends KernelTestCase
     }
 
 
-    public function testNpcSpyReportUsesTheDevelopedGarrisonAndItsCounterTechnology(): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('npcSpyDetailCases')]
+    public function testNpcSpyReportUsesTheDevelopedGarrisonAndItsCounterTechnology(int $seed, string $detail): void
     {
         $clock = $this->clock();
         $sender = $this->player('NpcSpy');
@@ -1689,6 +1690,7 @@ final class GamePersistenceTest extends KernelTestCase
         $target->conquestLevel = 5;
         self::getContainer()->get(\App\Service\Universe\PlanetNpcSeeder::class)->seed($target);
         $target->npcDevelopment['research']['intelligence_countermeasures'] = 4;
+        $target->npcDevelopment['research']['tactical_intelligence'] = 0;
         $local = new \App\Entity\PlanetNpcShip();
         $local->planet = $target;
         $local->slug = 'probe';
@@ -1697,6 +1699,7 @@ final class GamePersistenceTest extends KernelTestCase
         $discovery = $this->em->getRepository(\App\Entity\PlayerDiscovery::class)->findOneBy(['playerUniverse' => $sender->currentPlayerUniverse, 'solarSystem' => $target->solarSystem]);
         if (!$discovery) { $discovery = new \App\Entity\PlayerDiscovery(); $discovery->playerUniverse = $sender->currentPlayerUniverse; $discovery->solarSystem = $target->solarSystem; $this->em->persist($discovery); }
         $this->em->flush();
+        self::getContainer()->set(EspionageMissionRandom::class, new FixedEspionageRandom($seed));
         $service = self::getContainer()->get(\App\Service\Fleet\FleetService::class);
         $service->send($sender->currentPlayerUniverse, $origin, 'spy', $target->id, ['probe' => 2], 1, [], str_repeat('b', 32));
         $fleet = $this->em->getRepository(\App\Entity\Fleet::class)->findOneBy(['playerUniverse' => $sender->currentPlayerUniverse, 'status' => 'traveling', 'mission' => 'spy']);
@@ -1706,18 +1709,32 @@ final class GamePersistenceTest extends KernelTestCase
 
         $report = $this->em->getRepository(\App\Entity\EspionageReport::class)->findOneBy(['sender' => $sender->currentPlayerUniverse]);
         self::assertNotNull($report);
-        self::assertContains($report->result, ['detected', 'success']);
+        self::assertSame($detail === 'masked' ? 'detected' : 'success', $report->result);
+        self::assertSame($detail, $report->snapshot['detail']);
         self::assertSame(4, $report->targetCounterEspionageLevel);
         self::assertSame(71, $report->detectionChance); // 50 + 20 + 1, sans tranche de cinq sondes locales.
         self::assertArrayHasKey('resources', $report->snapshot);
-        self::assertArrayNotHasKey('research', $report->snapshot);
-        if ($report->result === 'detected') {
+        if ($detail === 'complete') {
+            self::assertSame(4, $report->snapshot['research']['intelligence_countermeasures']['basic']['level']);
+        } else {
+            self::assertArrayNotHasKey('research', $report->snapshot);
+        }
+        if ($detail === 'masked') {
             self::assertTrue($report->snapshot['presence']['fleets']);
             self::assertArrayNotHasKey('fleets', $report->snapshot);
+        } else {
+            self::assertSame(3, $report->snapshot['fleets']['probe:basic']['quantity']);
         }
         self::assertTrue($target->npcGarrisonInitialized);
         self::assertGreaterThan(0, $this->em->getRepository(\App\Entity\PlanetNpcShip::class)->count(['planet' => $target]));
         self::assertSame(0, $this->em->getRepository(\App\Entity\FleetShip::class)->findOneBy(['fleet' => $fleet, 'slug' => 'probe'])->quantity);
+    }
+
+    public static function npcSpyDetailCases(): iterable
+    {
+        yield 'détecté' => [50, 'masked']; // Jet de détection : 5, pour un seuil de 71.
+        yield 'composition exacte' => [30, 'exact']; // Jets : 98 puis 38, seuil de détail 10.
+        yield 'rapport complet' => [25, 'complete']; // Jets : 93 puis 7.
     }
 
 
