@@ -130,12 +130,12 @@ test('Pilote Hall : don natif, confirmation du commandant et présentation depui
             }
         }
         const hydrogen = screen.getByLabel('Hydrogène', { exact: true });
-        await expect(hydrogen).toHaveAttribute('max', '16');
-        await hydrogen.fill('16');
+        await expect(hydrogen).toHaveAttribute('max', '22');
+        await hydrogen.fill('22');
         await screen.getByRole('button', { name: 'Donner ces ressources' }).click();
-        await expect(progress).toHaveAttribute('value', '16');
+        await expect(progress).toHaveAttribute('value', '22');
         await expect(quorum).toHaveAttribute('value', '1');
-        await expect(fundingNotice).toContainText('16 unités de force à financer');
+        await expect(fundingNotice).toContainText('10 unités de force à financer');
         await expect(screen.getByRole('button', { name: 'Donner ces ressources' })).toHaveCount(0);
         await expect(screen.getByText('La force restante est réservée aux autres donateurs.', { exact: false })).toBeVisible();
         await expect(screen.getByText('Votre minimum personnel est atteint.', { exact: false })).toBeVisible();
@@ -152,9 +152,9 @@ test('Pilote Hall : don natif, confirmation du commandant et présentation depui
                 runIsolatedSql(project, 'INSERT INTO guild_member (guild_id,player_universe_id) SELECT ' + guild + ', owner_id FROM planet WHERE id=' + planet);
                 successor = Number(queryIsolatedSql(project, 'SELECT owner_id FROM planet WHERE id=' + planet));
                 await peer.goto('/guildes/hall');
-                await expect(peer.getByText(/Il vous manque 8 points/)).toBeVisible();
-                await expect(peer.getByText(/utiliser une part réservée : de 8 à 8 points/)).toBeVisible();
-                await peer.getByLabel('Hydrogène', { exact: true }).fill('8');
+                await expect(peer.getByText(/Il vous manque 5 points/)).toBeVisible();
+                await expect(peer.getByText(/utiliser une part réservée : de 5 à 5 points/)).toBeVisible();
+                await peer.getByLabel('Hydrogène', { exact: true }).fill('5');
                 await peer.getByRole('button', { name: 'Donner ces ressources' }).click();
                 await expect(peer.getByText(/Votre minimum personnel est atteint/)).toBeVisible();
                 await expect(peer.getByRole('region', { name: 'Placer le Hall' })).toHaveCount(0);

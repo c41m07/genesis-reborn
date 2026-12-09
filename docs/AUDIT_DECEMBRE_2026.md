@@ -1,0 +1,108 @@
+# Genesis Reborn — contre-audit du 9 décembre 2026
+
+Le changement de colonie pouvait transformer une préparation de stationnement en transport. Sur téléphone, il fallait aussi faire défiler chacun des quatre catalogues pour connaître le prix du premier article. Ces deux parcours ont servi de point de départ à la recette. La révision témoin est `b9e071eb` sur `dev`.
+
+## Ce que voit le joueur
+
+| Catalogue à 390 × 900 | Premier article | Haut du nom avant | Haut du nom après | Bas du premier prix après |
+| --- | --- | ---: | ---: | ---: |
+| Bâtiments | Centrale nucléaire | 949 px | 552 px | 753 px |
+| Recherches | Architecture navale | 990 px | 552 px | 753 px |
+| Chantier | Chasseur de patrouille | 990 px | 552 px | 798 px |
+| Défenses | Canon laser anti-léger | 949 px | 552 px | 822 px |
+
+Le menu fixe commence à 838 px sur cette fenêtre. Les files de la colonie et la barre des ressources restent accessibles. Le parcours de quantité du chantier et des défenses vérifie aussi la saisie de 291 et la commande Max.
+
+## Périmètre du contre-audit
+
+L’inventaire contient **284 routes Symfony**, dont la nouvelle entrée du sélecteur. La tournée Chromium a demandé **109 URL à deux largeurs** (390 et 1440 px), soit **218 visites**, avec des contextes visiteur, joueur et administrateur. Elle a reçu 208 réponses finales HTTP 200, huit 404 et deux 403. Les 404 concernent l’Avent absent, le Hall et son Centre indisponibles pour ce compte, ainsi que l’appel au sélecteur sans colonie. Les deux 403 correspondent aux candidatures de guilde sans autorisation. Les scénarios dédiés ouvrent aussi le Centre avec une guilde habilitée et un Hall construit.
+
+Sur les 218 visites avec les assets de production figés, aucun débordement horizontal du document, aucune exception JavaScript, aucune image visible cassée et aucune cible ARIA ou ancre locale visible manquante n’ont été relevés. À 390 px, les 19 pages soumises à axe n’ont signalé aucune violation des règles automatisées sélectionnées. Les 33 relevés complémentaires sur onze parcours, à 390, 768 et 1440 px, examinent notamment les catalogues, le simulateur et les vues de flotte. La vérification manuelle de chaque critère RGAA, un lecteur d’écran et Safari sur iPhone restent hors de cette recette.
+
+L’inventaire de code couvre 780 fichiers PHP applicatifs, 375 gabarits Twig, 73 contrôleurs Stimulus, 25 autres scripts JavaScript, 86 feuilles de style et 61 fichiers de configuration du catalogue. Le recensement distingue aussi 123 migrations, 249 fichiers de tests PHPUnit et 151 fichiers Playwright. La lecture détaillée cible les entrées réellement exercées, les contrôles d’accès, les requêtes groupées, les opérations différées et les états de formulaire.
+
+**Les 2 436 cas PHPUnit recensés sur le code corrigé ont réussi après les rejeux ciblés**, contre 2 427 cas recensés lors du premier audit. Cela représente 449 cas contrôleur, 1 059 d’intégration, 364 de service, 19 de rendu Twig et 545 unitaires. Les pilotes de courriel de création et de récupération administrative ont utilisé une capture SMTP privée. Les deux tests qui ont nécessité un diagnostic sont décrits plus bas. Doctrine valide le schéma résultant de 123 migrations sur une base neuve. La compilation des assets, les contrôles de syntaxe et du conteneur, 23 tests Python d’outillage et trois tests JavaScript de quantité ont également réussi.
+
+## Ce qui a été rejoué en dehors des écrans corrigés
+
+| Domaine | Comportement vérifié sur les données de test |
+| --- | --- |
+| Économie des colonies | Les coûts et la production des bâtiments ont été comparés sur plusieurs rangs et positions. Le stock obtenu après une heure correspond au calcul de production. |
+| Compte et administration | Un jeton de réinitialisation expiré est refusé. Le diagnostic d’un compte distingue jeton absent, expiré, actif et confirmé. Consulter le diagnostic préserve les jetons. |
+| Flottes et combat | Le parcours navigateur envoie une sonde vers un PNJ puis ouvre son rapport privé. Le devis de flotte reçoit les trois rangs choisis avec et sans JavaScript. À Northpol, une flotte présentée deux fois ne tire qu’une fois. |
+| Hall de guilde | Le test exerce la réserve de parts pendant le financement. Un Hall posé peut recevoir les matériaux du premier entrepôt. L’électricité reste exclue du stock partagé. |
+| Bourse et récompenses | L’ouverture du marché par l’administrateur puis l’aller-retour du joueur passent par la file d’envoi et le gestionnaire. Deux demandes simultanées de récompense quotidienne aboutissent à un reçu et un objet d’inventaire. |
+| Classement et progression | Un changement de formule reconstruit un classement existant et le compare au précédent. Le guide différencie un rang acquis, des prérequis remplis et un rang indisponible. |
+| Pages publiques | Les tests de référencement contrôlent la liste des pages canoniques accessibles aux robots. La recette mobile admin vérifie la navigation au clavier et le repli sans JavaScript. |
+
+Le relevé nominatif joint au rapport donne le fichier et le résultat de chaque cas. Pour vérifier ces exemples dans le dépôt, voir les [tests contrôleur](../app/tests/Controller), [tests d’intégration](../app/tests/Integration) et [parcours navigateur](../app/tests/browser).
+
+## Corrections et vérifications par lot
+
+| Lot | Résultat et vérification | Revue |
+| --- | --- | --- |
+| 1. Changement de colonie | Compositions, Rapports et Stationner gardent la vue choisie. Le nouveau hangar et les stocks du Dépôt alimentent le devis. Le serveur refuse le vaisseau absent. Six transitions à 390 et 1920 px, avec des essais complémentaires pour la carte, le simulateur et les éléments verrouillés. | [PR 297](https://github.com/c41m07/genesis-reborn/pull/297) |
+| 2. Suivi des missions | Northpol quitte le compteur des missions en cours après résolution. Les missions de Voraclys et du Hall gardent leurs états. L’exploitation distingue jeton manquant, retard et cumul des deux. | [PR 287](https://github.com/c41m07/genesis-reborn/pull/287) |
+| 3. Séquenceur et transport | Les armes principales et secondaires peuvent chacune obtenir un tir supplémentaire pour un tir de base. Ce tir supplémentaire ne déclenche pas une nouvelle salve. Les fiches de transport distinguent la livraison à un tiers du transfert personnel intergalactique. | [PR 288](https://github.com/c41m07/genesis-reborn/pull/288) |
+| 4. Plans du Hall | Le 31ᵉ plan est accessible en page 2 et par son lien direct. Les vérifications couvrent le lancement, son rejeu, la clôture du plan, le membre ordinaire et le Centre rival. | [PR 295](https://github.com/c41m07/genesis-reborn/pull/295) |
+| 5. Recherche | Un message se retrouve par le nom historique qui y figure. Après une période inversée, les dates et filtres restent renseignés dans Messages et Rapports. Le parcours vérifie aussi l’anonymisation et la confidentialité des conversations. | [PR 289](https://github.com/c41m07/genesis-reborn/pull/289) |
+| 6. Feedback | Un titre composé d’espaces renvoie au résumé avec le focus et garde le message. En thème clair, sans JavaScript, à 390 × 844, le titre est à 471 px entre la barre à 388 px et la navigation à 782 px. Les essais couvrent aussi clavier, toucher, thème sombre et ordinateur. | [PR 296](https://github.com/c41m07/genesis-reborn/pull/296) |
+| 7. Catalogues | Le premier nom et le premier prix sont lisibles sur les quatre écrans à 390 × 900. Le volet Affichage regroupe les préférences et la file reste en tête. | [PR 291](https://github.com/c41m07/genesis-reborn/pull/291) |
+| 8. Galaxie mobile | Le choix de vue et la recherche restent utilisables au clavier à 320 et 390 px. Le parcours de la carte vérifie aussi la sélection d’un système, les gestes sur le globe et le retour à la liste. | [PR 292](https://github.com/c41m07/genesis-reborn/pull/292) |
+| 9. Textes et informations publiques | Les descriptions des recherches précisent le bénéfice du rang. Les Réservoirs contiennent davantage d’hydrogène. Seule la part qui dépasse leur capacité occupe de la place en soute et le trajet consomme autant d’hydrogène. L’aide au vaisseau de colonisation suit la mission choisie. Premiers pas garde son lien vers la mine. | [PR 293](https://github.com/c41m07/genesis-reborn/pull/293) |
+| 10. Relations des flottes | Les trajets de 1, 10 et 50 propriétaires et leurs règles de visibilité ont été comparés sur la même carte. Une carte vide conserve le marqueur de combat indépendant et le filtre de guilde lorsqu’il est disponible. | [PR 290](https://github.com/c41m07/genesis-reborn/pull/290) |
+| 11a. Pages publiques | La connexion charge quatre feuilles, 53 138 octets gzip contre 124 951. Les comparaisons de dix écrans à 390 et 1440 px, thèmes clair et sombre, incluent la géométrie des contrôles et les styles de focus. | [PR 294](https://github.com/c41m07/genesis-reborn/pull/294) |
+| 11b. Rendu du chantier | Sur téléphone, le navigateur peut attendre que les cartes éloignées approchent pour calculer leur mise en page. Le HTML contient toujours tous les rangs, les prérequis, les boutons et les liens. | [PR 299](https://github.com/c41m07/genesis-reborn/pull/299) |
+| 12. Fiabilité des tests | Les vérifications concurrentes du Hall utilisent le même barème dans les deux processus. Northpol utilise le DNS du projet de test et les scénarios Bourse sont séparés. Le contre-audit a aussi rendu déterministe le test de changement de barème sur Turbo. | [PR 298](https://github.com/c41m07/genesis-reborn/pull/298) |
+
+Les branches de correction sont ouvertes vers `dev`. Le jeu de corrections réuni pour la recette porte la révision `11751c43`. La CI d’ensemble et les contrôles par PR permettent de suivre les résultats avant fusion. [Vérifications de la branche d’ensemble](https://github.com/c41m07/genesis-reborn/actions/workflows/ci.yml?query=branch%3Afix%2Fcorrections-audit-decembre)
+
+## Ce que la contre-revue a ajouté
+
+- Le panorama multi-galaxie envoyait l’identifiant de la galaxie de référence lors du changement de colonie. Le formulaire transmet désormais le mode global.
+- Le simulateur perdait le calcul affiché. Le sélecteur conserve sa clé et le contrôleur revalide l’accès. Le test fait réellement traiter la simulation par le worker.
+- Les vaisseaux verrouillés disparaissaient si leur affichage avait été demandé depuis le lien du chantier. Le sélecteur transporte désormais les valeurs explicites 0 et 1. Une fiche ouverte et un ancien devis sont propres à la colonie d’origine.
+- Sur la carte vide, charger les relations du lecteur ajoutait du travail même lorsque les guildes étaient désactivées. La même route passe de 87 à 83 commandes SQL, tout en conservant l’affichage d’une bataille observée.
+- Sur Turbo, la première construction du scénario de changement de barème pouvait se terminer avant le second achat. Le test utilise désormais une horloge fixe et vérifie aussi ce qui se produit une seconde plus tard. Deux exécutions indépendantes ont réussi avec dix assertions chacune.
+
+Le pilote navigateur facultatif du Hall a révélé un autre décalage. Il attendait un premier don de 16 puis deux dons de 8. Son propre barème fixe un objectif de 32 et réserve 5 points à chacun des deux autres commandants. Le maximum correct est donc 22. Après les trois dons, le scénario cherchait aussi un Atelier absent de sa configuration de test. La recette corrigée finance et installe le Hall, ouvre l’Atelier et le Dépôt, puis retrouve la station sur la carte et ouvre le profil de guilde au clavier. Sur la branche livrée, elle passe en 35,1 s avec le délai d’origine de 60 s et ses douze captures. [PR 301](https://github.com/c41m07/genesis-reborn/pull/301)
+
+## Exploitation et coûts de lecture
+
+À 50 transports appartenant à 50 commandants distincts, la carte passe de **259 à 110 commandes SQL**. Avec un seul propriétaire pour les 50 transports, elle passe de **97 à 95**. Les deux versions rendent les 50 trajets. La comparaison emploie la même graine pour le tirage des colonies. Le premier audit comptait 253 commandes à 50 propriétaires avec un tirage libre. [Protocole et trois volumes](LATENCE_PARCOURS_JOUEURS.md)
+
+Le suivi des missions montre les défenses de Northpol en attente de leur vague ainsi que les opérations de Voraclys et du Hall. Dans Exploitation, une absence de jeton de départ et un dépassement du délai peuvent être lus séparément ou sur la même ligne. [Diagnostic d’exploitation](ADMIN_EXPLOITATION_DIAGNOSTIC.md)
+
+## Premier rendu du chantier et du guide
+
+Médianes sur cinq ouvertures par condition à 390 × 900. Le premier affichage correspond au premier contenu peint (FCP). Le volume réseau inclut le document, les styles, les scripts et les images.
+
+| Écran et cache | Premier contenu avant → après | Calcul de mise en page avant → après | Transfert avant → après |
+| --- | ---: | ---: | ---: |
+| Chantier, à froid | 1 948 → 1 512 ms | 1 331 → 525 ms | 2 073 058 → 1 546 864 octets |
+| Chantier, à chaud | 1 700 → 1 184 ms | 1 223 → 313 ms | 60 569 → 60 729 octets |
+| Guide, à froid | 1 296 → 944 ms | 495 → 538 ms | 22 855 122 → 22 855 909 octets |
+| Guide, à chaud | 616 → 816 ms | 314 → 323 ms | 44 912 → 44 829 octets |
+
+Le chantier conserve ses 13 227 éléments HTML (13 222 avant), le guide ses 3 842. La charge de la machine varie entre deux séries. Pour isoler l’effet du CSS, un second essai a alterné les deux variantes sur le même chantier corrigé et avec le cache désactivé. Sur trois passages par variante, différer la mise en page des cartes éloignées a ramené sa médiane de 1 432 à 629 ms. Le premier contenu est apparu à 1 944 ms contre 2 712 ms. Le test du dernier rang a vérifié que son titre restait visible et accessible sous les barres fixes, y compris via son lien direct sans JavaScript. À 390 × 900, le titre du Collecteur d’hydrogène apparaît entre 492 et 532 px, la barre du haut se terminant à 439 px. Échap rend le focus au bouton après lecture de la fiche.
+
+Le chantier peut donc garder les fiches dans le document pour le clavier, les liens directs et la lecture sans JavaScript. Sur le guide, la première économie à rechercher concerne le poids des illustrations.
+
+## Un défaut découvert dans la supervision
+
+**Le bilan d’exploitation peut rester au vert quand le worker du simulateur de combat s’arrête.** Le conteneur dispose de son propre contrôle de santé. La synthèse administrative et la commande d’alerte suivent trois autres processus. Avec le même relevé synthétique, faire passer `simulation-worker` de `running` à `exited` laisse les huit conditions de la synthèse au vert. Un exploitant qui consulte uniquement cette synthèse pourrait donc manquer la raison pour laquelle des calculs restent en attente.
+
+Le correctif proposé consiste à rattacher la ligne du simulateur à son nom de service dans la collecte Docker, l’évaluation et la page d’exploitation. La recette devrait couvrir le signal récent, le signal ancien, l’arrêt explicite et l’absence de relevé. [Configuration du conteneur](../docker/compose.prod.yaml) · [Collecte administrative](../app/src/Service/Admin/AdminOperationsService.php) · [Lecture de l’état Docker](../app/src/Command/OperationsCheckCommand.php) · [Évaluation des alertes](../app/src/Service/Operations/AlertEvaluator.php)
+
+## Guide technologique sur mobile
+
+Le guide sert les illustrations originales dans ses vignettes. Les 157 fichiers standards du catalogue font 1448 × 1086 pixels. Une partie dispose déjà d’une version à 768 px. La feuille du guide prévoit aussi des vignettes de 62 à 78 px de haut. Sur la révision témoin, à 390 × 900 et à cache froid, les seules images du catalogue représentent **22 557 036 octets par ouverture en médiane** sur cinq ouvertures. La version corrigée renvoie les mêmes 50 images et le même volume à froid. Elles restent en cache aux cinq passages à chaud. Le document HTML compressé est plus de 500 fois plus petit que ces images.
+
+Dans le relevé complémentaire à 390 × 844, 20 vignettes avaient une boîte de 76 × 78 px après filtrage. Les 30 autres images avaient déjà été chargées pour des cartes ensuite masquées, soit 15,54 Mo.
+
+La priorité pour le premier passage est de servir au guide des images adaptées à la taille affichée et à la densité de l’écran. Le catalogue et les écrans de détail peuvent continuer à utiliser les illustrations en grande taille. Une vérification réaliste doit ouvrir le premier écran à cache froid, changer de domaine, rechercher un rang verrouillé, puis consulter une fiche. [Images du guide](../app/templates/ui/technology_tree.html.twig) · [Dimensions des vignettes](../app/assets/styles/guide-objectifs.css)
+
+## Décisions qui nécessitent le propriétaire ou l’exploitant
+
+- Les mentions légales, les CGU, la confidentialité et les cookies ont été comparés à leurs aperçus administratifs. Les divergences et leurs responsables figurent dans [le tableau de préparation juridique](BROUILLONS_JURIDIQUES.md). La publication et la date d’entrée en vigueur attendent la validation des informations.
+- Pour la cadence des tâches du VPS et l’âge de la copie de sauvegarde hors site, **planification non vérifiable depuis le dépôt**. La restauration locale a comparé 118 tables sur deux instances jetables. [Procédure d’exploitation](EXPLOITATION.md) · [Sauvegardes](SAUVEGARDES.md)
