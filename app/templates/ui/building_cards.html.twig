@@ -22,7 +22,7 @@
     {% set accessible = ranks|filter(card => not card.failures or card.maximum) %}
     {% set familyLabel = catalog_filter_options[group][category] %}
     {% set familyIcon = catalog_family_icon(group, definition, category) %}
-    <article class="panel catalog-card card--{{ group }} building-card" data-building-catalog-target="family" data-slug="{{ slug }}" data-catalog-filter-target="card" data-category="{{ category }}" data-catalog-visible="{{ show_locked_items or accessible ? 'true' : 'false' }}" {% if not show_locked_items and not accessible %}hidden{% endif %}>
+    <article class="panel catalog-card card--{{ group }} building-card" data-building-catalog-target="family" data-slug="{{ slug }}" data-catalog-filter-target="card" data-category="{{ category }}"{% if definition.economic_unit is defined %} data-economic-unit{% endif %} data-catalog-visible="{{ show_locked_items or accessible ? 'true' : 'false' }}" {% if not show_locked_items and not accessible %}hidden{% endif %}>
         <nav class="building-rank-tabs" aria-label="Rangs de {{ definition.label }}">
             {% for card in ranks %}
                 {% set locked = card.failures and not card.maximum %}

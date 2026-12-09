@@ -345,9 +345,14 @@ test('Fidélité catalogues : même composition en Full HD et actions lisibles s
                     }
                 }
                 // Une capture correspond à la taille CSS affichée, pas à la page déroulée.
-                await cards.locator('.building-rank:not([hidden]) .catalog-card-art img').evaluateAll(images =>
-                    Promise.all(images.slice(0, 4).map(image => image.decode())),
-                );
+                await cards.locator('.building-rank:not([hidden]) .catalog-card-art img').evaluateAll(async images => {
+                    const position = { left: scrollX, top: scrollY, behavior: 'instant' };
+                    for (const image of images.slice(0, 4)) {
+                        image.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                        await image.decode();
+                    }
+                    scrollTo(position);
+                });
                 await page.screenshot({ path: info.outputPath('CATALOGUE_' + section + '_' + theme + '_' + width + '.png'), animations: 'disabled', fullPage: false, scale: 'css' });
                 if (width === 390 && theme === 'dark') {
                     await panel.locator('.catalogue-card-identity').scrollIntoViewIfNeeded();
@@ -477,36 +482,47 @@ test('Sur mobile, les ressources et la file partagent un volet sans modifier les
     await expect(queue).toHaveCount(0);
 });
 
+async function expectUncoveredHeading(rank) {
+    const title = rank.getByRole('heading').first();
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => title.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        const top = element.ownerDocument.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return element.contains(top);
+    })).toBe(true);
+}
+
 test('Chantier mobile : atteindre un rang éloigné et lire sa fiche au clavier', async ({ page, browser }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     const user = await enter(page, { starter: true });
     const path = user.path + '?section=ships&showLockedItems=1';
     await page.goto(path);
-    const family = page.locator('.building-card.card--ships').last();
-    await expect(family).toHaveCSS('content-visibility', 'auto');
-    const rank = family.locator('[data-building-catalog-target=panel][data-tier=superior]');
-    const id = await rank.getAttribute('id');
-    await page.goto(path + '&focusItem=1#' + id);
-    const info = rank.getByRole('button', { name: /Informations sur/ });
-    await expect(info).toBeVisible();
-    await info.focus();
-    await info.press('Enter');
-    const dialog = rank.getByRole('dialog');
-    await expect(dialog).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(info).toBeFocused();
+    const lastFamily = page.locator('.building-card.card--ships').last();
+    const deferredFamily = page.locator('.building-card.card--ships:not([data-economic-unit])').last();
+    await expect(deferredFamily).toHaveCSS('content-visibility', 'auto');
+    await expect(page.locator('.building-card[data-slug=hydrogen_collector]')).toHaveCSS('content-visibility', 'visible');
+    await expect(page.locator('.building-card[data-slug=solar_satellite]')).toHaveCSS('content-visibility', 'visible');
+
     const native = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 900 }, storageState: await page.context().storageState() });
     try {
         const document = await native.newPage();
-        await document.goto(path + '#' + id);
-        await document.evaluate(() => window.document.fonts.ready);
-        const title = document.locator('#' + id).getByRole('heading').first();
-        await expect(title).toBeInViewport({ratio: 1});
-        await expect.poll(() => title.evaluate(element => {
-            const rect = element.getBoundingClientRect();
-            const top = element.ownerDocument.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-            return element.contains(top);
-        })).toBe(true);
+        for (const family of [deferredFamily, lastFamily]) {
+            const rank = family.locator('[data-building-catalog-target=panel][data-tier=superior]');
+            const id = await rank.getAttribute('id');
+            await page.goto(path + '&focusItem=1#' + id);
+            await expectUncoveredHeading(rank);
+            const info = rank.getByRole('button', { name: /Informations sur/ });
+            await expect(info).toBeVisible();
+            await info.focus();
+            await info.press('Enter');
+            await expect(rank.getByRole('dialog')).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(info).toBeFocused();
+
+            await document.goto(path + '#' + id);
+            await document.evaluate(() => window.document.fonts.ready);
+            await expectUncoveredHeading(document.locator('#' + id));
+        }
     } finally {
         await native.close();
     }
