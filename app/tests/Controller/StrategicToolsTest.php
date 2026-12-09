@@ -293,6 +293,18 @@ final class StrategicToolsTest extends WebTestCase
             self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM '.$table));
         }
 
+        $member = $this->em->find(\App\Entity\PlayerUniverse::class, $this->owner->currentPlayerUniverse->id);
+        $free = static::getContainer()->get(\App\Repository\GameRepository::class)->planets($member->universe, null, true);
+        $otherColony = array_values(array_filter($free, static fn (Planet $planet): bool => !$planet->npcPlanet))[0];
+        $otherColony->acquireBy($member, new \DateTimeImmutable('2026-12-09 12:00:00 UTC'));
+        $this->em->flush();
+        $page = $this->client->request('GET', $url);
+        $menu = $page->filter('[data-live-region="colony-selector"] form')->form();
+        $this->client->submit($menu, ['colony' => (string) $otherColony->id]);
+        self::assertResponseRedirects($url.'#simulation-result', 303);
+        $this->client->followRedirect();
+        self::assertSelectorExists('#sidebar-colony option[selected][value="'.$otherColony->id.'"]');
+        self::assertSelectorCount(10, '.simulation-trial');
         foreach ([$this->other, $this->foreign] as $player) {
             $this->client->loginUser($player);
             $this->client->request('GET', $url);
