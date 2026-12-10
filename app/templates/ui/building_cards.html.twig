@@ -138,7 +138,7 @@
                         </dl>
                     {% endif %}
                     {% if leveled %}
-                        {% include 'ui/core_catalogue_gain.html.twig' %}
+                        {% include 'ui/core_catalogue_gain.html.twig' with {showAllEffects: group == 'technologies'} %}
                     {% else %}
                         {% include 'ui/core_construction_benefit.html.twig' %}
                     {% endif %}

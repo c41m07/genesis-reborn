@@ -4,7 +4,7 @@ namespace App\Tests\Service;
 
 use App\Entity\{Galaxy, Planet, SolarSystem, Universe};
 use App\Service\Catalog\GameCatalog;
-use App\Service\Colony\CatalogueDetails;
+use App\Service\Colony\{CatalogueDetails, CatalogueInsights};
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class ResearchCatalogueCopyTest extends KernelTestCase
@@ -46,8 +46,64 @@ final class ResearchCatalogueCopyTest extends KernelTestCase
         self::assertStringContainsString('Chaque niveau acquis ajoute une place', $colonization['Progression des rangs']);
         self::assertStringContainsString('+35 % par niveau du niveau 2 au 5', $colonization['Prix en matériaux']);
         self::assertStringNotContainsString('du niveau 6', $colonization['Prix en matériaux']);
-        self::assertArrayHasKey('Niveau unique', $sections('intergalactic_navigation', 'basic'));
+        self::assertStringContainsString('niveau 5 uniquement', $sections('intergalactic_navigation', 'basic')['Niveau unique']);
+        self::assertStringContainsString('5 min par niveau acquis', $sections('tactical_intelligence', 'superior')['Préavis d’attaque']);
+        self::assertStringContainsString('trois quarts du temps de vol', $sections('tactical_intelligence', 'superior')['Préavis d’attaque']);
+        self::assertStringContainsString('accélérer le travail restant', $support['Application']);
     }
+    public function testEveryResearchRankRendersEveryExpectedEffectOnTheCardAndTheSheet(): void
+    {
+        self::bootKernel();
+        $container = self::getContainer();
+        $catalog = $container->get(GameCatalog::class);
+        $insights = $container->get(CatalogueInsights::class);
+        $twig = $container->get('twig');
+        $universe = new Universe();
+        $universe->slug = 'omega-1';
+        $galaxy = new Galaxy();
+        $galaxy->universe = $universe;
+        $system = new SolarSystem();
+        $system->galaxy = $galaxy;
+        $planet = new Planet();
+        $planet->solarSystem = $system;
+        $planet->position = 5;
+
+        $expectedCounts = ['vector_propulsion' => 2, 'cryogenic_reserves' => 2, 'tactical_intelligence' => 3];
+        $count = 0;
+        foreach ($catalog->all('technologies') as $slug => $base) {
+            foreach (GameCatalog::availableTiers($base) as $tier) {
+                $d = $catalog->withTier($base, $tier);
+                $levels = [$slug => [$tier => 0]];
+                $benefits = $insights->benefits($d, 'technologies', 1, $planet, [], $levels);
+                self::assertCount($expectedCounts[$slug] ?? 1, $benefits, $slug.'/'.$tier);
+                $ui = ['d' => $d, 'showAllEffects' => true, 'maximumPending' => false,
+                    'card' => ['maximum' => false, 'target' => 1, 'benefits' => $benefits]];
+                $html = $twig->render('ui/core_catalogue_gain.html.twig', $ui);
+                self::assertSame(count($benefits), substr_count($html, 'class="core-catalogue-gain-label"'), $slug.'/'.$tier);
+                $projection = $insights->researchProjection($d, $planet, $levels, [], 1);
+                self::assertSame(array_column($benefits, 'label'), array_column($projection['rows'], 'label'), $slug.'/'.$tier);
+                $labels = array_map(static fn (array $row): string => $row['short_label'] ?? $row['label'], $benefits);
+                self::assertSame($labels, array_column($projection['rows'], 'short_label'), $slug.'/'.$tier);
+                $sheet = $twig->render('ui/catalogue_level_projection.html.twig', ['projection' => $projection]);
+                foreach ($labels as $label) {
+                    self::assertStringContainsString('>'.htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</th>', $sheet);
+                }
+
+                if ($slug === 'vector_propulsion') {
+                    self::assertSame(['Vitesse locale', 'Vitesse intersystème'], array_column($benefits, 'label'));
+                    $ship = $catalog->getTierForUniverse($universe, 'ships', 'fighter', $tier);
+                    $actual = $container->get(\App\Service\Combat\TechnologyEffectCalculator::class)
+                        ->applyToShips([$ship], [$slug => [$tier => 1]], $universe)[0];
+                    foreach (['speed_system', 'speed_galaxy'] as $index => $key) {
+                        self::assertEqualsWithDelta(100 * ($actual[$key] / $ship[$key] - 1), $benefits[$index]['after'], 1e-8);
+                    }
+                }
+                $count++;
+            }
+        }
+        self::assertSame(58, $count);
+    }
+
     public function testWikiAndRenderedProjectionHaveTheSamePublishedReference(): void
     {
         self::bootKernel();

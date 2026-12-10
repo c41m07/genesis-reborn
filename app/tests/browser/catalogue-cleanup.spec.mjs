@@ -57,9 +57,10 @@ test('Le catalogue affiche les gains par niveau, consommations et tourelles spé
     'engineering_foundations-basic': ['Durée réduite : bâtiments'],
     'nanomaterial_synthesis-basic': ['Coût réduit : bâtiments'],
     'naval_engineering-basic': ['Coût réduit : vaisseaux'],
-    'cryogenic_reserves-superior': ['Capacité du réservoir', 'Économie de carburant'],
+    'cryogenic_reserves-superior': ['Réservoir d’hydrogène', 'Économie de carburant'],
   };
   for (const [rank, expected] of Object.entries(condensedLabels)) {
+    await page.locator('#building-tab-'+rank).click();
     const labels = page.locator('#item-'+rank+' [data-catalogue-main-gain] .core-catalogue-gain-label');
     await expect(labels).toHaveText(expected);
     for (const label of await labels.all()) {

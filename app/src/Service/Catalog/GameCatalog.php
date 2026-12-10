@@ -395,6 +395,22 @@ final class GameCatalog
         return $factor;
     }
 
+    /** @return array{slug:string,tier?:string,level:int}|null */
+    public function researchMaterialPrerequisite(array $definition): ?array
+    {
+        $slug = $definition['material_cost_from_prerequisite'] ?? null;
+        if ($slug === null) {
+            return null;
+        }
+        $requirements = RequirementChecker::unlockRequirements($definition, $definition['_tier'] ?? 'basic');
+        $sources = array_values(array_filter($requirements['technologies'] ?? [], static fn (array $requirement): bool => $requirement['slug'] === $slug));
+        if (count($sources) !== 1) {
+            throw new \DomainException('Le prix de cette recherche doit référencer un seul niveau de prérequis.');
+        }
+
+        return $sources[0];
+    }
+
     public function costs(array $definition, int $level = 1, int $quantity = 1, ?string $operationGroup = null, ?array $definitions = null): array
     {
         return $this->materialQuote($definition, $level, $quantity, $operationGroup, $definitions, []);
@@ -413,6 +429,19 @@ final class GameCatalog
     {
         if($level<1||$quantity<1)throw new \InvalidArgumentException('Niveau ou quantité de coût invalide.');
         $tier=(string)($definition['_tier']??'basic');
+        if (($operationGroup === 'technologies' || $operationGroup === null)
+            && ($prerequisite = $this->researchMaterialPrerequisite($definition)) !== null) {
+            $key = 'technologies/'.$definition['slug'].'/'.$tier;
+            if (isset($ancestors[$key])) {
+                throw new \DomainException('Cycle de calcul du prix du prérequis de recherche.');
+            }
+            $ancestors[$key] = true;
+            $slug = $prerequisite['slug'];
+            $source = $definitions['technologies'][$slug] ?? $this->get('technologies', $slug);
+            $rank = $this->withTier($source, $prerequisite['tier'] ?? 'basic');
+
+            return $this->materialQuote($rank, $prerequisite['level'], $quantity, 'technologies', $definitions, $ancestors, $roundMaterials, $allowResearchBalance);
+        }
         $researchProfile = $operationGroup === 'technologies' && $allowResearchBalance ? $this->researchBalanceProfile($definition) : null;
         $profiles=$definition['cost_profiles']??null;
         if (!$allowResearchBalance && isset($definition['legacy_cost_profiles'][$tier])) {

@@ -18,7 +18,7 @@
         <tbody>
         {% for effect in projection.rows %}
             <tr>
-                <th scope="row">{{ effect.label }}</th>
+                <th scope="row"{% if effect.short_label is defined and effect.short_label != effect.label %} title="{{ effect.label }}"{% endif %}>{{ effect.short_label|default(effect.label) }}</th>
                 <td>{{ format.value(effect.acquired, effect.unit, effect.numeric is defined ? effect.numeric : true) }}</td>
                 {% if projection.has_queue %}<td>{{ format.value(effect.after_queue, effect.unit, effect.numeric is defined ? effect.numeric : true) }}</td>{% endif %}
                 {% if projection.target is not null %}<td>{{ format.value(effect.after_target, effect.unit, effect.numeric is defined ? effect.numeric : true) }}</td>{% endif %}

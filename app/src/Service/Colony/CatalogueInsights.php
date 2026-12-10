@@ -126,8 +126,8 @@ final class CatalogueInsights
         }
         if ($group === 'ships') {
             $shipBenefits = [
-                ['label' => 'Vitesse dans le système', 'value' => $definition['speed_system'] ?? 0, 'unit' => ''],
-                ['label' => 'Vitesse entre systèmes', 'value' => $definition['speed_galaxy'] ?? 0, 'unit' => ''],
+                ['label' => CatalogueEffectLabels::LOCAL_SPEED, 'value' => $definition['speed_system'] ?? 0, 'unit' => ''],
+                ['label' => CatalogueEffectLabels::INTERSYSTEM_SPEED, 'value' => $definition['speed_galaxy'] ?? 0, 'unit' => ''],
                 ['label' => 'Tirs principaux par round', 'text' => (float) ($definition['base_attack'] ?? 0) > 0 ? ($definition['shots_min'] ?? 0) . '–' . ($definition['shots_max'] ?? 0) : 'Aucun'],
                 $this->primaryAttackBenefit($definition),
                 ['label' => 'Structure', 'value' => $definition['hp'], 'unit' => ''],
@@ -136,8 +136,8 @@ final class CatalogueInsights
                 ['label' => 'Suivi de cible', 'value' => $definition['tracking'] ?? 0, 'unit' => '%'],
                 ['label' => 'Capacité d’esquive', 'value' => $definition['evasion'] ?? 0, 'unit' => '%'],
                 ['label' => 'Signature · faible = moins ciblé', 'value' => $definition['signature'] ?? 0, 'unit' => ''],
-                ['label' => 'Capacité de soute', 'value' => $definition['cargo_capacity'] ?? 0, 'unit' => 'unités'],
-                ['label' => 'Réservoir d’hydrogène', 'value' => $definition['fuel_capacity'] ?? 0, 'unit' => 'unités'],
+                ['label' => CatalogueEffectLabels::CARGO_CAPACITY, 'value' => $definition['cargo_capacity'] ?? 0, 'unit' => 'unités'],
+                ['label' => CatalogueEffectLabels::FUEL_CAPACITY, 'value' => $definition['fuel_capacity'] ?? 0, 'unit' => 'unités'],
             ];
             if (isset($definition['economic_unit'])) {
                 $economic = $definition['economic_unit'];
@@ -248,6 +248,7 @@ final class CatalogueInsights
             $numeric = isset($row['before']);
             $rows[] = [
                 'label' => $label,
+                'short_label' => $row['short_label'] ?? $label,
                 'unit' => $row['unit'] ?? '',
                 'numeric' => $numeric,
                 'acquired' => $actual[$label]['before'] ?? $actual[$label]['text'] ?? 0,
@@ -347,16 +348,16 @@ final class CatalogueInsights
                 $label = match ($stat) {
                     'hp' => 'Structure',
                     'shield' => 'Bouclier',
-                    'base_attack' => 'Attaque',
+                    'base_attack' => 'Dégâts des armes',
                     'precision' => 'Précision',
                     'tracking' => 'Suivi',
                     'evasion' => 'Esquive',
                     'signature' => 'Signature des vaisseaux et défenses',
                     'shots_min', 'shots_max' => 'Nombre de tirs',
-                    'speed_system' => 'Vitesse dans le système',
-                    'speed_galaxy' => 'Vitesse entre systèmes',
-                    'fuel_capacity' => 'Réservoir',
-                    'cargo_capacity' => 'Soute',
+                    'speed_system' => CatalogueEffectLabels::LOCAL_SPEED,
+                    'speed_galaxy' => CatalogueEffectLabels::INTERSYSTEM_SPEED,
+                    'fuel_capacity' => CatalogueEffectLabels::FUEL_CAPACITY,
+                    'cargo_capacity' => CatalogueEffectLabels::CARGO_CAPACITY,
                     default => $stat,
                 };
                 $factor = ($formula === 'percent' ? 100 : 1) * (($effect['direction'] ?? 'increase') === 'decrease' ? -1 : 1);
@@ -366,14 +367,9 @@ final class CatalogueInsights
                     default => '',
                 };
                 $result[] = [
-                    'label' => $stat === 'signature' ? $label : trim($label . ' ' . $scope),
-                    'short_label' => match ($stat) {
-                        'fuel_capacity' => 'Capacité du réservoir',
-                        'speed_system' => 'Vitesse locale',
-                        'speed_galaxy' => 'Vitesse intersystème',
-                        'signature' => 'Signature',
-                        default => $label,
-                    },
+                    'label' => in_array($stat, ['signature', 'speed_system', 'speed_galaxy', 'fuel_capacity', 'cargo_capacity'], true)
+                        ? $label : trim($label . ' ' . $scope),
+                    'short_label' => $stat === 'signature' ? 'Signature' : $label,
                     'before' => $before * $factor,
                     'after' => $after * $factor,
                     'unit' => $formula === 'percent' ? '%' : '',

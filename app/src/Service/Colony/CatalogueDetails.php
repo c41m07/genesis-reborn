@@ -140,19 +140,32 @@ final class CatalogueDetails
             'colonial_expansion' => 'Augmente le nombre total de colonies que vous pouvez posséder dans cet univers.',
             'signature_masking' => 'Réduit le risque de détection de vos sondes pendant une mission d’espionnage.',
             'intelligence_countermeasures' => 'Augmente le risque de détection des sondes qui espionnent vos colonies.',
-            'tactical_intelligence' => 'Améliore vos rapports d’espionnage et réduit les renseignements obtenus par les sondes adverses.',
+            'tactical_intelligence' => 'Améliore vos rapports d’espionnage, limite les renseignements adverses et prolonge le préavis d’attaque.',
             default => $itemDefinition['description'] ?? '',
         };
         if ($type === 'intergalactic_navigation') {
+            $price = $this->catalog->researchMaterialPrerequisite($itemDefinition);
+            $priceExplanation = $price === null ? [] : ['Le prix reprend exactement les matériaux de « '
+                . $this->catalog->getTierForUniverse($planet->solarSystem->galaxy->universe, 'technologies', $price['slug'], $price['tier'] ?? 'basic')['label']
+                . ' » au niveau ' . $price['level'] . ' uniquement. L’électricité dépend de la durée de cette recherche et du laboratoire.'];
             return ['intro' => $intro, 'scope' => $scope, 'sections' => [
                 $this->section('Niveau unique', [
                     'Le niveau 1 donne un accès permanent aux corridors ouverts dans cet univers. Un niveau simplement placé en file ne suffit pas.',
                     'Les missions, le carburant et la durée propres au trajet restent vérifiés avant chaque départ.',
+                    ...$priceExplanation,
                 ]),
             ]];
         }
         if (in_array($slug, ['signature_masking', 'intelligence_countermeasures', 'tactical_intelligence'], true)) {
             $sections = $this->espionageSections();
+            if ($slug === 'tactical_intelligence') {
+                $baseMinutes = \App\Service\Fleet\AttackDetection::warningSeconds(0, PHP_INT_MAX) / 60;
+                $gainMinutes = \App\Service\Fleet\AttackDetection::warningSeconds(1, PHP_INT_MAX) / 60 - $baseMinutes;
+                $sections[] = $this->section('Préavis d’attaque', [
+                    'Le préavis théorique part de ' . $baseMinutes . ' min et augmente de ' . $gainMinutes . ' min par niveau acquis, quel que soit le rang. Contrairement à l’espionnage, les niveaux des trois rangs sont additionnés sans pondération.',
+                    'Le préavis réel ne dépasse pas les trois quarts du temps de vol. Mettre la recherche en file ne suffit pas pour obtenir le bonus.',
+                ]);
+            }
         } elseif ($type === 'stat_bonus') {
             $paragraphs = match ($effect['stat'] ?? '') {
                 'precision', 'tracking', 'evasion' => ['La précision et le suivi de l’attaquant sont opposés à l’esquive de la cible. Le rang des unités intervient également. Le coefficient de contre multiplie ensuite la chance calculée ; les chances finales restent comprises entre 15 % et 95 %.', 'Le bonus augmente la statistique concernée. Une hausse de précision ou de suivi n’ajoute pas directement autant de points aux chances finales de toucher.', 'Un bonus proportionnel ne modifie pas une statistique de départ égale à zéro.'],
@@ -172,7 +185,7 @@ final class CatalogueDetails
         } elseif ($type === 'planet_limit') {
             $sections[] = $this->colonizationSection($itemDefinition, $target, $planet, $levels);
         } elseif (in_array($type, ['time_discount', 'cost_discount'], true)) {
-            $sections[] = $this->section('Application', [$type === 'time_discount' ? 'La réduction est calculée au lancement de chaque nouvelle construction de bâtiment.' : 'La réduction est calculée au lancement de chaque nouvelle construction concernée, sur les ressources facturées. Les montants sont arrondis vers le haut.', 'Les opérations déjà en file conservent leur coût payé et leur durée enregistrée.', ($effect['targets'] ?? '') === 'ships' ? 'Les défenses et les bâtiments ne bénéficient pas de cette réduction.' : 'Les recherches, vaisseaux et défenses ne bénéficient pas de cette réduction.']);
+            $sections[] = $this->section('Application', [$type === 'time_discount' ? 'La réduction de durée s’applique aux nouvelles constructions de bâtiments. Lorsqu’un niveau de recherche se termine, il peut aussi accélérer le travail restant des chantiers en cours qui prennent en charge le suivi dynamique.' : 'La réduction est calculée au lancement de chaque nouvelle construction concernée, sur les ressources facturées. Les montants sont arrondis vers le haut.', 'Le coût déjà payé n’est pas recalculé.', ($effect['targets'] ?? '') === 'ships' ? 'Les défenses et les bâtiments ne bénéficient pas de cette réduction.' : 'Les recherches, vaisseaux et défenses ne bénéficient pas de cette réduction.']);
         }
         $profile = $this->catalog->researchBalanceProfile($itemDefinition);
         $weights = $this->catalog->researchLinearWeights($itemDefinition);
@@ -273,9 +286,12 @@ final class CatalogueDetails
         $effect = $itemDefinition['effect'] ?? [];
         $tierCaps = $effect['tier_max_levels'] ?? [];
         $tierCap = (int) ($tierCaps[$itemDefinition['_tier']] ?? $itemDefinition['max_level'] ?? 25);
-        $caps = 'Basique 5, Intermédiaire 10, Supérieur 15';
+        $caps = [];
+        foreach (['basic' => 'Basique', 'intermediate' => 'Intermédiaire', 'superior' => 'Supérieur'] as $rank => $label) {
+            $caps[] = $label . ' ' . (int) ($tierCaps[$rank] ?? 0);
+        }
         $universe = $this->catalog->forUniverse($planet->solarSystem->galaxy->universe);
-        $cap = (int) $universe['limits']['max_planets'];
+        $cap = min((int) $universe['limits']['max_planets'], (int) ($effect['max_planets'] ?? $universe['limits']['max_planets']));
         $limit = fn(array $ranks): int => GameCatalog::colonyLimit($ranks, $effect, $cap);
         $after = $ranks;
         $after[$itemDefinition['_tier']] = min($target, $tierCap);
@@ -284,7 +300,7 @@ final class CatalogueDetails
         $capped = $target > $tierCap;
         return $this->section('Emplacements de colonies', [
             'Chaque niveau ajoute directement +1 emplacement de colonie.',
-            'Limites : ' . $caps . '. Maximum : 31 planètes au total, planète de départ incluse.',
+            'Limites : ' . implode(', ', $caps) . '. Maximum : ' . $cap . ' planètes au total, planète de départ incluse.',
             $current >= $cap ? 'Le plafond de cet univers est atteint.' : ($capped ? 'Ce rang ne propose plus de niveau suivant.' : ($next > $current ? 'Le prochain niveau apporte +1 emplacement.' : 'Le plafond global est atteint.')),
             'La planète de départ, les colonies fondées et les planètes conquises occupent toutes un emplacement.',
             'Fonder une colonie exige une planète vierge connue et consomme un vaisseau colonie. Une conquête exige un vaisseau colonie survivant et une cible PNJ conquérable.',
@@ -333,10 +349,10 @@ final class CatalogueDetails
         }
         if (!$defense && ($itemDefinition['mobile'] ?? true)) {
             foreach ([
-                'speed_system' => ['Vitesse dans le système', 'indice', 2],
-                'speed_galaxy' => ['Vitesse entre systèmes', 'indice', 2],
-                'cargo_capacity' => ['Soute avant chargement', 'unités', 2],
-                'fuel_capacity' => ['Réservoir d’hydrogène', 'unités', 2],
+                'speed_system' => [CatalogueEffectLabels::LOCAL_SPEED, 'indice', 2],
+                'speed_galaxy' => [CatalogueEffectLabels::INTERSYSTEM_SPEED, 'indice', 2],
+                'cargo_capacity' => [CatalogueEffectLabels::CARGO_CAPACITY, 'unités', 2],
+                'fuel_capacity' => [CatalogueEffectLabels::FUEL_CAPACITY, 'unités', 2],
                 'fuel_travel_system' => ['Carburant dans le système', 'H / unité de distance', 6],
                 'fuel_travel_galaxy' => ['Carburant entre systèmes', 'H / unité de distance', 6],
                 'fuel_orbit' => ['Carburant en orbite', 'H / h', 6],

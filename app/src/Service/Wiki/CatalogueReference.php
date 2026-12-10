@@ -57,6 +57,12 @@ final class CatalogueReference
                 }
             }
         }
+        $navigationPrice = $this->catalog->researchMaterialPrerequisite($this->catalog->get('technologies', 'intergalactic_navigation'));
+        if ($navigationPrice !== null) {
+            $propulsion = $this->catalog->withTier($this->catalog->get('technologies', $navigationPrice['slug']), $navigationPrice['tier'] ?? 'basic');
+            $bars[] = 'Navigation intergalactique : mêmes matériaux que « ' . $propulsion['label'] . ' » au niveau '
+                . $navigationPrice['level'] . '. L’électricité suit la durée de la Navigation.';
+        }
         $section['calculations'][] = [
             'title' => 'Barème de référence des recherches',
             'explanation' => 'Le coût d’entrée aux rangs Intermédiaire et Supérieur vaut ' . $this->number($rules['research_rank_entry_material_percent']) . ' % du prix du seul niveau requis du rang précédent de la même famille, hors électricité. Les niveaux précédents ne sont pas cumulés.',

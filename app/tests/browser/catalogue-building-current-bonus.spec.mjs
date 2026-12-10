@@ -90,6 +90,9 @@ test('À la limite, le tableau des docks et des recherches conserve tous les eff
   const read = async (section, slug, label, tier = 'basic') => {
     const hash = 'item-'+slug+'-'+tier;
     await page.goto(colony+'?section='+section+'&showLockedItems=1&focusItem=1#'+hash);
+    if (slug === 'vector_propulsion') {
+      await expect(page.locator('#'+hash+' .core-catalogue-gain-label')).toHaveText(['Vitesse locale', 'Vitesse intersystème']);
+    }
     const opener = page.locator('#'+hash).getByRole('button', { name: 'Informations sur '+label, exact: true });
     const dialog = page.getByRole('dialog', { name: label, exact: true });
     const rank = page.locator('#building-tab-'+slug+'-'+tier);
@@ -116,7 +119,7 @@ test('À la limite, le tableau des docks et des recherches conserve tous les eff
   await page.setViewportSize({ width: 390, height: 844 });
   const propulsion = await read('technologies', 'vector_propulsion', 'Propulseurs vectoriels');
   await expect(propulsion.dialog).toContainText('Maximum en file');
-  await expect(propulsion.table.getByRole('rowheader')).toHaveText([/Vitesse dans le système/, /Vitesse entre systèmes/]);
+  await expect(propulsion.table.getByRole('rowheader')).toHaveText(['Vitesse locale', 'Vitesse intersystème']);
   // Les deux vitesses distinguent les 24 niveaux acquis et le niveau 25 en file.
   await expect(propulsion.table.getByRole('cell')).toHaveText(['4,8 %', '5 %', '4,8 %', '5 %']);
   const bounds = await propulsion.dialog.boundingBox();
@@ -125,6 +128,6 @@ test('À la limite, le tableau des docks et des recherches conserve tous les eff
   await propulsion.close();
 
   const colonisation = await read('technologies', 'colonial_expansion', 'Protocoles de colonisation');
-  await expect(colonisation.table.getByRole('row', { name: /^Limite totale de planètes/ }).getByRole('cell')).toHaveText('6 planètes');
+  await expect(colonisation.table.getByRole('row', { name: /^Limite de planètes/ }).getByRole('cell')).toHaveText('6 planètes');
   await colonisation.close();
 });

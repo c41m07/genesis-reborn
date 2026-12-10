@@ -26,6 +26,32 @@ final class ResearchBalanceTest extends TestCase
         self::assertEqualsCanonicalizing(array_keys($catalog->all('technologies')), $families);
     }
 
+    public function testIntergalacticNavigationUsesExactlyTheMaterialsOfItsPrerequisiteLevel(): void
+    {
+        $catalog = $this->catalog();
+        $calculator = new OperationCalculator($catalog);
+        $universe = new Universe();
+        $universe->slug = 'research-test';
+        $universe->name = 'Recherche';
+        foreach ([5, 6] as $requiredLevel) {
+            $universe->gameSettings = ['catalog_overrides' => ['technologies' => [
+                'intergalactic_navigation' => ['tier_unlock_requirements' => ['basic' => ['technologies' => [
+                    ['slug' => 'vector_propulsion', 'tier' => 'superior', 'level' => $requiredLevel],
+                ]]]],
+            ]]];
+            $config = $catalog->forUniverse($universe);
+            $nav = $catalog->getTierForUniverse($universe, 'technologies', 'intergalactic_navigation', 'basic');
+            $engine = $catalog->getTierForUniverse($universe, 'technologies', 'vector_propulsion', 'superior');
+            $materials = $catalog->costs($engine, $requiredLevel, 1, 'technologies', $config['catalog']);
+            self::assertNotSame($catalog->costs($engine, $requiredLevel - 1, 1, 'technologies', $config['catalog']), $materials);
+            self::assertSame($materials, $catalog->costs($nav, 1, 1, 'technologies', $config['catalog']));
+            $quote = $calculator->calculate($nav, 'technologies', 1, 1, [], $config);
+            self::assertSame($materials + ['electricity' => 72000], $quote['costs']);
+            self::assertSame(43200, $quote['duration']);
+            self::assertSame($quote['costs'], $calculator->calculateQueuePlan($nav, 'technologies', 1, 1, [], $config, [])['costs']);
+        }
+    }
+
     public function testLinearGainsGrowWithRankWithoutIncreasingOrdinaryCaps(): void
     {
         $catalog = $this->catalog();
