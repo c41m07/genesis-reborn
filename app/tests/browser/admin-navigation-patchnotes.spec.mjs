@@ -142,7 +142,7 @@ test('Maquette admin : cinq entrées, cartes de rubrique, fil d’Ariane et acc�
     ['players', 'Joueurs et modération', ['Guildes actives', 'Joueurs', 'Signalements', 'Feedbacks', 'Dossiers']],
     ['universe', 'Univers et activité', ['Univers', 'Alertes', 'Flottes et transports']],
     ['events', 'Animation', ['Contenus du jeu', 'Événements', 'Projets de guilde', 'Défis collectifs', 'Rotations hebdomadaires', 'Transmissions du Centre de commandement', 'Patchnotes']],
-    ['ops', 'Exploitation', ['Sécurité', 'Permissions', 'État des traitements', 'Sauvegardes', 'Journal des actions', 'Brouillons juridiques']],
+    ['ops', 'Exploitation', ['Sécurité', 'Permissions', 'Messages en échec', 'État des traitements', 'Sauvegardes', 'Journal des actions', 'Brouillons juridiques']],
   ];
   for (const [group, label, modules] of sections) {
     await navigation.getByRole('link', { name: new RegExp('^' + label) }).click();
@@ -156,7 +156,10 @@ test('Maquette admin : cinq entrées, cartes de rubrique, fil d’Ariane et acc�
       await expect(card('Projets de guilde')).toHaveAttribute('href', '/admin/projets-guilde');
       await expect(card('Transmissions du Centre de commandement')).toHaveAttribute('href', '/admin/transmissions');
     }
-    if (group === 'ops') await expect(card('Permissions')).toHaveAttribute('href', '/admin/permissions');
+    if (group === 'ops') {
+      await expect(card('Permissions')).toHaveAttribute('href', '/admin/permissions');
+      await expect(card('Messages en échec')).toHaveAttribute('href', '/admin/exploitation/messages-en-echec');
+    }
     await expect(navigation.locator('.admin-navigation-links')).toHaveCount(1);
     await expect(navigation.locator('.admin-primary-link[aria-current="page"]')).toHaveCount(1);
     await card(modules[0]).click();

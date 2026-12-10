@@ -10,6 +10,8 @@ final class AdminCapability
     public const FLEET_INTERVENE = 'ADMIN_CAPABILITY_FLEET_INTERVENE';
     public const SHIPS_GRANT = 'ADMIN_CAPABILITY_SHIPS_GRANT';
 
+    public const FAILED_TASKS = 'ADMIN_CAPABILITY_FAILED_TASKS';
+
     /** @return list<string> */
     public static function all(): array
     {
@@ -48,6 +50,12 @@ final class AdminCapability
                 'effect' => 'Échéance, rappel ou retour forcé éligible',
                 'scope' => 'Flotte sélectionnée dans son empire',
                 'safeguards' => 'Acteur revérifié sous verrou, version de mission, protection des combats, motif et clé anti-double envoi.',
+            ],
+            self::FAILED_TASKS => [
+                'label' => 'Traiter les messages en échec',
+                'effect' => 'Relance individuelle ou archivage motivé',
+                'scope' => 'Exploitation globale des workers du jeu',
+                'safeguards' => 'Administrateur actif, contrôle sous verrou, formulaire ciblé et journal.',
             ],
         ];
     }

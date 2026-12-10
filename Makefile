@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 DC = docker compose --env-file .env.local
 EXEC = $(DC) exec -T --user $(shell id -u):$(shell id -g) app
-.PHONY: help configure doctor validate build start stop down status logs shell console install install-php migrate import seed-demo test test-php test-python lint lint-schema lint-static assets watch verify-install test-browser backup restore ops-check backup-status test-backup empires-warn empires-preview empires-convert occupations-resume
+.PHONY: test-failed-transport help configure doctor validate build start stop down status logs shell console install install-php migrate import seed-demo test test-php test-python lint lint-schema lint-static assets watch verify-install test-browser backup restore ops-check backup-status test-backup empires-warn empires-preview empires-convert occupations-resume
 help: ## Afficher les commandes
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "%-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 configure: ## Générer les secrets locaux sans écraser l'existant
@@ -47,6 +47,8 @@ test-php: ## Exécuter PHPUnit (PHP_TEST_PATH facultatif)
 	$(DC) --profile test up -d --wait database-test
 	$(DC) exec -T --user root app chown -R $(shell id -u):$(shell id -g) var/cache
 	$(EXEC) php -d memory_limit=512M bin/phpunit $(PHP_TEST_PATH)
+test-failed-transport: ## Tester le registre sur MariaDB et RabbitMQ éphémères
+	bash scripts/test-failed-transport.sh
 test-python: ## Vérifier les scripts Python de sauvegarde
 	python3 -m unittest discover -s app/tests/scripts -p "test_backup*.py"
 lint-static: ## Vérifier PHP, Twig, YAML et conteneur sans contrôler le schéma SQL

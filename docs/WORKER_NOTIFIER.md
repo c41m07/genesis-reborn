@@ -45,7 +45,7 @@ Requête HTTP ou traitement métier
 | `relay` | Publier les échéances persistées vers Messenger | Outbox métier → transport `async` |
 | `worker` | Consommer `async` et exécuter les gestionnaires métier | RabbitMQ → services métier et MariaDB |
 | `notifier` | Publier les notifications persistées vers Mercure | Outbox de notifications → hub Mercure |
-| RabbitMQ | Transport AMQP des traitements différés et des messages en échec définitif | Messenger ↔ broker |
+| RabbitMQ | Transport des traitements différés et file historique des échecs en mode AMQP | Messenger ↔ broker |
 | Mercure | Distribuer les mises à jour privées aux abonnés autorisés | Publication HTTP → flux SSE |
 
 Le service Docker `notifier` utilise une commande applicative de relais. Il ne consomme pas RabbitMQ et n’utilise pas ici le composant Symfony Notifier. Les courriels de compte et les alertes d’exploitation, malgré la classe `Operations\AlertNotifier`, suivent des circuits distincts.
@@ -322,7 +322,7 @@ make console CMD='debug:messenger'
 make console CMD='messenger:stats async failed'
 ```
 
-`debug:messenger` vérifie l’enregistrement des messages et gestionnaires. Les statistiques des transports ne remplacent pas l’inspection de la topologie RabbitMQ, notamment pour les messages différés. Le transport AMQP d’échecs permet le comptage, mais n’implémente pas la consultation nécessaire à `messenger:failed:show` ; ne pas supposer que les commandes standard de consultation et de reprise sont utilisables telles quelles. Le diagnostic détaillé et une éventuelle reprise nécessitent l’accès adapté au broker ou une évolution du transport.
+`debug:messenger` vérifie l’enregistrement des messages et gestionnaires. Les statistiques des transports ne remplacent pas l’inspection de la topologie RabbitMQ, notamment pour les messages différés. Le transport AMQP d’échecs permet le comptage, mais n’implémente pas la consultation nécessaire à `messenger:failed:show` ; ne pas supposer que les commandes standard de consultation et de reprise sont utilisables telles quelles. Le registre MariaDB fournit le diagnostic et la reprise ciblée après activation. [Procédure des messages en échec](MESSAGES_EN_ECHEC.md).
 
 Pour des journaux bornés, sans suivre indéfiniment toute la stack :
 

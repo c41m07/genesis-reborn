@@ -69,7 +69,7 @@ Aucune recette réelle, migration, attribution, push, fusion ou publication.
 ## Finition : matrice consultable sans délégation
 
 Complexité 3/5. La page dédiée GET `/admin/permissions`, dans Exploitation,
-décrit les quatre capacités raccordées, leurs effets, leurs cibles et leurs
+décrit les capacités raccordées, leurs effets, leurs cibles et leurs
 garanties. Une page stable est préférable à un formulaire d'attribution fictif :
 consultation directe et rechargement restent possibles sans JavaScript.
 La liste fermée utilisée par la politique fournit aussi les lignes de la matrice.

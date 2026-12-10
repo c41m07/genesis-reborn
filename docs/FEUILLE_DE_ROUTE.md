@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Registre des messages en échec — 10 décembre 2026
+
+Lot proposé pour dev. Les relances individuelles concernent les arrivées de flotte et le relevé Avent. La mise en service sur une instance existante exige une sauvegarde vérifiée, une migration autorisée et un rapprochement de la file historique. [Activation et retour arrière](MESSAGES_EN_ECHEC.md).
+
 ## Copie quotidienne de la base sur le VPS — 10 décembre 2026
 
 Le déploiement prépare une première copie et la tâche de 01 h UTC. Le contrôle restant consiste à constater le renouvellement du fichier après le premier passage programmé sur le VPS. [Contrôle de la sauvegarde quotidienne](SAUVEGARDES.md#sauvegarde-quotidienne-sur-le-vps).

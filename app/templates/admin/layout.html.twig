@@ -15,7 +15,7 @@
 {% set rotationsWorkspace = currentRoute in ['app_admin_weekly_rotations', 'app_admin_weekly_rotation_new', 'app_admin_weekly_rotation_edit'] %}
 {% set challengesWorkspace = currentRoute in ['app_admin_challenges', 'app_admin_challenge'] %}
 {% set patchnotesWorkspace = currentRoute starts with 'app_admin_patchnote' %}
-{% set opsWorkspace = currentRoute in ['app_admin_security', 'app_admin_permissions', 'app_admin_operations', 'app_admin_backups', 'app_admin_audit', 'app_admin_legal_preview', 'app_admin_outbox_inspection'] %}
+{% set opsWorkspace = currentRoute in ['app_admin_security', 'app_admin_permissions', 'app_admin_operations', 'app_admin_backups', 'app_admin_audit', 'app_admin_legal_preview', 'app_admin_failed_tasks', 'app_admin_outbox_inspection'] %}
 {% set directWorkspace = currentRoute starts with 'app_admin_transmission' or opsWorkspace or patchnotesWorkspace or challengesWorkspace or rotationsWorkspace or projectsWorkspace or eventsWorkspace or boxesWorkspace or balanceWorkspace or universeWorkspace or surveillanceWorkspace or caseWorkspace or moderationWorkspace or currentRoute in ['app_admin_index', 'app_admin_group', 'app_admin_players', 'app_admin_player', 'app_admin_guild_directory', 'app_admin_guild_detail'] %}
 {% set navigationGroups = [
     {key:'players', label:'Joueurs et modération', description:'Les comptes, les retours et leur suivi au même endroit.', icon:'user', items:[
@@ -42,6 +42,7 @@
     {key:'ops', label:'Exploitation', description:'Sécurité, fonctionnement et traçabilité de la plateforme.', icon:'clock', items:[
         {route:'app_admin_security', icon:'shield', label:'Sécurité', description:'Incidents d’accès et éléments à examiner.', matches:['app_admin_security'], category:'security'},
         {route:'app_admin_permissions', icon:'scales', label:'Permissions', description:'Matrice des capacités du rôle administrateur.', matches:['app_admin_permissions']},
+        {route:'app_admin_failed_tasks', icon:'report', label:'Messages en échec', description:'Diagnostic et reprise individuelle des tâches.', matches:['app_admin_failed_tasks']},
         {route:'app_admin_operations', icon:'signal', label:'État des traitements', description:'Traitements et relais à contrôler.', matches:['app_admin_operations','app_admin_outbox_inspection']},
         {route:'app_admin_backups', icon:'storage', label:'Sauvegardes', description:'Demander une archive MariaDB et consulter son résultat.', matches:['app_admin_backups']},
         {route:'app_admin_audit', icon:'report', label:'Journal des actions', description:'Historique des interventions administratives.', matches:['app_admin_audit']},

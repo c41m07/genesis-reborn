@@ -57,6 +57,7 @@ final class AdminCapabilityTest extends TestCase
             AdminCapability::RESOURCES_ADJUST,
             AdminCapability::SHIPS_GRANT,
             AdminCapability::FLEET_INTERVENE,
+            AdminCapability::FAILED_TASKS,
         ], AdminCapability::all());
         foreach (AdminCapability::definitions() as $definition) {
             foreach (['label', 'effect', 'scope', 'safeguards'] as $field) {

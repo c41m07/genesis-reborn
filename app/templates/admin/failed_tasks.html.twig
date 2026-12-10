@@ -1,0 +1,70 @@
+{% extends 'admin/layout.html.twig' %}
+{% block title %}Messages en échec{% endblock %}
+{% block body %}
+{% set zone = player_timezone() %}
+<header class="page-heading"><div><p class="eyebrow">Exploitation</p><h1>Messages en échec</h1></div></header>
+<section class="panel" aria-labelledby="stock">
+    <h2 id="stock">Tâches à examiner</h2>
+    {% if counts is null %}<p role="status">Compteur indisponible.</p>
+    {% else %}<p><strong>{{ counts.registered + counts.legacy }}</strong> en attente de décision ou de confirmation.</p>
+        {% if counts.legacy %}<p>{{ counts.legacy }} dans l’ancienne file RabbitMQ. Leur détail sera disponible après import.</p>{% endif %}
+    {% endif %}
+    <form method="get" class="d-flex flex-wrap gap-2 align-items-end">
+        <div><label for="failed-status">Statut</label><select id="failed-status" name="status"><option value="">Tous</option>{% for key, label in states %}<option value="{{ key }}" {{ filters.status == key ? 'selected' }}>{{ label }}</option>{% endfor %}</select></div>
+        <label>Type <input name="type" maxlength="100" value="{{ filters.type }}" placeholder="FleetArrived"></label>
+        <div><label for="failed-source">Transport</label><select id="failed-source" name="source"><option value="">Tous</option>{% for key in ['async','combat_simulation'] %}<option {{ filters.source == key ? 'selected' }}>{{ key }}</option>{% endfor %}</select></div>
+        <label>Référence métier <input name="reference" inputmode="numeric" pattern="[0-9]+" size="8" value="{{ filters.reference }}"></label>
+        <label>Échec du ({{ zone }}) <input name="from" type="date" value="{{ filters.from }}"></label>
+        <label>Au ({{ zone }}) <input name="until" type="date" value="{{ filters.until }}"></label>
+        <button type="submit">Filtrer</button><a href="{{ path('app_admin_failed_tasks') }}">Effacer les filtres</a>
+    </form>
+</section>
+{% if error %}<p role="alert">{{ error }}</p>{% elseif result %}
+<p>{{ result.total }} résultat{{ result.total > 1 ? 's' }} · Page {{ result.page }} sur {{ result.pages }}</p>
+{% for row in result.rows %}
+<article class="panel mb-3" aria-labelledby="task-{{ row.id }}">
+    <div class="page-heading"><h2 id="task-{{ row.id }}">#{{ row.id }} · {{ row.message_type ?? 'Type inconnu' }}</h2><strong>{{ states[row.status] }}</strong></div>
+    {% if row.archived_diagnosis %}<p>Au retrait · {{ row.archived_diagnosis }}</p>
+    {% else %}<p><strong>{{ row.diagnosis }}</strong> · {{ row.explanation }}</p>{% endif %}
+    <dl class="report-facts console-record-facts">
+        <div><dt>Référence métier</dt><dd>{% if row.link %}<a href="{{ path(row.link, {id: row.reference_id}) }}">{{ {FleetArrived:'Flotte', AdventCaptureDue:'Édition Avent', UniverseClosureDue:'Univers', NorthpolRewardsDue:'Édition Northpol'}[row.message_type] }} #{{ row.reference_id }}</a>{% else %}{{ row.reference_id ?? 'Inconnue' }}{% endif %}</dd></div>
+        {% if row.parent_id %}<div><dt>Relance du message</dt><dd>#{{ row.parent_id }}</dd></div>{% endif %}
+        <div><dt>Transport d’origine</dt><dd>{{ row.source ?? 'Inconnu' }}</dd></div>
+        <div><dt>Échec ({{ zone }})</dt><dd>{% if row.failed_at %}<time datetime="{{ (row.failed_at ~ ' UTC')|date('c', 'UTC') }}">{{ (row.failed_at ~ ' UTC')|date('d/m/Y H:i:s', zone) }}</time>{% else %}Inconnu{% endif %}</dd></div>
+        <div><dt>Ancienneté</dt><dd>{{ row.age_minutes is null ? 'Inconnue' : row.age_minutes ~ ' min' }}</dd></div>
+        <div><dt>Inscription au registre ({{ zone }})</dt><dd><time datetime="{{ (row.recorded_at ~ ' UTC')|date('c', 'UTC') }}">{{ (row.recorded_at ~ ' UTC')|date('d/m/Y H:i:s', zone) }}</time></dd></div>
+        {% if row.action_at %}<div><dt>Dernière action ({{ zone }})</dt><dd><time datetime="{{ (row.action_at ~ ' UTC')|date('c', 'UTC') }}">{{ (row.action_at ~ ' UTC')|date('d/m/Y H:i:s', zone) }}</time></dd></div>{% endif %}
+        <div><dt>Relances observées</dt><dd>{{ row.retries ?? 'Inconnues' }}</dd></div>
+        <div><dt>Erreur</dt><dd class="text-break">{{ row.error_class ?? 'Classe inconnue' }} · {{ row.cause ?? 'Cause inconnue' }}</dd></div>
+    </dl>
+    {% if row.status == 'publishing' and row.diagnosis == 'Encore pertinent' %}
+        <form method="post" action="{{ path('app_admin_failed_action', {id:row.id,action:'resume'}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('failed_resume_' ~ row.id) }}">
+            <button type="submit">Reprendre la publication #{{ row.id }}</button>
+        </form>
+    {% endif %}
+    {% if row.status in ['pending','publishing'] %}
+        {% if row.status == 'pending' and row.diagnosis == 'Encore pertinent' %}
+        <form method="post" action="{{ path('app_admin_failed_action', {id:row.id,action:'retry'}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('failed_retry_' ~ row.id) }}">
+            <button type="submit">Retenter le message #{{ row.id }}</button>
+        </form>
+        {% endif %}
+        <details><summary>Retirer le message #{{ row.id }}</summary>
+            {% if row.status == 'publishing' %}<p>Le retrait bloque les livraisons futures de ce reçu. Vérifiez les effets déjà constatés.</p>{% endif %}
+            <form method="post" class="d-flex flex-wrap gap-2 align-items-end" action="{{ path('app_admin_failed_action', {id:row.id,action:'archive'}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('failed_archive_' ~ row.id) }}">
+                <div><label for="reason-{{ row.id }}">Motif</label><select id="reason-{{ row.id }}" name="reason" required><option value="">Choisir</option>{% for key, label in reasons %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>
+                <label><input type="checkbox" name="confirmed" value="1" required> Confirmer le retrait du message #{{ row.id }}</label>
+                <button type="submit">Archiver</button>
+            </form>
+        </details>
+    {% endif %}
+</article>
+{% endfor %}
+{% if result.pages > 1 %}<nav aria-label="Pages des messages en échec">
+{% if result.page > 1 %}<a href="{{ path('app_admin_failed_tasks', filters|merge({page:result.page-1})) }}">Page précédente</a>{% endif %}
+{% if result.page < result.pages %}<a href="{{ path('app_admin_failed_tasks', filters|merge({page:result.page+1})) }}">Page suivante</a>{% endif %}
+</nav>{% endif %}
+{% endif %}
+{% endblock %}
