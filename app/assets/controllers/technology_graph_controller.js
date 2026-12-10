@@ -10,6 +10,18 @@ export default class extends Controller {
     connect() {
         if (!this.hasOverviewTarget) return;
         this.nodes = [...this.nodeTargets];
+        if (window.IntersectionObserver) {
+            // Les filtres et un lien direct peuvent masquer les domaines avant le premier affichage.
+            this.thumbnails = new IntersectionObserver(entries => {
+                for (const { target, isIntersecting } of entries) {
+                    if (isIntersecting && !target.hidden && !this.selected) {
+                        this.showThumbnail(target);
+                        this.thumbnails.unobserve(target);
+                    }
+                }
+            }, { rootMargin: '320px 0px' });
+            this.nodes.forEach(node => this.thumbnails.observe(node));
+        }
         this.byKey = new Map(this.nodes.map(node => [node.dataset.nodeKey, node]));
         this.parents = new Map(this.nodes.map(node => [node.dataset.nodeKey, JSON.parse(node.dataset.parents)]));
         this.requirements = new Map(this.nodes.map(node => [node.dataset.nodeKey, JSON.parse(node.dataset.requirements)]));
@@ -36,6 +48,7 @@ export default class extends Controller {
     }
 
     disconnect() {
+        this.thumbnails?.disconnect();
         this.objective?.disconnect();
         this.mobile?.removeEventListener('change', this.handleMedia);
         document.removeEventListener('keydown', this.handleKeys);
@@ -54,6 +67,7 @@ export default class extends Controller {
         const matches = new Set(searched.filter(node => node.dataset.domain === this.activeDomain));
         this.nodes.forEach(node => {
             node.hidden = !matches.has(node);
+            if (!this.thumbnails && !node.hidden) this.showThumbnail(node);
             node.classList.toggle('is-selected', node.dataset.nodeKey === this.selected);
             node.querySelector('summary').setAttribute('aria-expanded', String(node.dataset.nodeKey === this.selected && !this.panelTarget.hidden));
         });
@@ -65,6 +79,11 @@ export default class extends Controller {
         this.clearButtonTarget.hidden = !query && this.filterTargets.every(select => select.value === (select.dataset.filterKey === 'tier' ? 'basic' : ''));
         this.countTarget.textContent = matches.size + (matches.size === 1 ? ' élément' : ' éléments');
         this.emptyTarget.hidden = matches.size !== 0;
+    }
+
+    showThumbnail(node) {
+        const thumbnail = node.querySelector('summary > template');
+        if (thumbnail) thumbnail.replaceWith(thumbnail.content);
     }
 
     clear() {

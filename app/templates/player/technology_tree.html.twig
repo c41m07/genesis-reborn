@@ -3,7 +3,9 @@
 {% block body %}
 <div class="player-technology-board guide-objectifs" data-colony="{{ planet.name }}" data-page-sections="disabled">
 <div class="page-heading guide-entree">
-<img class="guide-panorama" src="{{ asset('images/catalog/buildings/lab__intermediate.webp') }}" alt="" fetchpriority="high"><div><p class="technology-board-eyebrow">Développement / {{ planet.name }}</p><h1>Guide technologique</h1><p>Choisissez un objectif pour voir les étapes à accomplir depuis {{ planet.name }}.</p></div></div>
+<img class="guide-panorama" src="{{ asset('images/catalog/buildings/lab__intermediate.webp') }}"
+     srcset="{{ asset('images/catalog/guide/buildings/lab__intermediate-384.webp') }} 384w, {{ asset('images/catalog/guide/buildings/lab__intermediate-768.webp') }} 768w, {{ asset('images/catalog/buildings/lab__intermediate.webp') }} 1448w"
+     sizes="(max-width: 700px) calc(100vw - 32px), (max-width: 1440px) 80vw, 1448px" alt="" fetchpriority="high"><div><p class="technology-board-eyebrow">Développement / {{ planet.name }}</p><h1>Guide technologique</h1><p>Choisissez un objectif pour voir les étapes à accomplir depuis {{ planet.name }}.</p></div></div>
 {% include 'ui/technology_tree.html.twig' with {tree_standalone:true} %}
 </div>
 {% endblock %}

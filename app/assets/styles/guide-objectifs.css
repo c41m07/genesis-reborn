@@ -10,6 +10,7 @@
     .technology-layout, .technology-tree.has-selection .technology-layout { display:block!important; }
     .technology-tree .technology-cards { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
     .tech-node>summary { display:grid; grid-template-columns:76px 1fr; grid-template-areas:"art kind" "art nom" "art etat" "art ouvrir"; align-content:center; gap:2px 12px; padding:10px; border-radius:7px; background:var(--pont-surface); }
+    .guide-art-fallback {grid-area:art;}
     .guide-node-art {grid-area:art;width:100%;height:78px;object-fit:cover;border-radius:4px;}
     .tech-node-kind {grid-area:kind;color:var(--accent);}
     .tech-node>summary>strong {grid-area:nom;font-size:17px;}

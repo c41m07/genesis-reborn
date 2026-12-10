@@ -295,7 +295,10 @@ final class ColonyController extends AbstractController
             }
         }
         $planet ??= $planets[0];
-        return $this->render('player/technology_tree.html.twig', $view->data($membership, $planet, section: 'tree') + ['tree_standalone' => true]);
+        return $this->render('player/technology_tree.html.twig', $view->data($membership, $planet, section: 'tree') + [
+            'tree_standalone' => true,
+            'guide_thumbnails' => require $this->getParameter('kernel.project_dir').'/config/guide-thumbnails.php',
+        ]);
     }
     #[Route('/planetes/{id}/objectif-technologique', name: 'app_technology_goal_summary', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function technologyGoalSummary(int $id, Request $request, GameCatalog $catalog, CatalogueInsights $insights, CatalogueItemLink $links): JsonResponse
