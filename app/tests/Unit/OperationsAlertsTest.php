@@ -133,6 +133,28 @@ final class OperationsAlertsTest extends TestCase
             self::assertDirectoryDoesNotExist($this->directory);
         }
     }
+    public function testFailedVolumeIncreasesUnknownDecreasesAndDailyReminder(): void
+    {
+        $clock = new MockClock('2030-01-01T00:00:00Z');
+        $mailer = $this->createMock(MailerInterface::class);
+        $mailer->expects(self::exactly(4))->method('send');
+        $notifier = new AlertNotifier($mailer, $clock, $this->directory, true, 'ops@example.test', 'app@example.test', 'https://game.example.test');
+        $run = static fn (?int $count) => $notifier->run(['failed' => [
+            'count' => $count, 'status' => $count === null ? 'unknown' : ($count ? 'alert' : 'ok'), 'message' => 'Relevé de test.',
+        ]], true)['sent'];
+        self::assertSame(1, $run(6));
+        self::assertSame(0, $run(null));
+        self::assertSame(0, $run(4));
+        self::assertSame(1, $run(5));
+        $clock->sleep(86399);
+        self::assertSame(0, $run(5));
+        $clock->sleep(1);
+        self::assertSame(1, $run(5));
+        self::assertSame(0, $run(null));
+        self::assertSame(1, $run(0));
+        self::assertSame(0, $run(0));
+    }
+
     public function testTransportFailureDoesNotMarkAlertDelivered(): void
     {
         $mailer=$this->createMock(MailerInterface::class);$calls=0;

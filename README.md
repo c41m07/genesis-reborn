@@ -76,6 +76,7 @@ Les quatre rubriques de la console reprennent les repères du tableau de bord ju
 - Administration : [fiabilité du catalogue](docs/ADMIN_CATALOGUE_FIABILITE.md), avec source des valeurs, motif, confirmation, rejet des formulaires périmés, journal avant/après et comparaison de devis sans publication.
 
 - Administration : la liste filtre les adresses confirmées ou en attente et la fiche joueur distingue confirmation, suspension et échéances des liens de compte, sans exposer de secret ni prétendre mesurer la réception des emails. [Diagnostic et limites](docs/ADMIN_SUPPORT_COMPTES.md).
+- Administration → Exploitation → [Messages en échec](docs/MESSAGES_EN_ECHEC.md) : registre MariaDB activable, diagnostic et reprise par message. La recette MariaDB/RabbitMQ isolée se lance avec `make test-failed-transport`.
 - Administration : [diagnostic des relais](docs/ADMIN_EXPLOITATION_DIAGNOSTIC.md) en lecture seule, échéances par nature et limites des indicateurs explicites.
 - Le Hall installé peut recevoir 1 % de la production nette de matériaux de chaque membre. Le partage personnel est activé par défaut. [Partage de production](docs/GUIDE_GUILDES_ALLIANCES.md#partage-de-production).
 - Les détails du catalogue et les récapitulatifs de mission indiquent les points au prix catalogue du rang.
@@ -960,7 +961,7 @@ et intervention sur les flottes,
 sans activer de nouveaux rôles ni changer les comptes existants.
 
 La matrice descriptive `/admin/permissions` est accessible dans Exploitation.
-Elle expose les quatre capacités raccordées et leurs limites, sans formulaire
+Elle expose les capacités raccordées et leurs limites, sans formulaire
 d'attribution ni activation de profils délégués. Voir [les permissions](docs/ADMIN_PERMISSIONS.md).
 
 La recherche administrative différée préserve désormais un point de reprise

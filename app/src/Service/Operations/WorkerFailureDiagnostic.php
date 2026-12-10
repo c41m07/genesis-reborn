@@ -55,11 +55,33 @@ final readonly class WorkerFailureDiagnostic
         LockWaitTimeoutException::class => 'délai d’attente d’un verrou dépassé',
         UniqueConstraintViolationException::class => 'contrainte d’unicité en base de données',
         ConnectionException::class => 'erreur de connexion à la base de données',
+        \Doctrine\DBAL\Exception\DriverException::class => 'erreur du serveur de base de données',
         \Doctrine\DBAL\Exception::class => 'erreur de base de données',
         \TypeError::class => 'type de donnée incompatible',
+        \DomainException::class => 'condition métier refusée',
         \LogicException::class => 'erreur de logique applicative',
         \RuntimeException::class => 'erreur d’exécution',
     ];
+
+    public static function taskClasses(): array
+    {
+        return array_keys(self::TASKS);
+    }
+
+    public static function knownType(string $class): ?string
+    {
+        return isset(self::TASKS[$class]) ? substr($class, strrpos($class, '\\') + 1) : null;
+    }
+
+    public static function knownCause(?string $class): ?string
+    {
+        return isset(self::CAUSES[$class]) ? $class : null;
+    }
+
+    public static function causeLabel(?string $class): ?string
+    {
+        return self::CAUSES[$class ?? ''] ?? null;
+    }
 
     public function __construct(
         #[Autowire('%kernel.project_dir%/var/run')] private string $directory,

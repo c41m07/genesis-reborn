@@ -115,7 +115,7 @@ final class WorkerFailureDiagnosticTest extends TestCase
         $this->diagnostic->record($this->fleetFailure());
         self::assertSame(1, $run());
         self::assertCount(1, $mails);
-        $this->clock->sleep(3510);
+        $this->clock->sleep(86310);
         self::assertSame(1, $run());
         self::assertStringContainsString('Rappel', $mails[1]->getSubject());
         self::assertStringContainsString('depuis le 2030-01-01 08:00:00 UTC', $mails[1]->getTextBody());

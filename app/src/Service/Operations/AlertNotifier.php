@@ -43,13 +43,19 @@ final class AlertNotifier
                     unset($state[$key]);
                 } else {
                     $due=$now-$previous['since']>=($condition['grace']??0);
-                    if ($due && (!$previous['active'] || $now-$previous['last_sent']>=$this->reminderSeconds)) {
+                    $interval = $key === 'failed' ? max(86400, $this->reminderSeconds) : $this->reminderSeconds;
+                    $increase = $key === 'failed' && isset($condition['count'], $previous['count']) && $condition['count'] > $previous['count'];
+                    $stable = $key !== 'failed' || !isset($previous['count'], $condition['count']) || $previous['count'] === $condition['count'];
+                    if ($due && (!$previous['active'] || $increase || ($stable && $now-$previous['last_sent'] >= $interval))) {
                         $message = $condition['message'];
                         if ($key === 'failed') {
                             $message .= "\nFile signalée depuis le ".gmdate('Y-m-d H:i:s', $previous['since']).' UTC.';
                         }
-                        $this->send($previous['active']?'Rappel d’alerte':'Alerte',$message,$key);
+                        $this->send($previous['active'] && !$increase ? 'Rappel d’alerte' : 'Alerte', $message, $key);
                         $previous['active']=true;$previous['last_sent']=$now;++$sent;
+                    }
+                    if ($key === 'failed' && isset($condition['count'])) {
+                        $previous['count'] = $condition['count'];
                     }
                     $state[$key]=$previous;
                 }

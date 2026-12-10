@@ -88,6 +88,7 @@ jobs:
         run: |
           docker compose --env-file .env.local up -d --wait database
           make migrate lint-schema
+          make test-failed-transport
 
   backup:
     needs: select

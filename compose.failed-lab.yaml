@@ -1,0 +1,44 @@
+services:
+  database:
+    image: mariadb:11.8@sha256:f16d7a344413e519dff518f27bdb221388f84b0d274c97c4fb5f2cb0dc1b34fa
+    environment:
+      MARIADB_DATABASE: genesis_failed_lab
+      MARIADB_USER: fixture
+      MARIADB_PASSWORD: fixture
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    tmpfs: [/var/lib/mysql]
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 2s
+      timeout: 5s
+      retries: 45
+  rabbitmq:
+    image: rabbitmq:4.3-management-alpine@sha256:3505b6096cdbc083bcc363e74366f575ecd0c1a55be4dadcbc60fa08e34647e1
+    environment:
+      RABBITMQ_DEFAULT_USER: fixture
+      RABBITMQ_DEFAULT_PASS: fixture
+      RABBITMQ_DEFAULT_VHOST: failed-lab
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2"
+    tmpfs: [/var/lib/rabbitmq]
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, check_port_connectivity]
+      interval: 3s
+      timeout: 10s
+      retries: 45
+  app:
+    image: local/genesis-web:dev
+    working_dir: /app
+    environment:
+      APP_ENV: prod
+      APP_DEBUG: "0"
+      APP_SECRET: isolated-failed-lab
+      DATABASE_URL: "mysql://fixture:fixture@database:3306/genesis_failed_lab?serverVersion=11.8.0-MariaDB&charset=utf8mb4"
+      MESSENGER_TRANSPORT_DSN: "amqp://fixture:fixture@rabbitmq:5672/failed-lab/genesis_failed_lab"
+      MAILER_DSN: "null://null"
+      OPS_ALERT_ENABLED: "0"
+      FAILED_STORE_MODE: transition
+    volumes: ["./app:/app:ro", "./.env.example:/app/.env:ro", "./docs:/docs:ro"]
+    tmpfs: ["/app/var:mode=1777"]
+networks:
+  default:
+    internal: true

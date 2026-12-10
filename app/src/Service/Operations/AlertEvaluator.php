@@ -42,7 +42,7 @@ final class AlertEvaluator
         } else {
             $conditions['missions']=['status'=>$fleetHealth['total']>0?'alert':'ok','message'=>$fleetHealth['unscheduled'].' voyage(s) sans jeton de départ et '.$fleetHealth['overdue'].' en retard au-delà du seuil de leur univers.','grace'=>0];
         }
-        $conditions['failed']=['status'=>$failedCount===null?'unknown':($failedCount>0?'alert':'ok'),'message'=>$failedCount===null?'Transport d’échecs indisponible.':$failedCount.' message(s) dans le transport d’échecs.','grace'=>0];
+        $conditions['failed']=['count'=>$failedCount,'status'=>$failedCount===null?'unknown':($failedCount>0?'alert':'ok'),'message'=>$failedCount===null?'Transport d’échecs indisponible.':$failedCount.' message(s) dans le transport d’échecs.','grace'=>0];
         if ($failedCount > 0) {
             $details = [
                 'Des tâches différées ont échoué et restent dans la file. Un rappel peut concerner les mêmes messages.',
@@ -51,7 +51,7 @@ final class AlertEvaluator
                 $conditions['simulation-worker']['message'],
             ];
             if ($recentFailures === []) {
-                $details[] = 'Aucun détail récent disponible. RabbitMQ fournit uniquement le nombre de messages en attente.';
+                $details[] = 'Aucun détail récent disponible. Consulter Administration → Exploitation → Messages en échec.';
             } else {
                 $details[] = 'Dernier échec observé par worker sur 24 h (le lien avec les messages encore en file est inconnu) :';
                 array_push($details, ...$recentFailures);

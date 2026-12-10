@@ -27,6 +27,7 @@ parameters:
     env(GUILD_HALL_REQUIRED_STRENGTH): '500000'
     env(GUILD_HALL_REQUIRED_DONORS): '3'
     env(GUILD_HALL_MINIMUM_DONOR_STRENGTH): '50000'
+    env(FAILED_STORE_MODE): 'amqp'
     env(OPS_ALERT_ENABLED): '0'
     env(OPS_ALERT_TO): ''
     env(OPS_ALERT_SIGNAL_SECONDS): '120'
@@ -46,6 +47,13 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+    # Même DSN et sérialiseur que async. Seule la relance administrative attend
+    # la confirmation du broker ; aucun receiver supplémentaire ne consomme la file.
+    app.operations.async_retry_sender:
+        class: Symfony\Component\Messenger\Transport\TransportInterface
+        factory: ['@messenger.transport_factory', 'createTransport']
+        arguments: ['%env(MESSENGER_TRANSPORT_DSN)%', {transport_name: async, confirm_timeout: 5}, '@messenger.default_serializer']
 
     App\Service\Admin\AdminActivationAction: '@App\Service\Admin\AdminActivationRecoveryAction'
     # Aucun fournisseur autorisé dans le conteneur livré.

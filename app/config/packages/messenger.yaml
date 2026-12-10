@@ -1,5 +1,8 @@
 framework:
     messenger:
+        buses:
+            messenger.bus.default:
+                middleware: [App\Service\Operations\Failure\FailureRetryMiddleware]
         failure_transport: failed
         transports:
             async:
