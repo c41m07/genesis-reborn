@@ -752,10 +752,10 @@ final class CombatEventTest extends KernelTestCase
         foreach ($log->snapshot['participants'] as $participant) {
             $snapshots[$participant['fleet_id']] = $participant;
         }
-        self::assertEqualsWithDelta(55.24817199, $snapshots[$fleet->id]['units'][0]['precision'], 0.000001);
+        self::assertEqualsWithDelta(55.132, $snapshots[$fleet->id]['units'][0]['precision'], 0.000001);
         self::assertSame(['weapon_calibration' => ['basic' => 2]], $snapshots[$fleet->id]['technology_levels']);
         $defenderSnapshot = array_values(array_filter($snapshots, static fn (array $participant): bool => $participant['player_universe_id'] === $defender->currentPlayerUniverse->id))[0];
-        self::assertEqualsWithDelta(55.12511114, $defenderSnapshot['units'][0]['precision'], 0.000001);
+        self::assertEqualsWithDelta(55.066, $defenderSnapshot['units'][0]['precision'], 0.000001);
         self::assertEquals(['weapon_calibration' => ['basic' => 1], 'structural_armor' => ['basic' => 5]], $defenderSnapshot['technology_levels']);
         self::assertSame(78, $log->snapshot['defenses'][0]['precision']);
         $factory = self::getContainer()->get(\App\Service\Combat\CombatUnitFactory::class);

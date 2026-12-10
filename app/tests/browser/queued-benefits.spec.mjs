@@ -33,8 +33,8 @@ test('Les cadres verts isolent un niveau avec trois améliorations en file', asy
         const text = await exact.count() ? await exact.getAttribute('title') : await value.innerText();
         return Number.parseFloat(text.replace(/\s/g, '').replace(',', '.'));
     };
-    // Le Basique représente 21 % de l’investissement total des recherches à bonus.
-    const basicResearchBonus = level => 70 * Math.log1p(2 * 0.21 * level / 25) / Math.log(3);
+    // Le Basique représente 20 % du plafond avec une progression linéaire.
+    const basicResearchBonus = level => 70 * 0.20 * level / 25;
     const basicGain = 5 * 1.0025 ** 5 - 4 * 1.0025 ** 4;
     const infrastructureGain = (cap, max) => {
         const total = max * (1.0025 ** max + 1.25 * 1.005 ** max + 1.5625 * 1.01 ** max);
