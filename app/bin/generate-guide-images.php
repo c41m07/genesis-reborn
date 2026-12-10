@@ -10,7 +10,11 @@ foreach (['buildings', 'technologies', 'ships', 'defenses'] as $group) {
     if (!is_dir($directory) && !mkdir($directory, 0755, true)) {
         throw new RuntimeException("Création impossible : $directory");
     }
-    foreach (glob($catalog.'/'.$group.'/*__{basic,intermediate,superior}.webp', GLOB_BRACE) as $path) {
+    $originals = glob($catalog.'/'.$group.'/*__{basic,intermediate,superior}.webp', GLOB_BRACE);
+    if (!$originals) {
+        throw new RuntimeException("Aucune illustration source dans $catalog/$group");
+    }
+    foreach ($originals as $path) {
         $original = imagecreatefromwebp($path);
         if ($original === false) {
             throw new RuntimeException("Image illisible : $path");

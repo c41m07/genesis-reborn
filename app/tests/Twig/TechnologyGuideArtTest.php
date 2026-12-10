@@ -16,12 +16,13 @@ final class TechnologyGuideArtTest extends KernelTestCase
         foreach (glob($catalog.'*/*__{basic,intermediate,superior}.webp', GLOB_BRACE) as $path) {
             $key = basename(dirname($path)).'/'.pathinfo($path, PATHINFO_FILENAME);
             $originals[] = $key;
+            [$sourceWidth, $sourceHeight] = getimagesize($path);
             $widths = $key === 'buildings/lab__intermediate' ? [112, 336, 384, 768] : [112, 336];
             foreach ($widths as $width) {
                 $filename = $catalog.'guide/'.$key.'-'.$width.'.webp';
                 self::assertFileExists($filename);
                 $size = getimagesize($filename);
-                self::assertSame([$width, (int) ($width * 3 / 4), IMAGETYPE_WEBP], array_slice($size, 0, 3), $filename);
+                self::assertSame([$width, (int) round($width * $sourceHeight / $sourceWidth), IMAGETYPE_WEBP], array_slice($size, 0, 3), $filename);
             }
         }
         sort($originals);
