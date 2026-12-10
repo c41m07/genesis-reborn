@@ -41,8 +41,8 @@ def command(args, error, **kwargs):
 
 
 @contextmanager
-def archive_directory(base, create=False):
-    root = base / "deploy-backups"
+def archive_directory(base, create=False, name="deploy-backups"):
+    root = base / name
     if create:
         root.mkdir(mode=0o700, exist_ok=True)
     require(root.resolve() == root and root.is_dir(), "Chemin des sauvegardes ambigu.")
@@ -137,21 +137,46 @@ def verify_dump(archive, tables):
     require(use and REQUIRED <= found and found == set(tables), "Le dump ne reproduit pas l’inventaire du schéma.")
 
 
-def create(root, run, dc, env):
-    require(re.fullmatch(r"[1-9]\d*-[1-9]\d*", run), "Référence de workflow invalide.")
+def checked_dump(staging, dc, env):
     check_target(dc, env["GENESIS_PROJECT"])
+    with stable_schema(dc) as (tables, size):
+        # Une écriture ENOSPC reste possible après cette estimation.
+        require(shutil.disk_usage(staging).free >= size + 64 * 1024**2, "Espace disque insuffisant avant le dump.")
+        command(["bash", str(SCRIPTS / "db-backup.sh"), "--defer-prune"],
+                "Échec du dump MariaDB, de la compression ou de la vérification initiale.",
+                env=dict(env, BACKUP_DIR=str(staging)))
+    archives = list(staging.glob("*.sql.gz"))
+    require(len(archives) == 1, "Inventaire des archives temporaires ambigu.")
+    archive = archives[0]
+    verify_dump(archive, tables)
+    return archive, tables
+
+
+def daily(root, dc, env):
+    # Le SQL et son empreinte deviennent visibles ensemble, après comparaison
+    # de l’archive tar. Un dump interrompu laisse la dernière copie en place.
     with tempfile.TemporaryDirectory(prefix=".incomplete-", dir=root) as work:
         staging = Path(work)
-        with stable_schema(dc) as (tables, size):
-            # Estimation conservatrice. Une écriture ENOSPC reste un échec même après ce contrôle.
-            require(shutil.disk_usage(root).free >= size + 64 * 1024**2, "Espace disque insuffisant avant le dump.")
-            command(["bash", str(SCRIPTS / "db-backup.sh"), "--defer-prune"],
-                    "Échec du dump MariaDB, de la compression ou de la vérification initiale.",
-                    env=dict(env, BACKUP_DIR=work))
-        archives = list(staging.glob("*.sql.gz"))
-        require(len(archives) == 1, "Inventaire des archives temporaires ambigu.")
-        archive = archives[0]
-        verify_dump(archive, tables)
+        archive, _ = checked_dump(staging, dc, env)
+        bundle = staging / "nouvelle.tar"
+        members = [archive.name, archive.name + ".sha256"]
+        command(["tar", "-cf", bundle, "--", *members], "Création de la copie quotidienne impossible.", cwd=staging)
+        command(["tar", "-df", bundle, "--", *members], "Copie quotidienne différente du dump vérifié.", cwd=staging)
+        with bundle.open("rb") as stream:
+            os.fsync(stream.fileno())
+        bundle.replace(root / "derniere.tar")
+        fd = os.open(root, os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def create(root, run, dc, env):
+    require(re.fullmatch(r"[1-9]\d*-[1-9]\d*", run), "Référence de workflow invalide.")
+    with tempfile.TemporaryDirectory(prefix=".incomplete-", dir=root) as work:
+        staging = Path(work)
+        archive, tables = checked_dump(staging, dc, env)
         project = env["GENESIS_PROJECT"]
         (staging / f".genesis-{project}.lock").unlink()
         (staging / f"status-{project}.json").unlink()
@@ -209,15 +234,25 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("create").add_argument("run")
     commands.add_parser("rotate").add_argument("keep")
+    commands.add_parser("daily")
     commands.add_parser("simulate")
     commands.add_parser("preflight")
     commands.add_parser("candidate").add_argument("compose_file", type=Path)
     args = parser.parse_args()
     os.umask(0o077)
+    if args.action == "daily":
+        # Cron ne reçoit pas les variables du workflow de déploiement.
+        os.environ["APP_IMAGE"] = (ROOT / "deployed-image.txt").read_text().strip()
+        os.environ["APP_ENV_FILE"] = str(ROOT / ".env.prod")
     env = dict(os.environ, GENESIS_PROJECT=PROJECT, GENESIS_COMPOSE_FILE=str(ROOT / "compose.prod.yaml"),
                GENESIS_ENV_FILE=str(ROOT / ".env.prod"))
     dc = ["docker", "compose", "--project-directory", str(ROOT), "-p", PROJECT, "--env-file",
           env["GENESIS_ENV_FILE"], "-f", env["GENESIS_COMPOSE_FILE"]]
+    if args.action == "daily":
+        with archive_directory(ROOT, create=True, name="daily-backups") as root:
+            daily(root, dc, env)
+        print("Sauvegarde quotidienne vérifiée.")
+        return
     if args.action == "candidate":
         check_config([*dc[:-1], str(args.compose_file)], PROJECT)
         return
