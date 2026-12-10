@@ -67,6 +67,8 @@ export default class extends Controller {
                 || data.section !== body.get('section') || !data.regions?.catalog || !data.regions.queues || !data.regions.resources) throw new Error();
             const focused = document.activeElement;
             const restoreSubmit = form.contains(focused) || focused?.form === form;
+            const buttonBox = restoreSubmit && focused.matches('button.catalog-build-action') ? focused.getBoundingClientRect() : null;
+            const visibleButton = buttonBox && buttonBox.bottom > 0 && buttonBox.top < window.innerHeight;
             const panelId = form.closest('.building-rank')?.id;
             // Une saisie poursuivie pendant la requête appartient à la prochaine commande.
             if (form.elements.quantity?.value === body.get('quantity') || !form.elements.quantity) delete form.dataset.dirty;
@@ -77,6 +79,15 @@ export default class extends Controller {
             const html = Object.values(data.regions).join('\n');
             this.applyRegions(html, form, restoreSubmit);
             this.announce(data.message);
+            if (visibleButton) {
+                // La file peut grandir au-dessus du catalogue. Recaler le bouton une fois le filtre et le rang rétablis.
+                queueMicrotask(() => {
+                    const button = document.activeElement;
+                    if (current() && button.matches('button.catalog-build-action') && button.closest('.building-rank')?.id === panelId) {
+                        window.scrollBy({ top: button.getBoundingClientRect().top - buttonBox.top, behavior: 'instant' });
+                    }
+                });
+            }
             if (restoreSubmit && !focused.isConnected) {
                 // Stimulus rétablit le filtre et le rang affichés après la connexion du nouveau catalogue.
                 requestAnimationFrame(() => {

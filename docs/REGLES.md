@@ -22,13 +22,17 @@ La modification d’un bonus guidé en cours s’applique à partir de l’enreg
 
 Un PNJ natif commence avec une infrastructure d’une valeur proche des points de bâtiments de la colonie de joueur la plus développée de son système. Sans colonie de joueur, son niveau et son infrastructure de départ dépendent de sa position. Il construit ses propres vaisseaux. Une installation ultérieure de joueur ne recalcule pas ce départ. Une garnison déjà initialisée conserve ses biens.
 
-Le PNJ paie ses commandes avec ses stocks. Sa production est multipliée par cinq et ses durées de construction et de recherche sont divisées par cinq. Son niveau n’a pas de plafond de jeu. Au-dessus du niveau de départ, chaque tranche de 1 000 points de bâtiments, recherches, vaisseaux et défenses possédés détermine son niveau.
+Les PNJ natifs et les empires oubliés paient leurs commandes sur les stocks de la colonie. Leur production brute vaut cinq fois la production normale de l’univers. Les usines gardent leurs besoins en électricité et le réacteur son coût en hydrogène par unité produite. Le stockage limite le gain net. Pour un empire converti, le bonus commence à la conversion. Une commande de 30 minutes au tarif de l’univers dure 30 minutes. Les échéances payées et les temps de vol sont conservés.
+
+En galaxies A et B, même dans un système sans joueur, chaque colonie développe ses producteurs, ses dépôts, ses recherches et sa garnison du Basique au Supérieur. Elle commande une unité ou un niveau à la fois, réserve des ressources pour les prérequis et utilise le laboratoire et le chantier locaux. Les empires oubliés défendent leurs possessions. Les raids sont réservés aux PNJ natifs.
+
+Pour un PNJ natif, le niveau n’a pas de plafond de jeu. Au-dessus du niveau de départ, chaque tranche de 1 000 points de bâtiments, recherches, vaisseaux et défenses possédés détermine son niveau.
 
 Dès le niveau 5, chaque planète PNJ native peut tenter un raid toutes les 24 heures réelles. Sa première tentative a lieu au premier cycle éligible. Même sans cible, vaisseaux ou carburant, la tentative engage le délai de 24 heures. Les chantiers et recherches gardent leurs propres échéances. Après une interruption, le PNJ effectue au plus une tentative à la reprise.
 
-Le PNJ tire au hasard les joueurs possédant au moins une colonie dans sa galaxie. Chaque joueur a la même chance indépendamment de son nombre de colonies. Le PNJ essaie les colonies d’un joueur éligible dans un ordre aléatoire et poursuit le tirage si aucune n’est à portée de carburant. Un seul raid peut partir par tentative.
+Dans sa galaxie, le PNJ choisit la colonie admissible ayant le moins de points de défenses fixes. À égalité, il préfère le meilleur butin emportable, compte tenu des stocks protégés et de la soute disponible après le trajet aller. Pour cette comparaison, 8 unités d’hydrogène, 4 de métal, 2 de nano ou 1 d’antimatière ont la même valeur. L’électricité occupe de la soute et ne contribue pas à cette valeur. Le trajet le plus court, puis l’identifiant de la planète, départagent les dernières égalités. Une planète PNJ déjà en mission attend le retour de sa flotte.
 
-Les points de flotte actuels du joueur (vaisseaux et défenses de tout son empire dans cet univers) doivent être inférieurs ou égaux au double des points des vaisseaux que le PNJ envoie effectivement. Une flotte PNJ de 100 points peut donc attaquer un joueur à 200 points de flotte, et doit passer son tour à 201. Le mode vacances, les protections actives et les rapports de force habituels continuent de s’appliquer. Le propriétaire, les protections et les points du joueur sont revérifiés à l’arrivée. Dans un univers, chaque commandant dispose de trois places d’attaques PNJ reçues pour toutes ses colonies réunies. Une place est réservée au départ et se libère 24 heures après l’impact. Le combat produit un rapport privé pour le défenseur.
+Les points de flotte actuels du joueur (vaisseaux et défenses de tout son empire dans cet univers) doivent être inférieurs ou égaux au double des points des vaisseaux que le PNJ envoie effectivement. Une flotte PNJ de 100 points peut donc attaquer un joueur à 200 points de flotte, et doit passer son tour à 201. Le mode vacances, les protections actives et les rapports de force habituels continuent de s’appliquer. La cible est fixée au départ. Le joueur peut déplacer ses vaisseaux pour la défendre. Le propriétaire, les protections et le rapport de force habituel sont revérifiés à l’arrivée. Le plafond du double des points embarqués s’applique au départ. Chaque commandant dispose d’une seule place pour les raids PNJ reçus dans tout l’univers, colonies et galaxies réunies. Elle est réservée dès le départ et se libère exactement 24 heures après l’impact. Un rappel ou une annulation avant le contact libère la cible. La planète d’origine conserve son propre délai de 24 heures à partir du départ. Le combat produit un rapport privé pour le défenseur.
 
 Coloniser une position libérée par destruction d’un monde PNJ ne donne pas accès aux anciens rapports de cette destruction ou de l’occupation qui la préparait. Les participants gardent l’accès à leur rapport privé.
 
@@ -125,9 +129,13 @@ protection ne sont pas modifiés. [Profils détaillés et limites des arrondis](
 
 Les 19 recherches exigent, pour ouvrir le T2, le niveau 5 du T1 de la même famille, et pour le T3, le niveau 5 du T2. Les autres conditions de déblocage et le laboratoire local s’appliquent également. Un accès déjà acquis reste acquis.
 
-Le T1 utilise les quantités de son profil. Aux rangs avancés, le budget initial vaut 110 % de la valeur du passage au niveau exigé le plus cher. Pour les recherches, seules les recherches du même identifiant de famille comptent. Pour les bâtiments, tous les bâtiments et recherches requis comptent. Chaque référence est le devis en matériaux du seul niveau demandé, avant remise, aux prix de l’univers. La valeur vaut hydrogène + 2 × métal + 4 × nano + 8 × antimatière. Le budget suit les proportions du profil cible. Au niveau N, le devis repart du budget initial non arrondi et arrondit chaque quantité au supérieur.
+Le T1 utilise les matériaux de son profil. Pour une recherche, l’entrée en T2 ou T3 vaut **100 % du prix du seul niveau requis du rang précédent de la même famille**, avant taxe ou remise. Ce n’est pas le cumul des niveaux. Si plusieurs niveaux du rang précédent sont exigés, le plus cher sert de référence. Sans prérequis direct, le profil du rang fixe le prix. Pour les bâtiments économiques, le barème de référence des prérequis ne change pas : il compare tous les bâtiments et recherches requis et conserve 110 % du passage le plus cher. La valeur de comparaison vaut hydrogène + 2 × métal + 4 × nano + 8 × antimatière ; le prix reprend les proportions RP du rang acheté. Chaque quantité positive est arrondie au supérieur à partir du budget d’entrée non arrondi.
 
-Les matériaux des recherches progressent de 35 % par niveau. Les durées progressent de 35 % aux niveaux 2–5, 25 % aux niveaux 6–10, 18 % aux niveaux 11–15 et 12 % ensuite. Chaque rang conserve sa durée de départ. La taxe est de 100 unités d’électricité par minute effective entamée.
+Les coûts et temps nominaux de recherche augmentent de 35 % par niveau de 2 à 5. À partir du niveau 6, le soutien augmente de 12 % en coût et 8 % en durée, la spécialisation de 17 % et 12 %, et les technologies majeures de 22 % et 16 %. La cryogénie utilise 22 % en coût et 12 % en temps ; seulement en T3, son coût augmente de 25 % par niveau du 16 au 25. La taxe reste à 100 unités d’électricité par minute effective entamée. Un laboratoire supérieur accélère les travaux sans changer leur prix en matériaux. Les niveaux acquis, matériaux payés et profils de durée des commandes déjà prises restent en place.
+
+Les bonus continus du catalogue utilisent des contributions par niveau proportionnelles à 20 / 32 / 48 pour les rangs Basique, Intermédiaire, Supérieur, avec le plafond propre à la famille. Les effets à seuil (notamment la colonisation et l’accès intergalactique) et le barème séparé d’espionnage conservent leurs règles. La **cryogénie** accorde +0,6 / +1,4 / +4 points de capacité par niveau et 0 / 0,4 / 1,6 point d’économie de carburant en trajet. À 25/25/25 : **réservoir ×2,5 et coût aller-retour −50 %**, maintien en orbite inchangé. Le carburant qui dépasse les réservoirs occupe la soute ; les réservoirs ne transportent pas de marchandises. Les trajets déjà acceptés conservent leurs réserves et leurs coefficients de carburant enregistrés.
+Les fiches de recherche et de bâtiments distinguent l’effet acquis, la projection après les niveaux déjà en file de la famille et celle du niveau proposé. Les fiches de vaisseaux et de défenses distinguent la base propre au rang des valeurs avec les bonus acquis. Le carburant affiché par vaisseau est un coefficient et non le devis complet d’une mission. Le wiki présente un barème de référence généré depuis les règles du catalogue. Les valeurs personnelles et effets des réglages d’univers se lisent sur les fiches et les devis en jeu.
+
 
 Pour les quatre extracteurs, la centrale, les cinq dépôts, le laboratoire, le chantier et le bunker, la hausse des matériaux est de 10 % aux niveaux 2–10, puis 9 %, 8 %, 7 %, 6 %, 5 %, 4 %, 3 % et 2 % par tranches de dix niveaux. Dès le niveau 91, elle vaut 1 %. La durée de construction suit sa courbe propre.
 
@@ -347,7 +355,7 @@ Les 19 recherches ont reçu des libellés français distincts et des slugs dédi
 
 Les courbes, bonus communs entre rangs, profils de mobilité, ciblage furtif, retarget après destruction et matrice de contres sont décrits dans [BALANCING_IMPLEMENTATION_2026-11-02.md](archives/PROGRESSION_2026-11-02.md). Ces choix sont validés pour l’implémentation ; les jalons économiques demeurent des objectifs à mesurer en Alpha.
 
-Pour les bonus et les courbes, ce rééquilibrage remplace les formules historiques de la section précédente : les bonus de recherche ne se composent plus par rang. L’investissement pondéré vaut la somme des niveaux de chaque rang, plafonnés à leur maximum et pondérés par 21 / 30 / 49 pour les quinze familles à rendement décroissant, divisée par le maximum pondéré des trois rangs. La progression commune vaut `ln(1 + 2 × investissement) / ln(3)` ; le bonus vaut cette progression multipliée par le plafond configuré. La réduction de durée des bâtiments par la recherche reste plafonnée à 70 % et la réduction de coût à 40 %. Le plafond relevé à 89,5 % ne concerne que le laboratoire et le chantier (voir la progression économique par rang). La cadence accorde une seule chance supplémentaire commune, plafonnée à 50 % par tir de base. Les coûts et durées utilisent les courbes par phase de `config/game/rules.yaml`, sous réserve des décisions plus récentes sur les producteurs. Les statistiques de combat R14 et les compositions de coûts du 5 novembre restent prioritaires sur les anciens exemples chiffrés.
+L’ancien profil 21 / 30 / 49 et sa courbe logarithmique restent la référence des études historiques et des commandes enregistrées avec ce profil. Le [barème des recherches courant](#progression-économique-par-rang) utilise maintenant des contributions fixes par rang, sans changer les plafonds ordinaires, le maximum de cadence de 50 % par tir de base, ni les caps du laboratoire et du chantier.
 
 
 ### Tirs secondaires et contres — 4 novembre 2026
@@ -688,8 +696,7 @@ Bornes techniques des formulaires, sans montant d’équilibrage par défaut : 1
 
 ## Reconstruction des empires oubliés — 11 novembre 2026
 
-Seuls les nouveaux empires convertis avec une référence enregistrée sont concernés.
-Les PNJ classiques et les empires déjà oubliés sans cette référence sont exclus.
+La référence de conversion sert au remplacement des pertes. Les colonies oubliées qui en sont dépourvues développent leur garnison à partir des biens encore présents.
 
 - Chaque planète conserve ses effectifs à la conversion par modèle et rang,
   y compris ses propres flottes rappelées ou déjà en retour. Les commandes payées
@@ -699,7 +706,7 @@ Les PNJ classiques et les empires déjà oubliés sans cette référence sont ex
   survivants, les retours et les unités déjà commandées. Le chantier existant est
   conservé : les anciennes commandes passent avant les nouvelles reconstructions.
 - Tous les modèles de défenses et de vaisseaux sont reconstructibles à leur rang
-  d'origine, sans croissance autonome au-delà de la référence.
+  d’origine si le modèle est débloqué et que la colonie dispose des emplacements nécessaires. Lorsque les pertes sont remplacées, les nouvelles commandes peuvent renforcer la garnison au-delà des effectifs de référence.
 - La reconstruction commence au plus tôt cinq minutes après la résolution du
   dernier combat sur cette planète. Un nouveau combat suspend le travail payé,
   conserve son avancement et invalide les anciennes échéances ; aucun progrès
@@ -713,7 +720,7 @@ Les PNJ classiques et les empires déjà oubliés sans cette référence sont ex
   métal × 2 + nano × 4 + antimatière × 8 + hydrogène. À égalité, priorité à la durée
   la plus courte, puis à l'identifiant du modèle, du rang et du groupe. Un modèle
   non finançable n'empêche pas d'en reconstruire un autre. Cette priorité favorise
-  la quantité sans garantir une optimisation combinatoire de toutes les ressources.
+  la quantité. Après quatre remplacements consécutifs, un projet de bâtiment ou de recherche atteignable reçoit la priorité pour que les pertes anciennes ne bloquent pas la montée en rang.
 - La reconstruction continue pendant l'occupation, hors combat. Les forces hostiles
   reconstruites doivent être vaincues avant capture, sans remise à zéro du temps
   acquis par l'occupant victorieux. Aucun départ offensif n'est créé.
@@ -721,8 +728,7 @@ Les PNJ classiques et les empires déjà oubliés sans cette référence sont ex
   ses commandes restantes sans remboursement. Les références historiques restent
   conservées et ne s'appliquent jamais au nouveau propriétaire.
 
-Aucune attaque automatique, nouvelle colonisation ou nouvelle recherche n'est
-ajoutée. Les recherches déjà payées à la conversion peuvent finir, puis restent figées.
+Les recherches déjà payées à la conversion peuvent finir. Les colonies peuvent ensuite financer de nouvelles recherches dans la file commune de l’empire. Les empires oubliés gardent un rôle défensif, sans raid ni colonisation automatique.
 
 
 ## Carte V2 : confidentialité des flottes
@@ -1279,8 +1285,9 @@ interstellaire (Supérieur) niveau 5**. Le niveau en file ne donne aucun droit
 de départ ; une fois terminé, son accès est permanent pour toutes les colonies
 du joueur dans cet univers, mais un corridor doit être ouvert au départ.
 La recherche dure 12 h avant les modificateurs habituels du laboratoire et
-de l’univers. Elle coûte 20 000 métal, 15 000 nano, 25 000 hydrogène et
-5 000 antimatière, plus l’électricité normale calculée sur la durée du devis.
+de l’univers. Ses matériaux ont la même valeur totale que le niveau 5 de Propulsion
+Supérieure, avec la recette propre à la Navigation. L’électricité reste
+calculée sur la durée du devis de Navigation.
 
 Sur une fiche de système inconnu, choisir un rang de sonde lance une exploration depuis la colonie active, y compris vers une autre galaxie. Le serveur vérifie la recherche, le corridor, le stock et le carburant au clic. Un refus ramène à la carte.
 

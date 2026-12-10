@@ -22,7 +22,7 @@
     {% set accessible = ranks|filter(card => not card.failures or card.maximum) %}
     {% set familyLabel = catalog_filter_options[group][category] %}
     {% set familyIcon = catalog_family_icon(group, definition, category) %}
-    <article class="panel catalog-card card--{{ group }} building-card" data-building-catalog-target="family" data-slug="{{ slug }}" data-catalog-filter-target="card" data-category="{{ category }}" data-catalog-visible="{{ show_locked_items or accessible ? 'true' : 'false' }}" {% if not show_locked_items and not accessible %}hidden{% endif %}>
+    <article class="panel catalog-card card--{{ group }} building-card" data-building-catalog-target="family" data-slug="{{ slug }}" data-catalog-filter-target="card" data-category="{{ category }}"{% if definition.economic_unit is defined %} data-economic-unit{% endif %} data-catalog-visible="{{ show_locked_items or accessible ? 'true' : 'false' }}" {% if not show_locked_items and not accessible %}hidden{% endif %}>
         <nav class="building-rank-tabs" aria-label="Rangs de {{ definition.label }}">
             {% for card in ranks %}
                 {% set locked = card.failures and not card.maximum %}
@@ -104,7 +104,7 @@
                     </div>
                     {% set guidedCard = training_hint is defined and training_hint is not null and training_hint.item == slug and card.tier == 'basic' %}
                     {% if guidedCard %}{% include 'player/_first_steps_catalog_hint.html.twig' %}{% endif %}
-                    <p class="catalog-level">{% if leveled %}{{ maximumPending ? 'Dernier niveau en file' : (card.maximum ? 'Aucune amélioration pour ce rang' : 'Objectif : niveau ' ~ card.target) }}{% else %}{% if d.countered_ship_labels|default([]) %}Cibles : {{ d.countered_ship_labels|join(', ') }}{% else %}{{ group == 'defenses' ? 'Défense de cette colonie' : (slug == 'probe' ? 'Reconnaissance et espionnage' : (category == 'transport' ? 'Transport de ressources' : 'Hangar de cette colonie')) }}{% endif %}{% if card.failures %} · Verrouillé{% endif %}{% endif %}</p>
+                    <p class="catalog-level">{% if leveled %}{{ maximumPending ? 'Dernier niveau en file' : (card.maximum ? 'Aucune amélioration pour ce rang' : 'Objectif : niveau ' ~ card.target) }}{% else %}{% if card.details.defense_counter_targets|default([]) %}Bonus contre : {{ card.details.defense_counter_targets|join(', ') }}{% else %}{{ group == 'defenses' ? 'Défense fixe' : (slug == 'probe' ? 'Reconnaissance et espionnage' : (category == 'transport' ? 'Transport de ressources' : 'En hangar')) }}{% endif %}{% if card.failures %} · Verrouillé{% endif %}{% endif %}</p>
                     {% if card.queued %}<p class="catalog-queued">{{ card.target-card.level-1 }} niveau{{ card.target-card.level-1 > 1 ? 'x' : '' }} en file</p>{% endif %}
                     {% if not leveled or not card.maximum %}
                     <div class="build-duration">{{ ui.icon('clock') }} <small>Durée estimée</small> <span{% if not leveled %} data-construction-quantity-target="duration"{% endif %}>{{ duration_label(card.duration) }}</span></div>
@@ -138,7 +138,7 @@
                         </dl>
                     {% endif %}
                     {% if leveled %}
-                        {% include 'ui/core_catalogue_gain.html.twig' %}
+                        {% include 'ui/core_catalogue_gain.html.twig' with {showAllEffects: true} %}
                     {% else %}
                         {% include 'ui/core_construction_benefit.html.twig' %}
                     {% endif %}

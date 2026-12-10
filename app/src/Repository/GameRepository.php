@@ -27,6 +27,25 @@ final class GameRepository
         return array_map('intval', $rows);
     }
 
+    /** Mondes oubliés sans réveil, y compris ceux convertis avant les références de garnison. */
+    public function dormantForgottenColonies(\DateTimeImmutable $now, bool $enabled): array
+    {
+        $universes = $this->universeIdsWithFeature(Universe::FORGOTTEN_EMPIRES, $enabled);
+        if ($universes === []) return [];
+        return $this->em->getConnection()->fetchAllAssociative(<<<'SQL'
+            SELECT p.id, m.id AS membership
+            FROM player_universe m JOIN planet p ON p.owner_id = m.id
+            JOIN solar_system s ON s.id = p.solar_system_id JOIN galaxy g ON g.id = s.galaxy_id
+            JOIN universe u ON u.id = m.universe_id AND u.id = g.universe_id
+            LEFT JOIN empire_reconstruction r ON r.planet_id = p.id AND r.membership_id = m.id
+            WHERE m.forgotten_at IS NOT NULL AND u.id IN (?) AND u.status = 'active'
+              AND (u.starts_at IS NULL OR u.starts_at <= ?) AND (u.ends_at IS NULL OR u.ends_at > ?)
+              AND r.next_at IS NULL AND r.queue_item_id IS NULL
+              AND NOT EXISTS (SELECT 1 FROM combat_event c WHERE c.planet_id = p.id AND c.status = 'pending')
+            ORDER BY p.id LIMIT 4
+            SQL, [$universes, $now, $now], [ArrayParameterType::INTEGER, Types::DATETIME_IMMUTABLE, Types::DATETIME_IMMUTABLE]);
+    }
+
     /** Une seule entrée par joueur, quel que soit le nombre de colonies dans la galaxie. */
     public function nativeRaidPlayerIds(Planet $origin): array
     {
@@ -63,6 +82,16 @@ final class GameRepository
             ->from(FleetShip::class, 'ship')->join('ship.fleet', 'fleet')->join('fleet.playerUniverse', 'pilot')
             ->where("pilot.nativeNpcOrigin = :origin AND fleet.homePlanet = :origin AND fleet.status != 'completed' AND ship.quantity > 0")
             ->setParameter('origin', $planet)->groupBy('ship.slug, ship.tier')->getQuery()->getArrayResult();
+    }
+
+    /** Stocks réellement présents ou déployés depuis la colonie, hors flottes terminées. */
+    public function shipsFromColony(Planet $planet, PlayerUniverse $owner): array
+    {
+        return $this->em->createQueryBuilder()->select('ship.slug, ship.tier, SUM(CASE WHEN ship.quantity > 0 THEN ship.quantity ELSE 0 END) AS quantity')
+            ->from(FleetShip::class, 'ship')->join('ship.fleet', 'fleet')
+            ->where("fleet.homePlanet = :planet AND fleet.playerUniverse = :owner AND fleet.status != 'completed'")
+            ->setParameter('planet', $planet)->setParameter('owner', $owner)
+            ->groupBy('ship.slug, ship.tier')->getQuery()->getArrayResult();
     }
 
     /** @return list<Planet> Colonies de joueurs servant de référence au démarrage des PNJ du système. */
@@ -435,12 +464,15 @@ final class GameRepository
         return $query->getQuery()->getResult();
     }
 
-    public function personalContracts(PlayerUniverse $viewer, ?array $peers = null): array
+    public function personalContracts(PlayerUniverse $viewer, ?array $peers = null, bool $canonicalPairsOnly = false): array
     {
         if ($peers === []) {
             return [];
         }
         $query = $this->em->createQueryBuilder()->select('contract', 'a', 'b', 'playerA', 'playerB')->from(\App\Entity\AllianceContract::class, 'contract')->join('contract.playerA', 'a')->join('contract.playerB', 'b')->leftJoin('a.player', 'playerA')->leftJoin('b.player', 'playerB')->where('a = :viewer OR b = :viewer')->andWhere('a.universe = :universe AND b.universe = :universe')->setParameter('viewer', $viewer)->setParameter('universe', $viewer->universe)->orderBy('contract.id', 'ASC');
+        if ($canonicalPairsOnly) {
+            $query->andWhere('a.id < b.id');
+        }
         if ($peers !== null) {
             $query->andWhere('(a = :viewer AND b IN (:peers)) OR (b = :viewer AND a IN (:peers))')->setParameter('peers', $peers);
         }
@@ -448,12 +480,15 @@ final class GameRepository
     }
 
     /** @return array<int,\App\Entity\GuildRelation> */
-    public function guildRelations(\App\Entity\Guild $guild, ?array $peers = null): array
+    public function guildRelations(\App\Entity\Guild $guild, ?array $peers = null, bool $canonicalPairsOnly = false): array
     {
         if ($peers === []) {
             return [];
         }
         $query = $this->em->createQueryBuilder()->select('relation', 'a', 'b')->from(\App\Entity\GuildRelation::class, 'relation')->join('relation.guildA', 'a')->join('relation.guildB', 'b')->where('a = :guild OR b = :guild')->andWhere('a.universe = :universe AND b.universe = :universe')->setParameter('guild', $guild)->setParameter('universe', $guild->universe);
+        if ($canonicalPairsOnly) {
+            $query->andWhere('a.id < b.id');
+        }
         if ($peers !== null) {
             $query->andWhere('(a = :guild AND b IN (:peers)) OR (b = :guild AND a IN (:peers))')->setParameter('peers', $peers);
         }

@@ -51,14 +51,15 @@ final class ResourceService
         }
         return $rules['base_storage_capacity'] + $added;
     }
-    public function catalogueContext(Planet $planet): CatalogueProductionContext
+    public function catalogueContext(Planet $planet, ?array $resourceSnapshot = null, ?\DateTimeImmutable $observedAt = null): CatalogueProductionContext
     {
-        $now = $this->clock->now();
+        $now = $observedAt ?? $this->clock->now();
         return new CatalogueProductionContext(
             $planet,
             $planet->owner !== null && $this->vacations->isActive($planet->owner, $now),
             $this->productionMultiplier($planet, $now),
             $this->economicUnits->inventory($planet),
+            $resourceSnapshot,
         );
     }
 
@@ -81,14 +82,14 @@ final class ResourceService
         $economic = $definition['economic_unit'];
         $tier = $definition['_tier'];
         $universe = $this->catalog->forUniverse($planet->solarSystem->galaxy->universe);
-        $eventMultiplier = $context?->eventMultiplier
-            ?? $this->productionMultiplier($planet, $this->clock->now());
+        $now = $this->clock->now();
+        $eventMultiplier = $context?->eventMultiplier ?? $this->productionMultiplier($planet, $now);
         // Même rendement local que la source civile d’operatingInput, sans multiplier
         // par les effectifs ni déduire les pertes de stockage d’un aperçu par unité active.
         return (float) $economic['production_per_hour'][$tier] / 3600
             * $this->positionFactor($planet, $economic['resource'])
-            * (float) $universe['multipliers']['resource_production'] * $eventMultiplier
-            * VoraclysProduction::factor($planet, $economic['resource'], at: $this->clock->now()->getTimestamp());
+            * (float) $universe['multipliers']['resource_production'] * $eventMultiplier * $planet->productionFactorAt($now)
+            * VoraclysProduction::factor($planet, $economic['resource'], at: $now->getTimestamp());
     }
 
     private function tierLevel(int|array $levels,string $tier):int
@@ -134,11 +135,9 @@ final class ResourceService
             }
         }
         $factories=[];
-        $eventMultiplier=$productionMultiplier??$this->productionMultiplier($planet,$at??$this->clock->now());
-        if ($planet->npcPlanet && $planet->owner === null) {
-            $eventMultiplier *= Planet::NPC_SPEED;
-        }
-        $damageAt = ($at ?? $this->clock->now())->getTimestamp();
+        $at ??= $this->clock->now();
+        $eventMultiplier = ($productionMultiplier ?? $this->productionMultiplier($planet, $at)) * $planet->productionFactorAt($at);
+        $damageAt = $at->getTimestamp();
         foreach($base as $slug=>$rate)$base[$slug]*=$eventMultiplier * VoraclysProduction::factor($planet, $slug, at: $damageAt);
         foreach($civilSources as $slug => &$sources)foreach($sources as &$rate)$rate*=$eventMultiplier * VoraclysProduction::factor($planet, $slug, at: $damageAt);
         unset($sources,$rate);
@@ -238,6 +237,10 @@ final class ResourceService
         $economicInventory ??= $this->economicUnits->inventory($planet);
         $timeline ??= $this->events->productionTimeline($universe);
         $points = $timeline->changePoints($from, $to);
+        $converted = $planet->owner?->forgottenAt;
+        if ($converted !== null && $converted > $from && $converted < $to) {
+            $points[] = $converted;
+        }
         // Une lecture des stocks peut précéder le traitement d'un message déjà échu.
         // Découper aux réouvertures évite de perdre la production acquise entre les deux.
         foreach ($planet->voraclysDamage ?? [] as $damage) {

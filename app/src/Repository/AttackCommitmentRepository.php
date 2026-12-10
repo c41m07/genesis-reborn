@@ -42,9 +42,10 @@ final readonly class AttackCommitmentRepository
     {
         return (int) $this->db->fetchOne("SELECT COUNT(*) FROM attack_commitment a
             JOIN player_universe npc ON npc.id = a.attacker_id AND npc.native_npc_origin_id IS NOT NULL
-            JOIN fleet f ON f.id = a.fleet_id
+            LEFT JOIN fleet f ON f.id = a.fleet_id
             WHERE a.universe_id = ? AND a.defender_id = ? AND a.counted = 1
-              AND (a.impact_at > ? OR (a.impact_at IS NULL AND f.status = 'traveling'))",
+              AND (a.impact_at > ? OR (a.impact_at IS NULL AND f.status = 'traveling'
+                    AND f.mission = 'attack' AND JSON_VALUE(f.navigation, '$.attack_commitment') = a.id))",
             [$target->universe->id, $target->id, self::utc($now->modify('-24 hours'))]);
     }
 

@@ -33,8 +33,8 @@ test('Les cadres verts isolent un niveau avec trois améliorations en file', asy
         const text = await exact.count() ? await exact.getAttribute('title') : await value.innerText();
         return Number.parseFloat(text.replace(/\s/g, '').replace(',', '.'));
     };
-    // Le Basique représente 21 % de l’investissement total des recherches à bonus.
-    const basicResearchBonus = level => 70 * Math.log1p(2 * 0.21 * level / 25) / Math.log(3);
+    // Le Basique représente 20 % du plafond avec une progression linéaire.
+    const basicResearchBonus = level => 70 * 0.20 * level / 25;
     const basicGain = 5 * 1.0025 ** 5 - 4 * 1.0025 ** 4;
     const infrastructureGain = (cap, max) => {
         const total = max * (1.0025 ** max + 1.25 * 1.005 ** max + 1.5625 * 1.01 ** max);
@@ -42,11 +42,11 @@ test('Les cadres verts isolent un niveau avec trois améliorations en file', asy
         return effect(5) - effect(4);
     };
     const examples = [
-        ['lab', 'Réduction du temps de recherche', infrastructureGain(89.5, 25)],
-        ['shipyard', 'Réduction du temps de construction des vaisseaux', infrastructureGain(89.5, 25)],
-        ['fortress', 'Structure supplémentaire des défenses', infrastructureGain(25, 10)],
-        ['storage_nano', 'Stockage de nano', 100000 * basicGain],
-        ['mine_nano', 'Production de nano', 180 * basicGain * (1.2 - 0.4 * (position - 1) / 8)],
+        ['lab', 'Recherche accélérée', infrastructureGain(89.5, 25)],
+        ['shipyard', 'Assemblage accéléré', infrastructureGain(89.5, 25)],
+        ['fortress', 'Structure des défenses', infrastructureGain(25, 10)],
+        ['storage_nano', 'Capacité de stockage', 100000 * basicGain],
+        ['mine_nano', 'Production brute', 180 * basicGain * (1.2 - 0.4 * (position - 1) / 8)],
     ];
     for (const [slug, label, expected] of examples) {
         sql(`DELETE FROM queue_item WHERE planet_id=${planet} AND queue_type='building'`);
@@ -75,9 +75,16 @@ test('Les cadres verts isolent un niveau avec trois améliorations en file', asy
     }
     await page.goto(`${path}?section=technologies`);
     const research = page.locator('#item-engineering_foundations-basic');
-    expect(await readGain(research, 'Réduction du temps de construction des bâtiments')).toBeCloseTo(basicResearchBonus(5) - basicResearchBonus(4), 2);
+    expect(await readGain(research, 'Travaux accélérés')).toBeCloseTo(basicResearchBonus(5) - basicResearchBonus(4), 2);
     await expect(research.getByRole('button', { name: 'Rechercher le niveau 5', exact: true })).toBeVisible();
     await expect(research.locator('[data-catalogue-main-gain]')).toContainText('Gain du niveau 5');
+    const researchInfo = research.getByRole('button', { name: 'Informations sur Génie civil colonial', exact: true });
+    await researchInfo.click();
+    const projection = research.getByRole('dialog').getByRole('table', { name: 'Effet cumulé des rangs' });
+    await expect(projection.getByRole('columnheader')).toHaveText(['Effet', 'Acquis', 'Après la file', 'Après le niveau 5']);
+    await expect(projection.getByRole('cell')).toHaveText(['0,56 %', '2,24 %', '2,8 %']);
+    await page.keyboard.press('Escape');
+
 
     sql(`DELETE FROM queue_item WHERE planet_id=${planet} AND queue_type='building'`);
     sql(`UPDATE planet_building SET level=24 WHERE planet_id=${planet} AND slug='lab' AND tier='basic'`);

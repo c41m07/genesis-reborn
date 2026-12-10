@@ -33,22 +33,19 @@
                     {% if not card.maximum and card.benefits %}
                         <h3>Gain du niveau {{ card.target }}</h3>
                         <ul class="catalog-info-benefits">
-                            {% for benefit in card.benefits %}<li>{% if benefit.text is defined %}{% if benefit.label is defined %}<strong>{{ benefit.label }}</strong> · {% endif %}{{ benefit.text }}{% else %}<strong>{{ benefit.label }}</strong> · {% include 'ui/catalogue_benefit_value.html.twig' with {benefit: benefit} only %}{% endif %}</li>{% endfor %}
+                            {% for benefit in card.benefits %}<li>{% if benefit.text is defined %}{% if benefit.label is defined %}<strong{% if benefit.short_label is defined and benefit.short_label != benefit.label %} title="{{ benefit.label }}"{% endif %}>{{ benefit.short_label|default(benefit.label) }}</strong> · {% endif %}{{ benefit.text }}{% else %}<strong{% if benefit.short_label is defined and benefit.short_label != benefit.label %} title="{{ benefit.label }}"{% endif %}>{{ benefit.short_label|default(benefit.label) }}</strong> · {% include 'ui/catalogue_benefit_value.html.twig' with {benefit: benefit} only %}{% endif %}</li>{% endfor %}
                         </ul>
                     {% endif %}
-                    {% set effectRows = card.benefits|filter(benefit => benefit.before is defined) %}
-                    {% if effectRows and (card.maximum or group == 'technologies' or d.slug in ['lab','shipyard','fortress']) %}
-                        <div class="catalog-info-table-wrap"><table class="catalog-info-table"><caption>{{ card.maximum and group == 'buildings' and (d.production_resource is defined or d.storage_resource is defined) ? 'Totaux actuels de la colonie' : 'Effet cumulé des rangs' }}</caption><thead><tr><th scope="col">Effet</th><th scope="col">Actuellement</th>{% if not card.maximum %}<th scope="col">Après ce niveau</th>{% endif %}</tr></thead><tbody>
-                            {% for benefit in effectRows %}<tr><th scope="row">{{ benefit.label }}</th><td>{{ (benefit.unit in ['%', 's', 'UA/s'] ? benefit.before|number_format(2,',',' ')|trim('0','right')|trim(',','right') : benefit.before|quantity(2, true)) }} {{ benefit.unit }}</td>{% if not card.maximum %}<td>{{ (benefit.unit in ['%', 's', 'UA/s'] ? benefit.after|number_format(2,',',' ')|trim('0','right')|trim(',','right') : benefit.after|quantity(2, true)) }} {{ benefit.unit }}</td>{% endif %}</tr>{% endfor %}
-                        </tbody></table></div>
+                    {% if card.level_projection.rows|default([]) %}
+                        {% include 'ui/catalogue_level_projection.html.twig' with {projection: card.level_projection} only %}
                     {% endif %}
                 </section>
             {% else %}
-                <p class="catalog-info-stock">{{ group == 'ships' ? 'En réserve sur cette colonie' : 'Déployées sur cette planète' }} · {{ d._tier_label }} : <strong>{{ card.quantity|quantity }}</strong></p>
+                <p class="catalog-info-stock">{{ group == 'ships' ? 'En réserve' : 'En place' }} · {{ d._tier_label }} : <strong>{{ card.quantity|quantity }}</strong></p>
                 <section aria-label="Performances">
-                    <h3>Performances de ce rang</h3>
+                    <h3>Performances du rang</h3>
                     <div class="catalog-info-table-wrap"><table class="catalog-info-table"><caption>Valeurs par unité, avec vos bonus actuels</caption><thead><tr><th scope="col">Statistique</th><th scope="col">Base du rang</th><th scope="col">Avec vos bonus</th></tr></thead><tbody>
-                        {% for stat in info.performance %}<tr><th scope="row">{{ stat.label }}</th><td>{{ (stat.unit in ['%', 's', 'UA/s'] ? stat.base|number_format(2,',',' ')|trim('0','right')|trim(',','right') : stat.base|quantity(2, true)) }} {{ stat.unit }}</td><td>{{ (stat.unit in ['%', 's', 'UA/s'] ? stat.effective|number_format(2,',',' ')|trim('0','right')|trim(',','right') : stat.effective|quantity(2, true)) }} {{ stat.unit }}</td></tr>{% endfor %}
+                        {% for stat in info.performance %}<tr><th scope="row">{{ stat.label }}</th><td>{{ (stat.unit in ['%', 's', 'UA/s'] ? stat.base|number_format(2,',',' ')|trim('0','right')|trim(',','right') : stat.base|quantity(stat.precision|default(2), true)) }} {{ stat.unit }}</td><td>{{ (stat.unit in ['%', 's', 'UA/s'] ? stat.effective|number_format(2,',',' ')|trim('0','right')|trim(',','right') : stat.effective|quantity(stat.precision|default(2), true)) }} {{ stat.unit }}</td></tr>{% endfor %}
                     </tbody></table></div>
                 </section>
             {% endif %}
@@ -65,23 +62,35 @@
 
             <section aria-label="Conditions d’accès">
                 <h3>Déblocage initial de ce rang</h3>
-                <p>Ces conditions débloquent le rang dès le niveau 1. {% if group == 'technologies' %}Chaque nouvelle commande exige un laboratoire de niveau 1 du même rang sur la colonie de lancement. {% else %}Aucun nouveau prérequis ne s’ajoute ensuite. {% endif %}Les coûts, durées et plafonds restent applicables.</p>
+                <p>Une fois le rang débloqué, son accès est permanent. {% if group == 'technologies' %}Chaque nouvelle commande exige un laboratoire de niveau 1 du même rang sur la colonie de lancement. {% else %}Aucun nouveau prérequis ne s’ajoute ensuite. {% endif %}Les coûts, durées et plafonds restent applicables.</p>
                 {% if info.acquired|default(false) %}<p class="catalog-info-ready">Accès acquis définitivement {{ group == 'technologies' ? 'dans cet univers' : 'sur cette colonie' }}, même si une condition initiale manque aujourd’hui.</p>{% endif %}
                 {% if info.requirements %}<ul class="catalog-info-access">
                     {% for requirement in info.requirements %}<li class="{{ requirement.unreachable ? 'is-unreachable' : (requirement.met ? 'is-met' : 'is-missing') }}"><span>{{ requirement.met ? '✓ Rempli' : 'À obtenir' }}</span><a href="{{ path('app_colony',{id:planet.id,section:requirement.group,showLockedItems:1,focusItem:1}) }}#item-{{ requirement.slug }}-{{ requirement.rank }}"><strong>{{ requirement.label }}</strong></a> · {{ requirement.tier }}{% if requirement.required is not null %} · niveau {{ requirement.required }} requis (actuel : {{ requirement.current }}){% endif %}{% if requirement.unreachable %}<small class="catalog-info-unreachable">Prérequis actuellement inatteignable : le maximum de ce rang est {{ requirement.maximum }}.</small>{% endif %}</li>{% endfor %}
                 </ul>{% else %}<p>Aucun prérequis de bâtiment ou de recherche pour ce rang.</p>{% endif %}
                 {% if card.failures %}<p class="catalog-info-requirements"><strong>Accès bloqué :</strong> {{ card.failures|join(', ') }}</p>{% else %}<p class="catalog-info-ready">Rang débloqué</p>{% endif %}
+                {% if group == 'technologies' and not card.maximum and card.missing_research_laboratory|default(null) %}
+                    <p class="catalog-info-requirements">Pour lancer ici : <a href="{{ catalogue_item_url(planet.id, 'buildings', 'lab', card.tier) }}">{{ card.missing_research_laboratory }} de niveau 1</a>.</p>
+                {% endif %}
             </section>
 
             {% if not card.maximum and group in ['ships', 'defenses'] %}
                 <section aria-label="Durée de construction">
                     <h3>Durée de construction</h3>
                     <p><strong>{{ duration_label(card.duration) }}</strong> par unité. Le temps d’attente des opérations déjà en file s’ajoute à cette durée.</p>
+                    <h3>Coût pour une unité de ce rang</h3>
+                    <ul class="catalog-info-costs" aria-label="Coût avec vos réductions actuelles">
+                        {% for resource in constant('App\\Service\\Colony\\ResourceService::DISPLAY_ORDER') %}{% set cost = card.costs[resource]|default(0) %}{% if cost > 0 %}<li data-resource="{{ resource }}">{{ resources[resource].label|default(resource|catalog_label) }} <strong>{{ cost|quantity }}</strong></li>{% endif %}{% endfor %}
+                    </ul>
+                    <p class="catalog-info-note">Pour une quantité différente, utilisez le devis de lot sur la carte.</p>
                 </section>
             {% elseif not card.maximum %}
                 <section aria-label="Coût et durée">
                     <h3>{{ group == 'buildings' ? 'Améliorer au niveau '~card.target : 'Rechercher le niveau '~card.target }}</h3>
-                    <p>Durée : <strong>{{ duration_label(card.duration) }}</strong>.</p>
+                    {% if group == 'technologies' and card.duration_without_lab|default(0) > card.duration %}
+                        <p>Durée avec ce laboratoire : <strong>{{ duration_label(card.duration) }}</strong> · Sans réduction : {{ duration_label(card.duration_without_lab) }}.</p>
+                    {% else %}
+                        <p>Durée : <strong>{{ duration_label(card.duration) }}</strong>.</p>
+                    {% endif %}
                     <ul class="catalog-info-costs" aria-label="Coût avec vos réductions actuelles">
                         {% for resource in constant('App\\Service\\Colony\\ResourceService::DISPLAY_ORDER') %}{% set cost = card.costs[resource]|default(0) %}{% if cost > 0 %}<li data-resource="{{ resource }}">{{ resources[resource].label|default(resource|catalog_label) }} <strong>{{ cost|quantity }}</strong></li>{% endif %}{% endfor %}
                     </ul>

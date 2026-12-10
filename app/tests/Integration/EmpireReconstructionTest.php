@@ -51,6 +51,35 @@ final class EmpireReconstructionTest extends KernelTestCase
         putenv($this->environment[2]===false?$name:$name.'='.$this->environment[2]);
     }
 
+    public function testForgottenProductionStartsAtConversionAndDoesNotAccelerateOtherWorlds(): void
+    {
+        $this->stocks(0);
+        $resources = self::getContainer()->get(ResourceService::class);
+        $this->member->lastActivityAt = $this->clock->now()->modify('-31 days');
+        $this->em->flush();
+        $rate = $resources->rate($this->planet, 'metal', 0);
+        $this->clock->sleep(3600);
+        $before = $resources->snapshot($this->planet)['metal'];
+        self::assertEqualsWithDelta(3600 * $rate, $before['stock'], 1e-6);
+        self::assertSame('converted', self::getContainer()->get(EmpireConversionService::class)->convert($this->member)['status']);
+        $this->clock->sleep(3600);
+        $after = $resources->snapshot($this->planet)['metal'];
+        self::assertEqualsWithDelta(5 * $rate, $after['rate'], 1e-7);
+        self::assertEqualsWithDelta(6 * 3600 * $rate, $after['stock'], 1e-6);
+        self::assertSame($before['capacity'], $after['capacity']);
+
+        $free = new Planet();
+        $free->name = 'Libre';
+        $free->solarSystem = $this->planet->solarSystem;
+        $free->position = 2;
+        $this->em->persist($free);
+        $this->em->flush();
+        $normal = $resources->rate($free, 'metal', 0);
+        self::assertSame(1, $free->productionFactorAt($this->clock->now()));
+        $free->npcPlanet = true;
+        self::assertEqualsWithDelta(5 * $normal, $resources->rate($free, 'metal', 0), 1e-7);
+    }
+
     public function testConversionRecordsEveryModelAndTierIncludingReturningShipsButNotPaidOrders(): void
     {
         $ships=[];$defenses=[];$catalog=self::getContainer()->get(GameCatalog::class);
@@ -85,8 +114,22 @@ final class EmpireReconstructionTest extends KernelTestCase
         self::assertSame('stale',$this->service()->rebuild($state->id,$token));
         $this->finish();self::assertSame(1,$this->units('ships','fighter','superior'));
         self::assertSame('started',$this->rebuild());$this->finish();
-        self::assertSame('complete',$this->rebuild());self::assertSame(2,$this->units('ships','fighter','superior'));
+        self::assertSame('developing',$this->rebuild());self::assertSame(2,$this->units('ships','fighter','superior'));
         self::assertSame(0,$this->units('ships','fighter','basic'));
+    }
+
+    public function testReferenceAloneCannotUnlockASuperiorModel(): void
+    {
+        $ship = $this->ship('fighter', 1, 'superior');
+        $this->member->catalogUnlocks = PlayerUniverse::INITIAL_CATALOG_UNLOCKS;
+        $state = $this->convert();
+        $ship->quantity = 0;
+        $this->em->flush();
+        $this->afterCombat();
+        $this->clock->sleep(300);
+        self::assertSame('developing', $this->rebuild());
+        self::assertSame('building', $state->queueItem->queueType);
+        self::assertSame(1, $state->reference['ships']['fighter']['superior']);
     }
 
     public function testCheapestAffordableUnitsWinAcrossShipsAndDefensesAndStocksAreRetried(): void
@@ -99,7 +142,7 @@ final class EmpireReconstructionTest extends KernelTestCase
         self::assertSame('started',$this->rebuild());self::assertSame('probe',$this->state()->queueItem->itemSlug);$this->finish();
         self::assertSame('started',$this->rebuild());self::assertSame('ground_turret_anti_light',$this->state()->queueItem->itemSlug);$this->finish();
         self::assertSame('started',$this->rebuild());self::assertSame('fighter',$this->state()->queueItem->itemSlug);$this->finish();
-        self::assertSame('complete',$this->rebuild());
+        self::assertSame('developing',$this->rebuild());
     }
 
     public function testReconstructionWaitsForElectricityEvenWhenOtherResourcesAreAvailable(): void
@@ -107,7 +150,9 @@ final class EmpireReconstructionTest extends KernelTestCase
         $ship=$this->ship('fighter',1);$this->convert();$ship->quantity=0;$this->em->flush();$this->afterCombat();$this->clock->sleep(300);
         $this->stocks(10000000);
         $electricity=$this->em->getRepository(PlanetResource::class)->findOneBy(['planet'=>$this->planet,'resourceType'=>'electricity']);$electricity->currentStock=0;$this->em->flush();
-        self::assertSame('resources_missing',$this->rebuild());self::assertNull($this->state()->queueItem);
+        self::assertSame('developing',$this->rebuild());
+        self::assertSame('building', $this->state()->queueItem->queueType);
+        self::assertSame(0, $this->units('ships', 'fighter'));
     }
 
     public function testUnaffordableCheapestModelDoesNotBlockAnotherModel(): void
@@ -129,10 +174,14 @@ final class EmpireReconstructionTest extends KernelTestCase
     {
         $ship=$this->ship('fighter',2);$ship->fleet->status='returning';$ship->fleet->arrivalAt=$this->clock->now()->modify('+1 day');
         $this->paidOrder('fighter',3,60);$state=$this->convert();$this->afterCombat();$this->clock->sleep(300);
-        self::assertSame('complete',$this->rebuild());self::assertSame(2,$state->reference['ships']['fighter']['basic']);
+        self::assertSame('developing',$this->rebuild());self::assertSame(2,$state->reference['ships']['fighter']['basic']);
         self::assertSame(5,$this->units('ships','fighter'));
+        self::assertSame('fighter', $state->queueItem->itemSlug);
+        $this->finish();
+        self::assertSame(6, $this->units('ships', 'fighter'));
         $ship->quantity=0;$this->em->flush();$this->afterCombat();$this->clock->sleep(300);
-        self::assertSame('complete',$this->rebuild());self::assertSame(3,$this->units('ships','fighter'));
+        self::assertSame('developing',$this->rebuild());self::assertSame(4,$this->units('ships','fighter'));
+        self::assertSame(2, $state->reference['ships']['fighter']['basic']);
     }
 
     public function testOriginalShipyardOrderKeepsItsPlaceAndItsPayment(): void
@@ -142,6 +191,53 @@ final class EmpireReconstructionTest extends KernelTestCase
         self::assertSame('shipyard_busy',$this->rebuild());self::assertNull($this->state()->queueItem);
         self::assertSame($order,$this->em->getRepository(QueueItem::class)->findOneBy(['planet'=>$this->planet]));
         $this->clock->sleep(3300);self::assertSame('started',$this->rebuild());self::assertSame(1,$this->units('ships','probe'));
+    }
+
+    public function testLongReplacementBacklogLeavesRoomForInfrastructure(): void
+    {
+        $ship = $this->ship('fighter', 8);
+        $state = $this->convert();
+        $ship->quantity = 0;
+        $this->em->flush();
+        $this->afterCombat();
+        $this->clock->sleep(300);
+        for ($count = 0; $count < 4; ++$count) {
+            self::assertSame('started', $this->rebuild());
+            $this->finish();
+        }
+        self::assertSame('developing', $this->rebuild());
+        self::assertSame('building', $state->queueItem->queueType);
+        $this->finish();
+        self::assertSame('started', $this->rebuild());
+        self::assertSame(4, $this->units('ships', 'fighter'));
+        self::assertSame(8, $state->reference['ships']['fighter']['basic']);
+    }
+
+    public function testGrowthResearchCannotRestartDuringCombatThroughQueueSynchronization(): void
+    {
+        $lab = new PlanetBuilding();
+        $lab->planet = $this->planet;
+        $lab->slug = 'lab';
+        $lab->level = 1;
+        $this->em->persist($lab);
+        $this->planet->npcDevelopment = ['next_group' => 2];
+        $state = $this->convert();
+        $this->afterCombat();
+        $this->clock->sleep(300);
+        self::assertSame('developing', $this->rebuild());
+        $item = $state->queueItem;
+        self::assertSame('research', $item->queueType);
+        $combat = $this->attack();
+        $this->clock->sleep(601);
+        self::getContainer()->get(QueueService::class)->synchronize($this->member);
+        self::assertNull($item->startedAt);
+        self::assertNull($this->planet->researchQueueStartedAt);
+        self::assertSame(0, $this->em->getRepository(PlayerTechnology::class)->count(['playerUniverse' => $this->member]));
+        self::getContainer()->get(CombatEventService::class)->resolve($combat->id, $combat->dispatchToken);
+        $this->clock->sleep(300);
+        self::assertSame('resumed', $this->rebuild());
+        $this->finish();
+        self::assertSame(1, $this->em->getRepository(PlayerTechnology::class)->count(['playerUniverse' => $this->member]));
     }
 
     public function testNewCombatPausesPaidWorkAndResumesOnlyAfterNewCooldown(): void
@@ -160,7 +256,7 @@ final class EmpireReconstructionTest extends KernelTestCase
         self::assertSame('resumed',$this->rebuild());
         foreach(self::getContainer()->get(ResourceService::class)->snapshot($this->planet) as $slug=>$row) self::assertEqualsWithDelta($before[$slug]['stock'],$row['stock'],0.00001);
         $this->finish();self::assertSame(1,$this->units('ships','fighter'));
-        self::assertSame('complete',$this->rebuild());self::assertSame($originalDuration-30,$item->durationSeconds);
+        self::assertSame('developing',$this->rebuild());self::assertSame($originalDuration-30,$item->durationSeconds);
     }
 
     public function testPartialDefenseRepairIsDeductedBeforeReconstruction(): void
@@ -172,7 +268,13 @@ final class EmpireReconstructionTest extends KernelTestCase
         $restored=$log->snapshot['defense_rebuilt']['ground_turret_anti_light:basic']??0;
         self::assertGreaterThan(0,$restored);self::assertSame($restored,$defense->quantity);
         $this->clock->sleep(300);$this->stocks(10000000);$rebuilt=0;
-        while($this->rebuild()==='started') { $this->finish();++$rebuilt;self::assertLessThanOrEqual(10,$defense->quantity); }
+        while ($defense->quantity < 10) {
+            $result = $this->rebuild();
+            self::assertContains($result, ['started', 'developing']);
+            if ($result === 'started') ++$rebuilt;
+            $this->finish();
+            self::assertLessThanOrEqual(10, $defense->quantity);
+        }
         self::assertSame(10-$restored,$rebuilt);self::assertSame(10,$defense->quantity);
     }
 
@@ -231,7 +333,7 @@ final class EmpireReconstructionTest extends KernelTestCase
         $ship=$this->ship('fighter',1);$state=$this->convert();$ship->quantity=0;$this->em->flush();$this->afterCombat();$this->clock->sleep(300);
         $service=new EmpireReconstructionService(self::getContainer()->get(GameManager::class),self::getContainer()->get(GameRepository::class),$this->scheduler(),
             self::getContainer()->get(QueueService::class),self::getContainer()->get(ResourceService::class),self::getContainer()->get(GameCatalog::class),
-            self::getContainer()->get(OperationCalculator::class),$this->clock,false);
+            self::getContainer()->get(OperationCalculator::class),self::getContainer()->get(\App\Service\Universe\NpcOrderPlanner::class),self::getContainer()->get(\App\Service\Colony\EconomicUnitCapacity::class),$this->clock,false);
         self::assertSame('disabled',$service->rebuild($state->id,$state->dispatchToken));
         $this->member->universe->status='closed';$this->em->flush();self::assertSame('universe_closed',$this->rebuild());
         self::assertNull($state->queueItem);
@@ -322,11 +424,13 @@ final class EmpireReconstructionTest extends KernelTestCase
     }
     private function ship(string $slug,int $quantity,string $tier='basic'): FleetShip
     {
+        $this->member->catalogUnlocks[\App\Service\Requirement\CatalogAccess::key($this->planet, 'ships', $slug, $tier)] = true;
         $fleet=new Fleet();$fleet->playerUniverse=$this->member;$fleet->homePlanet=$this->planet;$this->em->persist($fleet);
         $ship=new FleetShip();$ship->fleet=$fleet;$ship->slug=$slug;$ship->tier=$tier;$ship->quantity=$quantity;$this->em->persist($ship);$this->em->flush();return $ship;
     }
     private function defense(string $slug,int $quantity,string $tier='basic'): PlanetDefense
     {
+        $this->member->catalogUnlocks[\App\Service\Requirement\CatalogAccess::key($this->planet, 'defenses', $slug, $tier)] = true;
         $row=new PlanetDefense();$row->planet=$this->planet;$row->slug=$slug;$row->tier=$tier;$row->quantity=$quantity;
         $this->em->persist($row);$this->em->flush();return $row;
     }

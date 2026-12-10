@@ -321,3 +321,22 @@ Références consultées le 7 novembre 2026 :
 Lecture ciblée du dépôt : formulaire et service d'inscription, contrôleur de profil, données et accès des feedbacks, messages, services de confirmation et réinitialisation, configuration de session et de mémorisation, suivi d'inactivité, protection CSRF, règles et décisions existantes. Aucun secret de configuration ni serveur de production n'a été consulté. Les déclarations sur les prestataires reposent sur les réponses du propriétaire et les coordonnées publiques de HostMyServers, sans vérifier son compte client.
 
 Complexité de préparation : 3/5. Principal risque : publier un engagement ou une garantie non appliqué par le service. La revue a donc conservé les informations inconnues sous forme de champs à résoudre. Les tests applicatifs ne sont pas pertinents pour ce seul document ; ils seront nécessaires lors de l'intégration des pages et du parcours d'inscription.
+
+## Relecture des quatre pages le 9 décembre 2026
+
+| Page | Écart entre la page publique et l’aperçu administrateur | Qui doit le trancher avant publication |
+| --- | --- | --- |
+| Mentions légales | La page publique situe le serveur et les sauvegardes en France. Le brouillon indique que leur localisation reste inconnue. Les coordonnées de publication de l’éditeur restent à compléter. | L’éditeur confirme les coordonnées publiables et la localisation à partir de ses justificatifs d’hébergement. |
+| CGU | Le brouillon prévoit un âge minimum, une acceptation à l’inscription et une version datée. La page publique présente les conditions provisoires. | L’éditeur décide de la version et de la date, puis le responsable technique vérifie le parcours d’inscription et la preuve d’acceptation. |
+| Confidentialité | La page publique présente les durées comme en cours d’inventaire. Le brouillon chiffre les objectifs pour les comptes, les rapports et les demandes. Il reste à vérifier les durées effectivement appliquées et les lieux de traitement. | L’exploitant relève la configuration et les traitements de production. L’éditeur valide les finalités, les durées et les coordonnées après ce relevé. |
+| Cookies | Les deux pages décrivent la mémorisation de connexion pendant 30 jours. La page publique mentionne Google Fonts. Le brouillon attend le relevé des traceurs et la vérification des services tiers en production. | L’exploitant relève les cookies, leurs durées et les requêtes vers des tiers. L’éditeur valide le texte à publier. |
+
+## Acceptation à l’inscription
+
+Le 10 décembre 2026, le propriétaire a retenu une information sur le seuil de 15 ans et une case distincte pour accepter les CGU. L’inscription ne demande ni date de naissance ni attestation d’âge. Le texte [alpha-1](../app/templates/legal/terms/alpha-1.html.twig) a été validé par le propriétaire le 10 décembre 2026. Il est consultable dans `/admin/juridique/cgu`, au-dessus du brouillon historique.
+
+L’accord sur le texte est acquis. Laisser `REGISTRATION_TERMS_VERSION` vide jusqu’à la préparation de chaque instance. Sur une base existante, vérifier une sauvegarde et obtenir l’autorisation d’appliquer la migration `Version20261210110000` sur l’instance concernée. Configurer ensuite `REGISTRATION_TERMS_VERSION=alpha-1` et recharger l’application. Vérifier la version sur `/cgu` et la case décochée avec son lien sur `/inscription`. Le serveur refuse une case absente ou une version périmée. Une valeur de configuration inconnue signale une erreur.
+
+La preuve contient l’identifiant du compte, la version exacte du texte et l’instant UTC. Elle est enregistrée avec le compte dans la même transaction, sans adresse IP. La suppression physique du compte supprime la ligne associée. Aucun accord rétroactif n’est attribué. Conserver le gabarit d’une version déjà acceptée et créer un nouvel identifiant pour toute modification de ses clauses. Pour suspendre les nouvelles collectes, vider la configuration et recharger l’application. Les preuves existantes restent en base.
+
+La vérification des coordonnées auprès de l’hébergeur et le relevé des tâches et de la copie hors site du VPS attendent le retour de l’exploitant. Ces contrôles sont indépendants de la préparation du formulaire.

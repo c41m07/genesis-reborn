@@ -70,7 +70,7 @@ test('Les 156 fiches expliquent leurs effets, bonus, accès et limites sur ordin
     await expect(dialog).toContainText('Limite après ce niveau');
     await page.keyboard.press('Escape');
     dialog = await open('ships', 'battleship');
-    const secondary = dialog.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Attaque secondaire par tir', exact: true }) });
+    const secondary = dialog.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Attaque secondaire', exact: true }) });
     expect(await secondary.locator('td').nth(1).innerText()).not.toBe(await secondary.locator('td').nth(0).innerText());
     await page.keyboard.press('Escape');
     dialog = await open('ships', 'corvette', 'intermediate');

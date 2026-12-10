@@ -12,34 +12,40 @@ final class AdminOperationsServiceTest extends TestCase
     {
         $config=\Symfony\Component\Yaml\Yaml::parseFile(dirname(__DIR__,3).'/docker/compose.prod.yaml');
         self::assertArrayHasKey('process_runtime',$config['volumes']);
-        foreach(['app','worker','relay','notifier'] as $name) {
+        foreach(['app','worker','simulation-worker','relay','notifier'] as $name) {
             $mount='process_runtime:/app/var/run'.($name==='app'?':ro':'');
             self::assertContains($mount,$config['services'][$name]['volumes']);
         }
     }
-    public function testSignalsAreRefreshedAndNeverProveProcessStopped(): void
+    #[\PHPUnit\Framework\Attributes\TestWith(['worker'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['simulation-worker'])]
+    public function testSignalsAreRefreshedAndNeverProveProcessStopped(string $name): void
     {
         $directory=sys_get_temp_dir().'/genesis-signals-'.bin2hex(random_bytes(8));
         mkdir($directory);
+        $file = $directory.'/'.$name.'.heartbeat';
         $db=$this->createStub(Connection::class);
         $db->method('fetchOne')->willReturn(1);
         $db->method('fetchAllAssociative')->willReturn([]);
         $clock=new MockClock('2030-01-01T00:00:00Z');
         $service=new AdminOperationsService($db,$clock,$directory);
+        $signal = static fn () => array_column($service->snapshot()['processes'], 'status', 'service')[$name];
         try {
-            self::assertSame('missing',$service->snapshot()['processes'][0]['status']);
-            file_put_contents($directory.'/worker.heartbeat','test');
-            touch($directory.'/worker.heartbeat',$clock->now()->getTimestamp());
-            self::assertSame('healthy',$service->snapshot()['processes'][0]['status']);
+            self::assertSame('missing',$signal());
+            file_put_contents($file,'test');
+            touch($file,$clock->now()->getTimestamp());
+            self::assertSame('healthy',$signal());
             $clock->sleep(45);
-            self::assertSame('stale',$service->snapshot()['processes'][0]['status']);
-            chmod($directory.'/worker.heartbeat',0000);
-            self::assertSame('unknown',$service->snapshot()['processes'][0]['status']);
-            chmod($directory.'/worker.heartbeat',0600);
-            touch($directory.'/worker.heartbeat',$clock->now()->getTimestamp()+1);
-            self::assertSame('unknown',$service->snapshot()['processes'][0]['status']);
+            self::assertSame('stale',$signal());
+            chmod($file,0000);
+            self::assertSame('unknown',$signal());
+            chmod($file,0600);
+            touch($file,$clock->now()->getTimestamp()+1);
+            self::assertSame('unknown',$signal());
+            touch($file,$clock->now()->getTimestamp());
+            self::assertSame('healthy',$signal());
         } finally {
-            if(is_file($directory.'/worker.heartbeat')) unlink($directory.'/worker.heartbeat');
+            if(is_file($file)) unlink($file);
             rmdir($directory);
         }
     }

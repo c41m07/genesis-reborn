@@ -75,8 +75,50 @@ final class ColonyController extends AbstractController
         }
         $planet ??= $planets[0] ?? null;
         $section = $this->section((string) $request->query->get('section', 'overview'));
-        return $planet ? $this->redirectToRoute('app_colony', array_filter(['id' => $planet->id, 'section' => $section === 'overview' ? null : $section])) : $this->redirectToRoute('app_universes');
+        if ($planet === null) {
+            return $this->redirectToRoute('app_universes');
+        }
+        $params = ['id' => $planet->id];
+        if ($section !== 'overview') {
+            $params['section'] = $section;
+            if ($request->query->has('showLockedItems')) {
+                $params['showLockedItems'] = (int) $request->query->getBoolean('showLockedItems');
+            }
+        }
+        return $this->redirectToRoute('app_colony', $params);
     }
+    #[Route('/planetes/selection', name: 'app_colony_switch', methods: ['GET'])]
+    public function switchColony(Request $request): Response
+    {
+        $planet = $this->owned($request->query->getInt('colony'));
+        $route = $request->query->getString('destination');
+        $keys = \App\Service\Colony\ColonyNavigation::VIEWS[$route] ?? null;
+        if ($keys === null) {
+            throw $this->createNotFoundException('Rubrique inaccessible.');
+        }
+        $params = [];
+        foreach ($keys as $key) {
+            $value = $request->query->getString($key);
+            if ($value !== '') {
+                $params[$key] = $value;
+            }
+        }
+        // Un devis, une sélection de vaisseaux ou un jeton de l’ancien départ ne traverse jamais ce changement.
+        if ($route === 'app_combat_simulation' && isset($params['job'])) {
+            $params['_fragment'] = 'simulation-result';
+        }
+        if ($route === 'app_northpol_fleet') {
+            $params['origin'] = $planet->id;
+        }
+        try {
+            $response = $this->redirectToRoute($route, $params, Response::HTTP_SEE_OTHER);
+        } catch (\Symfony\Component\Routing\Exception\ExceptionInterface) {
+            throw $this->createNotFoundException('Rubrique inaccessible.');
+        }
+        $request->getSession()->set('selected_planet_'.$planet->owner->id, $planet->id);
+        return $response;
+    }
+
     #[Route('/planetes', name: 'app_planets', methods: ['GET'])]
     public function planets(
         Request $request,
@@ -253,7 +295,10 @@ final class ColonyController extends AbstractController
             }
         }
         $planet ??= $planets[0];
-        return $this->render('player/technology_tree.html.twig', $view->data($membership, $planet, section: 'tree') + ['tree_standalone' => true]);
+        return $this->render('player/technology_tree.html.twig', $view->data($membership, $planet, section: 'tree') + [
+            'tree_standalone' => true,
+            'guide_thumbnails' => require $this->getParameter('kernel.project_dir').'/config/guide-thumbnails.php',
+        ]);
     }
     #[Route('/planetes/{id}/objectif-technologique', name: 'app_technology_goal_summary', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function technologyGoalSummary(int $id, Request $request, GameCatalog $catalog, CatalogueInsights $insights, CatalogueItemLink $links): JsonResponse

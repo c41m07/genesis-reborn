@@ -23,6 +23,11 @@ final class CostDistributionCandidateTest extends TestCase
             foreach ($row['candidate'] as $amount) {
                 self::assertGreaterThanOrEqual(0, $amount);
             }
+            if ($row['slug'] === 'intergalactic_navigation') {
+                self::assertSame($row['current'], $row['candidate']);
+                self::assertArrayNotHasKey('intergalactic_navigation', $report['overrides']['technologies']);
+                continue;
+            }
             if ($row['tier'] === 'superior') {
                 self::assertSame($row['current'], $row['candidate']);
             } else {
@@ -69,7 +74,7 @@ final class CostDistributionCandidateTest extends TestCase
                     $changed++;
                 }
             }
-            self::assertSame($selected === 'basic' ? 53 : 52, $changed);
+            self::assertSame(52, $changed);
             self::assertSame($before, $catalog->forUniverse($universe));
             self::assertSame([], $universe->gameSettings);
         }
@@ -104,7 +109,7 @@ final class CostDistributionCandidateTest extends TestCase
                 self::assertIsInt($amount);
                 self::assertGreaterThanOrEqual(0, $amount);
             }
-            if ($row['tier'] !== 'superior') {
+            if ($row['tier'] !== 'superior' && $row['slug'] !== 'intergalactic_navigation') {
                 self::assertSame(0, $row['candidate']['hydrogen']);
             }
         }

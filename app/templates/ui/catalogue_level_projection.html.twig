@@ -1,0 +1,29 @@
+{% macro value(value, unit, numeric) %}
+    {%- if numeric -%}
+        {{ value|number_format(2, ',', ' ')|trim('0', 'right')|trim(',', 'right') }}{% if unit %} {{ unit }}{% endif %}
+    {%- else -%}
+        {{ value }}
+    {%- endif -%}
+{% endmacro %}
+{% import _self as format %}
+<div class="catalog-info-table-wrap">
+    <table class="catalog-info-table">
+        <caption>Effet cumulé des rangs</caption>
+        <thead><tr>
+            <th scope="col">Effet</th>
+            <th scope="col">Acquis</th>
+            {% if projection.has_queue %}<th scope="col">Après la file</th>{% endif %}
+            {% if projection.target is not null %}<th scope="col">Après le niveau {{ projection.target }}</th>{% endif %}
+        </tr></thead>
+        <tbody>
+        {% for effect in projection.rows %}
+            <tr>
+                <th scope="row"{% if effect.short_label is defined and effect.short_label != effect.label %} title="{{ effect.label }}"{% endif %}>{{ effect.short_label|default(effect.label) }}</th>
+                <td>{{ format.value(effect.acquired, effect.unit, effect.numeric is defined ? effect.numeric : true) }}</td>
+                {% if projection.has_queue %}<td>{{ format.value(effect.after_queue, effect.unit, effect.numeric is defined ? effect.numeric : true) }}</td>{% endif %}
+                {% if projection.target is not null %}<td>{{ format.value(effect.after_target, effect.unit, effect.numeric is defined ? effect.numeric : true) }}</td>{% endif %}
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>

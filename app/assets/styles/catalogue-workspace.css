@@ -3,6 +3,18 @@
 .development-navigation .secondary { min-height:44px; font-size:12px; }
 .development-navigation [aria-current=page] { background:var(--active,#173341); color:var(--accent); border-color:var(--accent); }
 body[data-ui-page="catalogues"] .catalog-workspace { display:block; }
+/* Le script affiche un rang par carte. Sans lui, les trois rangs occupent leur hauteur réelle. */
+@media (max-width: 600px) and (scripting: enabled) {
+    /* Les capacités et réservations des unités civiles font dépasser le gabarit estimé. */
+    .catalog-workspace:not(:has(.card--ships .building-rank:target)) .building-card.card--ships:nth-of-type(n + 3):not([data-economic-unit]) {
+        content-visibility: auto;
+        contain-intrinsic-block-size: auto 490px;
+    }
+}
+@media (max-width: 600px) {
+    /* Avec un lien vers un rang, les barres et les cartes prennent leur taille avant le défilement natif. */
+    html:has(.card--ships .building-rank:target) { scroll-behavior: auto; }
+}
 body[data-ui-page="catalogues"] .app-frame > .catalog-operations-rail {
     --catalog-sticky-top:calc(var(--topbar-height,68px) + var(--resource-stack-height,88px));
     position:sticky;
@@ -112,7 +124,7 @@ body[data-ui-page="catalogues"] :is(#panel-buildings,#panel-technologies,#panel-
 .catalog-workspace .building-card .card-benefits { padding:10px; margin-bottom:14px; }
 .catalog-workspace .card-benefits-content>div { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .catalog-workspace .card-benefits-content>div>span { min-width:0; }
-.catalog-workspace .card-benefits-content>div>strong { flex-shrink:0; margin:0; }
+.catalog-workspace .card-benefits-content>div>strong { flex-shrink:1; min-width:0; margin:0; text-align:end; overflow-wrap:anywhere; }
 .catalog-workspace .building-card .card-body>form { padding-top:12px; }
 .catalog-workspace .building-card .card-body>.requirement { margin-top:auto; font-size:12px; }
 .catalog-workspace .catalog-blocked-action { min-height:44px; margin-top:12px; color:var(--muted); background:var(--panel); }
@@ -250,8 +262,8 @@ body[data-theme=light] .catalog-workspace :is(.card-benefits,.catalog-prerequisi
 .core-catalogue-effects { gap:6px; min-width:0; margin-bottom:8px; }
 .catalog-workspace .core-catalogue-effects .card-benefits { margin:0; }
 .core-catalogue-gain {
-    grid-template-columns:minmax(0,1fr) auto;
-    gap:4px 8px;
+    grid-template-columns:minmax(0,1fr);
+    gap:4px;
     padding:8px 10px;
     border:1px solid color-mix(in srgb,var(--accent) 42%,var(--line));
     border-radius:5px;
@@ -269,9 +281,12 @@ body[data-theme=light] .catalog-workspace :is(.card-benefits,.catalog-prerequisi
     letter-spacing:.075em;
     text-transform:uppercase;
 }
-.core-catalogue-gain > strong { color:var(--accent); font-variant-numeric:tabular-nums; }
+/* En carte étroite, la valeur passe entière sous le libellé plutôt que de le couper. */
+.core-catalogue-gain-row { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 8px; min-width:0; }
+.core-catalogue-gain-label { flex:1 0 auto; max-width:100%; }
+.core-catalogue-gain-row > strong { max-width:100%; margin-inline-start:auto; text-align:end; color:var(--accent); font-variant-numeric:tabular-nums; }
 .core-catalogue-gain.is-achieved { border-color:color-mix(in srgb,var(--green) 46%,var(--line)); background:color-mix(in srgb,var(--green) 9%,var(--panel)); }
-.core-catalogue-gain.is-achieved > strong { color:var(--green); }
+.core-catalogue-gain.is-achieved .core-catalogue-gain-row > strong { color:var(--green); }
 .core-catalogue-gain-comparison { grid-column:1/-1; color:var(--text); font-variant-numeric:tabular-nums; }
 .catalog-workspace .catalog-condensed .core-catalogue-effects { grid-area:1/2; margin:0; }
 .catalog-workspace .catalog-condensed .core-catalogue-effects .card-benefits { grid-area:auto; }
@@ -365,7 +380,7 @@ body[data-theme=light] .catalog-workspace .catalog-build-action.primary:not(:dis
 
 .catalog-workspace .core-construction-cost .building-costs > span > span { min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
 /* Le vert du thème clair seul n’atteint pas 4,5:1 sur le fond teinté du gain acquis. */
-body[data-theme=light] .core-catalogue-gain.is-achieved > strong { color:color-mix(in srgb,var(--green) 76%,var(--text)); }
+body[data-theme=light] .core-catalogue-gain.is-achieved .core-catalogue-gain-row > strong { color:color-mix(in srgb,var(--green) 76%,var(--text)); }
 
 /* Le bandeau regroupe les trois files sans reléguer la surveillance des flottes. */
 body[data-ui-page="catalogues"] .app-frame > .catalog-operations-rail {
@@ -448,6 +463,8 @@ body[data-ui-page="catalogues"] .app-frame > .catalog-operations-rail {
 }
 .catalog-workspace .building-card .catalogue-card-visual img { object-position: center; }
 .catalog-workspace .catalogue-family-mark {
+    /* Le badge est informatif : il ne bloque pas le survol de la vignette. */
+    pointer-events: none;
     inset: 9px auto auto 9px;
     gap: 4px 7px;
     max-width: calc(100% - 18px);
@@ -652,6 +669,11 @@ body[data-theme="light"] .catalogue-cancel { --catalogue-decision-danger: #a92f4
     .catalog-workspace .catalog-section-title .building-visibility { margin-block: 0; }
     .catalog-workspace .catalog-filters { margin: 0 0 12px; padding-block-end: 0; }
     .catalog-workspace .catalog-filters button { border-radius: 5px; background: var(--panel); }
+    /* En planche Bâtiments, garder la commande visible avec les comparatifs de gains. */
+    .catalog-workspace #panel-buildings:not(.catalog-condensed) .catalogue-card-visual {
+        aspect-ratio: 3.6;
+        max-height: 92px;
+    }
     .catalog-workspace section:not(.catalog-condensed) .building-card .card-body { padding-bottom: 7px; }
     .catalog-workspace section:not(.catalog-condensed) .building-card .build-duration { min-height: 20px; margin-block: 3px; }
     .catalog-workspace section:not(.catalog-condensed) .building-card .catalog-level { margin-bottom: 4px; font-size: 12px; }
@@ -802,4 +824,18 @@ body[data-theme="light"] .catalogue-cancel { --catalogue-decision-danger: #a92f4
 
 [data-theme="light"] .catalog-flight-followups .catalog-follow-summary > span {
     color: #435367;
+}
+
+.catalog-preferences[open] > summary { display: none; }
+@media (max-width: 600px) {
+    .core-catalogue-header :is(.core-catalogue-kicker, h1 + p) { display: none; }
+    .catalog-workspace .catalog-toolbar { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 6px; }
+    .catalog-workspace .catalog-toolbar:has(.catalog-preferences[open]) { grid-template-columns: 1fr; }
+    .catalog-workspace .colony-catalog .catalog-section-title { display: block; margin: 0; }
+    .catalog-workspace .catalog-section-title .core-catalogue-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .catalog-preferences > summary, .catalog-preferences[open] > summary { display: list-item; min-height: 44px; padding: 10px 4px; cursor: pointer; }
+    .catalog-workspace .colony-catalog .catalog-filters { display: flex; flex-wrap: nowrap; overflow-x: auto; margin-block: 0 4px; }
+    .catalog-workspace .catalog-filters > button { flex: none; min-height: 44px; }
+    .catalog-workspace section:not(.catalog-condensed) .building-card .catalog-card-art { aspect-ratio: auto; height: 58px; min-height: 0; }
+    .catalog-workspace section:not(.catalog-condensed) .building-card :is(.catalog-level,.build-duration,.catalog-cost-heading) { margin-block: 3px; }
 }

@@ -52,15 +52,31 @@ Après trois minutes sans relevé, l’interface suspend les nouvelles demandes.
 
 Le panneau affiche la réussite après vérification de l’archive par le script. Les médias sur disque et le broker ont leur propre procédure. Toute restauration suit la procédure isolée ci-dessous. Planification non vérifiable depuis le dépôt.
 
-## Automatisation et détection des échecs
+## Sauvegarde quotidienne sur le VPS
 
-Exemple à adapter au vrai projet, aux chemins et aux permissions, chaque jour à 03 h 15 selon le fuseau du serveur. Le projet indiqué correspond à la valeur déclarée dans compose.prod.yaml, pas à une vérification de l’Alpha :
+À la première livraison qui contient cette fonction, le déploiement crée une copie de la base MariaDB dès que le jeu est revenu en ligne, puis inscrit une tâche dans la crontab du compte de déploiement. Elle se déclenche à **01 h 00 UTC** si le VPS et le service Debian `cron` tournent. Le compte doit pouvoir utiliser `crontab` et Docker. Si l’installation échoue, le workflow le signale et le site reste en ligne. Les livraisons suivantes conservent une seule tâche. Si l’ancien minuteur `genesis-sauvegarde-quotidienne.timer` est déjà actif et activé au démarrage, il continue d’assurer la sauvegarde.
 
-```cron
-15 3 * * * cd /chemin/du/projet && GENESIS_PROJECT=genesis_reborn_prod GENESIS_COMPOSE_FILE=compose.prod.yaml GENESIS_ENV_FILE=.env.prod BACKUP_DIR=/chemin/prive/sauvegardes bash scripts/db-backup.sh >> /chemin/prive/sauvegardes.log 2>&1
+La tâche partage le verrou des déploiements et attend jusqu’à une heure si une livraison est en cours. Elle contrôle la base ciblée, l’inventaire des tables, la compression et l’empreinte SHA-256, puis compare le fichier tar au dump vérifié. Elle remplace ensuite `daily-backups/derniere.tar` en une seule opération. En cas d’échec avant ce remplacement, la copie précédente reste disponible. Les archives de pré-déploiement conservent leur propre rotation. La copie quotidienne couvre les données SQL et reste sur le VPS.
+
+Après la livraison, utiliser le compte de déploiement pour vérifier l’installation. Après le premier passage de 01 h UTC, le journal indique le résultat et la date du fichier confirme le renouvellement (planification non vérifiable depuis le dépôt).
+
+```bash
+cd /opt/docker-compose/genesis-reborn || exit 1
+crontab -l | grep -F genesis-reborn-daily-backup
+TZ=UTC stat -c '%y %n' daily-backups/derniere.tar
+cat daily-backups/derniere-execution.log
 ```
 
-Aucun job n’est installé sur un serveur par ce chantier. Protéger et faire tourner les journaux, vérifier l’espace disque et prévoir une copie chiffrée hors hôte : un dossier local seul ne protège pas contre la perte de la machine. Le dépôt ne configure pas cette copie ni son fournisseur.
+Pour tester la restauration, extraire le dump et son manifeste dans un répertoire privé, puis suivre la procédure sur instance isolée ci-dessous.
+
+```bash
+cd /opt/docker-compose/genesis-reborn || exit 1
+destination=$(mktemp -d)
+tar -xf daily-backups/derniere.tar -C "$destination"
+(cd "$destination" && sha256sum --check -- *.sha256)
+```
+
+## Suivi des sauvegardes produites par make backup
 
 `BACKUP_DIR=... GENESIS_PROJECT=... make backup-status` contrôle le statut et, pour un succès récent, la présence et le checksum de l’archive. L’outil Python renvoie 0 pour un succès récent vérifié, 1 pour un échec/ancienneté excessive/job trop long, 2 si les données sont inconnues ou invalides, et 3 pour un job normalement en cours. Make traduit les retours non nuls en son propre code d’erreur : consulter aussi le relevé JSON.
 

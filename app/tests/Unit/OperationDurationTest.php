@@ -152,8 +152,8 @@ final class OperationDurationTest extends TestCase
         foreach ([
             'buildings'=>['mine_metal',[1=>60,2=>68,20=>540,21=>605,40=>5390,41=>5737,
                 80=>65180,81=>67481,100=>130448,101=>135053,120=>261072,121=>270810]],
-            'technologies'=>['engineering_foundations',[1=>600,2=>810,5=>1993,6=>2492,10=>6082,
-                11=>7177,15=>13914,16=>15584,25=>43215]],
+            'technologies'=>['engineering_foundations',[1=>600,2=>810,5=>1993,6=>2153,10=>2929,
+                11=>3163,15=>4303,16=>4647,25=>9289]],
         ] as $group=>[$slug,$levels]) {
             foreach ($levels as $level=>$expected) {
                 self::assertSame($expected,$calculator->calculate($catalog->getTierForUniverse($universe,$group,$slug,'basic'),

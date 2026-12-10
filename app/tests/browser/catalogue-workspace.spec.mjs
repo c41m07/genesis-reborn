@@ -3,7 +3,7 @@ import { prepareOwnedColony, queryIsolatedSql, runIsolatedSql } from './support/
 import { readdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 
-async function enter(page) {
+async function enter(page, { starter = false } = {}) {
     const suffix = crypto.randomUUID().slice(0, 8);
     const email = `catalog-workspace-${suffix}@example.test`;
     const password = crypto.randomUUID() + 'aA1!';
@@ -22,6 +22,7 @@ async function enter(page) {
     const planet = Number(path.split('/').pop());
     const project = process.env.BROWSER_ROUTER;
     const member = Number(queryIsolatedSql(project, `SELECT owner_id FROM planet WHERE id=${planet}`));
+    if (starter) return { email, planet, member, project, path };
     prepareOwnedColony(project, email, { stock: 100000000, showLockedItems: true });
     // Ces niveaux synthétiques ne sont écrits que dans la base jetable du parcours.
     for (const [group, table, owner] of [['buildings', 'planet_building', `planet_id`], ['technologies', 'player_technology', `player_universe_id`]]) {
@@ -35,6 +36,32 @@ async function enter(page) {
     runIsolatedSql(project, `UPDATE player_technology SET level=5 WHERE player_universe_id=${member} AND slug='engineering_foundations' AND tier='superior'`);
     return { email, planet, member, project, path };
 }
+
+test('Sur téléphone, le premier nom et son coût restent au-dessus de la navigation', async ({page}, info) => {
+    const user = await enter(page, {starter: true});
+    await page.setViewportSize({width: 390, height: 900});
+    for (const section of ['buildings', 'technologies', 'ships', 'defenses']) {
+        await page.goto(user.path + '?section=' + section + '&showLockedItems=1');
+        const panel = page.locator('.building-catalog-ready');
+        await expect(panel).toBeVisible();
+        const card = panel.locator('.building-card:visible').first();
+        const name = card.getByRole('heading', {level: 3});
+        const price = card.locator('.building-costs > span:visible').first();
+        const nav = page.getByRole('navigation', {name: 'Navigation mobile'});
+        await page.evaluate(() => document.fonts.ready);
+        for (const item of [name, price]) {
+            const box = await item.boundingBox();
+            expect(box.y, section).toBeGreaterThanOrEqual(0);
+            expect(box.y + box.height, section).toBeLessThanOrEqual((await nav.boundingBox()).y);
+        }
+        await page.screenshot({path: info.outputPath(section + '-390.png'), animations: 'disabled'});
+        const settings = panel.locator('.catalog-preferences > summary');
+        await settings.press('Enter');
+        await expect(panel.getByRole('switch', {name: 'Afficher les éléments verrouillés'})).toHaveAttribute('aria-checked', 'true');
+        await expect(panel.getByRole('switch', {name: 'Vue condensée'})).toHaveAttribute('aria-checked', 'false');
+        await settings.press('Enter');
+    }
+});
 
 async function capture(page, info, name, width) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -57,13 +84,14 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
             await expect(page.locator('.building-catalog-ready')).toBeVisible();
             if (group === 'buildings') {
                 const gain = page.locator('#item-mine_metal-basic [data-catalogue-main-gain]');
-                await expect(gain.locator(':scope > span')).toHaveText('Production de métal');
+                await expect(gain.locator('.core-catalogue-gain-label')).toHaveText(['Production brute', 'Électricité utilisée']);
             }
             if (group === 'defenses') {
                 const attack = page.locator('#item-ground_turret_anti_light-basic [data-catalogue-main-gain]');
                 await expect(attack).toContainText('Attaque moyenne');
                 await expect(attack.locator('strong')).toContainText('135 par round');
             }
+            if (width <= 600) await page.locator('.catalog-preferences > summary').press('Enter');
             const compact = page.getByRole('switch', { name: 'Vue condensée' });
             if (await compact.getAttribute('aria-checked') === 'true') await compact.click();
             const cards = page.locator('.building-card:visible');
@@ -89,11 +117,20 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
                 await details.locator('summary').press('Enter');
                 await expect(details.locator('[data-construction-quantity-target="points"]')).toBeVisible();
                 await expect(details).not.toContainText(/prix unitaire/i);
+                const splitLabels = await details.locator('.card-benefits-content > div > span:visible').evaluateAll(labels =>
+                    labels.filter(label => {
+                        const range = document.createRange();
+                        range.selectNodeContents(label);
+                        return range.getClientRects().length > 1 || label.scrollWidth > label.clientWidth;
+                    }).map(label => label.textContent.trim())
+                );
+                expect(splitLabels).toEqual([]);
                 await details.locator('summary').press('Enter');
                 await panel.getByRole('button', {name: /^Informations sur/}).press('Enter');
                 const dialog = page.getByRole('dialog');
                 await expect(dialog.getByRole('heading', {name: 'Durée de construction'})).toBeVisible();
-                await expect(dialog.locator('.catalog-info-costs')).toHaveCount(0);
+                await expect(dialog.getByRole('heading', {name: 'Coût pour une unité de ce rang'})).toBeVisible();
+                await expect(dialog.locator('.catalog-info-costs > li').first()).toBeVisible();
                 await page.keyboard.press('Escape');
                 const heading = panel.locator('.catalogue-card-identity');
                 const field = heading.getByRole('spinbutton', { name: 'Quantité' });
@@ -127,6 +164,18 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
             for (const order of cardOrders) {
                 expect(order).toEqual(barOrder.filter(resource => order.includes(resource)));
             }
+            const clippedGains = await cards.locator('[data-catalogue-main-gain] .core-catalogue-gain-row:visible').evaluateAll(rows => rows.flatMap(row => {
+                const label = row.querySelector('.core-catalogue-gain-label');
+                const value = row.querySelector('strong');
+                if (!label || !value) return [];
+                const bounds = row.getBoundingClientRect();
+                const l = label.getBoundingClientRect();
+                const v = value.getBoundingClientRect();
+                const overlapped = l.right > v.left + 1 && l.left < v.right - 1 && l.bottom > v.top + 1 && l.top < v.bottom - 1;
+                return row.scrollWidth > row.clientWidth + 1 || l.right > bounds.right + 1 || v.right > bounds.right + 1 || overlapped
+                    ? [label.textContent.trim()] : [];
+            }));
+            expect(clippedGains, group + ' ' + width).toEqual([]);
             if (width !== 320) await capture(page, info, group + '-lignes', width);
             if (width === 390 && group === 'buildings') {
                 expect((await new AxeBuilder({ page }).include('.catalog-workspace').include('.catalog-operations-rail').analyze()).violations).toEqual([]);
@@ -138,6 +187,7 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
     await page.locator('#building-tab-engineering_foundations-superior').click();
     await page.reload();
     await expect(page.locator('#item-engineering_foundations-superior')).toBeVisible();
+    await page.locator('.catalog-preferences > summary').press('Enter');
     await expect(page.getByRole('switch', { name: 'Vue condensée' })).toHaveAttribute('aria-checked', 'true');
     runIsolatedSql(user.project, `UPDATE player SET preferences=JSON_SET(preferences,'$.theme','light') WHERE email='${user.email}'`);
     await page.reload();
@@ -316,9 +366,14 @@ test('Fidélité catalogues : même composition en Full HD et actions lisibles s
                     }
                 }
                 // Une capture correspond à la taille CSS affichée, pas à la page déroulée.
-                await cards.locator('.building-rank:not([hidden]) .catalog-card-art img').evaluateAll(images =>
-                    Promise.all(images.slice(0, 4).map(image => image.decode())),
-                );
+                await cards.locator('.building-rank:not([hidden]) .catalog-card-art img').evaluateAll(async images => {
+                    const position = { left: scrollX, top: scrollY, behavior: 'instant' };
+                    for (const image of images.slice(0, 4)) {
+                        image.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                        await image.decode();
+                    }
+                    scrollTo(position);
+                });
                 await page.screenshot({ path: info.outputPath('CATALOGUE_' + section + '_' + theme + '_' + width + '.png'), animations: 'disabled', fullPage: false, scale: 'css' });
                 if (width === 390 && theme === 'dark') {
                     await panel.locator('.catalogue-card-identity').scrollIntoViewIfNeeded();
@@ -446,4 +501,53 @@ test('Sur mobile, les ressources et la file partagent un volet sans modifier les
     await expect(toggle).toHaveAttribute('aria-controls', 'resource-details');
     await expect(page.locator('.pont-files [data-live-region=queues]')).toBeVisible();
     await expect(queue).toHaveCount(0);
+});
+
+async function expectUncoveredHeading(rank) {
+    const title = rank.getByRole('heading').first();
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => title.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        const top = element.ownerDocument.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        if (element.contains(top)) return null;
+        return { rank: location.hash, y: Math.round(rect.y), obstruction: top?.id || top?.className || top?.tagName || 'hors écran' };
+    })).toBeNull();
+}
+
+test('Chantier mobile : atteindre un rang éloigné et lire sa fiche au clavier', async ({ page, browser }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    const user = await enter(page, { starter: true });
+    const path = user.path + '?section=ships&showLockedItems=1';
+    await page.goto(path);
+    const lastFamily = page.locator('.building-card.card--ships').last();
+    const deferredFamily = page.locator('.building-card.card--ships:not([data-economic-unit])').last();
+    await expect(deferredFamily).toHaveCSS('content-visibility', 'auto');
+    await expect(page.locator('.building-card[data-slug=hydrogen_collector]')).toHaveCSS('content-visibility', 'visible');
+    await expect(page.locator('.building-card[data-slug=solar_satellite]')).toHaveCSS('content-visibility', 'visible');
+
+    const native = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 900 }, storageState: await page.context().storageState() });
+    try {
+        const document = await native.newPage();
+        for (const family of [deferredFamily, lastFamily]) {
+            const rank = family.locator('[data-building-catalog-target=panel][data-tier=superior]');
+            const id = await rank.getAttribute('id');
+            await page.goto(path + '&focusItem=1#' + id);
+            await expect(deferredFamily).toHaveCSS('content-visibility', 'visible');
+            await expect(family.getByRole('tab', { selected: true })).toBeFocused();
+            await expectUncoveredHeading(rank);
+            const info = rank.getByRole('button', { name: /Informations sur/ });
+            await expect(info).toBeVisible();
+            await info.focus();
+            await info.press('Enter');
+            await expect(rank.getByRole('dialog')).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(info).toBeFocused();
+
+            await document.goto(path + '#' + id);
+            await document.evaluate(() => window.document.fonts.ready);
+            await expectUncoveredHeading(document.locator('#' + id));
+        }
+    } finally {
+        await native.close();
+    }
 });

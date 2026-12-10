@@ -41,6 +41,81 @@ test('Technologie et cartes : captures des trois interfaces', async ({ page }, t
   }
 });
 
+test('Images du guide sur téléphone : domaine visible, prérequis, lien direct et fiche native', async ({ page, browser }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await enter(page);
+  const artwork = new Set();
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/images/catalog/')) artwork.add(path);
+  });
+  await page.goto('/technologies');
+  const research = page.locator('#technology-domain-research');
+  const first = research.locator('.tech-node:visible summary').first();
+  await first.scrollIntoViewIfNeeded();
+  await first.locator('img').evaluate(image => image.decode());
+  await expect(page.locator('.technology-domain[hidden] summary > img')).toHaveCount(0);
+  await expect(page.locator('.tech-node[hidden] summary > img')).toHaveCount(0);
+  const displayed = await page.locator('.tech-node:visible summary > img, .guide-panorama').evaluateAll(images =>
+    images.flatMap(image => image.srcset.split(',').map(candidate => new URL(candidate.trim().split(' ')[0], location.href).pathname))
+  );
+  expect(artwork.size).toBeGreaterThan(1);
+  expect([...artwork].filter(path => !displayed.includes(path))).toEqual([]);
+  expect([...artwork].every(path => path.includes('/catalog/guide/'))).toBe(true);
+  const imageBytes = await page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(entry => new URL(entry.name).pathname.startsWith('/images/catalog/'))
+    .reduce((sum, entry) => sum + entry.transferSize, 0));
+  // La première vue mesure environ 32 ko. La marge couvre les images proches que le navigateur anticipe.
+  expect(imageBytes).toBeLessThan(250000);
+
+  await page.getByRole('button', { name: /^Flotte / }).click();
+  await page.getByLabel('Rang', { exact: true }).selectOption('superior');
+  await page.getByRole('searchbox', { name: 'Rechercher un élément', exact: true }).fill('fighter');
+  const item = page.locator('#tech-ships-fighter-superior');
+  await expect(item).toBeVisible();
+  await item.locator('summary').scrollIntoViewIfNeeded();
+  await item.locator('summary > img').evaluate(image => image.decode());
+  await item.locator('summary').press('Enter');
+  const detail = page.locator('#technology-detail');
+  const requirements = JSON.parse(await item.getAttribute('data-requirements'));
+  expect(requirements.length).toBeGreaterThan(0);
+  const pictures = [
+    { photo: detail.locator('.guide-hero img'), key: 'ships/fighter__superior' },
+    ...requirements.map((req, index) => ({
+      photo: detail.locator('.guide-row img').nth(index),
+      key: req.group + '/' + req.slug + '__' + req.tier,
+    })),
+  ];
+  for (const { photo, key } of pictures) {
+    await photo.evaluate(image => image.decode());
+    const loaded = await photo.evaluate(image => new URL(image.currentSrc).pathname);
+    expect(['/images/catalog/guide/' + key + '-112.webp', '/images/catalog/guide/' + key + '-336.webp']).toContain(loaded);
+  }
+  const link = page.url();
+  await page.goto('/technologies');
+  await page.goto(link);
+  await expect(detail.getByRole('heading', { level: 2 })).toBeFocused();
+  await detail.locator('.guide-hero img').evaluate(image => image.decode());
+  await detail.locator('.guide-row button').first().click();
+  await detail.locator('.guide-hero img').evaluate(image => image.decode());
+
+  const native = await browser.newContext({ javaScriptEnabled: false, deviceScaleFactor: 2, viewport: { width: 390, height: 900 }, storageState: await page.context().storageState() });
+  try {
+    const guide = await native.newPage();
+    await guide.goto('/technologies#tech-ships-fighter-superior');
+    const card = guide.locator('#tech-ships-fighter-superior');
+    const nativeArt = card.locator('summary img');
+    await nativeArt.evaluate(image => image.decode());
+    expect(await nativeArt.evaluate(image => new URL(image.currentSrc).pathname)).toBe('/images/catalog/guide/ships/fighter__superior-336.webp');
+    await card.locator('summary').press('Enter');
+    await card.getByRole('link', { name: 'Voir la fiche →' }).click();
+    await expect(guide).toHaveURL(/section=ships.*#item-fighter-superior$/);
+    await expect(guide.locator('#item-fighter-superior')).toBeVisible();
+  } finally {
+    await native.close();
+  }
+});
+
 test('Guide technologique : domaines, prérequis réels, filtres, objectif et accès clavier', async ({ page, browser }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => { errors.push(error.message); console.log('Erreur guide : '+error.message); });

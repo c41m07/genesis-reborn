@@ -38,13 +38,17 @@ final class AlertNotifier
                 $previous=$state[$key]??['since'=>$now,'active'=>false,'last_sent'=>null];
                 if ($condition['status']==='ok') {
                     if ($previous['active']) {
-                        $this->send('Rétablissement',$condition['message']);++$sent;
+                        $this->send('Rétablissement',$condition['message'],$key);++$sent;
                     }
                     unset($state[$key]);
                 } else {
                     $due=$now-$previous['since']>=($condition['grace']??0);
                     if ($due && (!$previous['active'] || $now-$previous['last_sent']>=$this->reminderSeconds)) {
-                        $this->send($previous['active']?'Rappel d’alerte':'Alerte',$condition['message']);
+                        $message = $condition['message'];
+                        if ($key === 'failed') {
+                            $message .= "\nFile signalée depuis le ".gmdate('Y-m-d H:i:s', $previous['since']).' UTC.';
+                        }
+                        $this->send($previous['active']?'Rappel d’alerte':'Alerte',$message,$key);
                         $previous['active']=true;$previous['last_sent']=$now;++$sent;
                     }
                     $state[$key]=$previous;
@@ -56,10 +60,10 @@ final class AlertNotifier
         } finally { flock($lock,LOCK_UN);fclose($lock); }
     }
 
-    private function send(string $type,string $message): void
+    private function send(string $type,string $message,string $key): void
     {
         $this->mailer->send((new Email())->from($this->sender)->to($this->recipient)
-            ->subject('[Genesis Reborn] '.$type.' d’exploitation')
+            ->subject('[Genesis Reborn] '.$type.($key === 'failed' ? ' — Tâches en échec' : ' d’exploitation'))
             ->text($type.' — '.$this->baseUrl."\n".$message."\nRelevé UTC : ".$this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s')."\nConsulter les journaux et le guide d’exploitation avant toute reprise."));
     }
 

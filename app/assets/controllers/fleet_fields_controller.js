@@ -1,11 +1,12 @@
 import {Controller} from '@hotwired/stimulus';
 export default class extends Controller {
-    static targets=['coordinate','coordinateHelp','cargo','orbit','conquest'];
+    static targets=['coordinate','coordinateHelp','cargo','orbit','conquest','colonizationHint'];
     connect(){this.update();}
     dirty(){this.element.dataset.dirty='true';}
     update(event){
         if(event)this.dirty();
         const mission=this.element.elements.mission.value;
+        if (this.hasColonizationHintTarget) this.colonizationHintTarget.hidden = mission !== 'colonize';
         if (this.hasConquestTarget) {
             this.conquestTarget.hidden = mission !== 'conquer';
             this.conquestTarget.querySelector('select').disabled = mission !== 'conquer';

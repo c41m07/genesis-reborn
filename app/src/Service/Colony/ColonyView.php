@@ -61,6 +61,17 @@ final class ColonyView
             return ['membership' => $membership, 'planet' => $planet, 'technology_tree' => $this->insights->tree($buildings, $technologies, $membership, $planet)];
         }
         $planetQueue = $this->repo->queue($planet);
+        $queuedBuildingLevels = [];
+        if ($section === 'buildings') {
+            foreach ($planetQueue as $item) {
+                if ($item->queueType === 'building' && $item->itemLevel !== null) {
+                    $queuedBuildingLevels[$item->itemSlug][$item->tier] = max(
+                        $queuedBuildingLevels[$item->itemSlug][$item->tier] ?? 0,
+                        $item->itemLevel,
+                    );
+                }
+            }
+        }
         $idleFleets = $section === 'ships' ? $this->repo->all(Fleet::class, ['homePlanet' => $planet, 'playerUniverse' => $membership, 'status' => 'idle']) : [];
         $shipRows = $idleFleets === [] ? [] : $this->repo->all(FleetShip::class, ['fleet' => $idleFleets]);
         $ships = [];
@@ -104,6 +115,17 @@ final class ColonyView
             }
         }
         $research = $this->repo->researchQueue($membership);
+        $queuedResearchLevels = [];
+        if ($section === 'technologies') {
+            foreach ($research as $item) {
+                if ($item->itemLevel !== null) {
+                    $queuedResearchLevels[$item->itemSlug][$item->tier] = max(
+                        $queuedResearchLevels[$item->itemSlug][$item->tier] ?? 0,
+                        $item->itemLevel,
+                    );
+                }
+            }
+        }
         $researchActive = array_values(array_filter($research, fn(\App\Entity\QueueItem $item) => $item->startedAt !== null));
         $researchWaiting = array_values(array_filter($research, fn(\App\Entity\QueueItem $item) => $item->startedAt === null));
         $labsByOrigin = [$planet->id => $buildings['lab'] ?? []];
@@ -136,8 +158,12 @@ final class ColonyView
             $definition = $this->catalog->getTierForUniverse($membership->universe, 'technologies', $item->itemSlug, $item->tier);
             $queues['research'][] = ['item' => $item, 'label' => $definition['label'], 'finish' => $finish, 'duration' => $duration, 'progress' => LiveQueueTiming::progress($item)];
         }
-        // Aucun état partagé : chaque préparation relit les événements et les vacances.
-        $productionContext = in_array($section, ['buildings','ships'], true) ? $this->resources->catalogueContext($planet) : null;
+        $observedAt = $this->clock->now();
+        $resourceSnapshot = $this->resources->snapshot($planet, true, $observedAt);
+        // Le même relevé alimente la barre de ressources, les fiches et les devis de la colonie.
+        $productionContext = in_array($section, ['buildings','ships'], true)
+            ? $this->resources->catalogueContext($planet, $section === 'buildings' ? $resourceSnapshot : null, $observedAt)
+            : null;
         $economicStates = $section === 'ships' ? $this->economicUnits->state($planet, $buildings, $productionContext?->economicInventory) : [];
         foreach (in_array($section, [
             'buildings',
@@ -227,17 +253,35 @@ final class ColonyView
                         $level = 0;
                     }
                     $operation = $this->calculator->calculate($definition, $group, $target, 1, $buildings, $universeConfig, $technologies, withPoints: true);
-                    $benefits = $this->insights->benefits($definition, $group, $maximum ? null : $target, $planet, $buildings, $technologies, $productionContext);
+                    $benefitTechnologies = $technologies;
+                    if ($group === 'technologies' && isset($queuedResearchLevels[$slug])) {
+                        // Le gain du prochain achat part des niveaux déjà prévus dans cette famille.
+                        foreach ($queuedResearchLevels[$slug] as $rank => $queuedLevel) {
+                            $benefitTechnologies[$slug][$rank] = max($technologies[$slug][$rank] ?? 0, $queuedLevel);
+                        }
+                    }
+                    $benefitBuildings = $buildings;
+                    if ($group === 'buildings' && isset($queuedBuildingLevels[$slug])) {
+                        foreach ($queuedBuildingLevels[$slug] as $rank => $queuedLevel) {
+                            $benefitBuildings[$slug][$rank] = max($buildings[$slug][$rank] ?? 0, $queuedLevel);
+                        }
+                    }
+                    $benefits = $this->insights->benefits($definition, $group, $maximum ? null : $target, $planet, $maximum ? $buildings : $benefitBuildings, $maximum ? $technologies : $benefitTechnologies, $productionContext);
                     // Le résultat acquis reste celui du rang réellement installé. Un dernier niveau dans la
                     // file se présente comme une projection, jamais comme un bonus déjà actif.
                     $queuedBenefits = $maximum && $queued !== null && $level < $maxLevel
-                        ? $this->insights->benefits($definition, $group, $target - 1, $planet, $buildings, $technologies, $productionContext)
+                        ? $this->insights->benefits($definition, $group, $target - 1, $planet, $benefitBuildings, $benefitTechnologies, $productionContext)
                         : [];
                     $targets[$slug][$tier] = $target;
                     $cards[$group][] = [
                         'filter_category' => $this->filters->category($group, $base),
                         'details' => $this->details->describe($definition, $group, $target, $planet, $buildings, $technologies, $productionContext),
                         'benefits' => $benefits,
+                        'level_projection' => match ($group) {
+                            'technologies' => $this->insights->researchProjection($definition, $planet, $technologies, $queuedResearchLevels, $maximum ? null : $target),
+                            'buildings' => $this->insights->buildingProjection($definition, $planet, $buildings, $queuedBuildingLevels, $maximum ? null : $target, $productionContext),
+                            default => null,
+                        },
                         'queued_benefit' => $queuedBenefits[0] ?? null,
                         'queued_benefits' => $queuedBenefits,
                         'definition' => $definition,
@@ -246,6 +290,7 @@ final class ColonyView
                         'target' => $target,
                         'quantity' => $group === 'ships' ? $cardShipQuantities[$slug][$tier] ?? 0 : ($group === 'defenses' ? $defenseQuantities[$slug][$tier] ?? 0 : 0),
                         'duration' => $operation['duration'],
+                        'duration_without_lab' => $operation['durationWithoutLab'] ?? null,
                         'costs' => $operation['costs'],
                         'scorePoints' => $operation['scorePoints'],
                         'failures' => array_values(array_unique($failures)),
@@ -260,8 +305,6 @@ final class ColonyView
                 }
             }
         }
-        $observedAt = $this->clock->now();
-        $resourceSnapshot = $this->resources->snapshot($planet, true, $observedAt);
         // Un seul relevé cohérent pour les montants manquants et les délais de toutes les cartes.
         if (isset($cards[$section])) {
             $unlocks = $this->insights->unlocksForTargets($section, $targets, $definitions);

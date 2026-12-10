@@ -1675,7 +1675,7 @@ final class GamePersistenceTest extends KernelTestCase
 
 
     #[\PHPUnit\Framework\Attributes\DataProvider('npcSpyDetailCases')]
-    public function testNpcSpyReportUsesTheDevelopedGarrisonAndItsCounterTechnology(int $seed, string $detail): void
+    public function testNpcSpyReportUsesTheDevelopedGarrisonAndItsCounterTechnology(int $seed, string $detail, bool $ranked = false): void
     {
         $clock = $this->clock();
         $sender = $this->player('NpcSpy');
@@ -1689,7 +1689,7 @@ final class GamePersistenceTest extends KernelTestCase
         self::assertNotNull($target);
         $target->conquestLevel = 5;
         self::getContainer()->get(\App\Service\Universe\PlanetNpcSeeder::class)->seed($target);
-        $target->npcDevelopment['research']['intelligence_countermeasures'] = 4;
+        $target->npcDevelopment['research']['intelligence_countermeasures'] = $ranked ? ['intermediate' => 3] : 4;
         $target->npcDevelopment['research']['tactical_intelligence'] = 0;
         $local = new \App\Entity\PlanetNpcShip();
         $local->planet = $target;
@@ -1715,7 +1715,8 @@ final class GamePersistenceTest extends KernelTestCase
         self::assertSame(71, $report->detectionChance); // 50 + 20 + 1, sans tranche de cinq sondes locales.
         self::assertArrayHasKey('resources', $report->snapshot);
         if ($detail === 'complete') {
-            self::assertSame(4, $report->snapshot['research']['intelligence_countermeasures']['basic']['level']);
+            $tier = $ranked ? 'intermediate' : 'basic';
+            self::assertSame($ranked ? 3 : 4, $report->snapshot['research']['intelligence_countermeasures'][$tier]['level']);
         } else {
             self::assertArrayNotHasKey('research', $report->snapshot);
         }
@@ -1732,6 +1733,7 @@ final class GamePersistenceTest extends KernelTestCase
 
     public static function npcSpyDetailCases(): iterable
     {
+        yield 'recherche intermédiaire' => [25, 'complete', true];
         yield 'détecté' => [50, 'masked']; // Jet de détection : 5, pour un seuil de 71.
         yield 'composition exacte' => [30, 'exact']; // Jets : 98 puis 38, seuil de détail 10.
         yield 'rapport complet' => [25, 'complete']; // Jets : 93 puis 7.

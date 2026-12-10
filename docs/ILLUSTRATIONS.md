@@ -65,3 +65,19 @@ Twig compose les chemins à partir de la catégorie, du slug et du rang. Une ima
 n’est pas inutilisée parce que son nom complet n’apparaît pas dans une recherche
 textuelle. Les anciens constats d’avancement par atlas ne décrivent plus la
 collection actuelle ; les preuves datées restent dans les audits.
+
+### Vignettes du guide technologique
+
+Le guide sert deux WebP pour chaque illustration du catalogue, en 112 et 336 pixels de large. Les cartes et les lignes de prérequis choisissent une taille selon la densité de l’écran. L’en-tête du laboratoire dispose aussi de versions en 384 et 768 pixels. Une fiche ouverte sur grand écran peut afficher l’original.
+
+Avec JavaScript, les cartes du domaine et du rang affichés chargent leur image à l’approche du bord de l’écran. Une fiche ouverte par son lien charge son illustration et celles de ses prérequis, même si leurs domaines n’ont pas été visités. Sans JavaScript, chaque domaine conserve ses cartes dépliables, ses illustrations et ses liens vers le catalogue.
+
+Après l’ajout ou le remplacement d’un original dans `app/public/images/catalog/`, régénérer les WebP et leur index depuis la racine du dépôt. Le conteneur PHP du projet fournit GD et son encodeur WebP.
+
+```bash
+docker compose run --rm --no-deps --user "$(id -u):$(id -g)" app php bin/generate-guide-images.php
+```
+
+Versionner les fichiers modifiés dans `app/public/images/catalog/guide/` et `app/config/guide-thumbnails.php` avec l’original. Si le catalogue indique une illustration personnalisée, le guide utilise directement cette URL. Un rang sans vignettes indexées garde son chemin d’origine et son lien vers la fiche.
+
+Sur cinq premières ouvertures d’un guide de compte neuf à 390 × 900 dans Chromium, le transfert médian des illustrations passe de 22 557 036 à 32 428 octets. Le navigateur demande cinq images au lieu de cinquante. Sur les cinq rechargements à cache chaud de chaque version, ces images proviennent du cache. Le HTML compressé passe de 43 193 à 47 700 octets pour le rendu natif et la sélection des tailles. La première peinture à froid a pris 660 ms avant et 720 ms après sur le serveur de recette, avec un ralentissement CPU de facteur quatre.

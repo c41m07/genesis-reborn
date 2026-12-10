@@ -5,6 +5,8 @@ async function checkLockedArtwork(page, panel, tab) {
     const image = panel.locator('.catalog-card-art img');
     const state = panel.locator('.catalogue-family-mark');
     await page.mouse.move(0, 0);
+    const preferences = page.locator('.catalog-preferences:not([open]) > summary');
+    if (await preferences.isVisible()) await preferences.press('Enter');
     await page.getByRole('switch', { name: 'Afficher les éléments verrouillés' }).focus();
     await expect(image).toHaveCSS('filter', 'grayscale(1)');
     await image.hover();
@@ -28,6 +30,9 @@ async function checkLockedArtwork(page, panel, tab) {
 
 test('Les rangs bâtiments partagent une carte accessible et conservent les filtres au rafraîchissement', async ({ page, browser }) => {
     test.setTimeout(180000);
+    // Une action bloquée doit indiquer son sélecteur au lieu d’épuiser le scénario.
+    page.setDefaultTimeout(15_000);
+    page.setDefaultNavigationTimeout(25_000);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const id = crypto.randomUUID().slice(0, 8), email = `building-${id}@example.test`, password = 'Browser-test-2026!';
@@ -111,9 +116,15 @@ test('Les rangs bâtiments partagent une carte accessible et conservent les filt
     await page.goForward();
     await expect(panel('intermediate')).toBeVisible();
     const previousFamily = await family.elementHandle();
-    const refreshed = page.waitForResponse(response => response.url().includes('?section=buildings') && response.request().method() === 'GET');
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent('genesis:refresh')));
-    await refreshed;
+    await Promise.all([
+        page.waitForResponse(response => {
+            const url = new URL(response.url());
+            return url.pathname === path && url.searchParams.get('section') === 'buildings'
+                && response.request().method() === 'GET'
+                && response.request().headers()['x-genesis-live'] === '1';
+        }),
+        page.evaluate(() => window.dispatchEvent(new CustomEvent('genesis:refresh'))),
+    ]);
     await expect.poll(() => previousFamily.evaluate(element => element.isConnected)).toBe(false);
     await expect(tab('intermediate')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('button', { name: 'Énergie', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -217,6 +228,8 @@ test('Les rangs bâtiments partagent une carte accessible et conservent les filt
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     const noScript = await browser.newContext({ javaScriptEnabled: false, storageState: await page.context().storageState() });
     const fallback = await noScript.newPage();
+    fallback.setDefaultTimeout(15_000);
+    fallback.setDefaultNavigationTimeout(25_000);
     await fallback.goto(`${path}?section=buildings&showLockedItems=0`);
     await expect(fallback.locator('#item-power_plant-superior')).toBeHidden();
     await fallback.getByRole('switch', { name: 'Afficher les éléments verrouillés' }).click();
@@ -353,6 +366,8 @@ test('Recherche, chantier et défenses partagent les onglets et préservent leur
             if (group === 'ships') await family.screenshot({path:`output/playwright/couts-cinq-ressources-${width}.png`});
         }
         if (group === 'ships') {
+            const preferences = page.locator('.catalog-preferences:not([open]) > summary');
+            if (await preferences.isVisible()) await preferences.press('Enter');
             const condensedToggle = page.getByRole('switch', { name: 'Vue condensée' });
             await condensedToggle.click();
             await expect(condensedToggle).toHaveAttribute('aria-checked', 'true');

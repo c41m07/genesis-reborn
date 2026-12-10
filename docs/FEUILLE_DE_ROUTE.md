@@ -1,5 +1,21 @@
 # Roadmap Genesis Reborn
 
+## Équilibrage des recherches par rang — 10 décembre 2026
+
+Recette sur dev : comparer les premiers déblocages en x1, les coûts en matériaux et la capacité des dépôts, ainsi que l’Amiral T3 et la combinaison cryogénie / propulsion / soute. Relever les écarts sur des niveaux déjà acquis sans modifier les commandes payées. [Règles et plafonds](REGLES.md#progression-économique-par-rang).
+
+## Copie quotidienne de la base sur le VPS — 10 décembre 2026
+
+Le déploiement prépare une première copie et la tâche de 01 h UTC. Le contrôle restant consiste à constater le renouvellement du fichier après le premier passage programmé sur le VPS. [Contrôle de la sauvegarde quotidienne](SAUVEGARDES.md#sauvegarde-quotidienne-sur-le-vps).
+
+## Garnisons autonomes et raids natifs — 10 décembre 2026
+
+Le relais amorce aussi les colonies oubliées qui n’ont plus d’échéance ou qui précèdent l’enregistrement des références de garnison. Les tests MariaDB suivent deux colonies isolées de galaxie B jusqu’aux vaisseaux et défenses supérieurs avec leurs seuls stocks et leur production. Deux workers de galaxies différentes se disputent la place unique d’un même joueur. Le défenseur peut stationner une flotte après le départ et retrouver ses vaisseaux dans le combat. [Règles économiques et militaires](REGLES.md#développement-des-planètes-pnj).
+
+## Recette de l’audit du 9 décembre 2026
+
+Les quinze branches du contre-audit du 9 décembre et leur cumul ont passé la CI complète. Les essais du 10 décembre couvrent aussi deux problèmes repérés à la relecture. Le guide technologique transfère 32,4 ko d’illustrations sur téléphone au premier passage, contre 22,56 Mo. La commande de supervision détecte désormais l’arrêt du simulateur de combat, même si le dernier signal est encore récent. [Mesures, conditions d’essai et vérifications d’exploitation](AUDIT_DECEMBRE_2026.md).
+
 ## Raids quotidiens des PNJ — 9 décembre 2026
 
 La fréquence des raids est indépendante des chantiers. Une tentative tire les joueurs de la galaxie et vérifie leur score militaire face à la flotte envoyée. [Fréquence, sélection et quota](REGLES.md#développement-des-planètes-pnj).

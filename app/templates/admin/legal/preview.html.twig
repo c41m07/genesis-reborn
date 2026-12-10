@@ -7,6 +7,13 @@
   <nav class="panel" aria-label="Brouillons juridiques">
     <ul class="list-unstyled d-grid p-0">{% for slug, label in pages %}<li><a href="{{ path('app_admin_legal_preview', {page: slug}) }}" {% if page == slug %}aria-current="page"{% endif %}>{{ label }}</a></li>{% endfor %}</ul>
   </nav>
+  {% if page == 'cgu' %}
+    {% set candidate = constant('App\\Service\\Player\\RegistrationTerms::VERSION') %}
+    <section class="panel" aria-label="Texte pour les nouvelles inscriptions">
+      <h2>CGU validées pour les nouvelles inscriptions · {{ candidate }}</h2>
+      {% include 'legal/terms/' ~ candidate ~ '.html.twig' %}
+    </section>
+  {% endif %}
   <article class="panel">{% include 'admin/legal/' ~ page ~ '.html.twig' %}</article>
   <p>Les mentions entre crochets et les notes de préparation restent à résoudre. Cet aperçu ne modifie ni les règles du jeu, ni l’inscription, ni les durées de conservation effectivement appliquées.</p>
 </div>

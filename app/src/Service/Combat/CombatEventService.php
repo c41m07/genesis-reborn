@@ -598,7 +598,7 @@ final class CombatEventService
             if (!$hasNpcSnapshot && !($occupationContext!==null && ($state['npc_snapshot_initialized']??false))) {
                 $npcUnits = [];
                 foreach ($this->repo->all(PlanetNpcShip::class, ['planet' => $event->planet], ['id' => 'ASC']) as $npcShip) {
-                    if ($npcShip->quantity > 0) $npcUnits[] = $this->catalog->getForUniverse($event->planet->solarSystem->galaxy->universe, 'ships', $npcShip->slug) + ['quantity' => $npcShip->quantity];
+                    if ($npcShip->quantity > 0) $npcUnits[] = $this->catalog->getTierForUniverse($event->planet->solarSystem->galaxy->universe, 'ships', $npcShip->slug, $npcShip->tier) + ['quantity' => $npcShip->quantity];
                 }
                 if ($npcUnits !== []) {
                     $npcResearch = $event->planet->nativeResearch($this->catalog->npcPreset($event->planet->conquestLevel));
@@ -614,6 +614,9 @@ final class CombatEventService
                 $defenseFactor = $pvp ? $this->timedBoosts->factor($event->planet->owner, TimedBoostEffects::PVP_DEFENSE, $event->startedAt) : 1.0;
                 $defender = $event->planet->owner;
                 $defenderLevels = $defender ? ($technologyLevels[$defender->id] ?? null) : [];
+                if ($defender === null && $event->planet->npcPlanet) {
+                    $defenderLevels = $event->planet->nativeResearch($this->catalog->npcPreset($event->planet->conquestLevel));
+                }
                 $fortressLevels = null;
                 foreach ($this->repo->all(PlanetDefense::class, ['planet' => $event->planet], ['id' => 'ASC']) as $defense) {
                     if ($defense->quantity < 1) {
@@ -889,7 +892,9 @@ final class CombatEventService
             }
             if ($participant->fleet->mission === 'conquer') continue;
             $membership = $participant->playerUniverse;
-            $levels = $technologyLevels[$membership->id] ??= $this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $membership]);
+            $levels = $technologyLevels[$membership->id] ??= $membership->nativeNpcOrigin !== null
+                ? ($participant->fleet->navigation['npc_research'] ?? [])
+                : $this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $membership]);
             $space = $this->remainingLootSpace($participant->fleet, $levels);
             if ($space > 0) {
                 $fleets[(int) $participant->fleet->id] = ['fleet' => $participant->fleet, 'space' => $space];
@@ -902,40 +907,12 @@ final class CombatEventService
         ksort($fleets, SORT_NUMERIC);
         $rows = $this->resources->materialize($event->planet, $this->clock->now());
         $storage = $this->resources->snapshot($event->planet);
-        $available = [];
+        // Débiter le solde matérialisé sous verrou, même si la lecture suivante franchit une seconde.
+        $stocks = [];
         foreach ($rows as $slug => $resource) {
-            $protected = (float) ($storage[$slug]['capacity'] ?? 0) * $protectedRatio;
-            $available[$slug] = max(0, (int) floor(max(0.0, $resource->currentStock - $protected) * $ratio));
+            $stocks[$slug] = ['stock' => $resource->currentStock, 'capacity' => $storage[$slug]['capacity']];
         }
-        $capacity = array_sum(array_column($fleets, 'space'));
-        $availableTotal = array_sum($available);
-        if ($availableTotal < 1 || $capacity < 1) {
-            return $result;
-        }
-
-        $loadTotal = min($capacity, $availableTotal);
-        $exact = [];
-        $loaded = 0;
-        foreach ($available as $slug => $amount) {
-            $exact[$slug] = $availableTotal > $loadTotal ? $amount * $loadTotal / $availableTotal : (float) $amount;
-            $available[$slug] = (int) floor($exact[$slug]);
-            $loaded += $available[$slug];
-        }
-        $fractions = [];
-        foreach ($available as $slug => $amount) {
-            $fractions[$slug] = $exact[$slug] - $amount;
-        }
-        uksort($fractions, static fn (string $a, string $b): int => ($fractions[$b] <=> $fractions[$a]) ?: strcmp($a, $b));
-        $left = $loadTotal - $loaded;
-        foreach ($fractions as $slug => $_fraction) {
-            if ($left < 1) {
-                break;
-            }
-            if ($available[$slug] < (int) floor(max(0.0, $rows[$slug]->currentStock - (float) ($storage[$slug]['capacity'] ?? 0) * $protectedRatio) * $ratio)) {
-                ++$available[$slug];
-                --$left;
-            }
-        }
+        $available = CombatLoot::cargo($stocks, array_sum(array_column($fleets, 'space')), $ratio, $protectedRatio);
 
         foreach ($available as $slug => $amount) {
             if ($amount < 1) {
@@ -1002,7 +979,7 @@ final class CombatEventService
         $tankCapacity = 0.0;
         foreach ($this->unitFactory->ships($fleet->playerUniverse->universe, $composition, $levels) as $ship) {
             $cargoCapacity += ($ship['cargo_capacity'] ?? 0) * $ship['quantity'];
-            $tankCapacity += ($ship['fuel_capacity'] ?? 0) * $ship['quantity'];
+            $tankCapacity += \App\Service\Fleet\FleetFuel::tankCapacityAtDeparture($fleet, $ship) * $ship['quantity'];
         }
 
         // L’hydrogène de mission partage le manifeste avec le fret, mais utilise d’abord les réservoirs.
@@ -1148,14 +1125,12 @@ final class CombatEventService
             }
         }
         foreach ($this->repo->all(PlanetNpcShip::class, ['planet' => $planet]) as $npcShip) {
-            $lost = $losses['npc:' . $planet->id . ':' . $npcShip->slug] ?? 0;
+            $lost = $losses['npc:' . $planet->id . ':' . $npcShip->slug . ($npcShip->tier === 'basic' ? '' : ':'.$npcShip->tier)] ?? 0;
             $npcShip->quantity = max(0, $npcShip->quantity - $lost);
         }
         $rebuilt = [];
         $automated_defense_repair = $planet->owner ? ($this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $planet->owner])['automated_defense_repair'] ?? []) : [];
-        $rules = $this->catalog->rules();
-        $repairDefinition=$this->catalog->get('technologies','automated_defense_repair');
-        $rebuildPercent=$this->catalog->researchBonus($automated_defense_repair,(float)($rules['defense_rebuild_max_percent']??40),(int)($repairDefinition['max_level']??25));
+        $rebuildPercent = $this->technologyEffects->defenseRebuildPercent($automated_defense_repair);
         foreach ($defenseSnapshots as $snapshot) {
             $id = (int) $snapshot['id'];
             $defense = $this->repo->find(PlanetDefense::class, $id);

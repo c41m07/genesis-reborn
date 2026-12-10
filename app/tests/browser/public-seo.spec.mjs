@@ -6,6 +6,8 @@ test('Pages publiques : métadonnées initiales, clavier, contrastes et petits �
     const response = await page.goto(path);
     const html = await response.text();
     expect(html).toContain(path === '/connexion' ? 'name="robots" content="noindex"' : 'property="og:image"');
+    await expect(page.locator('link[rel=stylesheet][href*="/public-pages"]')).toHaveCount(1);
+    await expect(page.locator('link[rel=stylesheet][href*="/game-pages"], link[rel=stylesheet][href*="/wiki-market-styles"]')).toHaveCount(0);
     await expect(page.locator('main h1')).toHaveCount(1);
     if (path !== '/connexion') {
       await page.keyboard.press('Tab');

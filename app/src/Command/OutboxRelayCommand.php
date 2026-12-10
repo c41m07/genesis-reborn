@@ -22,6 +22,7 @@ final class OutboxRelayCommand extends Command
         private OutboxRelay $relay,
         private \App\Service\Guild\GuildProductionCollection $guildProduction,
         private \App\Service\Universe\NpcDevelopmentScheduler $nativeNpcs,
+        private \App\Service\Player\EmpireReconstructionScheduler $forgottenColonies,
         private ProcessHeartbeat $heartbeat,
         private BoostEventService $boostEvents,
         private DailyLeaderboard $leaderboard,
@@ -58,7 +59,8 @@ final class OutboxRelayCommand extends Command
                 $offersOk = $this->runCycle('expiration des offres', $this->offers->tick(...), $output);
                 $npcOk = $this->runCycle('développement PNJ', $this->nativeNpcs->bootstrap(...), $output);
                 $sharingOk = $this->runCycle('partage de production des guildes', $this->guildProduction->tick(...), $output);
-                $cyclesOk = $sharingOk && $npcOk && $boostOk && $leaderboardOk && $marketOk && $offersOk;
+                $forgottenOk = $this->runCycle('développement des empires oubliés', $this->forgottenColonies->bootstrap(...), $output);
+                $cyclesOk = $forgottenOk && $sharingOk && $npcOk && $boostOk && $leaderboardOk && $marketOk && $offersOk;
                 // Le relais des événements est le seul processus à entretenir les agrégats.
                 $this->performance->pruneIfDue();
             }

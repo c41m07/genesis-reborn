@@ -69,8 +69,11 @@ final class AdminOperationsDiagnosticTest extends WebTestCase
         self::assertResponseStatusCodeSame(405);
         $client->request('GET', '/admin/exploitation/relais/999999999');
         self::assertResponseStatusCodeSame(404);
-        $client->request('GET', '/admin/exploitation');
+        $page = $client->request('GET', '/admin/exploitation');
         self::assertResponseIsSuccessful();
+        self::assertSame(1, $page->filter('.admin-operation-card h3')->reduce(
+            static fn ($title) => $title->text() === 'Simulateur de combat',
+        )->count());
         self::assertSelectorTextContains('.admin-operations', 'Occupations : 1');
         self::assertSelectorTextContains('.admin-operations', 'Reconstructions : 1');
         self::assertSelectorTextContains('.admin-operations', 'Type non reconnu par les relais');

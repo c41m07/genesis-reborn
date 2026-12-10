@@ -42,13 +42,13 @@ test('La fiche du laboratoire indique le bonus cumulé acquis quand un rang est 
     await expect(panel).not.toBeVisible();
     await expect(opener).toBeFocused();
   };
-  const bonus = panel.getByRole('row', { name: /^Réduction du temps de recherche/ });
+  const bonus = panel.getByRole('row', { name: /^Recherche accélérée/ });
 
   setLevel('basic', 25);
   await page.setViewportSize({ width: 1366, height: 768 });
   await open();
   await expect(panel).toContainText('Niveau maximum atteint');
-  await expect(panel.getByRole('table', { name: 'Effet cumulé des rangs' }).getByRole('columnheader')).toHaveText(['Effet', 'Actuellement']);
+  await expect(panel.getByRole('table', { name: 'Effet cumulé des rangs' }).getByRole('columnheader')).toHaveText(['Effet', 'Acquis']);
   await expect(bonus.getByRole('cell')).toHaveText('31,65 %');
   await expect(panel.getByRole('heading', { name: /Gain du niveau/ })).toHaveCount(0);
   await expect(panel.getByRole('region', { name: 'Coût et durée' })).toHaveCount(0);
@@ -69,7 +69,7 @@ test('La fiche du laboratoire indique le bonus cumulé acquis quand un rang est 
   setLevel('basic', 24);
   await open();
   await expect(panel.getByRole('heading', { name: 'Gain du niveau 25' })).toBeVisible();
-  const comparison = panel.getByRole('row').filter({ hasText: 'Réduction du temps de recherche' });
+  const comparison = panel.getByRole('row').filter({ hasText: 'Recherche accélérée' });
   await expect(comparison.getByRole('cell')).toHaveText(['30,53 %', '31,65 %']);
   await close();
 
@@ -77,7 +77,7 @@ test('La fiche du laboratoire indique le bonus cumulé acquis quand un rang est 
   await open();
   await expect(panel).toContainText('Maximum en file');
   await expect(panel).not.toContainText('Niveau maximum atteint');
-  await expect(bonus.getByRole('cell')).toHaveText('30,53 %');
+  await expect(bonus.getByRole('cell')).toHaveText(['30,53 %', '31,65 %']);
   await expect(panel.getByRole('heading', { name: /Gain du niveau/ })).toHaveCount(0);
   await close();
 });
@@ -90,6 +90,9 @@ test('À la limite, le tableau des docks et des recherches conserve tous les eff
   const read = async (section, slug, label, tier = 'basic') => {
     const hash = 'item-'+slug+'-'+tier;
     await page.goto(colony+'?section='+section+'&showLockedItems=1&focusItem=1#'+hash);
+    if (slug === 'vector_propulsion') {
+      await expect(page.locator('#'+hash+' .core-catalogue-gain-label')).toHaveText(['Vitesse locale', 'Vitesse intersystème']);
+    }
     const opener = page.locator('#'+hash).getByRole('button', { name: 'Informations sur '+label, exact: true });
     const dialog = page.getByRole('dialog', { name: label, exact: true });
     const rank = page.locator('#building-tab-'+slug+'-'+tier);
@@ -99,7 +102,9 @@ test('À la limite, le tableau des docks et des recherches conserve tous les eff
     await opener.press('Enter');
     await expect(dialog).toBeVisible();
     const table = dialog.getByRole('table', { name: 'Effet cumulé des rangs' });
-    await expect(table.getByRole('columnheader')).toHaveText(['Effet', 'Actuellement']);
+    const headers = section === 'buildings' ? ['Effet', 'Acquis'] :
+      (slug === 'vector_propulsion' ? ['Effet', 'Acquis', 'Après la file'] : ['Effet', 'Acquis']);
+    await expect(table.getByRole('columnheader')).toHaveText(headers);
     return { table, dialog, close: async () => {
       await page.keyboard.press('Escape');
       await expect(dialog).not.toBeVisible();
@@ -108,21 +113,21 @@ test('À la limite, le tableau des docks et des recherches conserve tous les eff
   };
   await page.setViewportSize({ width: 1366, height: 768 });
   const docks = await read('buildings', 'shipyard', 'Docks orbitaux modulaires', 'intermediate');
-  await expect(docks.table.getByRole('row', { name: /^Réduction du temps de construction des vaisseaux/ }).getByRole('cell')).toHaveText(/^[1-9][0-9](,\d+)? %$/);
+  await expect(docks.table.getByRole('row', { name: /^Assemblage accéléré/ }).getByRole('cell')).toHaveText(/^[1-9][0-9](,\d+)? %$/);
   await docks.close();
 
   await page.setViewportSize({ width: 390, height: 844 });
   const propulsion = await read('technologies', 'vector_propulsion', 'Propulseurs vectoriels');
   await expect(propulsion.dialog).toContainText('Maximum en file');
-  await expect(propulsion.table.getByRole('rowheader')).toHaveText([/Vitesse dans le système/, /Vitesse entre systèmes/]);
-  // Les deux vitesses reflètent les 24 niveaux Basiques acquis, avant la livraison du niveau 25.
-  await expect(propulsion.table.getByRole('cell')).toHaveText(['7,71 %', '7,71 %']);
+  await expect(propulsion.table.getByRole('rowheader')).toHaveText(['Vitesse locale', 'Vitesse intersystème']);
+  // Les deux vitesses distinguent les 24 niveaux acquis et le niveau 25 en file.
+  await expect(propulsion.table.getByRole('cell')).toHaveText(['4,8 %', '5 %', '4,8 %', '5 %']);
   const bounds = await propulsion.dialog.boundingBox();
   expect(bounds.x).toBeGreaterThanOrEqual(0);
   expect(bounds.x+bounds.width).toBeLessThanOrEqual(390);
   await propulsion.close();
 
   const colonisation = await read('technologies', 'colonial_expansion', 'Protocoles de colonisation');
-  await expect(colonisation.table.getByRole('row', { name: /^Limite totale de planètes/ }).getByRole('cell')).toHaveText('6 planètes');
+  await expect(colonisation.table.getByRole('row', { name: /^Limite de planètes/ }).getByRole('cell')).toHaveText('6 planètes');
   await colonisation.close();
 });

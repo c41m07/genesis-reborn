@@ -21,8 +21,15 @@ function catalogueLink(node, text, style = 'primary') {
     return link;
 }
 
-function art(node) {
-    const image = node.querySelector('.guide-node-art').cloneNode(false);
+function art(node, hero = false) {
+    const summary = node.querySelector('summary');
+    // Un prérequis peut appartenir à un domaine que le joueur n’a pas encore ouvert.
+    const source = summary.querySelector('.guide-node-art') || summary.querySelector('template').content.querySelector('img');
+    const image = source.cloneNode(false);
+    if (hero && image.srcset) {
+        image.sizes = '(max-width: 700px) 112px, (max-width: 1000px) 200px, 27vw';
+        image.srcset += ', ' + summary.dataset.guideOriginal + ' 1448w';
+    }
     image.loading = 'eager';
     return image;
 }
@@ -95,7 +102,7 @@ export class ObjectiveView {
         const title = element('h2', '', node.dataset.label);
         title.tabIndex = -1;
         content.append(element('p', 'guide-kicker', node.querySelector('.tech-node-kind').textContent), title, element('p', 'guide-meta', caption));
-        section.append(content, art(node));
+        section.append(content, art(node, true));
         return section;
     }
 

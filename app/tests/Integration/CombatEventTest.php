@@ -752,10 +752,10 @@ final class CombatEventTest extends KernelTestCase
         foreach ($log->snapshot['participants'] as $participant) {
             $snapshots[$participant['fleet_id']] = $participant;
         }
-        self::assertEqualsWithDelta(55.24817199, $snapshots[$fleet->id]['units'][0]['precision'], 0.000001);
+        self::assertEqualsWithDelta(55.132, $snapshots[$fleet->id]['units'][0]['precision'], 0.000001);
         self::assertSame(['weapon_calibration' => ['basic' => 2]], $snapshots[$fleet->id]['technology_levels']);
         $defenderSnapshot = array_values(array_filter($snapshots, static fn (array $participant): bool => $participant['player_universe_id'] === $defender->currentPlayerUniverse->id))[0];
-        self::assertEqualsWithDelta(55.12511114, $defenderSnapshot['units'][0]['precision'], 0.000001);
+        self::assertEqualsWithDelta(55.066, $defenderSnapshot['units'][0]['precision'], 0.000001);
         self::assertEquals(['weapon_calibration' => ['basic' => 1], 'structural_armor' => ['basic' => 5]], $defenderSnapshot['technology_levels']);
         self::assertSame(78, $log->snapshot['defenses'][0]['precision']);
         $factory = self::getContainer()->get(\App\Service\Combat\CombatUnitFactory::class);
@@ -1750,6 +1750,12 @@ final class CombatEventTest extends KernelTestCase
             $unit->quantity = 1;
             $this->em->persist($unit);
         }
+        $superior = new PlanetNpcShip();
+        $superior->planet = $target;
+        $superior->slug = 'fighter';
+        $superior->tier = 'superior';
+        $superior->quantity = 2;
+        $this->em->persist($superior);
         $fleet = $this->attackFleet($attacker, $origin, $target, 'npc-loss-a');
         $fleet->mission = 'conquer';
         $battleship = new FleetShip(); $battleship->fleet = $fleet; $battleship->slug = 'battleship'; $battleship->quantity = 8; $this->em->persist($battleship);
@@ -1758,7 +1764,10 @@ final class CombatEventTest extends KernelTestCase
         $event = $this->em->getRepository(CombatEvent::class)->findOneBy(['planet' => $target, 'status' => 'pending']);
         self::assertNotNull($event); $event->seed = 321; $clock->sleep(600);
         $combat->resolve($event->id, $event->dispatchToken);
-        $fighterGarrison = $this->em->getRepository(PlanetNpcShip::class)->findOneBy(['planet' => $target, 'slug' => 'fighter']);
+        $log = $this->em->getRepository(CombatLog::class)->findOneBy(['combatEvent' => $event]);
+        self::assertSame(2, $log->snapshot['losses']['npc:'.$target->id.':fighter:superior']);
+        self::assertSame(0, $superior->quantity);
+        $fighterGarrison = $this->em->getRepository(PlanetNpcShip::class)->findOneBy(['planet' => $target, 'slug' => 'fighter', 'tier' => 'basic']);
         $probeGarrison = $this->em->getRepository(PlanetNpcShip::class)->findOneBy(['planet' => $target, 'slug' => 'probe']);
         self::assertNotNull($fighterGarrison);
         self::assertNotNull($probeGarrison);

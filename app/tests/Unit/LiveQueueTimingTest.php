@@ -41,6 +41,11 @@ final class LiveQueueTimingTest extends TestCase
         $catalog = new GameCatalog(dirname(__DIR__, 2) . '/config/game');
         $timing['research_weights'] = $catalog->researchBonusWeights();
         self::assertSame(7766, LiveQueueTiming::fullDuration($timing, $levels));
+
+        $definition = $catalog->get('technologies', 'engineering_foundations');
+        $newTiming = $timing + ['linear_research_weights' => $catalog->researchLinearWeights($definition)];
+        self::assertSame(8600, LiveQueueTiming::fullDuration($newTiming, $levels));
+        self::assertSame(7766, LiveQueueTiming::fullDuration($timing, $levels));
     }
 
     public function testQuoteAndLiveRateAgreeAndDefensesHaveNoPassiveModifier(): void

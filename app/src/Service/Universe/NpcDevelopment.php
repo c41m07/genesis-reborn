@@ -7,23 +7,12 @@ use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Colony\ResourceService;
 use App\Service\Player\LeaderboardService;
-use App\Service\Queue\OperationCalculator;
-use App\Service\Requirement\RequirementChecker;
 use Psr\Clock\ClockInterface;
 
 final class NpcDevelopment
 {
-    /** Le roulement donne la main à chaque activité, y compris au chantier naval d’un monde sans flotte. */
-    private const PROJECTS = [
-        'ships' => ['fighter', 'heavy_fighter'],
-        'buildings' => NpcInfrastructure::BUILDINGS,
-        'technologies' => ['engineering_foundations', 'tactical_intelligence', 'weapon_calibration', 'intelligence_countermeasures', 'structural_armor', 'naval_engineering'],
-        'defenses' => ['ground_turret_anti_light'],
-    ];
-
     public function __construct(private GameManager $manager, private GameRepository $repo, private GameCatalog $catalog,
-        private ResourceService $resources, private LeaderboardService $leaderboard, private OperationCalculator $calculator,
-        private RequirementChecker $requirements, private PlanetNpcSeeder $seeder, private NpcDevelopmentScheduler $scheduler,
+        private ResourceService $resources, private LeaderboardService $leaderboard, private NpcOrderPlanner $planner, private PlanetNpcSeeder $seeder, private NpcDevelopmentScheduler $scheduler,
         private NpcRaids $raids, private ClockInterface $clock) {}
 
     public function advance(int $id, string $token): void
@@ -74,62 +63,41 @@ final class NpcDevelopment
                 $raidAt = $this->raids->depart($planet, $points, $now);
             }
             if ($develop) {
-                $developmentAt = $now->getTimestamp() + $this->chooseOrder($planet, $buildings);
+                $developmentAt = $now->getTimestamp() + $this->chooseOrder($planet, $buildings, $points['inventory']);
             }
             $planet->npcDevelopment['development_at'] = $developmentAt;
             $this->scheduler->schedule($planet, $now->setTimestamp(min($developmentAt, $raidAt ?? $developmentAt)));
         });
     }
 
-    private function chooseOrder(Planet $planet, array $buildings): int
+    private function chooseOrder(Planet $planet, array $buildings, array $inventory): int
     {
-        $config = $this->catalog->forUniverse($planet->solarSystem->galaxy->universe);
-        $research = $planet->npcDevelopment['research'];
-        $stocks = $this->resources->materialize($planet);
-        $groups = array_keys(self::PROJECTS);
-        $start = $planet->npcDevelopment['next_group'] ?? 0;
-        for ($offset = 0; $offset < count($groups); ++$offset) {
-            $index = ($start + $offset) % count($groups);
-            $group = $groups[$index];
-            $candidates = self::PROJECTS[$group];
-            $levels = match ($group) {
-                'buildings' => $buildings, 'technologies' => $research, default => [],
-            };
-            $levelOf = static fn (string $slug): int => (int) ($levels[$slug]['basic'] ?? $levels[$slug] ?? 0);
-            usort($candidates, static fn (string $a, string $b): int => $levelOf($a) <=> $levelOf($b));
-            foreach ($candidates as $slug) {
-                $definition = $this->catalog->withTier($config['catalog'][$group][$slug], 'basic');
-                $level = $levelOf($slug) + 1;
-                if (!$this->catalog->isAvailable($definition) || $level > ($definition['max_level'] ?? PHP_INT_MAX)
-                    || ($group === 'technologies' && empty($buildings['lab']['basic']))
-                    || $this->requirements->check($this->requirements->forLevel($definition, $level), $buildings, $research, [], $config['catalog']) !== []) continue;
-                $plan = $this->calculator->calculate($definition, $group, $level, 1, $buildings, $config, $research);
-                foreach ($plan['costs'] as $resource => $amount) {
-                    if ($amount > ($stocks[$resource]->currentStock ?? 0)) continue 2;
-                }
-                $this->resources->consume($planet, $plan['costs']);
-                $planet->npcDevelopment['order'] = ['group' => $group, 'slug' => $slug, 'level' => $level];
-                $planet->npcDevelopment['next_group'] = ($index + 1) % count($groups);
-                return max(1, (int) ceil($plan['duration'] / Planet::NPC_SPEED));
-            }
-        }
-        // Un stock insuffisant est revérifié après production, sans lancer de commande gratuite.
-        return 300;
+        $order = $this->planner->choose($planet, $buildings, $planet->npcDevelopment['research'], $this->resources->snapshot($planet), inventory: $inventory);
+        if ($order === null || !$order['funded']) return 300;
+        $this->resources->consume($planet, $order['plan']['costs']);
+        $planet->npcDevelopment['order'] = array_intersect_key($order, array_flip(['group', 'slug', 'level', 'tier']));
+        $planet->npcDevelopment['next_group'] = $order['next_group'];
+        return $order['plan']['duration'];
     }
 
     private function finish(Planet $planet, array $order): void
     {
         $slug = $order['slug'];
+        $tier = $order['tier'] ?? 'basic';
         if ($order['group'] === 'technologies') {
-            $planet->npcDevelopment['research'][$slug] = $order['level'];
+            $ranks = $planet->npcDevelopment['research'][$slug] ?? [];
+            if (is_int($ranks)) $ranks = ['basic' => $ranks];
+            $ranks[$tier] = $order['level'];
+            $planet->npcDevelopment['research'][$slug] = $ranks;
             return;
         }
         $class = match ($order['group']) {
             'buildings' => PlanetBuilding::class, 'ships' => PlanetNpcShip::class, 'defenses' => PlanetDefense::class,
         };
-        $row = $this->repo->one($class, ['planet' => $planet, 'slug' => $slug, 'tier' => 'basic']) ?? new $class();
+        $row = $this->repo->one($class, ['planet' => $planet, 'slug' => $slug, 'tier' => $tier]) ?? new $class();
         $row->planet = $planet;
         $row->slug = $slug;
+        $row->tier = $tier;
         if ($row instanceof PlanetBuilding) {
             $row->level = $order['level'];
         } else {

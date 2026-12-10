@@ -61,13 +61,13 @@ final class EconomicUnitProductionPreviewTest extends TestCase
                         $levels = [$economic['capacity_building']=>[$tier=>1]];
                         $expected = $vacation ? 0.0 : $economic['production_per_hour'][$tier] * $factors[$resource] * $universeMultiplier * $eventMultiplier;
                         $rows = array_column($this->insights->benefits($definition, 'ships', 1, $this->planet, $levels, [], $context), null, 'label');
-                        $preview = $rows['Production par unité active · cette colonie'];
+                        $preview = $rows['Production par unité active'];
                         self::assertEqualsWithDelta($expected, $preview['value'], 1e-7);
                         self::assertSame($resource==='hydrogen'?'H / h':'E / h', $preview['unit']);
                         $details = $this->details->describe($definition, 'ships', 1, $this->planet, $levels, [], $context);
                         $sections = array_column($details['sections'], null, 'title');
                         $detailRows = array_column($sections['Production et places locales']['rows'], null, 'label');
-                        self::assertEqualsWithDelta($expected, $detailRows['Production par unité active sur cette colonie']['value'], 1e-7);
+                        self::assertEqualsWithDelta($expected, $detailRows['Production par unité active']['value'], 1e-7);
                         // Comparaison avec le moteur réel : la contribution civile est distincte des usines.
                         $stocks = array_fill_keys(array_keys($this->catalog->rules()['resources']), 0.0);
                         $projection = $this->resources->project($this->planet, $levels, $stocks, 1, $context);

@@ -33,6 +33,7 @@ final class CatalogueInsights
         $factor = GameCatalog::tierFactor($tier);
         $slug = $definition['slug'];
         if ($group === 'buildings') {
+            $context?->assertPlanet($planet);
             // Sans projection, les deux lectures utilisent les rangs acquis, jamais la file.
             $rankedLevels = $levels[$slug] ?? [];
             if (is_numeric($rankedLevels)) {
@@ -51,21 +52,48 @@ final class CatalogueInsights
                 $benefitResource = $definition['production_resource'];
                 $production = $this->resources->rate($planet, $benefitResource, 0, $levels, $context) * 3600;
                 $result = [[
-                    'label' => 'Production de ' . mb_strtolower($this->catalog->rules()['resources'][$benefitResource]),
+                    'label' => 'Production ' . $this->resourceComplement($benefitResource),
+                    'short_label' => 'Production brute',
                     'before' => $production,
                     'after' => $target === null ? $production : $this->resources->rate($planet, $benefitResource, 0, $next, $context) * 3600,
                     'unit' => '/ h',
                 ]];
                 $beforeUse = $this->resources->factoryConsumption($planet, $slug, $levels, $context);
                 $afterUse = $target === null ? $beforeUse : $this->resources->factoryConsumption($planet, $slug, $next, $context);
-                foreach (['electricity' => 'Consommation électrique', 'hydrogen' => 'Consommation d’hydrogène'] as $resource => $label) {
-                    if (max($beforeUse[$resource], $afterUse[$resource]) > 0) {
+                foreach (['electricity' => ['Consommation électrique', 'Électricité utilisée'], 'hydrogen' => ['Consommation d’hydrogène', 'Hydrogène utilisé']] as $resource => [$label, $shortLabel]) {
+                    $usesResource = match ($resource) {
+                        'electricity' => $benefitResource !== 'electricity' && ($definition['electricity_use_per_level'] ?? $this->catalog->rules()['factory_electricity_use_per_level']) > 0,
+                        'hydrogen' => $benefitResource === 'antimatter' && ($definition['hydrogen_per_output'] ?? $this->catalog->rules()['antimatter_hydrogen_per_unit']) > 0,
+                    };
+                    if ($usesResource || max($beforeUse[$resource], $afterUse[$resource]) > 0) {
                         $result[] = [
                             'label' => $label,
+                            'short_label' => $shortLabel,
                             'before' => $beforeUse[$resource] * 3600,
                             'after' => $afterUse[$resource] * 3600,
                             'unit' => '/ h',
                             'consumption' => true,
+                        ];
+                    }
+                }
+                // Une centrale ou une raffinerie peut aussi accueillir des unités civiles du même rang.
+                if (in_array($benefitResource, ['electricity', 'hydrogen'], true)) {
+                    $ships = $this->catalog->forUniverse($planet->solarSystem->galaxy->universe)['catalog']['ships'];
+                    foreach ($ships as $shipSlug => $ship) {
+                        $economic = $ship['economic_unit'] ?? null;
+                        if (($economic['capacity_building'] ?? null) !== $slug || !in_array($tier, GameCatalog::availableTiers($ship), true)) {
+                            continue;
+                        }
+                        $label = match ($shipSlug) {
+                            'solar_satellite' => 'Places satellites',
+                            'hydrogen_collector' => 'Places récolteurs',
+                            default => 'Places : ' . $this->catalog->withTier($ship, $tier)['label'],
+                        };
+                        $result[] = [
+                            'label' => $label,
+                            'before' => EconomicUnitCapacity::slotsAtBuildingLevel((int) ($rankedLevels[$tier] ?? 0), $economic),
+                            'after' => EconomicUnitCapacity::slotsAtBuildingLevel((int) ($next[$slug][$tier] ?? 0), $economic),
+                            'unit' => 'places',
                         ];
                     }
                 }
@@ -74,11 +102,21 @@ final class CatalogueInsights
             if (isset($definition['storage_resource'])) {
                 $benefitResource = $definition['storage_resource'];
                 $capacity = $this->resources->capacity($planet, $benefitResource, $levels);
+                $nextCapacity = $target === null ? $capacity : $this->resources->capacity($planet, $benefitResource, $next);
+                $protected = max(0.0, min(1.0, (float) ($this->catalog->rules()['combat_loot_protected_storage_ratio'] ?? 0.1)));
+                $protected = $context?->protectedRatio($benefitResource, $protected) ?? $protected;
                 return [[
-                    'label' => 'Stockage de ' . mb_strtolower($this->catalog->rules()['resources'][$benefitResource]),
+                    'label' => 'Stockage ' . $this->resourceComplement($benefitResource),
+                    'short_label' => 'Capacité de stockage',
                     'before' => $capacity,
-                    'after' => $target === null ? $capacity : $this->resources->capacity($planet, $benefitResource, $next),
+                    'after' => $nextCapacity,
                     'unit' => '',
+                ], [
+                    'label' => 'Seuil protégé du pillage',
+                    'short_label' => 'Seuil protégé',
+                    'before' => $capacity * $protected,
+                    'after' => $nextCapacity * $protected,
+                    'unit' => 'unités',
                 ]];
             }
             if (in_array($slug, ['lab', 'shipyard'], true)) {
@@ -89,6 +127,7 @@ final class CatalogueInsights
                 $after = GameCatalog::infrastructureBonus($afterRanks, $cap, $maxLevel, $this->catalog->rules()['building_level_growth'] ?? []);
                 return [[
                     'label' => $slug === 'lab' ? 'Réduction du temps de recherche' : 'Réduction du temps de construction des vaisseaux',
+                    'short_label' => $slug === 'lab' ? 'Recherche accélérée' : 'Assemblage accéléré',
                     'before' => $before,
                     'after' => $after,
                     'unit' => '%',
@@ -96,7 +135,7 @@ final class CatalogueInsights
             }
             if ($slug === 'fortress') {
                 $effect = $definition['effect'] ?? [];
-                if ($target === null && (($effect['targets'] ?? null) !== 'ground_defenses' || ($effect['stat'] ?? null) !== 'hp')) {
+                if (($effect['targets'] ?? null) !== 'ground_defenses' || ($effect['stat'] ?? null) !== 'hp') {
                     return [];
                 }
                 // Le combat et la fiche utilisent le plafond du bunker de cet univers.
@@ -105,6 +144,7 @@ final class CatalogueInsights
                 $cap = (float) ($effect['max_bonus'] ?? 25);
                 return [[
                     'label' => 'Structure supplémentaire des défenses',
+                    'short_label' => 'Structure des défenses',
                     'before' => GameCatalog::infrastructureBonus($levels[$slug] ?? [], $cap, $maxLevel, $this->catalog->rules()['building_level_growth'] ?? []),
                     'after' => GameCatalog::infrastructureBonus($afterRanks, $cap, $maxLevel, $this->catalog->rules()['building_level_growth'] ?? []),
                     'unit' => '%',
@@ -116,66 +156,76 @@ final class CatalogueInsights
         }
         if ($group === 'ships') {
             $definition = $this->technologyEffects->applyToShips([$definition], $technologies, $planet->solarSystem->galaxy->universe)[0];
-        }
-        if ($group === 'ships') {
             $shipBenefits = [
-                ['label' => 'Vitesse dans le système', 'value' => $definition['speed_system'] ?? 0, 'unit' => ''],
-                ['label' => 'Vitesse entre systèmes', 'value' => $definition['speed_galaxy'] ?? 0, 'unit' => ''],
-                ['label' => 'Tirs principaux par round', 'text' => (float) ($definition['base_attack'] ?? 0) > 0 ? ($definition['shots_min'] ?? 0) . '–' . ($definition['shots_max'] ?? 0) : 'Aucun'],
-                $this->primaryAttackBenefit($definition),
-                ['label' => 'Structure', 'value' => $definition['hp'], 'unit' => ''],
-                ['label' => 'Bouclier maximal', 'value' => $definition['shield'] ?? 0, 'unit' => ''],
-                ['label' => 'Précision de tir', 'value' => $definition['precision'] ?? 0, 'unit' => '%'],
-                ['label' => 'Suivi de cible', 'value' => $definition['tracking'] ?? 0, 'unit' => '%'],
-                ['label' => 'Capacité d’esquive', 'value' => $definition['evasion'] ?? 0, 'unit' => '%'],
-                ['label' => 'Signature · faible = moins ciblé', 'value' => $definition['signature'] ?? 0, 'unit' => ''],
-                ['label' => 'Capacité de soute', 'value' => $definition['cargo_capacity'] ?? 0, 'unit' => 'unités'],
-                ['label' => 'Réservoir d’hydrogène', 'value' => $definition['fuel_capacity'] ?? 0, 'unit' => 'unités'],
+                ['text' => 'Vos recherches sont incluses.'],
             ];
             if (isset($definition['economic_unit'])) {
                 $economic = $definition['economic_unit'];
-                array_unshift($shipBenefits, ['label'=>'Production par unité active · cette colonie',
-                    'value'=>$this->resources->economicUnitRate($planet, $definition, $context) * 3600,
-                    'unit'=>$economic['resource']==='hydrogen'?'H / h':'E / h']);
+                $shipBenefits[] = ['label' => CatalogueEffectLabels::UNIT_PRODUCTION, 'stat' => 'economic_production',
+                    'value' => $this->resources->economicUnitRate($planet, $definition, $context) * 3600,
+                    'unit' => $economic['resource'] === 'hydrogen' ? 'H / h' : 'E / h'];
             }
-            if (isset($definition['secondary_attack'])) {
-                $shipBenefits[] = ['label' => 'Tir secondaire anti-léger', 'value' => $definition['secondary_attack'], 'unit' => ''];
-            }
-            array_unshift($shipBenefits, ['text' => 'Vos recherches sont incluses · valeurs maximales avant combat.']);
-            if ((float) ($definition['base_attack'] ?? 0) > 0) {
-                $chance = 1.0;
-                foreach ($definition['extra_shot_chances'] ?? [] as $extraChance) {
-                    $chance *= 1.0 - (float) $extraChance;
+            $primary = $this->primaryAttackBenefit($definition);
+            $primary['summary']['description'] = 'Arme principale, avant précision, contres et tirs bonus';
+            $shipBenefits[] = $primary;
+            foreach (CatalogueEffectLabels::UNIT_COMBAT as $stat => [$label, $unit]) {
+                if ($stat !== 'base_attack') {
+                    $shipBenefits[] = ['label' => $label, 'value' => $definition[$stat] ?? 0, 'unit' => $unit];
                 }
-                $shipBenefits[] = ['label' => 'Chance de tir supplémentaire par tir de base', 'value' => (1.0 - $chance) * 100, 'unit' => '%'];
             }
             if (isset($definition['secondary_attack'])) {
-                $shipBenefits[] = ['label' => 'Tirs secondaires par round', 'text' => ($definition['secondary_shots_min'] ?? 0) . '–' . ($definition['secondary_shots_max'] ?? 0)];
-                $shipBenefits[] = ['label' => 'Correction de précision secondaire', 'value' => $definition['secondary_precision_modifier'] ?? 0, 'unit' => 'points'];
+                $shipBenefits[] = ['label' => CatalogueShipStats::SECONDARY_ATTACK, 'value' => $definition['secondary_attack'], 'unit' => 'par tir'];
+            }
+            array_push($shipBenefits, ...CatalogueShipStats::armamentDetails($definition));
+            if ($definition['mobile'] ?? true) {
+                foreach (CatalogueShipStats::MOBILITY as $stat => [$label, $unit, $decimals]) {
+                    $shipBenefits[] = ['label' => $label, 'stat' => $stat, 'value' => $definition[$stat] ?? 0,
+                        'unit' => $unit, 'decimals' => $decimals, 'trim_decimals' => true];
+                }
+            } else {
+                $shipBenefits[] = ['text' => 'Installation fixe : ni trajet, ni fret.'];
             }
             foreach ($shipBenefits as &$benefit) {
-                if (isset($benefit['value'])) {
+                if (isset($benefit['value']) && !isset($benefit['decimals'])) {
                     $benefit['decimals'] = (float) $benefit['value'] === floor((float) $benefit['value']) ? 0 : 2;
                 }
             }
             unset($benefit);
+
             return $shipBenefits;
         }
         if ($group === 'defenses') {
-            $effective = $this->technologyEffects->applyToDefenses(
-                [$definition],
-                $technologies,
-                $planet->solarSystem->galaxy->universe,
-            )[0];
-            return [
-                ...isset($definition['countered_class_label']) ? [['text' => 'Bonus contre : ' . $definition['countered_class_label'] . ' (' . implode(', ', $definition['countered_ship_labels'] ?? []) . ') · dégâts et chance de toucher ×1,30']] : [],
+            $universe = $planet->solarSystem->galaxy->universe;
+            $effective = $this->technologyEffects->groundDefenseProfile($definition, $technologies, $universe, $levels['fortress'] ?? []);
+            $result = [
+                ['text' => 'Vos recherches et le bunker sont inclus.'],
                 $this->primaryAttackBenefit($effective),
-                ['label' => 'Tirs principaux par round', 'text' => ($effective['shots_min'] ?? 0) . '–' . ($effective['shots_max'] ?? 0)],
-                ['label' => 'Structure', 'value' => $definition['hp'], 'unit' => ''],
-                ['label' => 'Bouclier maximal', 'value' => $definition['shield'] ?? 0, 'unit' => ''],
+                ['label' => CatalogueDefenseStats::MAIN_SHOTS, 'text' => ($effective['shots_min'] ?? 0) . '–' . ($effective['shots_max'] ?? 0) . ' par round'],
             ];
+            foreach (CatalogueDefenseStats::PERFORMANCE as $key => [$label, $unit]) {
+                if ($key === 'base_attack') {
+                    continue;
+                }
+                $value = $effective[$key] ?? 0;
+                $result[] = ['label' => $label,
+                    'value' => $value, 'unit' => $unit, 'decimals' => (float) $value === floor((float) $value) ? 0 : 2];
+            }
+            if (($extraShot = CatalogueDefenseStats::extraShotBenefit($effective)) !== null) {
+                $result[] = $extraShot;
+            }
+            $result[] = ['label' => CatalogueDefenseStats::REBUILD,
+                'value' => $this->technologyEffects->defenseRebuildPercent($technologies['automated_defense_repair'] ?? []),
+                'unit' => '%', 'decimals' => 2];
+            return $result;
         }
         return [];
+    }
+
+    private function resourceComplement(string $resource): string
+    {
+        $label = mb_strtolower($this->catalog->rules()['resources'][$resource]);
+
+        return in_array($resource, ['electricity', 'hydrogen', 'antimatter'], true) ? 'd’' . $label : 'de ' . $label;
     }
 
     private function primaryAttackBenefit(array $definition): array
@@ -185,7 +235,8 @@ final class CatalogueInsights
         $average = $perShot * (($definition['shots_min'] ?? 0) + ($definition['shots_max'] ?? 0)) / 2;
 
         return [
-            'label' => 'Attaque',
+            'label' => CatalogueEffectLabels::UNIT_COMBAT['base_attack'][0],
+            'stat' => 'base_attack',
             'value' => $perShot,
             'unit' => '',
             'decimals' => (float) $perShot === floor((float) $perShot) ? 0 : 2,
@@ -196,6 +247,56 @@ final class CatalogueInsights
                 'decimals' => (float) $average === floor($average) ? 0 : 2,
             ],
         ];
+    }
+
+    /** Prépare les effets de recherche sans prendre les niveaux payés pour des niveaux acquis. */
+    public function researchProjection(array $definition, Planet $planet, array $acquired, array $queued, ?int $target): array
+    {
+        return $this->levelProjection($definition, $acquired, $queued, $target,
+            fn (array $ranks): array => $this->technologyBenefits($definition, null, $ranks, $planet));
+    }
+
+    /** Les niveaux en file ne modifient jamais les niveaux installés ni le débit réel. */
+    public function buildingProjection(array $definition, Planet $planet, array $acquired, array $queued, ?int $target, ?CatalogueProductionContext $context): array
+    {
+        return $this->levelProjection($definition, $acquired, $queued, $target,
+            fn (array $ranks): array => $this->benefits($definition, 'buildings', null, $planet, $ranks, [], $context));
+    }
+
+    private function levelProjection(array $definition, array $acquired, array $queued, ?int $target, callable $benefits): array
+    {
+        $slug = $definition['slug'];
+        $tier = $definition['_tier'];
+        $actualLevels = $acquired[$slug] ?? [];
+        $actualLevels = is_numeric($actualLevels) ? ['basic' => (int) $actualLevels] : $actualLevels;
+        $afterQueue = $actualLevels;
+        foreach ($queued[$slug] ?? [] as $rank => $level) {
+            $afterQueue[$rank] = max((int) ($afterQueue[$rank] ?? 0), $level);
+        }
+        $afterTarget = $afterQueue;
+        if ($target !== null) {
+            $afterTarget[$tier] = $target;
+        }
+
+        $read = fn (array $ranks): array => array_column($benefits(array_replace($acquired, [$slug => $ranks])), null, 'label');
+        $actual = $read($actualLevels);
+        $pending = $afterQueue !== $actualLevels ? $read($afterQueue) : $actual;
+        $proposed = $target !== null ? $read($afterTarget) : $pending;
+        $rows = [];
+        foreach ($actual + $pending + $proposed as $label => $row) {
+            $numeric = isset($row['before']);
+            $rows[] = [
+                'label' => $label,
+                'short_label' => $row['short_label'] ?? $label,
+                'unit' => $row['unit'] ?? '',
+                'numeric' => $numeric,
+                'acquired' => $actual[$label]['before'] ?? $actual[$label]['text'] ?? 0,
+                'after_queue' => $pending[$label]['before'] ?? $pending[$label]['text'] ?? 0,
+                'after_target' => $proposed[$label]['before'] ?? $proposed[$label]['text'] ?? 0,
+            ];
+        }
+
+        return ['rows' => $rows, 'has_queue' => $afterQueue !== $actualLevels, 'target' => $target];
     }
 
     private function technologyBenefits(
@@ -221,12 +322,13 @@ final class CatalogueInsights
         if ($target !== null) {
             $afterRanks[$tier] = $target;
         }
-        $maxLevel = max(1, (int) ($definition['max_level'] ?? 25));
         $type = $effect['type'] ?? null;
         if ($type === 'intergalactic_navigation') {
             return [[
                 'label' => 'Accès aux corridors ouverts',
+                'short_label' => 'Corridors ouverts',
                 'text' => ($afterRanks[$tier] ?? 0) >= 1 ? 'Accès permanent dans cet univers' : 'Non acquis',
+                'short_text' => ($afterRanks[$tier] ?? 0) >= 1 ? 'Accès permanent' : 'Non acquis',
             ]];
         }
         if (in_array($slug, ['signature_masking', 'intelligence_countermeasures', 'tactical_intelligence'], true)) {
@@ -244,16 +346,19 @@ final class CatalogueInsights
             if ($slug === 'tactical_intelligence') {
                 return [[
                     'label' => 'Score de renseignement de vos sondes',
+                    'short_label' => 'Score de vos sondes',
                     'before' => $before,
                     'after' => $after,
                     'unit' => 'points',
                 ], [
                     'label' => 'Score de renseignement des sondes adverses',
+                    'short_label' => 'Score adverse',
                     'before' => -$before,
                     'after' => -$after,
                     'unit' => 'points',
                 ], [
                     'label' => 'Préavis théorique des attaques entrantes',
+                    'short_label' => 'Préavis d’attaque',
                     'before' => \App\Service\Fleet\AttackDetection::warningSeconds(array_sum($ranks), PHP_INT_MAX) / 60,
                     'after' => \App\Service\Fleet\AttackDetection::warningSeconds(array_sum($afterRanks), PHP_INT_MAX) / 60,
                     'unit' => 'min',
@@ -263,6 +368,7 @@ final class CatalogueInsights
             $sign = $slug === 'signature_masking' ? -1 : 1;
             return [[
                 'label' => $slug === 'signature_masking' ? 'Risque de détection de vos sondes' : 'Détection des sondes adverses',
+                'short_label' => $slug === 'signature_masking' ? 'Risque de détection' : 'Détection adverse',
                 'before' => $sign * $weight * $before,
                 'after' => $sign * $weight * $after,
                 'unit' => 'points de %',
@@ -270,8 +376,8 @@ final class CatalogueInsights
         }
         if ($type === 'stat_bonus') {
             $cap = (float) ($effect['max_bonus'] ?? 0);
-            $before = $this->catalog->researchBonus($ranks, $cap, $maxLevel);
-            $after = $this->catalog->researchBonus($afterRanks, $cap, $maxLevel);
+            $before = $this->catalog->technologyBonus($definition, $ranks, $cap);
+            $after = $this->catalog->technologyBonus($definition, $afterRanks, $cap);
             $formula = $effect['formula'] ?? 'flat';
             $result = [];
             foreach ($effect['stats'] ?? [$effect['stat'] ?? null] as $stat) {
@@ -281,16 +387,16 @@ final class CatalogueInsights
                 $label = match ($stat) {
                     'hp' => 'Structure',
                     'shield' => 'Bouclier',
-                    'base_attack' => 'Attaque',
+                    'base_attack' => 'Dégâts des armes',
                     'precision' => 'Précision',
                     'tracking' => 'Suivi',
                     'evasion' => 'Esquive',
                     'signature' => 'Signature des vaisseaux et défenses',
                     'shots_min', 'shots_max' => 'Nombre de tirs',
-                    'speed_system' => 'Vitesse dans le système',
-                    'speed_galaxy' => 'Vitesse entre systèmes',
-                    'fuel_capacity' => 'Réservoir',
-                    'cargo_capacity' => 'Soute',
+                    'speed_system' => CatalogueEffectLabels::LOCAL_SPEED,
+                    'speed_galaxy' => CatalogueEffectLabels::INTERSYSTEM_SPEED,
+                    'fuel_capacity' => CatalogueEffectLabels::FUEL_CAPACITY,
+                    'cargo_capacity' => CatalogueEffectLabels::CARGO_CAPACITY,
                     default => $stat,
                 };
                 $factor = ($formula === 'percent' ? 100 : 1) * (($effect['direction'] ?? 'increase') === 'decrease' ? -1 : 1);
@@ -300,18 +406,29 @@ final class CatalogueInsights
                     default => '',
                 };
                 $result[] = [
-                    'label' => $stat === 'signature' ? $label : trim($label . ' ' . $scope),
+                    'label' => in_array($stat, ['signature', 'speed_system', 'speed_galaxy', 'fuel_capacity', 'cargo_capacity'], true)
+                        ? $label : trim($label . ' ' . $scope),
+                    'short_label' => $stat === 'signature' ? 'Signature' : $label,
                     'before' => $before * $factor,
                     'after' => $after * $factor,
                     'unit' => $formula === 'percent' ? '%' : '',
+                ];
+            }
+            if (isset($effect['travel_fuel_reduction_max'])) {
+                $result[] = [
+                    'label' => 'Économie de carburant en trajet (hors orbite)',
+                    'short_label' => 'Carburant économisé',
+                    'before' => 100 * $this->catalog->travelFuelResearchReduction($definition, $ranks),
+                    'after' => 100 * $this->catalog->travelFuelResearchReduction($definition, $afterRanks),
+                    'unit' => '%',
                 ];
             }
             return $result;
         }
         if (in_array($type, ['time_discount', 'cost_discount'], true)) {
             $cap = $type === 'time_discount' ? $this->catalog->operationTimeReductionCap('buildings') : (float) ($this->catalog->rules()['cost_reduction_max_percent'] ?? 40);
-            $before = $this->catalog->researchBonus($ranks, $cap, $maxLevel);
-            $after = $this->catalog->researchBonus($afterRanks, $cap, $maxLevel);
+            $before = $this->catalog->technologyBonus($definition, $ranks, $cap);
+            $after = $this->catalog->technologyBonus($definition, $afterRanks, $cap);
             $label = match ([$type, $effect['targets'] ?? '']) {
                 ['time_discount', 'buildings'] => 'Réduction du temps de construction des bâtiments',
                 ['cost_discount', 'buildings'] => 'Réduction du coût de construction des bâtiments',
@@ -319,8 +436,16 @@ final class CatalogueInsights
                 ['cost_discount', 'ships'] => 'Réduction du coût de construction des vaisseaux',
                 default => $type === 'time_discount' ? 'Réduction du temps de construction' : 'Réduction du coût de construction',
             };
+            $shortLabel = match ([$type, $effect['targets'] ?? '']) {
+                ['time_discount', 'buildings'] => 'Travaux accélérés',
+                ['cost_discount', 'buildings'] => 'Remise bâtiments',
+                ['time_discount', 'ships'] => 'Assemblage accéléré',
+                ['cost_discount', 'ships'] => 'Remise vaisseaux',
+                default => $type === 'time_discount' ? 'Construction plus rapide' : 'Économie à la construction',
+            };
             return [[
                 'label' => $label,
+                'short_label' => $shortLabel,
                 'before' => $before,
                 'after' => $after,
                 'unit' => '%',
@@ -329,9 +454,10 @@ final class CatalogueInsights
         if ($type === 'extra_shot_chance') {
             $cap = (float) ($effect['max_bonus'] ?? 0.5);
             return [[
-                'label' => 'Chance de tir principal supplémentaire',
-                'before' => $this->catalog->researchBonus($ranks, $cap, $maxLevel) * 100,
-                'after' => $this->catalog->researchBonus($afterRanks, $cap, $maxLevel) * 100,
+                'label' => 'Chance de tir supplémentaire',
+                'short_label' => 'Chance de tir bonus',
+                'before' => $this->catalog->technologyBonus($definition, $ranks, $cap) * 100,
+                'after' => $this->catalog->technologyBonus($definition, $afterRanks, $cap) * 100,
                 'unit' => '%',
             ]];
         }
@@ -339,8 +465,9 @@ final class CatalogueInsights
             $cap = (float) ($this->catalog->rules()['defense_rebuild_max_percent'] ?? 40);
             return [[
                 'label' => 'Reconstruction des défenses détruites',
-                'before' => $this->catalog->researchBonus($ranks, $cap, $maxLevel),
-                'after' => $this->catalog->researchBonus($afterRanks, $cap, $maxLevel),
+                'short_label' => 'Reconstruction',
+                'before' => $this->catalog->technologyBonus($definition, $ranks, $cap),
+                'after' => $this->catalog->technologyBonus($definition, $afterRanks, $cap),
                 'unit' => '%',
             ]];
         }
@@ -350,6 +477,7 @@ final class CatalogueInsights
             $after = GameCatalog::colonyLimit($afterRanks, $effect, $limit);
             return [[
                 'label' => 'Limite totale de planètes',
+                'short_label' => 'Limite de planètes',
                 'before' => $before,
                 'after' => $after,
                 'unit' => 'planètes',

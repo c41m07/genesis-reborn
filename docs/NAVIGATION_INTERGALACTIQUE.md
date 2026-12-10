@@ -21,8 +21,11 @@ propres colonies, **ainsi que l’attaque**. Pour un nouvel empire, le jeu tire 
 d’une place, puis une planète libre hors PNJ dans cette galaxie. La protection débutant habituelle
 s’applique dans les deux sens, sans changement du combat à l’intérieur d’une galaxie. Les règles existantes de
 découverte, de planète colonisable et de limite de colonies s’appliquent en plus.
-La recherche coûte 20 000 métal, 15 000 nano, 25 000 hydrogène, 5 000
-antimatière, plus l’électricité habituelle, et prend 12 h avant modificateurs.
+Les matériaux du niveau unique ont la même valeur totale que le niveau 5 de
+Propulsion Supérieure. La recette de la Navigation garde son métal pour les
+balises, son nano pour le guidage, son antimatière pour la calibration et son
+hydrogène pour les essais de traversée. Sa durée reste de 12 h avant
+modificateurs et l’électricité est calculée sur sa propre durée effective.
 L’ouverture des missions non validées est hors périmètre. Aucune valeur de test
 ne constitue un réglage de jeu. Chaque paire de galaxies du même univers dispose d’une liaison directe de 2 000 UA par défaut.
 

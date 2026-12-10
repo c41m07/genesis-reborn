@@ -7,7 +7,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\UniqueConstraint(name: 'planet_unique', columns: ['solar_system_id', 'position'])]
 class Planet
 {
-    public const NPC_SPEED = 5;
+    public const NPC_PRODUCTION_FACTOR = 5;
     public const NPC_POINTS_PER_LEVEL = 1000;
 
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
@@ -35,6 +35,13 @@ class Planet
     public ?array $npcDevelopment = null;
     #[ORM\Column(nullable: true)]
     public ?\DateTimeImmutable $npcNextActionAt = null;
+
+    public function productionFactorAt(\DateTimeImmutable $at): int
+    {
+        if ($this->owner === null) return $this->npcPlanet ? self::NPC_PRODUCTION_FACTOR : 1;
+        $converted = $this->owner->forgottenAt;
+        return $converted !== null && $converted <= $at ? self::NPC_PRODUCTION_FACTOR : 1;
+    }
 
     public function nativeResearch(array $preset): array
     {

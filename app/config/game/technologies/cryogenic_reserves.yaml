@@ -18,7 +18,11 @@
     "formula": "percent",
     "direction": "increase",
     "value_per_level": 0.01,
-    "max_bonus": 0.25
+    "max_bonus": 1.50,
+    "legacy_max_bonus": 0.25,
+    "rank_bonus_weights": {"basic": 15, "intermediate": 35, "superior": 100},
+    "travel_fuel_reduction_max": 0.50,
+    "travel_fuel_reduction_weights": {"basic": 0, "intermediate": 10, "superior": 40}
   },
   "tier_unlock_requirements": {
     "basic": {
@@ -95,11 +99,14 @@
       "hydrogen": 4378
     },
     "superior": {
-      "metal": 2735,
-      "nano": 977,
-      "antimatter": 0,
-      "hydrogen": 6252
+      "metal": 1563,
+      "nano": 1172,
+      "antimatter": 488,
+      "hydrogen": 3912
     }
+  },
+  "legacy_cost_profiles": {
+    "superior": {"metal": 2735, "nano": 977, "antimatter": 0, "hydrogen": 6252}
   },
   "tier_labels": {
     "basic": "Réservoirs cryogéniques",
@@ -107,9 +114,9 @@
     "superior": "Logistique cryogénique de flotte"
   },
   "tier_descriptions": {
-    "basic": "Améliore la capacité des réservoirs des unités concernées. Une première méthode établit les bases de cette spécialité. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux.",
-    "intermediate": "Améliore la capacité des réservoirs des unités concernées. Une approche technique plus intégrée fait progresser cette spécialité. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux.",
-    "superior": "Améliore la capacité des réservoirs des unités concernées. Une doctrine systémique applique cette spécialité à l’ensemble des unités concernées. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux."
+    "basic": "Vos réservoirs contiennent plus d’hydrogène. Seule la part du carburant qui dépasse leur capacité occupe de la place en soute. Les rangs Intermédiaire et Supérieur diminuent aussi la consommation de trajet, hors maintien en orbite.",
+    "intermediate": "Vos réservoirs contiennent plus d’hydrogène. Seule la part du carburant qui dépasse leur capacité occupe de la place en soute. Les rangs Intermédiaire et Supérieur diminuent aussi la consommation de trajet, hors maintien en orbite.",
+    "superior": "Vos réservoirs contiennent plus d’hydrogène. Seule la part du carburant qui dépasse leur capacité occupe de la place en soute. Les rangs Intermédiaire et Supérieur diminuent aussi la consommation de trajet, hors maintien en orbite."
   },
-  "description": "Améliore la capacité des réservoirs des unités concernées. Une première méthode établit les bases de cette spécialité. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux."
+  "description": "Vos réservoirs contiennent plus d’hydrogène. Seule la part du carburant qui dépasse leur capacité occupe de la place en soute. Les rangs Intermédiaire et Supérieur diminuent aussi la consommation de trajet, hors maintien en orbite."
 }

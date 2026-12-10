@@ -19,7 +19,8 @@ async function createAccount(page) {
     password: crypto.randomUUID() + 'aA1!',
     suffix
   };
-  await page.goto('/inscription');
+  const registration = await page.goto('/inscription');
+  expect(registration.status(), 'Ouverture du formulaire d’inscription').toBe(200);
   await page.getByLabel('Adresse email').fill(user.email);
   await page.getByLabel('Nom de commandant').fill('Navigation-' + suffix);
   await page.getByLabel('Mot de passe (12 caractères minimum)', {
@@ -356,4 +357,61 @@ test('Recette finale : listes et formulaires administratifs, éditions et accès
     fullPage: true,
     animations: 'disabled'
   });
+});
+
+function addNavigationColony(user) {
+  const second = Number(queryIsolatedSql(user.project, `SELECT p.id FROM planet p JOIN solar_system s ON s.id=p.solar_system_id JOIN galaxy g ON g.id=s.galaxy_id WHERE g.universe_id=${user.universe} AND p.owner_id IS NULL AND p.npc_planet=0 ORDER BY p.id LIMIT 1`));
+  expect(second).toBeGreaterThan(0);
+  runIsolatedSql(user.project, `UPDATE planet SET owner_id=${user.membership}, name='Colonie de navigation' WHERE id=${second}`);
+  return second;
+}
+
+for (const width of [1920, 390]) {
+  test(`Le changement de colonie conserve la rubrique et les filtres à ${width} px`, async ({page}) => {
+    test.setTimeout(120000);
+    const user = await createAccount(page);
+    const second = addNavigationColony(user);
+    const pages = ['/flottes/compositions', '/rapports?view=archives&type=espionage', '/flottes/preparer?mission=station', '/messages?channel=global', '/technologies', '/classement?tab=guilds'];
+    const homeResources = await page.locator('[aria-label^="Ressources de "]').first().getAttribute('aria-label');
+    await page.setViewportSize({width, height: width === 390 ? 844 : 1080});
+    for (const path of pages) {
+      await page.goto(path);
+      if (width === 390) await page.getByRole('button', {name:'Plus', exact:true}).click();
+      const chooser = page.locator('#sidebar-colony');
+      await expect(chooser).toBeVisible();
+      const wanted = new URL(page.url());
+      const next = await chooser.inputValue() === String(user.planet) ? second : user.planet;
+      const resources = next === second ? 'Ressources de Colonie de navigation' : homeResources;
+      await chooser.selectOption(String(next));
+      await expect(page.getByRole('region', {name: resources, exact:true})).toBeVisible();
+      await expect(chooser).toHaveValue(String(next));
+      const actual = new URL(page.url());
+      expect(actual.pathname).toBe(wanted.pathname);
+      for (const [key, value] of wanted.searchParams) expect(actual.searchParams.get(key)).toBe(value);
+      if (wanted.searchParams.has('mission')) {
+        await expect(page.locator('.fleet-page-layout')).toHaveAttribute('data-fleet-colony', String(next));
+      }
+    }
+  });
+}
+
+test('Le chantier garde la position de son interrupteur en changeant de colonie', async ({page}) => {
+  await page.setViewportSize({width:1920, height:1080});
+  const user = await createAccount(page);
+  const second = addNavigationColony(user);
+  await page.goto('/planetes/' + user.planet + '?section=ships&showLockedItems=1&focusItem=1');
+  const visibility = page.locator('#panel-ships [data-building-catalog-target="visibilitySwitch"]');
+  const chooser = page.locator('#sidebar-colony');
+  await expect(visibility).toHaveAttribute('aria-checked', 'true');
+  await chooser.selectOption(String(second));
+  await expect(page).toHaveURL(url => url.pathname === '/planetes/' + second
+    && url.searchParams.get('showLockedItems') === '1' && !url.searchParams.has('focusItem') && !url.hash);
+  await expect(visibility).toHaveAttribute('aria-checked', 'true');
+  if (!(await visibility.isVisible())) await page.locator('#panel-ships .catalog-preferences > summary').click();
+  await visibility.click();
+  await expect(visibility).toHaveAttribute('aria-checked', 'false');
+  await chooser.selectOption(String(user.planet));
+  await expect(page).toHaveURL(url => url.pathname === '/planetes/' + user.planet
+    && url.searchParams.get('showLockedItems') === '0' && !url.searchParams.has('focusItem') && !url.hash);
+  await expect(visibility).toHaveAttribute('aria-checked', 'false');
 });

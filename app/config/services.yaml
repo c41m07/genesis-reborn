@@ -17,6 +17,7 @@ parameters:
     env(EMAIL_VERIFICATION_KEYS_JSON): ''
     env(EMAIL_VERIFICATION_SMTP_DSN): ''
     env(LEGAL_PUBLISHER_NAME): ''
+    env(REGISTRATION_TERMS_VERSION): ''
     env(MAILER_FROM): 'no-reply@genesis-reborn.local'
     env(EMPIRE_INACTIVITY_WARNINGS_ENABLED): '0'
     env(FORGOTTEN_EMPIRES_ENABLED): '0'

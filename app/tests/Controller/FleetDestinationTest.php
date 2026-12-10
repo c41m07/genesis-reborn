@@ -1,7 +1,7 @@
 <?php
 namespace App\Tests\Controller;
 
-use App\Entity\{AllianceContract,Fleet,FleetShip,Planet,Player,PlayerBoost,PlayerDiscovery,PlayerUniverse,Universe};
+use App\Entity\{AllianceContract,Fleet,FleetShip,Planet,Player,PlayerBoost,PlayerDiscovery,PlayerUniverse,SolarSystem,Universe};
 use App\Repository\GameRepository;
 use App\Service\Boost\TimedBoostEffects;
 use App\Service\Fleet\DestinationCatalogue;
@@ -149,6 +149,43 @@ final class FleetDestinationTest extends WebTestCase
         $this->client->request('POST', '/profil/preferences/colonies', ['_token' => $token, 'positions' => $positions]);
         self::assertResponseStatusCodeSame(403);
         self::assertSame($previous, $this->em->getConnection()->fetchOne('SELECT preferences FROM player WHERE id = ?', [$this->player->id]));
+    }
+
+    public function testChangingColonyKeepsThePanoramaGalaxyOrListAlreadyOnScreen(): void
+    {
+        $galaxy = new \App\Entity\Galaxy();
+        $galaxy->universe = $this->home->owner->universe;
+        $galaxy->name = 'Galaxie distante';
+        $system = new SolarSystem();
+        $system->galaxy = $galaxy;
+        $system->name = 'Système de navigation';
+        $system->coordX = 0;
+        $system->coordY = 3;
+        $this->em->persist($galaxy);
+        $this->em->persist($system);
+        $this->em->flush();
+        foreach ([
+            ['/carte-v2', 0, null, '#gv2-galaxy'],
+            ['/carte-v2', $galaxy->id, $system->id, '#gv2-galaxy'],
+            ['/carte', $galaxy->id, $system->id, '#galaxy-display'],
+        ] as [$url, $galaxyId, $systemId, $picker]) {
+            $query = ['galaxy' => $galaxyId, 'colony' => $this->home->id];
+            if ($systemId !== null) {
+                $query['system'] = $systemId;
+            }
+            $page = $this->client->request('GET', $url, $query);
+            self::assertResponseIsSuccessful();
+            $form = $page->filter('[data-live-region="colony-selector"] form')->form();
+            self::assertSame($url, parse_url($form->getUri(), PHP_URL_PATH));
+            self::assertSame((string) $galaxyId, $form->getPhpValues()['galaxy']);
+            $page = $this->client->submit($form, ['colony' => $this->own->id]);
+            self::assertResponseIsSuccessful();
+            self::assertSame((string) $galaxyId, $page->filter($picker.' option[selected]')->attr('value'));
+            self::assertSelectorExists('#sidebar-colony option[selected][value="'.$this->own->id.'"]');
+            if ($systemId !== null) {
+                self::assertSame((string) $systemId, $page->filter('[data-live-region="colony-selector"] input[name="system"]')->attr('value'));
+            }
+        }
     }
 
     public function testMapSelectorKeepsTheChosenColonyAndRejectsInaccessibleOrigins(): void
@@ -426,6 +463,30 @@ final class FleetDestinationTest extends WebTestCase
         self::assertSame(1, (int) $this->em->getConnection()->fetchOne("SELECT COUNT(*) FROM fleet WHERE status = 'traveling'"));
     }
 
+    public function testChangingDepartureColonyDiscardsTheQuoteAndReadsItsOwnHangar(): void
+    {
+        $params = $this->departureParameters();
+        $this->client->request('POST', '/flottes/estimer', $params);
+        self::assertResponseIsSuccessful();
+        $quote = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertNotEmpty($quote['departure_quote']);
+        self::assertGreaterThan(0, $quote['planet_fuel']);
+        $page = $this->client->request('GET', '/flottes/devis/'.$quote['departure_quote']);
+        self::assertResponseIsSuccessful();
+        $switch = $page->filter('[data-live-region="colony-selector"] form')->form();
+        $this->client->submit($switch, ['colony' => (string) $this->own->id]);
+        self::assertResponseRedirects('/flottes/preparer?mission=station', 303);
+        $this->client->followRedirect();
+        self::assertSelectorExists('.fleet-page-layout[data-fleet-colony="'.$this->own->id.'"]');
+        self::assertSelectorNotExists('form[action="/flottes/envoyer"]');
+        $this->client->request('POST', '/flottes/estimer', array_replace($params, [
+            'origin' => $this->own->id, 'coordinates' => $this->home->coordinates(),
+        ]));
+        self::assertResponseStatusCodeSame(422);
+        self::assertArrayNotHasKey('departure_quote', json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR));
+        self::assertSame(0, (int) $this->em->getConnection()->fetchOne("SELECT COUNT(*) FROM fleet WHERE status = 'traveling'"));
+    }
+
     private function departureParameters(): array
     {
         $crawler = $this->client->request('GET', '/flottes/preparer', ['mission' => 'station', 'origin' => $this->home->id]);
@@ -497,6 +558,66 @@ final class FleetDestinationTest extends WebTestCase
         }
     }
 
+    public function testMonitoringListsSpecialMissionsAndSeparatesLateFlightsFromMissingTokens(): void
+    {
+        $this->player->roles = ['ROLE_ADMIN'];
+        $this->em->flush();
+        $this->client->loginUser($this->player);
+        $now = static::getContainer()->get('clock')->now();
+        $flights = [];
+        foreach ([
+            ['northpol_defense', 'northpol_waiting', '', '+1 hour'],
+            ['voraclys_assault', 'traveling', '', '+1 hour'],
+            ['guild_hall_convoy', 'returning', 'return-token', '-2 hours'],
+            ['hall_command', 'traveling', '', '-2 hours'],
+        ] as [$mission, $state, $token, $arrival]) {
+            $fleet = new Fleet();
+            $fleet->playerUniverse = $this->home->owner;
+            $fleet->homePlanet = $this->home;
+            $fleet->destination = $this->own;
+            $fleet->mission = $mission;
+            $fleet->status = $state;
+            $fleet->arrivalAt = $now->modify($arrival);
+            $fleet->dispatchToken = $token;
+            $this->em->persist($fleet);
+            $flights[] = $fleet;
+        }
+        $this->em->flush();
+        $page = $this->client->request('GET', '/admin/flottes');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextSame('.admin-metric:first-child strong', '4');
+        foreach ($flights as $fleet) {
+            self::assertSelectorExists('#mission-type option[value="'.$fleet->mission.'"]');
+            self::assertSelectorExists('a[href="/admin/flottes/'.$fleet->id.'"]');
+        }
+        $this->client->submit($page->selectButton('Filtrer les missions')->form(['mission' => 'northpol_defense']));
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextSame('.admin-metric:first-child strong', '1');
+        self::assertSelectorTextContains('.admin-missions-table', 'Défense de Northpol');
+        $this->client->request('GET', '/admin/flottes/'.$flights[0]->id);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('main', 'En attente de la vague de Northpol');
+        $resolved = $this->em->find(Fleet::class, $flights[0]->id);
+        $resolved->status = 'completed';
+        $this->em->flush();
+        $this->client->request('GET', '/admin/flottes?mission=northpol_defense');
+        self::assertSelectorTextSame('.admin-metric:first-child strong', '0');
+        self::assertSelectorNotExists('a[href="/admin/flottes/'.$flights[0]->id.'"]');
+
+        $page = $this->client->request('GET', '/admin/exploitation');
+        self::assertResponseIsSuccessful();
+        foreach ([
+            [1, true, false], [2, false, true], [3, true, true],
+        ] as [$index, $missing, $late]) {
+            $row = $page->filter('.admin-ops-table tr')->reduce(
+                fn ($node) => $node->filter('a[href="/admin/flottes/'.$flights[$index]->id.'"]')->count() > 0,
+            );
+            $diagnostic = $row->filter('[data-label="Anomalie"]')->text();
+            self::assertSame($missing, str_contains($diagnostic, 'Jeton de départ manquant'));
+            self::assertSame($late, str_contains($diagnostic, 'Retard supérieur'));
+        }
+    }
+
     public function testColonySelectorKeepsTheCurrentFleetPageIncludingAfterLiveRefresh(): void
     {
         $homeId = $this->home->id;
@@ -533,6 +654,43 @@ final class FleetDestinationTest extends WebTestCase
             $this->client->request('GET', '/');
             self::assertResponseRedirects('/planetes/'.$otherId);
         }
+    }
+
+    public function testShipyardKeepsExplicitLockedItemVisibilityWithoutThePreviousItem(): void
+    {
+        foreach ([1 => [$this->home, $this->own], 0 => [$this->own, $this->home]] as $show => [$origin, $next]) {
+            $page = $this->client->request('GET', '/planetes/'.$origin->id, [
+                'section' => 'ships', 'showLockedItems' => $show, 'focusItem' => 1,
+            ]);
+            $menu = $page->filter('[data-live-region="colony-selector"] form')->form();
+            $this->client->submit($menu, ['colony' => $next->id]);
+            self::assertResponseRedirects('/planetes/'.$next->id.'?section=ships&showLockedItems='.$show);
+            $page = $this->client->followRedirect();
+            self::assertResponseIsSuccessful();
+            self::assertSame($show ? 'true' : 'false', $page->filter('#panel-ships [role="switch"][data-building-catalog-target="visibilitySwitch"]')->attr('aria-checked'));
+            self::assertSelectorExists('#sidebar-colony option[selected][value="'.$next->id.'"]');
+        }
+    }
+
+    public function testChangingColonyKeepsArchiveFiltersAndRejectsAnInaccessiblePlanet(): void
+    {
+        $page = $this->client->request('GET', '/rapports?view=archives&type=espionage');
+        $form = $page->filter('[data-live-region="colony-selector"] form')->form();
+        $this->client->submit($form, ['colony' => (string) $this->own->id]);
+        self::assertResponseRedirects('/rapports?view=archives&type=espionage', 303);
+        $this->client->followRedirect();
+        self::assertSelectorExists('#sidebar-colony option[value="'.$this->own->id.'"][selected]');
+        $page = $this->client->request('GET', '/recompense-quotidienne?colony='.$this->home->id);
+        $form = $page->filter('[data-live-region="colony-selector"] form')->form();
+        $this->client->submit($form, ['colony' => (string) $this->own->id]);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('#sidebar-colony option[value="'.$this->own->id.'"][selected]');
+        foreach ([$this->enemy, $this->foreign] as $planet) {
+            $this->client->request('GET', '/planetes/selection', ['colony' => $planet->id, 'destination' => 'app_combat_reports']);
+            self::assertResponseStatusCodeSame(404);
+        }
+        $this->client->request('GET', '/');
+        self::assertResponseRedirects('/planetes/'.$this->own->id);
     }
 
     public function testLegacyUrlsPreservePreparationAndRejectForeignColonies(): void
