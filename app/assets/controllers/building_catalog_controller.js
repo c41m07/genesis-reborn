@@ -5,7 +5,7 @@ import { syncCatalogEmptyState } from '../catalog_empty_state.js';
 const catalogStates = new Map();
 
 export default class extends Controller {
-    static targets = ['family', 'tab', 'panel', 'visibilitySwitch', 'visibilityInput', 'visibilityLabel', 'compactSwitch'];
+    static targets = ['family', 'tab', 'panel', 'visibilitySwitch', 'visibilityInput', 'visibilityLabel', 'compactSwitch', 'preferences'];
     static values = { showLocked: Boolean };
 
     connect() {
@@ -26,6 +26,12 @@ export default class extends Controller {
         if (!this.element.querySelector(`[data-category="${this.state.category}"][aria-pressed]`)) this.state.category = 'all';
         this.showLockedValue = this.state.showLocked;
         try { this.state.compact = localStorage.getItem(`catalog-compact:${this.element.id}`) === 'true'; } catch { this.state.compact ??= false; }
+        this.smallScreen = window.matchMedia('(max-width: 600px)');
+        this.layoutPreferences = () => {
+            this.preferencesTarget.open = !this.smallScreen.matches || Boolean(this.state.preferencesOpen);
+        };
+        this.smallScreen.addEventListener('change', this.layoutPreferences);
+        this.layoutPreferences();
         this.compactSwitchTarget.hidden = false;
         this.element.classList.add('building-catalog-ready');
         this.element.querySelectorAll('.building-rank-tabs').forEach(list => list.setAttribute('role', 'tablist'));
@@ -43,6 +49,10 @@ export default class extends Controller {
         this.update();
         if (!previous || previous.followedHash !== location.hash) this.followHash();
         this.restoreHighlight();
+    }
+
+    rememberPreferences() {
+        if (this.smallScreen.matches) this.state.preferencesOpen = this.preferencesTarget.open;
     }
 
     toggleLocked(event) {
@@ -157,6 +167,7 @@ export default class extends Controller {
     }
 
     disconnect() {
+        this.smallScreen.removeEventListener('change', this.layoutPreferences);
         clearTimeout(this.highlightTimer);
         this.focusNavigation?.abort();
     }

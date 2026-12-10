@@ -5,6 +5,8 @@ async function checkLockedArtwork(page, panel, tab) {
     const image = panel.locator('.catalog-card-art img');
     const state = panel.locator('.catalogue-family-mark');
     await page.mouse.move(0, 0);
+    const preferences = page.locator('.catalog-preferences:not([open]) > summary');
+    if (await preferences.isVisible()) await preferences.press('Enter');
     await page.getByRole('switch', { name: 'Afficher les éléments verrouillés' }).focus();
     await expect(image).toHaveCSS('filter', 'grayscale(1)');
     await image.hover();
@@ -353,6 +355,8 @@ test('Recherche, chantier et défenses partagent les onglets et préservent leur
             if (group === 'ships') await family.screenshot({path:`output/playwright/couts-cinq-ressources-${width}.png`});
         }
         if (group === 'ships') {
+            const preferences = page.locator('.catalog-preferences:not([open]) > summary');
+            if (await preferences.isVisible()) await preferences.press('Enter');
             const condensedToggle = page.getByRole('switch', { name: 'Vue condensée' });
             await condensedToggle.click();
             await expect(condensedToggle).toHaveAttribute('aria-checked', 'true');

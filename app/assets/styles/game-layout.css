@@ -127,3 +127,8 @@ body.authenticated .app-frame > .resource-event-stack {position:sticky;top:var(-
 [data-theme="light"] .incoming-attacks :is(.flight-route small, .flight-ownership, .incoming-fleet-summary) {
     color: #435367;
 }
+
+@media (max-width:600px) {
+    body[data-ui-page="catalogues"] .page-heading.core-catalogue-header { min-height: 42px !important; padding: 5px 12px !important; }
+    body[data-ui-page="catalogues"] .page-heading.core-catalogue-header h1 { font-size: 26px !important; }
+}
