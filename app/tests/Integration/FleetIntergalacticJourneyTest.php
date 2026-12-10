@@ -608,7 +608,7 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         self::assertSelectorTextContains('#building-tab-intergalactic_navigation-basic .building-rank-full', 'Niveau unique');
         self::assertSelectorTextContains($card.' .catalogue-level-badge', 'Niv. 0');
         self::assertSelectorTextContains($card.' .build-duration', '1 h 15 min');
-        $costs = ['metal' => 20_000, 'nano' => 15_000, 'antimatter' => 5_000, 'hydrogen' => 25_000, 'electricity' => 7600];
+        $costs = ['metal' => 44_425, 'nano' => 33_319, 'antimatter' => 11_106, 'hydrogen' => 55_535, 'electricity' => 7600];
         $before = [];
         foreach ($costs as $resource => $cost) {
             $before[$resource] = $this->stock($this->origin->id, $resource);
