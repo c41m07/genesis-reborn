@@ -10,7 +10,7 @@
   {% if page == 'cgu' %}
     {% set candidate = constant('App\\Service\\Player\\RegistrationTerms::VERSION') %}
     <section class="panel" aria-label="Texte pour les nouvelles inscriptions">
-      <h2>CGU pour les nouvelles inscriptions · {{ candidate }}</h2>
+      <h2>CGU validées pour les nouvelles inscriptions · {{ candidate }}</h2>
       {% include 'legal/terms/' ~ candidate ~ '.html.twig' %}
     </section>
   {% endif %}

@@ -637,7 +637,7 @@ quotidien expérimental est décrit dans [Équilibrage](docs/EQUILIBRAGE.md).
 
 ## Pages juridiques
 
-L’inscription indique que le jeu s’adresse aux personnes de 15 ans et plus. L’administrateur peut relire le texte proposé pour les nouveaux comptes dans **Exploitation → Brouillons juridiques → CGU** (`/admin/juridique/cgu`). La case obligatoire s’active après validation du texte. [Version, prérequis et contrôle de l’activation](docs/BROUILLONS_JURIDIQUES.md#acceptation-à-linscription).
+L’inscription indique que le jeu s’adresse aux personnes de 15 ans et plus. L’administrateur peut consulter les CGU alpha-1 validées pour les nouveaux comptes dans **Exploitation → Brouillons juridiques → CGU** (`/admin/juridique/cgu`). La case obligatoire s’active sur chaque instance après préparation de la base. [Version, prérequis et contrôle de l’activation](docs/BROUILLONS_JURIDIQUES.md#acceptation-à-linscription).
 
 Le nom public de l’éditeur et du responsable des données se renseigne avec `LEGAL_PUBLISHER_NAME` dans `.env.local` (local) ou `.env.prod` (serveur), hors Git. En son absence, les pages restent disponibles et signalent l’identité manquante. Adresse et téléphone de publication restent à compléter ; ne pas annoncer une conformité juridique sur la seule présence de ces pages.
 
