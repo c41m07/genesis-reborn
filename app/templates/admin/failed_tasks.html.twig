@@ -1,6 +1,7 @@
 {% extends 'admin/layout.html.twig' %}
 {% block title %}Messages en échec{% endblock %}
 {% block body %}
+{% set zone = player_timezone() %}
 <header class="page-heading"><div><p class="eyebrow">Exploitation</p><h1>Messages en échec</h1></div></header>
 <section class="panel" aria-labelledby="stock">
     <h2 id="stock">Tâches à examiner</h2>
@@ -13,8 +14,8 @@
         <label>Type <input name="type" maxlength="100" value="{{ filters.type }}" placeholder="FleetArrived"></label>
         <div><label for="failed-source">Transport</label><select id="failed-source" name="source"><option value="">Tous</option>{% for key in ['async','combat_simulation'] %}<option {{ filters.source == key ? 'selected' }}>{{ key }}</option>{% endfor %}</select></div>
         <label>Référence métier <input name="reference" inputmode="numeric" pattern="[0-9]+" size="8" value="{{ filters.reference }}"></label>
-        <label>Échec du (UTC) <input name="from" type="date" value="{{ filters.from }}"></label>
-        <label>Au (UTC) <input name="until" type="date" value="{{ filters.until }}"></label>
+        <label>Échec du ({{ zone }}) <input name="from" type="date" value="{{ filters.from }}"></label>
+        <label>Au ({{ zone }}) <input name="until" type="date" value="{{ filters.until }}"></label>
         <button type="submit">Filtrer</button><a href="{{ path('app_admin_failed_tasks') }}">Effacer les filtres</a>
     </form>
 </section>
@@ -29,10 +30,10 @@
         <div><dt>Référence métier</dt><dd>{% if row.link %}<a href="{{ path(row.link, {id: row.reference_id}) }}">{{ {FleetArrived:'Flotte', AdventCaptureDue:'Édition Avent', UniverseClosureDue:'Univers', NorthpolRewardsDue:'Édition Northpol'}[row.message_type] }} #{{ row.reference_id }}</a>{% else %}{{ row.reference_id ?? 'Inconnue' }}{% endif %}</dd></div>
         {% if row.parent_id %}<div><dt>Relance du message</dt><dd>#{{ row.parent_id }}</dd></div>{% endif %}
         <div><dt>Transport d’origine</dt><dd>{{ row.source ?? 'Inconnu' }}</dd></div>
-        <div><dt>Échec (UTC)</dt><dd>{{ row.failed_at ?? 'Inconnu' }}</dd></div>
+        <div><dt>Échec ({{ zone }})</dt><dd>{% if row.failed_at %}<time datetime="{{ (row.failed_at ~ ' UTC')|date('c', 'UTC') }}">{{ (row.failed_at ~ ' UTC')|date('d/m/Y H:i:s', zone) }}</time>{% else %}Inconnu{% endif %}</dd></div>
         <div><dt>Ancienneté</dt><dd>{{ row.age_minutes is null ? 'Inconnue' : row.age_minutes ~ ' min' }}</dd></div>
-        <div><dt>Inscription au registre (UTC)</dt><dd>{{ row.recorded_at }}</dd></div>
-        {% if row.action_at %}<div><dt>Dernière action (UTC)</dt><dd>{{ row.action_at }}</dd></div>{% endif %}
+        <div><dt>Inscription au registre ({{ zone }})</dt><dd><time datetime="{{ (row.recorded_at ~ ' UTC')|date('c', 'UTC') }}">{{ (row.recorded_at ~ ' UTC')|date('d/m/Y H:i:s', zone) }}</time></dd></div>
+        {% if row.action_at %}<div><dt>Dernière action ({{ zone }})</dt><dd><time datetime="{{ (row.action_at ~ ' UTC')|date('c', 'UTC') }}">{{ (row.action_at ~ ' UTC')|date('d/m/Y H:i:s', zone) }}</time></dd></div>{% endif %}
         <div><dt>Relances observées</dt><dd>{{ row.retries ?? 'Inconnues' }}</dd></div>
         <div><dt>Erreur</dt><dd class="text-break">{{ row.error_class ?? 'Classe inconnue' }} · {{ row.cause ?? 'Cause inconnue' }}</dd></div>
     </dl>

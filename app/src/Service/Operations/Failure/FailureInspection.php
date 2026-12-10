@@ -27,7 +27,7 @@ final readonly class FailureInspection
     public function __construct(private Connection $db, private ClockInterface $clock) {}
 
     /** @param array{status:string,type:string,source:string,reference:string,from:string,until:string} $filters */
-    public function page(array $filters, int $page): array
+    public function page(array $filters, int $page, \DateTimeZone $zone): array
     {
         $conditions = [];
         $params = [];
@@ -39,12 +39,12 @@ final readonly class FailureInspection
         }
         foreach (['from' => '>=', 'until' => '<'] as $name => $operator) {
             if ($filters[$name] !== '') {
-                $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $filters[$name], new \DateTimeZone('UTC'));
+                $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $filters[$name], $zone);
                 if (!$date || $date->format('Y-m-d') !== $filters[$name]) {
                     throw new \DomainException('Date de filtre invalide.');
                 }
                 $conditions[] = 't.failed_at '.$operator.' ?';
-                $params[] = ($name === 'until' ? $date->modify('+1 day') : $date)->format('Y-m-d');
+                $params[] = ($name === 'until' ? $date->modify('+1 day') : $date)->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
             }
         }
         $where = $conditions ? ' WHERE '.implode(' AND ', $conditions) : '';

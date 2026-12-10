@@ -140,7 +140,7 @@ try {
     check($old->getMessageCount() === 6 && $counter->getMessageCount() === 6, 'restitution vérifiée et répétable');
     $import->run('apply', $backup);
     check($old->getMessageCount() === 0 && $counter->getMessageCount() === 6, 'nouvel import après restitution');
-    $listing = $inspection->page(array_fill_keys(['status', 'type', 'source', 'reference', 'from', 'until'], ''), 1);
+    $listing = $inspection->page(array_fill_keys(['status', 'type', 'source', 'reference', 'from', 'until'], ''), 1, new DateTimeZone('UTC'));
     check(count($listing['rows']) === 6 && !str_contains(json_encode($listing), $private) && $counter->getMessageCount() === 6,
         'consultation sans donnée privée ni consommation');
 
@@ -243,7 +243,7 @@ try {
             SELECT CONCAT('volume-',$volume,'-',seq),'pending','QueueItemFinished','async',UTC_TIMESTAMP() FROM seq_1_to_".$volume);
         $before = $db->fetchNumeric("SHOW SESSION STATUS LIKE 'Com_select'")[1];
         $start = hrtime(true);
-        $page = $inspection->page($filters, 1);
+        $page = $inspection->page($filters, 1, new DateTimeZone('UTC'));
         $elapsed = (hrtime(true) - $start) / 1e6;
         $after = $db->fetchNumeric("SHOW SESSION STATUS LIKE 'Com_select'")[1];
         check(count($page['rows']) === 25 && $after - $before <= 2, sprintf('%d lignes, %d SELECT, %.2f ms pour la liste', $page['total'], $after - $before, $elapsed));

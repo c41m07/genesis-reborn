@@ -4,7 +4,7 @@ Dans **Administration → Exploitation → Messages en échec**, le compteur tot
 
 ### Lire et décider
 
-La liste pagine par groupes de 25 en SQL. Statut, type Messenger, transport d’origine, référence numérique et période de l’échec en UTC peuvent se combiner. La borne finale du formulaire inclut le jour choisi. Les dates d’échec et d’inscription au registre ont des origines distinctes. Un échec ancien peut arriver au registre aujourd’hui. La classe et le texte de l’erreur proviennent d’une liste de valeurs admises. Une information absente reste inconnue.
+La liste pagine par groupes de 25 en SQL. Statut, type Messenger, transport d’origine, référence numérique et période de l’échec dans le fuseau de l’administrateur peuvent se combiner. Les dates suivent le fuseau des préférences. La période inclut le dernier jour choisi, y compris au changement d’heure. Les dates d’échec et d’inscription au registre ont des origines distinctes. Un échec ancien peut arriver au registre aujourd’hui. La classe et le texte de l’erreur proviennent d’une liste de valeurs admises. Une information absente reste inconnue.
 
 - **Encore pertinent.** Une flotte doit encore arriver avec le même jeton dans un univers accessible, ou une édition Avent consolidée peut encore recevoir le relevé demandé. Le message doit venir de `async`.
 - **Obsolète.** La flotte a terminé sa mission ou changé de jeton. L’édition a déjà son relevé ou sa date de fermeture est passée.

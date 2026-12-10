@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Security\AdminCapability;
+use App\Service\Player\PlayerTime;
 use App\Service\Operations\Failure\{FailedTransport, FailureInspection, FailureIntervention};
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\{Request, Response};
@@ -36,7 +37,7 @@ final class AdminFailedTaskController extends AbstractController
             if ($filters['reference'] !== '' && !ctype_digit($filters['reference'])) {
                 throw new \DomainException('La référence doit être numérique.');
             }
-            $result = $inspection->page($filters, $request->query->getInt('page', 1));
+            $result = $inspection->page($filters, $request->query->getInt('page', 1), new \DateTimeZone(PlayerTime::timezone($this->getUser())));
         } catch (\DomainException $failure) {
             $error = $failure->getMessage();
             $result = null;
