@@ -147,7 +147,7 @@ final class CatalogueDetailsTest extends KernelTestCase
         foreach(['Attaque'=>876.25,'Structure'=>3000.0,'Bouclier maximal'=>1125.0,'Précision de tir'=>115.0,'Suivi de cible'=>80.5,'Capacité d’esquive'=>9.6,'Signature · faible = moins ciblé'=>33.75,'Tir secondaire anti-léger'=>187.5,'Chance de tir supplémentaire par tir de base'=>50.0] as $label=>$expected){
             self::assertEqualsWithDelta($expected,$rows[$label]['value'],1e-8,$label);
         }
-        foreach(['Vitesse dans le système'=>'speed_system','Vitesse entre systèmes'=>'speed_galaxy','Capacité de soute'=>'cargo_capacity','Réservoir d’hydrogène'=>'fuel_capacity'] as $label=>$stat)self::assertEqualsWithDelta($definition[$stat]*1.25,$rows[$label]['value'],1e-8,$label);
+        foreach(['Vitesse dans le système'=>'speed_system','Vitesse entre systèmes'=>'speed_galaxy','Capacité de soute'=>'cargo_capacity','Réservoir d’hydrogène'=>'fuel_capacity'] as $label=>$stat)self::assertEqualsWithDelta($definition[$stat]*($stat === 'fuel_capacity' ? 2.5 : 1.25),$rows[$label]['value'],1e-8,$label);
         self::assertSame('2–4',$rows['Tirs principaux par round']['text']);
         self::assertEqualsWithDelta(2628.75, $rows['Attaque']['summary']['value'], 1e-8, 'Le résumé utilise les dégâts par tir après recherches, sans les tirs bonus.');
         self::assertSame('6–6',$rows['Tirs secondaires par round']['text']);

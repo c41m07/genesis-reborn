@@ -76,7 +76,7 @@ final class ClassFuelTest extends TestCase
         $quote=(new MovementCalculator())->quote([1,1,0,0,5],[2,1,1,0,5],$ships,1,1,'proportional');
         $fleet->navigation=(new FleetNavigation())->freeze([1,1,0,0,5],[2,1,1,0,5],$ships,1,'proportional',$quote,new \DateTimeImmutable());
         $changed=$ships;
-        foreach ($changed as &$ship) {$ship['fuel_travel_system']=9;$ship['fuel_travel_galaxy']=99;$ship['fuel_orbit']=999;}
+        foreach ($changed as &$ship) {$ship['fuel_travel_system']=9;$ship['fuel_travel_galaxy']=99;$ship['fuel_orbit']=999;$ship['fuel_capacity']=999;}
         unset($ship);
         self::assertSame($ships,$this->legacy()->forFleet($fleet,$changed));
     }

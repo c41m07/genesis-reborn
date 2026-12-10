@@ -43,13 +43,13 @@ final class RankEconomyTest extends TestCase
         }
     }
 
-    public function testResearchEntryUsesOnlyMostExpensiveRequiredStepInItsOwnFamily(): void
+    public function testResearchEntryUsesOnlyTheRequiredPreviousRankInItsOwnFamily(): void
     {
         $catalog = new GameCatalog(dirname(__DIR__, 2).'/config/game');
         $research = $catalog->get('technologies', 'vector_propulsion');
         $tier = $catalog->withTier($research, 'superior');
-        // Le T1 personnalisé coûte 100 métal. Son passage à 10 coûte 1490 métal.
-        // Même famille en T2 niveau 1 : 110 % du T1 niveau 5, donc moins cher.
+        // Le précédent rang requis est le T2, pas le T1 le plus cher.
+        // Le prix d’entrée T2 correspond à son prérequis T1 niveau 5 = 333 métal, puis arrondi du panier intermédiaire.
         $research['cost_profiles']['basic'] = ['metal'=>100];
         $tier['cost_profiles']['superior'] = ['nano'=>1];
         $tier['tier_unlock_requirements']['superior']['technologies'] = [
@@ -61,9 +61,9 @@ final class RankEconomyTest extends TestCase
         $operations = new OperationCalculator($catalog);
         $quote = $operations->calculate($tier, 'technologies', 1, 1, [], ['catalog'=>$definitions]);
         self::assertSame(4219, $quote['duration']);
-        self::assertSame(['metal'=>0, 'nano'=>820, 'antimatter'=>0, 'hydrogen'=>0, 'electricity'=>7100], $quote['costs']);
-        // 819,5 × 1,35², sans réutiliser les 820 unités du premier devis.
-        self::assertSame(1494, $catalog->costs($tier, 3, 1, 'technologies', $definitions)['nano']);
+        self::assertSame(['metal'=>0, 'nano'=>168, 'antimatter'=>0, 'hydrogen'=>0, 'electricity'=>7100], $quote['costs']);
+        // Le montant d’entrée non arrondi × 1,35², sans réutiliser les 168 unités du premier devis.
+        self::assertSame(306, $catalog->costs($tier, 3, 1, 'technologies', $definitions)['nano']);
     }
 
     public function testAdvancedBuildingUsesRepricedBuildingOrUnrelatedTechnology(): void

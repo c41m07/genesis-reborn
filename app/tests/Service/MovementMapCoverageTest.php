@@ -104,7 +104,9 @@ final class MovementMapCoverageTest extends TestCase
         $definition=$catalog->withTier($catalog->get('ships','fighter'),'basic')+['quantity'=>1];
         $boosted=(new TechnologyEffectCalculator($catalog))->applyToShips([$definition],['cryogenic_reserves'=>['basic'=>25,'intermediate'=>25,'superior'=>25]],$universe)[0];
         self::assertSame(16000,$definition['fuel_capacity']);
-        self::assertSame(20000.0,$boosted['fuel_capacity']);
+        self::assertSame(40000.0,$boosted['fuel_capacity']);
+        self::assertEqualsWithDelta($definition['fuel_travel_galaxy'] / 2, $boosted['fuel_travel_galaxy'], 1e-10);
+        self::assertSame($definition['fuel_orbit'], $boosted['fuel_orbit']);
         $fleet=[];$expectedCargo=0;
         foreach($catalog->all('ships') as $ship){
             if(($ship['mobile']??true)===false)continue;

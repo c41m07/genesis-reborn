@@ -1,5 +1,11 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Rangs et économie des recherches — 10 décembre 2026
+
+Le propriétaire valide une livraison sur dev pour recette. Les rangs avancés apportent davantage par niveau pour les bonus continus ; leurs caps ordinaires et les déblocages à seuil sont conservés. Le devis d’entrée coûte 100 % du seul niveau requis du rang précédent de la même famille, sans cumul. Les proportions de matériaux restent propres au rôle de la recherche. Les bâtiments conservent leur barème de référence. Les cinq premiers niveaux gardent leur courbe ; des profils distincts règlent ensuite les coûts et le temps. Le laboratoire, les niveaux acquis et les commandes payées ne changent pas rétroactivement.
+
+La cryogénie plafonne à +150 % de réservoir et −50 % de carburant aller-retour, hors orbite. Les prérequis et réservoirs de base des vaisseaux restent les mêmes pendant la première recette. Le rang supérieur utilise l’antimatière pour les essais de refroidissement actif et l’hydrogène pour les cycles de test. La recette vérifie les seuils et parcours x1 avant toute promotion vers Alpha. [Barème courant](REGLES.md#progression-économique-par-rang).
+
 ## Économie autonome et ciblage des raids PNJ — 10 décembre 2026
 
 Le propriétaire adopte les mêmes règles économiques pour les colonies natives et oubliées des galaxies A et B, y compris les systèmes isolés. La production brute est multipliée par cinq et chaque nouvelle commande utilise la durée normale de l’univers. Les stocks locaux financent les bâtiments, dépôts, technologies et unités aux trois rangs. Le coefficient des oubliés commence à la conversion. Les coûts, la consommation, les temps de vol et les commandes déjà engagées gardent leurs règles.

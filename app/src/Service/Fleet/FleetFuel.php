@@ -17,7 +17,7 @@ final class FleetFuel
         $this->legacyProfiles = $reference['fuel_profiles'];
     }
 
-    /** @return array<string, array<string, float>> Coefficients réellement employés au départ. */
+    /** @return array<string, array<string, int|float>> Coefficients réellement employés au départ. */
     public static function snapshot(array $ships): array
     {
         $profiles = [];
@@ -61,12 +61,19 @@ final class FleetFuel
         return $ships;
     }
 
+    /** Les départs qui ont figé le réservoir le conservent après le combat. */
+    public static function tankCapacityAtDeparture(Fleet $fleet, array $ship): float
+    {
+        $profile = $fleet->navigation['fuel_profiles'][self::key($ship)] ?? [];
+        return (float) ($profile['fuel_capacity'] ?? $ship['fuel_capacity'] ?? 0);
+    }
+
     private static function key(array $ship): string
     {
         return $ship['slug'].':'.($ship['tier'] ?? $ship['_tier'] ?? 'basic');
     }
 
-    /** @return array<string, float> */
+    /** @return array<string, int|float> */
     private static function profile(array $source): array
     {
         $profile = [];
@@ -76,6 +83,14 @@ final class FleetFuel
                 throw self::unavailable();
             }
             $profile[$field] = (float) $value;
+        }
+        // Les anciens instantanés ne stockaient que les trois coefficients.
+        if (array_key_exists('fuel_capacity', $source)) {
+            $value = $source['fuel_capacity'];
+            if (!is_numeric($value) || !is_finite((float) $value) || $value < 0) {
+                throw self::unavailable();
+            }
+            $profile['fuel_capacity'] = $value;
         }
         return $profile;
     }
