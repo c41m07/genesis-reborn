@@ -15,7 +15,18 @@ final readonly class CatalogueProductionContext
         public bool $onVacation,
         public float $eventMultiplier,
         public ?array $economicInventory = null,
+        public ?array $resourceSnapshot = null,
     ) {}
+
+    public function protectedRatio(string $resource, float $default): float
+    {
+        $snapshot = $this->resourceSnapshot[$resource] ?? null;
+        if ($snapshot === null || $snapshot['capacity'] <= 0) {
+            return $default;
+        }
+
+        return max(0.0, min(1.0, $snapshot['protectedCapacity'] / $snapshot['capacity']));
+    }
 
     public function assertPlanet(Planet $planet): void
     {

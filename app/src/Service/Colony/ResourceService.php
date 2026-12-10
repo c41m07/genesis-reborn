@@ -51,14 +51,15 @@ final class ResourceService
         }
         return $rules['base_storage_capacity'] + $added;
     }
-    public function catalogueContext(Planet $planet): CatalogueProductionContext
+    public function catalogueContext(Planet $planet, ?array $resourceSnapshot = null, ?\DateTimeImmutable $observedAt = null): CatalogueProductionContext
     {
-        $now = $this->clock->now();
+        $now = $observedAt ?? $this->clock->now();
         return new CatalogueProductionContext(
             $planet,
             $planet->owner !== null && $this->vacations->isActive($planet->owner, $now),
             $this->productionMultiplier($planet, $now),
             $this->economicUnits->inventory($planet),
+            $resourceSnapshot,
         );
     }
 

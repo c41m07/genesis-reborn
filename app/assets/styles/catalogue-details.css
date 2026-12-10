@@ -9,6 +9,7 @@
 .catalog-info-table caption{text-align:left;color:var(--muted);font-size:10px;padding:8px 0}
 .catalog-info-table th,.catalog-info-table td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .catalog-info-table th{font-weight:600;color:var(--text)}
+.catalog-info-table th,.catalog-info-table td{overflow-wrap:anywhere}
 .catalog-info-table td{font-variant-numeric:tabular-nums;color:var(--muted)}
 .catalog-info-table td:last-child{color:var(--accent);font-weight:600}
 .catalog-info-access{list-style:none;padding:0!important}

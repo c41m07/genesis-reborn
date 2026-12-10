@@ -95,14 +95,19 @@ test('Le catalogue affiche les gains par niveau, consommations et tourelles spé
     const card=page.locator('.building-rank[id^="item-'+slug+'-"]').first();
     await expect(card).toBeVisible();
     await expect(card.locator('.catalog-card-heading > h3')).toHaveText('Canon laser '+label);
+    await expect(card.locator('.catalog-level')).toContainText('Bonus contre : '+targets);
     await card.locator('.catalog-info-trigger').click();
     await expect(card.locator('dialog')).toContainText('Défense fixe spécialisée contre '+targets);
+    await expect(card.locator('dialog')).toContainText('Elle peut aussi tirer sur d’autres cibles.');
     await page.keyboard.press('Escape');
     const benefits=card.locator('.card-benefits');
     await expect(benefits).not.toHaveAttribute('open');
     await benefits.locator('summary').click();
     await expect(benefits.locator('.card-benefits-content')).toBeVisible();
-    await expect(benefits).toContainText(targets);
+    await expect(benefits).toContainText('Structure maximale');
+    await expect(benefits).toContainText('Bouclier maximal');
+    await expect(benefits).toContainText('Suivi de cible');
+    await expect(benefits).toContainText('Taux actuel de reconstruction');
     await benefits.locator('summary').click();
     await expect(benefits).not.toHaveAttribute('open');
   }

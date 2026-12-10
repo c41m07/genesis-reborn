@@ -84,7 +84,7 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
             await expect(page.locator('.building-catalog-ready')).toBeVisible();
             if (group === 'buildings') {
                 const gain = page.locator('#item-mine_metal-basic [data-catalogue-main-gain]');
-                await expect(gain.locator(':scope > span')).toHaveText('Production de métal');
+                await expect(gain.locator('.core-catalogue-gain-label')).toHaveText(['Production nominale', 'Électricité consommée']);
             }
             if (group === 'defenses') {
                 const attack = page.locator('#item-ground_turret_anti_light-basic [data-catalogue-main-gain]');
@@ -155,6 +155,18 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
             for (const order of cardOrders) {
                 expect(order).toEqual(barOrder.filter(resource => order.includes(resource)));
             }
+            const clippedGains = await cards.locator('[data-catalogue-main-gain] .core-catalogue-gain-row:visible').evaluateAll(rows => rows.flatMap(row => {
+                const label = row.querySelector('.core-catalogue-gain-label');
+                const value = row.querySelector('strong');
+                if (!label || !value) return [];
+                const bounds = row.getBoundingClientRect();
+                const l = label.getBoundingClientRect();
+                const v = value.getBoundingClientRect();
+                const overlapped = l.right > v.left + 1 && l.left < v.right - 1 && l.bottom > v.top + 1 && l.top < v.bottom - 1;
+                return row.scrollWidth > row.clientWidth + 1 || l.right > bounds.right + 1 || v.right > bounds.right + 1 || overlapped
+                    ? [label.textContent.trim()] : [];
+            }));
+            expect(clippedGains, group + ' ' + width).toEqual([]);
             if (width !== 320) await capture(page, info, group + '-lignes', width);
             if (width === 390 && group === 'buildings') {
                 expect((await new AxeBuilder({ page }).include('.catalog-workspace').include('.catalog-operations-rail').analyze()).violations).toEqual([]);

@@ -40,7 +40,8 @@ final class CatalogueDetails
             'unlocks' => $this->relatedUnlocks($itemDefinition, $group, $planet),
         ];
         if ($group === 'buildings') {
-            return array_replace($details, $this->building($itemDefinition));
+            $context?->assertPlanet($planet);
+            return array_replace($details, $this->building($itemDefinition, $context));
         }
         if ($group === 'technologies') {
             return array_replace($details, $this->technology($itemDefinition, $target, $planet, $technologies));
@@ -53,7 +54,7 @@ final class CatalogueDetails
         return ['title' => $title, 'paragraphs' => $paragraphs, 'rows' => $rows];
     }
 
-    private function building(array $itemDefinition): array
+    private function building(array $itemDefinition, ?CatalogueProductionContext $context): array
     {
         $slug = $itemDefinition['slug'];
         $tier = $itemDefinition['_tier'];
@@ -71,19 +72,44 @@ final class CatalogueDetails
                 default => 'Produit du ' . $label . ' sur cette colonie.',
             };
             $sections[] = $this->section('Production et entretien', [
-                'Ces débits sont nominaux, pour la position de cette planète et la vitesse de cet univers. La croissance composée pour ce rang est de ' . $rankGrowth . ' % par niveau. Les trois productions s’additionnent.',
-                'Les gains de production et les consommations suivent les facteurs ' . $this->number($this->catalog->productionTierFactor('basic')) . ' / ' . $this->number($this->catalog->productionTierFactor('intermediate')) . ' / ' . $this->number($this->catalog->productionTierFactor('superior')) . ' selon le rang. Les prix et les durées suivent leur propre progression.',
+                'La projection compare le débit nominal de toute la colonie sans tenir compte des stocks pleins ou des pénuries. Elle tient compte des bonus actifs et des unités civiles déjà présentes. Pour ce rang, la croissance du débit est de ' . $rankGrowth . ' % par niveau.',
+                'Les facteurs de production et de consommation par rang sont ' . $this->number($this->catalog->productionTierFactor('basic')) . ' / ' . $this->number($this->catalog->productionTierFactor('intermediate')) . ' / ' . $this->number($this->catalog->productionTierFactor('superior')) . ' (Basique / Intermédiaire / Supérieur). Les courbes de consommation, de prix et de durée sont distinctes.',
                 $resource === 'electricity' ? 'La centrale alimente les usines et recharge le stock électrique. Sa production ne baisse pas lorsque le stock d’électricité est vide.' : 'Quand le stock électrique est épuisé et que la production ne couvre plus les besoins, les usines ralentissent. Leur rendement de secours minimal est de ' . $this->number((float) ($rules['minimum_factory_efficiency'] ?? 0.1) * 100) . ' %.',
-                'La barre de ressources affiche le débit net réel, après consommation, et la productivité des usines actives. Une usine dont le stockage de sortie est plein suspend ses consommations inutiles ; les productions d’hydrogène et d’électricité continuent à alimenter les autres usines si nécessaire.',
+                'Un stockage plein arrête l’extraction qui ne peut plus être stockée. Les productions d’hydrogène et d’électricité peuvent continuer à alimenter les usines. En mode vacances, les débits sont à zéro.',
             ]);
+            if (isset($context->resourceSnapshot[$resource])) {
+                $snapshot = $context->resourceSnapshot[$resource];
+                $actualRows = [
+                    ['label' => 'Solde net de la colonie', 'value' => $snapshot['rate'] * 3600, 'unit' => '/ h'],
+                    ['label' => 'Production de cette famille', 'value' => ($snapshot['sources'][$slug] ?? 0.0) * 3600, 'unit' => '/ h'],
+                ];
+                foreach (['electricity' => 'Électricité consommée', 'hydrogen' => 'Hydrogène consommé'] as $input => $inputLabel) {
+                    $actual = $snapshot['productionInputs'][$input] ?? null;
+                    if ($actual !== null) {
+                        $actualRows[] = ['label' => $inputLabel, 'value' => $actual['actual'] * 3600, 'unit' => '/ h'];
+                    }
+                }
+                $sections[] = $this->section('Débits actuels', ['Le solde net correspond à la barre de ressources. La production de cette famille et ses consommations regroupent les trois rangs installés.'], $actualRows);
+            }
             if ($resource === 'antimatter') {
                 $sections[] = $this->section('Approvisionnement en hydrogène', ['Chaque unité d’antimatière produite consomme ' . $this->number((float) ($itemDefinition['hydrogen_per_output'] ?? $rules['antimatter_hydrogen_per_unit'] ?? 8)) . ' unités d’hydrogène.', 'Sans stock d’hydrogène, la production d’antimatière est limitée par l’hydrogène disponible par heure. Sans aucun apport, elle s’arrête ; le rendement de secours électrique ne compense pas ce manque.']);
             }
         } elseif (isset($itemDefinition['storage_resource'])) {
             $resource = $itemDefinition['storage_resource'];
             $ratio = max(0.0, min(1.0, (float) ($rules['combat_loot_protected_storage_ratio'] ?? 0.1)));
-            $intro = 'Augmente la capacité de stockage de ' . mb_strtolower($rules['resources'][$resource]) . ' sur cette colonie.';
-            $sections[] = $this->section('Stockage et protection du pillage', ['Les capacités apportées par les trois rangs s’additionnent au stockage initial de la colonie. La croissance composée pour ce rang est de ' . $rankGrowth . ' % par niveau.', $this->number($ratio * 100) . ' % de la capacité totale définit le seuil protégé du pillage. Seules les ressources effectivement présentes peuvent être protégées.', 'La zone verte de la barre de stock représente ce seuil. En mission Transport, l’excédent repart avec la flotte ; en mission Stationnement, l’excédent qui ne tient pas à l’installation est perdu. Les autres livraisons suivent les règles de leur mission.']);
+            $label = mb_strtolower($rules['resources'][$resource]);
+            $complement = in_array($resource, ['electricity', 'hydrogen', 'antimatter'], true) ? 'd’' . $label : 'de ' . $label;
+            $intro = 'Augmente le stockage ' . $complement . ' sur cette colonie.';
+            $snapshot = $context->resourceSnapshot[$resource] ?? null;
+            $actualRows = $snapshot === null ? [] : [
+                ['label' => 'Stock protégé maintenant', 'value' => min($snapshot['stock'], $snapshot['protectedCapacity']), 'unit' => 'unités'],
+                ['label' => 'Taux de protection actif', 'value' => $context->protectedRatio($resource, $ratio) * 100, 'unit' => '%'],
+            ];
+            $sections[] = $this->section('Stockage et protection du pillage', [
+                'Les capacités des trois rangs s’ajoutent au stockage initial. Pour ce rang, la croissance est de ' . $rankGrowth . ' % par niveau.',
+                'La protection de base correspond à ' . $this->number($ratio * 100) . ' % de la capacité totale. Le seuil affiché tient compte de vos bonus actifs ; seules les ressources déjà en stock peuvent être protégées.',
+                'En mission Transport, l’excédent repart avec la flotte. En mission Stationnement, ce que le dépôt ne peut pas recevoir est perdu. Les autres livraisons suivent les règles de leur mission.',
+            ], $actualRows);
         } else {
             $intro = match ($slug) {
                 'lab' => 'Accélère les nouvelles recherches lancées depuis cette colonie.',
@@ -323,61 +349,57 @@ final class CatalogueDetails
             ? $this->technologyEffects->groundDefenseProfile($itemDefinition, $technologies, $universe, $buildings['fortress'] ?? [])
             : $this->technologyEffects->applyToShips([$itemDefinition], $technologies, $universe)[0];
         $performance = [];
-        foreach ([
-            'base_attack' => 'Attaque principale par tir',
-            'hp' => 'Structure maximale',
-            'shield' => 'Bouclier maximal',
-            'precision' => 'Précision',
-            'tracking' => 'Suivi de cible',
-            'evasion' => 'Esquive',
-            'signature' => 'Signature',
-        ] as $key => $label) {
+        $stats = $defense ? CatalogueDefenseStats::PERFORMANCE : [
+            'base_attack' => ['Attaque principale par tir', ''],
+            'hp' => ['Structure maximale', ''],
+            'shield' => ['Bouclier maximal', ''],
+            'precision' => ['Précision', 'points'],
+            'tracking' => ['Suivi de cible', 'points'],
+            'evasion' => ['Esquive', 'points'],
+            'signature' => ['Signature', ''],
+        ];
+        foreach ($stats as $key => [$label, $unit]) {
             $performance[] = [
                 'label' => $label,
                 'base' => (float) ($itemDefinition[$key] ?? 0),
                 'effective' => (float) ($effective[$key] ?? 0),
-                'unit' => in_array($key, ['precision', 'tracking', 'evasion'], true) ? '%' : '',
+                'unit' => $unit,
             ];
         }
         if (isset($itemDefinition['secondary_attack'])) {
             $performance[] = [
-                'label' => 'Attaque secondaire par tir',
+                'label' => CatalogueShipStats::SECONDARY_ATTACK,
                 'base' => (float) $itemDefinition['secondary_attack'],
                 'effective' => (float) $effective['secondary_attack'],
                 'unit' => '',
             ];
         }
         if (!$defense && ($itemDefinition['mobile'] ?? true)) {
-            foreach ([
-                'speed_system' => [CatalogueEffectLabels::LOCAL_SPEED, 'indice', 2],
-                'speed_galaxy' => [CatalogueEffectLabels::INTERSYSTEM_SPEED, 'indice', 2],
-                'cargo_capacity' => [CatalogueEffectLabels::CARGO_CAPACITY, 'unités', 2],
-                'fuel_capacity' => [CatalogueEffectLabels::FUEL_CAPACITY, 'unités', 2],
-                'fuel_travel_system' => ['Carburant dans le système', 'H / unité de distance', 6],
-                'fuel_travel_galaxy' => ['Carburant entre systèmes', 'H / unité de distance', 6],
-                'fuel_orbit' => ['Carburant en orbite', 'H / h', 6],
-            ] as $key => [$label, $unit, $precision]) {
+            foreach (CatalogueShipStats::MOBILITY as $key => [$label, $unit, $precision]) {
                 $performance[] = ['label' => $label, 'base' => (float) ($itemDefinition[$key] ?? 0),
                     'effective' => (float) ($effective[$key] ?? 0), 'unit' => $unit, 'precision' => $precision];
             }
         }
         $armed = (float) ($itemDefinition['base_attack'] ?? 0) > 0;
         $sections = [];
-        $combatRows = [['label' => 'Tirs principaux de base par round', 'text' => $armed ? $itemDefinition['shots_min'] . ' à ' . $itemDefinition['shots_max'] : 'Aucun']];
-        $chance = (float) ($effective['extra_shot_chances'][0] ?? 0);
-        if ($armed) {
-            $combatRows[] = ['label' => 'Chance de tir supplémentaire', 'value' => $chance * 100, 'unit' => '% par tir de base'];
-        }
-        if (isset($itemDefinition['secondary_attack'])) {
-            $combatRows[] = ['label' => 'Tirs secondaires par round', 'text' => ($itemDefinition['secondary_shots_min'] ?? 0) . ' à ' . ($itemDefinition['secondary_shots_max'] ?? 0)];
-            $combatRows[] = ['label' => 'Correction de précision des tirs secondaires', 'value' => (float) ($itemDefinition['secondary_precision_modifier'] ?? 0), 'unit' => 'points'];
+        $combatRows = $defense
+            ? [['label' => CatalogueDefenseStats::MAIN_SHOTS, 'text' => $armed ? $effective['shots_min'] . '–' . $effective['shots_max'] : 'Aucun']]
+            : CatalogueShipStats::armamentDetails($effective);
+        if ($defense && ($extraShot = CatalogueDefenseStats::extraShotBenefit($effective)) !== null) {
+            $combatRows[] = $extraShot;
         }
         $paragraphs = ['Les valeurs « Avec vos bonus » incluent vos recherches' . ($defense ? ' et le bunker de cette planète' : '') . '. Elles décrivent les capacités maximales, avant les pertes du combat.', 'Une faible signature réduit la probabilité d’être choisi comme cible. Précision et suivi sont opposés à l’esquive adverse. Le coefficient de contre multiplie ensuite la chance de toucher, qui reste comprise entre 15 % et 95 %.'];
+        if (!$defense && $armed) {
+            $paragraphs[] = 'L’attaque moyenne de la carte ne compte que les tirs principaux de base, avant précision et contres. La chance de tir bonus indique la probabilité d’au moins un tir bonus par tir de base.';
+        }
         if (isset($itemDefinition['secondary_attack'])) {
-            $paragraphs[] = 'L’arme secondaire vise uniquement les vaisseaux légers. La recherche d’armement augmente ses dégâts. Le Séquenceur de salves peut lui accorder un tir secondaire supplémentaire par tir de base.';
+            $paragraphs[] = 'La recherche d’armement augmente les dégâts de l’arme secondaire. Le Séquenceur de salves peut accorder des tirs bonus aux deux armes, à partir de leurs tirs de base.';
         }
         if (!$armed) {
             $paragraphs[] = 'Cette unité ne tire pas. Ses statistiques de précision et de suivi ne lui donnent pas d’arme.';
+        }
+        if ($defense) {
+            $paragraphs[] = 'Précision, suivi et esquive sont des points de statistique, pas une chance de toucher ou d’éviter un tir.';
         }
         $sections[] = $this->section('Comportement en combat', $paragraphs, $combatRows);
         $matchups = [];
@@ -405,7 +427,7 @@ final class CatalogueDetails
         $sections[] = $this->section('Boucliers', [$shieldText]);
         if ($defense) {
             $rebuild = $this->technologyEffects->defenseRebuildPercent($technologies['automated_defense_repair'] ?? []);
-            $sections[] = $this->section('Déploiement et reconstruction', ['Installation fixe sur cette planète : elle ne peut ni voyager ni rejoindre une flotte. Chaque rang possède sa propre réserve d’unités.', 'Après le combat, la recherche Drones réparateurs reconstruit une partie des défenses détruites. Le nombre est arrondi à l’entier inférieur pour chaque type et rang.'], [['label' => 'Taux actuel de reconstruction', 'value' => $rebuild, 'unit' => '% des pertes']]);
+            $sections[] = $this->section('Déploiement et reconstruction', ['Installation fixe sur cette planète : elle ne peut ni voyager ni rejoindre une flotte. Chaque rang possède sa propre réserve d’unités.', 'Après le combat, la recherche Drones réparateurs reconstruit une partie des défenses détruites. Le taux ci-dessous s’applique aux unités détruites ; le nombre reconstruit est arrondi à l’entier inférieur pour chaque type et rang.'], [['label' => CatalogueDefenseStats::REBUILD, 'value' => $rebuild, 'unit' => '%']]);
         } else {
             if (($itemDefinition['mobile'] ?? true) === false) {
                 $sections[] = $this->section('Installation fixe', ['Le satellite reste sur sa colonie de construction. Il ne peut être ni envoyé en mission ni transféré ; il ne dispose ni de fret ni de réservoir.']);
@@ -413,7 +435,7 @@ final class CatalogueDetails
                 $sections[] = $this->section('Déplacement et chargement', [
                     'Le tableau distingue la base de ce rang et vos bonus actuels. La cryogénie réduit le carburant des trajets, pas celui du maintien en orbite.',
                     'Les réservoirs sont réservés au carburant. Ce que les réservoirs ne peuvent contenir prend de la place en soute et réduit le fret disponible.',
-                    'Le devis de mission tient compte de la route, du vaisseau le plus lent, de la vitesse choisie et de la composition de la flotte.',
+                    'Le devis tient aussi compte de la route, du vaisseau le plus lent, de la vitesse choisie et des bonus temporaires applicables à la mission.',
                 ]);
                 if ($itemDefinition['slug'] === 'probe') {
                     $sections = [...$sections, ...$this->espionageSections()];
@@ -441,7 +463,10 @@ final class CatalogueDetails
                 ['label'=>'Unités conservées inactives','value'=>$state['inactive'],'unit'=>'unités'],
             ]);
         }
-        $intro = $defense ? 'Défense fixe spécialisée contre ' . implode(', ', $itemDefinition['countered_ship_labels'] ?? []) . '.' : match ($itemDefinition['slug']) {
+        $countered = $defense ? CatalogueDefenseStats::counteredShipLabels($this->catalog, $itemDefinition) : [];
+        $intro = $defense
+            ? ($countered ? 'Défense fixe spécialisée contre ' . implode(', ', $countered) . '. Elle peut aussi tirer sur d’autres cibles.' : 'Défense fixe de votre colonie.')
+            : match ($itemDefinition['slug']) {
             'probe' => 'Sonde non armée pour découvrir des systèmes et espionner des planètes connues.',
             'colony_ship' => 'Vaisseau de soutien permettant de fonder une colonie ou d’accompagner une conquête.',
             'transport' => 'Vaisseau de logistique doté d’une soute pour le fret, le carburant supplémentaire et le butin.',
@@ -451,6 +476,7 @@ final class CatalogueDetails
         return [
             'intro' => $intro,
             'scope' => $defense ? 'Défense de cette colonie · réserve propre à ce rang' : 'Vaisseau de votre empire · réserve propre à ce rang',
+            ...($defense ? ['defense_counter_targets' => $countered] : []),
             'sections' => $sections,
             'performance' => $performance,
         ];

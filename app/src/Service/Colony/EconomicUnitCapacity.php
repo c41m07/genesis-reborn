@@ -76,7 +76,7 @@ final class EconomicUnitCapacity
             foreach (GameCatalog::TIERS as $tier) {
                 $levels = $buildings[$economic['capacity_building']] ?? [];
                 $level = is_int($levels) ? ($tier === 'basic' ? $levels : 0) : ($levels[$tier] ?? 0);
-                $capacity = max(0, (int)$level) * (int)$economic['slots_per_level'];
+                $capacity = self::slotsAtBuildingLevel((int) $level, $economic);
                 $present = $inventory['present'][$slug][$tier] ?? 0;
                 $incoming = $inventory['incoming'][$slug][$tier] ?? 0;
                 $construction = $inventory['construction'][$slug][$tier] ?? 0;
@@ -97,6 +97,11 @@ final class EconomicUnitCapacity
             }
         }
         return $result;
+    }
+
+    public static function slotsAtBuildingLevel(int $level, array $economic): int
+    {
+        return max(0, $level) * (int) $economic['slots_per_level'];
     }
 
     public function constructionLimit(Planet $planet, array $definition, array $buildings): int

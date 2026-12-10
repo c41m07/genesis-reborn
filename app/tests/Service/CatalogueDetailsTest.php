@@ -91,10 +91,10 @@ final class CatalogueDetailsTest extends KernelTestCase
         $universe=$this->planet->solarSystem->galaxy->universe;
         $plant=$this->catalog->getTierForUniverse($universe,'buildings','power_plant','superior');
         $rows=array_column($insights->benefits($plant,'buildings',1,$this->planet,[],[]),null,'label');
-        self::assertEqualsWithDelta(2454.3,$rows['Production de électricité']['after']-$rows['Production de électricité']['before'],1e-8);
+        self::assertEqualsWithDelta(2454.3,$rows['Production d’électricité']['after']-$rows['Production d’électricité']['before'],1e-8);
         $reactor=$this->catalog->getTierForUniverse($universe,'buildings','mine_antimatter','superior');
         $rows=array_column($insights->benefits($reactor,'buildings',1,$this->planet,[],[]),null,'label');
-        self::assertEqualsWithDelta(204.525,$rows['Production de antimatière']['after']-$rows['Production de antimatière']['before'],1e-8);
+        self::assertEqualsWithDelta(204.525,$rows['Production d’antimatière']['after']-$rows['Production d’antimatière']['before'],1e-8);
         self::assertEqualsWithDelta(818.1,$rows['Consommation d’hydrogène']['after']-$rows['Consommation d’hydrogène']['before'],1e-8);
         self::assertEqualsWithDelta(202.5 * 1.0003125,$rows['Consommation électrique']['after']-$rows['Consommation électrique']['before'],1e-8);
     }
@@ -144,14 +144,14 @@ final class CatalogueDetailsTest extends KernelTestCase
         $insights=self::getContainer()->get(CatalogueInsights::class);
         $definition=$this->catalog->getTierForUniverse($this->planet->solarSystem->galaxy->universe,'ships','destroyer','intermediate');
         $rows=array_column($insights->benefits($definition,'ships',1,$this->planet,[],$tech),null,'label');
-        foreach(['Attaque'=>876.25,'Structure'=>3000.0,'Bouclier maximal'=>1125.0,'Précision de tir'=>115.0,'Suivi de cible'=>80.5,'Capacité d’esquive'=>9.6,'Signature · faible = moins ciblé'=>33.75,'Tir secondaire anti-léger'=>187.5,'Chance de tir supplémentaire par tir de base'=>50.0] as $label=>$expected){
+        foreach(['Attaque principale par tir'=>876.25,'Structure maximale'=>3000.0,'Bouclier maximal'=>1125.0,'Précision'=>115.0,'Suivi de cible'=>80.5,'Esquive'=>9.6,'Signature'=>33.75,'Attaque secondaire par tir'=>187.5,'Chance de tir bonus'=>50.0] as $label=>$expected){
             self::assertEqualsWithDelta($expected,$rows[$label]['value'],1e-8,$label);
         }
         foreach(['Vitesse locale'=>'speed_system','Vitesse intersystème'=>'speed_galaxy','Capacité de soute'=>'cargo_capacity','Réservoir d’hydrogène'=>'fuel_capacity'] as $label=>$stat)self::assertEqualsWithDelta($definition[$stat]*($stat === 'fuel_capacity' ? 2.5 : 1.25),$rows[$label]['value'],1e-8,$label);
         self::assertSame('2–4',$rows['Tirs principaux par round']['text']);
-        self::assertEqualsWithDelta(2628.75, $rows['Attaque']['summary']['value'], 1e-8, 'Le résumé utilise les dégâts par tir après recherches, sans les tirs bonus.');
+        self::assertEqualsWithDelta(2628.75, $rows['Attaque principale par tir']['summary']['value'], 1e-8, 'Le résumé utilise les dégâts par tir après recherches, sans les tirs bonus.');
         self::assertSame('6–6',$rows['Tirs secondaires par round']['text']);
-        self::assertSame(50,$rows['Correction de précision secondaire']['value']);
+        self::assertSame(50,$rows['Écart de précision secondaire']['value']);
         self::assertSame(701,$definition['base_attack'],'Le catalogue de base ne doit pas être modifié.');
         $twig=self::getContainer()->get(\Twig\Environment::class);
         $html=$twig->render('ui/catalogue_benefits.html.twig',['card'=>['maximum'=>false,'benefits'=>array_values($rows),'details'=>['unlocks'=>[]],'target'=>1],'group'=>'ships','d'=>$definition,'show_locked_items'=>false]);
@@ -181,8 +181,8 @@ final class CatalogueDetailsTest extends KernelTestCase
         $definition['secondary_shots_max'] = 6;
         $benefits = $insights->benefits($definition, 'ships', 1, $this->planet, [], []);
         $rows = array_column($benefits, null, 'label');
-        self::assertSame(100, $rows['Attaque']['value']);
-        self::assertEqualsWithDelta(250, $rows['Attaque']['summary']['value'], 1e-8);
+        self::assertSame(100, $rows['Attaque principale par tir']['value']);
+        self::assertEqualsWithDelta(250, $rows['Attaque principale par tir']['summary']['value'], 1e-8);
         $twig = self::getContainer()->get(\Twig\Environment::class);
         $card = ['benefits' => $benefits, 'filter_category' => 'light'];
         $html = $twig->render('ui/core_construction_benefit.html.twig', ['card' => $card, 'd' => $definition]);
@@ -227,15 +227,15 @@ final class CatalogueDetailsTest extends KernelTestCase
         $insights=self::getContainer()->get(CatalogueInsights::class);
         $definition=$this->catalog->getTierForUniverse($this->planet->solarSystem->galaxy->universe,'ships','fighter','superior');
         $rows=array_column($insights->benefits($definition,'ships',1,$this->planet,[],[]),null,'label');
-        self::assertSame(54,$rows['Attaque']['value']);
-        self::assertSame(338,$rows['Structure']['value']);
+        self::assertSame(54,$rows['Attaque principale par tir']['value']);
+        self::assertSame(338,$rows['Structure maximale']['value']);
         self::assertSame(113,$rows['Bouclier maximal']['value']);
-        self::assertSame(0.0,$rows['Chance de tir supplémentaire par tir de base']['value']);
-        self::assertSame(0,$rows['Structure']['decimals']);
+        self::assertSame(0.0,$rows['Chance de tir bonus']['value']);
+        self::assertSame(0,$rows['Structure maximale']['decimals']);
         $probe=$this->catalog->getTierForUniverse($this->planet->solarSystem->galaxy->universe,'ships','probe','basic');
         $rows=array_column($insights->benefits($probe,'ships',1,$this->planet,[],['rapid_fire_cycle'=>['basic'=>25,'intermediate'=>25,'superior'=>25]]),null,'label');
         self::assertSame('Aucun',$rows['Tirs principaux par round']['text']);
-        self::assertArrayNotHasKey('Chance de tir supplémentaire par tir de base',$rows);
+        self::assertArrayNotHasKey('Chance de tir bonus',$rows);
     }
 
     public function testColonizationDetailsShowLinearGainAndUniverseCap():void

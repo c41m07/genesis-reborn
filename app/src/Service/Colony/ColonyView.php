@@ -158,8 +158,12 @@ final class ColonyView
             $definition = $this->catalog->getTierForUniverse($membership->universe, 'technologies', $item->itemSlug, $item->tier);
             $queues['research'][] = ['item' => $item, 'label' => $definition['label'], 'finish' => $finish, 'duration' => $duration, 'progress' => LiveQueueTiming::progress($item)];
         }
-        // Aucun état partagé : chaque préparation relit les événements et les vacances.
-        $productionContext = in_array($section, ['buildings','ships'], true) ? $this->resources->catalogueContext($planet) : null;
+        $observedAt = $this->clock->now();
+        $resourceSnapshot = $this->resources->snapshot($planet, true, $observedAt);
+        // Le même relevé alimente la barre de ressources, les fiches et les devis de la colonie.
+        $productionContext = in_array($section, ['buildings','ships'], true)
+            ? $this->resources->catalogueContext($planet, $section === 'buildings' ? $resourceSnapshot : null, $observedAt)
+            : null;
         $economicStates = $section === 'ships' ? $this->economicUnits->state($planet, $buildings, $productionContext?->economicInventory) : [];
         foreach (in_array($section, [
             'buildings',
@@ -301,8 +305,6 @@ final class ColonyView
                 }
             }
         }
-        $observedAt = $this->clock->now();
-        $resourceSnapshot = $this->resources->snapshot($planet, true, $observedAt);
         // Un seul relevé cohérent pour les montants manquants et les délais de toutes les cartes.
         if (isset($cards[$section])) {
             $unlocks = $this->insights->unlocksForTargets($section, $targets, $definitions);

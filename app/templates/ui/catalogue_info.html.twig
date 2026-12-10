@@ -33,7 +33,7 @@
                     {% if not card.maximum and card.benefits %}
                         <h3>Gain du niveau {{ card.target }}</h3>
                         <ul class="catalog-info-benefits">
-                            {% for benefit in card.benefits %}<li>{% if benefit.text is defined %}{% if benefit.label is defined %}<strong>{{ benefit.label }}</strong> · {% endif %}{{ benefit.text }}{% else %}<strong>{{ benefit.label }}</strong> · {% include 'ui/catalogue_benefit_value.html.twig' with {benefit: benefit} only %}{% endif %}</li>{% endfor %}
+                            {% for benefit in card.benefits %}<li>{% if benefit.text is defined %}{% if benefit.label is defined %}<strong{% if benefit.short_label is defined and benefit.short_label != benefit.label %} title="{{ benefit.label }}"{% endif %}>{{ benefit.short_label|default(benefit.label) }}</strong> · {% endif %}{{ benefit.text }}{% else %}<strong{% if benefit.short_label is defined and benefit.short_label != benefit.label %} title="{{ benefit.label }}"{% endif %}>{{ benefit.short_label|default(benefit.label) }}</strong> · {% include 'ui/catalogue_benefit_value.html.twig' with {benefit: benefit} only %}{% endif %}</li>{% endfor %}
                         </ul>
                     {% endif %}
                     {% if card.level_projection.rows|default([]) %}
