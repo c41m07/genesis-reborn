@@ -73,7 +73,7 @@ if [[ "$bundle" != "$PWD" ]]; then
     install -m 755 "$bundle/deploy.sh" deploy.sh
     install -m 644 "$bundle/compose.prod.yaml" compose.prod.yaml
     install -m 644 "$bundle/maintenance/"{Caddyfile,index.html} maintenance/
-    install -m 700 "$tools/"{db-backup.sh,deploy-backup.py,backup-tools.py,db-restore.sh} deploy-tools/scripts/
+    install -m 700 "$tools/"{db-backup.sh,deploy-backup.py,backup-tools.py,db-restore.sh,install-daily-backup.sh} deploy-tools/scripts/
 fi
 # Si Traefik ne publie pas la nouvelle page, ne pas couper le jeu.
 previous_maintenance=$("${dc[@]}" ps --status running -q maintenance)
@@ -109,4 +109,9 @@ echo 'Site ON : services redémarrés et contrôles Docker et HTTPS réussis.'
 if ! python3 "$tools/deploy-backup.py" rotate "$backup"; then
     echo '::error::Site en ligne et déploiement terminé. La rotation des sauvegardes a échoué.' >&2
     exit 5
+fi
+# Le premier dump quotidien utilise le verrou déjà pris par cette livraison.
+if ! bash deploy-tools/scripts/install-daily-backup.sh; then
+    echo '::error::Site en ligne. Installation de la sauvegarde quotidienne non confirmée.' >&2
+    exit 6
 fi

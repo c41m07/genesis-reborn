@@ -80,6 +80,9 @@ class DeployMaintenanceTest(unittest.TestCase):
                 command.chmod(0o755)
             tools = root / "deploy-tools/scripts"
             tools.mkdir(parents=True)
+            (tools / "install-daily-backup.sh").write_text(
+                'echo daily:install >> "$SEQ"\n[[ ${FAIL_AT:-} != daily ]]\n'
+            )
             (tools / "deploy-backup.py").write_text("""
 import os, sys
 action = sys.argv[1]
@@ -102,7 +105,7 @@ if action == 'create':
         self.assertEqual(0, run.returncode, run.stderr)
         order = ["pull", "backup:create", "https:maintenance", "stop app", "stop worker simulation-worker relay notifier",
                  "up -d --wait --wait-timeout 180 worker simulation-worker relay notifier",
-                 "up -d --wait --wait-timeout 180 app", "stop maintenance", "https:game", "backup:rotate"]
+                 "up -d --wait --wait-timeout 180 app", "stop maintenance", "https:game", "backup:rotate", "daily:install"]
         self.assertEqual(sorted(seq.index(step) for step in order), [seq.index(step) for step in order])
         self.assertEqual({"game.on": True, "maintenance.on": False, "deployed-image.txt": True}, state)
 
@@ -111,6 +114,7 @@ if action == 'create':
             with self.subTest(failure=failure):
                 run, seq, state = self.simulate(failure)
                 self.assertNotEqual(0, run.returncode)
+                self.assertNotIn("daily:install", seq)
                 self.assertNotIn("backup:rotate", seq)
                 if failure in ("pull", "revision", "candidate", "create"):
                     self.assertNotIn("up -d --no-deps --wait --wait-timeout 45 maintenance", seq)
@@ -125,8 +129,16 @@ if action == 'create':
                 run, seq, state = self.simulate(failure)
                 self.assertNotEqual(0, run.returncode)
                 self.assertEqual({"game.on": False, "maintenance.on": True, "deployed-image.txt": False}, state)
+                self.assertNotIn("daily:install", seq)
                 self.assertNotIn("backup:rotate", seq)
                 self.assertEqual(2, seq.count("up -d --no-deps --wait --wait-timeout 45 maintenance"))
+
+    def test_schedule_failure_reports_error_after_game_is_online(self):
+        run, seq, state = self.simulate("daily")
+        self.assertEqual(6, run.returncode)
+        self.assertTrue(state["game.on"])
+        self.assertFalse(state["maintenance.on"])
+        self.assertLess(seq.index("https:game"), seq.index("daily:install"))
 
     def test_rotation_failure_keeps_verified_game_online(self):
         run, seq, state = self.simulate("rotate")

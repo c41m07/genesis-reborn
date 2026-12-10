@@ -97,6 +97,10 @@ INSERT INTO outbox_message (kind,target_id,token,due_at) SELECT 'queue',id,dispa
             # Le déploiement doit aussi vérifier la cible de l’application installée.
             run(compose(source) + ["up", "--no-start", "--no-deps", "app"])
             deploy = runpy.run_path(str(ROOT / "scripts/deploy-backup.py"))
+            with deploy["archive_directory"](temporary, create=True, name="daily-backups") as daily_root:
+                deploy["daily"](daily_root, compose(source), env)
+            daily_tar = daily_root / "derniere.tar"
+            daily_hash = hashlib.sha256(daily_tar.read_bytes()).digest()
             with deploy["archive_directory"](temporary, create=True) as directory:
                 with deploy["stable_schema"](compose(source)):
                     sql(source, "UPDATE planet_resource SET current_stock=current_stock WHERE resource_type='metal';")
@@ -121,6 +125,13 @@ INSERT INTO outbox_message (kind,target_id,token,due_at) SELECT 'queue',id,dispa
                     else:
                         raise AssertionError("Un échec de mariadb-dump a publié une archive.")
                     assert not list(directory.iterdir())
+                    try:
+                        deploy["daily"](daily_root, compose(source), env)
+                    except deploy["BackupError"] as error:
+                        assert "Échec du dump" in str(error)
+                    else:
+                        raise AssertionError("Une sauvegarde quotidienne incomplète a été acceptée.")
+                    assert hashlib.sha256(daily_tar.read_bytes()).digest() == daily_hash
                 finally:
                     run(client + [f"rm -f {wrapper}"])
                 name = deploy["create"](directory, "123-1", compose(source), env)
@@ -130,6 +141,13 @@ INSERT INTO outbox_message (kind,target_id,token,due_at) SELECT 'queue',id,dispa
             restore_env = dict(env, GENESIS_PROJECT=target, GENESIS_COMPOSE_FILE=str(target_config), RESTORE_CONFIRM=target, BACKUP_FILE=str(archive))
             run(["bash", "scripts/db-restore.sh"], env=restore_env)
             assert fingerprint(target) == expected, "Données restaurées différentes"
+            daily_extract = temporary / "daily-extract"
+            daily_extract.mkdir(mode=0o700)
+            run(["tar", "-xf", str(daily_tar), "-C", str(daily_extract)])
+            sql(target, "UPDATE planet_resource SET current_stock=0 WHERE resource_type='metal';")
+            daily_archive, = daily_extract.glob("*.sql.gz")
+            run(["bash", "scripts/db-restore.sh"], env=dict(restore_env, BACKUP_FILE=str(daily_archive)))
+            assert fingerprint(target) == expected, "Données restaurées depuis la copie quotidienne différentes"
             assert float(sql(target, "SELECT current_stock FROM planet_resource WHERE resource_type='metal';").strip()) == 12345.5
             assert fingerprint(source) == expected, "Source modifiée par la restauration"
             assert sql(target, "SELECT level FROM planet_building WHERE slug='mine_metal';").strip() == "3"

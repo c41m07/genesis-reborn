@@ -81,7 +81,7 @@ jobs:
           install -d "$payload/deploy-tools/scripts"
           cp docker/compose.prod.yaml scripts/deploy.sh "$payload/"
           cp -r docker/maintenance "$payload/"
-          cp scripts/{db-backup.sh,backup-tools.py,deploy-backup.py,db-restore.sh} "$payload/deploy-tools/scripts/"
+          cp scripts/{db-backup.sh,backup-tools.py,deploy-backup.py,db-restore.sh,install-daily-backup.sh} "$payload/deploy-tools/scripts/"
           [[ "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*-[1-9][0-9]*$ ]]
           tar -C "$payload" -czf - . | ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" \
             "image='ghcr.io/${REPOSITORY,,}@$DIGEST'; run='$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT'; sha='$GITHUB_SHA';" '
