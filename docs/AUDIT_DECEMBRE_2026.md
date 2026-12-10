@@ -124,5 +124,5 @@ Sur téléphone, le scénario ouvre le domaine Flotte, recherche le Chasseur au 
 
 ## Décisions qui nécessitent le propriétaire ou l’exploitant
 
-- Les mentions légales, les CGU, la confidentialité et les cookies ont été comparés à leurs aperçus administratifs. Les divergences et leurs responsables figurent dans [le tableau de préparation juridique](BROUILLONS_JURIDIQUES.md). La publication et la date d’entrée en vigueur attendent la validation des informations.
+- Les mentions légales, les CGU, la confidentialité et les cookies ont été comparés à leurs aperçus administratifs. Les divergences et leurs responsables figurent dans [le tableau de préparation juridique](BROUILLONS_JURIDIQUES.md). Le propriétaire a validé le texte CGU alpha-1 le 10 décembre 2026. La collecte à l’inscription demande encore l’activation sur chaque instance. Les informations de l’hébergeur, les durées de conservation appliquées et les traceurs de production restent à vérifier.
 - Pour la cadence des tâches du VPS et l’âge de la copie de sauvegarde hors site, **planification non vérifiable depuis le dépôt**. La restauration locale a comparé 118 tables sur deux instances jetables. [Procédure d’exploitation](EXPLOITATION.md) · [Sauvegardes](SAUVEGARDES.md)
