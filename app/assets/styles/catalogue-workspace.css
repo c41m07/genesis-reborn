@@ -3,6 +3,18 @@
 .development-navigation .secondary { min-height:44px; font-size:12px; }
 .development-navigation [aria-current=page] { background:var(--active,#173341); color:var(--accent); border-color:var(--accent); }
 body[data-ui-page="catalogues"] .catalog-workspace { display:block; }
+/* Le script affiche un rang par carte. Sans lui, les trois rangs occupent leur hauteur réelle. */
+@media (max-width: 600px) and (scripting: enabled) {
+    /* Les capacités et réservations des unités civiles font dépasser le gabarit estimé. */
+    .catalog-workspace:not(:has(.card--ships .building-rank:target)) .building-card.card--ships:nth-of-type(n + 3):not([data-economic-unit]) {
+        content-visibility: auto;
+        contain-intrinsic-block-size: auto 490px;
+    }
+}
+@media (max-width: 600px) {
+    /* Avec un lien vers un rang, les barres et les cartes prennent leur taille avant le défilement natif. */
+    html:has(.card--ships .building-rank:target) { scroll-behavior: auto; }
+}
 body[data-ui-page="catalogues"] .app-frame > .catalog-operations-rail {
     --catalog-sticky-top:calc(var(--topbar-height,68px) + var(--resource-stack-height,88px));
     position:sticky;
