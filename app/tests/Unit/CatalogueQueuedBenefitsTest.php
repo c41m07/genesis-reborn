@@ -58,6 +58,30 @@ final class CatalogueQueuedBenefitsTest extends TestCase
         self::assertSame(97, $count);
     }
 
+    public function testResearchProjectionSeparatesAcquiredAndQueuedAcrossRanks(): void
+    {
+        $definition = $this->catalog->withTier($this->catalog->get('technologies', 'weapon_calibration'), 'basic');
+        $queued = ['weapon_calibration' => ['basic' => 6, 'intermediate' => 2]];
+        $acquired = ['weapon_calibration' => ['basic' => 4, 'intermediate' => 1]];
+        $projection = $this->insights->researchProjection($definition, $this->planet, $acquired, $queued, 7);
+        self::assertTrue($projection['has_queue']);
+        self::assertSame(7, $projection['target']);
+        $row = $projection['rows'][0];
+        self::assertEqualsWithDelta(0.672, $row['acquired'], 1e-8);
+        self::assertEqualsWithDelta(1.104, $row['after_queue'], 1e-8);
+        self::assertEqualsWithDelta(1.224, $row['after_target'], 1e-8);
+
+        $capped = $this->insights->researchProjection($definition, $this->planet, $acquired, $queued, null);
+        self::assertTrue($capped['has_queue']);
+        self::assertNull($capped['target']);
+        $withoutQueue = $this->insights->researchProjection($definition, $this->planet, $acquired, [], 5);
+        self::assertFalse($withoutQueue['has_queue']);
+        $unique = $this->catalog->withTier($this->catalog->get('technologies', 'intergalactic_navigation'), 'basic');
+        $unlock = $this->insights->researchProjection($unique, $this->planet, [], ['intergalactic_navigation' => ['basic' => 1]], null);
+        self::assertSame('Non acquis', $unlock['rows'][0]['acquired']);
+        self::assertSame('Accès permanent dans cet univers', $unlock['rows'][0]['after_queue']);
+    }
+
     public function testLaboratoryShipyardAndBunkerDoNotAddQueuedBonuses(): void
     {
         foreach (['lab'=>'Réduction du temps de recherche', 'shipyard'=>'Réduction du temps de construction des vaisseaux', 'fortress'=>'Structure supplémentaire des défenses'] as $slug => $label) {

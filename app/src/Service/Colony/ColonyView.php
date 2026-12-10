@@ -104,6 +104,17 @@ final class ColonyView
             }
         }
         $research = $this->repo->researchQueue($membership);
+        $queuedResearchLevels = [];
+        if ($section === 'technologies') {
+            foreach ($research as $item) {
+                if ($item->itemLevel !== null) {
+                    $queuedResearchLevels[$item->itemSlug][$item->tier] = max(
+                        $queuedResearchLevels[$item->itemSlug][$item->tier] ?? 0,
+                        $item->itemLevel,
+                    );
+                }
+            }
+        }
         $researchActive = array_values(array_filter($research, fn(\App\Entity\QueueItem $item) => $item->startedAt !== null));
         $researchWaiting = array_values(array_filter($research, fn(\App\Entity\QueueItem $item) => $item->startedAt === null));
         $labsByOrigin = [$planet->id => $buildings['lab'] ?? []];
@@ -227,17 +238,27 @@ final class ColonyView
                         $level = 0;
                     }
                     $operation = $this->calculator->calculate($definition, $group, $target, 1, $buildings, $universeConfig, $technologies, withPoints: true);
-                    $benefits = $this->insights->benefits($definition, $group, $maximum ? null : $target, $planet, $buildings, $technologies, $productionContext);
+                    $benefitTechnologies = $technologies;
+                    if ($group === 'technologies' && isset($queuedResearchLevels[$slug])) {
+                        // Le gain du prochain achat part des niveaux déjà prévus dans cette famille.
+                        foreach ($queuedResearchLevels[$slug] as $rank => $queuedLevel) {
+                            $benefitTechnologies[$slug][$rank] = max($technologies[$slug][$rank] ?? 0, $queuedLevel);
+                        }
+                    }
+                    $benefits = $this->insights->benefits($definition, $group, $maximum ? null : $target, $planet, $buildings, $maximum ? $technologies : $benefitTechnologies, $productionContext);
                     // Le résultat acquis reste celui du rang réellement installé. Un dernier niveau dans la
                     // file se présente comme une projection, jamais comme un bonus déjà actif.
                     $queuedBenefits = $maximum && $queued !== null && $level < $maxLevel
-                        ? $this->insights->benefits($definition, $group, $target - 1, $planet, $buildings, $technologies, $productionContext)
+                        ? $this->insights->benefits($definition, $group, $target - 1, $planet, $buildings, $benefitTechnologies, $productionContext)
                         : [];
                     $targets[$slug][$tier] = $target;
                     $cards[$group][] = [
                         'filter_category' => $this->filters->category($group, $base),
                         'details' => $this->details->describe($definition, $group, $target, $planet, $buildings, $technologies, $productionContext),
                         'benefits' => $benefits,
+                        'research_projection' => $group === 'technologies'
+                            ? $this->insights->researchProjection($definition, $planet, $technologies, $queuedResearchLevels, $maximum ? null : $target)
+                            : null,
                         'queued_benefit' => $queuedBenefits[0] ?? null,
                         'queued_benefits' => $queuedBenefits,
                         'definition' => $definition,

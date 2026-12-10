@@ -198,17 +198,69 @@ final class CatalogueDetails
         } elseif (in_array($type, ['time_discount', 'cost_discount'], true)) {
             $sections[] = $this->section('Application', [$type === 'time_discount' ? 'La réduction est calculée au lancement de chaque nouvelle construction de bâtiment.' : 'La réduction est calculée au lancement de chaque nouvelle construction concernée, sur les ressources facturées. Les montants sont arrondis vers le haut.', 'Les opérations déjà en file conservent leur coût payé et leur durée enregistrée.', ($effect['targets'] ?? '') === 'ships' ? 'Les défenses et les bâtiments ne bénéficient pas de cette réduction.' : 'Les recherches, vaisseaux et défenses ne bénéficient pas de cette réduction.']);
         }
-        $rankProgression = match ($type) {
-            'planet_limit' => 'Chaque niveau acquis ajoute une place de colonie dans la limite de votre univers.',
-            'unlock' => 'Les niveaux Basique, Intermédiaire et Supérieur sont pondérés par 1, 1,25 et 1,5625. Leur somme est arrondie pour obtenir le niveau effectif d’espionnage.',
-            default => 'À niveau égal, le rang Supérieur contribue le plus au bonus. Le Basique compte pour 21 parts, l’Intermédiaire pour 30 et le Supérieur pour 49 avant application des rendements décroissants.',
+        $profile = $this->catalog->researchBalanceProfile($itemDefinition);
+        $weights = $this->catalog->researchLinearWeights($itemDefinition);
+        $rankProgression = match (true) {
+            $type === 'planet_limit' => 'Chaque niveau acquis ajoute une place de colonie dans la limite de votre univers.',
+            $type === 'unlock' => 'Les niveaux Basique, Intermédiaire et Supérieur sont pondérés par 1, 1,25 et 1,5625. Leur somme est arrondie pour obtenir le niveau effectif d’espionnage.',
+            isset($effect['travel_fuel_reduction_max']) => $this->cryogenicProgression($itemDefinition),
+            $weights !== null => 'Les gains sont fixes par niveau dans chaque rang, dans la limite du plafond de la famille. Contributions Basique / Intermédiaire / Supérieur : ' . implode(' / ', array_map(fn (float $share): string => $this->number($share), $weights)) . ' parts.',
+            default => 'Les rangs contribuent ensemble au bonus, avec des rendements décroissants.',
         };
         $sections[] = $this->section('Progression des rangs', [
             $rankProgression,
             'La recherche est partagée entre toutes vos colonies de cet univers. Un changement de colonie ne remet pas ses niveaux à zéro.',
         ]);
-        $sections[] = $this->section('Prix en matériaux', ['Chaque niveau coûte 35 % de plus que le précédent avant arrondi. Aux rangs avancés, le prix de départ vaut 110 % du passage le plus cher exigé dans cette même famille de recherche. Les autres prérequis servent au déblocage.']);
+        if ($profile !== null) {
+            $tier = $itemDefinition['_tier'];
+            $cost = $tier === 'superior' ? ($profile['superior_cost'] ?? $profile['cost']) : $profile['cost'];
+            $cap = (int) ($effect['tier_max_levels'][$tier] ?? $itemDefinition['max_level']);
+            $sections[] = $this->section('Prix en matériaux', [
+                'Le niveau 1 Basique suit sa recette de base. Pour les rangs Intermédiaire et Supérieur, le prix d’entrée vaut ' . $this->number((float) $rules['research_rank_entry_material_percent']) . ' % du prix du seul niveau requis du rang précédent de cette famille, hors électricité. Les niveaux précédents ne sont pas cumulés.',
+                $this->researchGrowthText($cost, $cap),
+            ]);
+            $sections[] = $this->section('Durée de recherche', [
+                $this->researchGrowthText($profile['duration'], $cap),
+                'Le laboratoire de la colonie de lancement réduit la durée effective, sans réduire le coût en matériaux.',
+            ]);
+        }
         return ['intro' => $intro, 'scope' => $scope, 'sections' => $sections];
+    }
+
+    private function cryogenicProgression(array $definition): string
+    {
+        $effect = $definition['effect'];
+        $capacities = $savings = [];
+        foreach (GameCatalog::TIERS as $rank) {
+            $oneLevel = [$rank => 1];
+            $capacities[] = '+' . $this->number(100 * $this->catalog->technologyBonus($definition, $oneLevel, (float) $effect['max_bonus']));
+            $savings[] = $this->number(100 * $this->catalog->travelFuelResearchReduction($definition, $oneLevel));
+        }
+        $max = (int) $definition['max_level'];
+        $allMax = array_fill_keys(GameCatalog::TIERS, $max);
+        $capacityMax = $this->number(100 * $this->catalog->technologyBonus($definition, $allMax, (float) $effect['max_bonus']));
+        $savingsMax = $this->number(100 * $this->catalog->travelFuelResearchReduction($definition, $allMax));
+
+        return 'Par niveau (Basique / Intermédiaire / Supérieur) : ' . implode(' / ', $capacities)
+            . ' points de capacité et ' . implode(' / ', $savings)
+            . ' points d’économie de carburant en trajet. À ' . implode('/', $allMax)
+            . ' : +' . $capacityMax . ' % de réservoir et −' . $savingsMax . ' % de consommation en trajet, hors orbite.';
+    }
+
+    private function researchGrowthText(array $segments, int $maxLevel): string
+    {
+        $firstLevel = 2;
+        $steps = [];
+        foreach ($segments as $segment) {
+            $lastLevel = min($maxLevel, (int) ($segment['max_level'] ?? $maxLevel));
+            if ($lastLevel < $firstLevel) {
+                continue;
+            }
+            $steps[] = '+' . $this->number(100 * ((float) $segment['multiplier'] - 1)) . ' % par niveau '
+                . ($firstLevel === $lastLevel ? 'au niveau ' . $firstLevel : 'du niveau ' . $firstLevel . ' au ' . $lastLevel);
+            $firstLevel = $lastLevel + 1;
+        }
+        return implode(' ; ', $steps) . ' (avant arrondi).';
     }
 
     private function espionageSections(): array

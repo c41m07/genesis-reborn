@@ -37,7 +37,9 @@
                         </ul>
                     {% endif %}
                     {% set effectRows = card.benefits|filter(benefit => benefit.before is defined) %}
-                    {% if effectRows and (card.maximum or group == 'technologies' or d.slug in ['lab','shipyard','fortress']) %}
+                    {% if group == 'technologies' and card.research_projection.rows|default([]) %}
+                        {% include 'ui/research_projection.html.twig' with {projection: card.research_projection} only %}
+                    {% elseif group != 'technologies' and effectRows and (card.maximum or d.slug in ['lab','shipyard','fortress']) %}
                         <div class="catalog-info-table-wrap"><table class="catalog-info-table"><caption>{{ card.maximum and group == 'buildings' and (d.production_resource is defined or d.storage_resource is defined) ? 'Totaux actuels de la colonie' : 'Effet cumulé des rangs' }}</caption><thead><tr><th scope="col">Effet</th><th scope="col">Actuellement</th>{% if not card.maximum %}<th scope="col">Après ce niveau</th>{% endif %}</tr></thead><tbody>
                             {% for benefit in effectRows %}<tr><th scope="row">{{ benefit.label }}</th><td>{{ (benefit.unit in ['%', 's', 'UA/s'] ? benefit.before|number_format(2,',',' ')|trim('0','right')|trim(',','right') : benefit.before|quantity(2, true)) }} {{ benefit.unit }}</td>{% if not card.maximum %}<td>{{ (benefit.unit in ['%', 's', 'UA/s'] ? benefit.after|number_format(2,',',' ')|trim('0','right')|trim(',','right') : benefit.after|quantity(2, true)) }} {{ benefit.unit }}</td>{% endif %}</tr>{% endfor %}
                         </tbody></table></div>
@@ -71,6 +73,9 @@
                     {% for requirement in info.requirements %}<li class="{{ requirement.unreachable ? 'is-unreachable' : (requirement.met ? 'is-met' : 'is-missing') }}"><span>{{ requirement.met ? '✓ Rempli' : 'À obtenir' }}</span><a href="{{ path('app_colony',{id:planet.id,section:requirement.group,showLockedItems:1,focusItem:1}) }}#item-{{ requirement.slug }}-{{ requirement.rank }}"><strong>{{ requirement.label }}</strong></a> · {{ requirement.tier }}{% if requirement.required is not null %} · niveau {{ requirement.required }} requis (actuel : {{ requirement.current }}){% endif %}{% if requirement.unreachable %}<small class="catalog-info-unreachable">Prérequis actuellement inatteignable : le maximum de ce rang est {{ requirement.maximum }}.</small>{% endif %}</li>{% endfor %}
                 </ul>{% else %}<p>Aucun prérequis de bâtiment ou de recherche pour ce rang.</p>{% endif %}
                 {% if card.failures %}<p class="catalog-info-requirements"><strong>Accès bloqué :</strong> {{ card.failures|join(', ') }}</p>{% else %}<p class="catalog-info-ready">Rang débloqué</p>{% endif %}
+                {% if group == 'technologies' and not card.maximum and card.missing_research_laboratory|default(null) %}
+                    <p class="catalog-info-requirements">Pour lancer ici : <a href="{{ catalogue_item_url(planet.id, 'buildings', 'lab', card.tier) }}">{{ card.missing_research_laboratory }} de niveau 1</a>.</p>
+                {% endif %}
             </section>
 
             {% if not card.maximum and group in ['ships', 'defenses'] %}

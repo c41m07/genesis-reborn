@@ -12,7 +12,10 @@ final class WikiManual
     /** @var list<array<string,mixed>>|null */
     private ?array $sections = null;
 
-    public function __construct(#[Autowire('%kernel.project_dir%')] private readonly string $projectDirectory) {}
+    public function __construct(
+        #[Autowire('%kernel.project_dir%')] private readonly string $projectDirectory,
+        private readonly ResearchReference $researchReference,
+    ) {}
 
     /** @return list<array{id:string,title:string,part:string,preview?:string}> */
     public function chapters(bool $withPreviews = false): array
@@ -40,7 +43,7 @@ final class WikiManual
     public function chapter(string $id): ?array
     {
         foreach ($this->sections() as $section) {
-            if ($section['id'] === $id) return $section;
+            if ($section['id'] === $id) return $this->researchReference->enrich($section);
         }
         return null;
     }
@@ -51,6 +54,7 @@ final class WikiManual
         if ($query === '') return [];
         $results = [];
         foreach ($this->sections() as $section) {
+            $section = $this->researchReference->enrich($section);
             // Conserver le périmètre de recherche historique, y compris les calculs repliés et les identifiants.
             if (mb_stripos(json_encode($section, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $query) === false) continue;
             $texts = [$section['title'], ...$section['paragraphs'], ...($section['steps'] ?? [])];

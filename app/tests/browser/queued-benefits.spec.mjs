@@ -78,6 +78,13 @@ test('Les cadres verts isolent un niveau avec trois améliorations en file', asy
     expect(await readGain(research, 'Réduction du temps de construction des bâtiments')).toBeCloseTo(basicResearchBonus(5) - basicResearchBonus(4), 2);
     await expect(research.getByRole('button', { name: 'Rechercher le niveau 5', exact: true })).toBeVisible();
     await expect(research.locator('[data-catalogue-main-gain]')).toContainText('Gain du niveau 5');
+    const researchInfo = research.getByRole('button', { name: 'Informations sur Génie civil colonial', exact: true });
+    await researchInfo.click();
+    const projection = research.getByRole('dialog').getByRole('table', { name: 'Effet cumulé des rangs' });
+    await expect(projection.getByRole('columnheader')).toHaveText(['Effet', 'Acquis', 'Après la file', 'Après le niveau 5']);
+    await expect(projection.getByRole('cell')).toHaveText(['0,56 %', '2,24 %', '2,8 %']);
+    await page.keyboard.press('Escape');
+
 
     sql(`DELETE FROM queue_item WHERE planet_id=${planet} AND queue_type='building'`);
     sql(`UPDATE planet_building SET level=24 WHERE planet_id=${planet} AND slug='lab' AND tier='basic'`);

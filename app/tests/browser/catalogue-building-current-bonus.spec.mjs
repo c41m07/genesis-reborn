@@ -99,7 +99,9 @@ test('À la limite, le tableau des docks et des recherches conserve tous les eff
     await opener.press('Enter');
     await expect(dialog).toBeVisible();
     const table = dialog.getByRole('table', { name: 'Effet cumulé des rangs' });
-    await expect(table.getByRole('columnheader')).toHaveText(['Effet', 'Actuellement']);
+    const headers = section === 'buildings' ? ['Effet', 'Actuellement'] :
+      (slug === 'vector_propulsion' ? ['Effet', 'Acquis', 'Après la file'] : ['Effet', 'Acquis']);
+    await expect(table.getByRole('columnheader')).toHaveText(headers);
     return { table, dialog, close: async () => {
       await page.keyboard.press('Escape');
       await expect(dialog).not.toBeVisible();
@@ -115,8 +117,8 @@ test('À la limite, le tableau des docks et des recherches conserve tous les eff
   const propulsion = await read('technologies', 'vector_propulsion', 'Propulseurs vectoriels');
   await expect(propulsion.dialog).toContainText('Maximum en file');
   await expect(propulsion.table.getByRole('rowheader')).toHaveText([/Vitesse dans le système/, /Vitesse entre systèmes/]);
-  // Les deux vitesses reflètent les 24 niveaux Basiques acquis, avant la livraison du niveau 25.
-  await expect(propulsion.table.getByRole('cell')).toHaveText(['4,8 %', '4,8 %']);
+  // Les deux vitesses distinguent les 24 niveaux acquis et le niveau 25 en file.
+  await expect(propulsion.table.getByRole('cell')).toHaveText(['4,8 %', '5 %', '4,8 %', '5 %']);
   const bounds = await propulsion.dialog.boundingBox();
   expect(bounds.x).toBeGreaterThanOrEqual(0);
   expect(bounds.x+bounds.width).toBeLessThanOrEqual(390);

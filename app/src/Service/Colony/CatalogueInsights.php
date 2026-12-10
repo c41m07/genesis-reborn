@@ -198,6 +198,40 @@ final class CatalogueInsights
         ];
     }
 
+    /** Prépare les effets de recherche sans prendre les niveaux payés pour des niveaux acquis. */
+    public function researchProjection(array $definition, Planet $planet, array $acquired, array $queued, ?int $target): array
+    {
+        $slug = $definition['slug'];
+        $tier = $definition['_tier'];
+        $actualLevels = $acquired[$slug] ?? [];
+        $actualLevels = is_numeric($actualLevels) ? ['basic' => (int) $actualLevels] : $actualLevels;
+        $afterQueue = $actualLevels;
+        foreach ($queued[$slug] ?? [] as $rank => $level) {
+            $afterQueue[$rank] = max((int) ($afterQueue[$rank] ?? 0), $level);
+        }
+        $afterTarget = $afterQueue;
+        if ($target !== null) {
+            $afterTarget[$tier] = $target;
+        }
+
+        $read = fn (array $ranks): array => array_column($this->technologyBenefits($definition, null, [$slug => $ranks], $planet), null, 'label');
+        $actual = $read($actualLevels);
+        $pending = $afterQueue !== $actualLevels ? $read($afterQueue) : $actual;
+        $proposed = $target !== null ? $read($afterTarget) : $pending;
+        $rows = [];
+        foreach ($actual as $label => $row) {
+            $rows[] = [
+                'label' => $label,
+                'unit' => $row['unit'] ?? '',
+                'acquired' => $row['before'] ?? $row['text'],
+                'after_queue' => $pending[$label]['before'] ?? $pending[$label]['text'],
+                'after_target' => $proposed[$label]['before'] ?? $proposed[$label]['text'],
+            ];
+        }
+
+        return ['rows' => $rows, 'has_queue' => $afterQueue !== $actualLevels, 'target' => $target];
+    }
+
     private function technologyBenefits(
         array $definition,
         ?int $target,
