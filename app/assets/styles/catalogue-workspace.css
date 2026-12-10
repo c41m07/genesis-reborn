@@ -463,6 +463,8 @@ body[data-ui-page="catalogues"] .app-frame > .catalog-operations-rail {
 }
 .catalog-workspace .building-card .catalogue-card-visual img { object-position: center; }
 .catalog-workspace .catalogue-family-mark {
+    /* Le badge est informatif : il ne bloque pas le survol de la vignette. */
+    pointer-events: none;
     inset: 9px auto auto 9px;
     gap: 4px 7px;
     max-width: calc(100% - 18px);
