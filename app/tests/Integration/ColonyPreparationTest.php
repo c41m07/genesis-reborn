@@ -161,7 +161,12 @@ final class ColonyPreparationTest extends KernelTestCase
             foreach ($data['cards']['buildings'] as $card) {
                 $definition = $card['definition'];
                 self::assertSame(self::getContainer()->get(\App\Service\Colony\CatalogueDetails::class)->describe($definition, 'buildings', $card['target'], $this->planet, $levels, $tech, $context), $card['details'], $state);
-                self::assertSame(self::getContainer()->get(\App\Service\Colony\CatalogueInsights::class)->benefits($definition, 'buildings', $card['target'], $this->planet, $levels, $tech, $context), $card['benefits'], $state);
+                $expectedBenefitLevels = $levels;
+                if ($definition['slug'] === 'mine_metal' && !$card['maximum']) {
+                    // Le gain se lit après le niveau 3 déjà en file, mais la fiche garde les débits installés.
+                    $expectedBenefitLevels['mine_metal']['basic'] = 3;
+                }
+                self::assertSame(self::getContainer()->get(\App\Service\Colony\CatalogueInsights::class)->benefits($definition, 'buildings', $card['maximum'] ? null : $card['target'], $this->planet, $expectedBenefitLevels, $tech, $context), $card['benefits'], $state);
                 if ($definition['slug'] === 'mine_metal' && $card['tier'] === 'basic') {
                     self::assertSame(4, $card['target']);
                     self::assertSame(2, $card['level']);
