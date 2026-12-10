@@ -154,18 +154,20 @@ final class ColonyPreparationTest extends KernelTestCase
             $period->endedAt = $state === 'vacation' ? null : $clock->now();
             $this->em->flush();
             $data = $view->data($this->membership, $this->planet, true, 'buildings');
+            $snapshot = $resources->snapshot($this->planet, true, $clock->now());
+            $context = $resources->catalogueContext($this->planet, $snapshot, $clock->now());
             $levels = $repository->levelsByTier(PlanetBuilding::class, ['planet' => $this->planet]);
             $tech = $repository->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $this->membership]);
             foreach ($data['cards']['buildings'] as $card) {
                 $definition = $card['definition'];
-                self::assertSame(self::getContainer()->get(\App\Service\Colony\CatalogueDetails::class)->describe($definition, 'buildings', $card['target'], $this->planet, $levels, $tech), $card['details'], $state);
-                self::assertSame(self::getContainer()->get(\App\Service\Colony\CatalogueInsights::class)->benefits($definition, 'buildings', $card['target'], $this->planet, $levels, $tech), $card['benefits'], $state);
+                self::assertSame(self::getContainer()->get(\App\Service\Colony\CatalogueDetails::class)->describe($definition, 'buildings', $card['target'], $this->planet, $levels, $tech, $context), $card['details'], $state);
+                self::assertSame(self::getContainer()->get(\App\Service\Colony\CatalogueInsights::class)->benefits($definition, 'buildings', $card['target'], $this->planet, $levels, $tech, $context), $card['benefits'], $state);
                 if ($definition['slug'] === 'mine_metal' && $card['tier'] === 'basic') {
                     self::assertSame(4, $card['target']);
                     self::assertSame(2, $card['level']);
                 }
             }
-            self::assertSame($resources->snapshot($this->planet, true), $data['resources'], 'La barre garde son calcul indépendant.');
+            self::assertSame($snapshot, $data['resources'], 'La barre garde son calcul indépendant.');
         }
         $clock->sleep(11);
         $data = $view->data($this->membership, $this->planet, true, 'buildings');

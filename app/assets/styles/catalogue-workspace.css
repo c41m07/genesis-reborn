@@ -667,6 +667,11 @@ body[data-theme="light"] .catalogue-cancel { --catalogue-decision-danger: #a92f4
     .catalog-workspace .catalog-section-title .building-visibility { margin-block: 0; }
     .catalog-workspace .catalog-filters { margin: 0 0 12px; padding-block-end: 0; }
     .catalog-workspace .catalog-filters button { border-radius: 5px; background: var(--panel); }
+    /* En planche Bâtiments, garder la commande visible avec les comparatifs de gains. */
+    .catalog-workspace #panel-buildings:not(.catalog-condensed) .catalogue-card-visual {
+        aspect-ratio: 3.6;
+        max-height: 92px;
+    }
     .catalog-workspace section:not(.catalog-condensed) .building-card .card-body { padding-bottom: 7px; }
     .catalog-workspace section:not(.catalog-condensed) .building-card .build-duration { min-height: 20px; margin-block: 3px; }
     .catalog-workspace section:not(.catalog-condensed) .building-card .catalog-level { margin-bottom: 4px; font-size: 12px; }

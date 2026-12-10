@@ -129,7 +129,8 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
                 await panel.getByRole('button', {name: /^Informations sur/}).press('Enter');
                 const dialog = page.getByRole('dialog');
                 await expect(dialog.getByRole('heading', {name: 'Durée de construction'})).toBeVisible();
-                await expect(dialog.locator('.catalog-info-costs')).toHaveCount(0);
+                await expect(dialog.getByRole('heading', {name: 'Coût pour une unité de ce rang'})).toBeVisible();
+                await expect(dialog.locator('.catalog-info-costs > li').first()).toBeVisible();
                 await page.keyboard.press('Escape');
                 const heading = panel.locator('.catalogue-card-identity');
                 const field = heading.getByRole('spinbutton', { name: 'Quantité' });
