@@ -10,7 +10,7 @@ final class AlertEvaluator
         #[Autowire('%env(int:OPS_ALERT_SIGNAL_SECONDS)%')] private int $signalSeconds=120,
         #[Autowire('%env(int:OPS_ALERT_RELAY_SECONDS)%')] private int $relaySeconds=300,
     ) { if ($signalSeconds<1 || $relaySeconds<1) throw new \InvalidArgumentException('Seuil d’alerte invalide.'); }
-    public function evaluate(array $snapshot, array $states, ?int $failedCount, ?string $backupStatus=null): array
+    public function evaluate(array $snapshot, array $states, ?int $failedCount, ?string $backupStatus=null, array $recentFailures=[]): array
     {
         $conditions=[];$unknown=false;
         $signals = array_column($snapshot['processes'], null, 'service');
@@ -43,6 +43,23 @@ final class AlertEvaluator
             $conditions['missions']=['status'=>$fleetHealth['total']>0?'alert':'ok','message'=>$fleetHealth['unscheduled'].' voyage(s) sans jeton de départ et '.$fleetHealth['overdue'].' en retard au-delà du seuil de leur univers.','grace'=>0];
         }
         $conditions['failed']=['status'=>$failedCount===null?'unknown':($failedCount>0?'alert':'ok'),'message'=>$failedCount===null?'Transport d’échecs indisponible.':$failedCount.' message(s) dans le transport d’échecs.','grace'=>0];
+        if ($failedCount > 0) {
+            $details = [
+                'Des tâches différées ont échoué et restent dans la file. Un rappel peut concerner les mêmes messages.',
+                'État au moment du relevé :',
+                $conditions['worker']['message'],
+                $conditions['simulation-worker']['message'],
+            ];
+            if ($recentFailures === []) {
+                $details[] = 'Aucun détail récent disponible. RabbitMQ fournit uniquement le nombre de messages en attente.';
+            } else {
+                $details[] = 'Dernier échec observé par worker sur 24 h (le lien avec les messages encore en file est inconnu) :';
+                array_push($details, ...$recentFailures);
+            }
+            $details[] = 'Pour examiner les journaux depuis le dossier de déploiement :';
+            $details[] = 'docker compose --env-file .env.prod -f compose.prod.yaml logs --timestamps --tail=100 worker simulation-worker';
+            $conditions['failed']['message'] .= "\n".implode("\n", $details);
+        }
         $unknown=$unknown||$failedCount===null||!$snapshot['database_healthy'];
         if ($backupStatus!==null) {
             $unknown=$unknown||$backupStatus==='unknown';

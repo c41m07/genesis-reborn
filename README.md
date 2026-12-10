@@ -429,7 +429,7 @@ Les fichiers `.env`, `.env.local`, `.env.prod` et les secrets sont exclus par [.
 | `MERCURE_URL`, `MERCURE_PUBLIC_URL` | Adresse interne de publication et adresse accessible au navigateur. |
 | `MERCURE_JWT_SECRET`, `MERCURE_JWT_ISSUER` | Signature et émetteur des jetons Mercure. |
 | `LOCAL_UID`, `LOCAL_GID` | Identifiants utilisés lors de la construction et par les processus locaux ; défaut 1000. |
-| `OPS_ALERT_*` | Activation, destination privée et seuils des alertes ; envois désactivés par défaut. |
+| `OPS_ALERT_*` | Activation, destination privée et seuils des alertes. Le [courriel sur les échecs](docs/EXPLOITATION.md#fonctionnement-et-seuils-retenus) détaille les workers et leur dernier échec récent. Envois désactivés par défaut. |
 
 Le déploiement manuel associe le digest à une CI Alpha complète, vérifie la sauvegarde MariaDB avant la maintenance et applique la rotation après le contrôle HTTPS public. [Chaîne de livraison et reprise](docs/DEPLOIEMENT.md#audit-du-7-décembre-2026).
 
