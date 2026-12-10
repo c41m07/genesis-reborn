@@ -44,19 +44,25 @@ final class CostDistributionCandidate
         $overrides = [];
         $rows = [];
         $maxError = 0.0;
-        foreach ($this->catalog->forUniverse($universe)['catalog'] as $group => $definitions) {
+        $catalogue = $this->catalog->forUniverse($universe)['catalog'];
+        foreach ($catalogue as $group => $definitions) {
             foreach ($definitions as $slug => $definition) {
                 foreach (GameCatalog::availableTiers($definition) as $tier) {
                     // La variante modifie la composition du profil, avant le calcul du budget d’entrée.
-                    $current = $this->catalog->costs($this->catalog->withTier($definition, $tier), 1, 1);
+                    $rank = $this->catalog->withTier($definition, $tier);
+                    $linked = $group === 'technologies' && $this->catalog->researchMaterialPrerequisite($rank) !== null;
+                    $current = $this->catalog->costs($rank, 1, 1, $linked ? 'technologies' : null, $linked ? $catalogue : null);
                     $budget = self::value($current);
                     // L'autre rang conserve son profil effectif, sans nouvelle répartition ni arrondi.
-                    $selected = in_array($tier, $tiers, true);
+                    // Un prix hérité suit son prérequis, sans recette indépendante à répartir.
+                    $selected = !$linked && in_array($tier, $tiers, true);
                     $candidate = $selected ? $this->distribute($budget, $shares[$tier]) : $current;
                     if (self::value($candidate) !== $budget) {
                         throw new \LogicException('Le budget du profil a changé.');
                     }
-                    $overrides[$group][$slug]['cost_profiles'][$tier] = $candidate;
+                    if (!$linked) {
+                        $overrides[$group][$slug]['cost_profiles'][$tier] = $candidate;
+                    }
                     $target = $shares[$tier] ?? [];
                     $error = 0.0;
                     if ($selected && $budget > 0) {
