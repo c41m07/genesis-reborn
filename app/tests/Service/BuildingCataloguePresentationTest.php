@@ -75,8 +75,8 @@ final class BuildingCataloguePresentationTest extends KernelTestCase
         $planet = $this->planet();
         $context = new CatalogueProductionContext($planet, false, 1, []);
         foreach ([
-            ['power_plant', 'solar_satellite', 'Places de satellites'],
-            ['mine_hydrogen', 'hydrogen_collector', 'Places de récolteurs'],
+            ['power_plant', 'solar_satellite', 'Places satellites'],
+            ['mine_hydrogen', 'hydrogen_collector', 'Places récolteurs'],
         ] as [$slug, $ship, $label]) {
             foreach (GameCatalog::TIERS as $tier) {
                 $definition = $catalog->withTier($catalog->get('buildings', $slug), $tier);

@@ -53,14 +53,14 @@ final class CatalogueInsights
                 $production = $this->resources->rate($planet, $benefitResource, 0, $levels, $context) * 3600;
                 $result = [[
                     'label' => 'Production ' . $this->resourceComplement($benefitResource),
-                    'short_label' => 'Production nominale',
+                    'short_label' => 'Production brute',
                     'before' => $production,
                     'after' => $target === null ? $production : $this->resources->rate($planet, $benefitResource, 0, $next, $context) * 3600,
                     'unit' => '/ h',
                 ]];
                 $beforeUse = $this->resources->factoryConsumption($planet, $slug, $levels, $context);
                 $afterUse = $target === null ? $beforeUse : $this->resources->factoryConsumption($planet, $slug, $next, $context);
-                foreach (['electricity' => ['Consommation électrique', 'Électricité consommée'], 'hydrogen' => ['Consommation d’hydrogène', 'Hydrogène consommé']] as $resource => [$label, $shortLabel]) {
+                foreach (['electricity' => ['Consommation électrique', 'Électricité utilisée'], 'hydrogen' => ['Consommation d’hydrogène', 'Hydrogène utilisé']] as $resource => [$label, $shortLabel]) {
                     $usesResource = match ($resource) {
                         'electricity' => $benefitResource !== 'electricity' && ($definition['electricity_use_per_level'] ?? $this->catalog->rules()['factory_electricity_use_per_level']) > 0,
                         'hydrogen' => $benefitResource === 'antimatter' && ($definition['hydrogen_per_output'] ?? $this->catalog->rules()['antimatter_hydrogen_per_unit']) > 0,
@@ -85,8 +85,8 @@ final class CatalogueInsights
                             continue;
                         }
                         $label = match ($shipSlug) {
-                            'solar_satellite' => 'Places de satellites',
-                            'hydrogen_collector' => 'Places de récolteurs',
+                            'solar_satellite' => 'Places satellites',
+                            'hydrogen_collector' => 'Places récolteurs',
                             default => 'Places : ' . $this->catalog->withTier($ship, $tier)['label'],
                         };
                         $result[] = [
@@ -107,6 +107,7 @@ final class CatalogueInsights
                 $protected = $context?->protectedRatio($benefitResource, $protected) ?? $protected;
                 return [[
                     'label' => 'Stockage ' . $this->resourceComplement($benefitResource),
+                    'short_label' => 'Capacité de stockage',
                     'before' => $capacity,
                     'after' => $nextCapacity,
                     'unit' => '',
@@ -126,7 +127,7 @@ final class CatalogueInsights
                 $after = GameCatalog::infrastructureBonus($afterRanks, $cap, $maxLevel, $this->catalog->rules()['building_level_growth'] ?? []);
                 return [[
                     'label' => $slug === 'lab' ? 'Réduction du temps de recherche' : 'Réduction du temps de construction des vaisseaux',
-                    'short_label' => $slug === 'lab' ? 'Durée réduite : recherches' : 'Durée réduite : vaisseaux',
+                    'short_label' => $slug === 'lab' ? 'Recherche accélérée' : 'Assemblage accéléré',
                     'before' => $before,
                     'after' => $after,
                     'unit' => '%',
@@ -160,7 +161,7 @@ final class CatalogueInsights
             ];
             if (isset($definition['economic_unit'])) {
                 $economic = $definition['economic_unit'];
-                $shipBenefits[] = ['label' => 'Production par unité active · cette colonie', 'stat' => 'economic_production',
+                $shipBenefits[] = ['label' => 'Production par unité active · cette colonie', 'short_label' => 'Production par unité', 'stat' => 'economic_production',
                     'value' => $this->resources->economicUnitRate($planet, $definition, $context) * 3600,
                     'unit' => $economic['resource'] === 'hydrogen' ? 'H / h' : 'E / h'];
             }
@@ -356,7 +357,7 @@ final class CatalogueInsights
                     'unit' => 'points',
                 ], [
                     'label' => 'Score de renseignement des sondes adverses',
-                    'short_label' => 'Score des sondes adverses',
+                    'short_label' => 'Score adverse',
                     'before' => -$before,
                     'after' => -$after,
                     'unit' => 'points',
@@ -421,7 +422,7 @@ final class CatalogueInsights
             if (isset($effect['travel_fuel_reduction_max'])) {
                 $result[] = [
                     'label' => 'Économie de carburant en trajet (hors orbite)',
-                    'short_label' => 'Économie de carburant',
+                    'short_label' => 'Carburant économisé',
                     'before' => 100 * $this->catalog->travelFuelResearchReduction($definition, $ranks),
                     'after' => 100 * $this->catalog->travelFuelResearchReduction($definition, $afterRanks),
                     'unit' => '%',
@@ -441,10 +442,10 @@ final class CatalogueInsights
                 default => $type === 'time_discount' ? 'Réduction du temps de construction' : 'Réduction du coût de construction',
             };
             $shortLabel = match ([$type, $effect['targets'] ?? '']) {
-                ['time_discount', 'buildings'] => 'Durée réduite : bâtiments',
-                ['cost_discount', 'buildings'] => 'Coût réduit : bâtiments',
-                ['time_discount', 'ships'] => 'Durée réduite : vaisseaux',
-                ['cost_discount', 'ships'] => 'Coût réduit : vaisseaux',
+                ['time_discount', 'buildings'] => 'Travaux accélérés',
+                ['cost_discount', 'buildings'] => 'Remise bâtiments',
+                ['time_discount', 'ships'] => 'Assemblage accéléré',
+                ['cost_discount', 'ships'] => 'Remise vaisseaux',
                 default => $type === 'time_discount' ? 'Construction plus rapide' : 'Économie à la construction',
             };
             return [[
@@ -469,7 +470,7 @@ final class CatalogueInsights
             $cap = (float) ($this->catalog->rules()['defense_rebuild_max_percent'] ?? 40);
             return [[
                 'label' => 'Reconstruction des défenses détruites',
-                'short_label' => 'Défenses reconstruites',
+                'short_label' => 'Reconstruction',
                 'before' => $this->catalog->technologyBonus($definition, $ranks, $cap),
                 'after' => $this->catalog->technologyBonus($definition, $afterRanks, $cap),
                 'unit' => '%',

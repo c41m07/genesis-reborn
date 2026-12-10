@@ -39,7 +39,7 @@ test('Le catalogue affiche les gains par niveau, consommations et tourelles spé
   await expect(metalBenefits.locator('.card-benefits-content')).toBeHidden();
   await metalBenefits.locator('summary').press('Enter');
   await expect(metalBenefits.locator('.card-benefits-content')).toBeVisible();
-  await expect(metalBenefits).toContainText('Consommation électrique');
+  await expect(metalBenefits).toContainText('Électricité utilisée');
   await expect(metalBenefits.locator('.card-benefit-consumption')).toContainText(/−\d[\d ,]* \/ h/);
   await expect(metalBenefits.locator('.card-benefit-consumption strong')).toHaveCSS('color','rgb(240, 139, 139)');
   await expect(page.locator('#item-mine_metal-basic .costs [title^="Antimatière :"]')).toHaveCount(0);
@@ -48,16 +48,16 @@ test('Le catalogue affiche les gains par niveau, consommations et tourelles spé
   await expect(antimatterBenefits).not.toHaveAttribute('open');
   await antimatterBenefits.locator('summary').click();
   await expect(antimatterBenefits.locator('.card-benefits-content')).toBeVisible();
-  await expect(antimatterBenefits).toContainText('Consommation d’hydrogène');
+  await expect(antimatterBenefits).toContainText('Hydrogène utilisé');
   for(const slug of ['lab','shipyard','fortress'])await expect(page.locator('#item-'+slug+'-basic .card-benefits')).toContainText(/[+]\d+(?:,\d+)? %/);
 
   await page.goto(planetPath+'?section=technologies');
   await expect(page.locator('.building-rank')).toHaveCount(57);
   const condensedLabels = {
-    'engineering_foundations-basic': ['Durée réduite : bâtiments'],
-    'nanomaterial_synthesis-basic': ['Coût réduit : bâtiments'],
-    'naval_engineering-basic': ['Coût réduit : vaisseaux'],
-    'cryogenic_reserves-superior': ['Réservoir d’hydrogène', 'Économie de carburant'],
+    'engineering_foundations-basic': ['Travaux accélérés'],
+    'nanomaterial_synthesis-basic': ['Remise bâtiments'],
+    'naval_engineering-basic': ['Remise vaisseaux'],
+    'cryogenic_reserves-superior': ['Réservoir d’hydrogène', 'Carburant économisé'],
   };
   for (const [rank, expected] of Object.entries(condensedLabels)) {
     await page.locator('#building-tab-'+rank).click();
@@ -76,9 +76,9 @@ test('Le catalogue affiche les gains par niveau, consommations et tourelles spé
   await expect(researchBenefits).not.toHaveAttribute('open');
   await researchBenefits.locator('summary').press('Space');
   await expect(researchBenefits.locator('.card-benefits-content')).toBeVisible();
-  await expect(page.locator('#item-engineering_foundations-basic .card-benefits')).toContainText('Réduction du temps de construction des bâtiments');
-  await expect(page.locator('#item-nanomaterial_synthesis-basic .card-benefits')).toContainText('Réduction du coût de construction des bâtiments');
-  await expect(page.locator('#item-naval_engineering-basic .card-benefits')).toContainText('Réduction du coût de construction des vaisseaux');
+  await expect(page.locator('#item-engineering_foundations-basic .card-benefits')).toContainText('Travaux accélérés');
+  await expect(page.locator('#item-nanomaterial_synthesis-basic .card-benefits')).toContainText('Remise bâtiments');
+  await expect(page.locator('#item-naval_engineering-basic .card-benefits')).toContainText('Remise vaisseaux');
   const levelOneEffects={engineering_foundations:'+0,56 %',naval_engineering:'+0,32 %',automated_defense_repair:'+1,6 %',nanomaterial_synthesis:'+0,32 %',vector_propulsion:'+0,2 %',weapon_calibration:'+0,12 %',target_acquisition:'+0,12 %',structural_armor:'+0,2 %',shield_harmonics:'+0,2 %',evasive_navigation:'+0,16 %',signature_reduction:'−0,2 %',rapid_fire_cycle:'+0,4 %',cryogenic_reserves:'+0,6 %',modular_cargo_bays:'+0,2 %',weapons_engineering:'+0,2 %'};
   for(const [slug,expected] of Object.entries(levelOneEffects))await expect(page.locator('#item-'+slug+'-basic .card-benefits')).toContainText(expected);
 

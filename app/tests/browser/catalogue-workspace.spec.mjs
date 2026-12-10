@@ -84,7 +84,7 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
             await expect(page.locator('.building-catalog-ready')).toBeVisible();
             if (group === 'buildings') {
                 const gain = page.locator('#item-mine_metal-basic [data-catalogue-main-gain]');
-                await expect(gain.locator('.core-catalogue-gain-label')).toHaveText(['Production nominale', 'Électricité consommée']);
+                await expect(gain.locator('.core-catalogue-gain-label')).toHaveText(['Production brute', 'Électricité utilisée']);
             }
             if (group === 'defenses') {
                 const attack = page.locator('#item-ground_turret_anti_light-basic [data-catalogue-main-gain]');
