@@ -5,7 +5,7 @@
 {% block access_content %}
 <h1 id="register-title">Rejoignez les étoiles.</h1>
 {% include 'security/_access_notices.html.twig' %}
-<p>Un compte vous permet de jouer dans plusieurs univers indépendants.</p>
+<p>Le jeu s’adresse aux personnes de 15 ans et plus. Un compte vous permet de jouer dans plusieurs univers.</p>
 {{ form_start(form, {attr: {class: 'auth-form d-grid'}}) }}
     {{ form_errors(form) }}
     {{ form_row(form.email) }}
@@ -15,6 +15,20 @@
         {{ form_row(form.plainPassword.first) }}
         {{ form_row(form.plainPassword.second) }}
     </div>
+    {% if form.acceptedTerms is defined %}
+        <div>
+            <a href="{{ path('app_legal_terms') }}">Lire les conditions générales d’utilisation</a>
+            {{ form_errors(form.acceptedTerms) }}
+            {% for choice in form.acceptedTerms %}
+                <div class="preference-toggle">
+                    {% set attributes = form.acceptedTerms.vars.errors|length ? {'aria-describedby': form.acceptedTerms.vars.id ~ '_errors', 'aria-invalid': 'true'} : {} %}
+                    {{ form_widget(choice, {attr: attributes|merge({required: true})}) }}
+                    {{ form_label(choice) }}
+                </div>
+            {% endfor %}
+            {% do form.acceptedTerms.setRendered() %}
+        </div>
+    {% endif %}
     <button class="primary full" type="submit">Créer mon compte</button>
 {{ form_end(form) }}
 <p class="auth-back"><a href="{{ path('app_login') }}">Retour à la connexion</a></p>

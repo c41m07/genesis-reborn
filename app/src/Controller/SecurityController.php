@@ -7,6 +7,7 @@ use App\Service\Player\PasswordResetService;
 use App\Validator\DTO\PasswordResetRequestData;
 use App\Validator\DTO\PasswordResetData;
 use App\Service\Player\RegistrationService;
+use App\Service\Player\RegistrationTerms;
 use App\Service\Player\EmailVerificationService;
 use App\Service\Player\EmailVerificationEmissionSelector;
 use App\Validator\DTO\RegistrationData;
@@ -37,13 +38,15 @@ final class SecurityController extends AbstractController
     #[Route('/deconnexion',name:'app_logout',methods:['POST'])]
     public function logout(): never { throw new \LogicException('Intercepté par Symfony Security.'); }
     #[Route('/inscription',name:'app_register',methods:['GET','POST'])]
-    public function register(Request $request,RegistrationService $service,EmailVerificationEmissionSelector $verification): Response
+    public function register(Request $request,RegistrationService $service,EmailVerificationEmissionSelector $verification, RegistrationTerms $terms): Response
     {
         if($this->getUser()) return $this->redirectToRoute('app_home');
-        $form=$this->createForm(RegistrationType::class,new RegistrationData());$form->handleRequest($request);
+        $form = $this->createForm(RegistrationType::class, new RegistrationData(), ['terms_version' => $terms->activeVersion()]);
+        $form->handleRequest($request);
         if($form->isSubmitted() && $form->isValid()) {
             try {
-                $player=$service->register($form->getData(), starterEligible: true);
+                $version = $form->has('acceptedTerms') ? $form->get('acceptedTerms')->getData()[0] : null;
+                $player = $service->register($form->getData(), starterEligible: true, acceptedTermsVersion: $version);
                 if (!$verification->sendWelcomeAndVerification($player)) {
                     $this->addFlash('warning', 'Votre compte est créé, mais le mail de confirmation n’a pas pu être envoyé. Réessayez avec le formulaire de renvoi.');
                     return $this->redirectToRoute('app_email_verify_request');

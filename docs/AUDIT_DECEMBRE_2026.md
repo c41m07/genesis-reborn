@@ -124,5 +124,5 @@ Sur téléphone, le scénario ouvre le domaine Flotte, recherche le Chasseur au 
 
 ## Décisions qui nécessitent le propriétaire ou l’exploitant
 
-- Les mentions légales, les CGU, la confidentialité et les cookies ont été comparés à leurs aperçus administratifs. Les divergences et leurs responsables figurent dans [le tableau de préparation juridique](BROUILLONS_JURIDIQUES.md). La publication et la date d’entrée en vigueur attendent la validation des informations.
+- Les mentions légales, les CGU, la confidentialité et les cookies ont été comparés à leurs aperçus administratifs. Les divergences et leurs responsables figurent dans [le tableau de préparation juridique](BROUILLONS_JURIDIQUES.md). La version alpha-1 proposée pour l’inscription peut être relue dans l’aperçu privé des CGU. La publication et la date d’entrée en vigueur attendent la validation des informations.
 - Pour la cadence des tâches du VPS et l’âge de la copie de sauvegarde hors site, **planification non vérifiable depuis le dépôt**. La restauration locale a comparé 118 tables sur deux instances jetables. [Procédure d’exploitation](EXPLOITATION.md) · [Sauvegardes](SAUVEGARDES.md)
