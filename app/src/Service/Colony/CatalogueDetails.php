@@ -40,7 +40,7 @@ final class CatalogueDetails
             'unlocks' => $this->relatedUnlocks($itemDefinition, $group, $planet),
         ];
         if ($group === 'buildings') {
-            return array_replace($details, $this->building($itemDefinition, $target, $planet, $buildings, $context));
+            return array_replace($details, $this->building($itemDefinition));
         }
         if ($group === 'technologies') {
             return array_replace($details, $this->technology($itemDefinition, $target, $planet, $technologies));
@@ -53,20 +53,13 @@ final class CatalogueDetails
         return ['title' => $title, 'paragraphs' => $paragraphs, 'rows' => $rows];
     }
 
-    private function building(
-        array $itemDefinition,
-        int $target,
-        Planet $planet,
-        array $levels,
-        ?CatalogueProductionContext $context,
-    ): array
+    private function building(array $itemDefinition): array
     {
         $slug = $itemDefinition['slug'];
         $tier = $itemDefinition['_tier'];
-        $next = $levels;
-        $next[$slug][$tier] = $target;
         $sections = [];
         $rules = $this->catalog->rules();
+        $rankGrowth = $this->number(100 * (($rules['building_level_growth'][$tier] ?? 1.0) - 1));
         if (isset($itemDefinition['production_resource'])) {
             $resource = $itemDefinition['production_resource'];
             $label = mb_strtolower($rules['resources'][$resource]);
@@ -77,37 +70,20 @@ final class CatalogueDetails
                 'nano' => 'Produit des nanomatériaux sur cette colonie.',
                 default => 'Produit du ' . $label . ' sur cette colonie.',
             };
-            $rows = [['label' => 'Production nominale actuelle', 'value' => $this->resources->rate($planet, $resource, 0, $levels, $context) * 3600, 'unit' => '/ h'], ['label' => 'Production nominale après amélioration', 'value' => $this->resources->rate($planet, $resource, 0, $next, $context) * 3600, 'unit' => '/ h']];
-            $before = $this->resources->factoryConsumption($planet, $slug, $levels, $context);
-            $after = $this->resources->factoryConsumption($planet, $slug, $next, $context);
-            foreach (['electricity' => 'Électricité', 'hydrogen' => 'Hydrogène'] as $consumedResource => $name) {
-                if (max($before[$consumedResource], $after[$consumedResource]) > 0) {
-                    $rows[] = ['label' => $name . ($consumedResource === 'electricity' ? ' consommée' : ' consommé') . ' avant amélioration', 'value' => $before[$consumedResource] * 3600, 'unit' => '/ h'];
-                    $rows[] = ['label' => $name . ($consumedResource === 'electricity' ? ' consommée' : ' consommé') . ' après amélioration', 'value' => $after[$consumedResource] * 3600, 'unit' => '/ h'];
-                }
-            }
             $sections[] = $this->section('Production et entretien', [
-                'Ces débits sont nominaux, pour la position de cette planète et la vitesse de cet univers. Chaque rang augmente sa propre production de 0,25 %, 0,5 % ou 1 % composés par niveau dès le premier niveau. Les trois productions s’additionnent.',
+                'Ces débits sont nominaux, pour la position de cette planète et la vitesse de cet univers. La croissance composée pour ce rang est de ' . $rankGrowth . ' % par niveau. Les trois productions s’additionnent.',
                 'Les gains de production et les consommations suivent les facteurs ' . $this->number($this->catalog->productionTierFactor('basic')) . ' / ' . $this->number($this->catalog->productionTierFactor('intermediate')) . ' / ' . $this->number($this->catalog->productionTierFactor('superior')) . ' selon le rang. Les prix et les durées suivent leur propre progression.',
                 $resource === 'electricity' ? 'La centrale alimente les usines et recharge le stock électrique. Sa production ne baisse pas lorsque le stock d’électricité est vide.' : 'Quand le stock électrique est épuisé et que la production ne couvre plus les besoins, les usines ralentissent. Leur rendement de secours minimal est de ' . $this->number((float) ($rules['minimum_factory_efficiency'] ?? 0.1) * 100) . ' %.',
                 'La barre de ressources affiche le débit net réel, après consommation, et la productivité des usines actives. Une usine dont le stockage de sortie est plein suspend ses consommations inutiles ; les productions d’hydrogène et d’électricité continuent à alimenter les autres usines si nécessaire.',
-            ], $rows);
+            ]);
             if ($resource === 'antimatter') {
                 $sections[] = $this->section('Approvisionnement en hydrogène', ['Chaque unité d’antimatière produite consomme ' . $this->number((float) ($itemDefinition['hydrogen_per_output'] ?? $rules['antimatter_hydrogen_per_unit'] ?? 8)) . ' unités d’hydrogène.', 'Sans stock d’hydrogène, la production d’antimatière est limitée par l’hydrogène disponible par heure. Sans aucun apport, elle s’arrête ; le rendement de secours électrique ne compense pas ce manque.']);
             }
         } elseif (isset($itemDefinition['storage_resource'])) {
             $resource = $itemDefinition['storage_resource'];
             $ratio = max(0.0, min(1.0, (float) ($rules['combat_loot_protected_storage_ratio'] ?? 0.1)));
-            $before = $this->resources->capacity($planet, $resource, $levels);
-            $after = $this->resources->capacity($planet, $resource, $next);
             $intro = 'Augmente la capacité de stockage de ' . mb_strtolower($rules['resources'][$resource]) . ' sur cette colonie.';
-            $sections[] = $this->section('Stockage et protection du pillage', ['Les capacités apportées par les trois rangs s’additionnent au stockage initial de la colonie. Chaque rang augmente sa capacité de 0,25 %, 0,5 % ou 1 % composés par niveau.', $this->number($ratio * 100) . ' % de la capacité totale définit le seuil protégé du pillage. Seules les ressources effectivement présentes peuvent être protégées.', 'La zone verte de la barre de stock représente ce seuil. Les livraisons qui dépassent la capacité de stockage sont perdues.'], [
-                ['label' => 'Capacité actuelle', 'value' => $before, 'unit' => 'unités'],
-                ['label' => 'Capacité après amélioration', 'value' => $after, 'unit' => 'unités'],
-                ['label' => 'Seuil protégé actuel', 'value' => $before * $ratio, 'unit' => 'unités'],
-                ['label' => 'Seuil protégé après amélioration', 'value' => $after * $ratio, 'unit' => 'unités'],
-                ['label' => 'Protection supplémentaire', 'value' => ($after - $before) * $ratio, 'unit' => 'unités'],
-            ]);
+            $sections[] = $this->section('Stockage et protection du pillage', ['Les capacités apportées par les trois rangs s’additionnent au stockage initial de la colonie. La croissance composée pour ce rang est de ' . $rankGrowth . ' % par niveau.', $this->number($ratio * 100) . ' % de la capacité totale définit le seuil protégé du pillage. Seules les ressources effectivement présentes peuvent être protégées.', 'La zone verte de la barre de stock représente ce seuil. En mission Transport, l’excédent repart avec la flotte ; en mission Stationnement, l’excédent qui ne tient pas à l’installation est perdu. Les autres livraisons suivent les règles de leur mission.']);
         } else {
             $intro = match ($slug) {
                 'lab' => 'Accélère les nouvelles recherches lancées depuis cette colonie.',
@@ -327,14 +303,9 @@ final class CatalogueDetails
         $universe = $planet->solarSystem->galaxy->universe;
         $defense = $group === 'defenses';
         $rules = $this->catalog->rules();
-        $effective = $defense ? $this->technologyEffects->applyToDefenses([$itemDefinition], $technologies, $universe)[0] : $this->technologyEffects->applyToShips([$itemDefinition], $technologies, $universe)[0];
-        if ($defense) {
-            $fortress = $this->catalog->getForUniverse($universe, 'buildings', 'fortress');
-            $effect = $fortress['effect'] ?? [];
-            if (($effect['targets'] ?? '') === 'ground_defenses' && ($effect['stat'] ?? '') === 'hp') {
-                $effective['hp'] *= 1 + GameCatalog::infrastructureBonus($buildings['fortress'] ?? [], (float) ($effect['max_bonus'] ?? 25), (int) ($fortress['max_level'] ?? 25), $this->catalog->rules()['building_level_growth'] ?? []) / 100;
-            }
-        }
+        $effective = $defense
+            ? $this->technologyEffects->groundDefenseProfile($itemDefinition, $technologies, $universe, $buildings['fortress'] ?? [])
+            : $this->technologyEffects->applyToShips([$itemDefinition], $technologies, $universe)[0];
         $performance = [];
         foreach ([
             'base_attack' => 'Attaque principale par tir',
@@ -359,6 +330,20 @@ final class CatalogueDetails
                 'effective' => (float) $effective['secondary_attack'],
                 'unit' => '',
             ];
+        }
+        if (!$defense && ($itemDefinition['mobile'] ?? true)) {
+            foreach ([
+                'speed_system' => ['Vitesse dans le système', 'indice', 2],
+                'speed_galaxy' => ['Vitesse entre systèmes', 'indice', 2],
+                'cargo_capacity' => ['Soute avant chargement', 'unités', 2],
+                'fuel_capacity' => ['Réservoir d’hydrogène', 'unités', 2],
+                'fuel_travel_system' => ['Carburant dans le système', 'H / unité de distance', 6],
+                'fuel_travel_galaxy' => ['Carburant entre systèmes', 'H / unité de distance', 6],
+                'fuel_orbit' => ['Carburant en orbite', 'H / h', 6],
+            ] as $key => [$label, $unit, $precision]) {
+                $performance[] = ['label' => $label, 'base' => (float) ($itemDefinition[$key] ?? 0),
+                    'effective' => (float) ($effective[$key] ?? 0), 'unit' => $unit, 'precision' => $precision];
+            }
         }
         $armed = (float) ($itemDefinition['base_attack'] ?? 0) > 0;
         $sections = [];
@@ -403,26 +388,17 @@ final class CatalogueDetails
         $shieldText .= $rules['restore_survivor_shields_after_combat'] ?? true ? ' Les boucliers des survivants sont restaurés après le combat.' : '';
         $sections[] = $this->section('Boucliers', [$shieldText]);
         if ($defense) {
-            $repair = $this->catalog->get('technologies', 'automated_defense_repair');
-            $rebuild = $this->catalog->researchBonus($technologies['automated_defense_repair'] ?? [], (float) ($rules['defense_rebuild_max_percent'] ?? 40), (int) ($repair['max_level'] ?? 25));
+            $rebuild = $this->technologyEffects->defenseRebuildPercent($technologies['automated_defense_repair'] ?? []);
             $sections[] = $this->section('Déploiement et reconstruction', ['Installation fixe sur cette planète : elle ne peut ni voyager ni rejoindre une flotte. Chaque rang possède sa propre réserve d’unités.', 'Après le combat, la recherche Drones réparateurs reconstruit une partie des défenses détruites. Le nombre est arrondi à l’entier inférieur pour chaque type et rang.'], [['label' => 'Taux actuel de reconstruction', 'value' => $rebuild, 'unit' => '% des pertes']]);
         } else {
             if (($itemDefinition['mobile'] ?? true) === false) {
                 $sections[] = $this->section('Installation fixe', ['Le satellite reste sur sa colonie de construction. Il ne peut être ni envoyé en mission ni transféré ; il ne dispose ni de fret ni de réservoir.']);
             } else {
-                $mobility = [];
-                foreach ([
-                    'speed_system' => 'Vitesse dans le système',
-                    'speed_galaxy' => 'Vitesse entre systèmes',
-                    'cargo_capacity' => 'Soute disponible avant chargement',
-                    'fuel_capacity' => 'Réservoir dédié à l’hydrogène',
-                ] as $key => $label) {
-                    $mobility[] = ['label' => $label, 'value' => (float) ($effective[$key] ?? 0), 'unit' => in_array($key, ['cargo_capacity', 'fuel_capacity'], true) ? 'unités' : 'indice'];
-                }
-                $mobility[] = ['label' => 'Consommation en trajet normal', 'value' => (float) ($itemDefinition['fuel_travel_system'] ?? 0), 'unit' => 'H / unité de distance'];
-                $mobility[] = ['label' => 'Consommation en trajet entre systèmes', 'value' => (float) ($itemDefinition['fuel_travel_galaxy'] ?? 0), 'unit' => 'H / unité de distance'];
-                $mobility[] = ['label' => 'Consommation en stationnement', 'value' => (float) ($itemDefinition['fuel_orbit'] ?? 0), 'unit' => 'H / h', 'precision' => 3];
-                $sections[] = $this->section('Déplacement et chargement', ['Les vitesses et capacités ci-dessous incluent vos recherches. La flotte utilise la vitesse de son vaisseau le plus lent pour chaque segment du trajet.', 'Les réservoirs sont réservés au carburant. Le carburant aller-retour et le stationnement prévu sont réservés dès le départ ; le surplus utilise la soute et réduit la place disponible pour le fret.', 'Le coût réel dépend de la route, de la vitesse choisie et de la composition de la flotte. Consultez l’estimation de mission avant le départ.'], $mobility);
+                $sections[] = $this->section('Déplacement et chargement', [
+                    'Le tableau distingue la base de ce rang et vos bonus actuels. La cryogénie réduit le carburant des trajets, pas celui du maintien en orbite.',
+                    'Les réservoirs sont réservés au carburant. Ce que les réservoirs ne peuvent contenir prend de la place en soute et réduit le fret disponible.',
+                    'Le devis de mission tient compte de la route, du vaisseau le plus lent, de la vitesse choisie et de la composition de la flotte.',
+                ]);
                 if ($itemDefinition['slug'] === 'probe') {
                     $sections = [...$sections, ...$this->espionageSections()];
                 } elseif ($itemDefinition['slug'] === 'colony_ship') {
@@ -486,6 +462,7 @@ final class CatalogueDetails
                 if (isset($result[$key]) && $result[$key]['required'] >= (int) $requirement['level']) {
                     continue;
                 }
+                $maximum = ($kind === 'technologies' ? ($definition['effect']['tier_max_levels'][$tier] ?? null) : null) ?? $definition['max_level'] ?? null;
                 $result[$key] = [
                     'group' => $kind,
                     'slug' => $requirement['slug'],
@@ -495,8 +472,8 @@ final class CatalogueDetails
                     'required' => (int) $requirement['level'],
                     'current' => $current,
                     'met' => $current >= (int) $requirement['level'],
-                    'maximum' => $definition['max_level'] ?? null,
-                    'unreachable' => isset($definition['max_level']) && (int) $requirement['level'] > (int) $definition['max_level'],
+                    'maximum' => $maximum,
+                    'unreachable' => $maximum !== null && (int) $requirement['level'] > (int) $maximum,
                 ];
             }
         }

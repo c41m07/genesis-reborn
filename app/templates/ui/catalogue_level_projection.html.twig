@@ -1,6 +1,6 @@
-{% macro value(value, unit) %}
-    {%- if unit -%}
-        {{ value|number_format(2, ',', ' ')|trim('0', 'right')|trim(',', 'right') }} {{ unit }}
+{% macro value(value, unit, numeric) %}
+    {%- if numeric -%}
+        {{ value|number_format(2, ',', ' ')|trim('0', 'right')|trim(',', 'right') }}{% if unit %} {{ unit }}{% endif %}
     {%- else -%}
         {{ value }}
     {%- endif -%}
@@ -19,9 +19,9 @@
         {% for effect in projection.rows %}
             <tr>
                 <th scope="row">{{ effect.label }}</th>
-                <td>{{ format.value(effect.acquired, effect.unit) }}</td>
-                {% if projection.has_queue %}<td>{{ format.value(effect.after_queue, effect.unit) }}</td>{% endif %}
-                {% if projection.target is not null %}<td>{{ format.value(effect.after_target, effect.unit) }}</td>{% endif %}
+                <td>{{ format.value(effect.acquired, effect.unit, effect.numeric is defined ? effect.numeric : true) }}</td>
+                {% if projection.has_queue %}<td>{{ format.value(effect.after_queue, effect.unit, effect.numeric is defined ? effect.numeric : true) }}</td>{% endif %}
+                {% if projection.target is not null %}<td>{{ format.value(effect.after_target, effect.unit, effect.numeric is defined ? effect.numeric : true) }}</td>{% endif %}
             </tr>
         {% endfor %}
         </tbody>

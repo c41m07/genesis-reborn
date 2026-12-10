@@ -1130,9 +1130,7 @@ final class CombatEventService
         }
         $rebuilt = [];
         $automated_defense_repair = $planet->owner ? ($this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $planet->owner])['automated_defense_repair'] ?? []) : [];
-        $rules = $this->catalog->rules();
-        $repairDefinition=$this->catalog->get('technologies','automated_defense_repair');
-        $rebuildPercent=$this->catalog->technologyBonus($repairDefinition, $automated_defense_repair, (float) ($rules['defense_rebuild_max_percent'] ?? 40));
+        $rebuildPercent = $this->technologyEffects->defenseRebuildPercent($automated_defense_repair);
         foreach ($defenseSnapshots as $snapshot) {
             $id = (int) $snapshot['id'];
             $defense = $this->repo->find(PlanetDefense::class, $id);

@@ -36,13 +36,8 @@
                             {% for benefit in card.benefits %}<li>{% if benefit.text is defined %}{% if benefit.label is defined %}<strong>{{ benefit.label }}</strong> · {% endif %}{{ benefit.text }}{% else %}<strong>{{ benefit.label }}</strong> · {% include 'ui/catalogue_benefit_value.html.twig' with {benefit: benefit} only %}{% endif %}</li>{% endfor %}
                         </ul>
                     {% endif %}
-                    {% set effectRows = card.benefits|filter(benefit => benefit.before is defined) %}
-                    {% if group == 'technologies' and card.research_projection.rows|default([]) %}
-                        {% include 'ui/research_projection.html.twig' with {projection: card.research_projection} only %}
-                    {% elseif group != 'technologies' and effectRows and (card.maximum or d.slug in ['lab','shipyard','fortress']) %}
-                        <div class="catalog-info-table-wrap"><table class="catalog-info-table"><caption>{{ card.maximum and group == 'buildings' and (d.production_resource is defined or d.storage_resource is defined) ? 'Totaux actuels de la colonie' : 'Effet cumulé des rangs' }}</caption><thead><tr><th scope="col">Effet</th><th scope="col">Actuellement</th>{% if not card.maximum %}<th scope="col">Après ce niveau</th>{% endif %}</tr></thead><tbody>
-                            {% for benefit in effectRows %}<tr><th scope="row">{{ benefit.label }}</th><td>{{ (benefit.unit in ['%', 's', 'UA/s'] ? benefit.before|number_format(2,',',' ')|trim('0','right')|trim(',','right') : benefit.before|quantity(2, true)) }} {{ benefit.unit }}</td>{% if not card.maximum %}<td>{{ (benefit.unit in ['%', 's', 'UA/s'] ? benefit.after|number_format(2,',',' ')|trim('0','right')|trim(',','right') : benefit.after|quantity(2, true)) }} {{ benefit.unit }}</td>{% endif %}</tr>{% endfor %}
-                        </tbody></table></div>
+                    {% if card.level_projection.rows|default([]) %}
+                        {% include 'ui/catalogue_level_projection.html.twig' with {projection: card.level_projection} only %}
                     {% endif %}
                 </section>
             {% else %}
@@ -50,7 +45,7 @@
                 <section aria-label="Performances">
                     <h3>Performances de ce rang</h3>
                     <div class="catalog-info-table-wrap"><table class="catalog-info-table"><caption>Valeurs par unité, avec vos bonus actuels</caption><thead><tr><th scope="col">Statistique</th><th scope="col">Base du rang</th><th scope="col">Avec vos bonus</th></tr></thead><tbody>
-                        {% for stat in info.performance %}<tr><th scope="row">{{ stat.label }}</th><td>{{ (stat.unit in ['%', 's', 'UA/s'] ? stat.base|number_format(2,',',' ')|trim('0','right')|trim(',','right') : stat.base|quantity(2, true)) }} {{ stat.unit }}</td><td>{{ (stat.unit in ['%', 's', 'UA/s'] ? stat.effective|number_format(2,',',' ')|trim('0','right')|trim(',','right') : stat.effective|quantity(2, true)) }} {{ stat.unit }}</td></tr>{% endfor %}
+                        {% for stat in info.performance %}<tr><th scope="row">{{ stat.label }}</th><td>{{ (stat.unit in ['%', 's', 'UA/s'] ? stat.base|number_format(2,',',' ')|trim('0','right')|trim(',','right') : stat.base|quantity(stat.precision|default(2), true)) }} {{ stat.unit }}</td><td>{{ (stat.unit in ['%', 's', 'UA/s'] ? stat.effective|number_format(2,',',' ')|trim('0','right')|trim(',','right') : stat.effective|quantity(stat.precision|default(2), true)) }} {{ stat.unit }}</td></tr>{% endfor %}
                     </tbody></table></div>
                 </section>
             {% endif %}
@@ -82,6 +77,11 @@
                 <section aria-label="Durée de construction">
                     <h3>Durée de construction</h3>
                     <p><strong>{{ duration_label(card.duration) }}</strong> par unité. Le temps d’attente des opérations déjà en file s’ajoute à cette durée.</p>
+                    <h3>Coût pour une unité de ce rang</h3>
+                    <ul class="catalog-info-costs" aria-label="Coût avec vos réductions actuelles">
+                        {% for resource in constant('App\\Service\\Colony\\ResourceService::DISPLAY_ORDER') %}{% set cost = card.costs[resource]|default(0) %}{% if cost > 0 %}<li data-resource="{{ resource }}">{{ resources[resource].label|default(resource|catalog_label) }} <strong>{{ cost|quantity }}</strong></li>{% endif %}{% endfor %}
+                    </ul>
+                    <p class="catalog-info-note">Pour une quantité différente, utilisez le devis de lot sur la carte.</p>
                 </section>
             {% elseif not card.maximum %}
                 <section aria-label="Coût et durée">

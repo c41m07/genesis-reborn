@@ -1,6 +1,6 @@
 {# Projection et valeur acquise viennent du catalogue ; ici on ne recompose ni taux net ni production. #}
 {% set effects = maximumPending ? card.queued_benefits : card.benefits %}
-{% set effects = d.slug == 'tactical_intelligence' ? effects : effects|slice(0, 1) %}
+{% set effects = d.slug in ['tactical_intelligence', 'cryogenic_reserves'] ? effects : effects|slice(0, 1) %}
 {% set achieved = card.maximum and not maximumPending %}
 <div class="core-catalogue-effects d-grid">
     <div class="core-catalogue-gain d-grid align-items-baseline{{ achieved ? ' is-achieved' : '' }}" data-catalogue-main-gain>

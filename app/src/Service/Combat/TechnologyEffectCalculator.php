@@ -15,6 +15,26 @@ final class TechnologyEffectCalculator
     {
         return $this->apply($defenses,$levels,$universe,['all_combat_units']);
     }
+    /** Profil de défense partagé par le combat et les fiches ; conserve la base fournie. */
+    public function groundDefenseProfile(array $definition, array $levels, Universe $universe, array $fortressLevels): array
+    {
+        $definition = $this->applyToDefenses([$definition], $levels, $universe)[0];
+        $base = $this->catalog->getForUniverse($universe, 'buildings', 'fortress');
+        $fortress = $base['effect'] ?? [];
+        if (($fortress['targets'] ?? null) === 'ground_defenses' && ($fortress['stat'] ?? null) === 'hp') {
+            $bonus = GameCatalog::infrastructureBonus($fortressLevels, (float) ($fortress['max_bonus'] ?? 25),
+                (int) ($base['max_level'] ?? 25), $this->catalog->rules()['building_level_growth'] ?? []);
+            $definition['hp'] *= 1 + $bonus / 100;
+        }
+        return $definition;
+    }
+
+    public function defenseRebuildPercent(array $levels): float
+    {
+        $definition = $this->catalog->get('technologies', 'automated_defense_repair');
+        return $this->catalog->technologyBonus($definition, $levels, (float) ($this->catalog->rules()['defense_rebuild_max_percent'] ?? 40));
+    }
+
     private function apply(array $units,array $levels,Universe $universe,array $targets):array
     {
         foreach($levels as $slug=>$rankLevels){

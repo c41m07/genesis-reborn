@@ -82,6 +82,21 @@ final class CatalogueQueuedBenefitsTest extends TestCase
         self::assertSame('Accès permanent dans cet univers', $unlock['rows'][0]['after_queue']);
     }
 
+    public function testBuildingProjectionSeparatesAcquiredAndPlannedStorage(): void
+    {
+        $definition = $this->catalog->withTier($this->catalog->get('buildings', 'storage_metal'), 'basic');
+        $acquired = ['storage_metal' => ['basic' => 1]];
+        $queued = ['storage_metal' => ['basic' => 2, 'intermediate' => 1]];
+        $projection = $this->insights->buildingProjection($definition, $this->planet, $acquired, $queued, 3, $this->context);
+        self::assertTrue($projection['has_queue']);
+        self::assertSame(3, $projection['target']);
+        [$stock, $protected] = $projection['rows'];
+        self::assertGreaterThan($stock['acquired'], $stock['after_queue']);
+        self::assertGreaterThan($stock['after_queue'], $stock['after_target']);
+        self::assertEqualsWithDelta($stock['acquired'] * .1, $protected['acquired'], 1e-8);
+        self::assertEqualsWithDelta($stock['after_target'] * .1, $protected['after_target'], 1e-8);
+    }
+
     public function testLaboratoryShipyardAndBunkerDoNotAddQueuedBonuses(): void
     {
         foreach (['lab'=>'Réduction du temps de recherche', 'shipyard'=>'Réduction du temps de construction des vaisseaux', 'fortress'=>'Structure supplémentaire des défenses'] as $slug => $label) {

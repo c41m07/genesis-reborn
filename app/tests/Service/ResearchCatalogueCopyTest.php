@@ -62,7 +62,7 @@ final class ResearchCatalogueCopyTest extends KernelTestCase
         self::assertContains('calcul-voyage', array_column($wiki->search('consommation en trajet −50 %'), 'id'));
 
         $twig = self::getContainer()->get('twig');
-        $html = $twig->render('ui/research_projection.html.twig', ['projection' => [
+        $html = $twig->render('ui/catalogue_level_projection.html.twig', ['projection' => [
             'has_queue' => true, 'target' => 7,
             'rows' => [['label' => 'Précision', 'unit' => '%', 'acquired' => 0.48, 'after_queue' => 0.72, 'after_target' => 0.84]],
         ]]);

@@ -61,6 +61,17 @@ final class ColonyView
             return ['membership' => $membership, 'planet' => $planet, 'technology_tree' => $this->insights->tree($buildings, $technologies, $membership, $planet)];
         }
         $planetQueue = $this->repo->queue($planet);
+        $queuedBuildingLevels = [];
+        if ($section === 'buildings') {
+            foreach ($planetQueue as $item) {
+                if ($item->queueType === 'building' && $item->itemLevel !== null) {
+                    $queuedBuildingLevels[$item->itemSlug][$item->tier] = max(
+                        $queuedBuildingLevels[$item->itemSlug][$item->tier] ?? 0,
+                        $item->itemLevel,
+                    );
+                }
+            }
+        }
         $idleFleets = $section === 'ships' ? $this->repo->all(Fleet::class, ['homePlanet' => $planet, 'playerUniverse' => $membership, 'status' => 'idle']) : [];
         $shipRows = $idleFleets === [] ? [] : $this->repo->all(FleetShip::class, ['fleet' => $idleFleets]);
         $ships = [];
@@ -245,20 +256,28 @@ final class ColonyView
                             $benefitTechnologies[$slug][$rank] = max($technologies[$slug][$rank] ?? 0, $queuedLevel);
                         }
                     }
-                    $benefits = $this->insights->benefits($definition, $group, $maximum ? null : $target, $planet, $buildings, $maximum ? $technologies : $benefitTechnologies, $productionContext);
+                    $benefitBuildings = $buildings;
+                    if ($group === 'buildings' && isset($queuedBuildingLevels[$slug])) {
+                        foreach ($queuedBuildingLevels[$slug] as $rank => $queuedLevel) {
+                            $benefitBuildings[$slug][$rank] = max($buildings[$slug][$rank] ?? 0, $queuedLevel);
+                        }
+                    }
+                    $benefits = $this->insights->benefits($definition, $group, $maximum ? null : $target, $planet, $maximum ? $buildings : $benefitBuildings, $maximum ? $technologies : $benefitTechnologies, $productionContext);
                     // Le résultat acquis reste celui du rang réellement installé. Un dernier niveau dans la
                     // file se présente comme une projection, jamais comme un bonus déjà actif.
                     $queuedBenefits = $maximum && $queued !== null && $level < $maxLevel
-                        ? $this->insights->benefits($definition, $group, $target - 1, $planet, $buildings, $benefitTechnologies, $productionContext)
+                        ? $this->insights->benefits($definition, $group, $target - 1, $planet, $benefitBuildings, $benefitTechnologies, $productionContext)
                         : [];
                     $targets[$slug][$tier] = $target;
                     $cards[$group][] = [
                         'filter_category' => $this->filters->category($group, $base),
                         'details' => $this->details->describe($definition, $group, $target, $planet, $buildings, $technologies, $productionContext),
                         'benefits' => $benefits,
-                        'research_projection' => $group === 'technologies'
-                            ? $this->insights->researchProjection($definition, $planet, $technologies, $queuedResearchLevels, $maximum ? null : $target)
-                            : null,
+                        'level_projection' => match ($group) {
+                            'technologies' => $this->insights->researchProjection($definition, $planet, $technologies, $queuedResearchLevels, $maximum ? null : $target),
+                            'buildings' => $this->insights->buildingProjection($definition, $planet, $buildings, $queuedBuildingLevels, $maximum ? null : $target, $productionContext),
+                            default => null,
+                        },
                         'queued_benefit' => $queuedBenefits[0] ?? null,
                         'queued_benefits' => $queuedBenefits,
                         'definition' => $definition,

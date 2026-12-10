@@ -14,7 +14,7 @@ final class WikiManual
 
     public function __construct(
         #[Autowire('%kernel.project_dir%')] private readonly string $projectDirectory,
-        private readonly ResearchReference $researchReference,
+        private readonly CatalogueReference $catalogueReference,
     ) {}
 
     /** @return list<array{id:string,title:string,part:string,preview?:string}> */
@@ -43,7 +43,7 @@ final class WikiManual
     public function chapter(string $id): ?array
     {
         foreach ($this->sections() as $section) {
-            if ($section['id'] === $id) return $this->researchReference->enrich($section);
+            if ($section['id'] === $id) return $this->catalogueReference->enrich($section);
         }
         return null;
     }
@@ -54,7 +54,7 @@ final class WikiManual
         if ($query === '') return [];
         $results = [];
         foreach ($this->sections() as $section) {
-            $section = $this->researchReference->enrich($section);
+            $section = $this->catalogueReference->enrich($section);
             // Conserver le périmètre de recherche historique, y compris les calculs repliés et les identifiants.
             if (mb_stripos(json_encode($section, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $query) === false) continue;
             $texts = [$section['title'], ...$section['paragraphs'], ...($section['steps'] ?? [])];

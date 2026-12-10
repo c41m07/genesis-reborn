@@ -48,7 +48,7 @@ test('La fiche du laboratoire indique le bonus cumulé acquis quand un rang est 
   await page.setViewportSize({ width: 1366, height: 768 });
   await open();
   await expect(panel).toContainText('Niveau maximum atteint');
-  await expect(panel.getByRole('table', { name: 'Effet cumulé des rangs' }).getByRole('columnheader')).toHaveText(['Effet', 'Actuellement']);
+  await expect(panel.getByRole('table', { name: 'Effet cumulé des rangs' }).getByRole('columnheader')).toHaveText(['Effet', 'Acquis']);
   await expect(bonus.getByRole('cell')).toHaveText('31,65 %');
   await expect(panel.getByRole('heading', { name: /Gain du niveau/ })).toHaveCount(0);
   await expect(panel.getByRole('region', { name: 'Coût et durée' })).toHaveCount(0);
@@ -77,7 +77,7 @@ test('La fiche du laboratoire indique le bonus cumulé acquis quand un rang est 
   await open();
   await expect(panel).toContainText('Maximum en file');
   await expect(panel).not.toContainText('Niveau maximum atteint');
-  await expect(bonus.getByRole('cell')).toHaveText('30,53 %');
+  await expect(bonus.getByRole('cell')).toHaveText(['30,53 %', '31,65 %']);
   await expect(panel.getByRole('heading', { name: /Gain du niveau/ })).toHaveCount(0);
   await close();
 });
@@ -99,7 +99,7 @@ test('À la limite, le tableau des docks et des recherches conserve tous les eff
     await opener.press('Enter');
     await expect(dialog).toBeVisible();
     const table = dialog.getByRole('table', { name: 'Effet cumulé des rangs' });
-    const headers = section === 'buildings' ? ['Effet', 'Actuellement'] :
+    const headers = section === 'buildings' ? ['Effet', 'Acquis'] :
       (slug === 'vector_propulsion' ? ['Effet', 'Acquis', 'Après la file'] : ['Effet', 'Acquis']);
     await expect(table.getByRole('columnheader')).toHaveText(headers);
     return { table, dialog, close: async () => {
