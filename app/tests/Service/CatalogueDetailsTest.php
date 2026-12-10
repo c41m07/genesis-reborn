@@ -44,7 +44,14 @@ final class CatalogueDetailsTest extends KernelTestCase
             $details=$this->describe($group,$base['slug'],$tier);
             self::assertNotEmpty($details['intro'],$base['slug']);self::assertNotEmpty($details['scope']);self::assertNotEmpty($details['sections']);
             foreach($details['sections'] as $section){self::assertNotEmpty($section['title']);self::assertTrue($section['rows']!==[]||$section['paragraphs']!==[]);}
-            if(in_array($group,['ships','defenses'],true))self::assertCount(isset($base['secondary_attack'])?8:7,$details['performance']);
+            if (in_array($group, ['ships', 'defenses'], true)) {
+                $definition = $this->catalog->getTierForUniverse($this->planet->solarSystem->galaxy->universe, $group, $base['slug'], $tier);
+                $mobile = $group === 'ships' && ($definition['mobile'] ?? true);
+                $labels = array_column($details['performance'], 'label');
+                self::assertCount(7 + (isset($definition['secondary_attack']) ? 1 : 0) + ($mobile ? 7 : 0), $labels);
+                self::assertSame($mobile, in_array('Vitesse locale', $labels, true));
+                self::assertSame($mobile, in_array('Vitesse intersystème', $labels, true));
+            }
             ++$count;
         }
         self::assertSame(157,$count);
@@ -67,7 +74,7 @@ final class CatalogueDetailsTest extends KernelTestCase
         };
 
         self::assertStringContainsString('armes principales et secondaires', $paragraphs('technologies', 'rapid_fire_cycle'));
-        self::assertStringContainsString('tir secondaire supplémentaire', $paragraphs('ships', 'battleship'));
+        self::assertStringContainsString('Le Séquenceur de salves peut accorder des tirs bonus aux deux armes', $paragraphs('ships', 'battleship'));
         $transport = $paragraphs('ships', 'transport');
         self::assertStringContainsString('vos colonies dans une autre galaxie', $transport);
         self::assertStringContainsString('corridor ouvert', $transport);
@@ -304,9 +311,12 @@ final class CatalogueDetailsTest extends KernelTestCase
 
     public function testStorageShowsActualProtectionAndProbeDocumentsMissionConsumption():void
     {
-        $section=$this->describe('buildings','storage_metal','intermediate',1)['sections'][0];
-        $rows=array_column($section['rows'],null,'label');
-        self::assertEqualsWithDelta(12562.5,$rows['Protection supplémentaire']['value'],.000001);
+        $section = $this->describe('buildings', 'storage_metal', 'intermediate', 1)['sections'][0];
+        self::assertStringContainsString('10 % de la capacité totale', implode(' ', $section['paragraphs']));
+        $definition = $this->catalog->getTierForUniverse($this->planet->solarSystem->galaxy->universe, 'buildings', 'storage_metal', 'intermediate');
+        $insights = self::getContainer()->get(CatalogueInsights::class);
+        $rows = array_column($insights->benefits($definition, 'buildings', 1, $this->planet, [], []), null, 'short_label');
+        self::assertEqualsWithDelta(12562.5, $rows['Seuil protégé']['after'] - $rows['Seuil protégé']['before'], .000001);
         $probe=$this->describe('ships','probe');$all=implode(' ',array_merge(...array_column($probe['sections'],'paragraphs')));
         self::assertStringContainsString('Toutes les sondes envoyées en espionnage sont consommées',$all);
         self::assertStringContainsString('sans escorte',$all);

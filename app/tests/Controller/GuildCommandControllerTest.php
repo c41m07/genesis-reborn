@@ -182,7 +182,27 @@ final class GuildCommandControllerTest extends WebTestCase
         // Avec son propre Centre construit, l’officier rival ne peut pas ouvrir le plan de la première guilde.
         $opponent = $this->em->find(PlayerUniverse::class, $opponent->id);
         $rivalHall = $halls->contribute($opponent, $rivals->id, $target->id, 0, ['hydrogen' => 32]);
-        $rivalHall = $halls->place($opponent, $rivals->id, $target->solarSystem->id, $rivalHall->revision);
+        // Le tirage des planètes mères peut placer les deux joueurs dans le même système.
+        $rivalSystem = $target->solarSystem;
+        if ($rivalSystem->id === $home->solarSystem->id) {
+            $rivalSystemId = $this->em->getConnection()->fetchOne(
+                'SELECT s.id FROM solar_system s WHERE s.galaxy_id = ? AND s.id <> ?'
+                . ' AND NOT EXISTS (SELECT 1 FROM planet p WHERE p.solar_system_id = s.id AND p.position = 0)'
+                . ' ORDER BY s.id LIMIT 1',
+                [$home->solarSystem->galaxy->id, $home->solarSystem->id],
+            );
+            self::assertNotFalse($rivalSystemId);
+            $rivalSystem = $this->em->find(\App\Entity\SolarSystem::class, (int) $rivalSystemId);
+            $discovery = $this->em->getRepository(PlayerDiscovery::class)->findOneBy(['playerUniverse' => $opponent, 'solarSystem' => $rivalSystem]);
+            if ($discovery === null) {
+                $discovery = new PlayerDiscovery();
+                $discovery->playerUniverse = $opponent;
+                $discovery->solarSystem = $rivalSystem;
+                $this->em->persist($discovery);
+                $this->em->flush();
+            }
+        }
+        $rivalHall = $halls->place($opponent, $rivals->id, $rivalSystem->id, $rivalHall->revision);
         $command = new GuildHallBuilding();
         $command->hall = $rivalHall;
         $command->slug = GuildHallBuilding::COMMAND;
