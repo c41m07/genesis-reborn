@@ -197,20 +197,13 @@ variables obligatoires absentes ou vides. Ce contrôle vérifie leur présence.
 La réception des mails et la validité du lien de confirmation se vérifient
 avec un compte de test après la livraison.
 
-## Installer les outils d’exploitation séparément
+## Installation des outils d’exploitation
 
-Le workflow SSH transfère le Compose, le script de déploiement, la page de maintenance et les quatre outils de sauvegarde dans un dossier temporaire privé. Après validation de la sauvegarde, le script installe les outils dans `deploy-tools/scripts/`. Il ne synchronise pas un
-checkout complet, le Makefile ou les autres scripts hôte. La présence de commandes
-dans le dépôt ne signifie donc pas leur installation sur l’Alpha.
+Le workflow SSH transfère le Compose, le script de déploiement, la page de maintenance et les cinq outils de sauvegarde dans un dossier temporaire privé. Après validation de la sauvegarde préalable, le script installe les outils dans `deploy-tools/scripts/`.
 
-Pour activer les sauvegardes planifiées, les demandes administratives et les alertes, l’opérateur doit installer une version
-cohérente de `scripts/db-backup.sh`, `scripts/db-restore.sh`,
-`scripts/backup-tools.py` et `scripts/operations-check.sh`, en conservant leur
-arborescence et leurs chemins configurés. Vérifier leurs prérequis (Python 3,
-Bash, outils GNU et `flock`), droits, configuration privée et codes de sortie.
-Consulter les guides [sauvegardes](SAUVEGARDES.md), [alertes](EXPLOITATION.md) et
-[signaux](EXPLOITATION.md) avant de créer les jobs de l’hôte. Aucun cron,
-destinataire privé ou secret n’est installé par la seule livraison de l’image.
+Une fois le HTTPS public validé et la rotation terminée, le déploiement initialise la copie quotidienne et vérifie sa programmation à 01 h UTC. Un échec à cette étape laisse le jeu en ligne et fait échouer le workflow. Prévoir Bash, Python 3, les outils GNU, `flock`, Docker et un service Debian `cron` actif accessible au compte de déploiement. [Vérifier la première copie et le passage quotidien](SAUVEGARDES.md#sauvegarde-quotidienne-sur-le-vps).
+
+Pour activer les demandes administratives et les alertes, installer leurs scripts hôte et configurer leurs tâches séparément. Consulter les guides des [sauvegardes](SAUVEGARDES.md) et de [supervision](EXPLOITATION.md).
 Les envois externes restent désactivés tant que leur configuration n’est pas
 explicitement activée et leur réception vérifiée par l’opérateur.
 
