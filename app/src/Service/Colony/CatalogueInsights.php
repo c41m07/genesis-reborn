@@ -286,7 +286,9 @@ final class CatalogueInsights
         if ($type === 'intergalactic_navigation') {
             return [[
                 'label' => 'Accès aux corridors ouverts',
+                'short_label' => 'Corridors ouverts',
                 'text' => ($afterRanks[$tier] ?? 0) >= 1 ? 'Accès permanent dans cet univers' : 'Non acquis',
+                'short_text' => ($afterRanks[$tier] ?? 0) >= 1 ? 'Accès permanent' : 'Non acquis',
             ]];
         }
         if (in_array($slug, ['signature_masking', 'intelligence_countermeasures', 'tactical_intelligence'], true)) {
@@ -304,16 +306,19 @@ final class CatalogueInsights
             if ($slug === 'tactical_intelligence') {
                 return [[
                     'label' => 'Score de renseignement de vos sondes',
+                    'short_label' => 'Vos sondes',
                     'before' => $before,
                     'after' => $after,
                     'unit' => 'points',
                 ], [
                     'label' => 'Score de renseignement des sondes adverses',
+                    'short_label' => 'Sondes adverses',
                     'before' => -$before,
                     'after' => -$after,
                     'unit' => 'points',
                 ], [
                     'label' => 'Préavis théorique des attaques entrantes',
+                    'short_label' => 'Préavis d’attaque',
                     'before' => \App\Service\Fleet\AttackDetection::warningSeconds(array_sum($ranks), PHP_INT_MAX) / 60,
                     'after' => \App\Service\Fleet\AttackDetection::warningSeconds(array_sum($afterRanks), PHP_INT_MAX) / 60,
                     'unit' => 'min',
@@ -323,6 +328,7 @@ final class CatalogueInsights
             $sign = $slug === 'signature_masking' ? -1 : 1;
             return [[
                 'label' => $slug === 'signature_masking' ? 'Risque de détection de vos sondes' : 'Détection des sondes adverses',
+                'short_label' => $slug === 'signature_masking' ? 'Risque de détection' : 'Détection adverse',
                 'before' => $sign * $weight * $before,
                 'after' => $sign * $weight * $after,
                 'unit' => 'points de %',
@@ -361,6 +367,13 @@ final class CatalogueInsights
                 };
                 $result[] = [
                     'label' => $stat === 'signature' ? $label : trim($label . ' ' . $scope),
+                    'short_label' => match ($stat) {
+                        'fuel_capacity' => 'Capacité du réservoir',
+                        'speed_system' => 'Vitesse locale',
+                        'speed_galaxy' => 'Vitesse intersystème',
+                        'signature' => 'Signature',
+                        default => $label,
+                    },
                     'before' => $before * $factor,
                     'after' => $after * $factor,
                     'unit' => $formula === 'percent' ? '%' : '',
@@ -369,6 +382,7 @@ final class CatalogueInsights
             if (isset($effect['travel_fuel_reduction_max'])) {
                 $result[] = [
                     'label' => 'Économie de carburant en trajet (hors orbite)',
+                    'short_label' => 'Économie de carburant',
                     'before' => 100 * $this->catalog->travelFuelResearchReduction($definition, $ranks),
                     'after' => 100 * $this->catalog->travelFuelResearchReduction($definition, $afterRanks),
                     'unit' => '%',
@@ -387,8 +401,16 @@ final class CatalogueInsights
                 ['cost_discount', 'ships'] => 'Réduction du coût de construction des vaisseaux',
                 default => $type === 'time_discount' ? 'Réduction du temps de construction' : 'Réduction du coût de construction',
             };
+            $shortLabel = match ([$type, $effect['targets'] ?? '']) {
+                ['time_discount', 'buildings'] => 'Temps de chantier',
+                ['cost_discount', 'buildings'] => 'Bâtiments moins chers',
+                ['time_discount', 'ships'] => 'Assemblage plus rapide',
+                ['cost_discount', 'ships'] => 'Vaisseaux moins chers',
+                default => $type === 'time_discount' ? 'Construction plus rapide' : 'Économie à la construction',
+            };
             return [[
                 'label' => $label,
+                'short_label' => $shortLabel,
                 'before' => $before,
                 'after' => $after,
                 'unit' => '%',
@@ -398,6 +420,7 @@ final class CatalogueInsights
             $cap = (float) ($effect['max_bonus'] ?? 0.5);
             return [[
                 'label' => 'Chance de tir supplémentaire',
+                'short_label' => 'Chance de tir bonus',
                 'before' => $this->catalog->technologyBonus($definition, $ranks, $cap) * 100,
                 'after' => $this->catalog->technologyBonus($definition, $afterRanks, $cap) * 100,
                 'unit' => '%',
@@ -407,6 +430,7 @@ final class CatalogueInsights
             $cap = (float) ($this->catalog->rules()['defense_rebuild_max_percent'] ?? 40);
             return [[
                 'label' => 'Reconstruction des défenses détruites',
+                'short_label' => 'Défenses reconstruites',
                 'before' => $this->catalog->technologyBonus($definition, $ranks, $cap),
                 'after' => $this->catalog->technologyBonus($definition, $afterRanks, $cap),
                 'unit' => '%',
@@ -418,6 +442,7 @@ final class CatalogueInsights
             $after = GameCatalog::colonyLimit($afterRanks, $effect, $limit);
             return [[
                 'label' => 'Limite totale de planètes',
+                'short_label' => 'Limite de planètes',
                 'before' => $before,
                 'after' => $after,
                 'unit' => 'planètes',

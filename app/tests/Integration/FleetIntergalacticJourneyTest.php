@@ -642,7 +642,7 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         $this->client->request('GET', $research);
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains($card.' .catalogue-level-badge', 'Max. 1');
-        self::assertSelectorTextContains($card, 'Accès permanent dans cet univers');
+        self::assertSelectorTextContains($card, 'Accès permanent');
         self::assertSelectorNotExists($card.' form[action$="/construire"]');
         self::assertSame(1, $this->em->getRepository(PlayerTechnology::class)->count(['slug' => IntergalacticDeparturePolicy::TECHNOLOGY, 'level' => 1]));
 

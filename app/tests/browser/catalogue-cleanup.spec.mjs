@@ -53,6 +53,24 @@ test('Le catalogue affiche les gains par niveau, consommations et tourelles spé
 
   await page.goto(planetPath+'?section=technologies');
   await expect(page.locator('.building-rank')).toHaveCount(57);
+  const condensedLabels = {
+    'engineering_foundations-basic': ['Temps de chantier'],
+    'nanomaterial_synthesis-basic': ['Bâtiments moins chers'],
+    'naval_engineering-basic': ['Vaisseaux moins chers'],
+    'cryogenic_reserves-superior': ['Capacité du réservoir', 'Économie de carburant'],
+  };
+  for (const [rank, expected] of Object.entries(condensedLabels)) {
+    const labels = page.locator('#item-'+rank+' [data-catalogue-main-gain] .core-catalogue-gain-label');
+    await expect(labels).toHaveText(expected);
+    for (const label of await labels.all()) {
+      expect(await label.evaluate(node => {
+        const text = document.createRange();
+        text.selectNodeContents(node);
+        return text.getClientRects().length;
+      })).toBe(1);
+    }
+  }
+  await expect(page.locator('#item-cryogenic_reserves-superior .core-catalogue-gain-label').last()).toHaveAttribute('title', /hors orbite/);
   const researchBenefits=page.locator('#item-engineering_foundations-basic .card-benefits');
   await expect(researchBenefits).not.toHaveAttribute('open');
   await researchBenefits.locator('summary').press('Space');

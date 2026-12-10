@@ -38,8 +38,10 @@ final class CatalogCardsControllerTest extends WebTestCase
             if ($group === 'technologies') {
                 foreach (['basic', 'intermediate', 'superior'] as $tier) {
                     $effects = $crawler->filter('#item-tactical_intelligence-'.$tier.' [data-catalogue-main-gain]');
-                    self::assertStringContainsString('Score de renseignement des sondes adverses', $effects->text());
-                    self::assertStringContainsString('Préavis théorique des attaques entrantes', $effects->text());
+                    $labels = $effects->filter('.core-catalogue-gain-label');
+                    self::assertSame(['Vos sondes', 'Sondes adverses', 'Préavis d’attaque'], $labels->each(static fn ($label) => $label->text()));
+                    self::assertSame('Score de renseignement des sondes adverses', $labels->eq(1)->attr('title'));
+                    self::assertSame('Préavis théorique des attaques entrantes', $labels->eq(2)->attr('title'));
                 }
             }
             $card = $crawler->filter('#item-'.$slug.'-basic .card-body');
