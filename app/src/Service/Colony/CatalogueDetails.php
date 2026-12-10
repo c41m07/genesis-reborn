@@ -349,15 +349,7 @@ final class CatalogueDetails
             ? $this->technologyEffects->groundDefenseProfile($itemDefinition, $technologies, $universe, $buildings['fortress'] ?? [])
             : $this->technologyEffects->applyToShips([$itemDefinition], $technologies, $universe)[0];
         $performance = [];
-        $stats = $defense ? CatalogueDefenseStats::PERFORMANCE : [
-            'base_attack' => ['Attaque principale par tir', ''],
-            'hp' => ['Structure maximale', ''],
-            'shield' => ['Bouclier maximal', ''],
-            'precision' => ['Précision', 'points'],
-            'tracking' => ['Suivi de cible', 'points'],
-            'evasion' => ['Esquive', 'points'],
-            'signature' => ['Signature', ''],
-        ];
+        $stats = CatalogueEffectLabels::UNIT_COMBAT;
         foreach ($stats as $key => [$label, $unit]) {
             $performance[] = [
                 'label' => $label,
@@ -371,7 +363,7 @@ final class CatalogueDetails
                 'label' => CatalogueShipStats::SECONDARY_ATTACK,
                 'base' => (float) $itemDefinition['secondary_attack'],
                 'effective' => (float) $effective['secondary_attack'],
-                'unit' => '',
+                'unit' => 'par tir',
             ];
         }
         if (!$defense && ($itemDefinition['mobile'] ?? true)) {
@@ -383,7 +375,7 @@ final class CatalogueDetails
         $armed = (float) ($itemDefinition['base_attack'] ?? 0) > 0;
         $sections = [];
         $combatRows = $defense
-            ? [['label' => CatalogueDefenseStats::MAIN_SHOTS, 'text' => $armed ? $effective['shots_min'] . '–' . $effective['shots_max'] : 'Aucun']]
+            ? [['label' => CatalogueDefenseStats::MAIN_SHOTS, 'text' => $armed ? $effective['shots_min'] . '–' . $effective['shots_max'] . ' par round' : 'Aucun']]
             : CatalogueShipStats::armamentDetails($effective);
         if ($defense && ($extraShot = CatalogueDefenseStats::extraShotBenefit($effective)) !== null) {
             $combatRows[] = $extraShot;
@@ -451,12 +443,12 @@ final class CatalogueDetails
             $state = $this->economicUnits->state($planet, $buildings, $context?->economicInventory)[$itemDefinition['slug']][$tier];
             $building = $this->catalog->getForUniverse($universe, 'buildings', $economic['capacity_building']);
             $sections[] = $this->section('Production et places locales', [
-                'La production par unité active inclut la position de cette colonie, l’univers et les événements en cours. Elle est en pause pendant les vacances ; le stockage limite les gains crédités. Aucun entretien supplémentaire.',
+                'La production tient compte de la position de la planète, de l’univers et des événements en cours. Elle est en pause pendant les vacances ; le stockage limite les gains crédités. Aucun entretien supplémentaire.',
                 $economic['slots_per_level'].' place(s) par niveau de '.$building['label'].' du même rang. Les unités sans place sont conservées sans produire ; les places réservées ne peuvent pas être prises par une nouvelle construction.',
                 ($itemDefinition['mobile'] ?? true) ? 'Le Stationnement réserve les places sur une autre de vos colonies. Les récolteurs ne produisent pas en vol et n’ont pas de soute de fret.' : 'La construction réserve une place jusqu’au déploiement local du satellite.',
                 'Ces unités ne tirent pas et défendent leur colonie sans évacuation automatique. La production cesse à l’application des pertes à la clôture du combat.',
             ], [
-                ['label'=>'Production par unité active sur cette colonie','value'=>$this->resources->economicUnitRate($planet, $itemDefinition, $context) * 3600, 'unit'=>$economic['resource']==='hydrogen'?'H / h':'E / h'],
+                ['label'=>CatalogueEffectLabels::UNIT_PRODUCTION,'value'=>$this->resources->economicUnitRate($planet, $itemDefinition, $context) * 3600, 'unit'=>$economic['resource']==='hydrogen'?'H / h':'E / h'],
                 ['label'=>'Places de ce rang','value'=>$state['capacity'],'unit'=>'places'],
                 ['label'=>'Unités actives','value'=>$state['active'],'unit'=>'unités'],
                 ['label'=>'Places réservées','value'=>$state['reserved'],'unit'=>'places'],
@@ -465,7 +457,7 @@ final class CatalogueDetails
         }
         $countered = $defense ? CatalogueDefenseStats::counteredShipLabels($this->catalog, $itemDefinition) : [];
         $intro = $defense
-            ? ($countered ? 'Défense fixe spécialisée contre ' . implode(', ', $countered) . '. Elle peut aussi tirer sur d’autres cibles.' : 'Défense fixe de votre colonie.')
+            ? ($countered ? 'Défense fixe spécialisée contre ' . implode(', ', $countered) . '. Elle peut aussi tirer sur d’autres cibles.' : 'Défense fixe.')
             : match ($itemDefinition['slug']) {
             'probe' => 'Sonde non armée pour découvrir des systèmes et espionner des planètes connues.',
             'colony_ship' => 'Vaisseau de soutien permettant de fonder une colonie ou d’accompagner une conquête.',
@@ -475,7 +467,7 @@ final class CatalogueDetails
         };
         return [
             'intro' => $intro,
-            'scope' => $defense ? 'Défense de cette colonie · réserve propre à ce rang' : 'Vaisseau de votre empire · réserve propre à ce rang',
+            'scope' => $defense ? 'Défense fixe · stock par rang' : 'Vaisseau · stock par rang',
             ...($defense ? ['defense_counter_targets' => $countered] : []),
             'sections' => $sections,
             'performance' => $performance,

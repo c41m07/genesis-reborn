@@ -1,13 +1,13 @@
 {# Une caractéristique par unité, avec les bonus déjà calculés par le catalogue. #}
 {% set positive = card.benefits|filter(item => item.value is defined and item.value > 0) %}
-{% set preferred = d.economic_unit is defined ? (card.benefits|filter(item => item.stat|default('') == 'economic_production')|first) : (positive|filter(item => card.filter_category == 'transport' ? item.stat|default('') == 'cargo_capacity' or item.label == 'Capacité de soute' : item.stat|default('') == 'base_attack' or item.label == 'Attaque')|first) %}
+{% set preferred = d.economic_unit is defined ? (card.benefits|filter(item => item.stat|default('') == 'economic_production')|first) : (positive|filter(item => card.filter_category == 'transport' ? item.stat|default('') == 'cargo_capacity' or item.label == 'Capacité de soute' : item.stat|default('') == 'base_attack')|first) %}
 {% set preferred = preferred ?: (positive|filter(item => item.stat|default('') == 'speed_system')|first) %}
 {% set benefit = preferred ?: (positive|first) %}
 {% if benefit %}
     {% set benefit = benefit.summary|default(benefit) %}
     <div class="core-catalogue-gain d-grid align-items-baseline core-unit-gain" data-catalogue-main-gain>
         <div class="core-catalogue-gain-row">
-            <span class="core-catalogue-gain-label"{% if benefit.description is defined or benefit.short_label is defined %} title="{{ benefit.description|default(benefit.label) }}"{% endif %}>{{ benefit.short_label|default(benefit.label) }}{% if benefit.label == 'Attaque' %} par tir{% endif %}</span>
+            <span class="core-catalogue-gain-label"{% if benefit.description is defined or benefit.short_label is defined %} title="{{ benefit.description|default(benefit.label) }}"{% endif %}>{{ benefit.short_label|default(benefit.label) }}</span>
             <strong>{% include 'ui/catalogue_benefit_value.html.twig' with {benefit:benefit} only %}</strong>
         </div>
     </div>

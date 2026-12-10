@@ -62,7 +62,7 @@ final class ShipCataloguePresentationTest extends KernelTestCase
                 if ($definition['mobile'] ?? true) {
                     $quote = $movement->quoteDistances(7, 13, false, [$stats + ['quantity' => 1]], 1, 1, 'proportional', 1);
                     self::assertEqualsWithDelta(
-                        7 * $cardRows['Carburant dans le système']['value'] + 13 * $cardRows['Carburant entre systèmes']['value'],
+                        7 * $cardRows['Carburant local']['value'] + 13 * $cardRows['Carburant intersystème']['value'],
                         $quote['one_way_fuel'],
                         1e-9,
                     );
@@ -89,7 +89,7 @@ final class ShipCataloguePresentationTest extends KernelTestCase
                     ];
                     $sheetHtml = $twig->render('ui/catalogue_info.html.twig', $contextData);
                     $cardHtml = $twig->render('ui/catalogue_benefits.html.twig', $contextData);
-                    foreach ([CatalogueShipStats::PRIMARY_ATTACK, CatalogueShipStats::SECONDARY_ATTACK, CatalogueShipStats::EXTRA_SHOT_CHANCE, 'Cibles secondaires', 'Carburant entre systèmes', 'Vitesse intersystème'] as $text) {
+                    foreach ([CatalogueShipStats::PRIMARY_ATTACK, CatalogueShipStats::SECONDARY_ATTACK, CatalogueShipStats::EXTRA_SHOT_CHANCE, 'Cibles secondaires', 'Carburant intersystème', 'Vitesse intersystème'] as $text) {
                         self::assertStringContainsString($text, $sheetHtml);
                         self::assertStringContainsString($text, $cardHtml);
                     }
@@ -109,7 +109,7 @@ final class ShipCataloguePresentationTest extends KernelTestCase
             'secondary_attack' => 1, 'secondary_shots_min' => 2, 'secondary_target_category' => 'heavy',
         ]), null, 'label');
         self::assertEqualsWithDelta(60.0, $rows[CatalogueShipStats::EXTRA_SHOT_CHANCE]['value'], 1e-10);
-        self::assertSame('2–2', $rows['Tirs secondaires par round']['text']);
+        self::assertSame('2–2 par round', $rows['Tirs secondaires']['text']);
         self::assertSame('Vaisseaux lourds', $rows['Cibles secondaires']['text']);
     }
 }

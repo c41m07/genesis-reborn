@@ -82,11 +82,12 @@ button,.primary,.secondary,summary,.galaxy-spy-link{min-height:24px}
 /* Boîte de caractéristiques des vaisseaux et défenses : titre au-dessus, deux stats par ligne */
 .catalog-card.card--ships .card-benefits,.catalog-card.card--defenses .card-benefits{display:block;margin:0 0 13px;padding:10px}
 .catalog-card.card--ships .card-benefits>summary,.catalog-card.card--defenses .card-benefits>summary{font-size:10px;color:#a9c6b5}
-.catalog-card.card--ships .card-benefits-content,.catalog-card.card--defenses .card-benefits-content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
-.catalog-card.card--ships .card-benefits-content>div,.catalog-card.card--defenses .card-benefits-content>div{min-width:0;margin:0;padding:8px 9px;border:1px solid #3e604d66;border-radius:4px;background:#19372b33}
+.catalog-card.card--ships .card-benefits-content,.catalog-card.card--defenses .card-benefits-content{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:7px;margin-top:10px}
+.catalog-card.card--ships .card-benefits-content>div,.catalog-card.card--defenses .card-benefits-content>div{display:flex;flex-wrap:wrap;column-gap:8px;row-gap:2px;min-width:0;margin:0;padding:8px 9px;border:1px solid #3e604d66;border-radius:4px;background:#19372b33}
 .catalog-card.card--ships .card-benefits-content>div+div,.catalog-card.card--defenses .card-benefits-content>div+div{margin-top:0}
 .catalog-card.card--ships .card-benefits-content span,.catalog-card.card--defenses .card-benefits-content span{font-size:9px;color:#a9c6b5;line-height:1.35}
-.catalog-card.card--ships .card-benefits-content strong,.catalog-card.card--defenses .card-benefits-content strong{overflow-wrap:anywhere;font-size:11px;margin-top:4px;color:#c7e9d5}
+.catalog-card.card--ships .card-benefits-content>div>span,.catalog-card.card--defenses .card-benefits-content>div>span{flex:1 0 auto;max-width:100%}
+.catalog-card.card--ships .card-benefits-content strong,.catalog-card.card--defenses .card-benefits-content strong{overflow-wrap:anywhere;font-size:11px;margin-top:0;color:#c7e9d5}
 .catalog-card.card--ships .card-benefits-content p,.catalog-card.card--defenses .card-benefits-content p{grid-column:1/-1}
 @media(max-width:460px){.catalog-card.card--ships .card-benefits,.catalog-card.card--defenses .card-benefits{padding:8px}.catalog-card.card--ships .card-benefits-content,.catalog-card.card--defenses .card-benefits-content{gap:6px}.catalog-card.card--ships .card-benefits-content>div,.catalog-card.card--defenses .card-benefits-content>div{padding:7px}}
 .colony-banner .colony-scene{z-index:0;object-position:center 55%}

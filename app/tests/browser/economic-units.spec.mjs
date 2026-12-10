@@ -77,11 +77,11 @@ test('Unités civiles : places actives et réservées, conservation, images et a
             const expectedProduction = reference * localFactors[resource] * 2;
             const benefits = panel.locator('.card-benefits');
             if (!await benefits.evaluate(element => element.open)) await benefits.locator('summary').click();
-            const production = benefits.getByText('Production par unité active · cette colonie', { exact: true }).locator('..').locator('strong');
+            const production = benefits.getByText('Production par unité active', { exact: true }).locator('..').locator('strong');
             expect(numericValue(await production.innerText())).toBeCloseTo(expectedProduction, 2);
             await expect(benefits).not.toContainText('position 5, univers ×1');
             await panel.locator('.catalog-info-trigger').click();
-            const detailProduction = panel.locator('dialog').getByText('Production par unité active sur cette colonie', { exact: true }).locator('..').locator('dd');
+            const detailProduction = panel.locator('dialog').getByText('Production par unité active', { exact: true }).locator('..').locator('dd');
             expect(numericValue(await detailProduction.innerText())).toBeCloseTo(expectedProduction, 2);
             await page.keyboard.press('Escape');
         }

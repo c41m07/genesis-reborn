@@ -41,9 +41,9 @@
                     {% endif %}
                 </section>
             {% else %}
-                <p class="catalog-info-stock">{{ group == 'ships' ? 'En réserve sur cette colonie' : 'Déployées sur cette planète' }} · {{ d._tier_label }} : <strong>{{ card.quantity|quantity }}</strong></p>
+                <p class="catalog-info-stock">{{ group == 'ships' ? 'En réserve' : 'En place' }} · {{ d._tier_label }} : <strong>{{ card.quantity|quantity }}</strong></p>
                 <section aria-label="Performances">
-                    <h3>Performances de ce rang</h3>
+                    <h3>Performances du rang</h3>
                     <div class="catalog-info-table-wrap"><table class="catalog-info-table"><caption>Valeurs par unité, avec vos bonus actuels</caption><thead><tr><th scope="col">Statistique</th><th scope="col">Base du rang</th><th scope="col">Avec vos bonus</th></tr></thead><tbody>
                         {% for stat in info.performance %}<tr><th scope="row">{{ stat.label }}</th><td>{{ (stat.unit in ['%', 's', 'UA/s'] ? stat.base|number_format(2,',',' ')|trim('0','right')|trim(',','right') : stat.base|quantity(stat.precision|default(2), true)) }} {{ stat.unit }}</td><td>{{ (stat.unit in ['%', 's', 'UA/s'] ? stat.effective|number_format(2,',',' ')|trim('0','right')|trim(',','right') : stat.effective|quantity(stat.precision|default(2), true)) }} {{ stat.unit }}</td></tr>{% endfor %}
                     </tbody></table></div>

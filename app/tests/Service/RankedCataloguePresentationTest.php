@@ -61,7 +61,7 @@ final class RankedCataloguePresentationTest extends KernelTestCase
 
                     if ($group === 'ships' && ($definition['mobile'] ?? true)) {
                         $stats = array_column($info['performance'], null, 'label');
-                        foreach (['Carburant dans le système' => 'fuel_travel_system', 'Carburant entre systèmes' => 'fuel_travel_galaxy'] as $label => $field) {
+                        foreach (['Carburant local' => 'fuel_travel_system', 'Carburant intersystème' => 'fuel_travel_galaxy'] as $label => $field) {
                             self::assertEqualsWithDelta($definition[$field] * .5, $stats[$label]['effective'], 1e-10);
                         }
                         self::assertSame($stats['Carburant en orbite']['base'], $stats['Carburant en orbite']['effective']);
@@ -69,10 +69,10 @@ final class RankedCataloguePresentationTest extends KernelTestCase
                         $effective = $factory->defense($universe, $slug, $tier, $tech, $levels['fortress']);
                         $stats = array_column($info['performance'], null, 'label');
                         $card = array_column($insights->benefits($definition, $group, 1, $planet, $levels, $tech), null, 'label');
-                        self::assertEqualsWithDelta($effective['hp'], $stats['Structure maximale']['effective'], 1e-10);
+                        self::assertEqualsWithDelta($effective['hp'], $stats['Structure']['effective'], 1e-10);
                         self::assertEqualsWithDelta($effective['hp'], $card['Structure']['value'], 1e-10);
-                        self::assertEqualsWithDelta($effective['shield'], $card['Bouclier maximal']['value'], 1e-10);
-                        self::assertEqualsWithDelta(20.8, $card['Taux actuel de reconstruction']['value'], 1e-10);
+                        self::assertEqualsWithDelta($effective['shield'], $card['Bouclier']['value'], 1e-10);
+                        self::assertEqualsWithDelta(20.8, $card['Reconstruction']['value'], 1e-10);
                         $deployment = array_column($info['sections'], null, 'title')['Déploiement et reconstruction'];
                         self::assertEqualsWithDelta(20.8, $deployment['rows'][0]['value'], 1e-10);
                     }
@@ -90,7 +90,7 @@ final class RankedCataloguePresentationTest extends KernelTestCase
             'card' => ['details' => $info, 'tier' => 'intermediate', 'maximum' => false, 'quantity' => 0, 'failures' => []] + $quote,
         ]);
         self::assertStringContainsString('Coût pour une unité de ce rang', $html);
-        self::assertStringContainsString('Carburant dans le système', $html);
+        self::assertStringContainsString('Carburant local', $html);
         self::assertStringContainsString('Base du rang', $html);
 
         $wiki = $container->get(WikiManual::class);

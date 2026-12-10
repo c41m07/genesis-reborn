@@ -104,10 +104,10 @@ test('Le catalogue affiche les gains par niveau, consommations et tourelles spé
     await expect(benefits).not.toHaveAttribute('open');
     await benefits.locator('summary').click();
     await expect(benefits.locator('.card-benefits-content')).toBeVisible();
-    await expect(benefits).toContainText('Structure maximale');
-    await expect(benefits).toContainText('Bouclier maximal');
+    await expect(benefits).toContainText('Structure');
+    await expect(benefits).toContainText('Bouclier');
     await expect(benefits).toContainText('Suivi de cible');
-    await expect(benefits).toContainText('Taux actuel de reconstruction');
+    await expect(benefits).toContainText('Reconstruction');
     await benefits.locator('summary').click();
     await expect(benefits).not.toHaveAttribute('open');
   }

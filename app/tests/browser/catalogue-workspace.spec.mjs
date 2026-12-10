@@ -117,6 +117,14 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
                 await details.locator('summary').press('Enter');
                 await expect(details.locator('[data-construction-quantity-target="points"]')).toBeVisible();
                 await expect(details).not.toContainText(/prix unitaire/i);
+                const splitLabels = await details.locator('.card-benefits-content > div > span:visible').evaluateAll(labels =>
+                    labels.filter(label => {
+                        const range = document.createRange();
+                        range.selectNodeContents(label);
+                        return range.getClientRects().length > 1 || label.scrollWidth > label.clientWidth;
+                    }).map(label => label.textContent.trim())
+                );
+                expect(splitLabels).toEqual([]);
                 await details.locator('summary').press('Enter');
                 await panel.getByRole('button', {name: /^Informations sur/}).press('Enter');
                 const dialog = page.getByRole('dialog');

@@ -65,9 +65,7 @@ final class DefenseCataloguePresentationTest extends KernelTestCase
                     $profile = $factory->defense($universe, $slug, $rank, $tech, $levels['fortress'] ?? []);
                     $benefits = $insights->benefits($def, 'defenses', 1, $planet, $levels, $tech);
                     $info = $details->describe($def, 'defenses', 1, $planet, $levels, $tech);
-                    $card = array_column(array_map(static fn (array $row): array => isset($row['display_label'])
-                        ? array_replace($row, ['label' => $row['display_label']]) : $row,
-                        $benefits), null, 'label');
+                    $card = array_column($benefits, null, 'label');
                     $sheet = array_column($info['performance'], null, 'label');
                     foreach (CatalogueDefenseStats::PERFORMANCE as $key => [$label, $unit]) {
                         self::assertEqualsWithDelta($profile[$key], $card[$label]['value'], 1e-10);
@@ -85,9 +83,9 @@ final class DefenseCataloguePresentationTest extends KernelTestCase
                     if ($tech !== []) {
                         self::assertGreaterThan($def['hp'], $profile['hp']);
                         self::assertGreaterThan($def['shield'], $profile['shield']);
-                        self::assertSame($card['Chance de tir supplémentaire']['value'], $combatRows['Chance de tir supplémentaire']['value']);
+                        self::assertSame($card['Chance de tir bonus']['value'], $combatRows['Chance de tir bonus']['value']);
                     } else {
-                        self::assertArrayNotHasKey('Chance de tir supplémentaire', $card);
+                        self::assertArrayNotHasKey('Chance de tir bonus', $card);
                     }
                     self::assertSame($def['countered_ship_labels'], $info['defense_counter_targets']);
                     self::assertStringContainsString('peut aussi tirer sur d’autres cibles', $info['intro']);
@@ -98,7 +96,7 @@ final class DefenseCataloguePresentationTest extends KernelTestCase
                             + $quotes->calculate($def, 'defenses', 1, 1, $levels, $catalog->forUniverse($universe), $tech)];
                     $renderedCard = $twig->render('ui/catalogue_benefits.html.twig', $page);
                     $renderedSheet = $twig->render('ui/catalogue_info.html.twig', $page);
-                    foreach (['Structure maximale', 'Bouclier maximal', 'Suivi de cible', CatalogueDefenseStats::REBUILD] as $label) {
+                    foreach (['Structure', 'Bouclier', 'Suivi de cible', CatalogueDefenseStats::REBUILD] as $label) {
                         self::assertStringContainsString($label, $renderedCard);
                         self::assertStringContainsString($label, $renderedSheet);
                     }

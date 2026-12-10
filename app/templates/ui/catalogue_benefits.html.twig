@@ -7,13 +7,13 @@
             {% for benefit in card.benefits %}
                 {% if benefit.text is defined %}
                     {% if benefit.label is defined %}
-                        <div><span{% if benefit.short_label is defined and benefit.short_label != benefit.label %} title="{{ benefit.label }}"{% endif %}>{{ benefit.short_label|default(benefit.display_label|default(benefit.label)) }}</span><strong>{{ benefit.text }}</strong></div>
+                        <div><span{% if benefit.short_label is defined and benefit.short_label != benefit.label %} title="{{ benefit.label }}"{% endif %}>{{ benefit.short_label|default(benefit.label) }}</span><strong>{{ benefit.text }}</strong></div>
                     {% else %}
                         <p>{{ benefit.text }}</p>
                     {% endif %}
                 {% else %}
                     <div class="{{ benefit.consumption|default(false) ? 'card-benefit-consumption' : '' }}">
-                        <span{% if benefit.short_label is defined and benefit.short_label != benefit.label %} title="{{ benefit.label }}"{% endif %}>{{ benefit.short_label|default(benefit.display_label|default(benefit.label)) }}</span>
+                        <span{% if benefit.short_label is defined and benefit.short_label != benefit.label %} title="{{ benefit.label }}"{% endif %}>{{ benefit.short_label|default(benefit.label) }}</span>
                         <strong>{% include 'ui/catalogue_benefit_value.html.twig' with {benefit: benefit} only %}</strong>
                     </div>
                 {% endif %}

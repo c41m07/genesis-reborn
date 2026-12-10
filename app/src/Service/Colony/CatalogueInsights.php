@@ -157,30 +157,24 @@ final class CatalogueInsights
         if ($group === 'ships') {
             $definition = $this->technologyEffects->applyToShips([$definition], $technologies, $planet->solarSystem->galaxy->universe)[0];
             $shipBenefits = [
-                ['text' => 'Vos recherches sont incluses. Le devis de mission tient compte du trajet et des bonus temporaires applicables.'],
+                ['text' => 'Vos recherches sont incluses.'],
             ];
             if (isset($definition['economic_unit'])) {
                 $economic = $definition['economic_unit'];
-                $shipBenefits[] = ['label' => 'Production par unité active · cette colonie', 'short_label' => 'Production par unité', 'stat' => 'economic_production',
+                $shipBenefits[] = ['label' => CatalogueEffectLabels::UNIT_PRODUCTION, 'stat' => 'economic_production',
                     'value' => $this->resources->economicUnitRate($planet, $definition, $context) * 3600,
                     'unit' => $economic['resource'] === 'hydrogen' ? 'H / h' : 'E / h'];
             }
             $primary = $this->primaryAttackBenefit($definition);
-            $primary['label'] = CatalogueShipStats::PRIMARY_ATTACK;
-            $primary['stat'] = 'base_attack';
             $primary['summary']['description'] = 'Arme principale, avant précision, contres et tirs bonus';
-            array_push(
-                $shipBenefits,
-                $primary,
-                ['label' => 'Structure maximale', 'value' => $definition['hp'], 'unit' => ''],
-                ['label' => 'Bouclier maximal', 'value' => $definition['shield'] ?? 0, 'unit' => ''],
-                ['label' => 'Précision', 'value' => $definition['precision'] ?? 0, 'unit' => 'points'],
-                ['label' => 'Suivi de cible', 'value' => $definition['tracking'] ?? 0, 'unit' => 'points'],
-                ['label' => 'Esquive', 'value' => $definition['evasion'] ?? 0, 'unit' => 'points'],
-                ['label' => 'Signature', 'value' => $definition['signature'] ?? 0, 'unit' => ''],
-            );
+            $shipBenefits[] = $primary;
+            foreach (CatalogueEffectLabels::UNIT_COMBAT as $stat => [$label, $unit]) {
+                if ($stat !== 'base_attack') {
+                    $shipBenefits[] = ['label' => $label, 'value' => $definition[$stat] ?? 0, 'unit' => $unit];
+                }
+            }
             if (isset($definition['secondary_attack'])) {
-                $shipBenefits[] = ['label' => CatalogueShipStats::SECONDARY_ATTACK, 'value' => $definition['secondary_attack'], 'unit' => ''];
+                $shipBenefits[] = ['label' => CatalogueShipStats::SECONDARY_ATTACK, 'value' => $definition['secondary_attack'], 'unit' => 'par tir'];
             }
             array_push($shipBenefits, ...CatalogueShipStats::armamentDetails($definition));
             if ($definition['mobile'] ?? true) {
@@ -204,16 +198,16 @@ final class CatalogueInsights
             $universe = $planet->solarSystem->galaxy->universe;
             $effective = $this->technologyEffects->groundDefenseProfile($definition, $technologies, $universe, $levels['fortress'] ?? []);
             $result = [
-                ['text' => 'Valeurs avec vos recherches et le bunker de cette colonie.'],
-                $this->primaryAttackBenefit($effective) + ['display_label' => CatalogueDefenseStats::PERFORMANCE['base_attack'][0]],
-                ['label' => CatalogueDefenseStats::MAIN_SHOTS, 'text' => ($effective['shots_min'] ?? 0) . '–' . ($effective['shots_max'] ?? 0)],
+                ['text' => 'Vos recherches et le bunker sont inclus.'],
+                $this->primaryAttackBenefit($effective),
+                ['label' => CatalogueDefenseStats::MAIN_SHOTS, 'text' => ($effective['shots_min'] ?? 0) . '–' . ($effective['shots_max'] ?? 0) . ' par round'],
             ];
             foreach (CatalogueDefenseStats::PERFORMANCE as $key => [$label, $unit]) {
                 if ($key === 'base_attack') {
                     continue;
                 }
                 $value = $effective[$key] ?? 0;
-                $result[] = ['label' => $key === 'hp' ? 'Structure' : $label, 'display_label' => $label,
+                $result[] = ['label' => $label,
                     'value' => $value, 'unit' => $unit, 'decimals' => (float) $value === floor((float) $value) ? 0 : 2];
             }
             if (($extraShot = CatalogueDefenseStats::extraShotBenefit($effective)) !== null) {
@@ -241,7 +235,8 @@ final class CatalogueInsights
         $average = $perShot * (($definition['shots_min'] ?? 0) + ($definition['shots_max'] ?? 0)) / 2;
 
         return [
-            'label' => 'Attaque',
+            'label' => CatalogueEffectLabels::UNIT_COMBAT['base_attack'][0],
+            'stat' => 'base_attack',
             'value' => $perShot,
             'unit' => '',
             'decimals' => (float) $perShot === floor((float) $perShot) ? 0 : 2,

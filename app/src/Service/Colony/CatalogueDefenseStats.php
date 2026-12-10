@@ -7,18 +7,9 @@ use App\Service\Catalog\GameCatalog;
 /** Nomenclature commune à la carte de défense et à sa fiche. */
 final class CatalogueDefenseStats
 {
-    public const PERFORMANCE = [
-        'base_attack' => ['Attaque principale par tir', ''],
-        'hp' => ['Structure maximale', ''],
-        'shield' => ['Bouclier maximal', ''],
-        'precision' => ['Précision', 'points'],
-        'tracking' => ['Suivi de cible', 'points'],
-        'evasion' => ['Esquive', 'points'],
-        'signature' => ['Signature', ''],
-    ];
-
-    public const MAIN_SHOTS = 'Tirs principaux par round';
-    public const REBUILD = 'Taux actuel de reconstruction';
+    public const PERFORMANCE = CatalogueEffectLabels::UNIT_COMBAT;
+    public const MAIN_SHOTS = CatalogueEffectLabels::MAIN_SHOTS;
+    public const REBUILD = 'Reconstruction';
 
     /** @return array{label:string,value:float,unit:string,decimals:int}|null */
     public static function extraShotBenefit(array $effective): ?array
@@ -30,7 +21,7 @@ final class CatalogueDefenseStats
         $percent = (1.0 - $withoutExtraShot) * 100;
 
         return $percent > 0.0 && ($effective['base_attack'] ?? 0) > 0.0
-            ? ['label' => 'Chance de tir supplémentaire', 'value' => $percent, 'unit' => '%', 'decimals' => 2]
+            ? ['label' => CatalogueEffectLabels::EXTRA_SHOT_CHANCE, 'value' => $percent, 'unit' => '%', 'decimals' => 2]
             : null;
     }
 
