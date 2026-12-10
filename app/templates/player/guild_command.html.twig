@@ -16,9 +16,16 @@
         {% else %}
             <ul>
                 {% for row in plans %}
-                    <li><a href="{{ path('app_guild_hall_command', {plan: row.plan.id}) }}"{% if selected and selected.plan.id == row.plan.id %} aria-current="page"{% endif %}>#{{ row.plan.id }} · {{ row.target ? row.target.name : 'Cible indisponible' }}</a></li>
+                    <li><a href="{{ path('app_guild_hall_command', {plan: row.plan.id, page: page, q: search}) }}"{% if selected and selected.plan.id == row.plan.id %} aria-current="page"{% endif %}>#{{ row.plan.id }} · {{ row.target ? row.target.name : 'Cible indisponible' }}</a></li>
                 {% endfor %}
             </ul>
+            {% if pages > 1 %}
+                <nav aria-label="Pagination des plans">
+                    {% if page > 1 %}<a href="{{ path('app_guild_hall_command', {page: page - 1, q: search}) }}">Page précédente</a>{% endif %}
+                    <span>Page {{ page }} sur {{ pages }}</span>
+                    {% if page < pages %}<a href="{{ path('app_guild_hall_command', {page: page + 1, q: search}) }}">Page suivante</a>{% endif %}
+                </nav>
+            {% endif %}
         {% endif %}
     </section>
 

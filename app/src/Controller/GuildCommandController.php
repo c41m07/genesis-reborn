@@ -35,20 +35,23 @@ final class GuildCommandController extends AbstractController
     public function show(Request $request, GuildHallConvoyRepository $convoys): Response
     {
         [$actor, $hall, $mayLead, $mayAct] = $this->access();
-        $plans = $this->commands->openPlans($hall);
-        $selected = null;
+        $pages = $this->commands->openPlanPages($hall);
+        $page = min($pages, max(1, $request->query->getInt('page', 1)));
+        $plans = $this->commands->openPlans($hall, $page);
         $requestedId = $request->query->getInt('plan', $plans[0]->id ?? 0);
-        $rows = [];
-        foreach ($plans as $plan) {
-            $target = $this->game->find(Planet::class, $plan->targetColonyId);
-            $sameOwner = $target instanceof Planet && $target->owner?->id === $plan->targetOwnerId
-                && $target->solarSystem->galaxy->universe->id === $actor->universe->id;
-            $row = ['plan' => $plan, 'target' => $sameOwner ? $target : null];
-            if ($plan->id === $requestedId) {
-                $selected = $row;
-            }
-            $rows[] = $row;
+        $byId = array_column($plans, null, 'id');
+        if ($request->query->has('plan') && !isset($byId[$requestedId])) {
+            $byId[$requestedId] = $this->commands->openPlan($hall, $requestedId)
+                ?? throw $this->createNotFoundException('Plan inaccessible.');
         }
+        $targets = $this->commands->planTargets(array_values($byId), $actor);
+        $rows = [];
+        foreach ($byId as $plan) {
+            $target = $targets[$plan->targetColonyId] ?? null;
+            $rows[$plan->id] = ['plan' => $plan, 'target' => $target?->owner?->id === $plan->targetOwnerId ? $target : null];
+        }
+        $selected = $rows[$requestedId] ?? null;
+        $rows = array_intersect_key($rows, array_column($plans, null, 'id'));
 
         $search = mb_substr(trim($request->query->getString('q')), 0, 80);
         $consents = $selected === null ? [] : $this->commands->consents($selected['plan'], $mayLead ? null : $actor);
@@ -67,7 +70,7 @@ final class GuildCommandController extends AbstractController
 
         return $this->render('player/guild_command.html.twig', [
             'guild' => $hall->guild, 'hall' => $hall, 'actor' => $actor,
-            'may_lead' => $mayLead, 'may_act' => $mayAct, 'plans' => $rows, 'selected' => $selected,
+            'may_lead' => $mayLead, 'may_act' => $mayAct, 'plans' => $rows, 'page' => $page, 'pages' => $pages, 'selected' => $selected,
             'targets' => $mayLead && $mayAct ? $this->commands->knownTargets($actor, $hall, $search) : [],
             'search' => $search, 'consents' => $consents, 'berths' => $berths, 'review' => $review,
             'action_keys' => [
