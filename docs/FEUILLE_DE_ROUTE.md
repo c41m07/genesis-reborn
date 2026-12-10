@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Garnisons autonomes et raids natifs — 10 décembre 2026
+
+Le relais amorce aussi les colonies oubliées qui n’ont plus d’échéance ou qui précèdent l’enregistrement des références de garnison. Les tests MariaDB suivent deux colonies isolées de galaxie B jusqu’aux vaisseaux et défenses supérieurs avec leurs seuls stocks et leur production. Deux workers de galaxies différentes se disputent la place unique d’un même joueur. Le défenseur peut stationner une flotte après le départ et retrouver ses vaisseaux dans le combat. [Règles économiques et militaires](REGLES.md#développement-des-planètes-pnj).
+
 ## Recette de l’audit du 9 décembre 2026
 
 Les quinze branches du contre-audit du 9 décembre et leur cumul ont passé la CI complète. Les essais du 10 décembre couvrent aussi deux problèmes repérés à la relecture. Le guide technologique transfère 32,4 ko d’illustrations sur téléphone au premier passage, contre 22,56 Mo. La commande de supervision détecte désormais l’arrêt du simulateur de combat, même si le dernier signal est encore récent. [Mesures, conditions d’essai et vérifications d’exploitation](AUDIT_DECEMBRE_2026.md).

@@ -22,13 +22,17 @@ La modification d’un bonus guidé en cours s’applique à partir de l’enreg
 
 Un PNJ natif commence avec une infrastructure d’une valeur proche des points de bâtiments de la colonie de joueur la plus développée de son système. Sans colonie de joueur, son niveau et son infrastructure de départ dépendent de sa position. Il construit ses propres vaisseaux. Une installation ultérieure de joueur ne recalcule pas ce départ. Une garnison déjà initialisée conserve ses biens.
 
-Le PNJ paie ses commandes avec ses stocks. Sa production est multipliée par cinq et ses durées de construction et de recherche sont divisées par cinq. Son niveau n’a pas de plafond de jeu. Au-dessus du niveau de départ, chaque tranche de 1 000 points de bâtiments, recherches, vaisseaux et défenses possédés détermine son niveau.
+Les PNJ natifs et les empires oubliés paient leurs commandes sur les stocks de la colonie. Leur production brute vaut cinq fois la production normale de l’univers. Les usines gardent leurs besoins en électricité et le réacteur son coût en hydrogène par unité produite. Le stockage limite le gain net. Pour un empire converti, le bonus commence à la conversion. Une commande de 30 minutes au tarif de l’univers dure 30 minutes. Les échéances payées et les temps de vol sont conservés.
+
+En galaxies A et B, même dans un système sans joueur, chaque colonie développe ses producteurs, ses dépôts, ses recherches et sa garnison du Basique au Supérieur. Elle commande une unité ou un niveau à la fois, réserve des ressources pour les prérequis et utilise le laboratoire et le chantier locaux. Les empires oubliés défendent leurs possessions. Les raids sont réservés aux PNJ natifs.
+
+Pour un PNJ natif, le niveau n’a pas de plafond de jeu. Au-dessus du niveau de départ, chaque tranche de 1 000 points de bâtiments, recherches, vaisseaux et défenses possédés détermine son niveau.
 
 Dès le niveau 5, chaque planète PNJ native peut tenter un raid toutes les 24 heures réelles. Sa première tentative a lieu au premier cycle éligible. Même sans cible, vaisseaux ou carburant, la tentative engage le délai de 24 heures. Les chantiers et recherches gardent leurs propres échéances. Après une interruption, le PNJ effectue au plus une tentative à la reprise.
 
-Le PNJ tire au hasard les joueurs possédant au moins une colonie dans sa galaxie. Chaque joueur a la même chance indépendamment de son nombre de colonies. Le PNJ essaie les colonies d’un joueur éligible dans un ordre aléatoire et poursuit le tirage si aucune n’est à portée de carburant. Un seul raid peut partir par tentative.
+Dans sa galaxie, le PNJ choisit la colonie admissible ayant le moins de points de défenses fixes. À égalité, il préfère le meilleur butin emportable, compte tenu des stocks protégés et de la soute disponible après le trajet aller. Pour cette comparaison, 8 unités d’hydrogène, 4 de métal, 2 de nano ou 1 d’antimatière ont la même valeur. L’électricité occupe de la soute et ne contribue pas à cette valeur. Le trajet le plus court, puis l’identifiant de la planète, départagent les dernières égalités. Une planète PNJ déjà en mission attend le retour de sa flotte.
 
-Les points de flotte actuels du joueur (vaisseaux et défenses de tout son empire dans cet univers) doivent être inférieurs ou égaux au double des points des vaisseaux que le PNJ envoie effectivement. Une flotte PNJ de 100 points peut donc attaquer un joueur à 200 points de flotte, et doit passer son tour à 201. Le mode vacances, les protections actives et les rapports de force habituels continuent de s’appliquer. Le propriétaire, les protections et les points du joueur sont revérifiés à l’arrivée. Dans un univers, chaque commandant dispose de trois places d’attaques PNJ reçues pour toutes ses colonies réunies. Une place est réservée au départ et se libère 24 heures après l’impact. Le combat produit un rapport privé pour le défenseur.
+Les points de flotte actuels du joueur (vaisseaux et défenses de tout son empire dans cet univers) doivent être inférieurs ou égaux au double des points des vaisseaux que le PNJ envoie effectivement. Une flotte PNJ de 100 points peut donc attaquer un joueur à 200 points de flotte, et doit passer son tour à 201. Le mode vacances, les protections actives et les rapports de force habituels continuent de s’appliquer. La cible est fixée au départ. Le joueur peut déplacer ses vaisseaux pour la défendre. Le propriétaire, les protections et le rapport de force habituel sont revérifiés à l’arrivée. Le plafond du double des points embarqués s’applique au départ. Chaque commandant dispose d’une seule place pour les raids PNJ reçus dans tout l’univers, colonies et galaxies réunies. Elle est réservée dès le départ et se libère exactement 24 heures après l’impact. Un rappel ou une annulation avant le contact libère la cible. La planète d’origine conserve son propre délai de 24 heures à partir du départ. Le combat produit un rapport privé pour le défenseur.
 
 Coloniser une position libérée par destruction d’un monde PNJ ne donne pas accès aux anciens rapports de cette destruction ou de l’occupation qui la préparait. Les participants gardent l’accès à leur rapport privé.
 
@@ -688,8 +692,7 @@ Bornes techniques des formulaires, sans montant d’équilibrage par défaut : 1
 
 ## Reconstruction des empires oubliés — 11 novembre 2026
 
-Seuls les nouveaux empires convertis avec une référence enregistrée sont concernés.
-Les PNJ classiques et les empires déjà oubliés sans cette référence sont exclus.
+La référence de conversion sert au remplacement des pertes. Les colonies oubliées qui en sont dépourvues développent leur garnison à partir des biens encore présents.
 
 - Chaque planète conserve ses effectifs à la conversion par modèle et rang,
   y compris ses propres flottes rappelées ou déjà en retour. Les commandes payées
@@ -699,7 +702,7 @@ Les PNJ classiques et les empires déjà oubliés sans cette référence sont ex
   survivants, les retours et les unités déjà commandées. Le chantier existant est
   conservé : les anciennes commandes passent avant les nouvelles reconstructions.
 - Tous les modèles de défenses et de vaisseaux sont reconstructibles à leur rang
-  d'origine, sans croissance autonome au-delà de la référence.
+  d’origine si le modèle est débloqué et que la colonie dispose des emplacements nécessaires. Lorsque les pertes sont remplacées, les nouvelles commandes peuvent renforcer la garnison au-delà des effectifs de référence.
 - La reconstruction commence au plus tôt cinq minutes après la résolution du
   dernier combat sur cette planète. Un nouveau combat suspend le travail payé,
   conserve son avancement et invalide les anciennes échéances ; aucun progrès
@@ -713,7 +716,7 @@ Les PNJ classiques et les empires déjà oubliés sans cette référence sont ex
   métal × 2 + nano × 4 + antimatière × 8 + hydrogène. À égalité, priorité à la durée
   la plus courte, puis à l'identifiant du modèle, du rang et du groupe. Un modèle
   non finançable n'empêche pas d'en reconstruire un autre. Cette priorité favorise
-  la quantité sans garantir une optimisation combinatoire de toutes les ressources.
+  la quantité. Après quatre remplacements consécutifs, un projet de bâtiment ou de recherche atteignable reçoit la priorité pour que les pertes anciennes ne bloquent pas la montée en rang.
 - La reconstruction continue pendant l'occupation, hors combat. Les forces hostiles
   reconstruites doivent être vaincues avant capture, sans remise à zéro du temps
   acquis par l'occupant victorieux. Aucun départ offensif n'est créé.
@@ -721,8 +724,7 @@ Les PNJ classiques et les empires déjà oubliés sans cette référence sont ex
   ses commandes restantes sans remboursement. Les références historiques restent
   conservées et ne s'appliquent jamais au nouveau propriétaire.
 
-Aucune attaque automatique, nouvelle colonisation ou nouvelle recherche n'est
-ajoutée. Les recherches déjà payées à la conversion peuvent finir, puis restent figées.
+Les recherches déjà payées à la conversion peuvent finir. Les colonies peuvent ensuite financer de nouvelles recherches dans la file commune de l’empire. Les empires oubliés gardent un rôle défensif, sans raid ni colonisation automatique.
 
 
 ## Carte V2 : confidentialité des flottes

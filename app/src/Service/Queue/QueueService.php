@@ -188,7 +188,7 @@ final class QueueService
     }
 
     /**
-     * Ajoute une commande de reconstruction pour un empire oublié.
+     * Ajoute une commande autonome de développement ou de remplacement pour un empire oublié.
      * La participation et la planète doivent déjà être verrouillées par l’appelant.
      */
     public function addReconstructionLocked(
@@ -197,20 +197,27 @@ final class QueueService
         string $group,
         string $slug,
         string $tier,
+        int $level = 1,
     ): QueueItem
     {
-        if (!$membership->isForgotten() || $planet->owner?->id !== $membership->id || !in_array($group, ['ships', 'defenses'], true) || $this->repo->queue($planet, 'shipyard') !== []) {
+        $queueType = match ($group) {
+            'buildings' => 'building', 'technologies' => 'research', 'ships', 'defenses' => 'shipyard',
+            default => throw new \DomainException('Commande autonome inconnue.'),
+        };
+        $queue = $queueType === 'research' ? $this->repo->researchQueue($membership) : $this->repo->queue($planet, $queueType);
+        if (!$membership->isForgotten() || $planet->owner?->id !== $membership->id || $queue !== []) {
             throw new \DomainException('Reconstruction indisponible.');
         }
         $definition = $this->catalog->getTierForUniverse($membership->universe, $group, $slug, $tier);
         $buildings = $this->repo->levelsByTier(PlanetBuilding::class, ['planet' => $planet]);
         $technologies = $this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $membership]);
-        $plan = $this->calculator->calculate($definition, $group, 1, 1, $buildings, $this->catalog->forUniverse($membership->universe), $technologies);
+        $plan = $this->calculator->calculateQueuePlan($definition, $group, $level, 1, $buildings, $this->catalog->forUniverse($membership->universe), $technologies);
         $this->resources->consume($planet, $plan['costs']);
         $item = new QueueItem();
         $item->planet = $planet;
         $item->playerUniverse = $membership;
-        $item->queueType = 'shipyard';
+        $item->queueType = $queueType;
+        $item->itemLevel = $queueType === 'shipyard' ? null : $level;
         $item->itemSlug = $slug;
         $item->tier = $tier;
         $item->quantity = 1;
@@ -605,6 +612,10 @@ final class QueueService
             }
         }
         $next = $queue[0] ?? null;
+        if ($next !== null && $membership->isForgotten() && $this->reconstruction->forPlanet($next->planet)?->queueItem?->id === $next->id) {
+            // Seul le réveil de reconstruction peut reprendre une recherche suspendue en combat.
+            return;
+        }
         if ($next !== null && $next->planet->owner?->id === $membership->id) {
             $this->start($next, $at < $next->queuedAt ? $next->queuedAt : $at);
         }

@@ -215,6 +215,19 @@ final class LeaderboardService
         return ['shipCount' => $count, 'fleetPoints' => intdiv($resources, self::MATERIALS_PER_POINT)];
     }
 
+    /** Valeur des défenses fixes, avec le même arrondi que les points militaires. */
+    public function fixedDefensePoints(array $colonies): array
+    {
+        $values = [];
+        foreach ($this->repo->all(PlanetDefense::class, ['planet' => $colonies]) as $unit) {
+            if ($unit->quantity <= 0) continue;
+            $planet = $unit->planet;
+            $values[$planet->id] = ($values[$planet->id] ?? 0)
+                + $this->unitCost($planet->solarSystem->galaxy->universe, 'defenses', $unit->slug, $unit->quantity, $unit->tier);
+        }
+        return array_map(static fn (int $value): int => intdiv($value, self::MATERIALS_PER_POINT), $values);
+    }
+
     /** Points courants des bâtiments à partir des niveaux déjà lus pour les colonies du propriétaire. */
     public function colonyBuildingPoints(PlayerUniverse $owner, array $levelsByPlanet): array
     {
@@ -258,24 +271,29 @@ final class LeaderboardService
         $universe = $planet->solarSystem->galaxy->universe;
         $definitions = $this->catalog->forUniverse($universe)['catalog'];
         $building = $tech = $military = 0;
+        $inventory = [];
         foreach ($buildings as $slug => $tiers) {
             foreach ($tiers as $tier => $level) {
                 $building += $this->cumulativeCost($definitions, 'buildings', $slug, $level, $tier);
             }
         }
-        foreach ($research as $slug => $level) {
-            $tech += $this->cumulativeCost($definitions, 'technologies', $slug, $level, 'basic');
+        foreach ($research as $slug => $ranks) {
+            foreach (is_int($ranks) ? ['basic' => $ranks] : $ranks as $tier => $level) {
+                $tech += $this->cumulativeCost($definitions, 'technologies', $slug, $level, $tier);
+            }
         }
         foreach (['ships' => \App\Entity\PlanetNpcShip::class, 'defenses' => PlanetDefense::class] as $group => $class) {
             foreach ($this->repo->all($class, ['planet' => $planet]) as $unit) {
+                $inventory[$group][$unit->slug][$unit->tier] = $unit->quantity;
                 if ($unit->quantity > 0) $military += $this->unitCost($universe, $group, $unit->slug, $unit->quantity, $unit->tier);
             }
         }
         foreach ($this->repo->nativeShipsInFlight($planet) as $ship) {
+            $inventory['ships'][$ship['slug']][$ship['tier']] = ($inventory['ships'][$ship['slug']][$ship['tier']] ?? 0) + (int) $ship['quantity'];
             $military += $this->unitCost($universe, 'ships', $ship['slug'], (int) $ship['quantity'], $ship['tier']);
         }
         $military = intdiv($military, self::MATERIALS_PER_POINT);
-        return ['military' => $military, 'total' => $military + intdiv($building, self::MATERIALS_PER_POINT) + intdiv($tech, self::MATERIALS_PER_POINT)];
+        return ['inventory' => $inventory, 'military' => $military, 'total' => $military + intdiv($building, self::MATERIALS_PER_POINT) + intdiv($tech, self::MATERIALS_PER_POINT)];
     }
 
     private function cumulativeCost(array $definitions, string $group, string $slug, int $level, string $tier): int

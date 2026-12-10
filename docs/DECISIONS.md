@@ -1,5 +1,13 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Économie autonome et ciblage des raids PNJ — 10 décembre 2026
+
+Le propriétaire adopte les mêmes règles économiques pour les colonies natives et oubliées des galaxies A et B, y compris les systèmes isolés. La production brute est multipliée par cinq et chaque nouvelle commande utilise la durée normale de l’univers. Les stocks locaux financent les bâtiments, dépôts, technologies et unités aux trois rangs. Le coefficient des oubliés commence à la conversion. Les coûts, la consommation, les temps de vol et les commandes déjà engagées gardent leurs règles.
+
+La référence de conversion continue de guider le remplacement des pertes. Le renforcement peut dépasser cette référence. Une ancienne colonie oubliée sans référence repart de ses biens présents et conserve sa vocation défensive. Les protections de combat, d’occupation et de capture restent applicables.
+
+Un seul raid natif peut viser un joueur à la fois dans l’univers. La réservation court du départ à 24 heures après l’impact. Une origine attend également 24 heures après son départ et la fin de sa mission. Les seuils de points portent sur la flotte réellement envoyée au départ. Le PNJ choisit d’abord les défenses fixes les plus faibles, puis le meilleur butin emportable en équivalents hydrogène, puis le trajet le plus court et l’identifiant de la colonie. Les renforts peuvent défendre la destination choisie. Cette décision actualise les décisions des 7 et 9 décembre et étend la reconstruction du 11 novembre. [Règles du développement et des raids](REGLES.md#développement-des-planètes-pnj).
+
 ## Raids quotidiens des commandants PNJ — 9 décembre 2026
 
 Le propriétaire fixe une tentative par planète PNJ toutes les 24 heures et un tirage par joueur. À 100 points de vaisseaux envoyés, une cible à 200 points de flotte est admissible et une cible à 201 est exclue. Les trois places partagées par défenseur, le périmètre de la galaxie et les protections précédentes restent applicables. Un départ antérieur initialise le nouveau délai. Les raids déjà en vol conservent leurs conditions d’arrivée. [Règles des raids](REGLES.md#développement-des-planètes-pnj).
