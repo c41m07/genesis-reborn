@@ -306,13 +306,13 @@ final class CatalogueInsights
             if ($slug === 'tactical_intelligence') {
                 return [[
                     'label' => 'Score de renseignement de vos sondes',
-                    'short_label' => 'Vos sondes',
+                    'short_label' => 'Score de vos sondes',
                     'before' => $before,
                     'after' => $after,
                     'unit' => 'points',
                 ], [
                     'label' => 'Score de renseignement des sondes adverses',
-                    'short_label' => 'Sondes adverses',
+                    'short_label' => 'Score des sondes adverses',
                     'before' => -$before,
                     'after' => -$after,
                     'unit' => 'points',
@@ -402,10 +402,10 @@ final class CatalogueInsights
                 default => $type === 'time_discount' ? 'Réduction du temps de construction' : 'Réduction du coût de construction',
             };
             $shortLabel = match ([$type, $effect['targets'] ?? '']) {
-                ['time_discount', 'buildings'] => 'Temps de chantier',
-                ['cost_discount', 'buildings'] => 'Bâtiments moins chers',
-                ['time_discount', 'ships'] => 'Assemblage plus rapide',
-                ['cost_discount', 'ships'] => 'Vaisseaux moins chers',
+                ['time_discount', 'buildings'] => 'Durée réduite : bâtiments',
+                ['cost_discount', 'buildings'] => 'Coût réduit : bâtiments',
+                ['time_discount', 'ships'] => 'Durée réduite : vaisseaux',
+                ['cost_discount', 'ships'] => 'Coût réduit : vaisseaux',
                 default => $type === 'time_discount' ? 'Construction plus rapide' : 'Économie à la construction',
             };
             return [[

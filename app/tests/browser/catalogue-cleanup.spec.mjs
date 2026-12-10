@@ -54,9 +54,9 @@ test('Le catalogue affiche les gains par niveau, consommations et tourelles spé
   await page.goto(planetPath+'?section=technologies');
   await expect(page.locator('.building-rank')).toHaveCount(57);
   const condensedLabels = {
-    'engineering_foundations-basic': ['Temps de chantier'],
-    'nanomaterial_synthesis-basic': ['Bâtiments moins chers'],
-    'naval_engineering-basic': ['Vaisseaux moins chers'],
+    'engineering_foundations-basic': ['Durée réduite : bâtiments'],
+    'nanomaterial_synthesis-basic': ['Coût réduit : bâtiments'],
+    'naval_engineering-basic': ['Coût réduit : vaisseaux'],
     'cryogenic_reserves-superior': ['Capacité du réservoir', 'Économie de carburant'],
   };
   for (const [rank, expected] of Object.entries(condensedLabels)) {
