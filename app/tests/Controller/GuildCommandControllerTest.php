@@ -83,6 +83,18 @@ final class GuildCommandControllerTest extends WebTestCase
         self::assertSelectorTextContains('h1', 'Plans de guerre');
         self::assertSelectorTextContains('#command-open-plans + p', 'Aucun plan');
 
+        $owner = $this->em->find(PlayerUniverse::class, $owner->id);
+        $free = $container->get(\App\Repository\GameRepository::class)->planets($owner->universe, null, true);
+        $otherColony = array_values(array_filter($free, static fn (Planet $planet): bool => !$planet->npcPlanet))[0];
+        $otherColony->acquireBy($owner, $clock->now());
+        $this->em->flush();
+        $page = $client->request('GET', '/guildes/hall/installations/depot');
+        $menu = $page->filter('[data-live-region="colony-selector"] form')->form();
+        $client->submit($menu, ['colony' => (string) $otherColony->id]);
+        $client->followRedirect();
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('#hall-convoy-origin option[value="'.$otherColony->id.'"][selected]');
+        $page = $client->request('GET', '/guildes/hall/centre');
         $form = $page->selectButton('Créer un plan pour cette cible')->form(['target' => $targetId]);
         $client->submit($form);
         self::assertResponseStatusCodeSame(303);

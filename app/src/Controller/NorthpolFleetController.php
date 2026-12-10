@@ -34,6 +34,11 @@ final class NorthpolFleetController extends AbstractController
         $scope = $member->id.':'.$id;
         $retained = $request->isMethod('GET') ? $session->get(self::DRAFT) : null;
         $retained = is_array($retained) && $retained['scope'] === $scope ? $retained : [];
+        if ($retained !== [] && $request->query->has('origin')) {
+            // Le brouillon à usage unique contient les vaisseaux et l’allure de l’ancienne colonie.
+            $session->remove(self::DRAFT);
+            $retained = [];
+        }
         $posted = $request->isMethod('POST') ? $request->request : $request->query;
         $requestedWave = $posted->has('wave') ? $posted->getInt('wave') : ($retained['wave'] ?? null);
         $board = $this->boards->board($member, $id, $requestedWave);
