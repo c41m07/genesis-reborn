@@ -3,6 +3,13 @@ namespace App\Service;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final class ProcessHeartbeat
 {
+    public const MONITORED_SERVICES = [
+        'worker' => 'Worker de jeu',
+        'simulation-worker' => 'Simulateur de combat',
+        'relay' => 'Relais d’événements',
+        'notifier' => 'Relais de notifications',
+    ];
+
     public function __construct(#[Autowire('%kernel.project_dir%/var/run')] private string $dir) {}
     public function touch(string $name): void
     {

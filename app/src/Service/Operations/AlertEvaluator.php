@@ -1,6 +1,7 @@
 <?php
 namespace App\Service\Operations;
 
+use App\Service\ProcessHeartbeat;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final class AlertEvaluator
@@ -12,13 +13,15 @@ final class AlertEvaluator
     public function evaluate(array $snapshot, array $states, ?int $failedCount, ?string $backupStatus=null): array
     {
         $conditions=[];$unknown=false;
-        foreach ($snapshot['processes'] as $index=>$process) {
-            $key=['worker','relay','notifier'][$index];$state=$states[$key]??null;
+        $signals = array_column($snapshot['processes'], null, 'service');
+        foreach (array_keys(ProcessHeartbeat::MONITORED_SERVICES) as $key) {
+            $process = $signals[$key] ?? null;
+            $state = $states[$key] ?? null;
             if (in_array($state,['exited','dead','paused'],true)) {
                 $conditions[$key]=['status'=>'alert','message'=>$key.' : processus arrêté ou en pause (supervision : '.$state.').','grace'=>0];
             } elseif ($state!=='running' && $state!=='restarting') {
                 $conditions[$key]=['status'=>'unknown','message'=>$key.' : supervision indisponible.'];$unknown=true;
-            } elseif ($process['status']==='unknown') {
+            } elseif ($process === null || $process['status']==='unknown') {
                 $conditions[$key]=['status'=>'unknown','message'=>$key.' : signal illisible ou horodatage incohérent.'];$unknown=true;
             } elseif ($state==='restarting' || $process['status']==='missing') {
                 $conditions[$key]=['status'=>'alert','message'=>$key.' : redémarrage ou aucun signal reçu depuis le début de l’observation.','grace'=>$this->signalSeconds];

@@ -17,12 +17,16 @@ final class OperationsAlertsTest extends TestCase
     }
     private function snapshot(): array
     {
-        return ['processes'=>array_fill(0,3,['status'=>'healthy','age_seconds'=>0]),'database_healthy'=>true,'outbox_available'=>true,'outbox_pending'=>[],'fleet_health'=>['available'=>true,'total'=>0,'unscheduled'=>0,'overdue'=>0]];
+        $processes = [];
+        foreach (['worker', 'relay', 'notifier', 'simulation-worker'] as $service) {
+            $processes[] = ['service' => $service, 'status' => 'healthy', 'age_seconds' => 0];
+        }
+        return ['processes'=>$processes,'database_healthy'=>true,'outbox_available'=>true,'outbox_pending'=>[],'fleet_health'=>['available'=>true,'total'=>0,'unscheduled'=>0,'overdue'=>0]];
     }
     public function testUnscheduledMissionsAlertEvenWithHealthyProcessesAndEmptyOutbox(): void
     {
         $snapshot=$this->snapshot();$snapshot['fleet_health']=['available'=>true,'total'=>1,'unscheduled'=>1,'overdue'=>0];
-        $evaluator=new AlertEvaluator();$states=['worker'=>'running','relay'=>'running','notifier'=>'running'];
+        $evaluator=new AlertEvaluator();$states=['worker'=>'running','relay'=>'running','notifier'=>'running','simulation-worker'=>'running'];
         self::assertSame('alert',$evaluator->evaluate($snapshot,$states,0)['missions']['status']);
         $snapshot['fleet_health']=['available'=>false];
         self::assertSame('unknown',$evaluator->evaluate($snapshot,$states,0)['missions']['status']);
@@ -30,9 +34,9 @@ final class OperationsAlertsTest extends TestCase
     }
     public function testThresholdsAndSupervisionAreDistinct(): void
     {
-        $evaluator=new AlertEvaluator();$snapshot=$this->snapshot();$states=['worker'=>'running','relay'=>'running','notifier'=>'running'];
+        $evaluator=new AlertEvaluator();$snapshot=$this->snapshot();$states=['worker'=>'running','relay'=>'running','notifier'=>'running','simulation-worker'=>'running'];
         self::assertSame(['ok'],array_values(array_unique(array_column($evaluator->evaluate($snapshot,$states,0),'status'))));
-        $snapshot['processes'][0]=['status'=>'stale','age_seconds'=>119];
+        $snapshot['processes'][0]=['service'=>'worker','status'=>'stale','age_seconds'=>119];
         self::assertSame('ok',$evaluator->evaluate($snapshot,$states,0)['worker']['status']);
         $snapshot['processes'][0]['age_seconds']=120;
         self::assertSame('alert',$evaluator->evaluate($snapshot,$states,0)['worker']['status']);
@@ -41,7 +45,7 @@ final class OperationsAlertsTest extends TestCase
         $snapshot['outbox_pending'][0]['overdue_seconds']=300;
         self::assertSame('alert',$evaluator->evaluate($snapshot,$states,1)['outbox']['status']);
         self::assertSame('alert',$evaluator->evaluate($snapshot,$states,1)['failed']['status']);
-        $snapshot['processes'][0]=['status'=>'missing','age_seconds'=>null];
+        $snapshot['processes'][0]=['service'=>'worker','status'=>'missing','age_seconds'=>null];
         self::assertSame(120,$evaluator->evaluate($snapshot,$states,0)['worker']['grace']);
         $states['worker']='exited';
         self::assertSame(0,$evaluator->evaluate($snapshot,$states,0)['worker']['grace']);
@@ -53,9 +57,46 @@ final class OperationsAlertsTest extends TestCase
         self::assertSame('unknown',$evaluator->evaluate($snapshot,$states,null)['outbox']['status']);
         self::assertSame('unknown',$evaluator->evaluate($snapshot,$states,null)['failed']['status']);
     }
+    public function testSimulationWorkerIsMonitoredIndependentlyOfGameWorker(): void
+    {
+        $snapshot = $this->snapshot();
+        $states = array_fill_keys(array_column($snapshot['processes'], 'service'), 'running');
+        $evaluator = new AlertEvaluator();
+        $conditions = $evaluator->evaluate($snapshot, $states, 0);
+        self::assertSame('ok', $conditions['simulation-worker']['status']);
+
+        $states['simulation-worker'] = 'exited';
+        $conditions = $evaluator->evaluate($snapshot, $states, 0);
+        self::assertSame('alert', $conditions['simulation-worker']['status']);
+        self::assertSame(0, $conditions['simulation-worker']['grace']);
+        self::assertSame('ok', $conditions['worker']['status']);
+
+        unset($states['simulation-worker']);
+        $conditions = $evaluator->evaluate($snapshot, $states, 0);
+        self::assertSame('unknown', $conditions['simulation-worker']['status']);
+        self::assertSame('alert', $conditions['collection']['status']);
+
+        $states['simulation-worker'] = 'running';
+        $index = array_search('simulation-worker', array_column($snapshot['processes'], 'service'), true);
+        $snapshot['processes'][$index]['status'] = 'missing';
+        $conditions = $evaluator->evaluate($snapshot, $states, 0);
+        self::assertSame('alert', $conditions['simulation-worker']['status']);
+        self::assertSame(120, $conditions['simulation-worker']['grace']);
+
+        $snapshot['processes'][$index]['status'] = 'stale';
+        $snapshot['processes'][$index]['age_seconds'] = 120;
+        $conditions = $evaluator->evaluate($snapshot, $states, 0);
+        self::assertSame('alert', $conditions['simulation-worker']['status']);
+        self::assertSame(0, $conditions['simulation-worker']['grace']);
+
+        $snapshot['processes'][$index]['status'] = 'healthy';
+        $snapshot['processes'][$index]['age_seconds'] = 0;
+        self::assertSame('ok', $evaluator->evaluate($snapshot, $states, 0)['simulation-worker']['status']);
+    }
+
     public function testBackupFailureAndUnknownCollectionUseExistingAlertChannel(): void
     {
-        $evaluator=new AlertEvaluator();$states=['worker'=>'running','relay'=>'running','notifier'=>'running'];
+        $evaluator=new AlertEvaluator();$states=['worker'=>'running','relay'=>'running','notifier'=>'running','simulation-worker'=>'running'];
         self::assertSame('alert',$evaluator->evaluate($this->snapshot(),$states,0,'failed')['backup']['status']);
         self::assertSame('unknown',$evaluator->evaluate($this->snapshot(),$states,0,'unknown')['backup']['status']);
         self::assertSame('alert',$evaluator->evaluate($this->snapshot(),$states,0,'unknown')['collection']['status']);
@@ -128,9 +169,9 @@ final class OperationsAlertsTest extends TestCase
     }
     public function testDockerArrayAndJsonLinesAreAccepted(): void
     {
-        $rows=[['Service'=>'worker','State'=>'exited'],['Service'=>'relay','State'=>'running'],['Service'=>'app','State'=>'running']];
-        self::assertSame(['worker'=>'exited','relay'=>'running'],OperationsCheckCommand::parseProcesses(json_encode($rows)));
-        self::assertSame(['worker'=>'exited','relay'=>'running'],OperationsCheckCommand::parseProcesses(implode("\n",array_map('json_encode',$rows))));
+        $rows=[['Service'=>'worker','State'=>'exited'],['Service'=>'simulation-worker','State'=>'paused'],['Service'=>'relay','State'=>'running'],['Service'=>'app','State'=>'running']];
+        self::assertSame(['worker'=>'exited','simulation-worker'=>'paused','relay'=>'running'],OperationsCheckCommand::parseProcesses(json_encode($rows)));
+        self::assertSame(['worker'=>'exited','simulation-worker'=>'paused','relay'=>'running'],OperationsCheckCommand::parseProcesses(implode("\n",array_map('json_encode',$rows))));
     }
     public function testDuplicateProcessesAreRejectedInsteadOfAssumedHealthy(): void
     {

@@ -2,6 +2,7 @@
 namespace App\Command;
 
 use App\Service\Admin\AdminOperationsService;
+use App\Service\ProcessHeartbeat;
 use App\Service\Operations\{AlertEvaluator,AlertNotifier};
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -45,7 +46,7 @@ final class OperationsCheckCommand extends Command
         $states=[];
         foreach($rows as $row) {
             if (!is_array($row) || !isset($row['Service'],$row['State']) || !is_string($row['Service']) || !is_string($row['State'])) throw new \InvalidArgumentException('Relevé Docker invalide.');
-            if (!in_array($row['Service'],['worker','relay','notifier'],true)) continue;
+            if (!isset(ProcessHeartbeat::MONITORED_SERVICES[$row['Service']])) continue;
             if (isset($states[$row['Service']])) throw new \InvalidArgumentException('Plusieurs instances pour un processus ; supervision à adapter.');
             $states[$row['Service']]=$row['State'];
         }

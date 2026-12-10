@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Admin;
 
 use App\Entity\OutboxMessage;
+use App\Service\ProcessHeartbeat;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -80,13 +81,14 @@ final class AdminOperationsService
         }
 
         $processes = [];
-        foreach (['worker' => 'Worker de jeu', 'relay' => 'Relais d’événements', 'notifier' => 'Relais de notifications'] as $name => $label) {
+        foreach (ProcessHeartbeat::MONITORED_SERVICES as $name => $label) {
             $file = $this->heartbeatDirectory.'/'.$name.'.heartbeat';
             clearstatcache(true, $file);
             $mtime = is_file($file) ? filemtime($file) : false;
             $ageSeconds = $mtime === false ? null : max(0, $now->getTimestamp() - $mtime);
             $unknown = is_file($file) && (!is_readable($file) || $mtime === false || $mtime > $now->getTimestamp());
             $processes[] = [
+                'service' => $name,
                 'name' => $label,
                 'status' => $unknown ? 'unknown' : ($ageSeconds === null ? 'missing' : ($ageSeconds < 45 ? 'healthy' : 'stale')),
                 'age_seconds' => $ageSeconds,
