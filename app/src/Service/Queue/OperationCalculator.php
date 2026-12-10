@@ -11,6 +11,9 @@ final class OperationCalculator
         $result = ['duration' => $plan['duration'], 'costs' => $plan['costs']];
         if ($withPoints) {
             $result['scorePoints'] = LeaderboardService::materialValue($plan['catalogue_costs']) / LeaderboardService::MATERIALS_PER_POINT;
+            if ($group === 'technologies') {
+                $result['durationWithoutLab'] = max(1, (int) ceil($plan['nominal_duration']));
+            }
         }
         return $result;
     }
@@ -26,7 +29,8 @@ final class OperationCalculator
         $tier=(string)($d['_tier']??'basic');$tierFactor=GameCatalog::tierFactor($tier);
         $base=(float)($d['base_build_time']??$d['research_time_base']??$d['build_time_base']??1);
         $curveGroup=match($group){'buildings'=>'building_duration','technologies'=>'research_duration',default=>null};
-        $segments=$curveGroup?($this->catalog->rules()['progression_curves'][$curveGroup]??[]):[];
+        $researchProfile = $group === 'technologies' ? $this->catalog->researchBalanceProfile($d) : null;
+        $segments = $researchProfile['duration'] ?? ($this->catalog->rules()['progression_curves'][$curveGroup] ?? []);
         $levelFactor=$segments!==[]?GameCatalog::growthMultiplier($level,$segments):((float)($d['build_time_scaling']??$d['research_time_scaling']??1)**($level-1));
         $timeCap = $this->catalog->operationTimeReductionCap($group);
         $timeReduction=match($group){
@@ -54,7 +58,7 @@ final class OperationCalculator
         if($discountSlug!==null){$costCap=(float)($this->catalog->rules()['cost_reduction_max_percent']??40);$discount=$this->discountProduct($universe,$discountSlug,$technologies[$discountSlug]??[],'cost_discount',$costCap);foreach($costs as $resource=>$amount)$costs[$resource]=$amount>0?max(1,(int)ceil($amount*(1-$discount/100))):0;}
         if(in_array($group,['technologies','ships','defenses'],true)) $costs['electricity']=($costs['electricity']??0)+100*(int)ceil($duration/60);
         if (!$captureTiming) {
-            return ['duration' => $duration, 'costs' => $costs, 'raw_duration' => $rawDuration, 'catalogue_costs' => $catalogueCosts];
+            return ['duration' => $duration, 'costs' => $costs, 'raw_duration' => $rawDuration, 'catalogue_costs' => $catalogueCosts, 'nominal_duration' => $nominalDuration];
         }
         $source = match ($group) {
             'buildings' => $universe['catalog']['technologies']['engineering_foundations'] ?? null,
@@ -70,6 +74,9 @@ final class OperationCalculator
         if ($group === 'buildings' && $timing !== null) {
             // Une commande payée garde sa courbe lors des prochains gains de Génie civil.
             $timing['research_weights'] = $this->catalog->researchBonusWeights();
+            if (($linearWeights = $this->catalog->researchLinearWeights($source)) !== null) {
+                $timing['linear_research_weights'] = $linearWeights;
+            }
         }
 
         return ['duration'=>$duration,'costs'=>$costs,'raw_duration'=>$rawDuration,'live_timing' => $timing];
@@ -105,7 +112,6 @@ final class OperationCalculator
         $definition=$universe['catalog']['technologies'][$slug]??null;$effect=$definition['effect']??null;
         if(!is_array($effect)||($effect['type']??null)!==$type)return 0.0;
         if(is_int($levels)||is_numeric($levels))$levels=['basic'=>(int)$levels];
-        $maxLevel=max(1,(int)($definition['max_level']??25));
-        return $this->catalog->researchBonus($levels,$globalCap,$maxLevel);
+        return $this->catalog->technologyBonus($definition, $levels, $globalCap);
     }
 }

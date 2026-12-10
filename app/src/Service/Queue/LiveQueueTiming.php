@@ -13,15 +13,20 @@ final class LiveQueueTiming
     public static function fullDuration(array $timing, array $levels): int
     {
         // Les commandes antérieures conservent leur courbe lors d’un gain de vitesse.
-        $discount = isset($timing['building_growth'])
-            ? GameCatalog::infrastructureBonus($levels, $timing['cap'], $timing['max'], $timing['building_growth'])
-            : GameCatalog::diminishingBonus(
+        $discount = match (true) {
+            isset($timing['building_growth']) => GameCatalog::infrastructureBonus(
+                $levels, $timing['cap'], $timing['max'], $timing['building_growth'],
+            ),
+            isset($timing['linear_research_weights']) => GameCatalog::linearResearchBonus(
+                $levels, $timing['cap'], $timing['max'], $timing['linear_research_weights'],
+            ),
+            default => GameCatalog::diminishingBonus(
                 $levels,
                 $timing['cap'],
                 $timing['max'],
-                // Les premiers instantanés utilisaient les poids communs aux rangs.
                 $timing['research_weights'] ?? GameCatalog::LEGACY_RESEARCH_WEIGHTS,
-            );
+            ),
+        };
 
         return max(1, (int) ceil($timing['base'] * ((100 - $discount) / 100)));
     }

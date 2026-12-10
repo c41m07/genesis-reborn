@@ -246,6 +246,7 @@ final class ColonyView
                         'target' => $target,
                         'quantity' => $group === 'ships' ? $cardShipQuantities[$slug][$tier] ?? 0 : ($group === 'defenses' ? $defenseQuantities[$slug][$tier] ?? 0 : 0),
                         'duration' => $operation['duration'],
+                        'duration_without_lab' => $operation['durationWithoutLab'] ?? null,
                         'costs' => $operation['costs'],
                         'scorePoints' => $operation['scorePoints'],
                         'failures' => array_values(array_unique($failures)),

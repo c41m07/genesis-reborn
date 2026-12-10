@@ -60,7 +60,7 @@ test('Le catalogue affiche les gains par niveau, consommations et tourelles spé
   await expect(page.locator('#item-engineering_foundations-basic .card-benefits')).toContainText('Réduction du temps de construction des bâtiments');
   await expect(page.locator('#item-nanomaterial_synthesis-basic .card-benefits')).toContainText('Réduction du coût de construction des bâtiments');
   await expect(page.locator('#item-naval_engineering-basic .card-benefits')).toContainText('Réduction du coût de construction des vaisseaux');
-  const levelOneEffects={engineering_foundations:'+1,06 %',naval_engineering:'+0,61 %',automated_defense_repair:'+2,94 %',nanomaterial_synthesis:'+0,61 %',vector_propulsion:'+0,38 %',weapon_calibration:'+0,23 %',target_acquisition:'+0,23 %',structural_armor:'+0,38 %',shield_harmonics:'+0,38 %',evasive_navigation:'+0,3 %',signature_reduction:'−0,38 %',rapid_fire_cycle:'+0,76 %',cryogenic_reserves:'+0,38 %',modular_cargo_bays:'+0,38 %',weapons_engineering:'+0,38 %'};
+  const levelOneEffects={engineering_foundations:'+0,56 %',naval_engineering:'+0,32 %',automated_defense_repair:'+1,6 %',nanomaterial_synthesis:'+0,32 %',vector_propulsion:'+0,2 %',weapon_calibration:'+0,12 %',target_acquisition:'+0,12 %',structural_armor:'+0,2 %',shield_harmonics:'+0,2 %',evasive_navigation:'+0,16 %',signature_reduction:'−0,2 %',rapid_fire_cycle:'+0,4 %',cryogenic_reserves:'+0,6 %',modular_cargo_bays:'+0,2 %',weapons_engineering:'+0,2 %'};
   for(const [slug,expected] of Object.entries(levelOneEffects))await expect(page.locator('#item-'+slug+'-basic .card-benefits')).toContainText(expected);
 
   await page.goto(planetPath+'?section=ships');

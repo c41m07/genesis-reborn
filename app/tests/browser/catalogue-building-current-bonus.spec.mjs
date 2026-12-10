@@ -116,7 +116,7 @@ test('À la limite, le tableau des docks et des recherches conserve tous les eff
   await expect(propulsion.dialog).toContainText('Maximum en file');
   await expect(propulsion.table.getByRole('rowheader')).toHaveText([/Vitesse dans le système/, /Vitesse entre systèmes/]);
   // Les deux vitesses reflètent les 24 niveaux Basiques acquis, avant la livraison du niveau 25.
-  await expect(propulsion.table.getByRole('cell')).toHaveText(['7,71 %', '7,71 %']);
+  await expect(propulsion.table.getByRole('cell')).toHaveText(['4,8 %', '4,8 %']);
   const bounds = await propulsion.dialog.boundingBox();
   expect(bounds.x).toBeGreaterThanOrEqual(0);
   expect(bounds.x+bounds.width).toBeLessThanOrEqual(390);

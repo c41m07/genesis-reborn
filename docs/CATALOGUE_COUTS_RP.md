@@ -26,7 +26,7 @@ Tests mécaniques : profils et poids gelés contre la [sauvegarde](SAUVEGARDE_CA
 
 - **Drones réparateurs** : M : pièces de remplacement ; N : micro-outils et automatisation des drones.
 - **Protocoles de colonisation** : M : prototypes de modules d’habitat ; N : systèmes autonomes de la colonie ; garder la recette actuelle tant que le premier parcours n’est pas recalé.
-- **Réservoirs cryogéniques** : M : cuves ; N : isolants ; H : essais de remplissage sous pression et à froid.
+- **Réserves cryogéniques** : M pour les cuves ; N pour les isolants et les vannes de précision ; H pour les cycles sous pression ; AM au rang Supérieur pour le refroidissement actif des bancs d’essai, pas pour propulser les vaisseaux.
 - **Génie civil colonial** : M : maquettes porteuses et poutres ; N : instruments de contrôle. Le premier prérequis reste inchangé.
 - **Manœuvres d’évitement** : M : maquettes et affûts de test ; N : guidage ; H : tirs d’essai des propulseurs de manœuvre.
 - **Discipline du secret** : M : blindage des bancs de signal ; N : prototypes de chiffrement et capteurs.

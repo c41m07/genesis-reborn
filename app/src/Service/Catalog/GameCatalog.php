@@ -159,6 +159,68 @@ final class GameCatalog
         return self::diminishingBonus($levels, $cap, $maxLevel, $this->researchBonusWeights());
     }
 
+    public function researchBalanceProfile(array $definition): ?array
+    {
+        $rules = $this->rules();
+        // Les études historiques retirent la règle d’entrée pour relire les anciens barèmes.
+        if (!isset($rules['rank_entry_material_percent'], $rules['research_rank_entry_material_percent'])) {
+            return null;
+        }
+        foreach ($rules['research_balance_profiles'] ?? [] as $profile) {
+            if (in_array($definition['slug'] ?? null, $profile['families'], true)) {
+                return $profile;
+            }
+        }
+
+        return null;
+    }
+
+    public function researchLinearWeights(array $definition): ?array
+    {
+        return $this->researchBalanceProfile($definition) === null ? null : ($this->rules()['research_linear_bonus_weights'] ?? null);
+    }
+
+    public function technologyBonus(array $definition, array|int $levels, float $cap): float
+    {
+        $max = max(1, (int) ($definition['max_level'] ?? 25));
+        $weights = $this->researchLinearWeights($definition);
+        if ($weights === null) {
+            return $this->researchBonus($levels, (float) ($definition['effect']['legacy_max_bonus'] ?? $cap), $max);
+        }
+        $weights = $definition['effect']['rank_bonus_weights'] ?? $weights;
+
+        return self::linearResearchBonus($levels, $cap, $max, $weights);
+    }
+
+    public static function linearResearchBonus(array|int $levels, float $cap, int $maxLevel, array $weights): float
+    {
+        if (is_int($levels)) {
+            $levels = ['basic' => $levels];
+        }
+        $total = array_sum($weights);
+        if ($total <= 0 || $maxLevel < 1) {
+            return 0.0;
+        }
+        $sum = 0.0;
+        foreach (self::TIERS as $rank) {
+            $sum += min($maxLevel, max(0, (int) ($levels[$rank] ?? 0))) * ($weights[$rank] ?? 0);
+        }
+
+        return max(0.0, $cap) * min(1.0, $sum / ($total * $maxLevel));
+    }
+
+    public function travelFuelResearchReduction(array $definition, array|int $levels): float
+    {
+        if ($this->researchBalanceProfile($definition) === null) {
+            return 0.0;
+        }
+        $effect = $definition['effect'] ?? [];
+        $cap = (float) ($effect['travel_fuel_reduction_max'] ?? 0);
+        $weights = $effect['travel_fuel_reduction_weights'] ?? [];
+
+        return self::linearResearchBonus($levels, min(0.5, $cap), max(1, (int) ($definition['max_level'] ?? 25)), $weights);
+    }
+
     /** Les commandes en cours peuvent fournir les poids enregistrés lors de leur achat. */
     public static function diminishingProgress(array|int $levels, int $maxLevel = 25, array $weights = self::LEGACY_RESEARCH_WEIGHTS): float
     {
@@ -290,7 +352,7 @@ final class GameCatalog
         return $value;
     }
 
-    private function entryFactor(array $definition, string $tier, string $operationGroup, ?array $definitions, array $ancestors, array $base, float $factor): float
+    private function entryFactor(array $definition, string $tier, string $operationGroup, ?array $definitions, array $ancestors, array $base, float $factor, bool $rebalanceResearch): float
     {
         // Une référence utilise son devis entier, sans taxe électrique ni remise personnelle.
         $key = $operationGroup.'/'.$definition['slug'].'/'.$tier;
@@ -300,15 +362,24 @@ final class GameCatalog
         $ancestors[$key] = true;
         $reference = null;
         $requirements = RequirementChecker::unlockRequirements($definition, $tier);
+        $newResearchEntry = $operationGroup === 'technologies' && $rebalanceResearch;
+        $previousTier = match ($tier) {
+            'intermediate' => 'basic',
+            'superior' => 'intermediate',
+            default => null,
+        };
         foreach (['buildings', 'technologies'] as $group) {
             foreach ($requirements[$group] ?? [] as $required) {
                 $slug = $required['slug'];
                 if ($operationGroup === 'technologies' && ($group !== 'technologies' || $slug !== $definition['slug'])) {
                     continue;
                 }
+                if ($newResearchEntry && ($required['tier'] ?? 'basic') !== $previousTier) {
+                    continue;
+                }
                 $source = $definitions[$group][$slug] ?? $this->get($group, $slug);
                 $rank = $this->withTier($source, $required['tier'] ?? 'basic');
-                $quote = $this->materialQuote($rank, $required['level'], 1, $group, $definitions, $ancestors);
+                $quote = $this->materialQuote($rank, $required['level'], 1, $group, $definitions, $ancestors, allowResearchBalance: $newResearchEntry);
                 $reference = max($reference ?? 0, self::materialValue($quote));
             }
         }
@@ -317,7 +388,9 @@ final class GameCatalog
             if ($profileValue <= 0) {
                 throw new \DomainException('Profil de matériaux vide pour '.$this->displayLabel($definition['slug'].':'.$tier, $definition['tier_labels'][$tier] ?? $definition['label'] ?? null));
             }
-            return ($reference * $this->rules()['rank_entry_material_percent']) / ($profileValue * 100);
+            $percent = $this->rules()[$newResearchEntry ? 'research_rank_entry_material_percent' : 'rank_entry_material_percent'];
+
+            return ($reference * $percent) / ($profileValue * 100);
         }
         return $factor;
     }
@@ -336,11 +409,15 @@ final class GameCatalog
         return $this->materialQuote($this->withTier($definition, $tier), 1, 1, 'ships', null, [], roundMaterials: false);
     }
 
-    private function materialQuote(array $definition, int $level, int $quantity, ?string $operationGroup, ?array $definitions, array $ancestors, bool $roundMaterials = true): array
+    private function materialQuote(array $definition, int $level, int $quantity, ?string $operationGroup, ?array $definitions, array $ancestors, bool $roundMaterials = true, bool $allowResearchBalance = true): array
     {
         if($level<1||$quantity<1)throw new \InvalidArgumentException('Niveau ou quantité de coût invalide.');
         $tier=(string)($definition['_tier']??'basic');
+        $researchProfile = $operationGroup === 'technologies' && $allowResearchBalance ? $this->researchBalanceProfile($definition) : null;
         $profiles=$definition['cost_profiles']??null;
+        if (!$allowResearchBalance && isset($definition['legacy_cost_profiles'][$tier])) {
+            $profiles[$tier] = $definition['legacy_cost_profiles'][$tier];
+        }
         $base=is_array($profiles)?($profiles[$tier]??[]):($definition['costs_base']??$definition['costs']??[]);
         $factor=is_array($profiles)?1.0:self::tierFactor($tier);
         $curveKey=match($operationGroup){'buildings'=>'building_cost','technologies'=>'research_cost',default=>null};
@@ -351,10 +428,12 @@ final class GameCatalog
         } elseif ($economic && isset($definition['production_resource'], $curves['production_building_cost'])) {
             $curveKey = 'production_building_cost';
         }
-        $segments = $curves[$curveKey] ?? [];
+        $segments = $researchProfile !== null
+            ? ($tier === 'superior' ? ($researchProfile['superior_cost'] ?? $researchProfile['cost']) : $researchProfile['cost'])
+            : ($curves[$curveKey] ?? []);
         $rankPricing = ($economic || $operationGroup === 'technologies') && isset($this->rules()['rank_entry_material_percent']);
         if ($tier !== 'basic' && $rankPricing) {
-            $factor = $this->entryFactor($definition, $tier, $operationGroup, $definitions, $ancestors, $base, $factor);
+            $factor = $this->entryFactor($definition, $tier, $operationGroup, $definitions, $ancestors, $base, $factor, $researchProfile !== null);
         }
         $levelFactor=$segments!==[]?self::growthMultiplier($level,$segments):max(0.01,(float)($definition['costs_scaling']??1))**($level-1);
         $result=['metal'=>0,'nano'=>0,'antimatter'=>0,'hydrogen'=>0];

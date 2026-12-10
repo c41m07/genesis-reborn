@@ -81,7 +81,11 @@
             {% elseif not card.maximum %}
                 <section aria-label="Coût et durée">
                     <h3>{{ group == 'buildings' ? 'Améliorer au niveau '~card.target : 'Rechercher le niveau '~card.target }}</h3>
-                    <p>Durée : <strong>{{ duration_label(card.duration) }}</strong>.</p>
+                    {% if group == 'technologies' and card.duration_without_lab|default(0) > card.duration %}
+                        <p>Durée avec ce laboratoire : <strong>{{ duration_label(card.duration) }}</strong> · Sans réduction : {{ duration_label(card.duration_without_lab) }}.</p>
+                    {% else %}
+                        <p>Durée : <strong>{{ duration_label(card.duration) }}</strong>.</p>
+                    {% endif %}
                     <ul class="catalog-info-costs" aria-label="Coût avec vos réductions actuelles">
                         {% for resource in constant('App\\Service\\Colony\\ResourceService::DISPLAY_ORDER') %}{% set cost = card.costs[resource]|default(0) %}{% if cost > 0 %}<li data-resource="{{ resource }}">{{ resources[resource].label|default(resource|catalog_label) }} <strong>{{ cost|quantity }}</strong></li>{% endif %}{% endfor %}
                     </ul>

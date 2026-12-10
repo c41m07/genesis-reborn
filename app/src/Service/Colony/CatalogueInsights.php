@@ -221,7 +221,6 @@ final class CatalogueInsights
         if ($target !== null) {
             $afterRanks[$tier] = $target;
         }
-        $maxLevel = max(1, (int) ($definition['max_level'] ?? 25));
         $type = $effect['type'] ?? null;
         if ($type === 'intergalactic_navigation') {
             return [[
@@ -270,8 +269,8 @@ final class CatalogueInsights
         }
         if ($type === 'stat_bonus') {
             $cap = (float) ($effect['max_bonus'] ?? 0);
-            $before = $this->catalog->researchBonus($ranks, $cap, $maxLevel);
-            $after = $this->catalog->researchBonus($afterRanks, $cap, $maxLevel);
+            $before = $this->catalog->technologyBonus($definition, $ranks, $cap);
+            $after = $this->catalog->technologyBonus($definition, $afterRanks, $cap);
             $formula = $effect['formula'] ?? 'flat';
             $result = [];
             foreach ($effect['stats'] ?? [$effect['stat'] ?? null] as $stat) {
@@ -306,12 +305,20 @@ final class CatalogueInsights
                     'unit' => $formula === 'percent' ? '%' : '',
                 ];
             }
+            if (isset($effect['travel_fuel_reduction_max'])) {
+                $result[] = [
+                    'label' => 'Économie de carburant en trajet (hors orbite)',
+                    'before' => 100 * $this->catalog->travelFuelResearchReduction($definition, $ranks),
+                    'after' => 100 * $this->catalog->travelFuelResearchReduction($definition, $afterRanks),
+                    'unit' => '%',
+                ];
+            }
             return $result;
         }
         if (in_array($type, ['time_discount', 'cost_discount'], true)) {
             $cap = $type === 'time_discount' ? $this->catalog->operationTimeReductionCap('buildings') : (float) ($this->catalog->rules()['cost_reduction_max_percent'] ?? 40);
-            $before = $this->catalog->researchBonus($ranks, $cap, $maxLevel);
-            $after = $this->catalog->researchBonus($afterRanks, $cap, $maxLevel);
+            $before = $this->catalog->technologyBonus($definition, $ranks, $cap);
+            $after = $this->catalog->technologyBonus($definition, $afterRanks, $cap);
             $label = match ([$type, $effect['targets'] ?? '']) {
                 ['time_discount', 'buildings'] => 'Réduction du temps de construction des bâtiments',
                 ['cost_discount', 'buildings'] => 'Réduction du coût de construction des bâtiments',
@@ -330,8 +337,8 @@ final class CatalogueInsights
             $cap = (float) ($effect['max_bonus'] ?? 0.5);
             return [[
                 'label' => 'Chance de tir supplémentaire',
-                'before' => $this->catalog->researchBonus($ranks, $cap, $maxLevel) * 100,
-                'after' => $this->catalog->researchBonus($afterRanks, $cap, $maxLevel) * 100,
+                'before' => $this->catalog->technologyBonus($definition, $ranks, $cap) * 100,
+                'after' => $this->catalog->technologyBonus($definition, $afterRanks, $cap) * 100,
                 'unit' => '%',
             ]];
         }
@@ -339,8 +346,8 @@ final class CatalogueInsights
             $cap = (float) ($this->catalog->rules()['defense_rebuild_max_percent'] ?? 40);
             return [[
                 'label' => 'Reconstruction des défenses détruites',
-                'before' => $this->catalog->researchBonus($ranks, $cap, $maxLevel),
-                'after' => $this->catalog->researchBonus($afterRanks, $cap, $maxLevel),
+                'before' => $this->catalog->technologyBonus($definition, $ranks, $cap),
+                'after' => $this->catalog->technologyBonus($definition, $afterRanks, $cap),
                 'unit' => '%',
             ]];
         }

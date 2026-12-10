@@ -98,6 +98,31 @@
   "antimatter_hydrogen_per_unit": 4,
   "minimum_factory_efficiency": 0.1,
   "research_bonus_weights": {"basic": 21, "intermediate": 30, "superior": 49},
+  "research_rank_entry_material_percent": 100,
+  "research_linear_bonus_weights": {"basic": 20, "intermediate": 32, "superior": 48},
+  "research_balance_profiles": {
+    "support": {
+      "families": ["engineering_foundations", "modular_cargo_bays", "nanomaterial_synthesis"],
+      "cost": [{"max_level": 5, "multiplier": 1.35}, {"multiplier": 1.12}],
+      "duration": [{"max_level": 5, "multiplier": 1.35}, {"multiplier": 1.08}]
+    },
+    "specialization": {
+      "families": ["automated_defense_repair", "colonial_expansion", "evasive_navigation", "intelligence_countermeasures", "shield_harmonics", "signature_masking", "signature_reduction", "structural_armor", "tactical_intelligence", "target_acquisition", "vector_propulsion", "weapon_calibration"],
+      "cost": [{"max_level": 5, "multiplier": 1.35}, {"multiplier": 1.17}],
+      "duration": [{"max_level": 5, "multiplier": 1.35}, {"multiplier": 1.12}]
+    },
+    "major": {
+      "families": ["intergalactic_navigation", "naval_engineering", "rapid_fire_cycle", "weapons_engineering"],
+      "cost": [{"max_level": 5, "multiplier": 1.35}, {"multiplier": 1.22}],
+      "duration": [{"max_level": 5, "multiplier": 1.35}, {"multiplier": 1.16}]
+    },
+    "cryogenic": {
+      "families": ["cryogenic_reserves"],
+      "cost": [{"max_level": 5, "multiplier": 1.35}, {"multiplier": 1.22}],
+      "superior_cost": [{"max_level": 5, "multiplier": 1.35}, {"max_level": 15, "multiplier": 1.22}, {"multiplier": 1.25}],
+      "duration": [{"max_level": 5, "multiplier": 1.35}, {"multiplier": 1.12}]
+    }
+  },
   "time_reduction_max_percent": 70,
   "infrastructure_time_reduction_max_percent": 89.5,
   "cost_reduction_max_percent": 40,

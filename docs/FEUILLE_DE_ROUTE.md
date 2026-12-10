@@ -1,5 +1,9 @@
 # Roadmap Genesis Reborn
 
+## Équilibrage des recherches par rang — 10 décembre 2026
+
+Recette sur dev : comparer les premiers déblocages en x1, les coûts en matériaux et la capacité des dépôts, ainsi que l’Amiral T3 et la combinaison cryogénie / propulsion / soute. Relever les écarts sur des niveaux déjà acquis sans modifier les commandes payées. [Règles et plafonds](REGLES.md#progression-économique-par-rang).
+
 ## Copie quotidienne de la base sur le VPS — 10 décembre 2026
 
 Le déploiement prépare une première copie et la tâche de 01 h UTC. Le contrôle restant consiste à constater le renouvellement du fichier après le premier passage programmé sur le VPS. [Contrôle de la sauvegarde quotidienne](SAUVEGARDES.md#sauvegarde-quotidienne-sur-le-vps).
