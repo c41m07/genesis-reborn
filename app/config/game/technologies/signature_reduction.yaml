@@ -122,9 +122,9 @@
     "superior": "Camouflage spectral intégré"
   },
   "tier_descriptions": {
-    "basic": "Réduit la signature de vos vaisseaux et défenses : ils sont moins souvent choisis comme cibles. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux.",
-    "intermediate": "Réduit la signature de vos vaisseaux et défenses : ils sont moins souvent choisis comme cibles. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux.",
-    "superior": "Réduit la signature de vos vaisseaux et défenses : ils sont moins souvent choisis comme cibles. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux."
+    "basic": "Réduit la signature de vos vaisseaux et défenses : ils sont moins souvent choisis comme cibles.",
+    "intermediate": "Réduit la signature de vos vaisseaux et défenses : ils sont moins souvent choisis comme cibles.",
+    "superior": "Réduit la signature de vos vaisseaux et défenses : ils sont moins souvent choisis comme cibles."
   },
-  "description": "Réduit la signature de vos vaisseaux et défenses : ils sont moins souvent choisis comme cibles. Les accès associés sont des déblocages initiaux permanents, sans condition supplémentaire pendant la montée en niveaux."
+  "description": "Réduit la signature de vos vaisseaux et défenses : ils sont moins souvent choisis comme cibles."
 }

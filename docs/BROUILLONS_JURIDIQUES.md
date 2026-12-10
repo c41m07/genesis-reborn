@@ -321,3 +321,12 @@ Références consultées le 7 novembre 2026 :
 Lecture ciblée du dépôt : formulaire et service d'inscription, contrôleur de profil, données et accès des feedbacks, messages, services de confirmation et réinitialisation, configuration de session et de mémorisation, suivi d'inactivité, protection CSRF, règles et décisions existantes. Aucun secret de configuration ni serveur de production n'a été consulté. Les déclarations sur les prestataires reposent sur les réponses du propriétaire et les coordonnées publiques de HostMyServers, sans vérifier son compte client.
 
 Complexité de préparation : 3/5. Principal risque : publier un engagement ou une garantie non appliqué par le service. La revue a donc conservé les informations inconnues sous forme de champs à résoudre. Les tests applicatifs ne sont pas pertinents pour ce seul document ; ils seront nécessaires lors de l'intégration des pages et du parcours d'inscription.
+
+## Relecture des quatre pages le 9 décembre 2026
+
+| Page | Écart entre la page publique et l’aperçu administrateur | Qui doit le trancher avant publication |
+| --- | --- | --- |
+| Mentions légales | La page publique situe le serveur et les sauvegardes en France. Le brouillon indique que leur localisation reste inconnue. Les coordonnées de publication de l’éditeur restent à compléter. | L’éditeur confirme les coordonnées publiables et la localisation à partir de ses justificatifs d’hébergement. |
+| CGU | Le brouillon prévoit un âge minimum, une acceptation à l’inscription et une version datée. La page publique présente les conditions provisoires. | L’éditeur décide de la version et de la date, puis le responsable technique vérifie le parcours d’inscription et la preuve d’acceptation. |
+| Confidentialité | La page publique présente les durées comme en cours d’inventaire. Le brouillon chiffre les objectifs pour les comptes, les rapports et les demandes. Il reste à vérifier les durées effectivement appliquées et les lieux de traitement. | L’exploitant relève la configuration et les traitements de production. L’éditeur valide les finalités, les durées et les coordonnées après ce relevé. |
+| Cookies | Les deux pages décrivent la mémorisation de connexion pendant 30 jours. La page publique mentionne Google Fonts. Le brouillon attend le relevé des traceurs et la vérification des services tiers en production. | L’exploitant relève les cookies, leurs durées et les requêtes vers des tiers. L’éditeur valide le texte à publier. |
