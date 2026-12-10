@@ -26,7 +26,7 @@ final class ResearchBalanceTest extends TestCase
         self::assertEqualsCanonicalizing(array_keys($catalog->all('technologies')), $families);
     }
 
-    public function testIntergalacticNavigationUsesExactlyTheMaterialsOfItsPrerequisiteLevel(): void
+    public function testIntergalacticNavigationPreservesThePrerequisiteValueAndUsesItsOwnRecipe(): void
     {
         $catalog = $this->catalog();
         $calculator = new OperationCalculator($catalog);
@@ -44,9 +44,16 @@ final class ResearchBalanceTest extends TestCase
             $engine = $catalog->getTierForUniverse($universe, 'technologies', 'vector_propulsion', 'superior');
             $materials = $catalog->costs($engine, $requiredLevel, 1, 'technologies', $config['catalog']);
             self::assertNotSame($catalog->costs($engine, $requiredLevel - 1, 1, 'technologies', $config['catalog']), $materials);
-            self::assertSame($materials, $catalog->costs($nav, 1, 1, 'technologies', $config['catalog']));
+            $navigationMaterials = $catalog->costs($nav, 1, 1, 'technologies', $config['catalog']);
+            $value = \App\Service\Balance\CostDistributionCandidate::value(...);
+            self::assertSame($value($materials), $value($navigationMaterials));
+            self::assertNotSame($materials, $navigationMaterials);
+            self::assertGreaterThan(0, $navigationMaterials['antimatter']);
+            if ($requiredLevel === 5) {
+                self::assertSame(['metal' => 44425, 'nano' => 33319, 'antimatter' => 11106, 'hydrogen' => 55535], $navigationMaterials);
+            }
             $quote = $calculator->calculate($nav, 'technologies', 1, 1, [], $config);
-            self::assertSame($materials + ['electricity' => 72000], $quote['costs']);
+            self::assertSame($navigationMaterials + ['electricity' => 72000], $quote['costs']);
             self::assertSame(43200, $quote['duration']);
             self::assertSame($quote['costs'], $calculator->calculateQueuePlan($nav, 'technologies', 1, 1, [], $config, [])['costs']);
         }

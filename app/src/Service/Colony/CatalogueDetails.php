@@ -145,9 +145,9 @@ final class CatalogueDetails
         };
         if ($type === 'intergalactic_navigation') {
             $price = $this->catalog->researchMaterialPrerequisite($itemDefinition);
-            $priceExplanation = $price === null ? [] : ['Le prix reprend exactement les matériaux de « '
+            $priceExplanation = $price === null ? [] : ['Les matériaux ont la même valeur totale que « '
                 . $this->catalog->getTierForUniverse($planet->solarSystem->galaxy->universe, 'technologies', $price['slug'], $price['tier'] ?? 'basic')['label']
-                . ' » au niveau ' . $price['level'] . ' uniquement. L’électricité dépend de la durée de cette recherche et du laboratoire.'];
+                . ' » au niveau ' . $price['level'] . ' uniquement. La recette reste propre à la Navigation : métal pour les balises, nano pour le guidage, antimatière pour la calibration et hydrogène pour les essais. L’électricité dépend de la durée de cette recherche et du laboratoire.'];
             return ['intro' => $intro, 'scope' => $scope, 'sections' => [
                 $this->section('Niveau unique', [
                     'Le niveau 1 donne un accès permanent aux corridors ouverts dans cet univers. Un niveau simplement placé en file ne suffit pas.',

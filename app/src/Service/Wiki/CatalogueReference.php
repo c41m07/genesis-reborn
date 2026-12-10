@@ -60,7 +60,7 @@ final class CatalogueReference
         $navigationPrice = $this->catalog->researchMaterialPrerequisite($this->catalog->get('technologies', 'intergalactic_navigation'));
         if ($navigationPrice !== null) {
             $propulsion = $this->catalog->withTier($this->catalog->get('technologies', $navigationPrice['slug']), $navigationPrice['tier'] ?? 'basic');
-            $bars[] = 'Navigation intergalactique : mêmes matériaux que « ' . $propulsion['label'] . ' » au niveau '
+            $bars[] = 'Navigation intergalactique : recette propre, de même valeur en matériaux que « ' . $propulsion['label'] . ' » au niveau '
                 . $navigationPrice['level'] . '. L’électricité suit la durée de la Navigation.';
         }
         $section['calculations'][] = [

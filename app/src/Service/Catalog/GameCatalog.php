@@ -440,7 +440,27 @@ final class GameCatalog
             $source = $definitions['technologies'][$slug] ?? $this->get('technologies', $slug);
             $rank = $this->withTier($source, $prerequisite['tier'] ?? 'basic');
 
-            return $this->materialQuote($rank, $prerequisite['level'], $quantity, 'technologies', $definitions, $ancestors, $roundMaterials, $allowResearchBalance);
+            $reference = $this->materialQuote($rank, $prerequisite['level'], $quantity, 'technologies', $definitions, $ancestors, $roundMaterials, $allowResearchBalance);
+            $recipe = $definition['costs_base'] ?? [];
+            $recipeValue = self::materialValue($recipe);
+            $budget = self::materialValue($reference);
+            if ($recipeValue <= 0 || !is_finite($recipeValue) || ($recipe['hydrogen'] ?? 0) <= 0 || !is_finite($budget) || $budget >= PHP_INT_MAX) {
+                throw new \DomainException('Une recette de recherche liée doit définir un budget et une part d’hydrogène valides.');
+            }
+            $result = [];
+            foreach (self::MATERIAL_WEIGHTS as $resource => $weight) {
+                $scaled = $budget * (($recipe[$resource] ?? 0) / $recipeValue);
+                if (!is_finite($scaled) || $scaled < 0) {
+                    throw new \DomainException('Recette de matériaux invalide.');
+                }
+                $result[$resource] = $roundMaterials ? (int) floor($scaled) : $scaled;
+            }
+            if ($roundMaterials) {
+                // L’hydrogène (poids 1) absorbe les arrondis en conservant exactement le budget.
+                $result['hydrogen'] += (int) ($budget - self::materialValue($result));
+            }
+
+            return $result;
         }
         $researchProfile = $operationGroup === 'technologies' && $allowResearchBalance ? $this->researchBalanceProfile($definition) : null;
         $profiles=$definition['cost_profiles']??null;

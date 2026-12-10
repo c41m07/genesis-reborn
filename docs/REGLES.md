@@ -1285,8 +1285,9 @@ interstellaire (Supérieur) niveau 5**. Le niveau en file ne donne aucun droit
 de départ ; une fois terminé, son accès est permanent pour toutes les colonies
 du joueur dans cet univers, mais un corridor doit être ouvert au départ.
 La recherche dure 12 h avant les modificateurs habituels du laboratoire et
-de l’univers. Elle reprend exactement les matériaux du niveau 5 de Propulsion
-Supérieure. L’électricité reste calculée sur la durée du devis de Navigation.
+de l’univers. Ses matériaux ont la même valeur totale que le niveau 5 de Propulsion
+Supérieure, avec la recette propre à la Navigation. L’électricité reste
+calculée sur la durée du devis de Navigation.
 
 Sur une fiche de système inconnu, choisir un rang de sonde lance une exploration depuis la colonie active, y compris vers une autre galaxie. Le serveur vérifie la recherche, le corridor, le stock et le carburant au clic. Un refus ramène à la carte.
 
