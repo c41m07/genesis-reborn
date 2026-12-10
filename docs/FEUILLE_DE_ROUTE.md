@@ -2,7 +2,7 @@
 
 ## Recette de l’audit du 9 décembre 2026
 
-Les correctifs du sélecteur de colonie, du suivi des flottes et des catalogues mobiles sont suivis par lot. Le [bilan de recette](AUDIT_DECEMBRE_2026.md) regroupe les mesures sur données de test, les liens de revue et les vérifications d’exploitation restantes.
+Les quinze branches du contre-audit du 9 décembre et leur cumul ont passé la CI complète. Les essais du 10 décembre couvrent aussi deux problèmes repérés à la relecture. Le guide technologique transfère 32,4 ko d’illustrations sur téléphone au premier passage, contre 22,56 Mo. La commande de supervision détecte désormais l’arrêt du simulateur de combat, même si le dernier signal est encore récent. [Mesures, conditions d’essai et vérifications d’exploitation](AUDIT_DECEMBRE_2026.md).
 
 ## Raids quotidiens des PNJ — 9 décembre 2026
 

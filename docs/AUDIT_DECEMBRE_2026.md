@@ -21,7 +21,7 @@ Sur les 218 visites avec les assets de production figés, aucun débordement hor
 
 L’inventaire de code couvre 780 fichiers PHP applicatifs, 375 gabarits Twig, 73 contrôleurs Stimulus, 25 autres scripts JavaScript, 86 feuilles de style et 61 fichiers de configuration du catalogue. Le recensement distingue aussi 123 migrations, 249 fichiers de tests PHPUnit et 151 fichiers Playwright. La lecture détaillée cible les entrées réellement exercées, les contrôles d’accès, les requêtes groupées, les opérations différées et les états de formulaire.
 
-**Les 2 436 cas PHPUnit recensés sur le code corrigé ont réussi après les rejeux ciblés**, contre 2 427 cas recensés lors du premier audit. Cela représente 449 cas contrôleur, 1 059 d’intégration, 364 de service, 19 de rendu Twig et 545 unitaires. Les pilotes de courriel de création et de récupération administrative ont utilisé une capture SMTP privée. Les deux tests qui ont nécessité un diagnostic sont décrits plus bas. Doctrine valide le schéma résultant de 123 migrations sur une base neuve. La compilation des assets, les contrôles de syntaxe et du conteneur, 23 tests Python d’outillage et trois tests JavaScript de quantité ont également réussi.
+**Les 2 436 cas PHPUnit du contre-audit du 9 décembre ont réussi après les rejeux ciblés**, contre 2 427 cas recensés lors du premier audit. Cela représente 449 cas contrôleur, 1 059 d’intégration, 364 de service, 19 de rendu Twig et 545 unitaires. Les pilotes de courriel de création et de récupération administrative ont utilisé une capture SMTP privée. Les deux tests qui ont nécessité un diagnostic sont décrits plus bas. Doctrine valide le schéma résultant de 123 migrations sur une base neuve. La compilation des assets, les contrôles de syntaxe et du conteneur, 23 tests Python d’outillage et trois tests JavaScript de quantité ont également réussi.
 
 ## Ce qui a été rejoué en dehors des écrans corrigés
 
@@ -55,7 +55,7 @@ Le relevé nominatif joint au rapport donne le fichier et le résultat de chaque
 | 11b. Rendu du chantier | Sur téléphone, le navigateur peut attendre que les cartes éloignées approchent pour calculer leur mise en page. Le satellite et le collecteur gardent leur hauteur réelle. Le HTML contient tous les rangs, prérequis, boutons et liens. | [PR 299](https://github.com/c41m07/genesis-reborn/pull/299) |
 | 12. Fiabilité des tests | Les vérifications concurrentes du Hall utilisent le même barème dans les deux processus. Northpol utilise le DNS du projet de test et les scénarios Bourse sont séparés. Le contre-audit a aussi rendu déterministe le test de changement de barème sur Turbo. | [PR 298](https://github.com/c41m07/genesis-reborn/pull/298) |
 
-Les branches de correction sont ouvertes vers `dev`. La recette finale des changements applicatifs porte la révision `9f7c7e59`. La CI d’ensemble et les contrôles par PR permettent de suivre les résultats avant fusion. [Vérifications de la branche d’ensemble](https://github.com/c41m07/genesis-reborn/actions/workflows/ci.yml?query=branch%3Afix%2Fcorrections-audit-decembre)
+Au terme du contre-audit, chacune des quinze PR a passé les cinq contrôles de la CI complète sur sa dernière révision. La branche d’ensemble a passé les mêmes contrôles sur `5d73c1b2`. La fusion locale des quinze branches reproduit exactement l’arbre de cette révision. Le suivi de l’intégration et des deux correctifs du 10 décembre se poursuit dans la PR 302. [CI des quinze lots](https://github.com/c41m07/genesis-reborn/actions/runs/48427650738) · [Revue de l’intégration, PR 302](https://github.com/c41m07/genesis-reborn/pull/302)
 
 ## Ce que la contre-revue a ajouté
 
@@ -91,21 +91,36 @@ Le chantier conserve ses 13 227 éléments HTML (13 222 avant), le guide ses
 
 Sur la branche corrigée du chantier, un dernier essai a alterné cinq fois à froid, sur le même compte, le rendu immédiat de toutes les cartes et le rendu différé de 12 cartes sur 16. Le calcul de mise en page passe de 619 à 528 ms et le transfert de 2 073 330 à 1 248 057 octets. Le navigateur demande cinq illustrations au lieu de huit. Le premier contenu apparaît en 1 440 ms contre 708 ms sur le témoin. À chaud, le calcul de mise en page passe de 720 à 305 ms, avec environ 61 ko sur le réseau dans les deux cas. Le bénéfice mesuré porte sur la mise en page et les transferts à froid. Les mesures de première peinture varient selon les passages.
 
-Le chantier peut donc garder les fiches dans le document pour le clavier, les liens directs et la lecture sans JavaScript. Sur le guide, la première économie à rechercher concerne le poids des illustrations.
+Les fiches du chantier restent dans le document pour le clavier et les liens directs, y compris sans JavaScript.
 
-## Un défaut découvert dans la supervision
+## Supervision du simulateur de combat
 
-**Le bilan d’exploitation peut rester au vert quand le worker du simulateur de combat s’arrête.** Le conteneur dispose de son propre contrôle de santé. La synthèse administrative et la commande d’alerte suivent trois autres processus. Avec le même relevé synthétique, faire passer `simulation-worker` de `running` à `exited` laisse les huit conditions de la synthèse au vert. Un exploitant qui consulte uniquement cette synthèse pourrait donc manquer la raison pour laquelle des calculs restent en attente.
+Le 9 décembre, l’arrêt du processus chargé des simulations pouvait passer inaperçu. Sur un même relevé synthétique, faire passer `simulation-worker` de `running` à `exited` laissait les huit conditions d’exploitation au vert. Le conteneur publiait bien un signal. La commande d’alerte et la synthèse administrative lisaient seulement ceux du worker de jeu, du relais d’événements et du notificateur.
 
-Le correctif proposé consiste à rattacher la ligne du simulateur à son nom de service dans la collecte Docker, l’évaluation et la page d’exploitation. La recette devrait couvrir le signal récent, le signal ancien, l’arrêt explicite et l’absence de relevé. [Configuration du conteneur](../docker/compose.prod.yaml) · [Collecte administrative](../app/src/Service/Admin/AdminOperationsService.php) · [Lecture de l’état Docker](../app/src/Command/OperationsCheckCommand.php) · [Évaluation des alertes](../app/src/Service/Operations/AlertEvaluator.php)
+La recette du 10 décembre a suivi l’arrêt puis le redémarrage du conteneur sur un volume de signaux partagé. Dès l’arrêt, la commande signale une alerte alors que le dernier signal, vieux de zéro seconde, apparaît encore comme récent sur la page Exploitation. À 150 secondes, la page indique « Signal ancien ». Après suppression du fichier, elle indique « Aucun signal ». Quand le conteneur disparaît aussi du relevé Docker, la commande passe son état à « inconnu » et alerte sur la collecte. Une fois le conteneur relancé, son nouveau signal rétablit l’état normal. Le worker de jeu est resté au vert aux six étapes. Le mode de simulation a enregistré zéro envoi.
+
+Les 21 tests PHP de supervision et d’administration ont passé 160 assertions. Trois scénarios ont aussi exercé la commande du dépôt, dont l’arrêt réel de chacun des deux workers. Dans le Compose de production, les quatre processus écrivent leurs signaux sur un volume commun que l’application lit en lecture seule. [Essais d’arrêt et de reprise](../app/tests/browser/operations-alerts.spec.mjs) · [Configuration des conteneurs](../docker/compose.prod.yaml) · [Lecture des états et seuils](EXPLOITATION.md)
 
 ## Guide technologique sur mobile
 
-Le guide sert les illustrations originales dans ses vignettes. Les 157 fichiers standards du catalogue font 1448 × 1086 pixels. Une partie dispose déjà d’une version à 768 px. La feuille du guide prévoit aussi des vignettes de 62 à 78 px de haut. Sur la révision témoin, à 390 × 900 et à cache froid, les seules images du catalogue représentent **22 557 036 octets par ouverture en médiane** sur cinq ouvertures. La version corrigée renvoie les mêmes 50 images et le même volume à froid. Elles restent en cache aux cinq passages à chaud. Le document HTML compressé est plus de 500 fois plus petit que ces images.
+Le 9 décembre, le guide affichait des vignettes de 62 à 78 px de haut à partir des illustrations du catalogue. Les 157 originaux standards font 1448 × 1086 pixels. Certains avaient déjà une variante de 768 px. Lors des cinq ouvertures à froid à 390 × 900, le témoin et le cumul des quinze PR transféraient encore 50 images, soit **22 557 036 octets par ouverture en médiane**. Leur poids dépassait 500 fois celui du document HTML compressé. Les images restaient en cache sur les cinq passages suivants. À 390 × 844, 20 vignettes mesuraient 76 × 78 px après filtrage. Les 30 autres images, déjà téléchargées pour des cartes ensuite masquées, pesaient 15,54 Mo.
 
-Dans le relevé complémentaire à 390 × 844, 20 vignettes avaient une boîte de 76 × 78 px après filtrage. Les 30 autres images avaient déjà été chargées pour des cartes ensuite masquées, soit 15,54 Mo.
+Le guide utilise des images WebP de 112 ou 336 px pour les cartes. Il demande les vignettes du domaine choisi quand leurs cartes approchent de l’écran. La bannière dispose aussi de versions de 384 et 768 px. Le contexte de construction Docker contient les 316 fichiers attendus, soit 3 160 352 octets pour l’ensemble du guide. Le manifeste référence les 157 originaux standards. Une illustration personnalisée conserve son chemin d’origine. [Générateur des variantes](../app/bin/generate-guide-images.php) · [Gabarit du guide](../app/templates/ui/technology_tree.html.twig)
 
-La priorité pour le premier passage est de servir au guide des images adaptées à la taille affichée et à la densité de l’écran. Le catalogue et les écrans de détail peuvent continuer à utiliser les illustrations en grande taille. Une vérification réaliste doit ouvrir le premier écran à cache froid, changer de domaine, rechercher un rang verrouillé, puis consulter une fiche. [Images du guide](../app/templates/ui/technology_tree.html.twig) · [Dimensions des vignettes](../app/assets/styles/guide-objectifs.css)
+La comparaison du 10 décembre reprend `/technologies` à 390 × 900, avec la même base de test, Chromium ralenti quatre fois pour le processeur et cinq ouvertures par état du cache. Les valeurs sont des médianes. Elles décrivent l’ouverture de la page sur ce compte de test, avant tout changement de domaine ou défilement.
+
+| Transfert ou durée | Cumul du 9 décembre | Guide avec vignettes |
+| --- | ---: | ---: |
+| Images du catalogue, à froid | 22 557 036 octets pour 50 images | 32 428 octets pour 5 images |
+| Page entière, à froid | 22 856 012 octets | 336 168 octets |
+| Premier contenu affiché, à froid | 660 ms | 720 ms |
+| Calcul de mise en page, à froid | 293 ms | 290 ms |
+| Images du catalogue, à chaud | 0 octet | 0 octet |
+| Page entière, à chaud | 44 817 octets | 50 819 octets |
+
+À froid, les images du premier écran transfèrent **99,86 % d’octets en moins**. Le HTML compressé grossit de 43 193 à 47 700 octets. Cela explique une partie du surcoût au passage à chaud, quand les illustrations sont déjà dans le cache. Le premier contenu apparaît 60 ms plus tard à froid sur cette série. Les deux tests Twig contrôlent les variantes indexées ainsi que le repli vers une illustration personnalisée ou un article nouvellement ajouté. [Tests des illustrations du guide](../app/tests/Twig/TechnologyGuideArtTest.php)
+
+Sur téléphone, le scénario ouvre le domaine Flotte, recherche le Chasseur au rang supérieur et ouvre ses prérequis. Les vignettes se décodent, y compris celle d’un prérequis d’un autre domaine. Le lien direct rend le focus au titre de la fiche. Dans une session sans JavaScript, Entrée ouvre la carte native et son lien mène au bon rang du chantier. [Parcours Chromium du guide](../app/tests/browser/technology-maps-ui.spec.mjs)
 
 ## Décisions qui nécessitent le propriétaire ou l’exploitant
 
