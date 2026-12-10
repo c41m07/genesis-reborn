@@ -3,7 +3,7 @@ import { prepareOwnedColony, queryIsolatedSql, runIsolatedSql } from './support/
 
 test.use({ hasTouch: true, viewport: { width: 1920, height: 1080 } });
 
-test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un système', async ({ page, browser }) => {
+async function joinUniverse(page) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const email = 'station-' + crypto.randomUUID().slice(0, 8) + '@example.test';
     const password = crypto.randomUUID() + '!Aa1';
@@ -25,12 +25,10 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
     const home = Number(new URL(page.url()).pathname.split('/').pop());
     const universe = Number(queryIsolatedSql(project, "SELECT id FROM universe WHERE slug='omega-1'"));
     expect(universe).toBeGreaterThan(0);
-    const marker = page.getByRole('link', { name: 'Station commerciale A:0:0 : ouvrir la Bourse' });
-    const response = await page.goto('/carte-v2');
-    expect(response.status()).toBe(200);
-    await expect(marker).toHaveCount(0);
-    expect(await page.locator('.gv2-market-legend').count()).toBe(0);
+    return {project, email, home, universe};
+}
 
+function openStations(project, universe) {
     // Deux stations publiques, chacune au centre de sa propre galaxie.
     runIsolatedSql(project, "INSERT INTO resource_market (universe_id,enabled,stock,targets,pressure,last_occurrence) VALUES ("
         + universe + ", 1, '{}', '{}', '{}', '') ON DUPLICATE KEY UPDATE enabled=1");
@@ -39,6 +37,31 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
     runIsolatedSql(project, "INSERT IGNORE INTO solar_system (galaxy_id,coord_x,coord_y,name) VALUES (" + otherGalaxy + ",0,0,'Système de recette')");
     runIsolatedSql(project, `INSERT INTO resource_market (universe_id,station,enabled,stock,targets,pressure,last_occurrence)
         VALUES (${universe},${otherGalaxy},1,'{}','{}','{}','')`);
+    return otherGalaxy;
+}
+
+async function prepareMarket(page) {
+    const {project, email, home, universe} = await joinUniverse(page);
+    const otherGalaxy = openStations(project, universe);
+    // Départ réel, sur les stocks et les cargos de la colonie de recette.
+    prepareOwnedColony(project, email);
+    runIsolatedSql(project, `UPDATE resource_market SET stock='{"metal":50000,"nano":50000}', targets='{"metal":50000,"nano":50000}' WHERE universe_id=${universe}`);
+    runIsolatedSql(project, `INSERT INTO fleet (player_universe_id,home_planet_id,status,mission,speed_ratio,cargo,reserved_fuel,orbit_fuel,orbit_duration_seconds,travel_seconds,dispatch_token)
+        SELECT owner_id,id,'idle','idle',1,'{}',0,0,0,0,'' FROM planet WHERE id=${home} AND NOT EXISTS (SELECT id FROM fleet WHERE home_planet_id=${home} AND status='idle')`);
+    runIsolatedSql(project, `INSERT INTO fleet_ship (fleet_id,slug,tier,quantity)
+        SELECT id,'transport','basic',300 FROM fleet WHERE home_planet_id=${home} AND status='idle' LIMIT 1 ON DUPLICATE KEY UPDATE quantity=quantity+300`);
+    return {project, email, home, universe, otherGalaxy};
+}
+
+test('Stations commerciales : afficher les deux noyaux et ouvrir la bonne Bourse', async ({page}) => {
+    const {project, universe} = await joinUniverse(page);
+    const marker = page.getByRole('link', { name: 'Station commerciale A:0:0 : ouvrir la Bourse' });
+    const response = await page.goto('/carte-v2');
+    expect(response.status()).toBe(200);
+    await expect(marker).toHaveCount(0);
+    expect(await page.locator('.gv2-market-legend').count()).toBe(0);
+
+    const otherGalaxy = openStations(project, universe);
     const remote = page.getByRole('link', {name:'Station commerciale B:0:0 : ouvrir la Bourse'});
     await page.goto('/carte-v2?galaxy=0');
     await page.getByRole('button', {name:'Vue entière'}).click();
@@ -59,7 +82,12 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
     await page.setViewportSize({width:1920,height:1080});
     await page.goto('/carte-v2?galaxy=' + otherGalaxy);
     await expect(marker).toHaveCount(0);
+});
 
+test('Station commerciale : naviguer au clavier, au toucher et sans JavaScript', async ({page, browser}) => {
+    const {project, home, universe} = await joinUniverse(page);
+    openStations(project, universe);
+    const marker = page.getByRole('link', {name:'Station commerciale A:0:0 : ouvrir la Bourse'});
     await page.goto('/carte-v2');
     await page.getByRole('button', {name: 'Vue entière'}).click();
     await expect(marker).toBeVisible();
@@ -127,14 +155,12 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
     } finally {
         await plain.close();
     }
+});
 
-    // Départ réel, sur les stocks et les cargos de la colonie de recette.
-    prepareOwnedColony(project, email);
-    runIsolatedSql(project, `UPDATE resource_market SET stock='{"metal":50000,"nano":50000}', targets='{"metal":50000,"nano":50000}' WHERE universe_id=${universe}`);
-    runIsolatedSql(project, `INSERT INTO fleet (player_universe_id,home_planet_id,status,mission,speed_ratio,cargo,reserved_fuel,orbit_fuel,orbit_duration_seconds,travel_seconds,dispatch_token)
-        SELECT owner_id,id,'idle','idle',1,'{}',0,0,0,0,'' FROM planet WHERE id=${home} AND NOT EXISTS (SELECT id FROM fleet WHERE home_planet_id=${home} AND status='idle')`);
-    runIsolatedSql(project, `INSERT INTO fleet_ship (fleet_id,slug,tier,quantity)
-        SELECT id,'transport','basic',300 FROM fleet WHERE home_planet_id=${home} AND status='idle' LIMIT 1 ON DUPLICATE KEY UPDATE quantity=quantity+300`);
+test('Marché des joueurs : confirmer les frais, publier puis retirer une vente', async ({page}) => {
+    const {project, home} = await prepareMarket(page);
+    const hero = page.locator('.market-hero');
+    const stationArt = hero.locator('img[alt=""]');
     await page.goto('/bourse');
     // Les frais du lot sont annoncés avant toute écriture, même sur un petit écran.
     runIsolatedSql(project, `INSERT INTO market_account (membership_id,cents,goods)
@@ -166,6 +192,10 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
     await page.getByRole('button', {name:'Retirer les invendus'}).click();
     await expect(page.getByText(/Votre solde/)).toContainText('13,00 crédits');
     await page.getByRole('link', {name:'Comptoir de la station'}).click();
+});
+
+test('Cours de la station : consulter l’historique sur ordinateur et mobile', async ({page, browser}) => {
+    const {project, universe, email} = await prepareMarket(page);
     runIsolatedSql(project, `INSERT INTO admin_audit_log (action,target_type,target_id,created_at,details)
         VALUES ('market_settings','universe',${universe},UTC_TIMESTAMP() - INTERVAL 31 DAY,
                 '{"enabled":true,"targets":{"metal":25000,"nano":100000}}')`);
@@ -191,7 +221,6 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
         await withoutScripts.close();
     }
     const table = page.getByRole('group', { name: 'Composez votre convoi', exact: true }).getByRole('table', { name: /Transport/ });
-    const recap = page.getByRole('complementary', { name: 'Récapitulatif du convoi' });
     const basic = table.getByRole('spinbutton', { name: /Basique/ });
     for (const theme of ['light', 'dark']) {
         runIsolatedSql(project, `UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE email='${email}'`);
@@ -246,6 +275,18 @@ test('Station commerciale : le noyau ouvre la Bourse et ne devient pas un systè
             await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         }
     }
+});
+
+test('Convoi commercial : lancer les cargos et suivre leur route entre deux galaxies', async ({page}) => {
+    const {project, home, universe, otherGalaxy} = await prepareMarket(page);
+    const marker = page.getByRole('link', { name: 'Station commerciale A:0:0 : ouvrir la Bourse' });
+    const remote = page.getByRole('link', {name:'Station commerciale B:0:0 : ouvrir la Bourse'});
+    const map = page.locator('.galaxy-v2');
+    const table = page.getByRole('group', { name: 'Composez votre convoi', exact: true }).getByRole('table', { name: /Transport/ });
+    const recap = page.getByRole('complementary', { name: 'Récapitulatif du convoi' });
+    const basic = table.getByRole('spinbutton', { name: /Basique/ });
+    await page.setViewportSize({width:320, height:900});
+    await page.goto('/bourse?operation=barter');
     await basic.fill('0');
     await page.getByRole('button', {name:'Choisir la mission'}).click();
     await expect(page.getByText('Sélectionnez au moins un cargo disponible.')).toBeVisible();

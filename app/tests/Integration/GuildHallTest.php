@@ -99,6 +99,7 @@ final class GuildHallTest extends KernelTestCase
     public function testConcurrentProductionCannotOverfillTheLastWarehouseUnit(): void
     {
         $container = self::getContainer();
+        $container->set(GuildHallScheduleProvider::class, new GuildHallScheduleProvider(''));
         [$leader, $first, $guild] = $this->guild('HallFirst', 'TAX');
         [$peer, $second] = $this->player('HallSecond');
         GuildRecruitmentFixture::enrol($container->get(DiplomacyService::class), $container->get(\App\Repository\GameRepository::class), $peer, $guild->id);
@@ -1483,6 +1484,7 @@ final class GuildHallTest extends KernelTestCase
         }
     }
 
+    #[\PHPUnit\Framework\Attributes\WithEnvironmentVariable('GUILD_HALL_ENABLED', '0')]
     public function testFixtureDoesNotActivateHallOnFreshKernel(): void
     {
         self::assertNull(self::getContainer()->get(GuildHallFunding::class)->target());
