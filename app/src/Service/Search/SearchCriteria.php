@@ -3,13 +3,26 @@ namespace App\Service\Search;
 
 final class SearchCriteria
 {
+    private const LIMITS = ['q'=>150, 'planet'=>80, 'participant'=>80, 'from'=>10, 'until'=>10];
+
+    /** Valeurs de présentation après une erreur, sans lancer de recherche. */
+    public static function formValues(array $query): array
+    {
+        $values = [];
+        foreach (self::LIMITS as $field => $limit) {
+            $value = $query[$field] ?? '';
+            $values[$field] = is_string($value) ? mb_substr($value, 0, $limit) : '';
+        }
+        return $values;
+    }
+
     public array $values=[];
     public ?string $since=null;
     public ?string $before=null;
 
     public function __construct(array $query,string $timezone='Europe/Paris')
     {
-        foreach(['q'=>150,'planet'=>80,'participant'=>80,'from'=>10,'until'=>10] as $key=>$limit) {
+        foreach(self::LIMITS as $key=>$limit) {
             $value=$query[$key]??'';
             if (!is_string($value) || mb_strlen($value) > $limit) {
                 $labels = ['q' => 'Recherche', 'planet' => 'Planète', 'participant' => 'Participant', 'from' => 'Date de début', 'until' => 'Date de fin'];

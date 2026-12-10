@@ -19,8 +19,8 @@ final class MessageSearchController extends AbstractController
             $criteria=new SearchCriteria($request->query->all(),PlayerTime::timezone($owner->player));
             $data=$search->page($owner,$criteria,$channel,$peer,$request->query->getInt('page',1));
         } catch(\DomainException $e) {
-            $error=$e->getMessage();$status=422;$criteria=new SearchCriteria([]);$data=['entries'=>[],'count'=>0,'page'=>1,'pages'=>1];
+            $error=$e->getMessage();$status=422;$criteria=null;$data=['entries'=>[],'count'=>0,'page'=>1,'pages'=>1];
         }
-        return $this->render('player/message_search.html.twig',$data+['criteria'=>$criteria->values,'filters'=>$criteria->url(),'channel'=>$channel,'peerId'=>$peer,'membership'=>$owner,'error'=>$error],new Response(status:$status,headers:['Cache-Control'=>'private, no-store']));
+        return $this->render('player/message_search.html.twig',$data+['criteria'=>$criteria?->values ?? SearchCriteria::formValues($request->query->all()),'filters'=>$criteria?->url() ?? [],'channel'=>$channel,'peerId'=>$peer,'membership'=>$owner,'error'=>$error],new Response(status:$status,headers:['Cache-Control'=>'private, no-store']));
     }
 }

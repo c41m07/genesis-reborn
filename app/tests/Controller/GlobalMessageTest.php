@@ -49,6 +49,47 @@ final class GlobalMessageTest extends WebTestCase
         return $player;
     }
 
+    public function testHistoricalNamesAndInvalidPeriodsKeepTheirMeaning(): void
+    {
+        $message = new SocialMessage();
+        $message->sender = $this->sender->currentPlayerUniverse;
+        $message->recipient = $this->reader->currentPlayerUniverse;
+        $message->content = 'Commande historique';
+        $message->createdAt = new \DateTimeImmutable('2026-12-09 12:00:00 UTC');
+        $this->em->persist($message);
+        $message->sender->detachPlayer($message->createdAt);
+        $this->em->flush();
+        $this->client->loginUser($this->reader);
+        foreach (['q' => 'Commande historique', 'participant' => $message->sender->getDisplayName()] as $field => $value) {
+            $this->client->request('GET', '/messages/recherche', [$field => $value]);
+            self::assertResponseIsSuccessful();
+            self::assertSelectorTextContains('.message-search-result', $message->content);
+        }
+        foreach (['/messages/recherche', '/rapports'] as $url) {
+            $fields = ['participant' => 'GlobalSender', 'from' => '2026-12-09', 'until' => '2026-12-08'];
+            $page = $this->client->request('GET', $url, $fields);
+            self::assertResponseStatusCodeSame(422);
+            $searchForm = $page->filter('form')->reduce(static fn ($node) => $node->filter('input[type="date"][name="until"]')->count() > 0);
+            foreach ($fields as $field => $value) {
+                self::assertSame($value, $searchForm->filter('input[name="'.$field.'"]')->attr('value'));
+            }
+            $this->client->submit($searchForm->form(), ['until' => '2026-12-09']);
+            self::assertResponseIsSuccessful();
+            if ($url === '/messages/recherche') {
+                self::assertSelectorTextContains('.message-search-result', $message->content);
+            }
+        }
+        $this->client->loginUser($this->player('IndependentReader'));
+        $this->client->request('GET', '/messages/recherche', ['participant' => 'GlobalSender']);
+        self::assertSelectorNotExists('.message-search-result');
+        $this->client->loginUser($this->reader);
+        $author = $this->em->find(\App\Entity\PlayerUniverse::class, $message->sender->id);
+        $author->formerPlayer = null;
+        $this->em->flush();
+        $this->client->request('GET', '/messages/recherche', ['participant' => 'GlobalSender']);
+        self::assertSelectorNotExists('.message-search-result');
+    }
+
     public function testAnonymousCannotReadOrSend(): void
     {
         $this->client->request('GET', '/messages?channel=global');
