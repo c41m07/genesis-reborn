@@ -140,7 +140,7 @@ final class CatalogueDetails
         $scope = match ($effect['targets'] ?? '') {
             'all_combat_units' => 'Vaisseaux et défenses au sol',
             'all_ships' => 'Tous vos vaisseaux',
-            'combat_ships' => 'Vaisseaux armés · tirs principaux',
+            'combat_ships' => 'Vaisseaux armés',
             'buildings' => 'Constructions de bâtiments',
             'ships' => 'Constructions de vaisseaux',
             default => 'Votre empire dans cet univers',
@@ -156,7 +156,7 @@ final class CatalogueDetails
             'target_acquisition' => 'Augmente le suivi de cible de vos vaisseaux.',
             'weapons_engineering' => 'Augmente les dégâts des armes principales et secondaires de vos vaisseaux.',
             'signature_reduction' => 'Réduit la signature de vos vaisseaux et de vos défenses, qui sont ainsi moins susceptibles d’être choisis comme cible en combat.',
-            'rapid_fire_cycle' => 'Donne à chaque tir principal de vos vaisseaux armés une chance de générer un tir supplémentaire.',
+            'rapid_fire_cycle' => 'Chaque tir de base de vos vaisseaux armés peut déclencher un second tir de la même arme.',
             'cryogenic_reserves' => 'Augmente la capacité des réservoirs d’hydrogène de tous vos vaisseaux.',
             'modular_cargo_bays' => 'Augmente la capacité des soutes de tous vos vaisseaux qui en possèdent une.',
             'vector_propulsion' => 'Augmente la vitesse de vos vaisseaux dans un système et entre les systèmes.',
@@ -190,7 +190,7 @@ final class CatalogueDetails
             };
             $sections[] = $this->section('Utilisation du bonus', $paragraphs);
         } elseif ($type === 'extra_shot_chance') {
-            $sections[] = $this->section('Tirs supplémentaires', ['Un test est effectué pour chaque tir principal de base d’un vaisseau armé. S’il réussit, un tir principal supplémentaire est ajouté pour ce round.', 'Les tirs secondaires ne bénéficient pas de ce test. Un tir supplémentaire ne déclenche pas à son tour une nouvelle série de tests.', 'Le résultat varie d’un round à l’autre : la recherche augmente une probabilité, pas un nombre garanti de tirs.']);
+            $sections[] = $this->section('Tirs supplémentaires', ['À chaque round, chaque tir de base des armes principales et secondaires a une chance de déclencher un tir supplémentaire du même type.', 'Seuls les tirs de base peuvent déclencher ce bonus.', 'Le résultat varie d’un round à l’autre : la recherche augmente une probabilité, pas un nombre garanti de tirs.']);
         } elseif ($type === 'defense_rebuild') {
             $sections[] = $this->section('Après le combat', ['Le taux s’applique aux défenses détruites, séparément pour chaque type et rang. Le nombre reconstruit est arrondi à l’entier inférieur.', 'Exemple : un taux de 10 % appliqué à 9 défenses détruites ne reconstruit aucune unité ; sur 10 défenses détruites, il en reconstruit une.', 'Cette recherche ne répare pas les vaisseaux et ne soigne pas les unités entre deux rounds.']);
         } elseif ($type === 'planet_limit') {
@@ -313,7 +313,7 @@ final class CatalogueDetails
         $combatRows = [['label' => 'Tirs principaux de base par round', 'text' => $armed ? $itemDefinition['shots_min'] . ' à ' . $itemDefinition['shots_max'] : 'Aucun']];
         $chance = (float) ($effective['extra_shot_chances'][0] ?? 0);
         if ($armed) {
-            $combatRows[] = ['label' => 'Chance de tir principal supplémentaire', 'value' => $chance * 100, 'unit' => '% par tir de base'];
+            $combatRows[] = ['label' => 'Chance de tir supplémentaire', 'value' => $chance * 100, 'unit' => '% par tir de base'];
         }
         if (isset($itemDefinition['secondary_attack'])) {
             $combatRows[] = ['label' => 'Tirs secondaires par round', 'text' => ($itemDefinition['secondary_shots_min'] ?? 0) . ' à ' . ($itemDefinition['secondary_shots_max'] ?? 0)];
@@ -321,7 +321,7 @@ final class CatalogueDetails
         }
         $paragraphs = ['Les valeurs « Avec vos bonus » incluent vos recherches' . ($defense ? ' et le bunker de cette planète' : '') . '. Elles décrivent les capacités maximales, avant les pertes du combat.', 'Une faible signature réduit la probabilité d’être choisi comme cible. Précision et suivi sont opposés à l’esquive adverse. Le coefficient de contre multiplie ensuite la chance de toucher, qui reste comprise entre 15 % et 95 %.'];
         if (isset($itemDefinition['secondary_attack'])) {
-            $paragraphs[] = 'L’arme secondaire vise uniquement les vaisseaux légers. Son bonus d’attaque suit la recherche d’armement, mais elle ne bénéficie pas des tirs supplémentaires du Séquenceur de salves.';
+            $paragraphs[] = 'L’arme secondaire vise uniquement les vaisseaux légers. La recherche d’armement augmente ses dégâts. Le Séquenceur de salves peut lui accorder un tir secondaire supplémentaire par tir de base.';
         }
         if (!$armed) {
             $paragraphs[] = 'Cette unité ne tire pas. Ses statistiques de précision et de suivi ne lui donnent pas d’arme.';
@@ -376,7 +376,7 @@ final class CatalogueDetails
                 } elseif ($itemDefinition['slug'] === 'colony_ship') {
                     $sections[] = $this->section('Fondation et conquête', ['Fonde une colonie sur une planète vierge connue, si votre limite de colonies le permet. Un vaisseau colonie est consommé à la fondation.', 'Les ressources de départ de la nouvelle colonie sont multipliées par le rang du vaisseau consommé : ×1 en Basique, ×1,25 en Intermédiaire et ×1,5625 en Supérieur. Si plusieurs rangs sont présents, le rang le plus bas disponible est consommé.', 'Pour conquérir une planète PNJ, au moins un vaisseau colonie doit survivre au combat. Les planètes détenues par d’autres joueurs ne peuvent pas être conquises.']);
                 } elseif ((float) ($itemDefinition['cargo_capacity'] ?? 0) > 0) {
-                    $sections[] = $this->section('Transport', ['Transporte des ressources vers vos colonies ou celles des joueurs qui acceptent vos livraisons, dans la même galaxie et un système connu. Le surplus de stockage revient avec la flotte. Les dons ne donnent aucun boost et ne font progresser aucun objectif.', 'Une soute plus grande augmente aussi la capacité disponible pour le butin si le vaisseau survit au combat. La capacité de fret réelle est calculée après réservation du carburant.']);
+                    $sections[] = $this->section('Transport', ['Dans votre galaxie, vous pouvez livrer vos colonies ou celles des joueurs qui acceptent vos livraisons, dans un système connu. Pour transporter des ressources vers l’une de vos colonies dans une autre galaxie, terminez la recherche Navigation intergalactique et empruntez un corridor ouvert entre les deux galaxies. Le surplus de stockage revient avec la flotte. Les dons ne donnent aucun boost et ne font progresser aucun objectif.', 'Une soute plus grande augmente aussi la capacité disponible pour le butin si le vaisseau survit au combat. La capacité de fret réelle est calculée après réservation du carburant.']);
                 }
             }
         }

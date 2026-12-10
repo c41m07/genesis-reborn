@@ -329,7 +329,7 @@ final class CatalogueInsights
         if ($type === 'extra_shot_chance') {
             $cap = (float) ($effect['max_bonus'] ?? 0.5);
             return [[
-                'label' => 'Chance de tir principal supplémentaire',
+                'label' => 'Chance de tir supplémentaire',
                 'before' => $this->catalog->researchBonus($ranks, $cap, $maxLevel) * 100,
                 'after' => $this->catalog->researchBonus($afterRanks, $cap, $maxLevel) * 100,
                 'unit' => '%',
