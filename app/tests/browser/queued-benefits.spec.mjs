@@ -42,11 +42,11 @@ test('Les cadres verts isolent un niveau avec trois améliorations en file', asy
         return effect(5) - effect(4);
     };
     const examples = [
-        ['lab', 'Recherche accélérée', infrastructureGain(89.5, 25)],
-        ['shipyard', 'Assemblage accéléré', infrastructureGain(89.5, 25)],
+        ['lab', 'Durée réduite : recherches', infrastructureGain(89.5, 25)],
+        ['shipyard', 'Durée réduite : vaisseaux', infrastructureGain(89.5, 25)],
         ['fortress', 'Structure des défenses', infrastructureGain(25, 10)],
         ['storage_nano', 'Capacité de stockage', 100000 * basicGain],
-        ['mine_nano', 'Production brute', 180 * basicGain * (1.2 - 0.4 * (position - 1) / 8)],
+        ['mine_nano', 'Production nominale', 180 * basicGain * (1.2 - 0.4 * (position - 1) / 8)],
     ];
     for (const [slug, label, expected] of examples) {
         sql(`DELETE FROM queue_item WHERE planet_id=${planet} AND queue_type='building'`);
@@ -75,7 +75,7 @@ test('Les cadres verts isolent un niveau avec trois améliorations en file', asy
     }
     await page.goto(`${path}?section=technologies`);
     const research = page.locator('#item-engineering_foundations-basic');
-    expect(await readGain(research, 'Travaux accélérés')).toBeCloseTo(basicResearchBonus(5) - basicResearchBonus(4), 2);
+    expect(await readGain(research, 'Durée réduite : bâtiments')).toBeCloseTo(basicResearchBonus(5) - basicResearchBonus(4), 2);
     await expect(research.getByRole('button', { name: 'Rechercher le niveau 5', exact: true })).toBeVisible();
     await expect(research.locator('[data-catalogue-main-gain]')).toContainText('Gain du niveau 5');
     const researchInfo = research.getByRole('button', { name: 'Informations sur Génie civil colonial', exact: true });

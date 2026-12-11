@@ -68,24 +68,60 @@ final class ResearchCatalogueCopyTest extends KernelTestCase
         $planet->solarSystem = $system;
         $planet->position = 5;
 
-        $expectedCounts = ['vector_propulsion' => 2, 'cryogenic_reserves' => 2, 'tactical_intelligence' => 3];
+        $expectedLabels = [
+            'engineering_foundations' => ['Durée réduite : bâtiments'],
+            'nanomaterial_synthesis' => ['Coût réduit : bâtiments'],
+            'naval_engineering' => ['Coût réduit : vaisseaux'],
+            'vector_propulsion' => ['Vitesse locale', 'Vitesse intersystème'],
+            'cryogenic_reserves' => ['Réservoir d’hydrogène', 'Économie de carburant en trajet'],
+            'tactical_intelligence' => ['Score de vos sondes', 'Score des sondes adverses', 'Préavis d’attaque'],
+            'modular_cargo_bays' => ['Capacité de fret'],
+            'evasive_navigation' => ['Esquive'],
+            'shield_harmonics' => ['Bouclier'],
+            'structural_armor' => ['Structure'],
+            'signature_reduction' => ['Signature'],
+            'target_acquisition' => ['Suivi de cible'],
+            'weapon_calibration' => ['Précision'],
+            'weapons_engineering' => ['Dégâts des armes'],
+            'rapid_fire_cycle' => ['Chance de tir bonus'],
+            'automated_defense_repair' => ['Défenses reconstruites'],
+            'colonial_expansion' => ['Limite de planètes'],
+            'signature_masking' => ['Détection de vos sondes'],
+            'intelligence_countermeasures' => ['Détection des sondes adverses'],
+            'intergalactic_navigation' => ['Corridors ouverts'],
+        ];
         $count = 0;
         foreach ($catalog->all('technologies') as $slug => $base) {
             foreach (GameCatalog::availableTiers($base) as $tier) {
                 $d = $catalog->withTier($base, $tier);
                 $levels = [$slug => [$tier => 0]];
                 $benefits = $insights->benefits($d, 'technologies', 1, $planet, [], $levels);
-                self::assertCount($expectedCounts[$slug] ?? 1, $benefits, $slug.'/'.$tier);
-                $ui = ['d' => $d, 'showAllEffects' => true, 'maximumPending' => false,
+                $expected = $expectedLabels[$slug];
+                $basicCryogenics = $slug === 'cryogenic_reserves' && $tier === 'basic';
+                if ($basicCryogenics) {
+                    $expected = ['Réservoir d’hydrogène'];
+                }
+                self::assertCount(count($expected), $benefits, $slug.'/'.$tier);
+                $ui = ['d' => $d, 'maximumPending' => false,
                     'card' => ['maximum' => false, 'target' => 1, 'benefits' => $benefits]];
                 $html = $twig->render('ui/core_catalogue_gain.html.twig', $ui);
                 self::assertSame(count($benefits), substr_count($html, 'class="core-catalogue-gain-label"'), $slug.'/'.$tier);
                 $projection = $insights->researchProjection($d, $planet, $levels, [], 1);
-                self::assertSame(array_column($benefits, 'label'), array_column($projection['rows'], 'label'), $slug.'/'.$tier);
+
                 $labels = array_map(static fn (array $row): string => $row['short_label'] ?? $row['label'], $benefits);
-                self::assertSame($labels, array_column($projection['rows'], 'short_label'), $slug.'/'.$tier);
+                self::assertSame($expected, $labels, $slug.'/'.$tier);
+                $projectionLabels = $basicCryogenics ? $expectedLabels['cryogenic_reserves'] : $labels;
+                self::assertSame($projectionLabels, array_column($projection['rows'], 'short_label'), $slug.'/'.$tier);
+                if ($slug === 'cryogenic_reserves') {
+                    self::assertEquals([150, 50], array_column($projection['limits'], 'before'));
+                    $gains = ['basic' => [0.6], 'intermediate' => [1.4, 0.4], 'superior' => [4.0, 1.6]];
+                    foreach ($gains[$tier] as $index => $gain) {
+                        self::assertEqualsWithDelta($gain, $benefits[$index]['after'], 1e-10);
+                    }
+                }
                 $sheet = $twig->render('ui/catalogue_level_projection.html.twig', ['projection' => $projection]);
                 foreach ($labels as $label) {
+                    self::assertStringContainsString('>'.htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</span>', $html);
                     self::assertStringContainsString('>'.htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</th>', $sheet);
                 }
 

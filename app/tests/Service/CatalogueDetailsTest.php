@@ -48,7 +48,7 @@ final class CatalogueDetailsTest extends KernelTestCase
                 $definition = $this->catalog->getTierForUniverse($this->planet->solarSystem->galaxy->universe, $group, $base['slug'], $tier);
                 $mobile = $group === 'ships' && ($definition['mobile'] ?? true);
                 $labels = array_column($details['performance'], 'label');
-                self::assertCount(7 + (isset($definition['secondary_attack']) ? 1 : 0) + ($mobile ? 7 : 0), $labels);
+                self::assertCount(7 + (($definition['base_attack'] ?? 0) > 0 ? 1 : 0) + (isset($definition['secondary_attack']) ? 1 : 0) + ($mobile ? 7 : 0), $labels);
                 self::assertSame($mobile, in_array('Vitesse locale', $labels, true));
                 self::assertSame($mobile, in_array('Vitesse intersystème', $labels, true));
             }
@@ -85,7 +85,7 @@ final class CatalogueDetailsTest extends KernelTestCase
         $max=['basic'=>25,'intermediate'=>25,'superior'=>25];
         $details=$this->describe('ships','battleship',tech:['weapons_engineering'=>$max]);
         $stats=array_column($details['performance'],null,'label');
-        self::assertEqualsWithDelta($stats['Attaque par tir']['base']*1.25,$stats['Attaque par tir']['effective'],1e-8);
+        self::assertEqualsWithDelta($stats['Attaque principale par tir']['base']*1.25,$stats['Attaque principale par tir']['effective'],1e-8);
         self::assertEqualsWithDelta($stats['Attaque secondaire']['base']*1.25,$stats['Attaque secondaire']['effective'],1e-8);
         $details=$this->describe('defenses','ground_turret_anti_light',buildings:['fortress'=>['basic'=>10,'intermediate'=>10,'superior'=>10]],tech:['structural_armor'=>$max]);
         $stats=array_column($details['performance'],null,'label');
@@ -151,14 +151,14 @@ final class CatalogueDetailsTest extends KernelTestCase
         $insights=self::getContainer()->get(CatalogueInsights::class);
         $definition=$this->catalog->getTierForUniverse($this->planet->solarSystem->galaxy->universe,'ships','destroyer','intermediate');
         $rows=array_column($insights->benefits($definition,'ships',1,$this->planet,[],$tech),null,'label');
-        foreach(['Attaque par tir'=>876.25,'Structure'=>3000.0,'Bouclier'=>1125.0,'Précision'=>115.0,'Suivi de cible'=>80.5,'Esquive'=>9.6,'Signature'=>33.75,'Attaque secondaire'=>187.5,'Chance de tir bonus'=>50.0] as $label=>$expected){
+        foreach(['Attaque principale par tir'=>876.25,'Structure'=>3000.0,'Bouclier'=>1125.0,'Précision'=>115.0,'Suivi de cible'=>80.5,'Esquive'=>9.6,'Signature'=>33.75,'Attaque secondaire'=>187.5,'Chance de tir bonus'=>50.0] as $label=>$expected){
             self::assertEqualsWithDelta($expected,$rows[$label]['value'],1e-8,$label);
         }
-        foreach(['Vitesse locale'=>'speed_system','Vitesse intersystème'=>'speed_galaxy','Capacité de soute'=>'cargo_capacity','Réservoir d’hydrogène'=>'fuel_capacity'] as $label=>$stat)self::assertEqualsWithDelta($definition[$stat]*($stat === 'fuel_capacity' ? 2.5 : 1.25),$rows[$label]['value'],1e-8,$label);
+        foreach(['Vitesse locale'=>'speed_system','Vitesse intersystème'=>'speed_galaxy','Capacité de fret'=>'cargo_capacity','Réservoir d’hydrogène'=>'fuel_capacity'] as $label=>$stat)self::assertEqualsWithDelta($definition[$stat]*($stat === 'fuel_capacity' ? 2.5 : 1.25),$rows[$label]['value'],1e-8,$label);
         self::assertSame('2–4 par round',$rows['Tirs principaux']['text']);
-        self::assertEqualsWithDelta(2628.75, $rows['Attaque par tir']['summary']['value'], 1e-8, 'Le résumé utilise les dégâts par tir après recherches, sans les tirs bonus.');
+        self::assertEqualsWithDelta(2628.75, $rows['Attaque principale par tir']['summary']['value'], 1e-8, 'Le résumé utilise les dégâts par tir après recherches, sans les tirs bonus.');
         self::assertSame('6–6 par round',$rows['Tirs secondaires']['text']);
-        self::assertSame(50,$rows['Écart de précision']['value']);
+        self::assertSame(50,$rows['Écart de précision secondaire']['value']);
         self::assertSame(701,$definition['base_attack'],'Le catalogue de base ne doit pas être modifié.');
         $twig=self::getContainer()->get(\Twig\Environment::class);
         $html=$twig->render('ui/catalogue_benefits.html.twig',['card'=>['maximum'=>false,'benefits'=>array_values($rows),'details'=>['unlocks'=>[]],'target'=>1],'group'=>'ships','d'=>$definition,'show_locked_items'=>false]);
@@ -188,8 +188,8 @@ final class CatalogueDetailsTest extends KernelTestCase
         $definition['secondary_shots_max'] = 6;
         $benefits = $insights->benefits($definition, 'ships', 1, $this->planet, [], []);
         $rows = array_column($benefits, null, 'label');
-        self::assertSame(100, $rows['Attaque par tir']['value']);
-        self::assertEqualsWithDelta(250, $rows['Attaque par tir']['summary']['value'], 1e-8);
+        self::assertSame(100, $rows['Attaque principale par tir']['value']);
+        self::assertEqualsWithDelta(250, $rows['Attaque principale par tir']['summary']['value'], 1e-8);
         $twig = self::getContainer()->get(\Twig\Environment::class);
         $card = ['benefits' => $benefits, 'filter_category' => 'light'];
         $html = $twig->render('ui/core_construction_benefit.html.twig', ['card' => $card, 'd' => $definition]);
@@ -207,8 +207,8 @@ final class CatalogueDetailsTest extends KernelTestCase
         $insights = self::getContainer()->get(CatalogueInsights::class);
         $standard = array_column($insights->benefits($definition, 'defenses', 1, $this->planet, [], $tech), null, 'label');
         // En configuration standard, la recherche d'armement ne s'applique qu'aux vaisseaux.
-        self::assertSame(45, $standard['Attaque par tir']['value']);
-        self::assertEqualsWithDelta(157.5, $standard['Attaque par tir']['summary']['value'], 1e-8);
+        self::assertSame(45, $standard['Attaque principale par tir']['value']);
+        self::assertEqualsWithDelta(157.5, $standard['Attaque principale par tir']['summary']['value'], 1e-8);
 
         // Une définition d'univers qui vise aussi les défenses suit exactement le moteur de combat.
         $this->planet->solarSystem->galaxy->universe->gameSettings = [
@@ -217,9 +217,9 @@ final class CatalogueDetailsTest extends KernelTestCase
         $benefits = $insights->benefits($definition, 'defenses', 1, $this->planet, [], $tech);
         $rows = array_column($benefits, null, 'label');
         self::assertSame(45, $definition['base_attack']);
-        self::assertEqualsWithDelta(56.25, $rows['Attaque par tir']['value'], 1e-8);
+        self::assertEqualsWithDelta(56.25, $rows['Attaque principale par tir']['value'], 1e-8);
         self::assertSame('3–4 par round', $rows['Tirs principaux']['text']);
-        self::assertEqualsWithDelta(196.875, $rows['Attaque par tir']['summary']['value'], 1e-8);
+        self::assertEqualsWithDelta(196.875, $rows['Attaque principale par tir']['summary']['value'], 1e-8);
         $html = self::getContainer()->get(\Twig\Environment::class)->render('ui/core_construction_benefit.html.twig', [
             'card' => ['benefits' => $benefits, 'filter_category' => 'light'],
             'd' => $definition,
@@ -234,7 +234,7 @@ final class CatalogueDetailsTest extends KernelTestCase
         $insights=self::getContainer()->get(CatalogueInsights::class);
         $definition=$this->catalog->getTierForUniverse($this->planet->solarSystem->galaxy->universe,'ships','fighter','superior');
         $rows=array_column($insights->benefits($definition,'ships',1,$this->planet,[],[]),null,'label');
-        self::assertSame(54,$rows['Attaque par tir']['value']);
+        self::assertSame(54,$rows['Attaque principale par tir']['value']);
         self::assertSame(338,$rows['Structure']['value']);
         self::assertSame(113,$rows['Bouclier']['value']);
         self::assertSame(0.0,$rows['Chance de tir bonus']['value']);

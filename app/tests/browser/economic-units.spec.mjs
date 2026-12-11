@@ -57,7 +57,10 @@ test('Unités civiles : places actives et réservées, conservation, images et a
     await page.keyboard.press('Escape');await expect(trigger).toBeFocused();
     await page.locator('#building-tab-hydrogen_collector-basic').click();
     await expect(collector.locator('dl[aria-label="Déploiement Basique"]')).toContainText('5 / 5 places');
-    await expect(collector).toContainText('Unités conservées, sans production');
+    await expect(collector.locator('dl[aria-label="Déploiement Basique"] dt')).toContainText(['Unités actives', 'Places réservées', 'Unités inactives']);
+    await collector.locator('.catalog-info-trigger').press('Enter');
+    await expect(collector.getByRole('dialog').getByText('Unités inactives', {exact: true}).locator('..').locator('dd')).toHaveText('2 unités');
+    await page.keyboard.press('Escape');
     const families = [
         ['hydrogen_collector', ['Récolteur atmosphérique', 'Récolteur atmosphérique orbital', 'Récolteur atmosphérique lourd']],
         ['solar_satellite', ['Satellite héliocapteur', 'Satellite solaire à concentration', 'Satellite à couronne héliosolaire']],

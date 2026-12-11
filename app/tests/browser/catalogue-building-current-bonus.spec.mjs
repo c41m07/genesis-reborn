@@ -42,7 +42,7 @@ test('La fiche du laboratoire indique le bonus cumulé acquis quand un rang est 
     await expect(panel).not.toBeVisible();
     await expect(opener).toBeFocused();
   };
-  const bonus = panel.getByRole('row', { name: /^Recherche accélérée/ });
+  const bonus = panel.getByRole('row', { name: /^Durée réduite : recherches/ });
 
   setLevel('basic', 25);
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -69,7 +69,7 @@ test('La fiche du laboratoire indique le bonus cumulé acquis quand un rang est 
   setLevel('basic', 24);
   await open();
   await expect(panel.getByRole('heading', { name: 'Gain du niveau 25' })).toBeVisible();
-  const comparison = panel.getByRole('row').filter({ hasText: 'Recherche accélérée' });
+  const comparison = panel.getByRole('row').filter({ hasText: 'Durée réduite : recherches' });
   await expect(comparison.getByRole('cell')).toHaveText(['30,53 %', '31,65 %']);
   await close();
 
@@ -113,7 +113,7 @@ test('À la limite, le tableau des docks et des recherches conserve tous les eff
   };
   await page.setViewportSize({ width: 1366, height: 768 });
   const docks = await read('buildings', 'shipyard', 'Docks orbitaux modulaires', 'intermediate');
-  await expect(docks.table.getByRole('row', { name: /^Assemblage accéléré/ }).getByRole('cell')).toHaveText(/^[1-9][0-9](,\d+)? %$/);
+  await expect(docks.table.getByRole('row', { name: /^Durée réduite : vaisseaux/ }).getByRole('cell')).toHaveText(/^[1-9][0-9](,\d+)? %$/);
   await docks.close();
 
   await page.setViewportSize({ width: 390, height: 844 });
