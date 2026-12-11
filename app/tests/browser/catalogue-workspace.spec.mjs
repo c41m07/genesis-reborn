@@ -84,7 +84,7 @@ test('L7B : quatre cartes, vraies lignes et cinq coûts lisibles sur quatre form
             await expect(page.locator('.building-catalog-ready')).toBeVisible();
             if (group === 'buildings') {
                 const gain = page.locator('#item-mine_metal-basic [data-catalogue-main-gain]');
-                await expect(gain.locator('.core-catalogue-gain-label')).toHaveText(['Production brute', 'Électricité utilisée']);
+                await expect(gain.locator('.core-catalogue-gain-label')).toHaveText(['Production nominale', 'Électricité consommée']);
             }
             if (group === 'defenses') {
                 const attack = page.locator('#item-ground_turret_anti_light-basic [data-catalogue-main-gain]');
@@ -549,5 +549,92 @@ test('Chantier mobile : atteindre un rang éloigné et lire sa fiche au clavier'
         }
     } finally {
         await native.close();
+    }
+});
+
+test('Les gains et leurs valeurs restent lisibles de la carte à la fiche', async ({page}, info) => {
+    test.setTimeout(180000);
+    const user = await enter(page, {starter: true});
+    const samples = [
+        ['buildings', 'shipyard', 'basic'],
+        ['technologies', 'cryogenic_reserves', 'superior'],
+        ['technologies', 'naval_engineering', 'intermediate'],
+        ['technologies', 'tactical_intelligence', 'superior'],
+        ['ships', 'hydrogen_collector', 'intermediate'],
+        ['ships', 'destroyer', 'intermediate'],
+        ['defenses', 'ground_turret_anti_light', 'superior'],
+    ];
+    for (const [width, theme] of [[1920, 'dark'], [390, 'dark'], [390, 'light'], [1920, 'light']]) {
+        runIsolatedSql(user.project, `UPDATE player SET preferences=JSON_SET(CASE WHEN JSON_TYPE(preferences)='OBJECT' THEN preferences ELSE JSON_OBJECT() END,'$.theme','${theme}') WHERE email='${user.email}'`);
+        await page.setViewportSize({width, height: width === 1920 ? 1080 : 844});
+        for (const [section, slug, rank] of samples) {
+            const id = 'item-' + slug + '-' + rank;
+            await page.goto(user.path + '?section=' + section + '&showLockedItems=1&focusItem=1#' + id);
+            await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
+            const panel = page.locator('#' + id);
+            const gain = panel.locator('[data-catalogue-main-gain]');
+            await expect(gain).toBeVisible();
+            await page.evaluate(() => document.fonts.ready);
+            const labels = await gain.locator('.core-catalogue-gain-label').allTextContents();
+            expect(labels.length).toBeGreaterThan(0);
+            const overflow = await gain.locator('.core-catalogue-gain-row > *').evaluateAll(nodes => nodes.filter(node => {
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                const rect = range.getBoundingClientRect();
+                const row = node.parentElement.getBoundingClientRect();
+                return range.getClientRects().length !== 1 || rect.left < row.left - 1 || rect.right > row.right + 1;
+            }).map(node => node.textContent.trim()));
+            expect(overflow, id + ' à ' + width + ' px').toEqual([]);
+            if (width === 390) {
+                const value = gain.locator('.core-catalogue-gain-row strong').first();
+                const handle = page.locator('.first-steps-popup-enhanced > summary');
+                await expect(handle).toBeVisible();
+                const handleBox = await handle.boundingBox();
+                const visibleAtGuide = await value.evaluate((node, y) => {
+                    const range = document.createRange();
+                    range.selectNodeContents(node);
+                    const before = range.getBoundingClientRect();
+                    window.scrollBy({top: before.top + before.height / 2 - y, behavior: 'instant'});
+                    const rect = range.getBoundingClientRect();
+                    return node.contains(document.elementFromPoint(rect.right - 1, rect.top + rect.height / 2));
+                }, handleBox.y + handleBox.height / 2);
+                expect(visibleAtGuide, id + ' à hauteur de la poignée Premiers pas').toBe(true);
+                await gain.evaluate(node => node.scrollIntoView({block: 'center', behavior: 'instant'}));
+            }
+            const preview = width === 390 ? gain : panel;
+            await preview.screenshot({path: info.outputPath(slug + '-' + width + '-' + theme + '.png'), animations: 'disabled'});
+            const opener = panel.getByRole('button', {name: /^Informations sur/});
+            await opener.press('Enter');
+            const dialog = panel.getByRole('dialog');
+            await expect(dialog).toBeVisible();
+            if (['buildings', 'technologies'].includes(section)) {
+                await expect(dialog.locator('.catalog-info-benefits strong')).toHaveText(labels);
+                await expect(dialog.getByRole('rowheader')).toHaveText(labels);
+            } else {
+                for (const label of labels) {
+                    await expect(dialog.getByText(label, {exact: true}).and(dialog.locator('dt, th[scope="row"]'))).toBeVisible();
+                }
+            }
+            if (slug === 'destroyer') {
+                const secondary = dialog.getByText('Écart de précision secondaire', {exact: true});
+                await expect(secondary.locator('..').locator('dd')).toHaveText('50 points');
+            }
+            const wrapped = await dialog.getByRole('rowheader').evaluateAll(cells => cells.filter(cell => {
+                const text = document.createRange();
+                text.selectNodeContents(cell);
+                return text.getClientRects().length > 1;
+            }).map(cell => cell.textContent));
+            expect(wrapped, id + ' à ' + width + ' px').toEqual([]);
+            const values = dialog.locator('.catalog-info-table-wrap, .catalog-info-stats');
+            for (const block of await values.all()) {
+                expect(await block.evaluate(node => node.scrollWidth - node.clientWidth), id).toBeLessThanOrEqual(1);
+            }
+            const sectionTable = slug === 'hydrogen_collector'
+                ? dialog.locator('section').filter({has: page.getByRole('heading', {name: 'Production et places locales'})}).locator('dl')
+                : dialog.locator('.catalog-info-table').first();
+            await sectionTable.screenshot({path: info.outputPath(slug + '-fiche-' + width + '-' + theme + '.png')});
+            await page.keyboard.press('Escape');
+            await expect(opener).toBeFocused();
+        }
     }
 });

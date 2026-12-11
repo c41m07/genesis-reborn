@@ -83,7 +83,7 @@ final class CatalogueDetails
                     ['label' => 'Solde net de la colonie', 'value' => $snapshot['rate'] * 3600, 'unit' => '/ h'],
                     ['label' => 'Production de cette famille', 'value' => ($snapshot['sources'][$slug] ?? 0.0) * 3600, 'unit' => '/ h'],
                 ];
-                foreach (['electricity' => 'Électricité consommée', 'hydrogen' => 'Hydrogène consommé'] as $input => $inputLabel) {
+                foreach (CatalogueEffectLabels::CONSUMPTION as $input => $inputLabel) {
                     $actual = $snapshot['productionInputs'][$input] ?? null;
                     if ($actual !== null) {
                         $actualRows[] = ['label' => $inputLabel, 'value' => $actual['actual'] * 3600, 'unit' => '/ h'];
@@ -358,6 +358,14 @@ final class CatalogueDetails
                 'unit' => $unit,
             ];
         }
+        if (($itemDefinition['base_attack'] ?? 0) > 0) {
+            $performance[] = [
+                'label' => CatalogueEffectLabels::AVERAGE_ATTACK,
+                'base' => CatalogueShipStats::averagePrimaryAttack($itemDefinition),
+                'effective' => CatalogueShipStats::averagePrimaryAttack($effective),
+                'unit' => 'par round',
+            ];
+        }
         if (isset($itemDefinition['secondary_attack'])) {
             $performance[] = [
                 'label' => CatalogueShipStats::SECONDARY_ATTACK,
@@ -450,9 +458,14 @@ final class CatalogueDetails
             ], [
                 ['label'=>CatalogueEffectLabels::UNIT_PRODUCTION,'value'=>$this->resources->economicUnitRate($planet, $itemDefinition, $context) * 3600, 'unit'=>$economic['resource']==='hydrogen'?'H / h':'E / h'],
                 ['label'=>'Places de ce rang','value'=>$state['capacity'],'unit'=>'places'],
-                ['label'=>'Unités actives','value'=>$state['active'],'unit'=>'unités'],
-                ['label'=>'Places réservées','value'=>$state['reserved'],'unit'=>'places'],
-                ['label'=>'Unités conservées inactives','value'=>$state['inactive'],'unit'=>'unités'],
+                ['label'=>CatalogueEffectLabels::DEPLOYMENT['active'],'value'=>$state['active'],'unit'=>'unités'],
+                ['label'=>CatalogueEffectLabels::DEPLOYMENT['reserved'],'value'=>$state['reserved'],'unit'=>'places'],
+                ['label'=>CatalogueEffectLabels::DEPLOYMENT['inactive'],'value'=>$state['inactive'],'unit'=>'unités'],
+                ...($state['waiting_reservations'] > 0 ? [[
+                    'label' => CatalogueEffectLabels::DEPLOYMENT['waiting_reservations'],
+                    'value' => $state['waiting_reservations'],
+                    'unit' => 'places',
+                ]] : []),
             ]);
         }
         $countered = $defense ? CatalogueDefenseStats::counteredShipLabels($this->catalog, $itemDefinition) : [];

@@ -9,7 +9,7 @@ final class CatalogueDefenseStats
 {
     public const PERFORMANCE = CatalogueEffectLabels::UNIT_COMBAT;
     public const MAIN_SHOTS = CatalogueEffectLabels::MAIN_SHOTS;
-    public const REBUILD = 'Reconstruction';
+    public const REBUILD = CatalogueEffectLabels::DEFENSE_REBUILD;
 
     /** @return array{label:string,value:float,unit:string,decimals:int}|null */
     public static function extraShotBenefit(array $effective): ?array

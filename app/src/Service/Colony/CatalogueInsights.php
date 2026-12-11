@@ -53,14 +53,14 @@ final class CatalogueInsights
                 $production = $this->resources->rate($planet, $benefitResource, 0, $levels, $context) * 3600;
                 $result = [[
                     'label' => 'Production ' . $this->resourceComplement($benefitResource),
-                    'short_label' => 'Production brute',
+                    'short_label' => 'Production nominale',
                     'before' => $production,
                     'after' => $target === null ? $production : $this->resources->rate($planet, $benefitResource, 0, $next, $context) * 3600,
                     'unit' => '/ h',
                 ]];
                 $beforeUse = $this->resources->factoryConsumption($planet, $slug, $levels, $context);
                 $afterUse = $target === null ? $beforeUse : $this->resources->factoryConsumption($planet, $slug, $next, $context);
-                foreach (['electricity' => ['Consommation électrique', 'Électricité utilisée'], 'hydrogen' => ['Consommation d’hydrogène', 'Hydrogène utilisé']] as $resource => [$label, $shortLabel]) {
+                foreach (['electricity' => 'Consommation électrique', 'hydrogen' => 'Consommation d’hydrogène'] as $resource => $label) {
                     $usesResource = match ($resource) {
                         'electricity' => $benefitResource !== 'electricity' && ($definition['electricity_use_per_level'] ?? $this->catalog->rules()['factory_electricity_use_per_level']) > 0,
                         'hydrogen' => $benefitResource === 'antimatter' && ($definition['hydrogen_per_output'] ?? $this->catalog->rules()['antimatter_hydrogen_per_unit']) > 0,
@@ -68,7 +68,7 @@ final class CatalogueInsights
                     if ($usesResource || max($beforeUse[$resource], $afterUse[$resource]) > 0) {
                         $result[] = [
                             'label' => $label,
-                            'short_label' => $shortLabel,
+                            'short_label' => CatalogueEffectLabels::CONSUMPTION[$resource],
                             'before' => $beforeUse[$resource] * 3600,
                             'after' => $afterUse[$resource] * 3600,
                             'unit' => '/ h',
@@ -85,8 +85,8 @@ final class CatalogueInsights
                             continue;
                         }
                         $label = match ($shipSlug) {
-                            'solar_satellite' => 'Places satellites',
-                            'hydrogen_collector' => 'Places récolteurs',
+                            'solar_satellite' => 'Places de satellites',
+                            'hydrogen_collector' => 'Places de récolteurs',
                             default => 'Places : ' . $this->catalog->withTier($ship, $tier)['label'],
                         };
                         $result[] = [
@@ -127,7 +127,7 @@ final class CatalogueInsights
                 $after = GameCatalog::infrastructureBonus($afterRanks, $cap, $maxLevel, $this->catalog->rules()['building_level_growth'] ?? []);
                 return [[
                     'label' => $slug === 'lab' ? 'Réduction du temps de recherche' : 'Réduction du temps de construction des vaisseaux',
-                    'short_label' => $slug === 'lab' ? 'Recherche accélérée' : 'Assemblage accéléré',
+                    'short_label' => $slug === 'lab' ? CatalogueEffectLabels::RESEARCH_TIME_REDUCTION : CatalogueEffectLabels::SHIP_TIME_REDUCTION,
                     'before' => $before,
                     'after' => $after,
                     'unit' => '%',
@@ -232,7 +232,7 @@ final class CatalogueInsights
     {
         // Le catalogue projette des tirs principaux avec recherches, avant précision, contre ou tirs bonus.
         $perShot = $definition['base_attack'] ?? 0;
-        $average = $perShot * (($definition['shots_min'] ?? 0) + ($definition['shots_max'] ?? 0)) / 2;
+        $average = CatalogueShipStats::averagePrimaryAttack($definition);
 
         return [
             'label' => CatalogueEffectLabels::UNIT_COMBAT['base_attack'][0],
@@ -241,7 +241,7 @@ final class CatalogueInsights
             'unit' => '',
             'decimals' => (float) $perShot === floor((float) $perShot) ? 0 : 2,
             'summary' => [
-                'label' => 'Attaque moyenne',
+                'label' => CatalogueEffectLabels::AVERAGE_ATTACK,
                 'value' => $average,
                 'unit' => 'par round',
                 'decimals' => (float) $average === floor($average) ? 0 : 2,
@@ -253,17 +253,19 @@ final class CatalogueInsights
     public function researchProjection(array $definition, Planet $planet, array $acquired, array $queued, ?int $target): array
     {
         return $this->levelProjection($definition, $acquired, $queued, $target,
-            fn (array $ranks): array => $this->technologyBenefits($definition, null, $ranks, $planet));
+            fn (array $ranks): array => $this->technologyBenefits($definition, null, $ranks, $planet, cumulative: true),
+            in_array($definition['effect']['type'] ?? null, ['stat_bonus', 'cost_discount', 'time_discount', 'extra_shot_chance', 'defense_rebuild'], true));
     }
 
     /** Les niveaux en file ne modifient jamais les niveaux installés ni le débit réel. */
     public function buildingProjection(array $definition, Planet $planet, array $acquired, array $queued, ?int $target, ?CatalogueProductionContext $context): array
     {
         return $this->levelProjection($definition, $acquired, $queued, $target,
-            fn (array $ranks): array => $this->benefits($definition, 'buildings', null, $planet, $ranks, [], $context));
+            fn (array $ranks): array => $this->benefits($definition, 'buildings', null, $planet, $ranks, [], $context),
+            in_array($definition['slug'], ['lab', 'shipyard', 'fortress'], true));
     }
 
-    private function levelProjection(array $definition, array $acquired, array $queued, ?int $target, callable $benefits): array
+    private function levelProjection(array $definition, array $acquired, array $queued, ?int $target, callable $benefits, bool $showLimits): array
     {
         $slug = $definition['slug'];
         $tier = $definition['_tier'];
@@ -296,7 +298,17 @@ final class CatalogueInsights
             ];
         }
 
-        return ['rows' => $rows, 'has_queue' => $afterQueue !== $actualLevels, 'target' => $target];
+        // Les plafonds des bonus reprennent le calcul de la famille aux niveaux maximums de ses rangs.
+        $limits = [];
+        if ($showLimits) {
+            $maximumLevels = [];
+            foreach (GameCatalog::availableTiers($definition) as $rank) {
+                $maximumLevels[$rank] = $definition['effect']['tier_max_levels'][$rank] ?? $definition['max_level'];
+            }
+            $limits = array_values($read($maximumLevels));
+        }
+
+        return ['rows' => $rows, 'limits' => $limits, 'has_queue' => $afterQueue !== $actualLevels, 'target' => $target];
     }
 
     private function technologyBenefits(
@@ -304,6 +316,7 @@ final class CatalogueInsights
         ?int $target,
         array $levels,
         Planet $planet,
+        bool $cumulative = false,
     ): array
     {
         $effect = $definition['effect'] ?? [];
@@ -352,7 +365,7 @@ final class CatalogueInsights
                     'unit' => 'points',
                 ], [
                     'label' => 'Score de renseignement des sondes adverses',
-                    'short_label' => 'Score adverse',
+                    'short_label' => 'Score des sondes adverses',
                     'before' => -$before,
                     'after' => -$after,
                     'unit' => 'points',
@@ -368,7 +381,7 @@ final class CatalogueInsights
             $sign = $slug === 'signature_masking' ? -1 : 1;
             return [[
                 'label' => $slug === 'signature_masking' ? 'Risque de détection de vos sondes' : 'Détection des sondes adverses',
-                'short_label' => $slug === 'signature_masking' ? 'Risque de détection' : 'Détection adverse',
+                'short_label' => $slug === 'signature_masking' ? 'Détection de vos sondes' : 'Détection des sondes adverses',
                 'before' => $sign * $weight * $before,
                 'after' => $sign * $weight * $after,
                 'unit' => 'points de %',
@@ -385,14 +398,10 @@ final class CatalogueInsights
                     continue;
                 }
                 $label = match ($stat) {
-                    'hp' => 'Structure',
-                    'shield' => 'Bouclier',
+                    'hp', 'shield', 'precision', 'tracking', 'evasion', 'signature' => CatalogueEffectLabels::UNIT_COMBAT[$stat][0],
                     'base_attack' => 'Dégâts des armes',
-                    'precision' => 'Précision',
-                    'tracking' => 'Suivi',
-                    'evasion' => 'Esquive',
-                    'signature' => 'Signature des vaisseaux et défenses',
-                    'shots_min', 'shots_max' => 'Nombre de tirs',
+                    'shots_min' => 'Tirs minimum',
+                    'shots_max' => 'Tirs maximum',
                     'speed_system' => CatalogueEffectLabels::LOCAL_SPEED,
                     'speed_galaxy' => CatalogueEffectLabels::INTERSYSTEM_SPEED,
                     'fuel_capacity' => CatalogueEffectLabels::FUEL_CAPACITY,
@@ -402,22 +411,24 @@ final class CatalogueInsights
                 $factor = ($formula === 'percent' ? 100 : 1) * (($effect['direction'] ?? 'increase') === 'decrease' ? -1 : 1);
                 $scope = match ($effect['targets'] ?? '') {
                     'all_combat_units' => 'des vaisseaux et défenses',
-                    'all_ships', 'combat_ships' => 'des vaisseaux',
+                    'all_ships' => 'des vaisseaux',
+                    'combat_ships' => 'des vaisseaux armés',
                     default => '',
                 };
                 $result[] = [
-                    'label' => in_array($stat, ['signature', 'speed_system', 'speed_galaxy', 'fuel_capacity', 'cargo_capacity'], true)
+                    'label' => in_array($stat, ['speed_system', 'speed_galaxy', 'fuel_capacity', 'cargo_capacity'], true)
                         ? $label : trim($label . ' ' . $scope),
-                    'short_label' => $stat === 'signature' ? 'Signature' : $label,
+                    'short_label' => $label,
                     'before' => $before * $factor,
                     'after' => $after * $factor,
                     'unit' => $formula === 'percent' ? '%' : '',
                 ];
             }
-            if (isset($effect['travel_fuel_reduction_max'])) {
+            // Le tableau cumulé inclut les autres rangs. Le gain du niveau ne montre que les effets de ce rang.
+            if (isset($effect['travel_fuel_reduction_max']) && ($cumulative || ($effect['travel_fuel_reduction_weights'][$tier] ?? 0) > 0)) {
                 $result[] = [
                     'label' => 'Économie de carburant en trajet (hors orbite)',
-                    'short_label' => 'Carburant économisé',
+                    'short_label' => 'Économie de carburant en trajet',
                     'before' => 100 * $this->catalog->travelFuelResearchReduction($definition, $ranks),
                     'after' => 100 * $this->catalog->travelFuelResearchReduction($definition, $afterRanks),
                     'unit' => '%',
@@ -429,19 +440,14 @@ final class CatalogueInsights
             $cap = $type === 'time_discount' ? $this->catalog->operationTimeReductionCap('buildings') : (float) ($this->catalog->rules()['cost_reduction_max_percent'] ?? 40);
             $before = $this->catalog->technologyBonus($definition, $ranks, $cap);
             $after = $this->catalog->technologyBonus($definition, $afterRanks, $cap);
-            $label = match ([$type, $effect['targets'] ?? '']) {
-                ['time_discount', 'buildings'] => 'Réduction du temps de construction des bâtiments',
-                ['cost_discount', 'buildings'] => 'Réduction du coût de construction des bâtiments',
-                ['time_discount', 'ships'] => 'Réduction du temps de construction des vaisseaux',
-                ['cost_discount', 'ships'] => 'Réduction du coût de construction des vaisseaux',
-                default => $type === 'time_discount' ? 'Réduction du temps de construction' : 'Réduction du coût de construction',
-            };
-            $shortLabel = match ([$type, $effect['targets'] ?? '']) {
-                ['time_discount', 'buildings'] => 'Travaux accélérés',
-                ['cost_discount', 'buildings'] => 'Remise bâtiments',
-                ['time_discount', 'ships'] => 'Assemblage accéléré',
-                ['cost_discount', 'ships'] => 'Remise vaisseaux',
-                default => $type === 'time_discount' ? 'Construction plus rapide' : 'Économie à la construction',
+            [$label, $shortLabel] = match ([$type, $effect['targets'] ?? '']) {
+                ['time_discount', 'buildings'] => ['Réduction du temps de construction des bâtiments', CatalogueEffectLabels::BUILDING_TIME_REDUCTION],
+                ['cost_discount', 'buildings'] => ['Réduction du coût de construction des bâtiments', CatalogueEffectLabels::BUILDING_COST_REDUCTION],
+                ['time_discount', 'ships'] => ['Réduction du temps de construction des vaisseaux', CatalogueEffectLabels::SHIP_TIME_REDUCTION],
+                ['cost_discount', 'ships'] => ['Réduction du coût de construction des vaisseaux', CatalogueEffectLabels::SHIP_COST_REDUCTION],
+                default => $type === 'time_discount'
+                    ? ['Réduction du temps de construction', 'Durée de construction réduite']
+                    : ['Réduction du coût de construction', 'Coût de construction réduit'],
             };
             return [[
                 'label' => $label,
@@ -455,7 +461,7 @@ final class CatalogueInsights
             $cap = (float) ($effect['max_bonus'] ?? 0.5);
             return [[
                 'label' => 'Chance de tir supplémentaire',
-                'short_label' => 'Chance de tir bonus',
+                'short_label' => CatalogueEffectLabels::EXTRA_SHOT_CHANCE,
                 'before' => $this->catalog->technologyBonus($definition, $ranks, $cap) * 100,
                 'after' => $this->catalog->technologyBonus($definition, $afterRanks, $cap) * 100,
                 'unit' => '%',
@@ -465,7 +471,7 @@ final class CatalogueInsights
             $cap = (float) ($this->catalog->rules()['defense_rebuild_max_percent'] ?? 40);
             return [[
                 'label' => 'Reconstruction des défenses détruites',
-                'short_label' => 'Reconstruction',
+                'short_label' => CatalogueEffectLabels::DEFENSE_REBUILD,
                 'before' => $this->catalog->technologyBonus($definition, $ranks, $cap),
                 'after' => $this->catalog->technologyBonus($definition, $afterRanks, $cap),
                 'unit' => '%',

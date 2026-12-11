@@ -35,11 +35,20 @@ final class CatalogCardsControllerTest extends WebTestCase
         foreach(['buildings'=>'mine_metal','technologies'=>'engineering_foundations','ships'=>'probe','defenses'=>'ground_turret_anti_light'] as $group=>$slug) {
             $crawler=$client->request('GET','/planetes/'.$planetId.'?section='.$group);
             self::assertResponseIsSuccessful();
+            foreach ($crawler->filter('.building-rank') as $rank) {
+                $panel = new \Symfony\Component\DomCrawler\Crawler($rank);
+                $cardLabels = $panel->filter('.core-catalogue-gain-label, .card-benefits-content > div > span:not([data-construction-quantity-target])')
+                    ->each(static fn ($node) => $node->text());
+                $sheetLabels = $panel->filter('dialog th[scope="row"], dialog dt, dialog .catalog-info-benefits strong')
+                    ->each(static fn ($node) => $node->text());
+                self::assertNotEmpty($cardLabels, $rank->getAttribute('id'));
+                self::assertSame([], array_values(array_diff($cardLabels, $sheetLabels)), $rank->getAttribute('id'));
+            }
             if ($group === 'technologies') {
                 foreach (['basic', 'intermediate', 'superior'] as $tier) {
                     $effects = $crawler->filter('#item-tactical_intelligence-'.$tier.' [data-catalogue-main-gain]');
                     $labels = $effects->filter('.core-catalogue-gain-label');
-                    self::assertSame(['Score de vos sondes', 'Score adverse', 'Préavis d’attaque'], $labels->each(static fn ($label) => $label->text()));
+                    self::assertSame(['Score de vos sondes', 'Score des sondes adverses', 'Préavis d’attaque'], $labels->each(static fn ($label) => $label->text()));
                     self::assertSame('Score de renseignement des sondes adverses', $labels->eq(1)->attr('title'));
                     self::assertSame('Préavis théorique des attaques entrantes', $labels->eq(2)->attr('title'));
                 }

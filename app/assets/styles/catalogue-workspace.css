@@ -285,6 +285,12 @@ body[data-theme=light] .catalog-workspace :is(.card-benefits,.catalog-prerequisi
 .core-catalogue-gain-row { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 8px; min-width:0; }
 .core-catalogue-gain-label { flex:1 0 auto; max-width:100%; }
 .core-catalogue-gain-row > strong { max-width:100%; margin-inline-start:auto; text-align:end; color:var(--accent); font-variant-numeric:tabular-nums; }
+/* La poignée fixe de Premiers pas longe les valeurs pendant le défilement sur téléphone. */
+@media (max-width: 480px) {
+    .app-frame:has(.first-steps-popup-enhanced:not([hidden])) .catalog-workspace .core-catalogue-gain-row {
+        padding-inline-end: 24px;
+    }
+}
 .core-catalogue-gain.is-achieved { border-color:color-mix(in srgb,var(--green) 46%,var(--line)); background:color-mix(in srgb,var(--green) 9%,var(--panel)); }
 .core-catalogue-gain.is-achieved .core-catalogue-gain-row > strong { color:var(--green); }
 .core-catalogue-gain-comparison { grid-column:1/-1; color:var(--text); font-variant-numeric:tabular-nums; }

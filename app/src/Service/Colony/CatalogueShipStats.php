@@ -19,6 +19,11 @@ final class CatalogueShipStats
         'fuel_orbit' => ['Carburant en orbite', 'H / h', 6],
     ];
 
+    public static function averagePrimaryAttack(array $unit): float
+    {
+        return ($unit['base_attack'] ?? 0) * (($unit['shots_min'] ?? 0) + ($unit['shots_max'] ?? 0)) / 2;
+    }
+
     public static function armamentDetails(array $ship): array
     {
         $armed = (float) ($ship['base_attack'] ?? 0) > 0;
@@ -36,7 +41,7 @@ final class CatalogueShipStats
         }
         if (isset($ship['secondary_attack'])) {
             $rows[] = ['label' => 'Tirs secondaires', 'text' => self::range($ship['secondary_shots_min'] ?? 0, $ship['secondary_shots_max'] ?? null) . ' par round'];
-            $rows[] = ['label' => 'Écart de précision', 'value' => $ship['secondary_precision_modifier'] ?? 0, 'unit' => 'points'];
+            $rows[] = ['label' => 'Écart de précision secondaire', 'value' => $ship['secondary_precision_modifier'] ?? 0, 'unit' => 'points'];
             if (isset($ship['secondary_target_category'])) {
                 $rows[] = ['label' => 'Cibles secondaires', 'text' => match ($ship['secondary_target_category']) {
                     'light' => 'Vaisseaux légers',

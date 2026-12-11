@@ -58,6 +58,21 @@ final class RankedCataloguePresentationTest extends KernelTestCase
                     self::assertSame($order['costs'], $quote['costs']);
                     self::assertSame($order['duration'], $quote['duration']);
                     $count++;
+                    if (in_array($group, ['ships', 'defenses'], true)) {
+                        $benefits = $insights->benefits($definition, $group, 1, $planet, $levels, $tech, $context);
+                        $rows = [...$info['performance'], ...array_merge(...array_column($info['sections'], 'rows'))];
+                        $sheet = array_column($rows, null, 'label');
+                        foreach ($benefits as $benefit) {
+                            if (isset($benefit['label'])) {
+                                self::assertArrayHasKey($benefit['label'], $sheet, "$group/$slug/$tier");
+                            }
+                            if (isset($benefit['summary']) && $benefit['value'] > 0) {
+                                $summary = $benefit['summary'];
+                                self::assertSame($summary['value'], $sheet[$summary['label']]['effective']);
+                                self::assertSame($summary['unit'], $sheet[$summary['label']]['unit']);
+                            }
+                        }
+                    }
 
                     if ($group === 'ships' && ($definition['mobile'] ?? true)) {
                         $stats = array_column($info['performance'], null, 'label');
@@ -72,7 +87,7 @@ final class RankedCataloguePresentationTest extends KernelTestCase
                         self::assertEqualsWithDelta($effective['hp'], $stats['Structure']['effective'], 1e-10);
                         self::assertEqualsWithDelta($effective['hp'], $card['Structure']['value'], 1e-10);
                         self::assertEqualsWithDelta($effective['shield'], $card['Bouclier']['value'], 1e-10);
-                        self::assertEqualsWithDelta(20.8, $card['Reconstruction']['value'], 1e-10);
+                        self::assertEqualsWithDelta(20.8, $card['Défenses reconstruites']['value'], 1e-10);
                         $deployment = array_column($info['sections'], null, 'title')['Déploiement et reconstruction'];
                         self::assertEqualsWithDelta(20.8, $deployment['rows'][0]['value'], 1e-10);
                     }

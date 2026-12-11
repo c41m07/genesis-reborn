@@ -56,9 +56,15 @@ final class BuildingCataloguePresentationTest extends KernelTestCase
                 self::assertSame(array_column($benefits, 'before'), array_column($projection['rows'], 'after_queue'), $case);
                 self::assertSame(array_column($benefits, 'after'), array_column($projection['rows'], 'after_target'), $case);
                 $html = $twig->render('ui/core_catalogue_gain.html.twig', [
-                    'showAllEffects' => true, 'maximumPending' => false, 'd' => $definition,
+                    'maximumPending' => false, 'd' => $definition,
                     'card' => ['maximum' => false, 'target' => 3, 'benefits' => $benefits],
                 ]);
+                $labels = array_map(static fn (array $row): string => $row['short_label'] ?? $row['label'], $benefits);
+                self::assertSame($labels, array_column($projection['rows'], 'short_label'), $case);
+                if ($slug === 'lab' || $slug === 'shipyard') {
+                    self::assertSame([$slug === 'lab' ? 'Durée réduite : recherches' : 'Durée réduite : vaisseaux'], $labels);
+                    self::assertEquals(89.5, $projection['limits'][0]['before']);
+                }
                 self::assertSame($expected[$slug], substr_count($html, 'core-catalogue-gain-label'), $case);
             }
         }
@@ -75,8 +81,8 @@ final class BuildingCataloguePresentationTest extends KernelTestCase
         $planet = $this->planet();
         $context = new CatalogueProductionContext($planet, false, 1, []);
         foreach ([
-            ['power_plant', 'solar_satellite', 'Places satellites'],
-            ['mine_hydrogen', 'hydrogen_collector', 'Places récolteurs'],
+            ['power_plant', 'solar_satellite', 'Places de satellites'],
+            ['mine_hydrogen', 'hydrogen_collector', 'Places de récolteurs'],
         ] as [$slug, $ship, $label]) {
             foreach (GameCatalog::TIERS as $tier) {
                 $definition = $catalog->withTier($catalog->get('buildings', $slug), $tier);

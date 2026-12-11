@@ -27,3 +27,11 @@
         </tbody>
     </table>
 </div>
+{% if projection.limits|default([]) %}
+    <h3>Plafonds cumulés des rangs</h3>
+    <dl class="catalog-info-stats">
+        {% for effect in projection.limits %}
+            <div><dt>{{ effect.short_label|default(effect.label) }}</dt><dd>{{ format.value(effect.before, effect.unit, true) }}</dd></div>
+        {% endfor %}
+    </dl>
+{% endif %}

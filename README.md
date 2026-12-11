@@ -21,11 +21,15 @@ Chaque famille possède trois noms et trois illustrations propres aux rangs, sel
 [direction artistique du catalogue](docs/ILLUSTRATIONS.md).
 Les cartes affichent leur production par unité active sur la colonie consultée,
 avec les modificateurs locaux et la pause des vacances.
-Les cadres de gain des bâtiments et recherches comparent uniquement le niveau
-proposé au précédent, sans cumuler les niveaux déjà en file.
 Leur livraison pendant un combat rejoint les renforts locaux avec toute la flotte.
 Le [suivi de mission](docs/PROGRESSION_CARBURANT_UNITES.md) distingue les lots
 préparés, leur intégration, leur activation et les décisions encore ouvertes.
+
+Les cadres de gain des bâtiments et recherches comparent uniquement le niveau
+proposé au précédent, sans cumuler les niveaux déjà en file. Les fiches reprennent
+les mêmes noms d’effets et distinguent leurs plafonds cumulés. Au chantier et dans
+les défenses, la fiche d’une unité armée détaille aussi son attaque moyenne par round.
+
 Les [recettes RP du catalogue](docs/CATALOGUE_COUTS_RP.md) répartissent les matériaux selon la fonction de la fiche, en conservant le budget pondéré. La [sauvegarde des prix précédents](docs/SAUVEGARDE_CATALOGUE_COUTS_AVANT_RP.md) permet un retour ciblé. La taxe électrique conserve sa règle. Les recherches avancées exigent le niveau 5 du rang précédent de leur famille. Le prix d’entrée d’un rang de recherche reprend la valeur du seul niveau requis du rang précédent, avec une recette adaptée à son rôle. Après les cinq premiers niveaux, prix et durées suivent le profil de la famille. La production industrielle, la capacité des dépôts et les contributions du laboratoire, du chantier et du bunker se composent séparément par rang. [Formules et périmètre](docs/REGLES.md#progression-économique-par-rang).
 La recherche Protocoles de colonisation passe à 8 h de base, avant bonus et multiplicateurs.
 La [simulation de première colonisation](docs/EQUILIBRAGE.md#première-colonisation-19-novembre-2026)
