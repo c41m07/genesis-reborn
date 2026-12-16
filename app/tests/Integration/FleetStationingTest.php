@@ -241,6 +241,54 @@ final class FleetStationingTest extends WebTestCase
         self::getContainer()->get(TimedBoostUseService::class)->activate($item->playerUniverse, $item->id, str_repeat('f', 32));
     }
 
+    public function testStationRebasesStaleStockBeforeFreightAndFuelDeposits(): void
+    {
+        $container = self::getContainer();
+        $owner = $this->player->currentPlayerUniverse;
+        $this->player->emailVerifiedAt = $this->clock->now();
+        $this->em->flush();
+        $container->set(\App\Service\Guild\GuildHallScheduleProvider::class, new \App\Service\Guild\GuildHallScheduleProvider(
+            '{"levels":{"warehouse":{"1":{"cost":{"metal":15},"duration":60}}},"capacities":{"1":{"metal":100}}}',
+        ));
+        $container->get(\App\Service\Player\DiplomacyService::class)->create($owner, 'StationSharing', 'STA');
+        $guild = $container->get(\App\Service\Player\RelationResolver::class)->guild($owner);
+        $halls = \App\Tests\Support\GuildHallFixture::enable($container);
+        $hall = $halls->contribute($owner, $guild->id, $this->home->id, 0, ['hydrogen' => 32]);
+        $halls->place($owner, $guild->id, $this->home->solarSystem->id, $hall->revision);
+
+        $fleet = $this->send(['metal' => 100]);
+        $message = new FleetArrived($fleet->id, $fleet->dispatchToken);
+        $idle = new Fleet();
+        $idle->homePlanet = $this->target;
+        $idle->playerUniverse = $owner;
+        $this->em->persist($idle);
+        self::assertGreaterThan($fleet->navigation['station']['leg_fuel'], $fleet->reservedFuel);
+        $this->pinStocksAtArrival($this->target, $fleet);
+        $this->clock->sleep($fleet->arrivalAt->getTimestamp() - $this->clock->now()->getTimestamp() + 1);
+        $db = $this->em->getConnection();
+        $metal = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $this->target, 'resourceType' => 'metal']);
+        // Écriture validée entre l'hydratation et le premier verrou du worker.
+        $db->executeStatement('UPDATE planet_resource SET current_stock = 17 WHERE id = ?', [$metal->id]);
+        $handler = $container->get(FleetArrivedHandler::class);
+        $handler($message);
+        $this->em->clear();
+        $handler($message);
+        self::assertSame('completed', $this->em->find(Fleet::class, $fleet->id)->status);
+        self::assertEqualsWithDelta(117, $this->em->find(PlanetResource::class, $metal->id)->currentStock, 1e-8);
+        self::assertSame(1, $this->em->getRepository(TransportReport::class)->count([]));
+    }
+
+    public function testDirtyStockStillRejectsDivergingDatabaseValue(): void
+    {
+        $metal = $this->em->getRepository(PlanetResource::class)->findOneBy(['planet' => $this->target, 'resourceType' => 'metal']);
+        $metal->currentStock += 10;
+        $this->em->getConnection()->executeStatement('UPDATE planet_resource SET current_stock = current_stock + 7 WHERE id = ?', [$metal->id]);
+        $repo = self::getContainer()->get(\App\Repository\GameRepository::class);
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('Les stocks de la colonie ont changé.');
+        $this->em->wrapInTransaction(fn () => $repo->workingProductionStocks($this->target));
+    }
+
     public function testArrivalMovesBaseOnceAndDiscardsOverflow(): void
     {
         $fleet=$this->send(['metal'=>100,'hydrogen'=>50]);$token=$fleet->dispatchToken;
