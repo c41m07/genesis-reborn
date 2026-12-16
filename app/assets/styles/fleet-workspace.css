@@ -194,21 +194,22 @@ body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-tab
 :is(.fleet-redesign, .pirate-campaign) .fleet-composition-control {
     display: flex;
     width: 100%;
-    max-width: 138px;
-    height: 44px;
+    max-width: 178px;
+    flex-wrap: wrap;
+    height: auto;
     margin-inline: auto;
 }
 
 body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-control > input,
 body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-control > button {
     box-sizing: border-box;
-    height: 100%;
+    height: 44px;
     min-height: 0;
     margin: 0;
 }
 
 body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-control > input {
-    flex: 1;
+    flex: 1 1 78px;
     min-width: 0;
     padding-inline: 4px;
     border-radius: 5px 0 0 5px;
@@ -519,9 +520,15 @@ body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-tab
 .fleet-composition-name { display:inline-flex; align-items:center; gap:6px; min-width:0; }
 .fleet-composition-name .icon { width:15px; height:15px; flex:none; color:var(--accent); }
 body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-control > .fleet-composition-maximum {
-    flex-basis:clamp(27px,4vw,42px);
+    flex:1 1 40px;
     font-size:clamp(.6rem,1vw,.75rem);
     padding-inline:2px;
+}
+body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-control > .fleet-composition-reset {
+    flex: 1 1 30px;
+    min-width: 0;
+    padding-inline: 2px;
+    border-radius: 0 5px 5px 0;
 }
 @media(min-width:1200px) {
     .core-fleet-composition-layout:has(.core-fleet-recap:not([hidden])),

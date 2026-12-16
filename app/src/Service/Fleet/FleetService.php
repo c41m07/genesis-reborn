@@ -27,6 +27,23 @@ final class FleetService
     private function coords(SolarSystem $s,?int $position): array { return [$s->id,$s->galaxy->id,$s->coordX,$s->coordY,$position]; }
     public function quote(PlayerUniverse $m,Planet $origin,string $mission,int $targetId,array $composition,float $ratio,array $cargo=[],float $orbitHours=0, bool $requireUnexplored = false, bool $jumpPoint = false, ?GameEvent $hunt = null, string $conquestOrder = 'colonize'): array
     {
+        return $this->calculateQuote($m, $origin, $mission, $targetId, $composition, $ratio, $cargo, $orbitHours,
+            $requireUnexplored, $jumpPoint, $hunt, $conquestOrder);
+    }
+
+    /** Estimation sans lancer les simulations de dégâts ni réserver les vaisseaux ou le carburant. */
+    public function huntTravel(PlayerUniverse $member, Planet $origin, GameEvent $event, string $mission, array $composition, float $ratio): array
+    {
+        return $this->calculateQuote($member, $origin, $mission, $event->id, $composition, $ratio,
+            requireUnexplored: true, hunt: $event, travelOnly: true);
+    }
+
+    private function calculateQuote(
+        PlayerUniverse $m, Planet $origin, string $mission, int $targetId, array $composition, float $ratio,
+        array $cargo = [], float $orbitHours = 0, bool $requireUnexplored = false, bool $jumpPoint = false,
+        ?GameEvent $hunt = null, string $conquestOrder = 'colonize', bool $travelOnly = false,
+    ): array
+    {
         if($origin->owner?->id!==$m->id || $origin->solarSystem->galaxy->universe->id!==$m->universe->id) throw new \DomainException('Planète inaccessible.');
         $this->vacations->assertCanSendFleet($m);
         if (!in_array($conquestOrder, ['colonize', 'destroy'], true) || ($conquestOrder === 'destroy' && $mission !== 'conquer')) {
@@ -139,6 +156,20 @@ final class FleetService
             $requestedCargo[$resource]=$n;
         }
         if(!in_array($mission,['transport','station'],true) && array_sum($requestedCargo)>0) throw new \DomainException('Le fret est réservé au transport et au stationnement.');
+        if ($travelOnly && $hunt !== null) {
+            if ($adjusted) {
+                throw new \DomainException('Vérifiez les vaisseaux disponibles et la limite de flotte.');
+            }
+            $fuel = $this->hold->departure($idle, $valid, $quote['total_fuel']);
+            $stock = $this->resources->snapshot($origin)['hydrogen']['stock'] ?? 0;
+
+            return [
+                'seconds' => $quote['seconds'],
+                'total_fuel' => $quote['total_fuel'],
+                'fuel_missing' => max(0, $fuel['planet_fuel'] - $stock),
+                'over_capacity' => $quote['total_fuel'] > $quote['capacity'] + 1e-6,
+            ];
+        }
         if($quote['total_fuel']>$quote['capacity']+1e-6) throw new \DomainException('Capacité insuffisante pour le carburant aller-retour. Réduisez la vitesse ou ajoutez un transporteur.');
         $fuelSource=$this->hold->departure($idle,$valid,$quote['total_fuel']);
         $snapshot=$this->resources->snapshot($origin);$available=[];$freight=[];$space=$quote['freight_capacity'];

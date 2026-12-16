@@ -118,11 +118,12 @@ final class PirateAttackService
             } catch (\DomainException) {
                 continue; // Une ancienne coque inconnue n’est pas une option de départ.
             }
-            if (($ship['mobile'] ?? true) && (!isset($ship['allowed_missions']) || in_array('attack', $ship['allowed_missions'], true))) {
+            if (PirateBattleScenario::allowsEscortShip($ship)) {
                 $availability[$row->slug.':'.$row->tier] = $row->quantity;
             }
         }
-        $limit = (int) $this->catalog->forUniverse($member->universe)['limits']['max_fleet_size'];
+        $universeLimit = (int) $this->catalog->forUniverse($member->universe)['limits']['max_fleet_size'];
+        $limit = $state['proof']['prepared']->battleForServer()->escortLimit($universeLimit);
         if ($availability === [] || $limit < 1 || $limit > PiratePilotCommandOptions::MAX_QUANTITY
             || count($availability) > PiratePilotCommandOptions::MAX_OPTIONS) {
             return null;
@@ -147,7 +148,7 @@ final class PirateAttackService
             return null;
         }
         try {
-            [, , $units, $seconds, $debit] = $this->lockedLaunchInput($member, $origin, $state['proof']['system'], $composition, true);
+            [, , $units, $seconds, $debit] = $this->lockedLaunchInput($member, $origin, $state['proof']['system'], $composition, true, $state['proof']['prepared']->battleForServer());
             [$budget, $payment, $originCoords, $targetCoords] = $debit;
         } catch (\DomainException) {
             return null;
@@ -273,7 +274,7 @@ final class PirateAttackService
                 $campaign->roundSeconds = $arrivalFlow ? PirateCombatSchedule::ROUND_SECONDS : $initialRoundSeconds;
             }
 
-            [$idle, $stock, $combatUnits, $seconds, $debit] = $this->lockedLaunchInput($membership, $origin, $proof['system'], $composition, $fundedPilot);
+            [$idle, $stock, $combatUnits, $seconds, $debit] = $this->lockedLaunchInput($membership, $origin, $proof['system'], $composition, $fundedPilot, $scenario);
             $fuelReceipt = null;
             if ($debit !== null) {
                 [$budget, $payment, $originCoords, $targetCoords] = $debit;
@@ -340,7 +341,7 @@ final class PirateAttackService
         return $scenario;
     }
 
-    private function lockedLaunchInput(PlayerUniverse $membership, Planet $origin, SolarSystem $system, array $composition, bool $fundedPilot): array
+    private function lockedLaunchInput(PlayerUniverse $membership, Planet $origin, SolarSystem $system, array $composition, bool $fundedPilot, PirateBattleScenario $scenario): array
     {
         if ($composition === []) {
             throw new \DomainException('Une flotte doit être choisie.');
@@ -352,7 +353,6 @@ final class PirateAttackService
         $this->manager->lockCurrent($idle);
         $stock = [];
         $config = $this->catalog->forUniverse($membership->universe);
-        $sizeAvailable = (int) $config['limits']['max_fleet_size'];
         foreach ($composition as $slug => $ranks) {
             if (!is_string($slug) || !is_array($ranks) || $ranks === []) {
                 throw new \DomainException('Composition d’attaque invalide.');
@@ -369,22 +369,13 @@ final class PirateAttackService
                 if ($ship->quantity < $count) {
                     throw new \DomainException('Vaisseaux indisponibles dans le hangar.');
                 }
-                if ($fundedPilot) {
-                    if ($count > $sizeAvailable) {
-                        throw new \DomainException('Composition trop grande pour un départ pilote.');
-                    }
-                    $sizeAvailable -= $count;
-                }
                 $stock[] = [$ship, $count];
             }
         }
         $levels = $this->repository->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $membership]);
         $ships = $this->units->ships($membership->universe, $composition, $levels);
-        foreach ($ships as $unit) {
-            if (($unit['mobile'] ?? true) === false || (isset($unit['allowed_missions']) && !in_array('attack', $unit['allowed_missions'], true))) {
-                throw new \DomainException('Ce vaisseau ne peut pas prendre part à une attaque.');
-            }
-        }
+        // Même contrôle sous verrou pour le devis et le départ, avant tout prélèvement.
+        $scenario->assertEscort($ships, (int) $config['limits']['max_fleet_size']);
 
         $home = $origin->solarSystem;
         $originCoords = [$home->id, $home->galaxy->id, $home->coordX, $home->coordY, $origin->position];
@@ -499,7 +490,9 @@ final class PirateAttackService
             return;
         }
 
-        $pending = PiratePendingBattle::fromPrivateCheckpoint($campaign->timeline['opaque_battle']);
+        // Un changement de plafond après le départ ne doit pas immobiliser une flotte engagée.
+        $engaged = $scenario->pirateCount() + array_sum(array_column($campaign->timeline['units'], 'quantity'));
+        $pending = PiratePendingBattle::fromPrivateCheckpoint($campaign->timeline['opaque_battle'], $engaged);
         if ($campaign->nextAt != $pending->workerDueAt()) {
             throw new \LogicException('L’ordre de résolution ne correspond pas à son échéance figée.');
         }

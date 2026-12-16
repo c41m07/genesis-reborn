@@ -68,6 +68,13 @@ export default class extends Controller {
         inputs[0]?.dispatchEvent(new Event('input', { bubbles: true }));
         this.statusTarget.textContent = limited ? 'Limite de flotte atteinte : ' + exactNumber(this.limitValue) + ' vaisseaux.' : '';
     }
+    resetShip(event) {
+        const input = this.field(event);
+        if (!input || input.disabled) return;
+        input.value = '0';
+        if (this.hasStatusTarget) this.statusTarget.textContent = '';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
     maximumShip(event) {
         const input = this.field(event);
         input.value = String(this.shipMaximum(input));
@@ -98,7 +105,9 @@ export default class extends Controller {
             input.value = String(detail.composition[shipType]?.[shipTier] || 0);
             input.dataset.available = String(available);
             input.disabled = available === 0;
-            input.nextElementSibling.disabled = input.disabled;
+            for (const button of input.parentElement.querySelectorAll('button[data-input-id]')) {
+                button.disabled = input.disabled;
+            }
             input.closest('td').querySelector('[data-fleet-stock-value]').textContent = '(' + exactNumber(available) + ')';
         }
         // Une famille peut acquérir un rang pendant la préparation. Recalculer les noms

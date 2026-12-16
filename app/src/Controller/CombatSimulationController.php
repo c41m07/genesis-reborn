@@ -7,7 +7,7 @@ use App\Repository\GameRepository;
 use App\Service\Combat\CombatSimulationView;
 use App\Service\Combat\PlayerCombatSimulation;
 use App\Service\Combat\PlayerCombatSimulationQueue;
-use App\Service\PirateCampaign\PirateReconReportReader;
+use App\Service\PirateCampaign\{PirateBattleScenario, PirateReconReportReader};
 use App\Service\Universe\UniverseContext;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -196,7 +196,10 @@ final class CombatSimulationController extends AbstractController
         }
 
         $ownSource = in_array($ownSource, $planetIds, true) ? $ownSource : 0;
+        $fleetLimit = $simulation->fleetLimit($owner);
         if ($pirateIntel !== null) {
+            $fleetLimit = $pirateIntel['scenario']->escortLimit($fleetLimit);
+            $pirateIntel['escort_ships'] = array_filter($choices['ships'], PirateBattleScenario::allowsEscortShip(...));
             // Le modèle de présentation ne contient pas les profils internes ni le scénario de calcul.
             unset($pirateIntel['scenario'], $pirateIntel['forces']);
         }
@@ -218,7 +221,7 @@ final class CombatSimulationController extends AbstractController
             'intel_camp' => $intelCamp,
             'garrison' => $garrison,
             'step' => $step,
-            'fleet_limit' => $simulation->fleetLimit($owner),
+            'fleet_limit' => $fleetLimit,
             'defense_limit' => PlayerCombatSimulation::MAX_DEFENSE_QUANTITY,
             'simulation_job' => $simulationJob,
         ], new Response(status: $status));

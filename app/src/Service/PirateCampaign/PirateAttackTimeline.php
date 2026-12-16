@@ -56,7 +56,6 @@ final class PirateAttackTimeline
         }
 
         $units = PirateBattleScenario::freezeUnits($playerUnits);
-        $this->scenario->assertNativeUnitLimit($units);
         ++$this->attemptNumber;
         $this->playerUnits = $units;
         $this->seed = $seed;

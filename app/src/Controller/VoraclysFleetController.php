@@ -84,7 +84,11 @@ final class VoraclysFleetController extends AbstractController
         $composition = $saved['composition'] ?? [];
         $review = $error = null;
         if ($post && $origin instanceof Planet) {
+            $estimate = $input->has('estimate');
             try {
+                if ($estimate && ($saved || $input->has('confirm') || $input->getString('estimate') !== $mission)) {
+                    throw new \DomainException('La mission a changé. Rechargez la page.');
+                }
                 if ($saved && $request->request->getBoolean('confirm')) {
                     $fleets->send($member, $origin, $saved['mission'], $id, $composition, $speed / 100, [], $quoteKey,
                         requireExactComposition: true, hunt: $event, huntReview: $saved['review']);
@@ -98,6 +102,10 @@ final class VoraclysFleetController extends AbstractController
                         throw new \DomainException('Vérifiez la destination et la vitesse de la flotte.');
                     }
                     $composition = $input->all('ships');
+                    if ($estimate) {
+                        $travel = $fleets->huntTravel($member, $origin, $event, $mission, $composition, $speed / 100);
+                        return $this->json(['estimate' => $this->renderView('voraclys/_travel.html.twig', $travel)])->setPrivate()->setCache(['no_store' => true]);
+                    }
                     $review = $fleets->preview($member, $origin, $mission, $id, $composition, $speed / 100, hunt: $event);
                     $composition = $review['composition'];
                     $quoteKey = bin2hex(random_bytes(16));
@@ -106,6 +114,9 @@ final class VoraclysFleetController extends AbstractController
                     $session->set(self::QUOTES, array_slice($quotes, -12, null, true));
                 }
             } catch (\DomainException $exception) {
+                if ($estimate) {
+                    return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+                }
                 $error = $exception->getMessage();
             }
         }

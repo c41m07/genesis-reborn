@@ -17,6 +17,8 @@
                            data-available="{{ quantity }}" data-fleet-quantity-target="ship" data-action="input->fleet-quantity#clampShip" {{ quantity ? '' : 'disabled' }}>
                     <button type="button" class="secondary fleet-composition-maximum" hidden data-fleet-quantity-target="progressiveMax"
                             aria-label="Max · Sondes {{ rankLabel }}" data-input-id="{{ id }}" data-action="fleet-quantity#maximumShip" {{ quantity ? '' : 'disabled' }}>Max</button>
+                    <button type="button" class="secondary fleet-composition-reset" hidden data-fleet-quantity-target="progressiveMax"
+                            aria-label="0 : remettre à zéro les sondes {{ rankLabel }}" data-input-id="{{ id }}" data-action="fleet-quantity#resetShip" {{ quantity ? '' : 'disabled' }}>0</button>
                 </div></td>
         {% endfor %}
     </tr></tbody>

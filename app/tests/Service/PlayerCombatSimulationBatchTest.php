@@ -129,6 +129,40 @@ final class PlayerCombatSimulationBatchTest extends TestCase
         }
     }
 
+    public function testPirateEscortExcludesCivilianFamiliesWithoutChangingOrdinaryFleetChoices(): void
+    {
+        $ships = $this->simulation->choices($this->owner)['ships'];
+        $escort = array_filter($ships, PirateBattleScenario::allowsEscortShip(...));
+        foreach (['transport', 'colony_ship', 'solar_satellite', 'hydrogen_collector'] as $slug) {
+            self::assertArrayHasKey($slug, $ships);
+            self::assertArrayNotHasKey($slug, $escort);
+        }
+        self::assertArrayHasKey('fighter', $escort);
+    }
+
+    public function testPiratePreviewUsesTheCombinedUniverseLimitAndRejectsForgedCargo(): void
+    {
+        $catalog = new GameCatalog(dirname(__DIR__, 2).'/config/game');
+        $units = new CombatUnitFactory($catalog, new TechnologyEffectCalculator($catalog));
+        $encounter = PirateEncounterSnapshot::freeze(['fighter' => ['basic' => 1030]], ['metal' => 100]);
+        $battle = PirateBattleScenario::freeze($encounter, $units->ships($this->owner->universe, $encounter->composition(), []), [], 3, 21.0);
+        $this->owner->universe->gameSettings = ['limits' => ['max_fleet_size' => 5277]];
+        $forces = ['attacker' => ['ships' => ['fighter' => ['basic' => 4247]]], 'defender' => []];
+        $prepared = $this->simulation->prepare($this->owner, $forces, 42, $battle);
+        self::assertSame(4247, $prepared['participants'][0]['units'][0]['quantity']);
+        $this->owner->universe->gameSettings['limits']['max_fleet_size'] = 4247;
+        try {
+            $this->simulation->prepare($this->owner, $forces, 42, $battle);
+            self::fail('Les pirates comptent dans le plafond de la rencontre.');
+        } catch (\DomainException $error) {
+            self::assertStringContainsString('3217', $error->getMessage());
+        }
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('escorte pirate');
+        $forces['attacker']['ships'] = ['transport' => ['basic' => 1]];
+        $this->simulation->prepare($this->owner, $forces, 42, $battle);
+    }
+
     public function testPiratePreviewUsesFrozenRulesAndProfilesEvenAfterBalanceChanges(): void
     {
         $catalog = new GameCatalog(dirname(__DIR__, 2).'/config/game');

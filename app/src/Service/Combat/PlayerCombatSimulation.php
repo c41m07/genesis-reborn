@@ -428,7 +428,7 @@ final class PlayerCombatSimulation
                     throw new \DomainException('Ajoutez au moins un vaisseau à l’escorte.');
                 }
                 // L'attaque réelle ne connaît ni renfort ni arrivée différée.
-                $pirate->assertNativeUnitLimit($ships);
+                $pirate->assertEscort($ships, $fleetLimit);
                 // La tentative PvE fige aussi l’ordre des unités de l’escorte avant le calcul.
                 $ships = PirateBattleScenario::freezeUnits($ships);
             }

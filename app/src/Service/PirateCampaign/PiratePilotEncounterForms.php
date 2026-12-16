@@ -82,6 +82,7 @@ final readonly class PiratePilotEncounterForms
 
         return [
             'effective_targets' => $effectiveTargets,
+            'pirate_count' => array_sum(array_column($scenario['units'], 'quantity')),
             'kind' => 'selection', 'action' => PiratePilotCommandAction::Attack->value,
             'ships' => $ships, 'catalog' => $catalog, 'total_limit' => $options->fleetLimit,
             'token' => $this->csrf->getToken($this->previewId($origin, $mission, $state))->getValue(),

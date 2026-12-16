@@ -7,8 +7,7 @@ use Random\Randomizer;
 /** Combat déterministe sur un instantané validé par les services métier. */
 final class CombatSimulator
 {
-    // Seuil du détail historique, également utilisé par l'exercice pirate.
-    // Les combats complets sont orientés vers le calcul compact au-delà.
+    // Seuil technique de bascule vers le calcul compact, distinct du plafond de flotte de l’univers.
     public const MAX_UNITS = 5000;
 
     private const CHECKPOINT_VERSION = 1;

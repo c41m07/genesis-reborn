@@ -25,8 +25,7 @@ final readonly class PirateBattleScenario
     }
 
     /**
-     * Un jour le scénario sera créé avec la rencontre par une source serveur, pas recalculé depuis
-     * les libellés du rapport. Aucun réglage par défaut de campagne n'est fixé dans ce modèle.
+     * Les unités proviennent de la reconnaissance, jamais des libellés du rapport.
      *
      * @param list<array<string,mixed>> $pirateUnits Profils complets, effets et rangs déjà appliqués.
      * @param array<string,array<string,int|float>> $modifiers
@@ -113,10 +112,35 @@ final readonly class PirateBattleScenario
         return self::freeze($encounter, $data['units'], $data['modifiers'], $data['rounds'], $data['recharge']);
     }
 
-    public function assertNativeUnitLimit(array $playerUnits): void
+    public function pirateCount(): int
     {
-        if (array_sum(array_column($this->pirateUnits, 'quantity')) + array_sum(array_column($playerUnits, 'quantity')) > CombatSimulator::MAX_UNITS) {
-            throw new \DomainException('La rencontre dépasse la capacité du moteur de combat.');
+        return array_sum(array_column($this->pirateUnits, 'quantity'));
+    }
+
+    /** Le plafond de la rencontre inclut les pirates du rapport, même après un changement du catalogue. */
+    public function escortLimit(int $universeLimit): int
+    {
+        return max(0, $universeLimit - $this->pirateCount());
+    }
+
+    public static function allowsEscortShip(array $ship): bool
+    {
+        return !in_array($ship['slug'], ['transport', 'colony_ship', 'solar_satellite', 'hydrogen_collector'], true)
+            && ($ship['mobile'] ?? true)
+            && (!isset($ship['allowed_missions']) || in_array('attack', $ship['allowed_missions'], true));
+    }
+
+    /** @param list<array<string,mixed>> $playerUnits Profils du catalogue avant réduction aux données de combat. */
+    public function assertEscort(array $playerUnits, int $universeLimit): void
+    {
+        $limit = $this->escortLimit($universeLimit);
+        if (array_sum(array_column($playerUnits, 'quantity')) > $limit) {
+            throw new \DomainException(sprintf('Limite d’escorte : %d vaisseaux après déduction des pirates.', $limit));
+        }
+        foreach ($playerUnits as $ship) {
+            if (!self::allowsEscortShip($ship)) {
+                throw new \DomainException('Ce vaisseau ne peut pas participer à une escorte pirate.');
+            }
         }
     }
 
