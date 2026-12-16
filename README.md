@@ -22,6 +22,8 @@ Le tableau décrit les parcours du dépôt. Leur disponibilité peut dépendre d
 | Participer à une campagne ou à un événement | [Campagne pirate](docs/CAMPAGNE_PIRATE_PILOTE_LOCAL.md), [Voraclys](docs/VORACLYS.md), [Northpol](docs/DEFENSE_NORTHPOL.md), [Avent](docs/CALENDRIER_AVENT.md) |
 | Gérer un univers, les comptes et les contenus | [Permissions](docs/ADMIN_PERMISSIONS.md), [support](docs/ADMIN_SUPPORT_COMPTES.md), [éditeurs](docs/EDITEURS_ADMIN.md), [Observatoire](docs/OBSERVATOIRE_PERFORMANCE.md) |
 
+Dans les compositions de flotte, **0** à côté de **Max** vide uniquement la quantité du rang choisi. En [campagne pirate](docs/CAMPAGNE_PIRATE_PILOTE_LOCAL.md#choix-de-lescorte), l’escorte partage la limite de l’univers avec les pirates. Les cargos, colonisateurs, satellites et récolteurs d’hydrogène sont exclus de l’escorte. Pour [Voraclys](docs/VORACLYS.md), la préparation affiche la durée de l’aller et l’hydrogène nécessaire à toute la mission avant le devis, avec JavaScript.
+
 ## Installer le jeu sur mobile
 
 Ouvrez le jeu en HTTPS. Dans Chrome sur Android, choisissez l’installation dans le menu ⋮. Dans Safari sur iPhone, touchez **Partager**, **Sur l’écran d’accueil**, puis **Ajouter**, avec **Ouvrir comme app web** activé si cette option est proposée. L’icône Genesis Reborn lance le jeu dans sa propre fenêtre. Jouer nécessite une connexion Internet.

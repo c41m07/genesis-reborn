@@ -58,13 +58,23 @@ Chaque chapitre garde les effectifs atteints dans les chapitres précédents. En
 
 ## Choix de l’escorte
 
+Le nombre annoncé sous **Choisir l’escorte** tient déjà compte des pirates. Ne pas les déduire une seconde fois.
+
+| Limite de flotte de l’univers | Pirates du rapport | Escorte maximale |
+| ---: | ---: | ---: |
+| 6 000 | 1 048 | 4 952 |
+| 1 048 | 1 048 | 0 |
+
+La limite est commune à tous les modèles et rangs de l’escorte. Le simulateur ouvert depuis la reconnaissance reprend cette limite. Le serveur contrôle la sélection au devis puis au départ. Les vols déjà engagés ne sont pas recalculés d’après une nouvelle limite.
+
+- Les cargos, vaisseaux de colonisation, satellites solaires et récolteurs d’hydrogène sont exclus de l’escorte. Cette règle n’empêche pas la livraison du convoi après une victoire.
 - Le dossier d’une reconnaissance terminée reprend le tableau de préparation de Flottes :
   une ligne par type admissible, trois rangs et le stock réel de la colonie active. Un rang
   sans unité mobilisable est affiché à zéro et non saisissable ; les types non admis à l’attaque
   ne sont pas proposés.
 - Sous la ligne du modèle, « Efficace contre » liste les cibles de la formation révélée pour lesquelles son coefficient de contre figé dans la reconnaissance dépasse 1. La ligne apparaît uniquement pour les modèles ayant un tel avantage.
 - Les quantités restent saisissables sans JavaScript. Avec JavaScript, Max tient compte du stock
-  et de la limite totale après les unités déjà choisies dans les autres cases.
+  et des places encore libres dans l’escorte. **0** vide uniquement la case concernée.
 - L’aperçu puis la confirmation sont inchangés : le formulaire ne transmet que les choix liés au
   devis, et le serveur les revalide au départ. Afficher ou vérifier le devis ne lance pas d’attaque.
 

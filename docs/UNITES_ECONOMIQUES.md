@@ -192,7 +192,7 @@ permet de les saisir côté Défenseur ; l’importation des forces offensives e
 les champs Attaquant les excluent. Leurs signatures et leur nombre peuvent
 absorber des tirs destinés aux autres défenseurs : les [essais de masse](archives/SIMULATIONS_PROGRESSION_ECONOMIE.md#masse-civile-et-combat)
 le mesurent, sans bénéfice économique démontré à budget comparable ni nouveau
-coefficient de contre. Le moteur refuse actuellement plus de 5 000 unités par combat.
+coefficient de contre. Au-delà de 5 000 unités, le [calcul compact](CADRAGE_OUTILS_STRATEGIQUES.md#limites-de-flotte-et-calcul) prend le relais.
 
 ## Architecture et activation
 

@@ -1,5 +1,13 @@
 # Roadmap Genesis Reborn
 
+## Préparation des flottes — 16 décembre 2026
+
+Points à vérifier à chaque changement du sélecteur ou du devis :
+
+- [Campagne pirate](CAMPAGNE_PIRATE_PILOTE_LOCAL.md#choix-de-lescorte) : comparer le maximum de l’escorte et celui du simulateur depuis le même rapport. Essayer le dernier emplacement puis une unité de trop. Vérifier le refus des quatre familles exclues, même par envoi direct.
+- [Voraclys](VORACLYS.md) : comparer la durée de l’aller et le coût complet en hydrogène avant et après le devis. Changer la vitesse, vérifier le cas d’un stock insuffisant et conserver le parcours sans JavaScript.
+- Choisir deux rangs, utiliser **Max** puis **0** sur le premier. Vérifier que le second ne change pas et que le total se recalcule.
+
 ## Équilibrage des recherches par rang — 10 décembre 2026
 
 Recette sur dev : comparer les premiers déblocages en x1, les coûts en matériaux et la capacité des dépôts, ainsi que l’Amiral T3 et la combinaison cryogénie / propulsion / soute. Relever les écarts sur des niveaux déjà acquis sans modifier les commandes payées. [Règles et plafonds](REGLES.md#progression-économique-par-rang).

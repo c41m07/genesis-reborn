@@ -135,7 +135,7 @@ B50/50 et I40/40/20 accélère les colonies testées mais retarde certains accè
 Les petites missions choisies laissent un surplus H ; des sorties répétées de
 500 chasseurs peuvent encore attendre du carburant. La masse civile modifie le
 ciblage, sans avantage démontré à budget comparable ; le plafond technique du
-moteur reste 5 000 unités. Les hypothèses et limites sont détaillées dans le rapport.
+moteur de cette étude était de 5 000 unités. Voir les [limites actuelles](CADRAGE_OUTILS_STRATEGIQUES.md#limites-de-flotte-et-calcul). Les hypothèses et limites sont détaillées dans le rapport.
 Aucun prix, rendement, contre ou plafond n’est modifié à partir de ces résultats.
 
 ## Unités civiles — lot 3 du 16 novembre 2026

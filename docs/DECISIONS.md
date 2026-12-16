@@ -1,5 +1,11 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Limite des rencontres pirates et choix de l’escorte — 16 décembre 2026
+
+À la demande du propriétaire, remplacer le plafond fixe de 5 000 unités par la limite de flotte de l’univers pour le total pirates et escorte. Conserver les effectifs du rapport de reconnaissance ; en déduire la place disponible pour l’escorte dès sa préparation. Refuser les dépassements sans tronquer la sélection. Les cargos et les vaisseaux de colonisation ne font pas partie de cette sélection, pas plus que les satellites solaires et les récolteurs d’hydrogène. Cette restriction ne vise pas le transport, le stationnement ou la colonisation hors campagne.
+
+Le seuil de passage au calcul compact reste une contrainte technique distincte. La [règle de campagne](REGLES.md#campagnes-pirates) ne remplace pas la limite par camp du simulateur classique.
+
 ## Rangs et économie des recherches — 10 décembre 2026
 
 Le propriétaire valide une livraison sur dev pour recette. Les rangs avancés apportent davantage par niveau pour les bonus continus ; leurs caps ordinaires et les déblocages à seuil sont conservés. Le devis d’entrée coûte 100 % du seul niveau requis du rang précédent de la même famille, sans cumul. Les proportions de matériaux restent propres au rôle de la recherche. Les bâtiments conservent leur barème de référence. Les cinq premiers niveaux gardent leur courbe ; des profils distincts règlent ensuite les coûts et le temps. Le laboratoire, les niveaux acquis et les commandes payées ne changent pas rétroactivement.
