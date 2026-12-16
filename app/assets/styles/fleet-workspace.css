@@ -192,10 +192,10 @@ body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-tab
 }
 
 :is(.fleet-redesign, .pirate-campaign) .fleet-composition-control {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 24px 24px;
     width: 100%;
     max-width: 178px;
-    flex-wrap: wrap;
     height: auto;
     margin-inline: auto;
 }
@@ -209,8 +209,8 @@ body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-con
 }
 
 body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-control > input {
-    flex: 1 1 20px;
-    min-width: 20px;
+    width: 100%;
+    min-width: 0;
     padding-inline: 4px;
     border-radius: 5px 0 0 5px;
     text-align: center;
@@ -223,7 +223,6 @@ body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-con
 }
 
 body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-control > .fleet-composition-maximum {
-    flex: 0 0 24px;
     min-width: 24px;
     padding: 0;
     margin-inline-start: -1px;
@@ -520,7 +519,7 @@ body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-tab
 .fleet-composition-name { display:inline-flex; align-items:center; gap:6px; min-width:0; }
 .fleet-composition-name .icon { width:15px; height:15px; flex:none; color:var(--accent); }
 body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-control > .fleet-composition-maximum {
-    flex:0 0 24px;
+    width: 24px;
     font-size:clamp(.6rem,1vw,.75rem);
     padding-inline:2px;
 }
@@ -545,6 +544,14 @@ body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-con
     .core-fleet-recap-facts>div { padding:2px 0; }
 }
 @media(max-width:600px) {
+    :is(.fleet-redesign, .pirate-campaign) .fleet-composition-control {
+        grid-template-columns: minmax(0, 1fr) 24px;
+    }
+    body.authenticated :is(.fleet-redesign, .pirate-campaign) .fleet-composition-control > .fleet-composition-reset {
+        grid-column: 1 / -1;
+        width: 100%;
+        border-radius: 0 0 5px 5px;
+    }
     .fleet-composition-name { flex-direction:column; align-items:flex-start; gap:2px; }
     .core-fleet-recap { padding:12px; }
 }
