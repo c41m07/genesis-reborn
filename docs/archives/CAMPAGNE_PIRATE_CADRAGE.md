@@ -1,6 +1,6 @@
 # Campagne pirate : socle isolé et intégration à venir
 
-Ce cadrage conserve les compositions et recettes historiques du pilote. Les [règles des campagnes pirates](REGLES.md#campagnes-pirates) décrivent les formations et les titres actuels.
+Ce cadrage conserve les compositions et recettes historiques du pilote. Les [règles des campagnes pirates](../REGLES.md#campagnes-pirates) décrivent les formations et les titres actuels.
 
 ## Portée et complexité
 
@@ -125,7 +125,7 @@ automatique depuis une page, une connexion ou un ancien univers.
   avec la participation et l'univers. Le poste est dans un système
   préexistant, découvert par cet empire ; la lecture n'expose pas sa
   destination, ses coordonnées, le jeton, les coûts ni l'ennemi en vol.
-Le comportement ci-dessous décrit la fondation initiale. Pour le choix de la sonde et son carburant dans la campagne ouverte aux joueurs, voir le [fonctionnement actuel](CAMPAGNE_PIRATE_PILOTE_LOCAL.md#renseignement-et-simulation).
+Le comportement ci-dessous décrit la fondation initiale. Pour le choix de la sonde et son carburant dans la campagne ouverte aux joueurs, voir le [fonctionnement actuel](../CAMPAGNE_PIRATE_PILOTE_LOCAL.md#renseignement-et-simulation).
 
 - Le départ explicite verrouille participation → univers → planète →
   hangar → stock précis, refuse une sonde d'un autre rang, et retire une

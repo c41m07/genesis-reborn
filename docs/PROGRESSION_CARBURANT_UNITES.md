@@ -2,7 +2,7 @@
 
 ## Suite du chantier
 
-La [grille courante](COUTS.md) et la [simulation de première colonisation](EQUILIBRAGE.md#première-colonisation-19-novembre-2026)
+La [grille de novembre](COUTS.md) et la [simulation de première colonisation](EQUILIBRAGE.md#première-colonisation--19-novembre-2026)
 suivent la décision du 19 novembre, préparée dans un worktree dédié à partir de
 `dev` (`5ab6572`). Ce lot revoit les parts Intermédiaires et Supérieures et la
 durée de la recherche de colonisation. Les tests ciblés vérifient les devis,
@@ -325,7 +325,7 @@ Les anciennes mesures restent des références datées, pas une validation de ce
 
 ## Lot 4 — résultats et vérifications locales
 
-Le [rapport détaillé](SIMULATIONS_PROGRESSION_ECONOMIE.md) décrit les stratégies,
+Le [rapport détaillé](archives/SIMULATIONS_PROGRESSION_ECONOMIE.md) décrit les stratégies,
 les 54 bilans de ressources et leurs limites. Le [CSV des prix](COMPARAISON_COUTS_CANDIDATS.csv)
 compare les 156 profils. Le résultat JSON complet reste dans le dossier ignoré
 `output/balance/` ; la commande et l’empreinte de configuration permettent sa reproduction.
@@ -353,7 +353,7 @@ compare les 156 profils. Le résultat JSON complet reste dans le dossier ignoré
 
 ## Reprise
 
-Les simulations et le [comparatif chiffré](SIMULATIONS_PROGRESSION_ECONOMIE.md) du
+Les simulations et le [comparatif chiffré](archives/SIMULATIONS_PROGRESSION_ECONOMIE.md) du
 lot 4 sont réalisés : 54 parcours financés, 156 profils / 912 devis de prix,
 36 devis de navigation, transferts, reconstructions et combats à graines fixes.
 Les 54 bilans de ressources sont conservés. Le commit initial `843f0aa` est publié
@@ -380,7 +380,7 @@ Aucune formule, valeur applicative, donnée persistée, dépendance ou migration
 
 ### Résultats du complément par rang
 
-[Rapport](SIMULATIONS_COUTS_PAR_RANG.md) et [108 bilans synthétiques](RESULTATS_COUTS_PAR_RANG.csv).
+[Rapport](archives/SIMULATIONS_COUTS_PAR_RANG.md) et [108 bilans synthétiques](RESULTATS_COUTS_PAR_RANG.csv).
 Les trois commandes exécutent 162 parcours avec répétition des contrôles actuels ;
 ces contrôles et les bilans combinés reproduisent exactement les résultats initiaux.
 Les 162 bilans de ressources sont conservés (écart maximal inférieur à 0,00000009 unité).
@@ -415,7 +415,7 @@ Aucun profil applicatif, prix payé, donnée persistée ou déploiement modifié
 
 ### Résultats de la nouvelle proposition
 
-[Rapport](SIMULATIONS_GRILLE_PROPOSEE.md), [243 parcours distincts](RESULTATS_GRILLE_PROPOSEE.csv)
+[Rapport](archives/SIMULATIONS_GRILLE_PROPOSEE.md), [243 parcours distincts](RESULTATS_GRILLE_PROPOSEE.csv)
 et profils JSON explicites pour la [proposition B40](PROFIL_COUTS_PROPOSE.json) et
 sa [comparaison B50](PROFIL_COUTS_PROPOSE_B50.json). Cinq nouvelles simulations
 complètes exécutent 270 parcours, contrôles courants répétés inclus ; tous terminent.

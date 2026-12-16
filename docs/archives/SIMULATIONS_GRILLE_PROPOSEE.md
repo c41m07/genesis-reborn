@@ -1,7 +1,7 @@
 # Étude de la nouvelle grille de coûts proposée
 
 > Étude antérieure à la décision de retenir B40/60, I30/50/20 et S25/35/30/10.
-> Les prix désormais retenus sont dans [COUTS.md](COUTS.md). Pour reproduire les
+> Pour les prix actuels, voir [le catalogue RP](../CATALOGUE_COUTS_RP.md). Pour reproduire les
 > comparaisons avec leurs anciens prix de référence, utiliser la révision `4b4cd51`.
 > Les commandes exécutées sur une autre version lisent le catalogue de cette version.
 
@@ -14,8 +14,8 @@ Dernière proposition utilisateur, en parts de valeur M/N/A/H :
 | Intermédiaire | 30 % | 50 % | 20 % | 0 % |
 | Supérieur | 25 % | 35 % | 30 % | 10 % |
 
-Le [profil JSON](PROFIL_COUTS_PROPOSE.json) fixe ces paramètres d’étude. Le
-[profil B50 alternatif](PROFIL_COUTS_PROPOSE_B50.json) conserve exactement les mêmes
+Le [profil JSON](../PROFIL_COUTS_PROPOSE.json) fixe ces paramètres d’étude. Le
+[profil B50 alternatif](../PROFIL_COUTS_PROPOSE_B50.json) conserve exactement les mêmes
 I/S et remplace seulement le Basique par 50/50. Les valeurs applicatives restent
 celles du catalogue courant : ces fichiers ne sont lus que par la commande d’étude.
 **Au moment des mesures, étude conservée en local sans activation.**
@@ -31,7 +31,7 @@ Paiement au départ, production pendant les opérations, files indépendantes et
 chantier commun aux vaisseaux/défenses. Aucun parcours n’est un optimum ou un délai garanti.
 
 Cinq nouveaux scénarios de prix exécutent 270 parcours en comptant les contrôles actuels
-répétés. Le [CSV](RESULTATS_GRILLE_PROPOSEE.csv) rapproche neuf grilles, dont les anciennes
+répétés. Le [CSV](../RESULTATS_GRILLE_PROPOSEE.csv) rapproche neuf grilles, dont les anciennes
 références vérifiées : 243 parcours distincts, soit 27 politiques × neuf prix.
 Tous terminent. Les contrôles actuels sont strictement identiques aux résultats précédents.
 Le bilan de chaque ressource est conservé à moins de 0,000000105 unité, sous la tolérance

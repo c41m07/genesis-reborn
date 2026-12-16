@@ -315,7 +315,7 @@ par le lot précédent.
 L’objectif de conception est une deuxième planète vers 48 h avec environ
 trois connexions par jour, sans aide extérieure ni bonus extraordinaires.
 Les hypothèses et temps observés sont documentés dans la
-[simulation de première colonisation](EQUILIBRAGE.md#première-colonisation-19-novembre-2026).
+[simulation de première colonisation](EQUILIBRAGE.md#première-colonisation--19-novembre-2026).
 
 ## Équilibrage des prix des deux premiers rangs — référence du 18 novembre 2026
 
@@ -537,7 +537,7 @@ Après l’étude, l’utilisateur valide A pour un remboursement de référence
 
 Les coûts des seuls producteurs suivent ×1,12 jusqu’au niveau 20, ×1,09 jusqu’à 40, ×1,035 jusqu’à 80, ×1,015 jusqu’à 120, puis ×1,01. Les facteurs de durée, les profils de coûts par rang, les capacités de stockage et les effets des bâtiments utilitaires restent distincts. Une usine à stockage plein ne gaspille plus ses consommations ; hydrogène et électricité continuent à fournir les consommateurs locaux. Les résidus numériques ne doivent plus tronquer une absence de production.
 
-L’intégration et ses vérifications sont détaillées dans [BUILDING_BALANCE_2026-11-05.md](EQUILIBRAGE.md#production-des-batiments). Elle conserve les opérations déjà payées, ne réinitialise aucune donnée et n’applique aucune migration. Les surcharges d’univers restent prioritaires. La validation économique globale reste à confirmer en Alpha.
+L’intégration et ses vérifications sont détaillées dans [BUILDING_BALANCE_2026-11-05.md](EQUILIBRAGE.md#production-des-bâtiments). Elle conserve les opérations déjà payées, ne réinitialise aucune donnée et n’applique aucune migration. Les surcharges d’univers restent prioritaires. La validation économique globale reste à confirmer en Alpha.
 
 ### Messagerie et panneaux d’alliances — 5 novembre 2026
 
@@ -601,7 +601,7 @@ L’hydrogène de construction/recherche est une dépense industrielle, distinct
 ## Nouvelle grille proposée — mesures du 16 novembre 2026, sans activation
 
 La dernière proposition utilisateur à calculer est B40/60, I30/50/20 et
-S25/35/30/10 en parts de valeur M/N/A/H. Les [mesures locales](SIMULATIONS_GRILLE_PROPOSEE.md)
+S25/35/30/10 en parts de valeur M/N/A/H. Les [mesures locales](archives/SIMULATIONS_GRILLE_PROPOSEE.md)
 comparent chaque rang isolé, l’ensemble, et B50 avec les mêmes nouveaux I/S.
 La grille complète ralentit le parcours économique avec civils de 9,66 % et les grandes
 formations I/S de 4,62 % / 11,05 %. I30/50/20 seul accélère l’économie de 15 à 16 %,
@@ -612,7 +612,7 @@ Les profils JSON de docs sont des entrées explicites de commande, jamais des pr
 
 ## Redistribution par rang — complément du 16 novembre 2026, décision en attente
 
-À la demande de l’utilisateur, les [mesures séparées](SIMULATIONS_COUTS_PAR_RANG.md)
+À la demande de l’utilisateur, les [mesures séparées](archives/SIMULATIONS_COUTS_PAR_RANG.md)
 conservent l’autre rang aux prix actuels. B50/50 accélère les colonies B10 mais retarde
 les premiers accès I/S des politiques testées. I40/40/20 seul conserve le premier accès I,
 réduit les parcours économiques d’environ 4,5 à 5,1 % et la grande formation I de 6,9 %.
@@ -623,7 +623,7 @@ des arrondis et d’autres stratégies reste à examiner avant une activation ex
 
 ## Étude de redistribution — résultats du 16 novembre 2026, décision en attente
 
-Le [rapport du lot 4](SIMULATIONS_PROGRESSION_ECONOMIE.md) compare les prix courants
+Le [rapport du lot 4](archives/SIMULATIONS_PROGRESSION_ECONOMIE.md) compare les prix courants
 à B50/50 et I40/40/20, S inchangé, sans sauvegarder la variante. Les 156 budgets
 propres de base sont conservés, y compris les défenses ; les 912 devis effectifs
 montrent encore jusqu’à 12 unités de valeur d’écart après arrondis par ressource.
@@ -1527,7 +1527,7 @@ Après 648 simulations déterministes aux niveaux 20/40/80, l’utilisateur conf
 
 Production Basique par niveau et par heure (×1, position 5, sans passif) : M360, N180, H720, A90, centrale E1080. Électricité : 180/h par extracteur. Réacteur : 4 H/A. Prix niveau 1 : producteurs directs 480 M + 160 N ; réacteur 360 M + 120 N ; centrale 1 440 M + 480 N. Durées initiales : 60 s pour les producteurs directs, 120 s pour réacteur et centrale. Courbes, bonus de position, recherches, stockages et règles de pénurie sont conservés.
 
-Les facteurs existants de production/consommation 1/1,5/2,25 et de durée 1/1,25/1,5625 restent appliqués. Les nouveaux budgets des deux bâtiments moins chers sont déclinés mécaniquement avec les facteurs de coût existants : réacteur 1 200/1 500/1 875, centrale 4 800/6 000/7 500 ; recettes par rang inchangées en parts économiques. Cela ne constitue pas une étude de progression complète des rangs I/S. Les files conservent leurs prix payés et leurs durées enregistrées, les surcharges d’univers restent prioritaires et aucun changement de base ni déploiement n’est effectué. Le [bilan et ses limites](EQUILIBRAGE.md#production-des-batiments) et les nouvelles fixtures distinguent le candidat livré des anciennes références.
+Les facteurs existants de production/consommation 1/1,5/2,25 et de durée 1/1,25/1,5625 restent appliqués. Les nouveaux budgets des deux bâtiments moins chers sont déclinés mécaniquement avec les facteurs de coût existants : réacteur 1 200/1 500/1 875, centrale 4 800/6 000/7 500 ; recettes par rang inchangées en parts économiques. Cela ne constitue pas une étude de progression complète des rangs I/S. Les files conservent leurs prix payés et leurs durées enregistrées, les surcharges d’univers restent prioritaires et aucun changement de base ni déploiement n’est effectué. Le [bilan et ses limites](EQUILIBRAGE.md#production-des-bâtiments) et les nouvelles fixtures distinguent le candidat livré des anciennes références.
 
 
 ### Publication de l’équilibrage sur dev — 9 novembre 2026

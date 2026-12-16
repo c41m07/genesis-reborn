@@ -27,7 +27,7 @@ Il s’agit de parts de **valeur économique** : métal ×2, nano ×4, antimati�
 
 La grille couvre **52 fiches et 156 profils** : 13 bâtiments, 19 recherches, 16 vaisseaux (dont les deux unités économiques) et 4 défenses. Les profils réels sont lus et conservés en JSON malgré leur extension `.yaml`. Les budgets déclaratifs ne remplacent pas leurs coûts arrondis effectifs.
 
-La décision du 9 novembre 2026 révise volontairement les budgets du réacteur et de la centrale : 1 200 / 1 500 / 1 875 et 4 800 / 6 000 / 7 500. La conservation des budgets de la redistribution du 5 novembre reste une référence historique ; ces montants décrivent les profils avant le calcul des prix d’entrée par prérequis. Voir [EQUILIBRAGE](EQUILIBRAGE.md#production-des-batiments).
+La décision du 9 novembre 2026 révise volontairement les budgets du réacteur et de la centrale : 1 200 / 1 500 / 1 875 et 4 800 / 6 000 / 7 500. La conservation des budgets de la redistribution du 5 novembre reste une référence historique ; ces montants décrivent les profils avant le calcul des prix d’entrée par prérequis. Voir [EQUILIBRAGE](EQUILIBRAGE.md#production-des-bâtiments).
 
 ## Coûts de base appliqués
 

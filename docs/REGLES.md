@@ -6,7 +6,7 @@ Le partage personnel est activé par défaut pour chaque membre. Un Hall install
 
 ## Évolution validée de la Bourse
 
-La future Bourse sera propre à chaque galaxie. La colonie utilisera par défaut sa station locale et pourra rejoindre une station distante par convoi intergalactique. La version jouable conserve actuellement la station unique de l’univers. [Décision et périmètre](BOURSE_DE_RESSOURCES.md#évolution-validée-des-stations).
+Chaque galaxie a sa propre station. Le comptoir propose par défaut celle de la colonie active. Le joueur peut sélectionner une autre station du même univers pour préparer un convoi intergalactique. [Décision et périmètre](BOURSE_DE_RESSOURCES.md#évolution-validée-des-stations).
 
 ## Fonctionnalités par univers
 
@@ -170,7 +170,7 @@ résolu n’est réécrit par cette livraison.
 
 Les usines gardent le secours électrique de 10 %, sans garantie absolue de reprise :
 le piège reste dépendant de son hydrogène. La reconstruction n’ajoute aucun secours
-gratuit. Les [mesures conjointes](SIMULATIONS_PROGRESSION_ECONOMIE.md) du lot 4
+gratuit. Les [mesures conjointes](archives/SIMULATIONS_PROGRESSION_ECONOMIE.md) du lot 4
 comparent des politiques déterministes, sans garantir de délai pour tous les joueurs
 ni activer le candidat de prix. Les règles ci-dessus restent inchangées.
 
@@ -433,7 +433,7 @@ Avant le rééquilibrage du 25 novembre, les coûts des seuls producteurs croiss
 
 Une usine dont la production ne peut plus être stockée suspend ses consommations inutiles. Les raffineries et centrales continuent de fournir les besoins immédiats des autres usines lorsque leurs propres stocks sont pleins. Les pénuries et remplissages sont calculés pendant toute la période écoulée ; les petites erreurs numériques ne doivent pas interrompre ce calcul. Les débits nets affichés excluent les excédents impossibles à stocker.
 
-Les valeurs et résultats de référence, la distinction entre délai d’accès et remboursement, les données existantes et les vérifications sont détaillés dans [BUILDING_BALANCE_2026-11-05.md](EQUILIBRAGE.md#production-des-batiments). Les surcharges d’univers peuvent toujours remplacer les valeurs de base. Les coûts et durées déjà payés en file restent conservés.
+Les valeurs et résultats de référence, la distinction entre délai d’accès et remboursement, les données existantes et les vérifications sont détaillés dans [BUILDING_BALANCE_2026-11-05.md](EQUILIBRAGE.md#production-des-bâtiments). Les surcharges d’univers peuvent toujours remplacer les valeurs de base. Les coûts et durées déjà payés en file restent conservés.
 
 ### Bunker de défense — décision du 16 novembre 2026
 

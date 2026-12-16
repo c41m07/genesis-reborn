@@ -1,5 +1,20 @@
 # Archives et consolidation documentaire
 
+[Retour aux guides en vigueur](../README.md) · [Règles](../REGLES.md) · [Décisions](../DECISIONS.md)
+
+Les références ci-dessous décrivent une révision ou une recette précise. Elles ne valent ni autorisation de publication, ni validation d’une autre version.
+
+## Historique des lots
+
+| Sujet | Pièces conservées | Référence actuelle |
+| --- | --- | --- |
+| Campagne pirate | [Cadrage initial](CAMPAGNE_PIRATE_CADRAGE.md) et [sept étapes du pilote regroupées](CAMPAGNE_PIRATE_PROTOTYPE.md) | [Admission, progression et récompenses](../CAMPAGNE_PIRATE_PILOTE_LOCAL.md) |
+| Prix du 16 novembre | [Progression et combats](SIMULATIONS_PROGRESSION_ECONOMIE.md), [prix par rang](SIMULATIONS_COUTS_PAR_RANG.md), [grille proposée](SIMULATIONS_GRILLE_PROPOSEE.md) | [Recettes du catalogue RP](../CATALOGUE_COUTS_RP.md) |
+| Refactorisation close le 29 novembre | [Audit et mesures](AUDIT_REFACTORISATION.md), [lots intégrés](SUIVI_REFACTORISATION.md) | [Méthode de vérification](../../AGENTS.md#choisir-les-vérifications-du-lot) |
+| Essais d’interface et CI | [Quality du 9 novembre](CORRECTION_QUALITY_ALPHA.md), [contre-audit du 9 décembre](AUDIT_DECEMBRE_2026.md) | [Tests et qualité](../../README.md#tests-et-qualité) |
+
+Le [README avant consolidation](https://github.com/c41m07/genesis-reborn/blob/91fcb2aa8fe93d8805bdc730ef24c511b4559dbb/README.md) conserve les descriptions successives des fonctionnalités, les observations du poste de novembre, les anciens bilans de CI et les détails de livraison. Les parcours actuels renvoient désormais directement aux guides. Le [suivi de la série close](https://github.com/c41m07/genesis-reborn/blob/91fcb2aa8fe93d8805bdc730ef24c511b4559dbb/docs/SUIVI_REFACTORISATION.md) conserve les anciennes consignes de reprise propres à ce lot.
+
 ## Références conservées
 
 Ces documents gardent leur date, leurs limites et leurs décisions. Ils ne sont
@@ -16,7 +31,7 @@ Les [notes Alpha locales](../audits/SUIVI_ALPHA.md) sont conservées.
 Leur modification préexistante est préservée ; seules les destinations de liens
 sont adaptées. Elles ne constituent pas une preuve de déploiement de ce lot.
 
-## Regroupements et retraits réalisés
+## Regroupements et retraits du 7 novembre 2026
 
 Les 60 anciens chemins ci-dessous ont été retirés après présentation de la liste
 et choix par le propriétaire de la recommandation de consolidation. Aucun autre
@@ -90,10 +105,9 @@ consultables dans le [snapshot Git publié](https://github.com/c41m07/genesis-re
 | `docs/ui-ux/progress.md` | Bilan daté remplacé par les références actuelles ; [original publié](https://github.com/c41m07/genesis-reborn/blob/453c414cf5694afd249bd462279f37050dd36452/docs/ui-ux/progress.md). |
 | `docs/ui-ux/validation.md` | Copie historique conservée dans `docs/archives/VALIDATION_INTERFACE_2026-11-05.md`. |
 
-## Principes de conservation
+## Principes de conservation du 7 novembre 2026
 
-Aucun Markdown n’est chargé dynamiquement à partir de cette liste. Le wiki lit
-uniquement REGLES, DECISIONS et wiki.json, qui restent en place. Les décisions
+Aucun Markdown n’est chargé dynamiquement à partir de cette liste. À la date de cette consolidation, le wiki lisait REGLES, DECISIONS et wiki.json. Pour les fichiers embarqués aujourd’hui, voir [l’index des sources](../README.md#sources-et-conservation). Les décisions
 initiales, QCM, progression, matrice Work, validation UI et audit d’illustrations
 sont conservés. Les PDF, CSV, images et SVG ne sont pas supprimés par ce lot.
 Les 150 libellés et descriptions de CATALOGUE_LABELS.md proviennent du CSV.
