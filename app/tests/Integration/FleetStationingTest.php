@@ -245,16 +245,7 @@ final class FleetStationingTest extends WebTestCase
     {
         $container = self::getContainer();
         $owner = $this->player->currentPlayerUniverse;
-        $this->player->emailVerifiedAt = $this->clock->now();
-        $this->em->flush();
-        $container->set(\App\Service\Guild\GuildHallScheduleProvider::class, new \App\Service\Guild\GuildHallScheduleProvider(
-            '{"levels":{"warehouse":{"1":{"cost":{"metal":15},"duration":60}}},"capacities":{"1":{"metal":100}}}',
-        ));
-        $container->get(\App\Service\Player\DiplomacyService::class)->create($owner, 'StationSharing', 'STA');
-        $guild = $container->get(\App\Service\Player\RelationResolver::class)->guild($owner);
-        $halls = \App\Tests\Support\GuildHallFixture::enable($container);
-        $hall = $halls->contribute($owner, $guild->id, $this->home->id, 0, ['hydrogen' => 32]);
-        $halls->place($owner, $guild->id, $this->home->solarSystem->id, $hall->revision);
+        $this->enableStationSharing();
 
         $fleet = $this->send(['metal' => 100]);
         $message = new FleetArrived($fleet->id, $fleet->dispatchToken);
@@ -276,6 +267,79 @@ final class FleetStationingTest extends WebTestCase
         self::assertSame('completed', $this->em->find(Fleet::class, $fleet->id)->status);
         self::assertEqualsWithDelta(117, $this->em->find(PlanetResource::class, $metal->id)->currentStock, 1e-8);
         self::assertSame(1, $this->em->getRepository(TransportReport::class)->count([]));
+    }
+
+    private function enableStationSharing(): int
+    {
+        $container = self::getContainer();
+        $owner = $this->player->currentPlayerUniverse;
+        $this->player->emailVerifiedAt = $this->clock->now();
+        $this->em->flush();
+        $container->set(\App\Service\Guild\GuildHallScheduleProvider::class, new \App\Service\Guild\GuildHallScheduleProvider(
+            '{"levels":{"warehouse":{"1":{"cost":{"metal":15},"duration":60}}},"capacities":{"1":{"metal":100}}}',
+        ));
+        $container->get(\App\Service\Player\DiplomacyService::class)->create($owner, 'StationSharing', 'STA');
+        $guild = $container->get(\App\Service\Player\RelationResolver::class)->guild($owner);
+        $halls = \App\Tests\Support\GuildHallFixture::enable($container);
+        $hall = $halls->contribute($owner, $guild->id, $this->home->id, 0, ['hydrogen' => 32]);
+        $halls->place($owner, $guild->id, $this->home->solarSystem->id, $hall->revision);
+
+        return $hall->id;
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    public function testSharedProductionStationSettlesOnceAtSubsecondArrival(bool $withFreight): void
+    {
+        $hallId = $this->enableStationSharing();
+        $owner = $this->player->currentPlayerUniverse;
+        $fleet = $this->send($withFreight ? ['metal' => 3] : []);
+        $message = new FleetArrived($fleet->id, $fleet->dispatchToken);
+        $idle = new Fleet();
+        $idle->homePlanet = $this->target;
+        $idle->playerUniverse = $owner;
+        $this->em->persist($idle);
+
+        // Le JSON de bord conserve plus de décimales que la réserve DOUBLE liée par PDO.
+        $fleet->cargo['hydrogen'] = $fleet->reservedFuel = 8.123456789012341;
+        $fleet->navigation['station']['leg_fuel'] = 1.0;
+        $rows = $this->em->getRepository(PlanetResource::class)->findBy(['planet' => $this->target]);
+        foreach ($rows as $row) {
+            $row->currentStock = 0;
+            $row->lastUpdatedAt = $fleet->arrivalAt->modify('-2 seconds');
+        }
+        $this->em->flush();
+        $db = $this->em->getConnection();
+        $db->executeStatement('UPDATE guild_member SET share_since = ? WHERE player_universe_id = ?', [
+            $this->clock->now()->format('Y-m-d H:i:s'), $owner->id,
+        ]);
+        $this->clock->sleep($fleet->arrivalAt->getTimestamp() - $this->clock->now()->getTimestamp() + 0.125);
+        $this->em->clear();
+        $target = $this->em->find(Planet::class, $this->target->id);
+        $resources = self::getContainer()->get(ResourceService::class);
+        $expected = $resources->snapshot($target);
+        $handler = self::getContainer()->get(FleetArrivedHandler::class);
+        $handler($message);
+        $balance = static fn () => $db->fetchAssociative(
+            'SELECT materials, production_fractions FROM guild_hall_stock WHERE hall_id = ?', [$hallId],
+        );
+        $firstBalance = $balance();
+        self::assertIsArray($firstBalance);
+        $whole = json_decode($firstBalance['materials'], true, flags: JSON_THROW_ON_ERROR);
+        $fractions = json_decode($firstBalance['production_fractions'], true, flags: JSON_THROW_ON_ERROR);
+        self::assertGreaterThan(0, ($whole['metal'] ?? 0) + ($fractions['metal'] ?? 0));
+        $this->em->clear();
+        $handler($message);
+
+        self::assertSame($firstBalance, $balance());
+        self::assertSame(1, (int) $db->fetchOne('SELECT COUNT(*) FROM fleet_fuel_expense WHERE fleet_id = ?', [$fleet->id]));
+        self::assertSame('completed', $this->em->find(Fleet::class, $fleet->id)->status);
+        self::assertSame(1, $this->em->getRepository(TransportReport::class)->count(['fleet' => $fleet->id]));
+        self::assertEquals(2, $db->fetchOne('SELECT SUM(quantity) FROM fleet_ship WHERE fleet_id = ?', [$idle->id]));
+        foreach (['metal' => $withFreight ? 3 : 0, 'hydrogen' => 7.123456789012341] as $slug => $added) {
+            $actual = $db->fetchOne('SELECT current_stock FROM planet_resource WHERE planet_id = ? AND resource_type = ?', [$target->id, $slug]);
+            self::assertEqualsWithDelta($expected[$slug]['stock'] + $added, (float) $actual, 1e-8, $slug);
+        }
     }
 
     public function testDirtyStockStillRejectsDivergingDatabaseValue(): void
