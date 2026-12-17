@@ -2,7 +2,7 @@
 
 Implémentation publiée dans la [PR #71](https://github.com/c41m07/genesis-reborn/pull/71),
 fusionnée dans dev au commit `4192821` après CI complète n° 299.
-Les prix ci-dessous suivent la [grille commune en vigueur](COUTS.md).
+Les prix ci-dessous suivent les [recettes du catalogue RP](CATALOGUE_COUTS_RP.md).
 Les [lots et contrôles](PROGRESSION_CARBURANT_UNITES.md) distinguent développement,
 intégration et activation. Aucun déploiement Alpha.
 
@@ -44,17 +44,23 @@ verrouillée sur la colonie où elle se trouve.
 
 ## Prix et construction
 
-Les deux familles partagent les profils suivants, avant réductions :
+Prix de base pour une unité, avant réductions et éventuelles surcharges d’univers.
+Les [récolteurs](../app/config/game/ships/hydrogen_collector.yaml) et les
+[satellites](../app/config/game/ships/solar_satellite.yaml) ont le même budget par rang,
+mais seuls leurs prix Basiques sont identiques. Aucun des six profils ne demande d’antimatière.
 
-| Rang | Métal | Nano | Antimatière | Hydrogène industriel | Valeur économique | Durée ×1 | Taxe E |
-|---|---|---|---|---|---|---|---|
-| Basique | 384 | 208 | 0 | 0 | 1 600 | 180 s | 300 |
-| Intermédiaire | 340 | 180 | 75 | 0 | 2 000 | 225 s | 400 |
-| Supérieur | 350 | 194 | 97 | 248 | 2 500 | 282 s | 500 |
+| Famille | Rang | Métal | Nano | Hydrogène industriel | Valeur économique |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Récolteur | Basique | 384 | 208 | 0 | 1 600 |
+| Récolteur | Intermédiaire | 300 | 325 | 100 | 2 000 |
+| Récolteur | Supérieur | 325 | 419 | 174 | 2 500 |
+| Satellite | Basique | 384 | 208 | 0 | 1 600 |
+| Satellite | Intermédiaire | 0 | 500 | 0 | 2 000 |
+| Satellite | Supérieur | 0 | 625 | 0 | 2 500 |
 
-Valeur = M×2 + N×4 + A×8 + H. Les quantités des profils de rang intègrent déjà
-leur budget : aucun second facteur de rang sur ces prix. La [grille retenue](COUTS.md)
-remplace les anciens prix pour les commandes futures ; les paiements antérieurs restent conservés.
+Valeur = M×2 + N×4 + A×8 + H. Les profils intègrent déjà le facteur de rang.
+À vitesse ×1, avant bonus, les durées de référence pour une unité sont de 180, 225 et 282 secondes,
+soit 300, 400 et 500 unités d’électricité. Pour un lot, utiliser le devis complet.
 
 Le calculateur commun applique les réductions du chantier et d’Architecture
 navale, les multiplicateurs d’univers, les plafonds et les arrondis habituels.
@@ -63,7 +69,7 @@ utilise la durée effective de la commande entière. Devis, maximum et paiement
 suivent le même calcul. Les commandes payées gardent leurs coûts et leur durée.
 
 Un réservoir donne une capacité de carburant ; il n’est pas rempli gratuitement
-à la construction. L’hydrogène industriel payé au rang Supérieur reste distinct
+à la construction. L’hydrogène industriel payé pour les récolteurs Intermédiaires et Supérieurs reste distinct
 du carburant réservé pour une mission.
 
 ## Statistiques avant recherches
@@ -123,7 +129,7 @@ Les sources restent identifiées dans les détails des ressources.
 Les vacances suspendent leur production selon les périodes enregistrées.
 Le plancher industriel reste à 10 %. L’antimatière conserve son besoin d’hydrogène
 et peut s’arrêter faute d’apport. L’ensemble ne constitue pas une garantie de
-financement ou de reconstruction : les [mesures du lot 4](SIMULATIONS_PROGRESSION_ECONOMIE.md)
+financement ou de reconstruction : les [mesures du lot 4](archives/SIMULATIONS_PROGRESSION_ECONOMIE.md)
 donnent des délais pour des états et politiques précis, sans garantie générale.
 
 ## Capacités et réservations
@@ -184,9 +190,9 @@ une livraison traitée après plusieurs rounds rejoint au plus tôt le suivant.
 Inventaires et rapports utilisent les mêmes unités et libellés. Le simulateur
 permet de les saisir côté Défenseur ; l’importation des forces offensives et
 les champs Attaquant les excluent. Leurs signatures et leur nombre peuvent
-absorber des tirs destinés aux autres défenseurs : les [essais de masse](SIMULATIONS_PROGRESSION_ECONOMIE.md#masse-civile-et-combat)
+absorber des tirs destinés aux autres défenseurs : les [essais de masse](archives/SIMULATIONS_PROGRESSION_ECONOMIE.md#masse-civile-et-combat)
 le mesurent, sans bénéfice économique démontré à budget comparable ni nouveau
-coefficient de contre. Le moteur refuse actuellement plus de 5 000 unités par combat.
+coefficient de contre. Au-delà de 5 000 unités, le [calcul compact](CADRAGE_OUTILS_STRATEGIQUES.md#limites-de-flotte-et-calcul) prend le relais.
 
 ## Architecture et activation
 
@@ -221,6 +227,6 @@ vérifient les dernières places, en construction et en transfert.
 
 Les résultats complets locaux et la CI du lot sont consignés dans le
 [suivi de reprise](PROGRESSION_CARBURANT_UNITES.md). Les vérifications ciblées
-d’accessibilité ne constituent pas un audit RGAA complet. Les [simulations du lot 4](SIMULATIONS_PROGRESSION_ECONOMIE.md)
+d’accessibilité ne constituent pas un audit RGAA complet. Les [simulations du lot 4](archives/SIMULATIONS_PROGRESSION_ECONOMIE.md)
 complètent ces tests fonctionnels par des mesures financées. Leurs politiques,
 états initiaux et limites ne valident aucun avantage économique global garanti.

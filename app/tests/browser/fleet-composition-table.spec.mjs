@@ -73,7 +73,10 @@ test('Flottes : les trois rangs restent alignés et arrivent ensemble au devis, 
     await expect(absent.locator('[data-fleet-stock-value]')).toHaveText('(0)');
     await expect(absent.getByRole('spinbutton', { name: /Intermédiaire/ })).toBeDisabled();
     await expect(absent.locator('input:not([name])')).toHaveCount(1);
-    await expect(absent.getByRole('button', { name: /Intermédiaire/ })).toBeDisabled();
+    const absentMax = absent.getByRole('button', { name: /^Max :.*Intermédiaire/ });
+    const absentReset = absent.getByRole('button', { name: /remettre à zéro.*Intermédiaire/ });
+    await expect(absentMax).toBeDisabled();
+    await expect(absentReset).toBeDisabled();
     for (const width of [1440, 390, 360]) {
         await page.setViewportSize({ width, height: 900 });
         for (const [family, image] of [[/Sonde/, /probe__basic.webp$/], [/Chasseur de patrouille/, /fighter__basic.webp$/]]) {
@@ -220,7 +223,7 @@ test('Flottes : les trois rangs restent alignés et arrivent ensemble au devis, 
     await expect(absent.locator('[data-fleet-stock-value]')).toHaveText('(2)');
     await expect(absent.getByRole('spinbutton')).toBeEnabled();
     await expect(absent.getByRole('spinbutton')).toHaveAttribute('name', 'ships[probe][intermediate]');
-    await expect(absent.getByRole('button')).toBeEnabled();
+    await expect(absentMax).toBeEnabled();
     const probeBasic = table.locator('input[data-ship-type="probe"][data-ship-tier="basic"]');
     await expect(probeBasic).toHaveAttribute('name', 'ships[probe][basic]');
     await probeBasic.fill('1');
@@ -235,7 +238,7 @@ test('Flottes : les trois rangs restent alignés et arrivent ensemble au devis, 
         return /Content-Disposition: form-data; name="ships\[probe\]\[basic\]"\r\n\r\n1\r\n/.test(payload)
             && /Content-Disposition: form-data; name="ships\[probe\]\[intermediate\]"\r\n\r\n2\r\n/.test(payload);
     }, { timeout: 12000 }).then(response => response.json());
-    const [reactivated] = await Promise.all([quoteWithBothProbeRanks, absent.getByRole('button').click()]);
+    const [reactivated] = await Promise.all([quoteWithBothProbeRanks, absentMax.click()]);
     expect(reactivated.composition).toEqual({ probe: { basic: 1, intermediate: 2 }, fighter: { basic: 2, intermediate: 2 } });
     await expect(absent.getByRole('spinbutton')).toHaveValue('2');
 

@@ -6,7 +6,6 @@ namespace App\Service\PirateCampaign;
 
 use App\Entity\Universe;
 use App\Service\Catalog\GameCatalog;
-use App\Service\Combat\CombatSimulator;
 
 /** Montants d'un convoi privé, sans dépôt ni choix d'arrondi. */
 final readonly class PirateConvoyQuote
@@ -28,8 +27,9 @@ final readonly class PirateConvoyQuote
         // Le normaliseur de rencontre contrôle déjà la forme et les quantités.
         $encounter = PirateEncounterSnapshot::freeze($composition, $totals);
         $ships = $encounter->composition();
-        if (array_sum(array_map('array_sum', $ships)) > CombatSimulator::MAX_UNITS) {
-            throw new \DomainException('La rencontre dépasse la capacité du moteur de combat.');
+        // Le même catalogue fournit les vagues de Northpol, indépendantes du plafond d’escorte.
+        if (array_sum(array_map('array_sum', $ships)) > PiratePilotCommandOptions::MAX_QUANTITY) {
+            throw new \DomainException('La formation pirate dépasse la quantité représentable.');
         }
         foreach ($ships as $slug => $ranks) {
             foreach ($ranks as $tier => $quantity) {

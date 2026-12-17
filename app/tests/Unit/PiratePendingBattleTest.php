@@ -50,10 +50,10 @@ final class PiratePendingBattleTest extends TestCase
 
         $discarded = $prepared->takeWhenDue(2, $this->at(220));
         self::assertSame($discarded, $before['payload']);
-        $rehydratedAfterRollback = PiratePendingBattle::fromPrivateCheckpoint($before);
+        $rehydratedAfterRollback = PiratePendingBattle::fromPrivateCheckpoint($before, 2);
         self::assertNull($rehydratedAfterRollback->takeWhenDue(1, $this->at(230)));
         self::assertSame($discarded, $rehydratedAfterRollback->takeWhenDue(2, $this->at(230)));
-        self::assertNull(PiratePendingBattle::fromPrivateCheckpoint($rehydratedAfterRollback->checkpointForPersistence())
+        self::assertNull(PiratePendingBattle::fromPrivateCheckpoint($rehydratedAfterRollback->checkpointForPersistence(), 2)
             ->takeWhenDue(2, $this->at(240)));
     }
 
@@ -73,6 +73,25 @@ final class PiratePendingBattleTest extends TestCase
         self::assertSame([], $terminal['survivors']);
     }
 
+    public function testCompactEscortSurvivesCheckpointAboveTheHistoricalThreshold(): void
+    {
+        $scenario = $this->scenario();
+        $escort = $this->unit('fighter', 0);
+        $escort['quantity'] = 5001;
+        $scenario->assertEscort([$escort], 5002);
+        self::assertSame(4246, $scenario->escortLimit(4247));
+        self::assertSame(0, $scenario->escortLimit(1));
+        $binary = getenv('TEST_COMBAT_ENGINE_BINARY');
+        $engine = $binary === false ? new \App\Service\Combat\CompactCombatEngine() : new \App\Service\Combat\CompactCombatEngine($binary);
+        $prepared = PiratePendingBattle::prepareAfterArrival(1, $this->at(10), $this->at(10),
+            $scenario, [$escort], 31, new CombatSimulator($engine));
+        $restored = PiratePendingBattle::fromPrivateCheckpoint($prepared->checkpointForPersistence(), 5002);
+        self::assertSame(5001, $restored->takeWhenDue(1, $restored->workerDueAt())['survivors']['fighter']['basic']);
+
+        $this->expectException(\DomainException::class);
+        $scenario->assertEscort([$escort], 5001);
+    }
+
     public function testInvalidStoredQuantityCannotApplyAResult(): void
     {
         $prepared = PiratePendingBattle::prepareAfterArrival(1, $this->at(10), $this->at(10),
@@ -80,7 +99,7 @@ final class PiratePendingBattleTest extends TestCase
         $data = $prepared->checkpointForPersistence();
         $data['payload']['survivors']['fighter']['basic'] = -1;
         $this->expectException(\DomainException::class);
-        PiratePendingBattle::fromPrivateCheckpoint($data);
+        PiratePendingBattle::fromPrivateCheckpoint($data, 2);
     }
 
     private function scenario(int $attack = 0): PirateBattleScenario

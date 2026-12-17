@@ -24,14 +24,17 @@ indépendamment du rang d'un renfort dans la liste. La reprise v1 existante rest
 importable: les mots Mt19937 et la durabilité des unités modifiées sont transmis
 sans relancer les rounds déjà joués.
 
-Compilation locale, avec GCC ou Clang sur Linux 64 bits petit-boutiste, les
-en-têtes zlib et la bibliothèque zlib installés:
+## Compilation et test de parité
+
+Depuis la racine du dépôt, compiler sur Linux 64 bits petit-boutiste avec GCC ou Clang et les en-têtes zlib installés.
+La commande PHPUnit s’exécute sur l’hôte et nécessite PHP compatible avec le [verrou Composer](../composer.lock) et les dépendances de développement installées dans `app/vendor`.
+Pour le parcours Docker, consulter [l’installation](../../README.md#installation-dun-nouveau-développeur) et [le rôle du moteur](../../README.md#exécution-des-grands-combats).
 
 ```sh
 g++ -std=c++20 -O3 -fno-fast-math -ffp-contract=off -Wall -Wextra \
     app/native/combat_engine.cpp -lz -o /tmp/genesis-combat-engine
 TEST_COMBAT_ENGINE_BINARY=/tmp/genesis-combat-engine \
-    app/vendor/bin/phpunit app/tests/Service/CompactCombatEngineTest.php
+    app/vendor/bin/phpunit -c app/phpunit.dist.xml app/tests/Service/CompactCombatEngineTest.php
 ```
 
 Les options flottantes maintiennent les étapes d'arrondi de PHP. Lors d'un

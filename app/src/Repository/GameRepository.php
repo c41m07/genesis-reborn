@@ -1163,10 +1163,16 @@ final class GameRepository
         $stocks = [];
         foreach ($rows as $row) {
             $resource = $row[0];
-            $original = $this->em->getUnitOfWork()->getOriginalEntityData($resource);
+            $unit = $this->em->getUnitOfWork();
+            $original = $unit->getOriginalEntityData($resource);
             if ($resource->currentStock == $original['currentStock'] && $resource->lastUpdatedAt == $original['lastUpdatedAt']) {
                 $resource->currentStock = $row['stock'];
                 $resource->lastUpdatedAt = $row['anchor'];
+                // Le dépôt du fret et celui du carburant peuvent se suivre sans flush.
+                // Seules ces deux valeurs propres ont été relues sous verrou : elles
+                // deviennent la référence du prochain contrôle et du calcul des changements.
+                $unit->setOriginalEntityProperty(spl_object_id($resource), 'currentStock', $resource->currentStock);
+                $unit->setOriginalEntityProperty(spl_object_id($resource), 'lastUpdatedAt', $resource->lastUpdatedAt);
             } elseif ($row['stock'] != $original['currentStock'] || $row['anchor'] != $original['lastUpdatedAt']) {
                 throw new \DomainException('Les stocks de la colonie ont changé. Rechargez avant de réessayer.');
             }

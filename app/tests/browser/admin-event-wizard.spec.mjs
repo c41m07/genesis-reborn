@@ -451,8 +451,14 @@ test('Voraclys conserve les cinq choix, publie la chasse et remet le titre aprè
   await expect(page.getByRole('region', {name:/Avertissement/})).toContainText('1 % de chacune');
   const recap = page.getByRole('complementary', {name:'Récapitulatif de mission'});
   await expect(recap).toContainText('100 vaisseaux sélectionnés');
+  const travel = recap.locator('[data-voraclys-travel-target="estimate"]');
+  await expect(travel).toContainText('H pour l’aller-retour et le combat');
+  const [duration, fuel] = (await travel.innerText()).split(/ à l’aller ·\s*/);
+  await expect(travel).toContainText('s à l’aller');
   await recap.getByRole('button', {name:'Choisir la destination'}).press('Enter');
   await recap.getByRole('button', {name:'Calculer le devis'}).press('Enter');
+  await expect(page.locator('.core-fleet-recap')).toContainText(duration);
+  await expect(page.locator('.core-fleet-recap')).toContainText(fuel.split(' H ')[0] + ' H');
   await expect(page.getByRole('region', {name:'Dégâts potentiels sur Voraclys'})).toContainText('100,00 % des PV restants');
   const forecast = page.getByRole('region', {name:'Dégâts potentiels sur Voraclys'});
   await expect(forecast.locator('.rr-outcome-positive')).toHaveText('100 %');

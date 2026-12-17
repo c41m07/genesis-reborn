@@ -1,7 +1,7 @@
 # Comparaison séparée des coûts Basiques et Intermédiaires
 
 > Étude antérieure à la décision de retenir B40/60, I30/50/20 et S25/35/30/10.
-> Les prix désormais retenus sont dans [COUTS.md](COUTS.md). Pour reproduire les
+> Pour les prix actuels, voir [le catalogue RP](../CATALOGUE_COUTS_RP.md). Pour reproduire les
 > comparaisons avec leurs anciens prix de référence, utiliser la révision `4b4cd51`.
 > Les commandes exécutées sur une autre version lisent le catalogue de cette version.
 
@@ -38,7 +38,7 @@ make -s console CMD="app:balance:compare-economy" > output/balance/ranks/all-com
 
 `--candidate-tier` est répétable ; sans option les deux rangs restent sélectionnés,
 comme dans l’étude initiale. `--section` et `--trace` conservent leur rôle.
-Les résultats bruts sont ignorés par Git. Le [CSV synthétique](RESULTATS_COUTS_PAR_RANG.csv)
+Les résultats bruts sont ignorés par Git. Le [CSV synthétique](../RESULTATS_COUTS_PAR_RANG.csv)
 versionné rassemble les 108 parcours distincts : 27 politiques × quatre variantes.
 Les trois commandes exécutent 162 parcours en comptant leurs contrôles actuels répétés.
 

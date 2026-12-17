@@ -60,7 +60,9 @@ final class PiratePendingBattle
             $survivors[$slug][$tier] = ($survivors[$slug][$tier] ?? 0) + ($unit['quantity'] ?? 1);
         }
 
-        return self::record($attempt, $arrivedAt, $nominalArrivalAt, [
+        $engaged = $scenario->pirateCount() + array_sum(array_column($units, 'quantity'));
+
+        return self::record($attempt, $arrivedAt, $nominalArrivalAt, $engaged, [
             'outcome' => $result['outcome'],
             'rounds_played' => $result['rounds_played'],
             'rounds' => self::reportRounds($result['rounds']),
@@ -104,23 +106,23 @@ final class PiratePendingBattle
         return implode(':', $parts);
     }
 
-    private static function record(int $attempt, \DateTimeImmutable $arrivedAt, \DateTimeImmutable $nominalArrivalAt, array $payload): self
+    private static function record(int $attempt, \DateTimeImmutable $arrivedAt, \DateTimeImmutable $nominalArrivalAt, int $engaged, array $payload): self
     {
         if ($attempt < 1 || $nominalArrivalAt > $arrivedAt) {
             throw new \DomainException('Le résultat préparé exige une tentative et une arrivée cohérentes.');
         }
         $schedule = (new PirateCombatSchedule())->afterArrival($nominalArrivalAt, $arrivedAt, $payload);
 
-        self::assertValidCounts($payload['losses'], $payload['survivors']);
+        self::assertValidCounts($payload['losses'], $payload['survivors'], $engaged);
 
         return new self($attempt, $arrivedAt, $nominalArrivalAt, $schedule['resolution_due'], $payload);
     }
 
     /** Rejeter un checkpoint corrompu plutôt que d'appliquer une restitution partielle. */
-    private static function assertValidCounts(array $losses, array $survivors): void
+    private static function assertValidCounts(array $losses, array $survivors, int $engaged): void
     {
         $total = 0;
-        $validCount = static fn (mixed $count): bool => is_int($count) && $count >= 1 && $count <= CombatSimulator::MAX_UNITS;
+        $validCount = static fn (mixed $count): bool => is_int($count) && $count >= 1 && $count <= $engaged;
         foreach ($losses as $key => $quantity) {
             if (!is_string($key) || preg_match('/^(?:escort|pirates):[a-z][a-z0-9_]{0,63}(?::(?:basic|intermediate|superior))?$/D', $key) !== 1
                 || !$validCount($quantity)) {
@@ -139,8 +141,8 @@ final class PiratePendingBattle
                 $total += $quantity;
             }
         }
-        if ($total > CombatSimulator::MAX_UNITS) {
-            throw new \DomainException('Le résultat préparé dépasse la limite du moteur.');
+        if ($total > $engaged) {
+            throw new \DomainException('Le résultat préparé dépasse les effectifs engagés.');
         }
     }
 
@@ -185,7 +187,7 @@ final class PiratePendingBattle
     }
 
     /** Donnée serveur, lue seulement dans la tentative propriétaire verrouillée. */
-    public static function fromPrivateCheckpoint(array $data): self
+    public static function fromPrivateCheckpoint(array $data, int $engaged): self
     {
         if (($data['version'] ?? null) !== 1 || !is_int($data['attempt'] ?? null)
             || !is_string($data['arrived_at'] ?? null) || !is_string($data['nominal_arrival_at'] ?? null) || !is_bool($data['consumed'] ?? null)
@@ -195,7 +197,7 @@ final class PiratePendingBattle
         $arrivedAt = self::parseTime($data['arrived_at']);
         $nominalArrivalAt = self::parseTime($data['nominal_arrival_at']);
         $payload = array_intersect_key($data['payload'], array_flip(['outcome', 'rounds_played', 'rounds', 'losses', 'survivors']));
-        $battle = self::record($data['attempt'], $arrivedAt, $nominalArrivalAt, $payload);
+        $battle = self::record($data['attempt'], $arrivedAt, $nominalArrivalAt, $engaged, $payload);
         $battle->consumed = $data['consumed'];
 
         return $battle;

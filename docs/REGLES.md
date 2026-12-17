@@ -6,7 +6,7 @@ Le partage personnel est activé par défaut pour chaque membre. Un Hall install
 
 ## Évolution validée de la Bourse
 
-La future Bourse sera propre à chaque galaxie. La colonie utilisera par défaut sa station locale et pourra rejoindre une station distante par convoi intergalactique. La version jouable conserve actuellement la station unique de l’univers. [Décision et périmètre](BOURSE_DE_RESSOURCES.md#évolution-validée-des-stations).
+Chaque galaxie a sa propre station. Le comptoir propose par défaut celle de la colonie active. Le joueur peut sélectionner une autre station du même univers pour préparer un convoi intergalactique. [Décision et périmètre](BOURSE_DE_RESSOURCES.md#évolution-validée-des-stations).
 
 ## Fonctionnalités par univers
 
@@ -48,7 +48,7 @@ Pendant son créneau d’apparition, les membres de l’univers peuvent observer
 
 Sans cible, Voraclys reste **60 minutes** dans le système de son apparition puis migre pendant **10 minutes** vers le système suivant de la même galaxie, dans l’ordre des coordonnées, en boucle. Il y séjourne de nouveau une heure. Tous les joueurs de l’univers voient le trajet sur Galaxie. Pendant le transit, un nouvel assaut ne peut pas partir. Une flotte qui arrive pendant la migration ou dans un système déjà quitté rentre sans engager le Léviathan. Le premier contact valide arrête la migration. Dans une galaxie à système unique, Voraclys reste sur place.
 
-Dans une chasse, le premier assaut arrivé à destination désigne la colonie de départ comme cible. Un rappel avant contact laisse la colonie en sécurité. Si Voraclys survit, il poursuit cette colonie même si la flotte qui l’a réveillé a été détruite. Les alliés peuvent envoyer des secours. Le devis décrit les conséquences de l’édition et estime la part des PV restants que la flotte seule pourrait retirer au cours du combat. Le port visé voit la poursuite dans Flottes entrantes. Chaque engagement produit un rapport personnel consultable dans Rapports → Combat.
+Dans une chasse, le premier assaut arrivé à destination désigne la colonie de départ comme cible. Un rappel avant contact laisse la colonie en sécurité. Si Voraclys survit, il poursuit cette colonie même si la flotte qui l’a réveillé a été détruite. Les alliés peuvent envoyer des secours. L’[estimation du trajet](VORACLYS.md) distingue la durée de l’aller du carburant nécessaire pour l’aller-retour et le combat. Elle ne réserve ni vaisseau ni carburant. Le devis décrit les conséquences de l’édition et estime la part des PV restants que la flotte seule pourrait retirer au cours du combat. Le port visé voit la poursuite dans Flottes entrantes. Chaque engagement produit un rapport personnel consultable dans Rapports → Combat.
 
 S’il survit à la troisième morsure et que le créneau n’est pas terminé, Voraclys quitte le système de la colonie pour reprendre sa patrouille. La Mue conserve ses dix minutes de défense avant le départ ; le Cocon reste en orbite avec ses propres PV. Sans modification administrative en attente, Voraclys garde sa vitalité et récupère normalement hors combat. Une modification préparée peut recalculer la vitalité et le taux de récupération à la reprise de la patrouille, sans réécrire le siège précédent. Le premier nouvel assaillant arrivé au contact désigne la cible suivante. Les morsures précédentes et la reconstruction ne sont pas annulées.
 
@@ -170,7 +170,7 @@ résolu n’est réécrit par cette livraison.
 
 Les usines gardent le secours électrique de 10 %, sans garantie absolue de reprise :
 le piège reste dépendant de son hydrogène. La reconstruction n’ajoute aucun secours
-gratuit. Les [mesures conjointes](SIMULATIONS_PROGRESSION_ECONOMIE.md) du lot 4
+gratuit. Les [mesures conjointes](archives/SIMULATIONS_PROGRESSION_ECONOMIE.md) du lot 4
 comparent des politiques déterministes, sans garantir de délai pour tous les joueurs
 ni activer le candidat de prix. Les règles ci-dessus restent inchangées.
 
@@ -291,7 +291,7 @@ Cadence confirmée par Kévin le 01/11/2026 : un round réel par minute, jusqu�
 
 En cas de retard du serveur, l’heure d’arrivée prévue du renfort détermine son round d’entrée. Chaque rattrapage s’arrête au dernier round dont les arrivées ont été contrôlées. Si le serveur franchit l’échéance suivante pendant ce calcul, il vérifie de nouveau les flottes avant de jouer ce round. Une orbite soumise à autorisation reste soumise au consentement de l’hôte.
 
-Le point de reprise conserve l’état des unités et du générateur de tirage après chaque round validé. Il est enregistré avec l’historique et la prochaine échéance dans la même transaction. Les combats en cours sans ce point de reprise reconstruisent leur état une fois depuis leur graine. Les rapports historiques restent au même format. Cette reprise ne change pas le plafond technique actuel du moteur ; elle ne valide pas encore les grandes batailles.
+Le point de reprise conserve l’état des unités et du générateur de tirage après chaque round validé. Il est enregistré avec l’historique et la prochaine échéance dans la même transaction. Les combats en cours sans ce point de reprise reconstruisent leur état une fois depuis leur graine. Les rapports historiques restent au même format. Au-delà de 5 000 unités, le combat passe au moteur compact. Le volume de tirs prévu peut aussi déclencher ce calcul. Ce seuil technique ne fixe pas le nombre de vaisseaux autorisés au départ.
 
 Fenêtre fixe dès premier attaquant, renforts échelonnés par rounds. Alliances directes et guildes définissent les camps ; défense extérieure intégrée au camp défendeur même sans alliance. FFA si attaquants non alliés. Unité individuelle, tirs bornés, cible vivante, destruction avant tir possible. Chance de base = clamp(15,95,precision+tracking+correction de l’arme−evasion−15+écart de rang). Chance finale = clamp(15,95,chance de base × coefficient de contre). La signature pondère le choix de cible ; le même coefficient de contre ou de faiblesse multiplie une fois la chance de toucher et une fois les dégâts d’un impact, sans second cumul réciproque. Un contre ×1,30 fait passer 50 % à 65 % de chance de toucher et augmente les dégâts par impact de 30 %. Voir le rééquilibrage du 02/11/2026 ci-dessous. Bonus technologiques figés au début de résolution. Notifications avec identité masquée selon découvertes ; destinataires limités. Après victoire offensive, les attaquants survivants peuvent piller le stock au-delà de 10 % de la capacité de stockage par ressource; leurs soutes libres se partagent le butin au prorata des stocks pillables, carburant de retour protégé. Au retour, le stockage restant de la planète d’origine plafonne le dépôt et le surplus est perdu.
 
@@ -433,7 +433,7 @@ Avant le rééquilibrage du 25 novembre, les coûts des seuls producteurs croiss
 
 Une usine dont la production ne peut plus être stockée suspend ses consommations inutiles. Les raffineries et centrales continuent de fournir les besoins immédiats des autres usines lorsque leurs propres stocks sont pleins. Les pénuries et remplissages sont calculés pendant toute la période écoulée ; les petites erreurs numériques ne doivent pas interrompre ce calcul. Les débits nets affichés excluent les excédents impossibles à stocker.
 
-Les valeurs et résultats de référence, la distinction entre délai d’accès et remboursement, les données existantes et les vérifications sont détaillés dans [BUILDING_BALANCE_2026-11-05.md](EQUILIBRAGE.md#production-des-batiments). Les surcharges d’univers peuvent toujours remplacer les valeurs de base. Les coûts et durées déjà payés en file restent conservés.
+Les valeurs et résultats de référence, la distinction entre délai d’accès et remboursement, les données existantes et les vérifications sont détaillés dans [BUILDING_BALANCE_2026-11-05.md](EQUILIBRAGE.md#production-des-bâtiments). Les surcharges d’univers peuvent toujours remplacer les valeurs de base. Les coûts et durées déjà payés en file restent conservés.
 
 ### Bunker de défense — décision du 16 novembre 2026
 
@@ -1246,6 +1246,8 @@ Un retrait quotidien par **compte**, tous univers confondus. Le jour change à m
 Le bonus de combat est figé à l’ouverture du combat. Pour la campagne pirate, le bonus offensif est relevé à l’heure prévue d’arrivée de l’escorte. Les trajets spécifiques de la Bourse, de la campagne pirate et des convois du Hall ne prennent pas le bonus de vol.
 
 ## Campagnes pirates
+
+Le plafond de la rencontre est la limite de flotte de l’univers. Il comprend les pirates révélés par la reconnaissance et l’escorte du joueur, tous rangs confondus. Avec une limite de 6 000 et 1 048 pirates, l’escorte peut compter 4 952 vaisseaux. Si les pirates occupent déjà toutes les places, aucune escorte ne peut partir. Les cargos, vaisseaux de colonisation, satellites solaires et récolteurs d’hydrogène ne peuvent pas servir d’escorte. La simulation depuis le rapport suit les mêmes restrictions.
 
 La progression est propre à la participation dans l’univers. Chaque victoire ouvre la mission suivante. À la fin des vingt missions, le dossier passe à la campagne suivante. Les vingt victoires précédentes restent acquises. Le titre de chaque finale est attribué une seule fois par compte et s’équipe dans le profil.
 

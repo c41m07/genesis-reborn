@@ -1,4 +1,4 @@
-# Reprendre la refactorisation
+# Refactorisation du 29 novembre 2026 : bilan des quatre lots
 
 Base du premier lot de la revue ponytail : `origin/dev` à `eb9a8794` (fusion de la #230). Le [rapport d’audit](AUDIT_REFACTORISATION.md) conserve les preuves, les mesures et les critères de recette de chaque lot.
 
@@ -27,9 +27,9 @@ Base du premier lot de la revue ponytail : `origin/dev` à `eb9a8794` (fusion de
 | Récompense de combat | [PR #229](https://github.com/c41m07/genesis-reborn/pull/229), branche `fix/verrous-recompense-combat`, base `e767ab67`, code `cf079ca4` | Combat, quota, renforts et clôture hebdomadaire simultanée vérifiés. [Recettes finales](AUDIT_REFACTORISATION.md#correction-de-la-récompense-du-combat-ordinaire). Livraison vers dev avec CI sautée. |
 | Échéance des renforts | [PR #230](https://github.com/c41m07/genesis-reborn/pull/230), branche `fix/renfort-echeance-round`, base `432bcb11`, code `8b701f61` | Règle A validée. [Recettes avant et après](AUDIT_REFACTORISATION.md#rattrapage-à-léchéance-dun-renfort). Livraison vers dev, CI sautée. |
 
-## Prochaine action
+## Dernière série
 
-L’audit initial et sa décision de gameplay sont clos. Pour la nouvelle série, le propriétaire demande un lot par « continue », un push direct vers `dev` après validation locale et un avis explicite à la fin du quatrième lot.
+L’audit initial et sa décision de gameplay sont clos. Les modalités de livraison de cette série sont historiques. Pour un nouveau lot, consulter les [consignes du dépôt](../../AGENTS.md#branches-livraison-et-ci).
 
 | Lot | État | Action |
 |---|---|---|
@@ -39,11 +39,3 @@ L’audit initial et sa décision de gameplay sont clos. Pour la nouvelle série
 | 4. Dépendances Symfony inutilisées | Terminé le 29 novembre 2026, branche `refactor/injections-rotation-univers`, base `cc68d409`, code `0f5342d6`. Push direct sur `dev`, sans PR ni CI. | [Validation du conteneur et des parcours](AUDIT_REFACTORISATION.md#revue-ponytail--lot-4-sur-4-dépendances-symfony-inutilisées). |
 
 **Série close le 29 novembre 2026.** Les quatre lots sont livrés sur `dev`. Aucun lot en attente ni blocage à reprendre dans cette série.
-
-## À chaque « continue »
-
-1. Relire [AGENTS.md](../AGENTS.md), le rapport et ce suivi. Utiliser le skill ponytail. Vérifier branche, commit, modifications locales, dev distant et état réel des PR, y compris leurs fichiers. Retrouver les deux documents sur la branche documentaire si sa PR est encore ouverte.
-2. Reprendre le premier lot disponible sur une branche dédiée depuis le dernier dev. Passer au suivant si une décision manque ou si une PR ouverte touche aux mêmes fichiers. Conserver les preuves déjà acquises.
-3. Pour le combat, attendre le Hall, ouvrir un lot séparé et commencer par la mesure avec peu et beaucoup de flottes. Obtenir l’accord du propriétaire avant tout changement de règle, schéma, données persistées, format historique, verrou ou contrat de worker. Utiliser uniquement des données synthétiques isolées pour les essais.
-4. Vérifier depuis les entrées réelles. Pour un gain de performance, comparer avant/après à conditions identiques. Consigne du propriétaire du 29 novembre pour ce chantier : après réussite des contrôles locaux pertinents, fusionner chaque lot indépendant dans dev en sautant la CI. Consigner les contrôles locaux et la révision intégrée. Cette autorisation concerne dev uniquement.
-5. À chaque arrêt, y compris en cours de lot, compléter le rapport puis actualiser ici la date, la branche, la révision, la PR, le travail terminé, les vérifications acquises, le blocage éventuel et la prochaine action avec son critère de clôture. Si la PR documentaire est encore ouverte, y conserver un point de reprise unique.

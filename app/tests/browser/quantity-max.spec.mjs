@@ -280,6 +280,11 @@ test('Flotte et fret : Max conserve les autres champs, réserve le carburant et 
     await expect(fighter).toHaveValue('200');
     await fighter.fill('999'); await expect(fighter).toHaveValue('200');
     await transport.fill('1');
+    await form.locator('[data-action="fleet-quantity#resetShip"][data-input-id$="-fighter-basic"]').press('Enter');
+    await expect(fighter).toHaveValue('0');
+    await expect(transport).toHaveValue('1');
+    await form.locator('[data-action="fleet-quantity#maximumShip"][data-input-id$="-fighter-basic"]').click();
+    await expect(fighter).toHaveValue('200');
     await form.getByRole('button', { name: /Choisir la destination/ }).click();
     await form.locator('[name="mission"]').selectOption('transport');
     await form.getByLabel('Destination personnalisée', { exact: true }).check();await form.locator('[name="coordinates"]').fill(planetCoordinates(project, target));

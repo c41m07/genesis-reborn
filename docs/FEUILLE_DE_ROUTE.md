@@ -1,5 +1,13 @@
 # Roadmap Genesis Reborn
 
+## Préparation des flottes — 16 décembre 2026
+
+Points à vérifier à chaque changement du sélecteur ou du devis :
+
+- [Campagne pirate](CAMPAGNE_PIRATE_PILOTE_LOCAL.md#choix-de-lescorte) : comparer le maximum de l’escorte et celui du simulateur depuis le même rapport. Essayer le dernier emplacement puis une unité de trop. Vérifier le refus des quatre familles exclues, même par envoi direct.
+- [Voraclys](VORACLYS.md) : comparer la durée de l’aller et le coût complet en hydrogène avant et après le devis. Changer la vitesse, vérifier le cas d’un stock insuffisant et conserver le parcours sans JavaScript.
+- Choisir deux rangs, utiliser **Max** puis **0** sur le premier. Vérifier que le second ne change pas et que le total se recalcule.
+
 ## Équilibrage des recherches par rang — 10 décembre 2026
 
 Recette sur dev : comparer les premiers déblocages en x1, les coûts en matériaux et la capacité des dépôts, ainsi que l’Amiral T3 et la combinaison cryogénie / propulsion / soute. Relever les écarts sur des niveaux déjà acquis sans modifier les commandes payées. [Règles et plafonds](REGLES.md#progression-économique-par-rang).
@@ -14,7 +22,7 @@ Le relais amorce aussi les colonies oubliées qui n’ont plus d’échéance ou
 
 ## Recette de l’audit du 9 décembre 2026
 
-Les quinze branches du contre-audit du 9 décembre et leur cumul ont passé la CI complète. Les essais du 10 décembre couvrent aussi deux problèmes repérés à la relecture. Le guide technologique transfère 32,4 ko d’illustrations sur téléphone au premier passage, contre 22,56 Mo. La commande de supervision détecte désormais l’arrêt du simulateur de combat, même si le dernier signal est encore récent. [Mesures, conditions d’essai et vérifications d’exploitation](AUDIT_DECEMBRE_2026.md).
+Les quinze branches du contre-audit du 9 décembre et leur cumul ont passé la CI complète. Les essais du 10 décembre couvrent aussi deux problèmes repérés à la relecture. Le guide technologique transfère 32,4 ko d’illustrations sur téléphone au premier passage, contre 22,56 Mo. La commande de supervision détecte désormais l’arrêt du simulateur de combat, même si le dernier signal est encore récent. [Mesures, conditions d’essai et vérifications d’exploitation](archives/AUDIT_DECEMBRE_2026.md).
 
 ## Raids quotidiens des PNJ — 9 décembre 2026
 
@@ -227,7 +235,7 @@ n’a pas été activé. Voir les [règles des bonus](REGLES.md#bonus-quotidiens
 
 La [grille de référence](COUTS.md) passe à B48/52, I34/36/30 et S28/31/31/10.
 La base de la recherche de colonisation passe à 8 h. Les
-[mesures à cadence de connexion fixe](EQUILIBRAGE.md#première-colonisation-19-novembre-2026)
+[mesures à cadence de connexion fixe](EQUILIBRAGE.md#première-colonisation--19-novembre-2026)
 situent l’arrivée entre 48 h 06 et 56 h 06 pour trois sessions quotidiennes de
 15 à 30 min dans le scénario étudié. Le parcours à 48 h 06 est aussi rejoué
 par les services de jeu dans une base de test, avec une horloge contrôlée.
@@ -534,14 +542,14 @@ commit `4192821`, après CI complète n° 299 : 1 309 PHP, 13 Python, 204 parcou
 navigateur et sauvegarde/restauration isolée réussis. Six profils civils, capacités,
 réservations, production, combat et renforts locaux : [règles détaillées](UNITES_ECONOMIQUES.md).
 Lot 4 mesuré localement sur `feature/simulations-progression-economie` :
-[54 parcours financés, navigation, combats et reconstructions](SIMULATIONS_PROGRESSION_ECONOMIE.md).
+[54 parcours financés, navigation, combats et reconstructions](archives/SIMULATIONS_PROGRESSION_ECONOMIE.md).
 Publication et fusion conditionnelle autorisées le 16 novembre par la [PR #72](https://github.com/c41m07/genesis-reborn/pull/72).
 Les résultats de CI complète et l’état d’intégration sont consultables dans la PR.
 Le candidat de redistribution des prix n’est pas activé.
-Complément local sur `feature/comparaison-couts-par-rang` : [B seul / I seul / les deux](SIMULATIONS_COUTS_PAR_RANG.md),
+Complément local sur `feature/comparaison-couts-par-rang` : [B seul / I seul / les deux](archives/SIMULATIONS_COUTS_PAR_RANG.md),
 108 parcours distincts, contrôles courants identiques, sélection CLI et tests ciblés.
 La recommandation privilégie I seul pour validation ; aucun prix activé.
-Complément initialement conservé en local ; nouvelle [grille B/I/S calculée](SIMULATIONS_GRILLE_PROPOSEE.md),
+Complément initialement conservé en local ; nouvelle [grille B/I/S calculée](archives/SIMULATIONS_GRILLE_PROPOSEE.md),
 avec comparaison B50/B40 et variantes isolées ; les profils actifs restent inchangés.
 Aucune CI GitHub de cette extension locale ni activation.
 État, contrôles et autorisations dans le [suivi de mission](PROGRESSION_CARBURANT_UNITES.md).
@@ -720,7 +728,7 @@ Mise à jour documentaire : 8 novembre 2026. [REGLES](REGLES.md) et
 
 ## Équilibrage des producteurs — 9 novembre 2026
 
-Candidat confirmé après simulations, appliqué sur `codex/equilibrage-production-basique` issue de `dev`. Débits, ratio 4 H/A, prix et durées révisés ; courbes, rangs et files conservés. Les [mesures et limites](EQUILIBRAGE.md#production-des-batiments) distinguent construction cumulée et progression financée. Publication sur dev demandée et préparée depuis 1b02f4f, sans fusion vers Alpha ni déploiement. Autres travaux locaux exclus. Contrôles : validate, lint, suite complète de 522 tests PHP et 13 Python, compilation et diff. Navigateur : 121/122 en exécution complète, seul échec corrigé sans affaiblir le test, puis onglets 2/2 et intégration finale 15/15 ; résultats consolidés, pas une suite complète verte d’un seul passage sur la dernière base. CI GitHub non déclarée validée.
+Candidat confirmé après simulations, appliqué sur `codex/equilibrage-production-basique` issue de `dev`. Débits, ratio 4 H/A, prix et durées révisés ; courbes, rangs et files conservés. Les [mesures et limites](EQUILIBRAGE.md#production-des-bâtiments) distinguent construction cumulée et progression financée. Publication sur dev demandée et préparée depuis 1b02f4f, sans fusion vers Alpha ni déploiement. Autres travaux locaux exclus. Contrôles : validate, lint, suite complète de 522 tests PHP et 13 Python, compilation et diff. Navigateur : 121/122 en exécution complète, seul échec corrigé sans affaiblir le test, puis onglets 2/2 et intégration finale 15/15 ; résultats consolidés, pas une suite complète verte d’un seul passage sur la dernière base. CI GitHub non déclarée validée.
 
 ## État connu
 

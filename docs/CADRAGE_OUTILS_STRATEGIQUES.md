@@ -1,6 +1,12 @@
 # Lot 2 — Outils stratégiques et recherche avancée
 
 
+## Limites de flotte et calcul
+
+Dans le simulateur classique, la limite de flotte de l’univers s’applique à chaque camp, hors défenses fixes. Dans le [scénario de campagne](CAMPAGNE_PIRATE_PILOTE_LOCAL.md#choix-de-lescorte), l’escorte partage le plafond de la rencontre avec les pirates du rapport.
+
+Le [moteur compact](../app/native/README.md) prend le relais au-delà de 5 000 unités ou lorsque le volume estimé de tirs l’exige. Ne pas confondre ce seuil avec le plafond de l’univers, ni avec le budget qui décide si les dix essais sont [mis en file](#calculs-volumineux-sans-changement-du-scénario-1-contre-1).
+
 ## Présentation des résultats par rapport
 
 Le simulateur classique et le scénario prérempli depuis un rapport d’espionnage
@@ -98,7 +104,7 @@ Parcours prévu : forces des deux camps, rangs, recherches et défenses → hypo
 
 Préparer des données simples validées depuis le catalogue de l’univers actif. Partager le calcul des bonus avec le combat réel, y compris la forteresse et les armes secondaires ; éviter une seconde formule de statistiques. Les arrivées différées, camps multiples et contextes d’occupation existent dans le moteur : leur couverture dans le formulaire devra être explicitée, et toute situation non représentée sera annoncée comme hypothèse avant calcul.
 
-Le moteur actuel accepte au plus **5 000 unités au total** et valide une borne de 100 rounds ; le réglage courant est de 10 rounds. Les univers examinés autorisent des flottes allant jusqu’à 1 000 000 de vaisseaux. La limite du moteur ne doit donc ni être masquée ni devenir une modification de la limite des flottes. Refuser un scénario excessif sans tronquer sa composition.
+Lors du cadrage initial, le moteur acceptait au plus **5 000 unités au total** et validait une borne de 100 rounds ; le réglage était de 10 rounds. Les univers examinés autorisent des flottes allant jusqu’à 1 000 000 de vaisseaux. La limite du moteur ne doit donc ni être masquée ni devenir une modification de la limite des flottes. Refuser un scénario excessif sans tronquer sa composition.
 
 Avant l’ouverture joueur, mesurer temps, mémoire et volume des journaux sur petits, moyens et grands scénarios, notamment unités résistantes, nombreux tirs et maximum de rounds. Définir ensuite une borne de calcul éventuellement plus restrictive, une limite de fréquence et un traitement des refus. Aucun résultat de performance n’est revendiqué à ce stade ; 5 000 unités n’est pas une garantie de calcul rapide.
 
@@ -168,7 +174,7 @@ soit celles du rapport autorisé, soit des hypothèses manuelles.
 
 ### Bornes techniques et mesures locales
 
-Limites de l’interface joueur : **500 unités pour le calcul en ligne au total**, budget
+Limites relevées pour le prototype, avant le [traitement différé](#calculs-volumineux-sans-changement-du-scénario-1-contre-1) : **500 unités pour le calcul en ligne au total**, budget
 `unités × tirs pondérés × rounds ≤ 5 000 000`, **6 calculs/minute par compte**.
 Les tirs pondérés additionnent maximums des armes principales et secondaires,
 avec une majoration conservative pour les chances de tirs supplémentaires.
@@ -188,7 +194,7 @@ sans destruction, même graine ; elles ne constituent pas une garantie serveur :
 | 500 | 1 | 4 tirs + chances supplémentaires | 0,279 s | 6 Mio |
 
 Un essai à 5 000 unités et nombreux tirs a atteint la borne de sécurité externe
-à 55 secondes, dès un round. Ce scénario n’est pas accepté par l’interface.
+à 55 secondes, dès un round. Ce scénario n’était pas accepté par l’interface de l’époque.
 Les résultats montrent pourquoi la limite brute de 5 000 du moteur ne suffit
 pas pour exposer librement le calcul. Occupations, camps multiples,
 interventions non saisies, voyage, butin et reconstruction restent hors
@@ -239,7 +245,7 @@ Les compositions disposent désormais d’une liste `/flottes/compositions`, d�
 ### Calculs volumineux, sans changement du scénario 1 contre 1
 
 Le simulateur conserve les deux camps, la graine de départ et dix essais, sans mutation de
-flotte, de ressources ni rapport de combat réel. La limite de flotte est celle de chaque
+flotte, de ressources ni rapport de combat réel. En simulation classique, la limite de flotte est celle de chaque
 univers, par camp. Les défenses sont en plus, sans troncature. Le plafond du chemin HTTP reste interne :
 un calcul dépassant ce budget est mis en file après validation des hypothèses. Le retour au bilan
 utilise un lien privé du même écran, valable 24 heures. Il n’y a qu’un calcul différé actif par

@@ -107,7 +107,7 @@ Les résultats de validation et l’état de livraison sont dans le [suivi](PROG
 
 ## Nouvelle proposition B/I/S — étude avant décision, 16 novembre 2026
 
-L’[étude complémentaire](SIMULATIONS_GRILLE_PROPOSEE.md) mesure B40/60, I30/50/20 et
+L’[étude complémentaire](archives/SIMULATIONS_GRILLE_PROPOSEE.md) mesure B40/60, I30/50/20 et
 S25/35/30/10, puis B50 avec les mêmes nouveaux I/S. La proposition complète augmente
 les attentes nano puis antimatière et ralentit plusieurs objectifs, avec un gain sur
 la reconstruction des défenses B. I30/50/20 seul présente un compromis distinct :
@@ -118,7 +118,7 @@ option privilégiant l’économie avec I30/50/20. Aucun réglage n’est activ�
 
 ## Comparaison séparée des prix — 16 novembre 2026
 
-Le [complément par rang](SIMULATIONS_COUTS_PAR_RANG.md) compare les prix courants,
+Le [complément par rang](archives/SIMULATIONS_COUTS_PAR_RANG.md) compare les prix courants,
 B seul, I seul et B + I sur 108 parcours distincts. Le changement B provoque le retard
 des premiers accès I dans les politiques testées. I seul conserve ces accès et améliore
 les parcours économiques et la grande formation I ; c’est le candidat recommandé pour
@@ -128,14 +128,14 @@ sensibilité à une production d’antimatière faible restent à traiter avant 
 
 ## Étude conjointe — lot 4 du 16 novembre 2026
 
-Le [rapport reproductible](SIMULATIONS_PROGRESSION_ECONOMIE.md) mesure 54 parcours
+Le [rapport reproductible](archives/SIMULATIONS_PROGRESSION_ECONOMIE.md) mesure 54 parcours
 financés avec les nouveaux prérequis, durées, carburants et six profils civils,
 ainsi que 36 devis de navigation et des combats à graines fixes. Le candidat
 B50/50 et I40/40/20 accélère les colonies testées mais retarde certains accès I/S.
 Les petites missions choisies laissent un surplus H ; des sorties répétées de
 500 chasseurs peuvent encore attendre du carburant. La masse civile modifie le
 ciblage, sans avantage démontré à budget comparable ; le plafond technique du
-moteur reste 5 000 unités. Les hypothèses et limites sont détaillées dans le rapport.
+moteur de cette étude était de 5 000 unités. Voir les [limites actuelles](CADRAGE_OUTILS_STRATEGIQUES.md#limites-de-flotte-et-calcul). Les hypothèses et limites sont détaillées dans le rapport.
 Aucun prix, rendement, contre ou plafond n’est modifié à partir de ces résultats.
 
 ## Unités civiles — lot 3 du 16 novembre 2026

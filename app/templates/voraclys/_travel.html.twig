@@ -1,0 +1,4 @@
+{{ duration_label(seconds) }} à l’aller ·
+{{ total_fuel|quantity(2) }} H pour l’aller-retour et le combat
+{% if over_capacity %} · Capacité insuffisante. Réduisez la vitesse ou ajoutez un transporteur.{% endif %}
+{% if fuel_missing > 0 %} · Il manque {{ fuel_missing|quantity(2) }} H sur la colonie.{% endif %}

@@ -1,7 +1,7 @@
 # Simulations de progression et d’économie
 
 > Étude antérieure à la décision de retenir B40/60, I30/50/20 et S25/35/30/10.
-> Les prix désormais retenus sont dans [COUTS.md](COUTS.md). Pour reproduire les
+> Pour les prix actuels, voir [le catalogue RP](../CATALOGUE_COUTS_RP.md). Pour reproduire les
 > comparaisons avec leurs anciens prix de référence, utiliser la révision `4b4cd51`.
 > Les commandes exécutées sur une autre version lisent le catalogue de cette version.
 
@@ -23,7 +23,7 @@ La commande produit du JSON et écrit sa progression sur la sortie d’erreur.
 individuelles des parcours économiques. Aucun compte, stock ou univers de jeu n’est lu
 ou modifié. Les univers comparés sont créés en mémoire. Aucun prix candidat n’est enregistré.
 Le fichier brut local est ignoré par Git ; les résultats ci-dessous et la
-[comparaison des 156 profils](COMPARAISON_COUTS_CANDIDATS.csv) sont versionnés.
+[comparaison des 156 profils](../COMPARAISON_COUTS_CANDIDATS.csv) sont versionnés.
 
 Empreinte SHA-256 de la configuration : `fd425f965b3af6d457d4968fac02de6a42414cc52343c6ffcca3d92f44b3df69`.
 Version des scénarios : 1. Mesure complète : 17,35 s sur PHP 8.4.16
@@ -325,7 +325,7 @@ ni leur perte possible ni la nécessité des usines pour les places et la repris
 - Les résultats déterministes sont reproductibles pour ces politiques, sans délai garanti
   pour tous les joueurs, ni validation générale de l’équilibre ou de la capacité serveur.
 - Aucune migration SQL nouvelle. Pour les accès historiques, suivre la sauvegarde et la
-  requalification explicitement autorisée du [guide de bascule](DEBLOCAGES.md).
+  requalification explicitement autorisée du [guide de bascule](../DEBLOCAGES.md).
   Ni cette reprise sur une base de jeu, ni un déploiement Alpha ne sont réalisés par l’étude.
 
 Les règles et le wiki local restent ceux des lots intégrés ; les chiffres de cette étude

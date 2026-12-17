@@ -68,7 +68,7 @@ final readonly class PirateMissionEditor
             $entries[$key] = ['title'=>$title.(count($waves)>1 ? ' · vague '.($i+1) : ''),'signal'=>$signal,'victory'=>$victory,
                 'ships'=>$ships,'art'=>$art,'starts'=>$start?->format(DATE_ATOM),'ends'=>$end?->format(DATE_ATOM),'reward'=>$reward];
             $simulation->gameSettings['pirate_missions'][$key] = $entries[$key];
-            $this->campaign->prepareForServer($key,$simulation);
+            $this->checkFormation($key, $simulation);
         }
         return $this->manager->transaction(function () use ($admin,$world,$code,$title,$entries): EditorialRevision {
             $this->actions->authorizeLocked($admin);
@@ -96,11 +96,20 @@ final readonly class PirateMissionEditor
             if ($revision->publishAt) return;
             foreach ($revision->content['waves'] as $key=>$wave) {
                 $world->gameSettings['pirate_missions'][$key] = $wave;
-                $this->campaign->prepareForServer($key,$world);
+                $this->checkFormation($key, $world);
             }
             $revision->publishAt = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
             $this->actions->log($actor,'pirate_published','editorial_revision',$revision->id,['universe'=>$world->id]);
         });
+    }
+
+    private function checkFormation(string $key, Universe $world): void
+    {
+        $scenario = $this->campaign->prepareForServer($key, $world)->battleForServer();
+        $limit = (int) $this->catalog->forUniverse($world)['limits']['max_fleet_size'];
+        if ($scenario->escortLimit($limit) === 0) {
+            throw new \DomainException('La formation pirate doit laisser au moins une place à l’escorte dans la limite de cet univers.');
+        }
     }
 
     private function date(string $value): ?\DateTimeImmutable

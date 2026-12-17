@@ -78,6 +78,10 @@
                                         data-action="fleet-quantity#maximumShip" data-input-id="{{ inputId }}"
                                         {% if isEscort or progressiveMax|default(false) %}hidden data-fleet-quantity-target="progressiveMax"{% endif %}
                                         {% if quantity == 0 %}disabled{% endif %}><span aria-hidden="true">Max</span></button>
+                                <button type="button" class="secondary fleet-composition-reset" aria-label="0 : remettre à zéro la quantité de {{ label }} · {{ rank }}"
+                                        data-action="fleet-quantity#resetShip" data-input-id="{{ inputId }}"
+                                        hidden data-fleet-quantity-target="progressiveMax"
+                                        {% if quantity == 0 %}disabled{% endif %}><span aria-hidden="true">0</span></button>
                             </div>
                         </td>
                     {% endif %}

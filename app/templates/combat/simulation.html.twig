@@ -87,9 +87,9 @@
                                     <p>Les défenses fixes et la forteresse n’interviennent que du côté de la colonie défendue.</p>
                                 </div>
                             {% else %}
-                                {% include 'combat/_wizard_table.html.twig' with {group: key, definitions: choices[key], heading: item.title} %}
+                                {% include 'combat/_wizard_table.html.twig' with {group: key, definitions: key == 'ships' and pirate_intel ? pirate_intel.escort_ships : choices[key], heading: item.title} %}
                                 {% if key == 'ships' and pirate_intel %}
-                                    <p>L’escorte entre au round 1, sans renfort.</p>
+                                    <p>L’escorte entre au round 1, sans renfort. Maximum : {{ fleet_limit|number_format(0, ',', ' ') }} vaisseaux après déduction des pirates.</p>
                                 {% elseif key == 'ships' %}
                                     <div class="simulation-wizard-arrival d-flex flex-wrap align-items-center">
                                         <label for="arrival-{{ camp }}">Arrivée des vaisseaux au round</label>
@@ -136,7 +136,7 @@
                         <label class="simulation-board-assumptions"><input type="checkbox" name="assumptions" value="1" required>
                             <span>Je confirme les hypothèses saisies. Un renseignement inconnu laissé vide compte pour zéro dans cet essai uniquement. Le résultat ne prédit pas un combat réel.</span>
                         </label>
-                        <p class="simulation-board-note">Une flotte par camp, jusqu’à {{ fleet_limit|quantity(0) }} vaisseaux chacune dans cet univers. Les défenses fixes sont comptées à part. Les gros calculs passent en arrière-plan, avec un bilan exact groupé par type et rang. Les pertes sont fictives.</p>
+                        <p class="simulation-board-note">{% if pirate_intel %}Escorte limitée à {{ fleet_limit|number_format(0, ',', ' ') }} vaisseaux, pirates déjà déduits.{% else %}Une flotte par camp, jusqu’à {{ fleet_limit|quantity(0) }} vaisseaux chacune dans cet univers. Les défenses fixes sont comptées à part.{% endif %} Les gros calculs passent en arrière-plan, avec un bilan exact groupé par type et rang. Les pertes sont fictives.</p>
                     </div>
                 {% endif %}
                 <div class="simulation-wizard-actions d-flex flex-wrap">

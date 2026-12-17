@@ -120,7 +120,7 @@ réutilise la simulation normale ; `FactoryEconomy` peut retourner les intégral
 par segment avec une option désactivée par défaut. Les appels de jeu conservent
 leur résultat et leurs effets existants. Les tests vérifient cette équivalence,
 les frontières, le bilan des ressources et l’absence d’accès aux dépôts de données.
-Les [scénarios et limites](SIMULATIONS_PROGRESSION_ECONOMIE.md) sont distincts des
+Les [scénarios et limites](archives/SIMULATIONS_PROGRESSION_ECONOMIE.md) sont distincts des
 règles de jeu ; aucune simulation n’écrit un accès, un paiement ou un résultat de combat.
 
 ## Comptes et courriels
