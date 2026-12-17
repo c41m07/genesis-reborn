@@ -13,6 +13,13 @@ son message d’arrivée d’origine avec son jeton, selon les modalités du
 [transport d’échecs](WORKER_NOTIFIER.md#diagnostic-et-commandes). Contrôler le
 rapport privé dans **Rapports → Économie** et les vaisseaux à quai à destination.
 
+Le message « Les stocks de la colonie ont changé » a une autre cause possible :
+le partage de production avec le Hall peut écrire les stocks pendant l’arrivée.
+Avant de restituer le carburant, le règlement conserve comme référence la valeur
+et l’heure effectivement enregistrées sous verrou, et non les microsecondes de
+l’horloge du worker. Un véritable conflit reste bloquant. Le même avertissement
+ne suffit donc pas à identifier une flotte ni à décider d’un rejeu.
+
 ## Complément unités économiques — 16 novembre 2026
 
 Les récolteurs se déplacent uniquement entre colonies possédées, par Stationnement.

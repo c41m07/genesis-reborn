@@ -465,6 +465,9 @@ final class ResourceService
         }
         if ($sharing !== null && array_sum($simulation['shared']) > 0) {
             $this->sharing->creditLocked($sharing['id'], $simulation['shared']);
+            // Le crédit du Hall a aussi écrit les stocks. Relire leur valeur et leur date
+            // à la précision de la base avant toute nouvelle modification locale.
+            $this->repo->workingProductionStocks($planet);
         }
         return $rows;
     }
