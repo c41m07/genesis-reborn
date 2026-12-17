@@ -10,18 +10,12 @@
 
 ## Commencer et terminer un lot
 
-- Répondre en français. Avant toute intervention, vérifier la branche, `git status` et les modifications locales. Préserver le travail présent, les logos et les SVG d’identité. Annoncer uniquement les actions réalisables avec les accès et les outils vérifiés dans la session.
-- Partir du [périmètre livré](README.md), de [l’index documentaire](docs/README.md) et de [la feuille de route](docs/FEUILLE_DE_ROUTE.md). L’index de `docs/archives/` précise quelles références historiques restent utiles.
-- Avant de coder, définir un résultat observable par le joueur, l’administrateur ou l’exploitant. Rechercher le parcours existant et les composants déjà préparés, même sans appelant, option d’activation ou TODO.
-- Prolonger le parcours existant lorsqu’il convient. Si deux voies coexistent, identifier celle qui fait référence, les effets susceptibles de se produire deux fois, les données, liens et messages à préserver et la condition de retrait de l’ancienne voie. Faire valider toute perte de comportement.
-- Exercer le parcours depuis son entrée réelle. Consigner le critère, le résultat observé et la vérification dans la PR ou le compte rendu du lot. Relire le diff pour repérer code provisoire, commentaires périmés et modifications étrangères.
-- Terminer les branchements relevant du lot. Si une décision ou une dépendance externe manque, garder le lot ouvert et inscrire le blocage, le travail restant et le critère de clôture dans le suivi de reprise. Pour une fonctionnalité désactivée, citer la décision correspondante. Si le déclenchement dépend d’un VPS inaccessible, indiquer « planification non vérifiable depuis le dépôt » et préciser le contrôle d’exploitation restant.
-
-## Utiliser les compétences Codex
-
-Choisir parmi les compétences disponibles dans la session celles qui répondent à la tâche. Quand une compétence est pertinente, lire son `SKILL.md` et appliquer ses instructions au parcours concerné, même si le propriétaire ne la cite pas. Si aucune ne convient, poursuivre avec les outils du dépôt.
-
-Par exemple, utiliser [`genesis-ui-ux`](.agents/skills/genesis-ui-ux/SKILL.md) pour harmoniser un écran du jeu, `playwright-cli` pour vérifier un parcours dans le navigateur et `humanizer` pour retravailler le ton d’un texte destiné aux joueurs. Les compétences du pack Agent Skills peuvent aussi guider un diagnostic ou une revue de code. Les vérifications du lot et les règles de protection des données du dépôt restent applicables.
+- Répondre en français. Vérifier la branche, `git status` et le diff local ; préserver les travaux en cours, les logos et les SVG d’identité.
+- Définir le résultat attendu, les contraintes et la preuve de réussite depuis l’entrée réelle du joueur, de l’administrateur ou de l’exploitant. Partir du [périmètre livré](README.md), de [l’index documentaire](docs/README.md) et de [la feuille de route](docs/FEUILLE_DE_ROUTE.md).
+- Confronter les hypothèses au code et au comportement observé. Rechercher aussi les composants sans appelant. Choisir librement la solution dans ce périmètre, en privilégiant l’existant. Si deux parcours coexistent, établir la référence, éviter les doubles effets, préserver données, liens et messages et préciser la condition de retrait. Faire valider toute perte de comportement.
+- Lire et appliquer les `SKILL.md` pertinents disponibles, notamment [genesis-ui-ux](.agents/skills/genesis-ui-ux/SKILL.md) pour l’interface. Sinon, utiliser les outils du dépôt.
+- En cas d’échec, isoler la cause et essayer une autre approche dans le périmètre autorisé, sans affaiblir les contrôles. Terminer les branchements indépendants. Relire le diff et retirer du lot les changements étrangers, le code provisoire et les commentaires périmés sans écraser le travail existant.
+- Dans la PR ou le bilan, comparer les résultats vérifiés aux critères. Si un accès, une décision ou une dépendance manque, garder le lot ouvert avec le blocage, le reste à faire et le test de clôture. Citer la décision pour toute fonction désactivée. Si le VPS est inaccessible, indiquer « planification non vérifiable depuis le dépôt » et préciser le contrôle restant.
 
 ## Choisir les vérifications du lot
 
@@ -82,12 +76,8 @@ Partir des cibles du [Makefile](Makefile). Choisir les lignes qui correspondent 
 
 ## Maintenance continue de la documentation
 
-- Mettre à jour le README dans le même lot lorsque changent les fonctionnalités, commandes, dépendances ou choix d’architecture qui y sont documentés.
-- Tenir la documentation à jour au fur et à mesure du développement, dans le même lot que les changements concernés : README, documentation de `docs/`, wiki lorsqu’il est accessible, guides d’installation et d’utilisation, références techniques, feuille de route et suivi de reprise.
-- À chaque ajout, modification ou suppression de fonctionnalité, commande, dépendance ou élément d’architecture, examiner les documents concernés et les synchroniser avec le comportement réellement vérifié. Ajouter les explications des nouveautés et retirer ou corriger celles qui ne s’appliquent plus.
-- Supprimer les contenus et fichiers documentaires devenus inutilisés, redondants ou orphelins après avoir vérifié leurs références et leur utilité. L’absence de lien entrant ne suffit pas à justifier une suppression ; préserver les décisions validées et les références historiques utiles, en les archivant et en les identifiant clairement lorsque nécessaire.
-- Après un ajout, déplacement ou retrait de document, actualiser les index, sommaires et liens concernés pour éviter les références cassées et garder un point d’entrée clair vers l’information à jour.
-- Si une source documentaire externe, notamment le wiki, est inaccessible, signaler précisément ce qui reste à synchroniser sans prétendre l’avoir mis à jour.
+- Dans le même lot, aligner sur le comportement vérifié les références touchées par un changement de fonctionnalité, commande, dépendance ou architecture : README, docs, wiki, guides, feuille de route et suivi de reprise. Signaler les sources inaccessibles et les mises à jour restantes.
+- Après tout ajout, déplacement ou retrait, vérifier les index, sommaires et liens. Avant de supprimer un doublon ou un document obsolète, vérifier son usage et ses références : un lien entrant absent ne suffit pas. Archiver les décisions et références historiques utiles en les identifiant clairement.
 
 ## Format des patchnotes
 
@@ -150,5 +140,6 @@ Partir des cibles du [Makefile](Makefile). Choisir les lignes qui correspondent 
 - Avant chaque sous-tâche, examiner les fichiers concernés, dépendances, permissions, impacts sur les données, risques de régression et sécurité ; attribuer une complexité de 1 à 5.
 - **Niveaux 1–2** : analyse rapide, modification ciblée et tests pertinents. **Niveau 3** : analyse des dépendances et tests adaptés. **Niveaux 4–5** : planification détaillée, analyse d'architecture, vérifications renforcées et revue des risques.
 - Réévaluer la complexité après deux corrections ciblées infructueuses, une dépendance inattendue, un changement de périmètre ou un risque de perte de données/sécurité. Ne pas répéter indéfiniment la même tentative.
-- Si l'environnement autorise explicitement une sélection de modèle **entre sous-tâches**, envisager Sol Mini (simple), Sol Moyen (intermédiaire) et Astra (critique, si disponible). Ne jamais affirmer qu'un changement de modèle a eu lieu sans preuve de l'outil. À défaut, adapter uniquement la profondeur d'analyse.
+- Pour les travaux courants, commencer avec un effort de raisonnement moyen (`medium`) si ce réglage est disponible. L’augmenter dès que la complexité ou le risque le justifie, notamment aux niveaux 4–5. À défaut, adapter la profondeur de l’analyse. Ne pas changer de modèle ni annoncer un réglage non vérifié.
+
 - Le niveau de complexité conserve les validations de phase du prompt maître V4. Les modalités de livraison figurent dans la section « Branches, livraison et CI ».
