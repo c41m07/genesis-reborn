@@ -27,7 +27,7 @@ async function enter(page, { starter = false } = {}) {
     // Ces niveaux synthétiques ne sont écrits que dans la base jetable du parcours.
     for (const [group, table, owner] of [['buildings', 'planet_building', `planet_id`], ['technologies', 'player_technology', `player_universe_id`]]) {
         const names = readdirSync(new URL(`../../config/game/${group}/`, import.meta.url)).map(name => name.replace('.yaml', ''));
-        // La navigation a un seul niveau et n’est pas activée dans cette recette générale.
+        // La navigation a un seul rang et n’est pas activée dans cette recette générale.
         const ranked = names.filter(slug => group !== 'technologies' || slug !== 'intergalactic_navigation');
         const values = ranked.flatMap(slug => ['basic', 'intermediate', 'superior'].map(tier => `(${group === 'buildings' ? planet : member},'${slug}','${tier}',25)`));
         runIsolatedSql(project, `INSERT INTO ${table}(${owner},slug,tier,level) VALUES ${values.join(',')} ON DUPLICATE KEY UPDATE level=VALUES(level)`);
@@ -637,4 +637,90 @@ test('Les gains et leurs valeurs restent lisibles de la carte à la fiche', asyn
             await expect(opener).toBeFocused();
         }
     }
+});
+
+test('Masquer les éléments maxés conserve la file et se combine avec les autres choix', async ({page}, info) => {
+    test.setTimeout(120000);
+    const {path, planet, project, member} = await enter(page, {starter: true});
+    runIsolatedSql(project, `
+        INSERT INTO planet_building(planet_id,slug,tier,level) VALUES
+          (${planet},'mine_metal','basic',49),(${planet},'power_plant','basic',51),(${planet},'mine_nano','basic',50)
+          ON DUPLICATE KEY UPDATE level=VALUES(level);
+        INSERT INTO queue_item(planet_id,player_universe_id,queue_type,item_slug,tier,item_level,quantity,duration_seconds,paid_costs,queued_at,started_at,dispatch_token)
+          VALUES(${planet},${member},'building','mine_metal','basic',50,1,86400,'{}',UTC_TIMESTAMP(),UTC_TIMESTAMP(),'production-max-${planet}');
+        UPDATE planet SET building_queue_started_at=UTC_TIMESTAMP() WHERE id=${planet};
+    `);
+    await page.setViewportSize({width:1920, height:1080});
+    await page.goto(path+'?section=buildings');
+    const panel = page.locator('#panel-buildings');
+    const setting = name => panel.getByRole('switch', {name, exact:true});
+    const compact = setting('Vue condensée');
+    const locked = setting('Afficher les éléments verrouillés');
+    const hide = setting('Masquer les éléments maxés');
+    await expect(hide).toHaveAttribute('aria-checked','false');
+    await expect(panel.locator('#item-mine_nano-basic')).toContainText('Niveau max');
+    await expect(panel.locator('#item-mine_nano-basic .catalog-build-action')).toHaveCount(0);
+    await panel.locator('.catalog-toolbar').screenshot({path:info.outputPath('affichage-1920.png')});
+    await locked.focus();
+    await page.keyboard.press('Tab');
+    await expect(hide).toBeFocused();
+    expect(await hide.evaluate(el => el.matches(':focus-visible') && (getComputedStyle(el).outlineStyle !== 'none' || getComputedStyle(el).boxShadow !== 'none'))).toBe(true);
+    await page.keyboard.press('Space');
+    await expect(hide).toBeFocused();
+    await expect(hide).toHaveAttribute('aria-checked','true');
+    await page.reload();
+    await expect(hide).toHaveAttribute('aria-checked','true');
+    for (const condensed of [true,false]) {
+        await compact.press('Enter');
+        await expect(panel).toHaveClass(condensed ? /catalog-condensed/ : /^(?!.*catalog-condensed)/);
+        for (const showLocked of [false,true]) {
+            if (await locked.getAttribute('aria-checked') !== String(showLocked)) await locked.click();
+            for (const hidden of [false,true]) {
+                await hide.press('Enter');
+                await expect(hide).toHaveAttribute('aria-checked',String(hidden));
+                for (const slug of ['power_plant','mine_nano']) {
+                    await expect(panel.locator('#building-tab-'+slug+'-basic')).toBeVisible({visible:!hidden});
+                }
+                await expect(panel.locator('#building-tab-power_plant-intermediate')).toBeVisible({visible:showLocked});
+                await expect(panel.locator('#item-mine_metal-basic')).toContainText('Maximum en file');
+            }
+        }
+    }
+    await locked.click();
+    await panel.locator('[data-category="energy"][aria-pressed]').click();
+    await expect(panel.locator('[data-catalog-empty]')).toBeVisible();
+    await expect(panel.locator('[data-catalog-empty]')).toContainText('filtres');
+    const queue = page.locator('[data-queue-type="building"]').first();
+    await expect(queue).toHaveAttribute('data-queue-occupied','true');
+    await queue.locator(':scope > summary').click();
+    await expect(queue.locator('.queue-detail-list')).toBeVisible();
+    await expect(queue.locator('.queue-detail-list')).toContainText('50');
+    await queue.locator(':scope > summary').click();
+    await hide.click();
+    await expect(panel.locator('#item-power_plant-basic')).toBeVisible();
+    await expect(panel.locator('[data-catalog-empty]')).toBeHidden();
+    for (const width of [390,320]) {
+        await page.setViewportSize({width,height:900});
+        const details = panel.locator('.catalog-preferences');
+        if (!await details.evaluate(el => el.open)) await details.locator('summary').press('Enter');
+        await expect(hide).toBeVisible();
+        await hide.press('Space');
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await panel.locator('.catalog-toolbar').screenshot({path:info.outputPath('affichage-'+width+'.png')});
+    }
+    expect((await new AxeBuilder({page}).include('.catalog-preferences').analyze()).violations).toEqual([]);
+    runIsolatedSql(project, `
+        UPDATE universe SET game_settings=JSON_MERGE_PATCH(COALESCE(game_settings,'{}'),'{"features":{"intergalactic_navigation":true}}')
+          WHERE id=(SELECT universe_id FROM player_universe WHERE id=${member});
+        INSERT INTO player_technology(player_universe_id,slug,tier,level) VALUES(${member},'intergalactic_navigation','basic',5);
+    `);
+    await page.setViewportSize({width:1920,height:1080});
+    await page.goto(path+'?section=technologies&showLockedItems=1');
+    const researchFilter = page.getByRole('switch', {name:'Masquer les éléments maxés'});
+    await expect(researchFilter).toHaveAttribute('aria-checked','false');
+    const navigation = page.locator('[data-slug="intergalactic_navigation"]');
+    await expect(navigation).toBeVisible();
+    await researchFilter.click();
+    await expect(navigation).toBeHidden();
+    await expect(page.locator('#building-tab-vector_propulsion-basic')).toBeVisible();
 });

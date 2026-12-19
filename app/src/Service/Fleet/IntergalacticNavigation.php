@@ -7,7 +7,7 @@ namespace App\Service\Fleet;
  * écritures restent du ressort du parcours Flottes ; aucune route n'est ouverte ici.
  *
  * @phpstan-type Coordinates array{int, int, int, int, int|null}
- * @phpstan-type Corridor array{id: int, revision: int, near: Coordinates, far: Coordinates, distance: float}
+ * @phpstan-type Corridor array{id: int, revision: int, near: Coordinates, far: Coordinates, distance: float, navigation_level?: int}
  * @phpstan-type Segment array{kind: 'normal'|'hyperspace'|'crossing', from: Coordinates, to: Coordinates, distance: float}
  */
 final class IntergalacticNavigation
@@ -25,6 +25,11 @@ final class IntergalacticNavigation
     public static function gate(int $galaxyId): array
     {
         return [-$galaxyId, $galaxyId, 0, 0, null];
+    }
+
+    public static function crossingFactor(int $level): float
+    {
+        return 0.75 ** (min(5, max(1, $level)) - 1);
     }
 
     public static function usesV2(?array $navigation): bool
@@ -308,10 +313,16 @@ final class IntergalacticNavigation
             }
         }
 
-        $quote = $this->movement->quoteDistances($normal, $hyper, $origin[0] === $target[0], $ships, $ratio, $timeMultiplier, $fuelPolicy, $orbitHours);
+        // Les replis locaux ne traversent pas la porte. Les anciens vols restent au temps de référence.
+        $factor = self::crossingFactor($corridor['navigation_level'] ?? 1);
+        $timedHyper = $hyper;
+        if ($origin[1] !== $target[1] && $factor !== 1.0) {
+            $timedHyper = ($hyper - $corridor['distance']) + $corridor['distance'] * $factor;
+        }
+        $quote = $this->movement->quoteDistances($normal, $hyper, $origin[0] === $target[0], $ships, $ratio, $timeMultiplier, $fuelPolicy, $orbitHours, timedHyper: $timedHyper);
         $systemSpeed = min(array_column($ships, 'speed_system'));
         $galaxySpeed = min(array_column($ships, 'speed_galaxy'));
-        $rawTime = ($normal / $systemSpeed + $hyper / $galaxySpeed) / $ratio * 3600 * $timeMultiplier;
+        $rawTime = ($normal / $systemSpeed + $timedHyper / $galaxySpeed) / $ratio * 3600 * $timeMultiplier;
         if (!is_finite($rawTime) || ceil($rawTime) > self::MAX_TRAVEL_SECONDS || !is_finite($quote['total_fuel']) || !is_finite($quote['capacity'])) {
             throw new \DomainException('Durée ou carburant du trajet hors limites.');
         }
@@ -322,12 +333,13 @@ final class IntergalacticNavigation
             $fuelHyper += $ship['fuel_travel_galaxy'] * $ship['quantity'];
         }
         $fuelFactor = $fuelPolicy === 'proportional' ? $ratio : 1 / $ratio;
-        $timeWeights = $normal / $systemSpeed + $hyper / $galaxySpeed;
+        $timeWeights = $normal / $systemSpeed + $timedHyper / $galaxySpeed;
         foreach ($segments as &$segment) {
             $isNormal = $segment['kind'] === 'normal';
             $speed = $isNormal ? $systemSpeed : $galaxySpeed;
             $coefficient = $isNormal ? $fuelNormal : $fuelHyper;
-            $segment['seconds'] = ($segment['distance'] / $speed) / $timeWeights * ($applyMinimum ? $quote['seconds'] : $rawTime);
+            $weight = $segment['kind'] === 'crossing' ? $segment['distance'] * $factor : $segment['distance'];
+            $segment['seconds'] = ($weight / $speed) / $timeWeights * ($applyMinimum ? $quote['seconds'] : $rawTime);
             $segment['fuel'] = $segment['distance'] * $coefficient * $fuelFactor;
         }
         unset($segment);
@@ -432,7 +444,13 @@ final class IntergalacticNavigation
             [$first, $second] = [$second, $first];
         }
 
-        return ['id' => $id, 'revision' => $revision, 'near' => $first, 'far' => $second, 'distance' => (float) $distance];
+        $corridor = ['id' => $id, 'revision' => $revision, 'near' => $first, 'far' => $second, 'distance' => (float) $distance];
+        // Conserver aussi la signature des devis de référence au niveau 1.
+        if (($definition['navigation_level'] ?? 1) > 1) {
+            $corridor['navigation_level'] = (int) $definition['navigation_level'];
+        }
+
+        return $corridor;
     }
 
     private function assertCoordinates(array $coordinates): void

@@ -35,6 +35,30 @@ final class IntergalacticNavigationTest extends TestCase
         ];
     }
 
+    public function testOnlyCrossingTimeChangesAndOldRoutesKeepTheReference(): void
+    {
+        $nav = new IntergalacticNavigation();
+        $corridor = ['distance' => 205.0] + $this->corridor();
+        $quote = fn (array $route, float $time = 1.0) => $nav->quote(self::A, self::B, $route, $this->ships(), 1, $time, 'proportional');
+        $reference = $quote($corridor);
+        foreach ([1 => 1, 0.75, 0.5625, 0.421875, 0.31640625] as $level => $factor) {
+            $route = $corridor + ['navigation_level' => $level];
+            $out = $quote($route);
+            self::assertSame((int) ceil(100 + 102.5 * $factor), $out['seconds']);
+            self::assertSame(60, $quote($route, 0.01)['seconds']);
+            foreach (['total_fuel', 'distance', 'freight_capacity'] as $field) {
+                self::assertSame($reference[$field], $out[$field]);
+            }
+            $legs = $out['route']['legs'];
+            self::assertEqualsWithDelta(102.5 * $factor / 50, $legs[1]['seconds'] / $legs[0]['seconds'], 1e-10);
+            self::assertEqualsWithDelta($out['seconds'], array_sum(array_column($legs, 'seconds')), 1e-10);
+            $return = $nav->returnQuote($out['route'], $out['total_fuel'], $out['total_fuel']);
+            self::assertSame($out['seconds'], $return['seconds']);
+            $recovery = $nav->recoveryQuote($out['route'], self::B, self::A, $this->ships(), 1, 1, 'proportional', 5000, 5000);
+            self::assertSame($out['seconds'], $recovery['seconds']);
+        }
+    }
+
     public function testSameMapCoordinatesDoNotRemoveTheCrossingAndTheQuoteIsSymmetric(): void
     {
         $navigation = new IntergalacticNavigation();

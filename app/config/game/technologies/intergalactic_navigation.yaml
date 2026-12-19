@@ -2,12 +2,12 @@ slug: intergalactic_navigation
 label: Navigation intergalactique
 tier_labels:
   basic: Navigation intergalactique
-description: Donne un accès permanent aux corridors intergalactiques ouverts de votre univers, selon les missions autorisées.
+description: Donne un accès permanent aux corridors intergalactiques ouverts de votre univers, puis réduit de 25 % par niveau la durée entre les deux portes.
 available_tiers: [basic]
 activation: intergalactic_navigation
-max_level: 1
+max_level: 5
 research_time_base: 43200
-research_time_scaling: 1
+research_time_scaling: 1.35
 # Armature des balises, guidage, calibration des corridors et essais de traversée.
 costs_base:
   metal: 20000

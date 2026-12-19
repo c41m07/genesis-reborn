@@ -46,7 +46,7 @@ final class ResearchCatalogueCopyTest extends KernelTestCase
         self::assertStringContainsString('Chaque niveau acquis ajoute une place', $colonization['Progression des rangs']);
         self::assertStringContainsString('+35 % par niveau du niveau 2 au 5', $colonization['Prix en matériaux']);
         self::assertStringNotContainsString('du niveau 6', $colonization['Prix en matériaux']);
-        self::assertStringContainsString('niveau 5 uniquement', $sections('intergalactic_navigation', 'basic')['Niveau unique']);
+        self::assertStringContainsString('niveau 5 uniquement', $sections('intergalactic_navigation', 'basic')['Traversée intergalactique']);
         self::assertStringContainsString('5 min par niveau acquis', $sections('tactical_intelligence', 'superior')['Préavis d’attaque']);
         self::assertStringContainsString('trois quarts du temps de vol', $sections('tactical_intelligence', 'superior')['Préavis d’attaque']);
         self::assertStringContainsString('accélérer le travail restant', $support['Application']);

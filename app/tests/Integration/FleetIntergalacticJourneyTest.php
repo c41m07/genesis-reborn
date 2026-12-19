@@ -34,7 +34,7 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
     {
         $key = 'INTERGALACTIC_DEPARTURES_ENABLED';
         $this->oldFlag = $_SERVER[$key] ?? null;
-        $_SERVER[$key] = in_array($this->name(), ['testDefaultGateHidesResearchAndRefusesDeparture', 'testRealResearchCardOrdersTheSingleLevelAndUnlocksTravelOnlyAtCompletion'], true) ? '0' : '1';
+        $_SERVER[$key] = in_array($this->name(), ['testDefaultGateHidesResearchAndRefusesDeparture', 'testRealResearchCardUnlocksTravelOnlyAtCompletionAndStopsAtFive'], true) ? '0' : '1';
         $this->client = self::createClient([], ['HTTP_HOST' => 'genesis-reborn.localhost']);
         // Conserver l’horloge du scénario aussi lors des requêtes HTTP suivantes.
         $this->client->disableReboot();
@@ -138,6 +138,7 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
     {
         $this->unlock();
         $input = $this->input();
+        $input['ships']['transport']['basic'] = 1;
         $before = $this->stock($this->target->id, 'metal');
         $quote = $this->preview($input);
         self::assertGreaterThan(0, $quote['seconds']);
@@ -149,12 +150,20 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         self::assertSame($this->origin->solarSystem->coordX, $this->target->solarSystem->coordX);
         self::assertSame($this->origin->position, $this->target->position);
 
+        $tech = $this->em->getRepository(PlayerTechnology::class)->findOneBy(['slug' => IntergalacticDeparturePolicy::TECHNOLOGY]);
+        $tech->level = 5;
+        $this->em->flush();
+        $faster = $this->preview($input);
+        $flight = $this->flight();
+        self::assertLessThan($quote['seconds'], $faster['seconds']);
+        self::assertSame($quote['total_fuel'], $faster['total_fuel']);
         $this->configureCorridor(revision: 2, open: false);
         $outbound = $flight->dispatchToken;
         $this->arrive($flight);
         self::assertSame('returning', $flight->status);
         $crossings = array_values(array_filter($flight->navigation['return_legs'], static fn (array $leg): bool => $leg['kind'] === 'crossing'));
         self::assertCount(1, $crossings);
+        self::assertEqualsWithDelta($quote['seconds'], array_sum(array_column($flight->navigation['return_legs'], 'seconds')), 1e-6);
         self::assertNotSame($outbound, $flight->dispatchToken);
         $stock = $this->stock($this->target->id, 'metal');
         self::assertGreaterThanOrEqual($before + 30.0, $stock);
@@ -570,7 +579,7 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         self::assertSame('completed', $flight->status);
     }
 
-    public function testRealResearchCardOrdersTheSingleLevelAndUnlocksTravelOnlyAtCompletion(): void
+    public function testRealResearchCardUnlocksTravelOnlyAtCompletionAndStopsAtFive(): void
     {
         $this->client->disableReboot();
         $this->em->refresh($this->universe);
@@ -605,7 +614,7 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorNotExists('#item-intergalactic_navigation-intermediate');
         self::assertSelectorNotExists('#item-intergalactic_navigation-superior');
-        self::assertSelectorTextContains('#building-tab-intergalactic_navigation-basic .building-rank-full', 'Niveau unique');
+        self::assertSelectorTextContains('#building-tab-intergalactic_navigation-basic .building-rank-full', 'Basique');
         self::assertSelectorTextContains($card.' .catalogue-level-badge', 'Niv. 0');
         self::assertSelectorTextContains($card.' .build-duration', '1 h 15 min');
         $costs = ['metal' => 44_425, 'nano' => 33_319, 'antimatter' => 11_106, 'hydrogen' => 55_535, 'electricity' => 7600];
@@ -641,16 +650,40 @@ final class FleetIntergalacticJourneyTest extends WebTestCase
         self::getContainer()->get(QueueService::class)->complete($queued->id, $queued->dispatchToken);
         $this->client->request('GET', $research);
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains($card.' .catalogue-level-badge', 'Max. 1');
-        self::assertSelectorTextContains($card, 'Accès permanent');
-        self::assertSelectorNotExists($card.' form[action$="/construire"]');
+        self::assertSelectorTextContains($card.' .catalogue-level-badge', 'Niv. 1');
+        self::assertSelectorTextContains($card, 'Rechercher le niveau 2');
         self::assertSame(1, $this->em->getRepository(PlayerTechnology::class)->count(['slug' => IntergalacticDeparturePolicy::TECHNOLOGY, 'level' => 1]));
 
         $input = $this->input();
         $flight = $this->launch($input, $this->preview($input));
         self::assertSame(2, $flight->navigation['version']);
 
+        $eta = $flight->arrivalAt;
+        $firstDuration = $flight->travelSeconds;
+        for ($level = 2; $level <= 5; ++$level) {
+            $db->update('planet_resource', ['current_stock' => 500_000], ['planet_id' => $this->origin->id]);
+            $page = $this->client->request('GET', $research);
+            $buy = $page->filter($card)->selectButton('Rechercher le niveau '.$level)->form();
+            $this->client->submit($buy);
+            self::assertResponseRedirects();
+            $queued = $this->em->getRepository(QueueItem::class)->findOneBy(['itemSlug' => IntergalacticDeparturePolicy::TECHNOLOGY]);
+            self::assertSame($level, $queued->itemLevel);
+            $this->clock->sleep($queued->durationSeconds + 1);
+            self::getContainer()->get(QueueService::class)->complete($queued->id, $queued->dispatchToken);
+        }
+        $flight = $this->em->find(Fleet::class, $flight->id);
+        self::assertEquals($eta, $flight->arrivalAt);
+        self::assertSame($firstDuration, $flight->travelSeconds);
+        $this->client->request('GET', $research);
+        self::assertSelectorTextContains($card.' .catalogue-level-badge', 'Max. 5');
+        self::assertSelectorNotExists($card.' form[action$="/construire"]');
         $forge = $buy->getPhpValues();
+        $forge['request_key'] = bin2hex(random_bytes(16));
+        $this->client->request('POST', $buy->getUri(), $forge, [], [
+            'HTTP_X_GENESIS_LIVE' => '1', 'HTTP_ACCEPT' => 'application/json',
+        ]);
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString('Niveau maximum atteint', $this->json()['message']);
         $forge['tier'] = 'superior';
         $forge['request_key'] = bin2hex(random_bytes(16));
         $this->client->request('POST', $buy->getUri(), $forge, [], [

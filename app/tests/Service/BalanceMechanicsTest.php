@@ -181,18 +181,18 @@ final class BalanceMechanicsTest extends TestCase
         self::assertSame([],$checker->check($checker->forTier($definition,'superior'),['lab'=>['superior'=>4]],['naval_engineering'=>['superior'=>3],'vector_propulsion'=>['intermediate'=>5]]));
     }
 
-    public function testOnlyTheFirstTwoStorageRanksHaveALevelCap(): void
+    public function testStorageAndProductionCapsApplyOnlyToTheFirstTwoRanks(): void
     {
         $catalog = $this->catalog();
-        $caps = ['basic' => 5, 'intermediate' => 5, 'superior' => null];
 
         foreach ($catalog->all('buildings') as $building) {
             if (!isset($building['production_resource']) && !isset($building['storage_resource'])) {
                 continue;
             }
-            foreach ($caps as $tier => $cap) {
+            $cap = isset($building['storage_resource']) ? 5 : 50;
+            foreach (['basic', 'intermediate', 'superior'] as $tier) {
                 $definition = $catalog->withTier($building, $tier);
-                $expected = isset($building['storage_resource']) ? $cap : null;
+                $expected = $tier === 'superior' ? null : $cap;
                 $profile = $building['slug'].'/'.$tier;
                 if ($expected === null) {
                     self::assertArrayNotHasKey('max_level', $definition, $profile);

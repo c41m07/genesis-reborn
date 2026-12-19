@@ -5,7 +5,7 @@ import { syncCatalogEmptyState } from '../catalog_empty_state.js';
 const catalogStates = new Map();
 
 export default class extends Controller {
-    static targets = ['family', 'tab', 'panel', 'visibilitySwitch', 'visibilityInput', 'visibilityLabel', 'compactSwitch', 'preferences'];
+    static targets = ['family', 'tab', 'panel', 'visibilitySwitch', 'visibilityInput', 'visibilityLabel', 'compactSwitch', 'maxedSwitch', 'preferences'];
     static values = { showLocked: Boolean };
 
     connect() {
@@ -15,6 +15,7 @@ export default class extends Controller {
         this.state = previous ?? { showLocked: this.showLockedValue, tiers: {}, category: 'all' };
         if (!previous) {
             try {
+                this.state.hideMaxed = localStorage.getItem(`${this.tiersKey}:maxed`) === 'true';
                 const savedVisibility = localStorage.getItem(`${this.tiersKey}:locked`);
                 if (savedVisibility !== null && !new URLSearchParams(location.search).has('showLockedItems')) {
                     this.state.showLocked = savedVisibility === 'true';
@@ -33,6 +34,7 @@ export default class extends Controller {
         this.smallScreen.addEventListener('change', this.layoutPreferences);
         this.layoutPreferences();
         this.compactSwitchTarget.hidden = false;
+        if (this.hasMaxedSwitchTarget) this.maxedSwitchTarget.hidden = false;
         this.element.classList.add('building-catalog-ready');
         this.element.querySelectorAll('.building-rank-tabs').forEach(list => list.setAttribute('role', 'tablist'));
         this.tabTargets.forEach(tab => {
@@ -59,6 +61,12 @@ export default class extends Controller {
         event.preventDefault();
         this.showLockedValue = !this.showLockedValue;
         try { localStorage.setItem(`${this.tiersKey}:locked`, String(this.showLockedValue)); } catch { /* Stockage facultatif. */ }
+        this.update();
+    }
+
+    toggleMaxed() {
+        this.state.hideMaxed = !this.state.hideMaxed;
+        try { localStorage.setItem(`${this.tiersKey}:maxed`, String(this.state.hideMaxed)); } catch { /* Stockage facultatif. */ }
         this.update();
     }
 
@@ -117,7 +125,7 @@ export default class extends Controller {
 
     followHash() {
         const tab = this.tabTargets.find(candidate => candidate.hash === location.hash);
-        if (!tab) return;
+        if (!tab || (this.state.hideMaxed && tab.dataset.maxed === 'true')) return;
         this.showLockedValue = this.showLockedValue || tab.dataset.locked === 'true';
         if (this.state.category !== 'all' && tab.closest('[data-slug]').dataset.category !== this.state.category) this.state.category = 'all';
         this.element.querySelectorAll('[data-category][aria-pressed]').forEach(button => {
@@ -175,12 +183,16 @@ export default class extends Controller {
     update() {
         this.element.classList.toggle('catalog-condensed', !!this.state.compact);
         this.compactSwitchTarget.setAttribute('aria-checked', String(!!this.state.compact));
+        if (this.hasMaxedSwitchTarget) this.maxedSwitchTarget.setAttribute('aria-checked', String(!!this.state.hideMaxed));
         this.visibilitySwitchTarget.setAttribute('aria-checked', String(this.showLockedValue));
         this.visibilityInputTarget.value = this.showLockedValue ? '0' : '1';
         this.visibilityLabelTarget.textContent = this.showLockedValue ? 'ON' : 'OFF';
         this.familyTargets.forEach(family => {
             const tabs = this.tabTargets.filter(tab => tab.closest('[data-slug]') === family);
-            tabs.forEach(tab => { tab.hidden = !this.showLockedValue && tab.dataset.locked === 'true'; });
+            tabs.forEach(tab => {
+                tab.hidden = (!this.showLockedValue && tab.dataset.locked === 'true')
+                    || (this.state.hideMaxed && tab.dataset.maxed === 'true');
+            });
             const visibleTabs = tabs.filter(tab => !tab.hidden);
             const selected = visibleTabs.find(tab => tab.dataset.tier === this.state.tiers[family.dataset.slug])
                 ?? visibleTabs.find(tab => tab.dataset.locked !== 'true') ?? visibleTabs[0];

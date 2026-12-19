@@ -47,7 +47,7 @@ une arrivée. Conditions modifiées : rien ne part sur l’ancien devis.
 L’hydrogène de vol reste distinct de l’hydrogène qui peut servir de fret.
 Deux compositions identiques, avec les mêmes bonus, paient le même carburant
 quelle que soit la colonie : le pilote utilise le coût standard d’un trajet
-de référence de 100 unités locales dans chaque sens. Le trajet local dure 30 minutes. Pour une station d’une autre galaxie, chaque trajet dure 30 minutes plus le temps de traversée du corridor ouvert, selon la vitesse des cargos et le réglage de voyage de l’univers. Les deux durées sont fixées au départ. Le convoi n’est pas
+de référence de 100 unités locales dans chaque sens. Le trajet local dure 30 minutes. Pour une station d’une autre galaxie, le premier niveau de Navigation intergalactique doit être acquis. Chaque trajet dure 30 minutes plus la traversée du corridor ouvert, selon la vitesse des cargos, le réglage de voyage et le [niveau de Navigation](NAVIGATION_INTERGALACTIQUE.md#progression-et-barème-provisoire). Le retour estimé tient compte de deux traversées. Les deux durées sont fixées au départ. Le convoi n’est pas
 une cible de combat ; les missions ordinaires ne changent pas. Les cargos
 en transit restent comptés dans le classement et la protection.
 

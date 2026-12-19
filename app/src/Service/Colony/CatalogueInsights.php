@@ -4,6 +4,7 @@ namespace App\Service\Colony;
 
 use App\Entity\{Planet, PlayerUniverse};
 use App\Service\Catalog\GameCatalog;
+use App\Service\Fleet\IntergalacticNavigation;
 use App\Service\Combat\TechnologyEffectCalculator;
 use App\Service\Requirement\RequirementChecker;
 
@@ -337,8 +338,18 @@ final class CatalogueInsights
         }
         $type = $effect['type'] ?? null;
         if ($type === 'intergalactic_navigation') {
+            $level = $afterRanks[$tier] ?? 0;
+            if ($level > 1) {
+                $percent = str_replace('.', ',', (string) (100 * IntergalacticNavigation::crossingFactor($level)));
+                return [[
+                    'label' => 'Traversée intergalactique',
+                    'short_label' => 'Durée entre portes',
+                    'text' => $percent.' % du temps de référence',
+                    'short_text' => $percent.' %',
+                ]];
+            }
             return [[
-                'label' => 'Accès aux corridors ouverts',
+                'label' => 'Traversée intergalactique',
                 'short_label' => 'Corridors ouverts',
                 'text' => ($afterRanks[$tier] ?? 0) >= 1 ? 'Accès permanent dans cet univers' : 'Non acquis',
                 'short_text' => ($afterRanks[$tier] ?? 0) >= 1 ? 'Accès permanent' : 'Non acquis',

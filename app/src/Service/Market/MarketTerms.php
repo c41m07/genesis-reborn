@@ -9,7 +9,7 @@ use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Colony\ResourceService;
 use App\Service\Combat\TechnologyEffectCalculator;
-use App\Service\Fleet\{FleetHold, MovementCalculator};
+use App\Service\Fleet\{FleetHold, IntergalacticDeparturePolicy, IntergalacticNavigation, MovementCalculator};
 
 final readonly class MarketTerms
 {
@@ -25,7 +25,7 @@ final readonly class MarketTerms
         private MovementCalculator $movement,
         private PlayerMarket $players,
         private \App\Repository\ResourceMarketRepository $markets,
-        private \App\Service\Fleet\IntergalacticDeparturePolicy $corridors,
+        private IntergalacticDeparturePolicy $corridors,
     ) {
     }
 
@@ -153,12 +153,14 @@ final readonly class MarketTerms
             if (!$this->corridors->enabledIn($member->universe)) {
                 throw new \DomainException('La navigation intergalactique est fermée dans cet univers.');
             }
-            $corridor = $this->corridors->connection($galaxy, $destination);
+            $level = $levels[IntergalacticDeparturePolicy::TECHNOLOGY]['basic'] ?? 0;
+            $corridor = $this->corridors->researchedConnection($galaxy, $destination, $level);
             if (!is_numeric($corridor['distance']) || $corridor['distance'] <= 0) {
                 throw new \DomainException('Distance du corridor invalide.');
             }
             $multiplier = $this->catalog->forUniverse($member->universe)['multipliers']['travel_time'];
-            $crossing = $this->movement->quoteDistances(0, $corridor['distance'], false, $ships, 1.0, $multiplier, $this->catalog->rules()['fuel_ratio_policy']);
+            $crossing = $this->movement->quoteDistances(0, $corridor['distance'], false, $ships, 1.0, $multiplier, $this->catalog->rules()['fuel_ratio_policy'],
+                timedHyper: $corridor['distance'] * IntergalacticNavigation::crossingFactor($level));
             $legSeconds += $crossing['seconds'];
             if ($legSeconds > 2_147_483_647) {
                 throw new \DomainException('Durée du trajet hors limites.');
