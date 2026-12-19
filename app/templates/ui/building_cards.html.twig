@@ -36,7 +36,7 @@
                 {% set upgradeable = not missingLocalLaboratory and not vacation and not locked and not card.maximum and affordable and not queueFull and not card.capacity_full|default(false) %}
                 {% set tabId = 'building-tab-'~slug~'-'~card.tier %}
                 {# Le nom accessible reprend le rang visible et son badge, y compris en vue compacte. La description garde le rang complet et la valeur exacte. #}
-                <a id="{{ tabId }}" href="#item-{{ slug }}-{{ card.tier }}" class="building-rank-tab {{ locked ? 'is-locked' : '' }}" data-building-catalog-target="tab" data-tier="{{ card.tier }}" data-locked="{{ locked ? 'true' : 'false' }}" data-action="building-catalog#select keydown->building-catalog#navigate" aria-describedby="{{ tabId }}-status"{% if count >= 10000 %} title="{{ stockStatus }}"{% endif %} {% if locked and not show_locked_items %}hidden{% endif %}>
+                <a id="{{ tabId }}" href="#item-{{ slug }}-{{ card.tier }}" class="building-rank-tab {{ locked ? 'is-locked' : '' }}" data-building-catalog-target="tab" data-tier="{{ card.tier }}" data-maxed="{{ leveled and card.max_level is not null and card.level >= card.max_level ? 'true' : 'false' }}" data-locked="{{ locked ? 'true' : 'false' }}" data-action="building-catalog#select keydown->building-catalog#navigate" aria-describedby="{{ tabId }}-status"{% if count >= 10000 %} title="{{ stockStatus }}"{% endif %} {% if locked and not show_locked_items %}hidden{% endif %}>
                     <span class="building-rank-name">
                         <span class="building-rank-full">{{ card.definition._tier_label }}</span>
                         <span class="building-rank-short">{{ ranks|length == 1 ? card.definition._tier_label : {basic:'Basique',intermediate:'Interm.',superior:'Sup.'}[card.tier] }}</span>
@@ -81,7 +81,7 @@
                             {{ ui.icon(familyIcon) }}
                             {% if familyLabel %}<span>{{ familyLabel }}</span>{% endif %}
                             {% if cardState in ['queued', 'maximum', 'locked', 'paused', 'shortage'] %}<strong>{{ {
-                                queued:'Maximum en file', maximum:'Au maximum', locked:'Verrouillé',
+                                queued:'Maximum en file', maximum:card.definition.production_resource is defined ? 'Niveau max' : 'Au maximum', locked:'Verrouillé',
                                 paused:'En vacances', shortage:'Ressources insuffisantes',
                             }[cardState] }}</strong>{% endif %}
                         </span>

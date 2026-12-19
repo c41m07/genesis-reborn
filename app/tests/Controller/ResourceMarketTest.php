@@ -245,11 +245,33 @@ final class ResourceMarketTest extends WebTestCase
         $convoys = self::getContainer()->get(MarketConvoys::class);
         $input = ['pay' => 'metal', 'receive' => 'nano', 'quantity' => 100, 'rank' => 'basic', 'cargos' => 1];
         $local = $convoys->preview($member, $origin, $input);
+        try {
+            $convoys->preview($member, $origin, $input + ['station' => $remote->id]);
+            self::fail('Un convoi distant exige le premier niveau.');
+        } catch (\DomainException $error) {
+            self::assertStringContainsString('Terminez la recherche', $error->getMessage());
+        }
+        $navigation = new \App\Entity\PlayerTechnology();
+        $navigation->playerUniverse = $member;
+        $navigation->slug = 'intergalactic_navigation';
+        $this->em->persist($navigation);
+        $speed = self::getContainer()->get(\App\Service\Catalog\GameCatalog::class)->getTierForUniverse($world, 'ships', 'transport', 'basic')['speed_galaxy'];
+        foreach ([1 => 1, 0.75, 0.5625, 0.421875, 0.31640625] as $level => $factor) {
+            $navigation->level = $level;
+            $this->em->flush();
+            $quote = $convoys->preview($member, $origin, $input + ['station' => $remote->id]);
+            self::assertSame(1800 + max(60, (int) ceil(2000 * $factor / $speed * 3600)), $quote['legSeconds']);
+            self::assertSame($local['oneWayFuel'], $quote['oneWayFuel']);
+        }
+        $navigation->level = 2;
+        $this->em->flush();
         $quote = $convoys->preview($member, $origin, $input + ['station' => $remote->id]);
         self::assertSame(1800, $local['legSeconds']);
         self::assertGreaterThan(1800, $quote['legSeconds']);
         $convoys->depart($member, $origin, $quote, str_repeat('f', 32));
         $trade = $this->em->getRepository(MarketTrade::class)->findOneBy(['membershipId' => $member->id]);
+        $navigation->level = 5;
+        $this->em->flush();
         self::assertSame($remote->id, $trade->station);
         self::assertSame($quote['legSeconds'], $trade->dueAt->getTimestamp() - $trade->departedAt->getTimestamp());
         self::assertSame([], $markets->reserved($world)['outgoing']);
@@ -269,6 +291,7 @@ final class ResourceMarketTest extends WebTestCase
         $convoys->processDue($trade->id, $token);
         $convoys->processDue($trade->id, $token);
         self::assertSame('returning', $trade->status);
+        self::assertSame($quote['legSeconds'], $trade->legSeconds);
         self::assertSame($trade->legSeconds, $trade->dueAt->getTimestamp() - $this->clock->now()->getTimestamp());
         $route = $traffic->forViewer($member)[0];
         self::assertSame($remote->id, $route['transitRanges'][0]['fromGalaxyId']);

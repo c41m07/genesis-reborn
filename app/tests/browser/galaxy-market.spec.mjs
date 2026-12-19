@@ -380,3 +380,29 @@ test('Convoi commercial : lancer les cargos et suivre leur route entre deux gala
     await expect(page.locator('.gv2-flight-entry[data-market-trade]')).toContainText('Bourse · B:0:0');
     await expect(map.locator('canvas[data-market-route-drawn]')).toHaveCount(0);
 });
+
+test('Le devis distant affiche les deux traversées et fige leur durée au départ', async ({page}) => {
+    const {project, home, universe, otherGalaxy} = await prepareMarket(page);
+    runIsolatedSql(project, `
+        UPDATE universe SET game_settings=JSON_MERGE_PATCH(COALESCE(game_settings,'{}'),'{"features":{"intergalactic_navigation":true}}') WHERE id=${universe};
+        INSERT INTO player_technology(player_universe_id,slug,tier,level)
+          SELECT owner_id,'intergalactic_navigation','basic',3 FROM planet WHERE id=${home};
+    `);
+    await page.goto('/bourse?station='+otherGalaxy+'&operation=deposit');
+    const basic = page.getByRole('spinbutton',{name:/Basique/});
+    await basic.fill('1');
+    await page.getByRole('button',{name:'Choisir la mission'}).click();
+    await page.getByLabel('Quantité du lot').fill('100');
+    await page.getByRole('button',{name:'Vérifier la destination'}).click();
+    await page.getByRole('button',{name:'Calculer le devis'}).click();
+    const seconds = 1800 + Math.ceil(2000 * 0.5625 / 515 * 3600);
+    const duration = Math.floor(seconds/3600)+' h '+Math.floor(seconds%3600/60)+' min '+seconds%60+' s';
+    await expect(page.locator('.market-data').getByText(duration,{exact:true})).toBeVisible();
+    const expires = Number(await page.locator('[data-quote-expires]').getAttribute('data-quote-expires'));
+    const eta = Date.parse(await page.locator('p:has-text("Retour estimé") time').getAttribute('datetime'))/1000;
+    expect(eta - (expires - 120)).toBeGreaterThanOrEqual(2 * seconds);
+    expect(eta - (expires - 120)).toBeLessThan(2 * seconds + 15);
+    await page.getByRole('button',{name:'Confirmer et lancer les cargos'}).click();
+    await expect(page.locator('.market-trip')).toContainText('Vers la station');
+    expect(Number(queryIsolatedSql(project,`SELECT leg_seconds FROM market_trade WHERE origin_id=${home} AND station=${otherGalaxy}`))).toBe(seconds);
+});

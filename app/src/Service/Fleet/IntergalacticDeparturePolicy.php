@@ -51,11 +51,16 @@ final readonly class IntergalacticDeparturePolicy
             throw new \DomainException('Les transferts intergalactiques sont réservés à vos propres colonies.');
         }
 
-        if ($this->repo->technologyLevel($member, self::TECHNOLOGY, 'basic') < 1) {
+        return $this->researchedConnection($from, $to, $this->repo->technologyLevel($member, self::TECHNOLOGY, 'basic'));
+    }
+
+    public function researchedConnection(Galaxy $from, Galaxy $to, int $level): array
+    {
+        if ($level < 1) {
             throw new \DomainException('Terminez la recherche Navigation intergalactique pour emprunter ce corridor.');
         }
 
-        return $this->connection($from, $to);
+        return $this->connection($from, $to) + ['navigation_level' => $level];
     }
 
     /** Les références de systèmes du registre historique identifient la paire de galaxies. */

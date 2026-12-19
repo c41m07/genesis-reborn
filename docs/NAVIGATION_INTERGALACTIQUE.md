@@ -12,8 +12,8 @@ position dans deux galaxies différentes ne sont jamais assimilées. La fermetur
 des nouveaux départs ne bloque ni l’arrivée, ni le rappel, ni la récupération
 des flottes déjà envoyées.
 
-Décisions des 4 et 5 décembre 2026 : **Navigation intergalactique** est
-une recherche permanente de niveau unique, accessible après **Réseau de
+Depuis le 19 décembre 2026, **Navigation intergalactique** est
+une recherche permanente à cinq niveaux sur un seul rang, accessible après **Réseau de
 propulsion interstellaire** (`vector_propulsion:superior`) niveau **5**. La
 traversée de référence est de **2 000 UA dans les deux sens**. Les missions
 incluent l’exploration, la colonisation, le transport et le stationnement entre
@@ -21,7 +21,7 @@ propres colonies, **ainsi que l’attaque**. Pour un nouvel empire, le jeu tire 
 d’une place, puis une planète libre hors PNJ dans cette galaxie. La protection débutant habituelle
 s’applique dans les deux sens, sans changement du combat à l’intérieur d’une galaxie. Les règles existantes de
 découverte, de planète colonisable et de limite de colonies s’appliquent en plus.
-Les matériaux du niveau unique ont la même valeur totale que le niveau 5 de
+Les matériaux du niveau 1 ont la même valeur totale que le niveau 5 de
 Propulsion Supérieure. La recette de la Navigation garde son métal pour les
 balises, son nano pour le guidage, son antimatière pour la calibration et son
 hydrogène pour les essais de traversée. Sa durée reste de 12 h avant
@@ -122,18 +122,25 @@ Recette obligatoire avant ouverture :
    les règles de jeu et le carnet des décisions avec les valeurs validées lors
    du branchement, pas celles des tests.
 
-## Recherche et calibration du corridor (candidats, pas de configuration)
+## Progression et barème provisoire
 
-Réutiliser le catalogue Récherches et sa file : une définition de recherche
-`intergalactic_navigation`, un seul rang disponible et un seul niveau (pas de
-nouvelle courbe de vitesse). Le prérequis de niveau 5 vient de la définition réelle
-`vector_propulsion:superior`, et le calcul des prérequis reste celui du catalogue.
-La disponibilité d’un rang doit être partagée par le catalogue, les commandes,
-les bons de recherche et les pages de détail/du guide. Aujourd’hui
-`GameCatalog::withTier` applique chacun des trois rangs par défaut et
-`ColonyView` les rend tous ; masquer deux cartes sans bloquer leur devis et
-leur achat ne garantirait pas une recherche unique. Le droit de départ doit
-exiger le niveau **acquis**, pas simplement placé en file.
+Le compte conserve sa recherche `intergalactic_navigation` au rang Basique. Son premier niveau reste lié au prix de Propulsion Supérieure 5. À vitesse ×1, avant laboratoire, cette propulsion coûte 366 509 unités pondérées et dure 14 013 s. La Navigation garde ce budget et ses 12 h de calibration. Le profil de spécialisation de la propulsion et le profil majeur de la Navigation et de l’ingénierie navale augmentent tous de 35 % par palier jusqu’au niveau 5. L’ingénierie navale Supérieure passe par exemple de 1 407 à 4 671 s entre les niveaux 1 et 5.
+
+Les niveaux 2 à 5 reprennent provisoirement ce profil majeur pour les matériaux et la durée. Pour chaque niveau, le budget de départ est multiplié par 1,35 puissance (niveau − 1), puis arrondi au supérieur. L’hydrogène absorbe le reliquat de la recette. Les durées et taxes ci-dessous sont celles du devis ×1 sans réduction, avec l’arrondi existant à la seconde supérieure et 100 unités d’électricité par minute commencée.
+
+| Niveau | Métal | Nano | Antimatière | Hydrogène | Électricité | Durée de recherche | Temps entre portes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 44 425 | 33 319 | 11 106 | 55 535 | 72 000 | 12 h | ×1 |
+| 2 | 59 974 | 44 980 | 14 993 | 74 976 | 97 300 | 16 h 12 min 1 s | ×0,75 |
+| 3 | 80 965 | 60 723 | 20 241 | 101 213 | 131 300 | 21 h 52 min 13 s | ×0,5625 |
+| 4 | 109 303 | 81 977 | 27 325 | 136 636 | 177 200 | 29 h 31 min 29 s | ×0,421875 |
+| 5 | 147 559 | 110 669 | 36 889 | 184 456 | 239 200 | 39 h 51 min 30 s | ×0,31640625 |
+
+Le N2 offre le premier gain de 25 % après le déblocage. Le N3 économise encore 18,75 points du temps initial et laisse un peu plus de la moitié de la traversée. Le N4 passe sous cette moitié avec 14,0625 points supplémentaires. Le N5 ramène le trajet entre portes sous le tiers avec 10,546875 points de plus. Le coût augmente alors que le gain absolu diminue. Cette progression conserve l’intérêt d’une base dans la galaxie cible. Vérifier ce compromis sur dev avant validation définitive.
+
+Pour un vol, le calcul pondère la traversée avant l’arrondi et le minimum de la durée totale. Pour un convoi, le temps de traversée conserve son minimum habituel et s’ajoute aux 30 minutes locales par sens. Les replis utilisent le niveau figé au départ, avec le niveau 1 par défaut pour les anciens trajets.
+
+## Mesures historiques du 4 décembre
 
 Échantillon calculé sur le catalogue versionné : un vaisseau, vitesse de mission
 100 %, sans boost, exploration de l’entrée de système pour la sonde, départ et

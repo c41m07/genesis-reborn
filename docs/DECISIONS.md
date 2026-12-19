@@ -1,5 +1,13 @@
 # Décisions et ambiguïtés — 21 octobre 2026
 
+## Navigation, production et affichage du catalogue — 19 décembre 2026
+
+Le propriétaire porte la recherche Navigation intergalactique à cinq niveaux sur son rang Basique. Le premier ouvre les corridors aux missions autorisées et aux convois de Bourse. Les quatre suivants réduisent chacun de 25 % la durée entre portes par rapport au précédent. La distance, le carburant, les portions locales et les vols engagés restent inchangés. Le [barème des niveaux 2 à 5](NAVIGATION_INTERGALACTIQUE.md#progression-et-barème-provisoire) reprend provisoirement la courbe des recherches majeures. Il reste à valider après observation sur dev.
+
+Les bâtiments qui produisent une ressource, électricité comprise, s’arrêtent au niveau 50 en Basique et en Intermédiaire. Les ordres payés vont à leur terme et les niveaux acquis restent en place. Aucun autre plafond ne change.
+
+Dans Bâtiments et Recherche, « Masquer les éléments maxés » est un filtre facultatif par rang, désactivé par défaut. Il tient compte des niveaux livrés. Les commandes restent accessibles dans la file.
+
 ## Limite des rencontres pirates et choix de l’escorte — 16 décembre 2026
 
 À la demande du propriétaire, remplacer le plafond fixe de 5 000 unités par la limite de flotte de l’univers pour le total pirates et escorte. Conserver les effectifs du rapport de reconnaissance ; en déduire la place disponible pour l’escorte dès sa préparation. Refuser les dépassements sans tronquer la sélection. Les cargos et les vaisseaux de colonisation ne font pas partie de cette sélection, pas plus que les satellites solaires et les récolteurs d’hydrogène. Cette restriction ne vise pas le transport, le stationnement ou la colonisation hors campagne.

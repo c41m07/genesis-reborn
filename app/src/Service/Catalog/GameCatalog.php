@@ -277,6 +277,8 @@ final class GameCatalog
         }
         // Un catalogue historique peut ne pas contenir cette recherche.
         if (isset($config['catalog']['technologies'][Universe::NAVIGATION])) {
+            // Une ancienne surcharge du niveau unique ne doit ni bloquer le N2 ni ouvrir un N6.
+            $config['catalog']['technologies'][Universe::NAVIGATION]['max_level'] = $this->get('technologies', Universe::NAVIGATION)['max_level'];
             $config['catalog']['technologies'][Universe::NAVIGATION]['available_in_universe'] = $config['features'][Universe::NAVIGATION];
         }
         return $config;
@@ -317,7 +319,7 @@ final class GameCatalog
         $factor=self::tierFactor($tier);
         $definition['_tier']=$tier;
         $definition['_tier_factor']=$factor;
-        $definition['_tier_label'] = count(self::availableTiers($definition)) === 1 ? 'Niveau unique' : $this->tiers()[$tier]['label'];
+        $definition['_tier_label'] = $this->tiers()[$tier]['label'];
         $tierMaxLevels = $definition['tier_max_levels'] ?? [];
         if (array_key_exists($tier, $tierMaxLevels)) {
             // Le guide distingue les rangs sans plafond par l’absence de la clé.
@@ -444,6 +446,11 @@ final class GameCatalog
             $recipe = $definition['costs_base'] ?? [];
             $recipeValue = self::materialValue($recipe);
             $budget = self::materialValue($reference);
+            // Seul le premier niveau reprend exactement le prix du prérequis.
+            $profile = $allowResearchBalance ? $this->researchBalanceProfile($definition) : null;
+            if ($level > 1 && $profile !== null) {
+                $budget = ceil($budget * self::growthMultiplier($level, $profile['cost']));
+            }
             if ($recipeValue <= 0 || !is_finite($recipeValue) || ($recipe['hydrogen'] ?? 0) <= 0 || !is_finite($budget) || $budget >= PHP_INT_MAX) {
                 throw new \DomainException('Une recette de recherche liée doit définir un budget et une part d’hydrogène valides.');
             }

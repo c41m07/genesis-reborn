@@ -117,7 +117,7 @@ final class QueueService
                 $level = (int) ($group === 'buildings' ? $buildings[$slug][$tier] ?? 0 : $technologies[$slug][$tier] ?? 0) + 1;
                 foreach ($queue as $item) {
                     if ($item->itemSlug === $slug && $item->tier === $tier) {
-                        $level = ($item->itemLevel ?? 0) + 1;
+                        $level = max($level, ($item->itemLevel ?? 0) + 1);
                         $previousLevel = $item;
                     }
                 }
@@ -209,6 +209,9 @@ final class QueueService
             throw new \DomainException('Reconstruction indisponible.');
         }
         $definition = $this->catalog->getTierForUniverse($membership->universe, $group, $slug, $tier);
+        if ($queueType !== 'shipyard' && $level > ($definition['effect']['tier_max_levels'][$tier] ?? $definition['max_level'] ?? PHP_INT_MAX)) {
+            throw new \DomainException('Niveau maximum atteint.');
+        }
         $buildings = $this->repo->levelsByTier(PlanetBuilding::class, ['planet' => $planet]);
         $technologies = $this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $membership]);
         $plan = $this->calculator->calculateQueuePlan($definition, $group, $level, 1, $buildings, $this->catalog->forUniverse($membership->universe), $technologies);

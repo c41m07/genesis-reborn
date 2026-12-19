@@ -230,6 +230,9 @@ final class CatalogBalanceService
     {
         $curves = $this->catalog->rules()['progression_curves'] ?? [];
         $fields = [];
+        if ($group === 'technologies' && $definition['slug'] === Universe::NAVIGATION) {
+            $fields['max_level'] = 'Le nombre de niveaux de Navigation intergalactique est fixé par le catalogue commun.';
+        }
         $durationCurve = match ($group) {
             'buildings' => 'building_duration',
             'technologies' => 'research_duration',

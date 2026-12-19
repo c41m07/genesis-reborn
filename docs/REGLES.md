@@ -137,6 +137,10 @@ Les bonus continus du catalogue utilisent des contributions par niveau proportio
 Les fiches de recherche et de bâtiments distinguent l’effet acquis, la projection après les niveaux déjà en file de la famille et celle du niveau proposé. Les fiches de vaisseaux et de défenses distinguent la base propre au rang des valeurs avec les bonus acquis. Le carburant affiché par vaisseau est un coefficient et non le devis complet d’une mission. Le wiki présente un barème de référence généré depuis les règles du catalogue. Les valeurs personnelles et effets des réglages d’univers se lisent sur les fiches et les devis en jeu.
 
 
+Les quatre extracteurs et la centrale (champ `production_resource`) ont un plafond de **50 par rang Basique et Intermédiaire**. Une nouvelle commande tient compte des niveaux déjà en file. Le rang Supérieur, les stockages et les autres bâtiments gardent leurs propres règles. Une commande déjà payée est livrée même au-delà de 50. La production tient compte du niveau réellement acquis.
+
+Dans Bâtiments et Recherche, **Masquer les éléments maxés** masque chaque rang dont le niveau acquis atteint ou dépasse son plafond. Le dernier niveau encore en file reste visible. Ce choix se mémorise par rubrique, indépendamment de la vue condensée et des éléments verrouillés.
+
 Pour les quatre extracteurs, la centrale, les cinq dépôts, le laboratoire, le chantier et le bunker, la hausse des matériaux est de 10 % aux niveaux 2–10, puis 9 %, 8 %, 7 %, 6 %, 5 %, 4 %, 3 % et 2 % par tranches de dix niveaux. Dès le niveau 91, elle vaut 1 %. La durée de construction suit sa courbe propre.
 
 Pour chaque rang, la contribution de L niveaux vaut sa base par niveau × L × (1 + taux)^L. Les taux T1/T2/T3 valent 0,25 %, 0,5 % et 1 %. La production industrielle additionne les contributions, avec les facteurs de production 1 / 1,5 / 2,25. Pour l’électricité des quatre extracteurs, on applique la même formule à la consommation de base, avec les mêmes facteurs de rang et des taux propres de 0,125 % en Basique, 0,0625 % en Intermédiaire et 0,03125 % en Supérieur. Les trois consommations s’additionnent. Le piège consomme 4 hydrogènes par antimatière effectivement produite. La capacité additionne les contributions des dépôts (poids 1 / 1,25 / 1,5625) aux 10 000 places initiales de la colonie.
@@ -1282,14 +1286,16 @@ L’ouverture d’une extension enregistre la liste des galaxies de départ (`st
 ## Navigation intergalactique — règle d’ouverture
 
 Lorsqu’elle est mise en service dans un univers, la recherche **Navigation
-intergalactique** se termine une seule fois après **Réseau de propulsion
+intergalactique** comporte cinq niveaux au rang Basique après **Réseau de propulsion
 interstellaire (Supérieur) niveau 5**. Le niveau en file ne donne aucun droit
 de départ ; une fois terminé, son accès est permanent pour toutes les colonies
 du joueur dans cet univers, mais un corridor doit être ouvert au départ.
-La recherche dure 12 h avant les modificateurs habituels du laboratoire et
+Le niveau 1 dure 12 h avant les modificateurs habituels du laboratoire et
 de l’univers. Ses matériaux ont la même valeur totale que le niveau 5 de Propulsion
 Supérieure, avec la recette propre à la Navigation. L’électricité reste
 calculée sur la durée du devis de Navigation.
+
+Pour les missions et les convois de Bourse, multiplier le seul temps brut entre les portes par **0,75 puissance (niveau acquis − 1)**. Du niveau 1 au niveau 5, les coefficients sont 1, 0,75, 0,5625, 0,421875 et 0,31640625. Les distances, les vitesses, le carburant, les temps locaux et les minimums restent inchangés. Le devis est revérifié au départ. L’aller et le retour conservent le trajet accepté même si une recherche se termine en vol. [Coûts et durées provisoires](NAVIGATION_INTERGALACTIQUE.md#progression-et-barème-provisoire).
 
 Sur une fiche de système inconnu, choisir un rang de sonde lance une exploration depuis la colonie active, y compris vers une autre galaxie. Le serveur vérifie la recherche, le corridor, le stock et le carburant au clic. Un refus ramène à la carte.
 
