@@ -100,6 +100,7 @@ final class ResourceMarketTest extends WebTestCase
     public function testAdminOpeningAndPlayerRoundTripThroughOutboxAndHandler(): void
     {
         [$admin, $home, $transport] = $this->fixture('MarketAdmin', true);
+        $admin->preferences['timezone'] = 'Asia/Tokyo';
         $advanced = new FleetShip();
         $advanced->fleet = $transport->fleet;
         $advanced->slug = 'transport';
@@ -149,6 +150,10 @@ final class ResourceMarketTest extends WebTestCase
         self::assertResponseRedirects('/bourse', 303);
         $crawler = $this->client->followRedirect();
         self::assertSelectorTextContains('.market-volumes', '2 000 Métal');
+        self::assertSelectorTextContains('[data-quote-expires]', '27/11 à 03:42:00 JST');
+        self::assertSelectorTextContains('[data-convoy-arrival]', '27/11 à 04:10 JST');
+        self::assertSelectorTextContains('[data-convoy-return]', '27/11 à 04:40 JST');
+        self::assertSelectorExists('[data-convoy-return] time[datetime="2026-11-26T19:40:00+00:00"]');
         self::assertSame($beforeMetal, $this->stock($home->id, 'metal'));
 
         $send = $crawler->selectButton('Confirmer et lancer les cargos')->form();
@@ -156,6 +161,13 @@ final class ResourceMarketTest extends WebTestCase
         self::assertResponseRedirects('/bourse', 303);
         $this->client->followRedirect();
         self::assertSelectorTextContains('.market-trip', 'Vers la station');
+        self::assertSelectorTextContains('.market-trip', '27/11 à 04:10 JST');
+        self::assertSelectorTextContains('.market-trip', '27/11 à 04:40 JST');
+        $this->em->find(Player::class, $admin->id)->preferences['timezone'] = 'Europe/Paris';
+        $this->em->flush();
+        $this->client->request('GET', '/bourse');
+        self::assertSelectorTextContains('.market-trip', '26/11 à 20:10 CET');
+        self::assertSelectorExists('.market-trip time[datetime="2026-11-26T19:10:00+00:00"]');
         $first = $this->em->getRepository(MarketTrade::class)->findOneBy(['membershipId' => $member->id]);
         self::assertSame($live['composition'], $first->ships);
         self::assertEqualsWithDelta($live['planetFuel'], $first->reservedFuel, 0.00001);

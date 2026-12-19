@@ -46,8 +46,13 @@
 {% if type=='research' %}<p class="muted">File commune à vos colonies de cet univers.{% if head %} Recherche en cours depuis {{ head.item.planet.name }}.{% endif %}</p>{% if research_parallel_count|default(0)>1 %}<p role="status">Les recherches déjà commencées se terminent. Les suivantes attendent dans la file commune.</p>{% endif %}{% endif %}
 {% if head %}<div class="operation-name"><strong>{{ head.label }}</strong><small>{% if head.item.itemLevel %}Niveau {{ head.item.itemLevel }}{% else %}× {{ head.item.quantity|quantity }}{% endif %}</small></div>
 {{ queueProgress }}
-{% if section == 'overview' and head.item.startedAt and not vacation %}
-<p class="muted">Fin prévue à <time datetime="{{ head.finish|date('c') }}">{{ head.finish|date('H:i', preferences.timezone) }}</time></p>
+{% if (section == 'overview' or catalogue) and head.item.startedAt and not vacation %}
+<p class="muted mb-0">
+    Fin prévue le <time datetime="{{ head.finish|date('c', 'UTC') }}">{{ head.finish|date('d/m à H:i T', preferences.timezone) }}</time>
+    {% if items|length > 1 %}
+        <br>Fin de file estimée le <time datetime="{{ (items|last).finish|date('c', 'UTC') }}">{{ (items|last).finish|date('d/m à H:i T', preferences.timezone) }}</time>
+    {% endif %}
+</p>
 {% endif %}
 <details class="queue-details"{% if catalogue %} open{% elseif section == 'overview' %} data-catalog-disclosure="colony-{{ type }}"{% endif %}><summary>{{ vacation?'Consulter':'Gérer' }} la file <span>({{ items|length }})</span></summary><div class="queue-detail-list">{% for row in items %}{% set q=row.item %}<div class="queue-detail-item"><span><strong>{{ row.label }}</strong><small>{% if q.itemLevel %}Niveau {{ q.itemLevel }}{% else %}× {{ q.quantity|quantity }}{% endif %} · {{ q.startedAt?(vacation?'En pause':'En cours'):'En attente' }}{% if not q.startedAt %} · {{ duration_label(row.duration) }} estimé{% endif %}{% if type=='research' %} · {{ q.planet.name }}{% endif %}</small></span>{% if not vacation %}<a class="text-button" href="{{ path('app_queue_cancel_preview',{id:planet.id,itemId:q.id,section:section}) }}" aria-label="Préparer l’annulation de {{ row.label }} et ses dépendances">Préparer l’annulation</a>{% endif %}</div>{% endfor %}<p>{{ vacation?'Les annulations et accélérations sont indisponibles pendant les vacances.':'Les annulations suppriment les niveaux dépendants, avec remboursement de 25 % des ressources de chaque commande annulée, dans la limite du stockage.' }}</p></div></details>
 {% else %}

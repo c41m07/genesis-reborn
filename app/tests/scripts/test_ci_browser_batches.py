@@ -38,6 +38,24 @@ class BrowserBatchTest(unittest.TestCase):
             plan(inventory, self.categories, {"first": 1}, full_suite=True)
         self.assertEqual(["first"], plan(inventory, self.categories, {"first": 1})[0][1])
 
+    def test_hall_uses_a_dedicated_fixture_in_full_and_targeted_runs(self):
+        inventory = self.inventory(["fleet.spec.mjs", "guild-hall.spec.mjs"])
+        for suite in inventory["suites"]:
+            suite["suites"][0]["specs"][0]["tests"][0]["projectName"] = "interactions"
+        categories = [{"category": "interactions", "label": "Flottes"}]
+        for full in (True, False):
+            jobs = plan(inventory, categories, {"fleet.spec.mjs": 1}, full_suite=full)
+            batches = {job["list"]: (paths, job.get("hall", False)) for job, paths, _ in jobs}
+            self.assertEqual(len(jobs), len(batches))
+            self.assertEqual({
+                "interactions-1.txt": (["fleet.spec.mjs"], False),
+                "guild-hall.txt": (["guild-hall.spec.mjs"], True),
+            }, batches)
+
+        inventory["suites"].pop()
+        with self.assertRaisesRegex(ValueError, "Hall"):
+            plan(inventory, categories, {"fleet.spec.mjs": 1})
+
     def test_empty_or_duplicate_selection_fails(self):
         for paths in ([], ["a", "a"]):
             with self.subTest(paths=paths), self.assertRaises(ValueError):

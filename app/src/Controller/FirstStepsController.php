@@ -33,7 +33,6 @@ final class FirstStepsController extends AbstractController
                 break;
             }
         }
-        $levels = $planet === null ? [] : $repo->levelsByTier(PlanetBuilding::class, ['planet' => $planet]);
 
         // La destination du remboursement n’est pas la colonie consultée pour les jalons.
         // Elle reste limitée aux mêmes planètes possédées déjà chargées plus haut.
@@ -46,13 +45,23 @@ final class FirstStepsController extends AbstractController
             }
         }
 
+        $planets = $membership->orderedColonies($planets);
+        $pending = $rewards->available($membership);
+        if ($pending && $rewardPlanet !== null) {
+            $preview = $view->refundPreview($membership, $planets, $rewardPlanet, $pending);
+            $levels = $preview['building_levels'][$planet->id] ?? [];
+            $pending = $preview['rewards'];
+        } else {
+            $levels = $planet === null ? [] : $repo->levelsByTier(PlanetBuilding::class, ['planet' => $planet]);
+        }
+
         return $this->render('player/first_steps.html.twig', [
             'training' => $view->progress($membership, $levels),
             'trainingMembership' => $membership,
             'trainingPlanet' => $planet,
             'rewardPlanet' => $rewardPlanet,
-            'rewardPlanets' => $membership->orderedColonies($planets),
-            'trainingRewards' => $rewards->available($membership),
+            'rewardPlanets' => $planets,
+            'trainingRewards' => $pending,
         ], new Response(headers: ['Cache-Control' => 'private, no-store']));
     }
 

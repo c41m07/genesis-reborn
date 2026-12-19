@@ -299,6 +299,10 @@ test('Convoi commercial : lancer les cargos et suivre leur route entre deux gala
     const preview = await estimation;
     expect(preview.status()).toBe(200);
     await expect(recap.locator('[data-market-wizard-target="fuel"]')).toHaveText(/\d.* H/);
+    for (const target of ['arrival', 'returnTime']) {
+        await expect(recap.locator('[data-market-wizard-target="'+target+'"]')).toHaveText(/\d{2}\/\d{2}.*\d{2}:\d{2}/);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await basic.press('Enter');
     await expect(page.getByRole('button', {name:'Vérifier la destination'})).toBeVisible();
     await page.getByLabel('Opération').selectOption('deposit');
@@ -316,6 +320,11 @@ test('Convoi commercial : lancer les cargos et suivre leur route entre deux gala
     await page.getByRole('button', { name: 'Calculer le devis' }).click();
     await page.getByRole('button', { name: 'Confirmer et lancer les cargos' }).click();
     await expect(page.locator('.market-trip')).toContainText('Vers la station');
+    const remaining = page.locator('.market-trip [data-countdown-target="time"]');
+    await expect(remaining).toHaveText(/\d+h \d+m \d+s/);
+    const initial = await remaining.innerText();
+    await expect(remaining).not.toHaveText(initial);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     for (const route of ['/flottes', '/planetes/' + home]) {
         await page.goto(route);
         const panel = page.locator('[data-live-region="active-flights"]');
@@ -399,7 +408,10 @@ test('Le devis distant affiche les deux traversées et fige leur durée au dépa
     const duration = Math.floor(seconds/3600)+' h '+Math.floor(seconds%3600/60)+' min '+seconds%60+' s';
     await expect(page.locator('.market-data').getByText(duration,{exact:true})).toBeVisible();
     const expires = Number(await page.locator('[data-quote-expires]').getAttribute('data-quote-expires'));
-    const eta = Date.parse(await page.locator('p:has-text("Retour estimé") time').getAttribute('datetime'))/1000;
+    const arrival = Date.parse(await page.locator('[data-convoy-arrival] time').getAttribute('datetime'))/1000;
+    const eta = Date.parse(await page.locator('[data-convoy-return] time').getAttribute('datetime'))/1000;
+    expect(eta - arrival).toBe(seconds);
+    expect(arrival).toBeGreaterThan(expires);
     expect(eta - (expires - 120)).toBeGreaterThanOrEqual(2 * seconds);
     expect(eta - (expires - 120)).toBeLessThan(2 * seconds + 15);
     await page.getByRole('button',{name:'Confirmer et lancer les cargos'}).click();

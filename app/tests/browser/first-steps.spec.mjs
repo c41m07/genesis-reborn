@@ -1030,6 +1030,16 @@ test('Premiers pas : remboursement plein conserve sa destination native et son d
         await reward.getByLabel('Colonie bénéficiaire').selectOption(String(second));
         await reward.getByRole('button', { name: 'Choisir cette colonie' }).click();
         const button = reward.getByRole('button', { name: 'Récupérer : Mine à ciel ouvert' });
+        await expect(button).toHaveAccessibleDescription(/libérez 96 métal\./);
+        const alternative = reward.locator('[data-reward-fit="'+origin+'"]');
+        await expect(alternative).toBeVisible();
+        await fallback.setViewportSize({width: 390, height: 900});
+        expect(await fallback.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+        await alternative.press('Enter');
+        await expect(reward.getByLabel('Colonie bénéficiaire')).toHaveValue(String(origin));
+        await expect(button).toHaveAccessibleDescription(/Place suffisante/);
+        expect(claimed()).toBe('0');
+        await fallback.goBack();
         await button.click();
         await expect(fallback).toHaveURL(url => url.searchParams.get('reward_planet') === String(second) && url.hash === '#training-reward-title');
         await expect(fallback.getByRole('alert')).toContainText('le lot reste en attente et rien n’a été perdu');

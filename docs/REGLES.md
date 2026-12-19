@@ -598,6 +598,10 @@ s’appliquent toujours. Les joueurs retrouvent les rotations dans Événements 
 - Fret : un Max par ressource conserve les autres chargements et tient compte du stock, du carburant réservé et de la soute libre. La limite de saisie de 100 000 000 par ressource est conservée.
 - Les quantités excessives sont réduites automatiquement, avec un message d’ajustement et une vérification serveur au moment de l’action. Les entrées négatives, non entières ou inconnues restent refusées ; un maximum nul ne permet pas d’achat ni de départ sans vaisseau.
 
+## Remboursements de Premiers pas
+
+Pour chaque lot en attente, le guide estime la place disponible sur les colonies du joueur dans son univers actif. Il indique les unités à libérer par ressource sur la destination choisie. Changer la destination ne modifie ni la colonie active ni les stocks. Chaque lot est évalué séparément. La récupération contrôle à nouveau la place et reste indivisible. Si les stocks ont changé et ne suffisent plus, le droit reste disponible.
+
 ## File de recherche commune
 
 Dans un même univers, toutes les colonies d’un joueur partagent une file de recherche plafonnée à 10 commandes au moment d’un ajout. Chaque ajout exige un laboratoire du même rang au niveau 1 ou plus sur la colonie choisie. Il paie ses coûts sur cette colonie et utilise ses bonus de laboratoire pour le devis. Les niveaux déjà en file sont pris en compte depuis toutes les colonies. Les recherches sont exécutées successivement ; la durée des nouvelles commandes suit les bonus du laboratoire d’origine, jamais celui de la colonie affichée.
@@ -1295,7 +1299,7 @@ de l’univers. Ses matériaux ont la même valeur totale que le niveau 5 de Pro
 Supérieure, avec la recette propre à la Navigation. L’électricité reste
 calculée sur la durée du devis de Navigation.
 
-Pour les missions et les convois de Bourse, multiplier le seul temps brut entre les portes par **0,75 puissance (niveau acquis − 1)**. Du niveau 1 au niveau 5, les coefficients sont 1, 0,75, 0,5625, 0,421875 et 0,31640625. Les distances, les vitesses, le carburant, les temps locaux et les minimums restent inchangés. Le devis est revérifié au départ. L’aller et le retour conservent le trajet accepté même si une recherche se termine en vol. [Coûts et durées provisoires](NAVIGATION_INTERGALACTIQUE.md#progression-et-barème-provisoire).
+Pour les missions et les convois de Bourse, multiplier le seul temps brut entre les portes par **0,75 puissance (niveau acquis − 1)**. Du niveau 1 au niveau 5, les coefficients sont 1, 0,75, 0,5625, 0,421875 et 0,31640625. Les distances, les vitesses, le carburant, les temps locaux et les minimums restent inchangés. Le devis est revérifié au départ. L’aller et le retour conservent le trajet accepté même si une recherche se termine en vol. [Coûts et durées validés](NAVIGATION_INTERGALACTIQUE.md#progression-et-barème-validé).
 
 Sur une fiche de système inconnu, choisir un rang de sonde lance une exploration depuis la colonie active, y compris vers une autre galaxie. Le serveur vérifie la recherche, le corridor, le stock et le carburant au clic. Un refus ramène à la carte.
 

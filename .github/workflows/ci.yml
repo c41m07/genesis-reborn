@@ -164,6 +164,7 @@ jobs:
           CATEGORY: ${{ matrix.category }}
           TEST_LIST: ${{ matrix.list }}
           BROWSER_PERSISTENCE: '1'
+          GUILD_HALL_BROWSER_FIXTURE: ${{ matrix.hall && '1' || '0' }}
           BROWSER_REFERENCE_DIR: ${{ runner.temp }}/browser-reference
         run: make test-browser BROWSER_ARGS="--project=$CATEGORY --test-list=$BROWSER_REFERENCE_DIR/batches/$TEST_LIST"
 

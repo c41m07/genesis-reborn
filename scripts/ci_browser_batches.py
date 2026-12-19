@@ -44,6 +44,21 @@ def plan(inventory, categories, weights, *, full_suite=False):
         costs = files[name]
         if not costs:
             raise ValueError(f"Aucun scénario découvert dans {name}.")
+        # Le barème synthétique du Hall doit rester isolé des autres interactions.
+        if name == "interactions":
+            hall = "guild-hall.spec.mjs"
+            if hall not in costs:
+                raise ValueError("Recette du Hall absente de l’inventaire Playwright.")
+            jobs.append(({
+                **category,
+                "label": "Hall de guilde",
+                "part": 1,
+                "total": 1,
+                "list": "guild-hall.txt",
+                "hall": True,
+            }, [hall], costs.pop(hall)))
+            if not costs:
+                continue
         count = min(MAX_BATCHES, len(costs), max(1, math.ceil(sum(costs.values()) / TARGET_SECONDS)))
         batches = [[] for _ in range(count)]
         loads = [0.0] * count

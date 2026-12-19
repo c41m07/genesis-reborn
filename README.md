@@ -24,7 +24,7 @@ Le tableau décrit les parcours du dépôt. Leur disponibilité peut dépendre d
 
 Dans les compositions de flotte, **0** à côté de **Max** vide uniquement la quantité du rang choisi. En [campagne pirate](docs/CAMPAGNE_PIRATE_PILOTE_LOCAL.md#choix-de-lescorte), l’escorte partage la limite de l’univers avec les pirates. Les cargos, colonisateurs, satellites et récolteurs d’hydrogène sont exclus de l’escorte. Pour [Voraclys](docs/VORACLYS.md), la préparation affiche la durée de l’aller et l’hydrogène nécessaire à toute la mission avant le devis, avec JavaScript.
 
-Dans Bâtiments et Recherche, ouvrez **Affichage** pour masquer les rangs arrivés à leur plafond. Les extracteurs et la centrale acceptent jusqu’à 50 niveaux en Basique et en Intermédiaire. La [Navigation intergalactique](docs/NAVIGATION_INTERGALACTIQUE.md#progression-et-barème-provisoire) ouvre les traversées au niveau 1 et les accélère jusqu’au niveau 5, y compris pour les convois de Bourse.
+Dans Bâtiments et Recherche, ouvrez **Affichage** pour masquer les rangs arrivés à leur plafond. Les extracteurs et la centrale acceptent jusqu’à 50 niveaux en Basique et en Intermédiaire. La [Navigation intergalactique](docs/NAVIGATION_INTERGALACTIQUE.md#progression-et-barème-validé) ouvre les traversées au niveau 1 et les accélère jusqu’au niveau 5, y compris pour les convois de Bourse.
 
 ## Installer le jeu sur mobile
 
