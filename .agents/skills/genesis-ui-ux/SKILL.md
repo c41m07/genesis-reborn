@@ -5,7 +5,10 @@ description: "Auditer ou harmoniser l’UI et l’UX de Genesis Reborn à partir
 
 # UX/UI de Genesis Reborn
 
-Répondre en français. Partir du jeu existant et de l’objectif du joueur, pas d’une interface idéale sans contraintes. Un audit ou une demande de maquettes n’autorise ni modification de l’application, ni action de jeu, ni publication. Implémenter séparément seulement après validation de la direction, ou si le joueur a déjà choisi et demandé le changement précis. Respecter `AGENTS.md` et conserver le travail en cours.
+- Identifier l’objectif du joueur et la preuve observable de réussite. Vérifier que les sources de design et les décisions s’appliquent à l’écran et à la version étudiés.
+- Comparer la page réelle à rôle, état et dimensions équivalents. Distinguer les observations des hypothèses et préciser les limites d’accès.
+- Si une méthode échoue, en essayer une autre dans le même périmètre et terminer les vérifications possibles. Demander l’accord du propriétaire avant de remplacer le livrable prévu.
+- Un audit ou une maquette n’autorise ni action de jeu, ni modification du code, ni publication. Pour une correction demandée, vérifier le résultat sur le parcours réel.
 
 ## Retrouver l’identité réelle
 
@@ -17,7 +20,7 @@ Répondre en français. Partir du jeu existant et de l’objectif du joueur, pas
 
 1. Prendre une référence de la vraie page et d’un écran comparable. Noter route, version/surface, rôle, thème, colonie/univers utile, état et dimensions **réelles du viewport CSS**. Commencer à **1920 × 1080** pour une revue ou maquette desktop, sauf taille demandée ; préciser recadrage, export ou échelle sans les faire passer pour la taille du viewport. Si accès, taille ou rendu indisponibles, qualifier la limite et ne pas inventer de capture.
 2. Rejouer le geste qui motive la demande. Selon le risque, montrer état nominal, vide, attente, refus/erreur et retour après action ; pour actions persistantes, seulement sur copie autorisée à données synthétiques. Comparer : repère dans le shell, hiérarchie titres/actions, taille et rythme des textes, densité et alignements, usage cyan/or, lisibilité des coûts/temps, lisibilité des statuts et focus, intérêt des illustrations, comportement tactile et menus/panneaux qui masquent une action. Distinguer **constat vérifié**, **risque à vérifier** et **préférence** ; indiquer preuve, impact et ce qui marche déjà.
-3. Pour une demande de conception, livrer la **référence actuelle** et **deux propositions** réellement distinctes sur le même scénario, avec leur compromis et une recommandation. Garder les mêmes données fictives, les mêmes fonctions utiles et le même viewport pour comparer ; par exemple continuité plus structurée d’un côté, priorité visuelle différente de l’autre. Étiqueter séparément capture réelle, maquette et prototype. Ne pas annoncer une validation ou un lien Figma absent. Présenter la décision à prendre sans refaire tout le site.
+3. Pour une demande de conception, montrer la référence actuelle et comparer les options utiles sur le même scénario. Préciser leurs compromis et le choix recommandé. Identifier les captures réelles, les maquettes et les prototypes, ainsi que les limites de vérification.
 
 ## Recette et livraison
 
