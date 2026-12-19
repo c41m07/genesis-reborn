@@ -49,10 +49,10 @@ test('Les rangs bâtiments partagent une carte accessible et conservent les filt
     await page.locator('article.universe-card').first().getByRole('button').click();
     await expect(page).toHaveURL(/planetes\/\d+$/);
     const path = new URL(page.url()).pathname, planet = Number(path.split('/').pop());
-    prepareOwnedColony(process.env.BROWSER_ROUTER, email, { stock: 200000, showLockedItems: true });
+    prepareOwnedColony(process.env.BROWSER_ROUTER, email, { stock: 30000, showLockedItems: true });
     const sql = query => runIsolatedSql(process.env.BROWSER_ROUTER, query);
-    // Le niveau 260 garde un prix en millions avec la répartition validée des coûts.
-    sql(`INSERT INTO planet_building (planet_id,slug,tier,level) VALUES (${planet},'power_plant','basic',260),(${planet},'lab','basic',5)`);
+    // Le stock suffit pour ouvrir l’Intermédiaire, mais pas pour acheter le dernier niveau Basique.
+    sql(`INSERT INTO planet_building (planet_id,slug,tier,level) VALUES (${planet},'power_plant','basic',49),(${planet},'lab','basic',5)`);
     sql(`INSERT INTO player_technology (player_universe_id,slug,tier,level) SELECT owner_id,'engineering_foundations','basic',5 FROM planet WHERE id=${planet}`);
     // La recherche est partagée dans l’univers ; elle ouvre ici le rang Intermédiaire local.
     sql(`INSERT INTO player_technology (player_universe_id,slug,tier,level) SELECT owner_id,'engineering_foundations','intermediate',5 FROM planet WHERE id=${planet}`);
@@ -64,16 +64,16 @@ test('Les rangs bâtiments partagent une carte accessible et conservent les filt
     const toggle = page.getByRole('switch', { name: 'Afficher les éléments verrouillés' });
     await expect(page.locator('.building-card')).toHaveCount(13);
     await expect(family.getByRole('tab')).toHaveCount(3);
-    await expect(family.locator('.building-rank-tabs .building-rank-level')).toHaveText(['Niv. 260', 'Niv. 0', 'Niv. 0']);
+    await expect(family.locator('.building-rank-tabs .building-rank-level')).toHaveText(['Niv. 49', 'Niv. 0', 'Niv. 0']);
     await expect(tab('superior').locator('.building-rank-level')).toHaveClass(/is-empty/);
     await expect(tab('superior').locator('.building-rank-level')).toHaveCSS('color', 'rgb(255, 163, 163)');
     await expect(tab('superior')).toHaveAccessibleDescription(/Niveau 0.*Rang verrouillé/);
     await expect(tab('basic')).toHaveAttribute('aria-selected', 'true');
-    await expect(panel('basic').locator('.catalogue-level-badge')).toHaveText('Niv. 260');
+    await expect(panel('basic').locator('.catalogue-level-badge')).toHaveText('Niv. 49');
     await expect(tab('basic').locator('.building-rank-up')).toHaveCount(0);
     await expect(tab('basic')).toHaveAccessibleDescription(/Ressources insuffisantes/);
     await expect(family.locator('.card-stock-badge, .tier-label')).toHaveCount(0);
-    await expect(panel('basic').locator('.costs')).toContainText('1,06 M');
+    await expect(panel('basic').locator('.costs')).toContainText('48,91 k');
     await expect(panel('basic').locator('.costs > span').first()).toHaveAttribute('aria-label', /Métal : [\d ]+/);
     await expect(panel('basic').getByRole('button',{name:/^Il manque :.*Métal : [\d ]+/})).toBeDisabled();
     await expect(panel('basic').locator('.catalog-card-art img')).toHaveCSS('filter','none');
@@ -251,12 +251,22 @@ test('Les rangs bâtiments partagent une carte accessible et conservent les filt
             await expect(panel('superior').locator('.catalog-card-art img')).toHaveCSS('filter','none');
         }
     }
-    sql(`INSERT INTO planet_building (planet_id,slug,tier,level) VALUES (${planet},'power_plant','intermediate',25)`);
+    // Le rang Supérieur conserve un prix en millions et la centrale historique reste acquise.
+    sql(`UPDATE planet_building SET level=260 WHERE planet_id=${planet} AND slug='power_plant' AND tier='basic';
+        INSERT INTO planet_building (planet_id,slug,tier,level) VALUES
+        (${planet},'power_plant','intermediate',25),(${planet},'power_plant','superior',260)`);
     sql(`INSERT INTO player_technology (player_universe_id,slug,tier,level) SELECT owner_id,'engineering_foundations','superior',5 FROM planet WHERE id=${planet}`);
     await page.goto(`${path}?section=buildings#item-power_plant-superior`);
     await page.reload();
     await expect(panel('superior').locator('.catalog-card-art img')).toHaveCSS('filter','none');
     await expect(panel('superior').locator('.card-body>form')).toHaveCount(1);
+    await expect(panel('superior').locator('.costs > [data-resource=metal]')).toHaveAttribute('aria-label', 'Métal : 66 398 671 · Manque 66 368 671 Métal');
+    await expect(panel('superior').locator('.costs')).toContainText('66,40 M');
+    await tab('basic').click();
+    await expect(tab('basic')).toHaveAccessibleDescription(/Niveau maximum atteint/);
+    await expect(panel('basic').locator('.catalogue-level-badge')).toHaveText('Max. 260');
+    await expect(panel('basic').locator('.catalogue-family-mark')).toContainText('Niveau max');
+    await expect(panel('basic').locator('.card-body>form')).toHaveCount(0);
     expect(errors).toEqual([]);
 });
 
