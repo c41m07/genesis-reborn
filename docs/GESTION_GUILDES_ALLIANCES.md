@@ -323,4 +323,6 @@ guilde clôt les autres demandes du joueur dans cet univers. La migration
 
 Le Dock du Hall permet de sélectionner plusieurs types de coques et leurs quantités à quai sur une colonie, puis de choisir un rang cible commun. Le devis détaille chaque lot et le total à débiter avant confirmation. Dans « Opérations du Hall » et sur la page du Dock, le commandant retrouve ses douze prochains lots, toutes colonies confondues, classés par échéance. « Voir toutes mes modernisations » ouvre la liste complète, la récupération et les remises récentes. [Règles de modernisation](REGLES.md#modernisation-des-flottes-au-hall).
 
+La suite CI complète et la sélection « Flottes et interactions » exécutent le fichier `guild-hall.spec.mjs` dans un lot « Hall de guilde » dédié. Seul ce lot active `GUILD_HALL_BROWSER_FIXTURE=1`. Le planificateur échoue si le fichier manque dans l’inventaire. La configuration synthétique reste limitée à la pile jetable. Pour rejouer le lot entier en local, lancer `GUILD_HALL_BROWSER_FIXTURE=1 BROWSER_PERSISTENCE=1 make test-browser BROWSER_ARGS="guild-hall.spec.mjs"`.
+
 La recette du Dock utilise un Hall et un barème synthétiques dans la pile navigateur isolée. Depuis la racine du dépôt, lancer `GUILD_HALL_BROWSER_FIXTURE=1 make test-browser BROWSER_ARGS='guild-hall.spec.mjs --grep "Dock du Hall"'`.

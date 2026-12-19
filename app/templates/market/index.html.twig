@@ -1,4 +1,7 @@
 {% extends 'base.html.twig' %}
+{% macro deadline(instant, zone, seconds = false) -%}
+    <time datetime="{{ instant|date('c', 'UTC') }}">{{ instant|date(seconds ? 'd/m à H:i:s T' : 'd/m à H:i T', zone) }}</time>
+{%- endmacro %}
 {% block title %}Bourse de ressources · Genesis Reborn{% endblock %}
 {% block body %}
 <div class="market-space market-review">
@@ -67,7 +70,7 @@
                 {% if quote %}
                     {% set q = quote.details %}
                     <h3>{{ operations[q.operation] }}</h3>
-                    <p class="desk-quote-status" role="status" data-quote-expires="{{ quote.expires }}">Devis valable jusqu’à {{ quote.expires|date('H:i:s', zone) }} · {{ zone }}</p>
+                    <p class="desk-quote-status" role="status" data-quote-expires="{{ quote.expires }}">Confirmer avant le {{ _self.deadline(quote.expires, zone, true) }}</p>
                     {% if q.operation != 'barter' %}
                         <p>{{ q.quantity|quantity(0) }} {{ labels[q.pay] }}{% if q.operation in ['buy','sell'] %} · {{ q.operation == 'buy' ? 'À payer' : 'Produit net de la vente' }} : <strong>{{ (q.creditCents / 100)|number_format(2, ',', ' ') }} crédits</strong> (frais de {{ fee }} % inclus){% endif %}.</p>
                     {% else %}
@@ -86,8 +89,13 @@
                         <div><dt>Hydrogène du trajet, hors fret</dt><dd>{{ (q.oneWayFuel * 2)|number_format(2, ',', ' ') }} H · dont {{ q.planetFuel|number_format(2, ',', ' ') }} H sur la colonie</dd></div>
                         {% if q.operation == 'barter' %}<div><dt>Quantité avant frais</dt><dd>{{ q.before_fee|number_format(0, ',', ' ') }} {{ labels[q.receive] }}</dd></div>{% endif %}
                     </dl>
-                    {% set estimatedReturn = utcNow|date_modify('+' ~ (2 * q.legSeconds) ~ ' seconds') %}
-                    <p>Le devis ne réserve rien. {{ {barter:'Le départ fige le taux du troc et réserve les ressources à recevoir.', buy:'Les crédits sont débités et la marchandise est réservée au départ.', sell:'Le départ fixe le prix. Les crédits sont versés à l’arrivée à la station.', deposit:'Les ressources rejoignent votre dépôt à l’arrivée à la station.', collect:'Le lot est réservé dans votre dépôt au départ et livré à la colonie au retour.'}[q.operation] }} Retour estimé à <time datetime="{{ estimatedReturn|date('c', 'UTC') }}">{{ estimatedReturn|date('H:i T', zone) }}</time> si vous partez maintenant.</p>
+                    {% set estimatedArrival = utcNow.timestamp + q.legSeconds %}
+                    <p>Le devis ne réserve rien. {{ {barter:'Le départ fige le taux du troc et réserve les ressources à recevoir.', buy:'Les crédits sont débités et la marchandise est réservée au départ.', sell:'Le départ fixe le prix. Les crédits sont versés à l’arrivée à la station.', deposit:'Les ressources rejoignent votre dépôt à l’arrivée à la station.', collect:'Le lot est réservé dans votre dépôt au départ et livré à la colonie au retour.'}[q.operation] }}</p>
+                    <div class="mb-3">
+                        <strong>Pour un départ le {{ _self.deadline(utcNow, zone) }}</strong>
+                        <p class="mb-0" data-convoy-arrival>Arrivée à la station le {{ _self.deadline(estimatedArrival, zone) }}</p>
+                        <p class="mb-0" data-convoy-return>Retour estimé le {{ _self.deadline(estimatedArrival + q.legSeconds, zone) }}</p>
+                    </div>
                     <form method="post" class="market-actions">
                         <input type="hidden" name="_token" value="{{ csrf_token('market_' ~ member.id) }}">
                         <input type="hidden" name="quote_key" value="{{ quote.key }}">
@@ -107,7 +115,7 @@
         {% if market and market.enabled %}
             <ol class="market-timeline">
                 <li><strong>Départ de la colonie</strong><span>Les cargos quittent la colonie.</span></li>
-                <li><strong>Arrivée à {{ stationCoordinate }}</strong><span>Les cargos chargent ou livrent le lot à l’échéance du devis.</span></li>
+                <li><strong>Arrivée à {{ stationCoordinate }}</strong><span>Les cargos chargent ou livrent le lot à leur arrivée à la station.</span></li>
                 <li><strong>Retour à la colonie</strong><span>Le retour prend la même durée que l’aller.</span></li>
                 <li><strong>Déchargement</strong><span>Le surplus rejoint votre inventaire dans une boîte à ouvrir sous 24 h.</span></li>
             </ol>
@@ -119,7 +127,17 @@
                     <strong>Convoi n°{{ trade.id }} · {{ stationLabels[trade.station] }} · {{ statusLabels[trade.status]|default('État historique') }}</strong>
                     {% if trade.operation != 'barter' %}<span>{{ operations[trade.operation] }} · {{ max(trade.payQuantity, trade.receiveQuantity)|quantity(0) }} {{ labels[trade.payResource] }}{% if trade.creditCents %} · {{ (trade.creditCents / 100)|number_format(2, ',', ' ') }} crédits{% endif %}{{ trade.recalled ? ' · Rappelé' : '' }}</span>{% else %}
                     <span>{{ trade.payQuantity|number_format(0, ',', ' ') }} {{ labels[trade.payResource] }} → {{ trade.receiveQuantity|number_format(0, ',', ' ') }} {{ labels[trade.receiveResource] }}{{ trade.recalled ? ' · Rappelé, sans échange' : '' }}</span>{% endif %}
-                    {% if trade.dueAt %}<span>Arrivée prévue le <time datetime="{{ trade.dueAt|date('c', 'UTC') }}">{{ trade.dueAt|date('d/m à H:i T', zone) }}</time></span>{% endif %}
+                    {% if trade.dueAt %}
+                        <span>{{ trade.status == 'outbound' ? 'Arrivée à la station' : 'Retour à la colonie' }} le {{ _self.deadline(trade.dueAt, zone) }}</span>
+                        <span data-controller="countdown" data-countdown-end-value="{{ trade.dueAt|date('c', 'UTC') }}"
+                              data-countdown-now-value="{{ utcNow|date('c', 'UTC') }}" data-countdown-refresh-value="false"
+                              data-countdown-ended-label-value="Finalisation…">
+                            Temps restant · <strong data-countdown-target="time">{{ duration_label(max(0, trade.dueAt.timestamp - utcNow.timestamp)) }}</strong>
+                        </span>
+                        {% if trade.status == 'outbound' %}
+                            <span>Retour estimé le {{ _self.deadline(trade.dueAt.timestamp + trade.legSeconds, zone) }}</span>
+                        {% endif %}
+                    {% endif %}
                 </div>
                 {% if trade.status == 'outbound' and trade.dueAt > utcNow %}
                     <form method="post">

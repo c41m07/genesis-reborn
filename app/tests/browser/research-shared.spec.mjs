@@ -73,6 +73,10 @@ test('Une recherche ajoutée depuis une autre colonie rejoint la même file et l
     expect(queryIsolatedSql(project, `SELECT item_level FROM queue_item WHERE planet_id=${two} AND queue_type='research'`)).toBe('2');
     await openQueue();
     await expect(queue.locator('.queue-detail-item')).toHaveCount(2);
+    const deadlines = queue.locator('.catalog-follow-panel > p time');
+    await expect(deadlines).toHaveCount(2);
+    await expect(deadlines.first()).toHaveText(/\d{2}\/\d{2} à \d{2}:\d{2}/);
+    expect(Date.parse(await deadlines.last().getAttribute('datetime'))).toBeGreaterThan(Date.parse(await deadlines.first().getAttribute('datetime')));
     await expect(queue.locator('.queue-detail-item').nth(0)).toContainText('En cours · Aster');
     await expect(queue.locator('.queue-detail-item').nth(1).locator('small'))
         .toHaveText(/^Niveau 2 · En attente · (?:\d+ (?:j|h|min|s) ?)+ estimé · Beryl$/);
