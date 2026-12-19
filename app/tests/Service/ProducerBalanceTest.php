@@ -53,6 +53,9 @@ final class ProducerBalanceTest extends TestCase
         $fixture=ProducerBalanceReference::fixture();
         foreach($fixture['definitions'] as $slug=>$expected){
             $actual=$this->catalog->get('buildings',$slug);
+            // Vérifier séparément les plafonds ajoutés depuis la référence du 9 novembre.
+            self::assertSame(['basic' => 50, 'intermediate' => 50], $actual['tier_max_levels'], $slug);
+            unset($actual['tier_max_levels']);
             // Les prérequis du 15 novembre sont vérifiés sur les 150 profils par
             // RankProgressionRequirementsTest ; la référence économique reste historique.
             foreach(['unlock_requirements','tier_unlock_requirements'] as $field)unset($expected[$field],$actual[$field]);
