@@ -83,7 +83,7 @@ Chaque ligne compare une étape avec la précédente sur le même scénario. Le 
 
 ### Reproduire sur une pile de développement dédiée
 
-Le test recrée le schéma de la base PHPUnit jetable. Ne pas le lancer pendant une autre suite sur la même base. Le premier appel ci-dessous vérifie les plafonds. Le second active les mesures et le dernier recherche les doublons.
+Le test recrée le schéma de la base PHPUnit jetable. Il active le financement du Hall dans son noyau Symfony avec `GuildHallFixture` pour ouvrir la page quel que soit le réglage de la machine. Ne pas le lancer pendant une autre suite sur la même base. Le premier appel ci-dessous vérifie les plafonds. Le second active les mesures et le dernier recherche les doublons.
 
 ```bash
 make test-php PHP_TEST_PATH=tests/Controller/PageSqlBudgetTest.php

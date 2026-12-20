@@ -10,7 +10,7 @@ use App\Service\Admin\UniverseMetricsService;
 use App\Service\Colony\ResourceService;
 use App\Service\Player\{DiplomacyService, RegistrationService};
 use App\Service\Universe\{UniverseImporter, UniverseService};
-use App\Tests\Support\{PageQueries, PopulatedUniverse};
+use App\Tests\Support\{GuildHallFixture, PageQueries, PopulatedUniverse};
 use App\Validator\DTO\RegistrationData;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -79,6 +79,8 @@ final class PageSqlBudgetTest extends WebTestCase
         $container->set('clock', $this->clock);
         $this->queries = new PageQueries();
         $container->set('doctrine.debug_data_holder', $this->queries);
+        // Le parcours du Hall exige un financement disponible, y compris sur un runner sans pilote actif.
+        GuildHallFixture::enable($container);
         $this->em = $container->get(EntityManagerInterface::class);
         $db = $this->em->getConnection();
         self::assertSame('database-test', $db->getParams()['host']);
