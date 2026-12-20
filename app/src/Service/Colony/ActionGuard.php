@@ -48,6 +48,25 @@ final class ActionGuard
         }
     }
 
+    /** Réserver le verrou partagé aux consultations sans livraison ni modification de l’univers. */
+    public function lockForQueueView(PlayerUniverse $membership, bool $shared): void
+    {
+        $player = $membership->player;
+        $universe = $membership->universe;
+        $this->manager->lockCurrent($membership);
+        if (!$membership->isPlayerControlled() || $membership->player !== $player || $membership->universe !== $universe) {
+            throw new \App\Service\Universe\UniverseNotAccessible();
+        }
+        if ($shared) {
+            $this->manager->lockSharedCurrent($universe);
+        } else {
+            $this->manager->lockCurrent($universe);
+        }
+        if (!$universe->isAccessible($this->clock->now())) {
+            throw new \App\Service\Universe\UniverseNotAccessible();
+        }
+    }
+
     public function lockForCompletion(PlayerUniverse $membership, Planet $planet): void
     {
         $this->lockMembershipForProcessing($membership);

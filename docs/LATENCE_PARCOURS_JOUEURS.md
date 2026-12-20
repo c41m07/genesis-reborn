@@ -1,5 +1,67 @@
 # Latence des parcours et budgets SQL
 
+## Concurrence et livraison des files — 20 décembre 2026
+
+### Effet des deux changements
+
+La référence est `4c226663`. Sur les pages qui synchronisent les files, deux empires peuvent maintenant lire le même univers en parallèle. Le verrou de participation reste exclusif. Si une échéance ou une recherche à démarrer exige le traitement complet, la consultation reprend les verrous exclusifs et revérifie les droits. Le [détail des garanties](ARCHITECTURE.md) décrit également la capture des déblocages, maintenue même sur une file vide.
+
+`PageSqlBudgetTest` couvre les 125 URL et variantes de la campagne Doctrine ci-dessous avec les mêmes profils, le même débogage et le même protocole. Sur quatorze parcours sans commande échue, la lecture groupée économise 4 commandes à une colonie, 15 à douze et 23 à vingt. Les totaux à chaud passent de 3 749 à 3 693, de 3 951 à 3 741 et de 4 507 à 4 185 pour les seules URL joueur. Les autres comptes de commandes restent stables. Le budget de croissance entre une et douze colonies autorise quatre commandes supplémentaires, sans supplément par planète.
+
+| Parcours à 20 colonies | Commandes avant → après | SQL (ms) | Serveur (ms) |
+| --- | ---: | ---: | ---: |
+| Vue générale | 129 → 106 | 44 → 54 | 91 → 130 |
+| Ressources | 54 → 31 | 17 → 14 | 39 → 40 |
+| Bâtiments | 106 → 83 | 44 → 42 | 269 → 292 |
+| Arbre technologique | 99 → 76 | 40 → 39 | 150 → 201 |
+| Flottes | 100 → 77 | 43 → 46 | 94 → 98 |
+| Boîtes | 107 → 84 | 36 → 67 | 75 → 170 |
+| Classement, témoin inchangé | 82 → 82 | 46 → 97 | 229 → 500 |
+
+Les temps des séries successives varient fortement, y compris sur le témoin. En HTTP sans débogage, les cinq vagues mixtes à 100 sessions donnent successivement 191, 0 et 0 attentes de lignes InnoDB pour la référence, le verrou partagé seul et les deux changements. Le p95 passe de 4,07 à 5,39 puis 6,49 s. Ces séries établissent la réduction de contention. Elles ne démontrent aucun gain de latence.
+
+### Comparaison alternée à 100 sessions
+
+Le [relevé de concurrence](audits/concurrence-2026-12-20.csv) contient 9 500 GET chronométrés, tous HTTP 200. Pour le total, compter les lignes de parcours `mixte` et les séries `isole`. Les autres lignes détaillent les mêmes vagues par URL. Une cellule vide indique une donnée non mesurée.
+
+Pour réduire le biais de charge de l’hôte, deux serveurs Apache locaux ont utilisé la même base de 100 empires et les sources respectives de la référence et du candidat. Après connexion et chauffe de chaque serveur, huit paires de vagues de 100 sessions alternent l’ordre des versions. Les deux vagues d’une paire répartissent les mêmes joueurs sur les mêmes dix destinations. Ce contrôle complémentaire a été réalisé séparément des commandes Makefile. Les valeurs sont les médianes des huit indicateurs par version, sauf les attentes qui sont cumulées.
+
+| Indicateur | Avant | Après |
+| --- | ---: | ---: |
+| Attentes de lignes InnoDB | 299 | 0 |
+| Temps d’attente cumulé | 288,12 s | 0 s |
+| Médiane HTTP | 3,27 s | 3,18 s |
+| p95 HTTP | 5,23 s | 4,72 s |
+| Réponses par seconde | 18,25 | 19,93 |
+
+Le p95 baisse dans six paires sur huit. Les médianes de Flottes (4,25 → 2,34 s), de la vue générale (4,32 → 3,22 s), de Bâtiments (4,62 → 3,96 s) et de Technologies (4,12 → 3,12 s) baissent. Quatre autres parcours ralentissent en charge mixte, soit la Bourse (2,30 → 3,02 s), la carte V2 (2,73 → 3,54 s), le classement (3,40 → 3,76 s) et Mes colonies (2,54 → 2,88 s). Chaque destination ne représente que dix GET par vague. Ces écarts appellent une mesure sur un hôte stable.
+
+### Diagnostic de quatre pages à 100 sessions
+
+`make test-http-load LOAD_ARGS=--isolate` ajoute cinq vagues par page après les paliers mixtes. Chaque ligne représente 500 GET à chaud avec vingt colonies par joueur. Aucune attente de verrou de ligne InnoDB n’a été observée sur ces quatre séries, avant comme après.
+
+| Page | Médiane après (s) | p95 après (s) | CPU Apache et PHP (ms/GET) | CPU MariaDB (ms/GET) |
+| --- | ---: | ---: | ---: | ---: |
+| Messages | 3,23 | 4,50 | 276 | 49 |
+| Mes colonies | 3,17 | 4,08 | 296 | 49 |
+| Guildes | 2,90 | 3,84 | 263 | 44 |
+| Bourse | 2,71 | 3,73 | 251 | 46 |
+
+Le temps processeur est estimé par différence des compteurs `cpu.stat` de chaque conteneur, divisée par le nombre de GET. Il inclut l’activité de fond et les relevés. Le coût processeur du serveur web est environ six fois celui de la base. Pour distinguer attente avant traitement, préparation Symfony, hydratation Doctrine et rendu Twig, il reste à profiler ces étapes séparément. Ces résultats ne permettent pas d’attribuer les secondes d’attente à une requête SQL particulière.
+
+### Constructions, recherches et missions pendant les consultations
+
+Exécuter séparément `make test-http-load LOAD_ARGS="--active 100"` puis `make test-http-load LOAD_ARGS="--active 200"`. Le banc prépare par les services métier une mine de métal 10 → 11, une recherche et un stationnement de deux transports par joueur. Sur la base jetable uniquement, il recale les échéances et les messages associés entre 5 et 14 secondes après la chauffe. Un relais outbox, RabbitMQ et un consommateur Messenger fonctionnent pendant les cinq vagues mixtes. Les ordres sont préparés avant les vagues. Les requêtes HTTP chronométrées sont des consultations, sans rafale de soumissions POST.
+
+| Joueurs | Planètes | HTTP 200 | Médiane | p95 | Maximum | Réponses/s | Attentes InnoDB | Attente cumulée |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 2 000 | 500/500 | 3,53 s | 5,79 s | 8,14 s | 17,5 | 290 | 259,44 s |
+| 200 | 4 000 | 1 000/1 000 | 8,99 s | 13,52 s | 17,29 s | 13,9 | 598 | 1 887,57 s |
+
+Tous les clients avaient démarré avant la première réponse de chaque vague. Le premier classement, hors vagues, prend 6,79 puis 19,15 s. Au contrôle suivant les vagues, il reste respectivement 22 et 62 ordres, 68 et 140 vols. Après traitement, chaque univers compte une mine améliorée, une recherche acquise et un rapport de stationnement par joueur. Aucun ordre, vol en transit ou message outbox de file ou de flotte ne subsiste. Les compteurs de traitement et de publication ne signalent aucune erreur. Les 355 puis 664 exécutions Messenger incluent les autres travaux déclenchés.
+
+Avec les écritures, l’attente cumulée augmente plus vite que le volume de requêtes. Les compteurs couvrent toutes les tables et des attentes simultanées. Isoler les verrous par traitement et mesurer le retard entre échéance et livraison avant d’envisager un changement des transactions d’écriture. Les mesures locales ne prédisent pas la capacité du VPS. Mémoire par requête, volume réseau et rendu navigateur sous charge non mesurés. Un retour au code précédent ne nécessite aucune reprise de données.
+
 ## Doctrine, prérequis et charge simultanée — 20 décembre 2026
 
 ### Coût d’une visite
@@ -39,9 +101,9 @@ Le [détail des vagues et des dix parcours](audits/charge-http-2026-12-20.csv) r
 
 Sur les trois séries finales, les 100 requêtes de chaque vague sont parties avant la première réponse, avec au plus 86 ms entre les départs. Le débit plafonne dès 50 sessions sur ces paliers. À 100, les temps médians de la vue générale (2 354 → 1 960 ms), des bâtiments (2 372 → 2 211), des technologies (2 465 → 2 079) et des flottes (2 224 → 2 023) diminuent. Ceux de la carte, de la Bourse, des guildes, des messages, des colonies et du classement augmentent. La liste des colonies passe de 876 à 1 513 ms et son p95 de 2 006 à 2 161 ms. Ces mesures décrivent la charge mixte pendant des rafales synchronisées. Elles ne suffisent pas à attribuer un ralentissement à une requête donnée.
 
-**Attentes en base.** La première référence précède le relevé du chevauchement. Pendant la deuxième paire d’essais, un sondage séparé des tables `INNODB_LOCK_WAITS` et `INNODB_LOCKS` relève jusqu’à 24 transactions distinctes en attente d’un verrou exclusif sur la clé primaire de `universe` après optimisation. La troisième paire inclut les compteurs du script. Sur les 500 GET à 100 sessions, les attentes de lignes passent de 193 à 188 et leur durée cumulée de 217,33 à 130,66 s. Ces compteurs couvrent toutes les tables. `QueueService::synchronize` appelle `ActionGuard::lockMembershipForProcessing` avant la capture et la vérification des colonies. Instrumenter la durée de détention de ce verrou par parcours et comparer avec des vagues par page serait la prochaine étape. L’ordre et la portée des verrous sont conservés.
+**Attentes en base.** La première référence précède le relevé du chevauchement. Pendant la deuxième paire d’essais, un sondage séparé des tables `INNODB_LOCK_WAITS` et `INNODB_LOCKS` relève jusqu’à 24 transactions distinctes en attente d’un verrou exclusif sur la clé primaire de `universe` après optimisation. La troisième paire inclut les compteurs du script. Sur les 500 GET à 100 sessions, les attentes de lignes passent de 193 à 188 et leur durée cumulée de 217,33 à 130,66 s. Ces compteurs couvrent toutes les tables. `QueueService::synchronize` appelle `ActionGuard::lockMembershipForProcessing` avant la capture et la vérification des colonies. Cette première campagne conservait les verrous d’origine. La campagne de concurrence en tête de document détaille les changements suivants.
 
-Le banc exclut les connexions du chronométrage, le JavaScript, les ressources statiques, les workers, le temps de réflexion et les actions concurrentes d’écriture des joueurs. Le débit mesuré en local ne prédit pas la capacité du VPS. Les budgets SQL et les tests de comportement sont les garde-fous en CI. Les durées locales servent au diagnostic. Aucun changement de schéma ni de format persistant n’est nécessaire pour revenir au code précédent.
+Cette première campagne exclut les connexions du chronométrage, le JavaScript, les ressources statiques, les workers, le temps de réflexion et les actions concurrentes d’écriture des joueurs. Le débit mesuré en local ne prédit pas la capacité du VPS. Les budgets SQL et les tests de comportement sont les garde-fous en CI. Les durées locales servent au diagnostic. Aucun changement de schéma ni de format persistant n’est nécessaire pour revenir au code précédent.
 
 ## Budgets SQL des pages — 20 décembre 2026
 
@@ -136,7 +198,7 @@ make test-php PHP_TEST_PATH=tests/Controller/PageSqlBudgetTest.php EXEC="docker 
 
 - `PAGE` indique le nombre de colonies du joueur, le chemin synthétique, le statut HTTP, les commandes MariaDB, les opérations Doctrine, les millisecondes SQL puis serveur, les octets de réponse et l’indice du passage. Le premier passage porte le numéro 0. Le compteur de session `Questions` exclut les sondes de mesure et inclut les transactions. Le temps SQL additionne les durées du pilote, hors hydratation PHP.
 - `DUP` compte les répétitions au-delà de la première exécution d’un SELECT identique sur la même connexion, paramètres et types compris. `SERIES` indique les appelants ayant au moins trois lectures distinctes sur une table. Les piles sont limitées à cinq appels applicatifs, sans arguments, texte SQL ni valeurs. Ce traçage se fait séparément du chronométrage.
-- Les plafonds à chaud sont regroupés par type de page. La marge de quelques commandes couvre les lectures conditionnelles. Le passage de 1 à 12 colonies autorise quatre commandes supplémentaires, plus une par colonie ajoutée pour les pages qui synchronisent les files sous verrou. Le plafond de 3 650 pour le premier calcul du classement réserve 150 commandes au-delà des 3 500 mesurées. Aucun seuil de temps en CI.
+- Les plafonds à chaud sont regroupés par type de page. La marge de quelques commandes couvre les lectures conditionnelles. Sur les pages sans ordre à traiter, le passage de 1 à 12 colonies autorise désormais quatre commandes supplémentaires au total. Le plafond de 3 650 pour le premier calcul du classement réserve 150 commandes au-delà des 3 500 mesurées. Aucun seuil de temps en CI.
 
 ### Conditions et portée
 

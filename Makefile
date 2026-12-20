@@ -58,8 +58,8 @@ lint: lint-static lint-schema ## Vérifier PHP, Twig, YAML, conteneur et schéma
 lint-schema: ## Vérifier le schéma Doctrine
 	$(EXEC) php bin/console doctrine:schema:validate
 
-test-http-load: ## Mesurer les vagues HTTP de 10 à 100 joueurs sur une pile locale jetable
-	python3 scripts/test_http_load.py
+test-http-load: ## Mesurer la charge isolée (LOAD_ARGS facultatif)
+	python3 scripts/test_http_load.py $(LOAD_ARGS)
 test-browser: ## Vérifier les parcours navigateur dans une base MariaDB éphémère isolée
 	bash scripts/test-browser-isolated.sh $(BROWSER_ARGS)
 verify-install: ## Vérifier une installation vierge isolée et la persistance après redémarrage

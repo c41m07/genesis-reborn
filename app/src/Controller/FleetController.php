@@ -43,7 +43,7 @@ final class FleetController extends AbstractController
         if ($page === 'missions' && $request->query->has('colony')) {
             return $this->redirectToRoute('app_fleet_orbits', $request->query->all());
         }
-        $queues->synchronize($member);
+        $queues->synchronizeForView($member);
         $empire = new EmpireView($repo, $member);
         $parameters = [
             'mission' => $request->query->getString('mission', 'explore'), 'system' => $request->query->getInt('system'),

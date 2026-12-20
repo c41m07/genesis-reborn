@@ -52,7 +52,7 @@ final class CatalogAccess
     }
 
     /** @return list<Planet>|null Colonies lues sous verrou, ou null si le catalogue reste sur l’ancienne grille. */
-    public function captureLocked(PlayerUniverse $membership): ?array
+    public function captureLocked(PlayerUniverse $membership, bool $refreshColonies = false): ?array
     {
         // La bascule d'une participation existante relève de la commande explicite,
         // jamais d'une lecture, d'un worker ou de l'achèvement d'une ancienne commande.
@@ -61,7 +61,7 @@ final class CatalogAccess
         }
         $definitions=$this->catalog->forUniverse($membership->universe)['catalog'];
         $tech=$this->repo->levelsByTier(PlayerTechnology::class,['playerUniverse'=>$membership]);
-        $planets = $this->repo->planets($membership->universe, $membership);
+        $planets = $this->repo->planets($membership->universe, $membership, refresh: $refreshColonies);
         $levels = $this->repo->buildingLevelsByPlanet($planets);
 
         // Une seule grille par capture. Les niveaux et les acquis restent propres à chaque colonie ou participation.

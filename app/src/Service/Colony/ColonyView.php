@@ -39,7 +39,7 @@ final class ColonyView
     ): array
     {
         // La synchronisation peut terminer des commandes : lire les niveaux seulement après.
-        $this->queueService->synchronize($membership);
+        $this->queueService->synchronizeForView($membership, $planet);
         $buildings = $this->repo->levelsByTier(PlanetBuilding::class, ['planet' => $planet]);
         $empire = new EmpireView($this->repo, $membership);
         $technologies = $empire->technologies();

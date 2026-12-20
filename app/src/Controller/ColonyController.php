@@ -369,7 +369,7 @@ final class ColonyController extends AbstractController
         \App\Service\Player\VacationCalendar $vacations,
     ): JsonResponse
     {
-        $planet=$this->owned($id);$this->queueService->synchronize($this->context->membership());
+        $planet=$this->owned($id);$this->queueService->synchronizeForView($this->context->membership(), $planet);
         $snapshot=$resources->snapshot($planet,true);
         $snapshot['_vacation']=$vacations->isActive($this->context->membership());
         $score = $leaderboard->scoreFor($this->context->membership());
