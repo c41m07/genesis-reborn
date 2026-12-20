@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
-use App\Entity\{Planet, Player, Universe};
+use App\Entity\{Guild, Planet, Player, PlayerUniverse, Universe};
 use App\Repository\GameRepository;
 use App\Service\Admin\UniverseMetricsService;
 use App\Service\Colony\ResourceService;
@@ -140,19 +140,45 @@ final class PageSqlBudgetTest extends WebTestCase
                 $this->measure($path, $size, $home->id);
             }
         }
+        if ($populated) {
+            $this->client->request('GET', '/admin/joueurs/'.$player->id);
+            self::assertResponseRedirects('/acces-refuse');
+            $guild = $this->em->getRepository(Guild::class)->findOneBy(['universe' => $universe->id]);
+            $guildId = $guild->id;
+            $otherMember = $this->em->find(Planet::class, $other)->owner->id;
+            $this->measure('/joueurs/{id}', 20, $otherMember);
+            $this->measure('/classement/signaler/{id}', 20, $otherMember);
+            $this->measure('/guildes/{id}', 20, $guildId);
+            $this->measure('/guildes/{id}/personnaliser', 20, $guildId);
+            $this->measure('/planetes/{id}/objectif-technologique?goal=ships:probe-basic', 20, $home->id);
+            $this->measure('/planetes/{id}/construction-maximum?group=ships&slug=probe&tier=basic', 20, $home->id);
+            foreach (['/premiers-pas/exercice-pirate', '/wiki/chapitres/missions', '/wiki/references/regles'] as $path) {
+                $this->measure($path, 20);
+            }
+        }
         $admin = $this->em->find(Player::class, $player->id);
         $admin->roles = ['ROLE_ADMIN'];
         $this->em->flush();
         $this->client->loginUser($admin);
+        $this->measure('/admin/joueurs/{id}', $populated ? 20 : 12, $player->id);
         foreach (self::ADMIN_PAGES as $path) {
             $this->measure($path, $populated ? 20 : 12, $universe->id);
         }
         if ($populated) {
-            $this->assertIndividualProjections($universe->id);
+            $this->measure('/admin/joueurs/{id}/apparence', 20, $player->id);
+            foreach ([
+                '/admin/rubriques/players', '/admin/juridique/cgu', '/admin/univers/{id}/bourse',
+                '/admin/univers/{id}/campagne', '/admin/universes/{id}/boites',
+                '/admin/universes/{id}/catalogue/buildings', '/admin/universes/{id}/catalogue/buildings/mine_metal',
+                '/admin/universes/{id}/catalogue/buildings/mine_metal/historique',
+            ] as $path) {
+                $this->measure($path, 20, $universe->id);
+            }
+            $this->assertIndividualProjections($universe->id, $member->id);
         }
     }
 
-    private function assertIndividualProjections(int $universeId): void
+    private function assertIndividualProjections(int $universeId, int $memberId): void
     {
         $this->queries->trace = false;
         $this->em->clear();
@@ -166,6 +192,15 @@ final class PageSqlBudgetTest extends WebTestCase
         foreach ($page as $planet) {
             self::assertSame($resources->snapshot($planet, observedAt: $now), $grouped[$planet->id]);
         }
+        $owner = $this->em->find(PlayerUniverse::class, $memberId);
+        $planets = $repo->planets($universe, owners: [$owner]);
+        self::assertCount(20, $planets);
+        $individual = $resources->individualSnapshots($owner, $planets);
+        foreach ($planets as $planet) {
+            self::assertSame($resources->snapshot($planet, observedAt: $now), $individual[$planet->id]);
+        }
+        $this->expectException(\DomainException::class);
+        $resources->individualSnapshots($owner, $page);
     }
 
     private function measure(string $path, int $size, int $id = 0): void
@@ -225,9 +260,16 @@ final class PageSqlBudgetTest extends WebTestCase
         if (str_starts_with($path, '/admin')) {
             return match ($path) {
                 '/admin' => 24,
+                '/admin/joueurs/{id}' => 28,
                 '/admin/universes/{id}/mesures', '/admin/universes/{id}/observatoire' => $size === 20 ? 50 : 30,
                 default => 15,
             };
+        }
+        if (str_contains($path, '/objectif-technologique?')) {
+            return 14;
+        }
+        if (str_contains($path, '/construction-maximum?')) {
+            return 50;
         }
         if ($synchronized) {
             return $size + match ($path) {
@@ -245,6 +287,8 @@ final class PageSqlBudgetTest extends WebTestCase
             '/wiki', '/wiki/recherche', '/univers', '/feedback', '/patchnotes',
             '/profil', '/profil/preferences', '/profil/vacances', '/profil/supprimer' => 51,
             '/carte-v2' => 94,
+            '/joueurs/{id}' => 84,
+            '/wiki/chapitres/missions', '/wiki/references/regles' => 53,
             '/classement' => 89,
             '/premiers-pas' => 74,
             '/planetes', '/carte', '/guildes', '/bourse' => 80,

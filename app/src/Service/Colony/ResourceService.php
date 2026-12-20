@@ -351,6 +351,21 @@ final class ResourceService
      */
     public function empireSnapshotData(PlayerUniverse $owner, array $planets): array
     {
+        return $this->projectEmpire($owner, $planets, false);
+    }
+
+    /**
+     * La fiche administrative affiche chaque stock comme si la colonie était consultée seule.
+     * @param list<Planet> $planets
+     * @return array<int, array>
+     */
+    public function individualSnapshots(PlayerUniverse $owner, array $planets): array
+    {
+        return $this->projectEmpire($owner, $planets, true)['resources'];
+    }
+
+    private function projectEmpire(PlayerUniverse $owner, array $planets, bool $independent): array
+    {
         if ($planets === []) return ['resources' => [], 'building_levels' => []];
         foreach ($planets as $planet) {
             if ($owner->id === null || $planet->owner?->id !== $owner->id || $planet->solarSystem->galaxy->universe->id !== $owner->universe->id) {
@@ -360,7 +375,7 @@ final class ResourceService
         $now = $this->clock->now();
         [$levels, $rows] = $this->colonyRows($planets);
         $snapshots = $this->projectColonies($owner, $planets, $levels, $rows, $now,
-            $this->events->productionTimeline($owner->universe), false);
+            $this->events->productionTimeline($owner->universe), $independent);
 
         return ['resources' => $snapshots, 'building_levels' => $levels];
     }
@@ -442,7 +457,7 @@ final class ResourceService
         $sharing = $initialSharing;
         $snapshots = [];
         foreach ($planets as $planet) {
-            // Le registre répartit la place du Hall. L’Observatoire compare les projections individuelles.
+            // Le registre répartit la place du Hall. Les vues administratives comparent les stocks individuels.
             if ($independent) {
                 $sharing = $initialSharing;
             }

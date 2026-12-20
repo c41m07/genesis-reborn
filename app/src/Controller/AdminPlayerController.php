@@ -2,6 +2,7 @@
 namespace App\Controller;
 
 use App\Entity\{AdminAuditLog, Planet, Player, PlayerActivity, PlayerUniverse};
+use App\Repository\GameRepository;
 use App\Service\Player\PlayerActivityService;
 use App\Security\AdminCapability;
 use App\Service\Admin\AdminInterventionService;
@@ -20,14 +21,22 @@ final class AdminPlayerController extends AbstractController
 {
     #[Route('/admin/joueurs/{id}', name: 'app_admin_player', requirements: ['id'=>'\d+'], methods: ['GET'])]
     #[IsGranted(AdminCapability::PLAYER_VIEW)]
-    public function show(int $id, EntityManagerInterface $em, PlayerActivityService $activity, ClockInterface $clock, ResourceService $resources, GameCatalog $catalog, AdminAccountDiagnosticService $diagnostic, \App\Service\Admin\AdminActivationAction $activation): Response
+    public function show(int $id, EntityManagerInterface $em, PlayerActivityService $activity, ClockInterface $clock, ResourceService $resources, GameCatalog $catalog, AdminAccountDiagnosticService $diagnostic, \App\Service\Admin\AdminActivationAction $activation, GameRepository $repo): Response
     {
         $player = $em->find(Player::class, $id);
         if (!$player) throw $this->createNotFoundException('Joueur introuvable.');
         $memberships = [];$stocks = [];
         foreach ($em->getRepository(PlayerUniverse::class)->findBy(['player'=>$player], ['id'=>'ASC']) as $membership) {
-            $planets = $em->getRepository(Planet::class)->findBy(['owner'=>$membership], ['id'=>'ASC']);
-            foreach ($planets as $planet) $stocks[$planet->id] = ['resources'=>$resources->snapshot($planet), 'request_key'=>bin2hex(random_bytes(16)), 'ships_request_key'=>bin2hex(random_bytes(16))];
+            // Le filtre par liste garde l’ordre historique des identifiants de planète.
+            $planets = $repo->planets($membership->universe, owners: [$membership]);
+            $snapshots = $resources->individualSnapshots($membership, $planets);
+            foreach ($planets as $planet) {
+                $stocks[$planet->id] = [
+                    'resources' => $snapshots[$planet->id],
+                    'request_key' => bin2hex(random_bytes(16)),
+                    'ships_request_key' => bin2hex(random_bytes(16)),
+                ];
+            }
             $memberships[] = ['membership'=>$membership, 'activity'=>$activity->snapshot($em->find(PlayerActivity::class, $membership->id)),
                 'planets'=>$planets];
         }

@@ -4,7 +4,7 @@
 
 Le [banc HTTP](LATENCE_PARCOURS_JOUEURS.md) compare les parcours ordinaires et un univers de 100 joueurs de 20 colonies. Deux mesures restent utiles avant toute nouvelle optimisation.
 
-- **Classement, complexité 5/5.** Isoler le temps de calcul des accès acquis, du rattrapage des files et des scores à la première ouverture après midi ou minuit à Paris. Vérifier les rangs, livraisons hors ligne et protections en concurrence avant de modifier ce traitement.
+- **Classement, complexité 5/5.** Réduire le nombre de bâtiments suivis par Doctrine pendant le rattrapage des files. La lecture des seuls niveaux a réduit le recalcul interne de 6,74 à 5,16 s en essai isolé. Vérifier les rangs, livraisons hors ligne et protections en concurrence avant de modifier ce traitement.
 - **Observatoire, complexité 3/5.** Rejouer la page avec 25 propriétaires différents et des Halls actifs. Mesurer les lectures par propriétaire et contrôler la parité des estimations individuelles, des données manquantes et des univers clos.
 
 ## Préparation des flottes — 16 décembre 2026

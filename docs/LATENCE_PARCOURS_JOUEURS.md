@@ -2,7 +2,11 @@
 
 ## Budgets SQL des pages — 20 décembre 2026
 
-Le [relevé par page](audits/sql-pages-2026-12-20.csv) distingue le premier passage et la médiane des cinq suivants, avant et après les corrections. Le [test HTTP](../app/tests/Controller/PageSqlBudgetTest.php) exerce 106 URL ou variantes, dont 11 publiques, 60 côté joueur et 35 côté administration. Les fragments sont inclus. Ce décompte ne correspond pas au nombre de routes Symfony. Les liens à jeton, les fiches liées à une mission, un rapport ou un événement précis et les actions POST ne sont pas tous couverts.
+L’inventaire des contrôleurs enregistre 194 routes applicatives acceptant GET. Les 192 du noyau de test sont complétées par le dossier pirate et son rapport de reconnaissance, disponibles en développement et en production. La comparaison porte sur un cas par route et quatre onglets supplémentaires. Elle comprend des pages, des fragments, des fichiers et des réponses JSON.
+
+- Le [relevé principal](audits/sql-pages-2026-12-20.csv) contient 106 URL ou variantes, soit 102 routes distinctes. Il couvre 11 URL publiques, 60 côté joueur et 35 côté administration. Il sépare le premier passage de la médiane des cinq suivants.
+- Le [relevé complémentaire](audits/sql-fiches-2026-12-20.csv) couvre les 92 autres routes sur le grand univers. Les noms et les chemins remplacent les liens privés. Le statut est identique avant et après sur chaque passage. Sur les deux séries réunies, 189 routes répondent en 200, quatre redirigent comme prévu et la page d’accès refusé renvoie 403.
+- Le [test HTTP permanent](../app/tests/Controller/PageSqlBudgetTest.php) vérifie 125 URL ou variantes, dont les 106 initiales et 19 cas ajoutés après l’inventaire. Les autres cas du relevé complémentaire ont été exercés séparément. La couverture des routes ne garantit pas celle de toutes leurs combinaisons de paramètres, de droits ou d’états. Les soumissions POST restent hors de ce relevé.
 
 ### Résultat selon la taille de l’univers
 
@@ -37,6 +41,29 @@ Les durées sont en millisecondes. La ligne de recalcul porte sur un premier pas
 | Classement | 87 → 82 | 40.9 → 35.9 | 313.9 → 258.6 |
 | Classement avec recalcul | 6005 → 3500 | 1402.2 → 975.8 | 7529.3 → 7500.8 |
 | Mesures administratives | 278 → 43 | 76.7 → 17.6 | 127.0 → 38.6 |
+
+### Fiches et parcours complémentaires
+
+Sur les 92 routes supplémentaires, la somme des médianes à chaud passe de 4 427 à 3 253 commandes. Trente-neuf routes en exécutent moins et 53 restent stables. Les temps cumulés passent de 1 201 à 970 ms pour le SQL et de 2 764 à 2 439 ms pour le serveur. Une baisse du nombre de commandes ne garantit pas une baisse du temps de réponse de chaque fiche. Le projet de guilde passe par exemple de 100 à 75 commandes et de 55 à 63 ms.
+
+| Parcours | Commandes SQL | Temps serveur à chaud |
+| --- | ---: | ---: |
+| Fiche administrative du joueur, Hall actif | 204 → 23 | 98,7 → 36,5 ms |
+| Abandon de colonie, affichage de la confirmation | 177 → 129 | 94,7 → 80,9 ms |
+| Devis de flotte | 172 → 124 | 101,1 → 86,7 ms |
+| Aperçu d’annulation en file | 164 → 116 | 93,8 → 77,8 ms |
+| Rapport de combat | 127 → 103 | 76,6 → 71,9 ms |
+| Campagne pirate | 112 → 87 | 60,4 → 58,9 ms |
+
+La fiche administrative exécutait `ResourceService::snapshot` pour chaque planète. Le traçage identifie vingt séries de lectures des niveaux, ressources, unités et files. Les lectures de guilde, de carburant réservé, de bonus, d’événements et de vacances se répétaient également. `AdminPlayerController::show` sélectionne désormais les planètes de chaque participation dans son univers, dans l’ordre des identifiants. `individualSnapshots` réutilise les lectures par propriétaire et conserve la capacité initiale du Hall pour chaque projection indépendante. Sans Hall, la fiche passe de 184 à 22 commandes sur vingt colonies. Le plafond de 28 laisse cinq commandes au-delà des 23 mesurées avec Hall.
+
+Les cas complémentaires proviennent d’une campagne ponctuelle sur une copie isolée de l’application. Les données synthétiques incluent un Hall actif, des ordres en attente, des rapports privés, des images, un bonus temporaire, des événements et des brouillons en session. La création de guilde utilise un autre commandant sans guilde. Le devis est rejoué séparément avec la nouvelle clé délivrée à chaque consultation. La campagne et les deux rapports pirates utilisent un noyau Symfony `dev` avec client de test, session isolée et la même base PHPUnit. Le refus du rapport de campagne sous `test` est exclu de la comparaison. L’horloge de ces trois parcours est celle du noyau de développement. Les données de préparation spécifiques à cette campagne ponctuelle ne sont pas incluses dans le test permanent.
+
+### Pourquoi le premier classement reste lent
+
+Trois passages instrumentés séparément dans `DailyLeaderboard::refresh` attribuent 6,07 à 6,23 s au rattrapage des files des 100 empires et 0,24 à 0,28 s aux totaux des scores. Ces durées internes ne couvrent pas la page entière. Le calcul des changements Doctrine lors des validations successives occupe 2,70 à 2,81 s du rattrapage. Le nombre d’objets suivis passe de 293 après le premier empire à 8 609 après le dernier. Une mesure détaillée attribue aussi 2,19 s à la capture des déblocages du catalogue.
+
+Une expérience hors du code livré a limité la lecture des bâtiments aux identifiants, types, rangs et niveaux pendant cette boucle. Sur trois exécutions par version en alternant l’ordre, la médiane du recalcul interne passe de 6,74 à 5,16 s et les objets suivis en fin de boucle de 8 609 à 2 609. Les contenus des classements joueur et guilde et les déblocages sont identiques sur cette fixture. Il reste à vérifier le cas des modifications en mémoire avant écriture, des livraisons échues et des accès concurrents. Le relais d’événements appelle déjà `DailyLeaderboard::tick`. Un GET peut encore rattraper une période manquante.
 
 ### Mesures intermédiaires
 
