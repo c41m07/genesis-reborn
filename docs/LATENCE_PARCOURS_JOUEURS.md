@@ -1,5 +1,48 @@
 # Latence des parcours et budgets SQL
 
+## Doctrine, prérequis et charge simultanée — 20 décembre 2026
+
+### Coût d’une visite
+
+Le [relevé des 125 URL et variantes](audits/doctrine-2026-12-20.csv) distingue le code de référence `4d722cca`, la lecture des niveaux sans chargement de tous les objets bâtiment et la version incluant aussi la préparation des prérequis. Les trois séries utilisent le même test `PageSqlBudgetTest` en mode `PAGE_SQL=measure`, PHP 8.4.26, MariaDB 11.8 et le noyau Symfony de test avec débogage. Le fichier conserve le premier passage puis la médiane des cinq suivants, le temps SQL, le temps serveur et les octets du corps de réponse. Les onze pages publiques, visitées avant inscription, ne figurent qu’une fois par version. Le temps de rendu navigateur et la mémoire par URL ne sont pas mesurés.
+
+Chaque cellule de temps cumule les médianes à chaud pour une visite de chaque URL du profil. Les nombres médians de commandes MariaDB restent identiques pour chaque URL. Les gains portent essentiellement sur les traitements PHP.
+
+| Profil | URL | Commandes | SQL avant → après (ms) | Serveur avant → niveaux seuls → avec prérequis (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Public | 11 | 0 | 0 → 0 | 41 → 62 → 37 |
+| Joueur, 1 colonie | 60 | 3 749 | 1 200 → 1 223 | 3 058 → 3 125 → 3 047 |
+| Joueur, 12 colonies | 60 | 3 951 | 1 326 → 1 269 | 3 561 → 3 602 → 3 338 |
+| Joueur, 100 empires de 20 colonies | 69 | 4 507 | 1 503 → 1 459 | 4 541 → 4 136 → 3 936 |
+| Administration, 1 empire de 12 colonies | 36 | 315 | 91 → 104 | 386 → 433 → 442 |
+| Administration, 100 empires de 20 colonies | 45 | 414 | 146 → 132 | 626 → 605 → 552 |
+
+Le premier classement du grand univers passe de 7 418 à 5 275 puis 3 433 ms pour 3 500 commandes à chaque étape. Le temps SQL vaut respectivement 966, 917 et 936 ms. À chaud, la vue générale passe de 107 à 76 ms, les bâtiments de 188 à 152 ms, les technologies de 148 à 124 ms et les flottes de 82 à 64 ms. Plusieurs résultats augmentent, dont Premiers pas de 50 à 64 ms, la fiche administrative du joueur de 42 à 59 ms et la carte V2 de 88 à 92 ms. Les séries courtes et la variabilité SQL ne permettent pas d’attribuer tous les écarts au code.
+
+### Reproduire les vagues HTTP
+
+Après la configuration locale, préparer au besoin l’image avec `make build`, les dépendances avec `make install` et les assets avec `make assets`. Lancer `make test-http-load` seul sur une machine disponible. Le [script Python](../scripts/test_http_load.py) démarre Apache et MariaDB sur un projet Compose aléatoire. Le seul port publié écoute sur la boucle locale. La [préparation PHP](../app/tests/Support/http_load.php) refuse une base non vide et vérifie les 100 comptes de 20 colonies. Les 2 000 colonies ont chacune trois bâtiments basiques de niveau 10. Les identifiants de connexion sont éphémères. La pile est retirée en fin d’essai, y compris si un contrôle échoue.
+
+Les 100 utilisateurs se connectent par le formulaire puis ouvrent leur profil pour vérifier leur identité. Le premier classement est mesuré séparément, après connexion. Pour chaque palier de 10, 50 ou 100 sessions distinctes, une vague chauffe les pages, puis cinq vagues démarrent sur une barrière commune. Chaque session envoie un GET par vague sans temps de réflexion. Les destinations tournent entre vue générale, bâtiments, technologies, flottes, carte V2, Bourse, guildes, messages, colonies et classement. Le client lit le corps entier sans suivre les redirections. Un échec HTTP, une réponse vide en charge ou une erreur de transport fait échouer le banc.
+
+Le débit divise le nombre de réponses par la somme des durées des vagues. Le p95 est le temps sous lequel arrivent 95 % des réponses. `depart_ms` mesure le plus grand écart entre départs et `en_vol_min` le nombre minimal de requêtes déjà parties à la première réponse. Les compteurs globaux InnoDB sont relevés après la chauffe et à la fin de chaque palier sur la base dédiée. Les attentes se chevauchent, leur somme peut dépasser le temps écoulé.
+
+### Résultats de charge
+
+Le [détail des vagues et des dix parcours](audits/charge-http-2026-12-20.csv) regroupe trois séries alternées avant et après sur Docker local, avec 12 processeurs logiques, l’image PHP Apache de développement, `APP_ENV=prod` et le débogage coupé. La référence reprend les sources PHP de `4d722cca` avec le même banc. Chaque valeur du tableau est la médiane des trois mesures du palier, y compris pour les p95 et les maxima. Les 4 800 GET chronométrés ont renvoyé un corps non vide avec HTTP 200. La médiane du premier classement passe de 6 617 à 3 131 ms.
+
+| Sessions | GET par série | Médiane (ms) | p95 (ms) | Maximum (ms) | Réponses/s |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 50 | 220 → 209 | 379 → 307 | 404 → 343 | 26,0 → 32,0 |
+| 50 | 250 | 821 → 850 | 1 443 → 1 214 | 1 732 → 1 368 | 33,6 → 41,1 |
+| 100 | 500 | 1 553 → 1 735 | 2 940 → 2 477 | 3 227 → 2 732 | 32,3 → 39,3 |
+
+Sur les trois séries finales, les 100 requêtes de chaque vague sont parties avant la première réponse, avec au plus 86 ms entre les départs. Le débit plafonne dès 50 sessions sur ces paliers. À 100, les temps médians de la vue générale (2 354 → 1 960 ms), des bâtiments (2 372 → 2 211), des technologies (2 465 → 2 079) et des flottes (2 224 → 2 023) diminuent. Ceux de la carte, de la Bourse, des guildes, des messages, des colonies et du classement augmentent. La liste des colonies passe de 876 à 1 513 ms et son p95 de 2 006 à 2 161 ms. Ces mesures décrivent la charge mixte pendant des rafales synchronisées. Elles ne suffisent pas à attribuer un ralentissement à une requête donnée.
+
+**Attentes en base.** La première référence précède le relevé du chevauchement. Pendant la deuxième paire d’essais, un sondage séparé des tables `INNODB_LOCK_WAITS` et `INNODB_LOCKS` relève jusqu’à 24 transactions distinctes en attente d’un verrou exclusif sur la clé primaire de `universe` après optimisation. La troisième paire inclut les compteurs du script. Sur les 500 GET à 100 sessions, les attentes de lignes passent de 193 à 188 et leur durée cumulée de 217,33 à 130,66 s. Ces compteurs couvrent toutes les tables. `QueueService::synchronize` appelle `ActionGuard::lockMembershipForProcessing` avant la capture et la vérification des colonies. Instrumenter la durée de détention de ce verrou par parcours et comparer avec des vagues par page serait la prochaine étape. L’ordre et la portée des verrous sont conservés.
+
+Le banc exclut les connexions du chronométrage, le JavaScript, les ressources statiques, les workers, le temps de réflexion et les actions concurrentes d’écriture des joueurs. Le débit mesuré en local ne prédit pas la capacité du VPS. Les budgets SQL et les tests de comportement sont les garde-fous en CI. Les durées locales servent au diagnostic. Aucun changement de schéma ni de format persistant n’est nécessaire pour revenir au code précédent.
+
 ## Budgets SQL des pages — 20 décembre 2026
 
 L’inventaire des contrôleurs enregistre 194 routes applicatives acceptant GET. Les 192 du noyau de test sont complétées par le dossier pirate et son rapport de reconnaissance, disponibles en développement et en production. La comparaison porte sur un cas par route et quatre onglets supplémentaires. Elle comprend des pages, des fragments, des fichiers et des réponses JSON.
@@ -59,11 +102,11 @@ La fiche administrative exécutait `ResourceService::snapshot` pour chaque plan�
 
 Les cas complémentaires proviennent d’une campagne ponctuelle sur une copie isolée de l’application. Les données synthétiques incluent un Hall actif, des ordres en attente, des rapports privés, des images, un bonus temporaire, des événements et des brouillons en session. La création de guilde utilise un autre commandant sans guilde. Le devis est rejoué séparément avec la nouvelle clé délivrée à chaque consultation. La campagne et les deux rapports pirates utilisent un noyau Symfony `dev` avec client de test, session isolée et la même base PHPUnit. Le refus du rapport de campagne sous `test` est exclu de la comparaison. L’horloge de ces trois parcours est celle du noyau de développement. Les données de préparation spécifiques à cette campagne ponctuelle ne sont pas incluses dans le test permanent.
 
-### Pourquoi le premier classement reste lent
+### Diagnostic initial du premier classement avant optimisation Doctrine
 
 Trois passages instrumentés séparément dans `DailyLeaderboard::refresh` attribuent 6,07 à 6,23 s au rattrapage des files des 100 empires et 0,24 à 0,28 s aux totaux des scores. Ces durées internes ne couvrent pas la page entière. Le calcul des changements Doctrine lors des validations successives occupe 2,70 à 2,81 s du rattrapage. Le nombre d’objets suivis passe de 293 après le premier empire à 8 609 après le dernier. Une mesure détaillée attribue aussi 2,19 s à la capture des déblocages du catalogue.
 
-Une expérience hors du code livré a limité la lecture des bâtiments aux identifiants, types, rangs et niveaux pendant cette boucle. Sur trois exécutions par version en alternant l’ordre, la médiane du recalcul interne passe de 6,74 à 5,16 s et les objets suivis en fin de boucle de 8 609 à 2 609. Les contenus des classements joueur et guilde et les déblocages sont identiques sur cette fixture. Il reste à vérifier le cas des modifications en mémoire avant écriture, des livraisons échues et des accès concurrents. Le relais d’événements appelle déjà `DailyLeaderboard::tick`. Un GET peut encore rattraper une période manquante.
+Une expérience hors du code livré a limité la lecture des bâtiments aux identifiants, types, rangs et niveaux pendant cette boucle. Sur trois exécutions par version en alternant l’ordre, la médiane du recalcul interne passe de 6,74 à 5,16 s et les objets suivis en fin de boucle de 8 609 à 2 609. Les contenus des classements joueur et guilde et les déblocages sont identiques sur cette fixture. Cette expérience a motivé les contrôles de modifications en mémoire, de livraisons échues et de concurrence du lot Doctrine décrit en début de document. Le relais d’événements appelle déjà `DailyLeaderboard::tick`. Un GET peut encore rattraper une période manquante.
 
 ### Mesures intermédiaires
 

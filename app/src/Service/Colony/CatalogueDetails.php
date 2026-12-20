@@ -536,13 +536,12 @@ final class CatalogueDetails
                 'tier' => $definition['_tier_label'],
                 'required' => null,
                 'current' => null,
-                'met' => $this->requirements->check(
+                'met' => $this->requirements->meets(
                     ['ships' => [$requirement]],
                     $buildings,
                     $technologies,
-                    [],
                     $this->catalog->forUniverse($planet->solarSystem->galaxy->universe)['catalog']
-                ) === [],
+                ),
                 'maximum' => null,
                 'unreachable' => false,
             ];

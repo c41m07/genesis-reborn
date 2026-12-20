@@ -16,6 +16,43 @@ final class CatalogAccessTest extends KernelTestCase
     private Planet $planet;
     private Planet $other;
 
+    public function testCaptureUsesManagedChangesWithoutLoadingAllBuildings(): void
+    {
+        $metal = $this->level('buildings', 'mine_metal', 1);
+        $this->level('buildings', 'mine_nano', 1);
+        $this->level('buildings', 'mine_metal', 1, planet: $this->other);
+        $this->em->clear();
+        $membership = $this->em->find(PlayerUniverse::class, $this->membership->id);
+        $mine = $this->em->find(PlanetBuilding::class, $metal->id);
+        $access = self::getContainer()->get(CatalogAccess::class);
+        $this->em->wrapInTransaction(function () use ($access, $membership, $mine): void {
+            $this->em->lock($membership, \Doctrine\DBAL\LockMode::PESSIMISTIC_WRITE);
+            $mine->level = 0;
+            $access->captureLocked($membership);
+            self::assertFalse($access->acquired($membership, $mine->planet, 'buildings', 'fortress', 'basic'));
+            $mine->level = 1;
+            $access->captureLocked($membership);
+            self::assertTrue($access->acquired($membership, $mine->planet, 'buildings', 'fortress', 'basic'));
+            self::assertFalse($access->acquired($membership, $this->other, 'buildings', 'fortress', 'basic'));
+            self::assertCount(1, $this->em->getUnitOfWork()->getIdentityMap()[PlanetBuilding::class]);
+        });
+    }
+
+    public function testBuildingScoresRoundAfterCombiningColoniesAndDoNotInitializeProxies(): void
+    {
+        foreach ([$this->planet, $this->other] as $planet) {
+            $mine = $this->level('buildings', 'mine_metal', 2, planet: $planet);
+            $this->level('buildings', 'mine_nano', 2, planet: $planet);
+        }
+        $this->em->clear();
+        $reference = $this->em->getReference(PlanetBuilding::class, $mine->id);
+        $owner = $this->em->find(PlayerUniverse::class, $this->membership->id);
+        $scores = self::getContainer()->get(\App\Service\Player\LeaderboardService::class);
+        // Chaque producteur vaut 1 600 + 1 762 unités, soit 33,62 points par colonie pour les deux.
+        self::assertSame(67, $scores->scoreFor($owner)['building_points']);
+        self::assertTrue($this->em->isUninitializedObject($reference));
+    }
+
     protected function setUp():void
     {
         self::bootKernel();$this->em=self::getContainer()->get(EntityManagerInterface::class);

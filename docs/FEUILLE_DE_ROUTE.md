@@ -2,9 +2,9 @@
 
 ## Coût SQL des pages — 20 décembre 2026
 
-Le [banc HTTP](LATENCE_PARCOURS_JOUEURS.md) compare les parcours ordinaires et un univers de 100 joueurs de 20 colonies. Deux mesures restent utiles avant toute nouvelle optimisation.
+Le [banc HTTP](LATENCE_PARCOURS_JOUEURS.md) couvre les budgets SQL de 125 URL et variantes et les vagues simultanées de 10 à 100 joueurs de 20 colonies. Les lectures des niveaux limitent les objets suivis par Doctrine. Les prérequis sont préparés par rang pendant chaque capture. Le premier classement HTTP passe de 6,62 à 3,13 s sur la machine de test.
 
-- **Classement, complexité 5/5.** Réduire le nombre de bâtiments suivis par Doctrine pendant le rattrapage des files. La lecture des seuls niveaux a réduit le recalcul interne de 6,74 à 5,16 s en essai isolé. Vérifier les rangs, livraisons hors ligne et protections en concurrence avant de modifier ce traitement.
+- **Concurrence, complexité 5/5.** À 100 sessions, le débit progresse mais la médiane augmente de 1,55 à 1,74 s. Mesurer par page l’attente et la détention du verrou exclusif de l’univers, puis isoler les lectures de la liste des colonies et des messages. Rejouer les vagues mixtes et par page. Vérifier la médiane et le p95, les fermetures d’univers, les livraisons et les doubles soumissions en concurrence avant toute évolution des verrous.
 - **Observatoire, complexité 3/5.** Rejouer la page avec 25 propriétaires différents et des Halls actifs. Mesurer les lectures par propriétaire et contrôler la parité des estimations individuelles, des données manquantes et des univers clos.
 
 ## Préparation des flottes — 16 décembre 2026

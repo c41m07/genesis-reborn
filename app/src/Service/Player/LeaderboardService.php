@@ -1,7 +1,7 @@
 <?php
 namespace App\Service\Player;
 
-use App\Entity\{Fleet,FleetShip,MarketTrade,Planet,PlanetBuilding,PlanetDefense,PlayerTechnology,PlayerUniverse,Universe};
+use App\Entity\{Fleet,FleetShip,MarketTrade,Planet,PlanetDefense,PlayerTechnology,PlayerUniverse,Universe};
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
 
@@ -86,14 +86,13 @@ final class LeaderboardService
             ];
         }
 
+        $levels = $this->repo->buildingLevelsByPlanet($planets);
+        $values = $this->buildingValues($definitions, $levels);
         foreach ($planets as $planet) {
             if ($planet->owner) {
                 ++$rows[$planet->owner->id]['planets'];
-            }
-        }
-        foreach ($this->repo->all(PlanetBuilding::class, ['planet' => $planets]) as $building) {
-            if ($building->level > 0 && isset($building->planet->owner)) {
-                $rows[$building->planet->owner->id]['building_resources'] += $this->cumulativeCost($definitions, 'buildings', $building->slug, $building->level, $building->tier);
+                // L'arrondi du classement intervient après la somme de toutes les colonies.
+                $rows[$planet->owner->id]['building_resources'] += $values[$planet->id] ?? 0;
             }
         }
         foreach ($this->repo->all(PlayerTechnology::class, ['playerUniverse' => $memberships]) as $technology) {
@@ -249,8 +248,16 @@ final class LeaderboardService
     public function colonyBuildingPoints(PlayerUniverse $owner, array $levelsByPlanet): array
     {
         $definitions = $this->catalog->forUniverse($owner->universe)['catalog'];
+        return array_map(
+            static fn (int $value): int => intdiv($value, self::MATERIALS_PER_POINT),
+            $this->buildingValues($definitions, $levelsByPlanet),
+        );
+    }
+
+    private function buildingValues(array $definitions, array $levelsByPlanet): array
+    {
         $costs = [];
-        $points = [];
+        $values = [];
         foreach ($levelsByPlanet as $planetId => $families) {
             $total = 0;
             foreach ($families as $slug => $tiers) {
@@ -262,9 +269,9 @@ final class LeaderboardService
                     $total += $costs[$slug][$tier][$level];
                 }
             }
-            $points[$planetId] = intdiv($total, self::MATERIALS_PER_POINT);
+            $values[$planetId] = $total;
         }
-        return $points;
+        return $values;
     }
 
     /** Budget initial des PNJ, exprimé avec le barème de la fiche Mes colonies. */
@@ -274,10 +281,7 @@ final class LeaderboardService
         if ($colonies === []) {
             return null;
         }
-        $levels = [];
-        foreach ($this->repo->all(PlanetBuilding::class, ['planet' => $colonies]) as $building) {
-            $levels[$building->planet->id][$building->slug][$building->tier] = $building->level;
-        }
+        $levels = $this->repo->buildingLevelsByPlanet($colonies);
         $scores = $this->colonyBuildingPoints($colonies[0]->owner, $levels);
         return $scores === [] ? 0 : max($scores);
     }
