@@ -1,5 +1,6 @@
 import { test, expect } from './support/isolated-test.mjs';
 import { runIsolatedSql, queryIsolatedSql } from './support/game-fixtures.mjs';
+import { openFirstStepsGuide } from './support/first-steps-guide.mjs';
 import AxeBuilder from '@axe-core/playwright';
 
 async function register(page) {
@@ -129,9 +130,8 @@ test('P13 : assistant face-à-face et contrôles natifs du simulateur', async ({
    await expect(page.locator('[name^="forces[attacker][research]"]').first()).toBeVisible();
    await expect(page.locator('[name^="forces[defender][research]"]').first()).toBeVisible();
    await page.getByRole('link',{name:'Continuer : simulation'}).click();
-   const guide=page.locator('.first-steps-popup-enhanced');
-   const toggle=guide.locator(':scope > summary');
-   if (await guide.getAttribute('open')===null) await toggle.press('Enter');
+   // Le chargement du panneau peut encore déplacer la page après l’ouverture native.
+   const guide=await openFirstStepsGuide(page);
    await expect(guide).toHaveAttribute('open','');
    const checkbox=page.getByRole('checkbox',{name:/Je confirme les hypothèses/});
    const submit=page.getByRole('button',{name:'Simuler 10 combats'});
