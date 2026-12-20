@@ -166,6 +166,19 @@ final class ConcurrentQueueTest extends KernelTestCase
         self::assertSame(1, $this->entityManager->getRepository(PlanetBuilding::class)->findOneBy([])->level);
     }
 
+    public function testSynchronizationRacingWorkerCompletesOnce(): void
+    {
+        $item = $this->dueItem();
+        self::assertSame([0, 0], $this->race([
+            ['action' => 'synchronize'],
+            ['action' => 'complete', 'queueId' => $item->id, 'token' => $item->dispatchToken],
+        ]));
+        $this->entityManager->clear();
+        self::assertSame(0, $this->entityManager->getRepository(QueueItem::class)->count());
+        self::assertSame(1, $this->entityManager->getRepository(PlanetBuilding::class)->count());
+        self::assertSame(1, $this->entityManager->getRepository(PlanetBuilding::class)->findOneBy([])->level);
+    }
+
     public function testCompletionDuringAnOrderKeepsTheNextLevelAndPayment(): void
     {
         $item = $this->dueItem();

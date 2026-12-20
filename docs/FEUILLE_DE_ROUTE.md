@@ -1,5 +1,12 @@
 # Roadmap Genesis Reborn
 
+## Coût SQL des pages — 20 décembre 2026
+
+Le [banc HTTP](LATENCE_PARCOURS_JOUEURS.md) compare les parcours ordinaires et un univers de 100 joueurs de 20 colonies. Deux mesures restent utiles avant toute nouvelle optimisation.
+
+- **Classement, complexité 5/5.** Isoler le temps de calcul des accès acquis, du rattrapage des files et des scores à la première ouverture après midi ou minuit à Paris. Vérifier les rangs, livraisons hors ligne et protections en concurrence avant de modifier ce traitement.
+- **Observatoire, complexité 3/5.** Rejouer la page avec 25 propriétaires différents et des Halls actifs. Mesurer les lectures par propriétaire et contrôler la parité des estimations individuelles, des données manquantes et des univers clos.
+
 ## Préparation des flottes — 16 décembre 2026
 
 Points à vérifier à chaque changement du sélecteur ou du devis :

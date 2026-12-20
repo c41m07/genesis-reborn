@@ -51,12 +51,13 @@ final class CatalogAccess
         return ($buildings['lab'][$tier] ?? 0) >= 1;
     }
 
-    public function captureLocked(PlayerUniverse $membership):void
+    /** @return list<Planet>|null Colonies lues sous verrou, ou null si le catalogue reste sur l’ancienne grille. */
+    public function captureLocked(PlayerUniverse $membership): ?array
     {
         // La bascule d'une participation existante relève de la commande explicite,
         // jamais d'une lecture, d'un worker ou de l'achèvement d'une ancienne commande.
         if (!$this->isCurrent($membership)) {
-            return;
+            return null;
         }
         $definitions=$this->catalog->forUniverse($membership->universe)['catalog'];
         $tech=$this->repo->levelsByTier(PlayerTechnology::class,['playerUniverse'=>$membership]);
@@ -87,6 +88,8 @@ final class CatalogAccess
                 }
             }
         }
+
+        return $planets;
     }
 
     /** Sous verrou de participation ; les anciennes clés restent conservées pour diagnostic. */

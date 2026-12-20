@@ -1240,6 +1240,28 @@ final class GameRepository
         return $this->em->createQueryBuilder()->select('s', 'g')->from(SolarSystem::class, 's')->join('s.galaxy', 'g')->where('g.universe = :u')->setParameter('u', $u)->orderBy('s.id', 'ASC')->getQuery()->getResult();
     }
 
+    /** @return list<Planet> Page de l’Observatoire, dans le même périmètre que son compteur. */
+    public function observedColonies(Universe $universe, int $offset, int $limit): array
+    {
+        return $this->em->createQueryBuilder()
+            ->select('p', 'owner', 's', 'g')->from(Planet::class, 'p')
+            ->join('p.owner', 'owner')->join('p.solarSystem', 's')->join('s.galaxy', 'g')
+            ->where('owner.universe = :universe')->setParameter('universe', $universe)
+            ->orderBy('p.id', 'ASC')->setFirstResult($offset)->setMaxResults($limit)
+            ->getQuery()->getResult();
+    }
+
+    /** @return list<int> */
+    public function discoveredSystemIds(PlayerUniverse $viewer): array
+    {
+        return array_map('intval', $this->em->createQueryBuilder()
+            ->select('s.id')->from(PlayerDiscovery::class, 'd')
+            ->join('d.solarSystem', 's')->join('s.galaxy', 'g')
+            ->where('d.playerUniverse = :viewer AND g.universe = :universe')
+            ->setParameter('viewer', $viewer)->setParameter('universe', $viewer->universe)
+            ->getQuery()->getSingleColumnResult());
+    }
+
     /** Identités des seuls commandants dont au moins une colonie est découverte dans cet univers. */
     public function discoveredCommanders(PlayerUniverse $viewer): array
     {

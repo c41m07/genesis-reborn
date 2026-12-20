@@ -2,11 +2,11 @@
 
 namespace App\Controller;
 
-use App\Entity\{Planet, PlanetBuilding, PlayerTechnology, PlayerDiscovery, Fleet, FleetShip};
+use App\Entity\{Planet, PlanetBuilding, PlayerTechnology, Fleet, FleetShip};
 use App\Repository\{EmpireFleetRepository, GameRepository, GuildHallRepository, NorthpolBoardRepository, ResourceMarketRepository};
 use App\Service\Universe\UniverseContext;
 use App\Service\Notification\JournalService;
-use App\Service\Colony\{CatalogueInsights, CatalogueItemLink, ColonyComparisonActivities, ColonyView, GameShell, ResourceService, LiveRegionResponse};
+use App\Service\Colony\{CatalogueInsights, CatalogueItemLink, ColonyComparisonActivities, ColonyView, EmpireView, GameShell, ResourceService, LiveRegionResponse};
 use App\Service\Queue\QueueService;
 use App\Service\Player\{FirstStepsView, LeaderboardService, PreferencesService, RelationResolver};
 use App\Service\Catalog\GameCatalog;
@@ -127,7 +127,8 @@ final class ColonyController extends AbstractController
         ColonyComparisonActivities $comparison,
     ): Response {
         $membership = $this->context->membership();
-        $planets = $this->repo->planets($membership->universe, $membership);
+        $view = new EmpireView($this->repo, $membership);
+        $planets = $view->planets();
         $tableView = $request->query->get('view') === 'table';
         $positionModifiers = [];
         if (!$tableView) {
@@ -135,8 +136,11 @@ final class ColonyController extends AbstractController
                 $positionModifiers[$planet->id] = $resources->positionProductionModifiers($planet);
             }
         }
+        $selected = $request->query->has('colony') ? $this->owned($request->query->getInt('colony')) : null;
+
         return $this->render('colony/planets.html.twig', [
-            'planet' => $request->query->has('colony') ? $this->owned($request->query->getInt('colony')) : null,
+            'planet' => $selected,
+            'chrome' => $this->shell->get($membership->player, $selected, view: $view),
             'membership' => $membership,
             'planets' => $membership->orderedColonies($planets),
             'position_modifiers' => $positionModifiers,
@@ -181,6 +185,9 @@ final class ColonyController extends AbstractController
         $m = $this->context->membership();
         $section = $this->section((string) $request->query->get('section', 'overview'));
         $data = $view->data($m, $p, $request->query->getBoolean('showLockedItems'), $section);
+        // L’ouverture du journal et le classement peuvent reprendre des verrous et synchroniser les files.
+        $empire = $section === 'overview' ? null : $data['empire_view'];
+        unset($data['empire_view']);
         if ($section !== 'overview' && $request->query->has('showLockedItems')) {
             $data['show_locked_items'] = $request->query->getBoolean('showLockedItems');
         }
@@ -219,6 +226,7 @@ final class ColonyController extends AbstractController
             rememberSelection: !$isLiveJson,
             resourceSnapshot: $section === 'overview' ? null : $data['resources'],
             colonyOverview: $section === 'overview',
+            view: $empire,
         );
         if ($section === 'overview' && !$isLiveJson) {
             $data['voraclys_visits'] = $roaming->visitsFor($m, $data['overview_time'], $data['chrome']['events'], $data['chrome']['planets']);
@@ -523,10 +531,8 @@ final class ColonyController extends AbstractController
     ): array
     {
         $m = $this->context->membership();
-        $known = [];
-        foreach ($this->repo->all(PlayerDiscovery::class, ['playerUniverse' => $m]) as $d) {
-            $known[$d->solarSystem->id] = true;
-        }
+        $view = new EmpireView($this->repo, $m);
+        $known = $view->discoveries();
         $systems = [];
         foreach ($this->repo->systems($m->universe) as $s) {
             $systems[] = ['system' => $s, 'known' => isset($known[$s->id]), 'planets' => []];
@@ -536,7 +542,7 @@ final class ColonyController extends AbstractController
             $galaxiesById[$row['system']->galaxy->id] = $row['system']->galaxy;
         }
         $galaxies = array_values($galaxiesById);
-        $ownedPlanets = $this->repo->planets($m->universe, $m);
+        $ownedPlanets = $view->planets();
         $originId = $request->query->getInt('colony', (int) $request->getSession()->get('selected_planet_' . $m->id, 0));
         $mapOrigin = null;
         foreach ($ownedPlanets as $ownedPlanet) {
@@ -549,7 +555,7 @@ final class ColonyController extends AbstractController
             throw $this->createNotFoundException('Planète de départ inaccessible.');
         }
         $mapOrigin ??= $ownedPlanets[0] ?? null;
-        $chrome = $this->shell->get($m->player, $request->query->has('colony') ? $mapOrigin : null);
+        $chrome = $this->shell->get($m->player, $request->query->has('colony') ? $mapOrigin : null, view: $view);
         $galaxyId = $request->query->getInt('galaxy');
         $selectedId = $request->query->getInt('system');
         $globalMap = $interactive && $galaxyId === 0 && $selectedId === 0;
@@ -775,7 +781,7 @@ final class ColonyController extends AbstractController
                 ]] : []);
             }
             $overview = $overviewSystems !== [];
-            $traffic = $this->visibility->forMap($m, $selectedGalaxy, $chrome['fleetAlerts'], $overview);
+            $traffic = $this->visibility->forMap($m, $selectedGalaxy, $chrome['fleetAlerts'], $overview, $view);
             $flights = $traffic['flights'];
             $guildFlightFilterAvailable = $traffic['guildFilterAvailable'];
             $campaignTraffic = $this->campaignTraffic->forGalaxy($m, $selectedGalaxy, $overview);

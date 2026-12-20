@@ -2,6 +2,7 @@
 
 namespace App\Service\Fleet;
 
+use App\Service\Colony\EmpireView;
 use App\Service\Player\FirstStepRewardPolicy;
 use App\Entity\{Fleet, FleetShip, GuildHallConvoy, Planet, PlayerTechnology, PlayerUniverse, SolarSystem};
 use App\Repository\GameRepository;
@@ -30,10 +31,12 @@ final class FleetPageView
      * @param array{mission:string,system:int,planet:int,composition:int,origin:int,confirmation:string,adjust:bool,page:int,colony:int,focus:int,tutorial_spy?:bool} $parameters
      * @return array<string, mixed> Données privées de la destination, ou composition_review si une nouvelle confirmation est nécessaire.
      */
-    public function prepare(PlayerUniverse $member, int $selectedId, string $page, array $parameters): array
+    public function prepare(PlayerUniverse $member, int $selectedId, string $page, array $parameters, ?EmpireView $empire = null): array
     {
         $config = $this->catalog->forUniverse($member->universe);
-        $planets = $this->repo->planets($member->universe, $member);
+        $empire ??= new EmpireView($this->repo, $member);
+        $empire->assertViewer($member);
+        $planets = $empire->planets();
         // origin est aussi utilisé par les raccourcis historiques de la liste des colonies.
         $colonyId = $parameters['colony'] ?: $parameters['origin'];
         if ($colonyId) {

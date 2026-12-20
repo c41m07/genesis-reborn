@@ -1,7 +1,8 @@
 <?php
 namespace App\Service\Fleet;
 
-use App\Entity\{Fleet,FleetShip,Galaxy,GuildHallConvoy,Planet,PlayerDiscovery,PlayerUniverse,SolarSystem};
+use App\Entity\{Fleet,FleetShip,Galaxy,GuildHallConvoy,Planet,PlayerUniverse,SolarSystem};
+use App\Service\Colony\EmpireView;
 use App\Service\Guild\GuildCommandSortieDeparture;
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
@@ -18,7 +19,7 @@ final class FleetVisibility
         private TransportService $transports, private OrbitPolicy $orbitPolicy, private OrbitRequestState $orbitRequests, private FleetWatch $watch, private \App\Service\Voraclys\VoraclysSorties $hunts, private IntergalacticMapProjection $intergalacticMap) {}
 
     /** @return array{flights:list<array>, guildFilterAvailable:bool} */
-    public function forMap(PlayerUniverse $viewer, ?Galaxy $galaxy, ?array $alerts = null, bool $overview = false): array
+    public function forMap(PlayerUniverse $viewer, ?Galaxy $galaxy, ?array $alerts = null, bool $overview = false, ?EmpireView $view = null): array
     {
         if (!$galaxy || !$this->canRead($viewer) || $galaxy->universe->id !== $viewer->universe->id) {
             return ['flights' => [], 'guildFilterAvailable' => false];
@@ -35,7 +36,7 @@ final class FleetVisibility
         }
 
         $approaches = array_column(array_filter($alerts, static fn (array $alert) => $alert['flight'] !== null), null, 'flight');
-        $known = $this->knownSystems($viewer);
+        $known = $this->knownSystems($viewer, $view);
         $level = $this->detection->level($viewer);
         $now = $this->clock->now();
         $owners = [];
@@ -234,15 +235,16 @@ final class FleetVisibility
         return $segments;
     }
 
-    public function incoming(PlayerUniverse $viewer, bool $includeDetails = true): array
+    public function incoming(PlayerUniverse $viewer, bool $includeDetails = true, ?EmpireView $view = null): array
     {
         if (!$this->canRead($viewer)) return [];
-        $known = $this->knownSystems($viewer);
-        $level = $this->detection->level($viewer);
-        $now = $this->clock->now();
         $missions = array_values(array_diff(array_keys(self::MISSIONS), ['spy']));
+        $fleets = $this->repo->incomingFleets($viewer, $missions);
+        $known = $fleets ? $this->knownSystems($viewer, $view) : [];
+        $level = $fleets ? $this->detection->level($viewer) : 0;
+        $now = $this->clock->now();
         $visible = [];
-        foreach ($this->repo->incomingFleets($viewer, $missions) as $fleet) {
+        foreach ($fleets as $fleet) {
             // Réutiliser les mêmes protections que la carte : origine découverte,
             // univers, espionnage privé et préavis des attaques restent autoritaires.
             if ($this->visible($viewer, $fleet, $known, $level, $now, false)) $visible[] = $fleet;
@@ -390,12 +392,15 @@ final class FleetVisibility
         return $viewer->isPlayerControlled() && $viewer->player->lockedAt===null && $viewer->universe->isAccessible($this->clock->now());
     }
 
-    private function knownSystems(PlayerUniverse $viewer): array
+    private function knownSystems(PlayerUniverse $viewer, ?EmpireView $view): array
     {
-        $known=[];
-        foreach($this->repo->all(PlayerDiscovery::class,['playerUniverse'=>$viewer]) as $discovery)
-            if($discovery->solarSystem->galaxy->universe->id===$viewer->universe->id) $known[$discovery->solarSystem->id]=true;
-        foreach($this->repo->planets($viewer->universe,$viewer) as $planet) $known[$planet->solarSystem->id]=true;
+        $view ??= new EmpireView($this->repo, $viewer);
+        $view->assertViewer($viewer);
+        $known = $view->discoveries();
+        foreach ($view->planets() as $planet) {
+            $known[$planet->solarSystem->id] = true;
+        }
+
         return $known;
     }
 

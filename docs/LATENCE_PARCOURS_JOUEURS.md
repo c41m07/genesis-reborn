@@ -1,4 +1,93 @@
-# Latence de Flottes et de la production
+# Latence des parcours et budgets SQL
+
+## Budgets SQL des pages — 20 décembre 2026
+
+Le [relevé par page](audits/sql-pages-2026-12-20.csv) distingue le premier passage et la médiane des cinq suivants, avant et après les corrections. Le [test HTTP](../app/tests/Controller/PageSqlBudgetTest.php) exerce 106 URL ou variantes, dont 11 publiques, 60 côté joueur et 35 côté administration. Les fragments sont inclus. Ce décompte ne correspond pas au nombre de routes Symfony. Les liens à jeton, les fiches liées à une mission, un rapport ou un événement précis et les actions POST ne sont pas tous couverts.
+
+### Résultat selon la taille de l’univers
+
+Somme des médianes à chaud pour une visite de chaque parcours du profil. Les 11 URL publiques restent à zéro commande SQL. Sur chaque profil joueur, 54 des 60 parcours exécutent moins de commandes, les six autres restent stables. En administration, le gain se concentre sur les deux pages de statistiques.
+
+| Profil | Commandes SQL | Temps SQL cumulé | Temps serveur cumulé |
+| --- | ---: | ---: | ---: |
+| 1 joueur, 1 colonie | 4 098 → 3 749 | 1 214 → 1 304 ms | 2 906 → 3 350 ms |
+| 1 joueur, 12 colonies | 4 456 → 3 953 | 1 363 → 1 243 ms | 3 534 → 3 267 ms |
+| 100 joueurs de 20 colonies | 5 619 → 4 016 | 1 557 → 1 223 ms | 4 393 → 3 654 ms |
+| Administration, 12 colonies | 525 → 293 | 137 → 73 ms | 430 → 310 ms |
+| Administration, 2 000 colonies | 803 → 333 | 204 → 90 ms | 524 → 338 ms |
+
+Une seconde série sur le petit univers, en mesurant la version optimisée en premier, retrouve exactement les mêmes nombres de commandes. À une colonie, le cumul serveur passe cette fois de 2 728 à 2 642 ms et le SQL de 1 136 à 1 076 ms. Le sens de la variation change entre les séries, donc aucun gain de durée fiable sur ce profil. À douze colonies, le cumul serveur passe de 3 492 à 3 102 ms dans cette seconde série.
+
+Le recalcul des scores reste à environ 7,5 s malgré 2 505 commandes économisées. Le temps hors exécution SQL domine encore cette ouverture. La synchronisation conserve les 2 000 lectures verrouillées des planètes.
+
+### Résultats sur 100 joueurs de 20 colonies
+
+Les durées sont en millisecondes. La ligne de recalcul porte sur un premier passage par version. Les autres lignes utilisent les médianes à chaud.
+
+| Parcours | Commandes SQL | Temps SQL | Temps serveur |
+| --- | ---: | ---: | ---: |
+| Registre | 100 → 74 | 30.0 → 21.2 | 76.7 → 58.8 |
+| Vue générale | 178 → 129 | 41.7 → 33.9 | 105.6 → 89.7 |
+| Bâtiments | 161 → 106 | 41.2 → 31.5 | 195.8 → 187.6 |
+| Flottes | 149 → 100 | 40.5 → 27.4 | 110.3 → 74.1 |
+| Galaxie V2 | 93 → 87 | 31.4 → 26.8 | 93.7 → 79.9 |
+| Bourse | 99 → 74 | 28.8 → 20.1 | 60.7 → 43.1 |
+| Guilde | 98 → 73 | 26.7 → 22.5 | 57.4 → 48.0 |
+| Premiers pas | 95 → 70 | 25.2 → 23.0 | 50.8 → 48.3 |
+| Classement | 87 → 82 | 40.9 → 35.9 | 313.9 → 258.6 |
+| Classement avec recalcul | 6005 → 3500 | 1402.2 → 975.8 | 7529.3 → 7500.8 |
+| Mesures administratives | 278 → 43 | 76.7 → 17.6 | 127.0 → 38.6 |
+
+### Mesures intermédiaires
+
+Chaque ligne compare une étape avec la précédente sur le même scénario. Le premier regroupement des découvertes a notamment révélé une régression sur la carte. La lecture directe des identifiants par univers l’a corrigée à l’étape suivante.
+
+| Étape et parcours | Commandes SQL | Temps SQL | Temps serveur |
+| --- | ---: | ---: | ---: |
+| Bandeau sur Premiers pas | 95 → 70 | 25.2 → 21.0 | 50.8 → 45.0 |
+| Découvertes chargées avant les systèmes sur Galaxie V2 | 93 → 117 | 31.4 → 36.0 | 93.7 → 97.7 |
+| Identifiants des systèmes découverts sur Galaxie V2 | 117 → 87 | 36.0 → 29.0 | 97.7 → 84.0 |
+| Relevé économique et technologies sur Bâtiments | 136 → 129 | 35.5 → 35.8 | 167.4 → 178.1 |
+| Projections groupées des mesures administratives | 278 → 43 | 93.3 → 19.0 | 164.7 → 39.2 |
+| Verrou et hydratation des colonies au recalcul | 6000 → 3900 | 1388.1 → 1016.2 | 7169.0 → 6939.5 |
+| Identités et totaux du relevé au recalcul | 3900 → 3700 | 1016.2 → 981.3 | 6939.5 → 7190.5 |
+| File de recherche et vacances au recalcul | 3700 → 3500 | 981.3 → 975.8 | 7190.5 → 7500.8 |
+| Même correction et sélecteur commun de Flottes | 103 → 100 | 37.9 → 27.4 | 110.3 → 74.1 |
+
+### Reproduire sur une pile de développement dédiée
+
+Le test recrée le schéma de la base PHPUnit jetable. Ne pas le lancer pendant une autre suite sur la même base. Le premier appel ci-dessous vérifie les plafonds. Le second active les mesures et le dernier recherche les doublons.
+
+```bash
+make test-php PHP_TEST_PATH=tests/Controller/PageSqlBudgetTest.php
+make test-php PHP_TEST_PATH=tests/Controller/PageSqlBudgetTest.php EXEC="docker compose --env-file .env.local exec -T -e PAGE_SQL=measure --user $(id -u):$(id -g) app"
+make test-php PHP_TEST_PATH=tests/Controller/PageSqlBudgetTest.php EXEC="docker compose --env-file .env.local exec -T -e PAGE_SQL=trace --user $(id -u):$(id -g) app"
+```
+
+- `PAGE` indique le nombre de colonies du joueur, le chemin synthétique, le statut HTTP, les commandes MariaDB, les opérations Doctrine, les millisecondes SQL puis serveur, les octets de réponse et l’indice du passage. Le premier passage porte le numéro 0. Le compteur de session `Questions` exclut les sondes de mesure et inclut les transactions. Le temps SQL additionne les durées du pilote, hors hydratation PHP.
+- `DUP` compte les répétitions au-delà de la première exécution d’un SELECT identique sur la même connexion, paramètres et types compris. `SERIES` indique les appelants ayant au moins trois lectures distinctes sur une table. Les piles sont limitées à cinq appels applicatifs, sans arguments, texte SQL ni valeurs. Ce traçage se fait séparément du chronométrage.
+- Les plafonds à chaud sont regroupés par type de page. La marge de quelques commandes couvre les lectures conditionnelles. Le passage de 1 à 12 colonies autorise quatre commandes supplémentaires, plus une par colonie ajoutée pour les pages qui synchronisent les files sous verrou. Le plafond de 3 650 pour le premier calcul du classement réserve 150 commandes au-delà des 3 500 mesurées. Aucun seuil de temps en CI.
+
+### Conditions et portée
+
+Référence `6b6d58d5`, PHP 8.4.26, MariaDB isolée, Symfony test avec débogage et collecte Doctrine. Même ordre des GET, même jeu synthétique recréé par version, horloge au 20 décembre 2026 à 10 h UTC puis une seconde par clic. Le navigateur Symfony garde sa session et le noyau, avec remise à zéro de l’identité Doctrine à chaque GET. Le chronomètre encadre l’appel HTTP simulé, y compris le travail du client de test. Le premier passage inclut les initialisations nécessaires à la page, sans purge générale des caches MariaDB et PHP.
+
+Le petit univers passe d’une à douze colonies pour un commandant. Le grand contient exactement 100 joueurs de 20 colonies chacun, vérifiés en SQL, avec stocks, trois bâtiments par colonie, quatre galaxies supplémentaires et des systèmes étrangers découverts. Les GET du grand univers utilisent un joueur puis le profil administrateur. Les 25 premières colonies de l’Observatoire appartiennent à cinq empires. Les coûts de cette page dépendent encore du nombre de propriétaires distincts.
+
+Les durées locales varient avec la charge. Sont non mesurés le débit de 100 utilisateurs simultanés, la mémoire par page, le transfert réseau compressé, le rendu navigateur et les performances de production. Les octets du CSV sont ceux du corps brut. Les sommes de commandes représentent une visite de chaque URL à poids égal, sans pondération par la fréquentation réelle.
+
+### Appelants et limites de réutilisation
+
+| Lecture | Appelants observés | Traitement |
+| --- | --- | --- |
+| Colonies, découvertes et technologies | `GameShell::get`, `ColonyController::mapData`, `FleetVisibility::incoming` et `forMap`, `ColonyView::data`, `FleetPageView::prepare` | Un même rendu partage `EmpireView`. Les identifiants découverts sont filtrés dans l’univers. Sans flotte candidate, le panneau évite découvertes et radar. |
+| Guilde et vacances | `RelationResolver::guildMembership`, `SocialMessageService::unreadGuildCount`, `PlayerProtection::at` et `GameShell::resourceStrip` | Le compteur et le menu utilisent la même adhésion active. Le bandeau récupère la période complète si la protection indique des vacances. |
+| Niveaux, inventaires, événements et bonus | `ColonyView::data`, `ResourceService::snapshot` et `catalogueContext` | Un relevé économique après synchronisation alimente le catalogue et ses devis d’affichage. |
+| Stocks et niveaux de l’Observatoire | `UniverseMetricsService::resourceMetrics` et `ResourceService::snapshot` | Lecture par page puis calculs par propriétaire, avec le même solde de Hall au début de chaque projection individuelle. |
+| Colonies, vacances et recherches | `CatalogAccess::captureLocked`, `QueueService::settleMembershipLocked`, `startNextResearch` et `GameManager::lock` | Réemploi de la liste sous verrou. Chaque planète est verrouillée et hydratée en une lecture courante. La première recherche vient de la file déjà triée. Toute modification impose une nouvelle lecture. |
+| Identités et protections | `DailyLeaderboard::refresh` et `LeaderboardService::scoreRows` | Les pseudos sont chargés en lot pour les ex æquo. Les protections sont calculées à la consultation et restent exclues du relevé figé. |
+
+Les lectures de visite, les contrôles d’action et les relectures après verrou ou synchronisation restent indépendants. Une égalité du SQL et des paramètres ne garantit pas la validité du résultat à un autre instant. Le retour arrière consiste à retirer les changements applicatifs, sans conversion de données.
 
 ## Vérification de l’attaque au clic — 7 décembre 2026
 
