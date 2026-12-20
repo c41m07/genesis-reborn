@@ -685,7 +685,7 @@ final class CatalogueInsights
             $shipTier = is_array($entry) ? $entry['tier'] ?? 'basic' : 'basic';
             $parents[] = 'ships:' . $shipSlug . '-' . $shipTier;
             $ship = $this->catalog->withTier($catalog['ships'][$shipSlug] ?? $this->catalog->get('ships', $shipSlug), $shipTier);
-            $met = !$this->requirements->check($this->requirements->forTier($ship, $shipTier), $levels, $technologies, [], $catalog ?: null);
+            $met = $this->requirements->meets($this->requirements->forTier($ship, $shipTier), $levels, $technologies, $catalog ?: null);
             $prerequisites[] = [
                 'group' => 'ships',
                 'slug' => $shipSlug,
@@ -700,7 +700,7 @@ final class CatalogueInsights
         $value = $owned[$slug] ?? 0;
         $acquired = $membership && $planet && $this->access->acquired($membership, $planet, $kind, $slug, $tier);
         $available = (!$membership || $this->access->isCurrent($membership))
-            && ($acquired || !$this->requirements->check($requirements, $levels, $technologies, [], $catalog ?: null));
+            && ($acquired || $this->requirements->meets($requirements, $levels, $technologies, $catalog ?: null));
         $level = is_array($value) ? (int) ($value[$tier] ?? 0) : ($tier === 'basic' ? (int) $value : 0);
         $maximum = (int) ($definition['effect']['tier_max_levels'][$tier] ?? $definition['max_level'] ?? PHP_INT_MAX);
         $localRequirement = null;

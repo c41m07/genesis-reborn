@@ -429,11 +429,8 @@ final class ResourceService
 
     private function colonyRows(array $planets): array
     {
-        $levels = [];
+        $levels = $this->repo->buildingLevelsByPlanet($planets);
         $rows = [];
-        foreach ($this->repo->all(PlanetBuilding::class, ['planet' => $planets]) as $building) {
-            $levels[$building->planet->id][$building->slug][$building->tier] = $building->level;
-        }
         foreach ($this->repo->all(PlanetResource::class, ['planet' => $planets]) as $resource) {
             $rows[$resource->planet->id][$resource->resourceType] = $resource;
         }

@@ -502,7 +502,7 @@ final class FundedProgressionSimulation
                     if (isset($this->access[$key])) {
                         continue;
                     }
-                    if ($this->requirements->check($this->requirements->forTier($definition, $tier), $this->buildings, $this->technologies, definitions: $this->config['catalog']) !== []) {
+                    if (!$this->requirements->meets($this->requirements->forTier($definition, $tier), $this->buildings, $this->technologies, $this->config['catalog'])) {
                         continue;
                     }
                     $this->access[$key] = true;

@@ -1545,8 +1545,39 @@ final class GameRepository
         return (int) $level;
     }
 
+    /**
+     * @param list<Planet> $planets Colonies déjà sélectionnées dans le périmètre autorisé.
+     * @return array<int, array<string, array<string, int>>>
+     */
+    public function buildingLevelsByPlanet(array $planets): array
+    {
+        if ($planets === []) {
+            return [];
+        }
+
+        // Ne pas inscrire chaque bâtiment au suivi des modifications des transactions suivantes.
+        $rows = $this->em->getConnection()->executeQuery(
+            'SELECT id, planet_id, slug, tier, level FROM planet_building WHERE planet_id IN (?) ORDER BY id',
+            [array_column($planets, 'id')],
+            [ArrayParameterType::INTEGER],
+        );
+        $work = $this->em->getUnitOfWork();
+        $levels = [];
+        foreach ($rows->iterateAssociative() as $row) {
+            // Une livraison peut déjà avoir modifié le niveau en mémoire avant le prochain flush.
+            $managed = $work->tryGetById($row['id'], PlanetBuilding::class);
+            $level = $managed && !$this->em->isUninitializedObject($managed) ? $managed->level : (int) $row['level'];
+            $levels[(int) $row['planet_id']][$row['slug']][$row['tier']] = $level;
+        }
+        return $levels;
+    }
+
     public function levelsByTier(string $class, array $criteria): array
     {
+        if ($class === PlanetBuilding::class && count($criteria) === 1 && ($criteria['planet'] ?? null) instanceof Planet) {
+            $planet = $criteria['planet'];
+            return $this->buildingLevelsByPlanet([$planet])[$planet->id] ?? [];
+        }
         $levels = [];
         foreach ($this->all($class, $criteria) as $row) {
             $levels[$row->slug][$row->tier] = $row->level;
