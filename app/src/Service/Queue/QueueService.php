@@ -517,6 +517,45 @@ final class QueueService
         }
     }
 
+    /** Une page peut mémoriser des déblocages même quand aucune commande n’est à livrer. */
+    public function synchronizeForView(PlayerUniverse $membership, ?Planet $planet = null): void
+    {
+        // Une transaction métier englobante conserve le chemin exclusif.
+        if (!$this->manager->isInTransaction() && $this->trySharedView($membership, $planet)) {
+            return;
+        }
+
+        // La transaction de lecture est terminée. Un worker a pu livrer entre les deux prises de verrou.
+        $this->manager->transaction(function () use ($membership, $planet): void {
+            $this->guard->lockForQueueView($membership, shared: false);
+            $this->settleMembershipLocked($membership, viewedPlanet: $planet);
+        });
+    }
+
+    private function trySharedView(PlayerUniverse $membership, ?Planet $planet): bool
+    {
+        return $this->manager->transaction(function () use ($membership, $planet): bool {
+            $this->guard->lockForQueueView($membership, shared: true);
+            if ($this->repo->queueNeedsSettlement($membership, $this->clock->now())) {
+                return false;
+            }
+
+            // Aucun effet sur les colonies. Leur lecture groupée actualise aussi la planète du contrôleur.
+            $colonies = $this->access->captureLocked($membership, refreshColonies: true)
+                ?? $this->repo->planets($membership->universe, $membership, refresh: true);
+            $this->assertViewedPlanet($planet, $colonies);
+            return true;
+        });
+    }
+
+    /** @param list<Planet> $colonies */
+    private function assertViewedPlanet(?Planet $planet, array $colonies): void
+    {
+        if ($planet !== null && !in_array($planet, $colonies, true)) {
+            throw new \App\Service\Universe\UniverseNotAccessible();
+        }
+    }
+
     /** Rattrape les commandes échues selon l’horloge et les vacances, avant une lecture ou une dépense. */
     public function synchronize(PlayerUniverse $membership, ?\DateTimeImmutable $until = null): void
     {
@@ -526,9 +565,10 @@ final class QueueService
         });
     }
 
-    private function settleMembershipLocked(PlayerUniverse $membership, ?\DateTimeImmutable $until = null): void
+    private function settleMembershipLocked(PlayerUniverse $membership, ?\DateTimeImmutable $until = null, ?Planet $viewedPlanet = null): void
     {
         $colonies = $this->access->captureLocked($membership) ?? $this->repo->planets($membership->universe, $membership);
+        $this->assertViewedPlanet($viewedPlanet, $colonies);
         $completed = false;
         $planets = [];
         foreach ($colonies as $planet) {

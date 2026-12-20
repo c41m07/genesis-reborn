@@ -2,9 +2,10 @@
 
 ## Coût SQL des pages — 20 décembre 2026
 
-Le [banc HTTP](LATENCE_PARCOURS_JOUEURS.md) couvre les budgets SQL de 125 URL et variantes et les vagues simultanées de 10 à 100 joueurs de 20 colonies. Les lectures des niveaux limitent les objets suivis par Doctrine. Les prérequis sont préparés par rang pendant chaque capture. Le premier classement HTTP passe de 6,62 à 3,13 s sur la machine de test.
+Le [bilan des mesures](LATENCE_PARCOURS_JOUEURS.md) couvre 125 URL et variantes, des vagues HTTP de consultation et deux univers synthétiques de 100 et 200 joueurs avec vingt colonies chacun. Les pages sans échéance partagent le verrou de l’univers et actualisent les colonies en une lecture groupée. Les tests de concurrence couvrent les fermetures, pertes de contrôle, vacances et livraisons concurrentes.
 
-- **Concurrence, complexité 5/5.** À 100 sessions, le débit progresse mais la médiane augmente de 1,55 à 1,74 s. Mesurer par page l’attente et la détention du verrou exclusif de l’univers, puis isoler les lectures de la liste des colonies et des messages. Rejouer les vagues mixtes et par page. Vérifier la médiane et le p95, les fermetures d’univers, les livraisons et les doubles soumissions en concurrence avant toute évolution des verrous.
+- **Retard de livraison en charge, complexité 5/5.** À 200 joueurs, le p95 HTTP atteint 13,52 s et 140 vols restent en transit au premier relevé après les vagues. Mesurer par type de message les délais entre échéance, publication, consommation et transaction validée. Identifier les lignes bloquantes avant de toucher aux transactions. Rejouer les deux volumes et comparer les retards, le p95 et les effets finaux par joueur, y compris en cas de rejeu.
+- **Temps de traitement des consultations, complexité 4/5.** Sur Messages, Mes colonies, Guildes et Bourse prises séparément, aucune attente de ligne et environ six fois plus de temps processeur côté Apache et PHP que côté MariaDB. Séparer attente avant exécution, services communs, Doctrine et Twig. Comparer les coûts par page puis en charge mixte sur un hôte stable, à contenu et droits identiques.
 - **Observatoire, complexité 3/5.** Rejouer la page avec 25 propriétaires différents et des Halls actifs. Mesurer les lectures par propriétaire et contrôler la parité des estimations individuelles, des données manquantes et des univers clos.
 
 ## Préparation des flottes — 16 décembre 2026

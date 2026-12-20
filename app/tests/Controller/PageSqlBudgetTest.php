@@ -248,8 +248,8 @@ final class PageSqlBudgetTest extends WebTestCase
             if ($size === 1) {
                 $this->singleColony[$path] = $count;
             } elseif ($size === 12 && isset($this->singleColony[$path])) {
-                // Une lecture verrouillée par colonie supplémentaire, et quatre commandes de marge.
-                self::assertLessThanOrEqual($this->singleColony[$path] + ($synchronized ? 11 : 0) + 4, $count, $label);
+                // Aucune échéance sur ce parcours. Quatre commandes de marge, quelle que soit la taille de l’empire.
+                self::assertLessThanOrEqual($this->singleColony[$path] + 4, $count, $label);
             }
         }
     }
@@ -274,7 +274,7 @@ final class PageSqlBudgetTest extends WebTestCase
             return 50;
         }
         if ($synchronized) {
-            return $size + match ($path) {
+            return match ($path) {
                 '/planetes/{id}' => 118,
                 '/planetes/{id}/ressources' => 40,
                 '/technologies', '/flottes', '/flottes/orbites', '/flottes/quai', '/flottes/preparer' => 90,

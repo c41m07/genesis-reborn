@@ -22,7 +22,7 @@ final class BoostController extends AbstractController
     {
         $membership = $context->membership();
         // Conserver le règlement des commandes échues avant de lire les opérations disponibles.
-        $queues->synchronize($membership);
+        $queues->synchronizeForView($membership);
         $data = $view->prepare($membership, $request->attributes->getString('inventory_page'), $request->query->getInt('page', 1));
         if (isset($data['displayed_unread_boxes']) && $request->isMethod('GET')) {
             $data['overflow'] = $request->getSession()->get('box_overflow_'.$membership->id);

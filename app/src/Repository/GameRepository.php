@@ -1204,7 +1204,7 @@ final class GameRepository
             ->setMaxResults(1)->getQuery()->getOneOrNullResult();
     }
 
-    public function planets(Universe $u, ?PlayerUniverse $owner = null, bool $freeOnly = false, ?array $owners = null): array
+    public function planets(Universe $u, ?PlayerUniverse $owner = null, bool $freeOnly = false, ?array $owners = null, bool $refresh = false): array
     {
         $q = $this->em->createQueryBuilder()->select('p', 's', 'g')->from(Planet::class, 'p')->join('p.solarSystem', 's')->join('s.galaxy', 'g')->where('g.universe = :u')->setParameter('u', $u)->orderBy('p.id', 'ASC');
         if ($owner) {
@@ -1216,7 +1216,11 @@ final class GameRepository
         if ($freeOnly) {
             $q->andWhere('p.owner IS NULL');
         }
-        return $q->getQuery()->getResult();
+        $query = $q->getQuery();
+        if ($refresh) {
+            $query->setHint(Query::HINT_REFRESH, true);
+        }
+        return $query->getResult();
     }
 
     /** @return list<Planet> */
@@ -1456,6 +1460,21 @@ final class GameRepository
             $events[$participant->fleet->id] = $participant->combatEvent;
         }
         return $events;
+    }
+
+    /** Sous verrou de participation. Éviter de charger des ordres qui pourraient devenir périmés avant la reprise. */
+    public function queueNeedsSettlement(PlayerUniverse $membership, \DateTimeImmutable $now): bool
+    {
+        $row = $this->em->getConnection()->fetchAssociative(<<<'SQL'
+            SELECT MIN(TIMESTAMPADD(SECOND, duration_seconds, started_at)) AS next_finish,
+                   COUNT(CASE WHEN queue_type = 'research' THEN 1 END) AS research_count,
+                   COUNT(CASE WHEN queue_type = 'research' THEN started_at END) AS running_research
+            FROM queue_item WHERE player_universe_id = ?
+            SQL, [$membership->id]);
+
+        // Plusieurs recherches historiques peuvent encore être actives. Une attente seule exige un démarrage.
+        return ((int) $row['research_count'] > 0 && (int) $row['running_research'] === 0)
+            || ($row['next_finish'] !== null && new \DateTimeImmutable($row['next_finish'], new \DateTimeZone('UTC')) <= $now);
     }
 
     public function queue(Planet $p, ?string $type = null): array

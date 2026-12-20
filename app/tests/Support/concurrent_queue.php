@@ -40,7 +40,9 @@ try {
     } else {
         $membership = $entityManager->find(PlayerUniverse::class, $input['membershipId']);
         $planet = $entityManager->find(Planet::class, $input['planetId']);
-        if ($input['action'] === 'synchronize') {
+        if ($input['action'] === 'view') {
+            $container->get(QueueService::class)->synchronizeForView($membership, $planet);
+        } elseif ($input['action'] === 'synchronize') {
             $container->get(QueueService::class)->synchronize($membership);
         } elseif ($input['action'] === 'station') {
             $container->get(\App\Service\Fleet\FleetService::class)->send($membership, $planet, 'station', $input['targetId'], ['hydrogen_collector'=>1], 1, [], $input['key']);
@@ -49,6 +51,8 @@ try {
         }
     }
     exit(0);
+} catch (\App\Service\Universe\UniverseNotAccessible) {
+    exit(11);
 } catch (DomainException) {
     exit(10);
 }
