@@ -41,8 +41,32 @@ final class LeaderboardService
         return $members === [] ? [] : $this->scoreRows($universe, $members);
     }
 
+    /** Le relevé persistant départage les ex æquo par pseudo. Les protections sont calculées à la consultation. */
+    public function snapshotTotals(Universe $universe): array
+    {
+        $players = array_values(array_filter($this->repo->membershipIdentities($universe),
+            static fn (PlayerUniverse $member): bool => $member->isPlayerControlled() && $member->nativeNpcOrigin === null));
+
+        return $players ? $this->scoreTotals($universe, $players) : [];
+    }
+
     /** @param list<PlayerUniverse>|null $selected */
     private function scoreRows(Universe $universe, ?array $selected = null): array
+    {
+        $result = $this->scoreTotals($universe, $selected);
+        if ($selected !== null && count($result) > 1) {
+            return $this->protection->forLeaderboardRows($result);
+        }
+        foreach ($result as &$entry) {
+            $entry['protection'] = $this->protection->status($entry['membership'], $entry['total_points']);
+        }
+        unset($entry);
+
+        return $result;
+    }
+
+    /** @param list<PlayerUniverse>|null $selected */
+    private function scoreTotals(Universe $universe, ?array $selected): array
     {
         $definitions = $this->catalog->forUniverse($universe)['catalog'];
         $memberships = $selected ?? $this->repo->all(PlayerUniverse::class, ['universe' => $universe, 'nativeNpcOrigin' => null]);
@@ -129,13 +153,6 @@ final class LeaderboardService
             $result[] = $row;
         }
 
-        if ($selected !== null && count($result) > 1) {
-            return $this->protection->forLeaderboardRows($result);
-        }
-        foreach ($result as &$entry) {
-            $entry['protection'] = $this->protection->status($entry['membership'], $entry['total_points']);
-        }
-        unset($entry);
         return $result;
     }
 

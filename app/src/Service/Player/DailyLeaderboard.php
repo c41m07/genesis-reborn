@@ -211,14 +211,8 @@ final class DailyLeaderboard
             $excluded = $this->excludedMemberships($universe);
             $previousPlayers = $snapshot === null ? [] : array_column($this->publishedPlayers($snapshot, $excluded), null, 'membership_id');
             $previousGuilds = $snapshot === null ? [] : array_column($snapshot->guilds, null, 'guild_id');
-            $viewer = null;
-            foreach ($this->repo->all(PlayerUniverse::class, ['universe' => $universe]) as $membership) {
-                if ($membership->isPlayerControlled()) {
-                    $viewer = $membership;
-                    break;
-                }
-            }
-            $allScores = $viewer === null ? [] : $this->scores->playerScores($viewer);
+            $allScores = $this->scores->snapshotTotals($universe);
+            $viewer = $allScores[0]['membership'] ?? null;
             $guildRows = $viewer === null ? [] : $this->scores->guildsForUniverse($viewer, $allScores);
             $eligible = array_filter($allScores, static fn (array $row): bool => !isset($excluded[$row['membership']->id]));
             $rows = $this->scores->rankPlayers($eligible);
@@ -243,7 +237,7 @@ final class DailyLeaderboard
                 $id = $row['membership']->id;
                 $row['credit_cents'] = (int) ($credits[$id] ?? 0);
                 $row['ranks']['credits'] = $wealthRanks[$id];
-                unset($row['membership'], $row['protection']);
+                unset($row['membership']);
                 $old = $previousPlayers[$id] ?? null;
                 foreach (self::SCORE_FIELDS as $sort => $field) {
                     $row['score_changes'][$sort] = !isset($old[$field]) ? null : $row[$field] - $old[$field];

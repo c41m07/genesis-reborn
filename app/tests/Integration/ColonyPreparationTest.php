@@ -84,6 +84,17 @@ final class ColonyPreparationTest extends KernelTestCase
         $this->em->flush();
     }
 
+    public function testEmpireViewCannotBeReusedForAnotherMembership(): void
+    {
+        $view = new \App\Service\Colony\EmpireView(self::getContainer()->get(GameRepository::class), $this->membership);
+        $view->assertViewer($this->membership);
+        self::assertContains($this->planet, $view->planets());
+        $other = new PlayerUniverse();
+        $other->universe = $this->membership->universe;
+        $this->expectException(\LogicException::class);
+        $view->assertViewer($other);
+    }
+
     public function testCatalogValuesAndEconomicSnapshotStayConsistent(): void
     {
         $view = self::getContainer()->get(ColonyView::class);

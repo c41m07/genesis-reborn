@@ -161,8 +161,17 @@ final class SocialMessageService
 
     public function unreadGuildCount(PlayerUniverse $viewer): int
     {
-        $guild = $this->relations->guild($viewer);
-        return $guild ? $this->repo->unreadGuildMessageCount($viewer, $guild, (int) ($viewer->player->preferences[$this->guildReadKey($viewer, $guild)] ?? 0)) : 0;
+        return $this->guildInbox($viewer)['unread'];
+    }
+
+    /** @return array{member: ?\App\Entity\GuildMember, unread: int} */
+    public function guildInbox(PlayerUniverse $viewer): array
+    {
+        $member = $this->relations->guildMembership($viewer);
+        $guild = $member?->guild;
+        $unread = $guild ? $this->repo->unreadGuildMessageCount($viewer, $guild, (int) ($viewer->player->preferences[$this->guildReadKey($viewer, $guild)] ?? 0)) : 0;
+
+        return ['member' => $member, 'unread' => $unread];
     }
 
     private function guildReadKey(PlayerUniverse $viewer, Guild $guild): string

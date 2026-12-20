@@ -1,7 +1,7 @@
 <?php
 namespace App\Service\Colony;
 use App\Service\Voraclys\VoraclysProduction;
-use App\Entity\{Planet,PlanetResource,PlanetBuilding,PlayerUniverse};
+use App\Entity\{Planet,PlanetResource,PlanetBuilding,PlayerUniverse,Universe};
 use App\Service\Event\ProductionTimeline;
 use App\Repository\GameRepository;
 use App\Manager\GameManager;
@@ -306,15 +306,38 @@ final class ResourceService
     {
         $now = $observedAt ?? $this->clock->now();
         $levels = $this->repo->levelsByTier(PlanetBuilding::class, ['planet' => $planet]);
+
+        return $this->snapshotForView($planet, $levels, $now, $includeEconomy)['resources'];
+    }
+
+    /**
+     * Niveaux lus après synchronisation de la colonie. Les devis et le bandeau partagent le même instant.
+     * @return array{resources: array, context: ?CatalogueProductionContext}
+     */
+    public function snapshotForView(Planet $planet, array $levels, \DateTimeImmutable $now, bool $includeEconomy, ?string $section = null): array
+    {
         $rows = [];
         foreach ($this->repo->all(PlanetResource::class, ['planet' => $planet]) as $resource) {
             $rows[$resource->resourceType] = $resource;
         }
         $from = $this->stockAnchor($rows, $now);
         $sharing = $this->sharing?->forPlanet($planet);
-        return $this->snapshotFromRows($planet, $rows, $levels, $this->economicUnits->inventory($planet),
-            $this->timedBoosts->windows($planet->owner, $from, $now), $this->events->productionTimeline($planet->solarSystem->galaxy->universe),
-            $now, $includeEconomy, $sharing);
+        $inventory = $this->economicUnits->inventory($planet);
+        $windows = $this->timedBoosts->windows($planet->owner, $from, $now);
+        $timeline = $this->events->productionTimeline($planet->solarSystem->galaxy->universe);
+        $resources = $this->snapshotFromRows($planet, $rows, $levels, $inventory, $windows, $timeline, $now, $includeEconomy, $sharing);
+        $context = null;
+        if (in_array($section, ['buildings', 'ships'], true)) {
+            $context = new CatalogueProductionContext(
+                $planet,
+                $planet->owner !== null && $this->vacations->isActive($planet->owner, $now),
+                $timeline->multiplier($now) * TimedBoostEffects::factorInWindows($windows, TimedBoostEffects::PRODUCTION, $now),
+                $inventory,
+                $section === 'buildings' ? $resources : null,
+            );
+        }
+
+        return ['resources' => $resources, 'context' => $context];
     }
 
     /** @param list<Planet> $planets Colonies du registre autorisé. */
@@ -328,6 +351,21 @@ final class ResourceService
      */
     public function empireSnapshotData(PlayerUniverse $owner, array $planets): array
     {
+        return $this->projectEmpire($owner, $planets, false);
+    }
+
+    /**
+     * La fiche administrative affiche chaque stock comme si la colonie était consultée seule.
+     * @param list<Planet> $planets
+     * @return array<int, array>
+     */
+    public function individualSnapshots(PlayerUniverse $owner, array $planets): array
+    {
+        return $this->projectEmpire($owner, $planets, true)['resources'];
+    }
+
+    private function projectEmpire(PlayerUniverse $owner, array $planets, bool $independent): array
+    {
         if ($planets === []) return ['resources' => [], 'building_levels' => []];
         foreach ($planets as $planet) {
             if ($owner->id === null || $planet->owner?->id !== $owner->id || $planet->solarSystem->galaxy->universe->id !== $owner->universe->id) {
@@ -335,6 +373,62 @@ final class ResourceService
             }
         }
         $now = $this->clock->now();
+        [$levels, $rows] = $this->colonyRows($planets);
+        $snapshots = $this->projectColonies($owner, $planets, $levels, $rows, $now,
+            $this->events->productionTimeline($owner->universe), $independent);
+
+        return ['resources' => $snapshots, 'building_levels' => $levels];
+    }
+
+    /**
+     * L’Observatoire ignore les stocks incomplets ou futurs et ne matérialise aucune production.
+     * @param list<Planet> $planets Page bornée de l’univers consulté.
+     * @return array<int, array> Projections par planète observable.
+     */
+    public function observedSnapshots(Universe $universe, array $planets, \DateTimeImmutable $now): array
+    {
+        $eligible = array_filter($planets, static fn (Planet $planet): bool =>
+            $planet->owner?->universe->id === $universe->id && $planet->solarSystem->galaxy->universe->id === $universe->id);
+        if (!$eligible) {
+            return [];
+        }
+
+        [$levels, $rows] = $this->colonyRows(array_values($eligible));
+        $resources = $this->catalog->rules()['resources'];
+        $groups = [];
+        $snapshots = [];
+        foreach ($eligible as $planet) {
+            $stocks = $rows[$planet->id] ?? [];
+            foreach ($resources as $slug => $label) {
+                if (!isset($stocks[$slug]) || $stocks[$slug]->lastUpdatedAt > $now) {
+                    continue 2;
+                }
+            }
+            if ($universe->status === 'closed') {
+                foreach ($resources as $slug => $label) {
+                    $snapshots[$planet->id][$slug] = [
+                        'stock' => $stocks[$slug]->currentStock,
+                        'capacity' => $this->capacity($planet, $slug, $levels[$planet->id] ?? []),
+                        'rate' => null,
+                        'productivity' => null,
+                    ];
+                }
+            } else {
+                $groups[$planet->owner->id][] = $planet;
+            }
+        }
+        if ($groups) {
+            $timeline = $this->events->productionTimeline($universe);
+            foreach ($groups as $colonies) {
+                $snapshots += $this->projectColonies($colonies[0]->owner, $colonies, $levels, $rows, $now, $timeline, true);
+            }
+        }
+
+        return $snapshots;
+    }
+
+    private function colonyRows(array $planets): array
+    {
         $levels = [];
         $rows = [];
         foreach ($this->repo->all(PlanetBuilding::class, ['planet' => $planets]) as $building) {
@@ -343,22 +437,34 @@ final class ResourceService
         foreach ($this->repo->all(PlanetResource::class, ['planet' => $planets]) as $resource) {
             $rows[$resource->planet->id][$resource->resourceType] = $resource;
         }
+
+        return [$levels, $rows];
+    }
+
+    /** @param list<Planet> $planets Colonies validées d’un même propriétaire. */
+    private function projectColonies(PlayerUniverse $owner, array $planets, array $levels, array $rows,
+        \DateTimeImmutable $now, ProductionTimeline $timeline, bool $independent): array
+    {
         // Le bonus le plus ancien peut encore intervenir sur une colonie dont le stock a été relevé plus tôt.
         $from = $now;
-        foreach ($rows as $stocks) {
-            $from = min($from, $this->stockAnchor($stocks, $now));
+        foreach ($planets as $planet) {
+            $from = min($from, $this->stockAnchor($rows[$planet->id] ?? [], $now));
         }
         $windows = $this->timedBoosts->windows($owner, $from, $now);
-        $timeline = $this->events->productionTimeline($owner->universe);
         $periods = $this->vacations->periods($owner);
         $inventories = $this->economicUnits->inventories($owner, $planets);
-        $sharing = $this->sharing?->context($owner);
+        $initialSharing = $this->sharing?->context($owner);
+        $sharing = $initialSharing;
         $snapshots = [];
         foreach ($planets as $planet) {
+            // Le registre répartit la place du Hall. Les vues administratives comparent les stocks individuels.
+            if ($independent) {
+                $sharing = $initialSharing;
+            }
             $snapshots[$planet->id] = $this->snapshotFromRows($planet, $rows[$planet->id] ?? [], $levels[$planet->id] ?? [],
                 $inventories[$planet->id], $windows, $timeline, $now, false, $sharing, $periods);
         }
-        return ['resources' => $snapshots, 'building_levels' => $levels];
+        return $snapshots;
     }
 
     private function stockAnchor(array $rows, \DateTimeImmutable $now): \DateTimeImmutable

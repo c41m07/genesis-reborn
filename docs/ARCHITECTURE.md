@@ -1,5 +1,15 @@
 # Architecture et parcours applicatifs
 
+## Lectures partagées sur une page
+
+`EmpireView` vit le temps de préparer un rendu. Il vérifie l’identité de la participation Doctrine et charge à la demande les colonies, les technologies et les identifiants des systèmes découverts. La carte et les trajectoires conservent leurs règles propres de visibilité. Construire la vue après synchronisation et la jeter après une écriture, un nouveau verrou ou une annulation de transaction. La vue générale relit son bandeau après le journal et le classement. Les devis et les commandes gardent leurs contrôles serveur.
+
+`ResourceService` partage les données économiques entre les cartes et le bandeau. Pour les statistiques, l’Observatoire charge au plus 25 colonies à la fois, puis sépare les propriétaires. La fiche administrative regroupe les stocks par participation avec `individualSnapshots`. Ces deux vues conservent la place initiale disponible au Hall pour chaque colonie. Le registre d’empire continue de répartir cette place entre ses colonies. Un univers fermé conserve ses stocks enregistrés et ses capacités, sans estimation de débit.
+
+Le classement enregistre les totaux et les rangs. Les protections restent calculées à la consultation. La synchronisation prend toujours les verrous de participation et d’univers avant les colonies, par date d’acquisition puis identifiant. `lockCurrent` recharge chaque colonie sous verrou exclusif et son propriétaire est vérifié avant traitement. La première sélection d’une recherche reprend la file globale triée par identifiant. Toute livraison, annulation ou perte de planète impose de relire la file avant de choisir la suivante.
+
+Les [mesures HTTP et budgets SQL](LATENCE_PARCOURS_JOUEURS.md) détaillent le protocole et ses limites.
+
 ## Horodatage et libellés
 
 MariaDB démarre en UTC. Chaque connexion Doctrine fixe aussi sa session à décalage zéro. Les types DBAL

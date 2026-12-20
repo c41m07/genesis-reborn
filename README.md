@@ -213,6 +213,7 @@ git diff --check
 - `make lint` contrôle PHP, Twig, YAML, le conteneur Symfony et le schéma Doctrine de la base configurée.
 - `make lint-static` reprend les contrôles de `make lint` sans la validation du schéma SQL ; il peut s’exécuter sans base via un conteneur ponctuel, comme dans la CI légère.
 - `make test` utilise `database-test` et `genesis_v2_test` en mémoire, un transport Messenger en mémoire et un transport mail nul ; il lance aussi les tests Python des sauvegardes. Lancer une seule suite PHP à la fois sur cette base. PHPUnit est limité à 512 Mo pour ce seul processus, sans changer PHP pour le jeu.
+- `make test-php PHP_TEST_PATH=tests/Controller/PageSqlBudgetTest.php` vérifie les [budgets SQL des pages](docs/LATENCE_PARCOURS_JOUEURS.md), avec un scénario de 100 joueurs disposant chacun de 20 colonies.
 - `make test-php PHP_TEST_PATH=tests/Twig` lance une famille PHPUnit. `make test-python` lance les tests des scripts de sauvegarde.
 - `make test-browser BROWSER_ARGS=--project=audits` sélectionne les audits d’interface.
 - `make test-browser` prépare un projet Docker et une base jetables propres à l’exécution. `BROWSER_PERSISTENCE=1` ajoute la persistance temporaire nécessaire aux essais de redémarrage complet ; les volumes sont retirés en fin de test. Les mails et alertes externes y sont neutralisés. Chromium et le client HTTP Node de Playwright résolvent le nom propre au projet sur `127.0.0.1` pendant la recette. Le script npm `test:browser` seul ne prépare pas cet environnement.

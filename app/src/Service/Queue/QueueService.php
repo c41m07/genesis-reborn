@@ -528,22 +528,32 @@ final class QueueService
 
     private function settleMembershipLocked(PlayerUniverse $membership, ?\DateTimeImmutable $until = null): void
     {
-        $this->access->captureLocked($membership);
+        $colonies = $this->access->captureLocked($membership) ?? $this->repo->planets($membership->universe, $membership);
         $completed = false;
         $planets = [];
-        foreach ($this->repo->planets($membership->universe, $membership) as $planet) {
-            $this->manager->lock($planet);
+        foreach ($colonies as $planet) {
+            // Même ordre d’acquisition sous les verrous participation puis univers.
+            // Le SELECT FOR UPDATE hydrate l’état courant après une éventuelle attente.
+            $this->manager->lockCurrent($planet);
+            if ($planet->owner?->id !== $membership->id || $planet->solarSystem->galaxy->universe->id !== $membership->universe->id) {
+                throw new \DomainException('Cette planète ne correspond plus à la commande.');
+            }
             $planets[$planet->id] = $planet;
         }
         $until ??= $this->clock->now();
         if (!$this->vacations->isActive($membership, $until)) {
-            $this->startNextResearch($membership, $until);
             $items = [];
+            $research = [];
             foreach ($this->repo->all(QueueItem::class, ['playerUniverse' => $membership], ['id' => 'ASC']) as $item) {
+                // La file de recherche est globale, même si sa tête appartient à une colonie perdue.
+                if ($item->queueType === 'research') {
+                    $research[] = $item;
+                }
                 if (isset($planets[$item->planet->id])) {
                     $items[$item->id] = $item;
                 }
             }
+            $this->startWaitingResearch($membership, $until, $research);
             // Chaque fin peut lancer la suivante, y compris une recherche sur une autre colonie.
             // Recalculer les échéances à chaque tour conserve leur ordre et la production correspondante.
             while (true) {
@@ -608,7 +618,13 @@ final class QueueService
         if ($this->vacations->isActive($membership, $at)) {
             return;
         }
-        $queue = $this->repo->researchQueue($membership);
+        // Après livraison, annulation ou perte de planète, la file doit être relue.
+        $this->startWaitingResearch($membership, $at, $this->repo->researchQueue($membership));
+    }
+
+    /** @param list<QueueItem> $queue Recherches par ID croissant, vacances déjà vérifiées au même instant. */
+    private function startWaitingResearch(PlayerUniverse $membership, \DateTimeImmutable $at, array $queue): void
+    {
         foreach ($queue as $item) {
             if ($item->startedAt !== null) {
                 return;

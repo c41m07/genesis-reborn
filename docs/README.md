@@ -69,7 +69,7 @@ Les [archives](archives/README.md) conservent les anciennes mesures et les pilot
 | Sauvegarder, contrôler et restaurer | [Sauvegardes](SAUVEGARDES.md) |
 | Diagnostiquer processus, outbox, alertes et mesures | [Exploitation](EXPLOITATION.md) |
 | Comprendre le worker, le notifier et les garanties de livraison | [Worker et notifier](WORKER_NOTIFIER.md) |
-| Analyser une attente après un clic dans Flottes ou en production | [Mesures, protections et pistes de diagnostic](LATENCE_PARCOURS_JOUEURS.md) |
+| Mesurer les requêtes des pages et diagnostiquer une attente | [Mesures, protections et pistes de diagnostic](LATENCE_PARCOURS_JOUEURS.md) |
 | Régler le référencement et Search Console | [SEO](REFERENCEMENT.md) |
 | Suivre le nettoyage progressif et reprendre le chantier | [Rework V1](REWORK_V1.md) |
 | Préparer un lot et sa livraison | [Consignes du dépôt](../AGENTS.md), [carnet de reprise](NAPKIN.md) et [suivi Alpha](audits/SUIVI_ALPHA.md) |
