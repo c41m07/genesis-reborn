@@ -124,6 +124,11 @@ final class GalaxyFleetVisibilityTest extends WebTestCase
             $map = $this->map($viewer, $home);
             $queries[$count] = (int) $db->fetchNumeric("SHOW SESSION STATUS LIKE 'Questions'")[1] - $before - 1;
             self::assertCount($count, $map['flights']);
+            // Douze expéditeurs distincts et les données de guilde restent dans le même budget.
+            self::assertLessThanOrEqual(110, $queries[$count]);
+            if (getenv('PAGE_SQL')) {
+                fprintf(STDERR, "MAP %d %d\n", $count, $queries[$count]);
+            }
         }
         // La découverte de secteurs ajoute quelques lectures à la route (+0 pour dix pilotes dans les deux séries).
         self::assertLessThanOrEqual($queries[1] + 10, $queries[12]);

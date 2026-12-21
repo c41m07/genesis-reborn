@@ -1,7 +1,7 @@
 <?php
 namespace App\Service\Requirement;
 
-use App\Entity\{PlayerUniverse,Planet,PlanetBuilding,PlayerTechnology,Universe};
+use App\Entity\{PlayerUniverse,Planet,PlayerTechnology,Universe};
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
 
@@ -51,42 +51,49 @@ final class CatalogAccess
         return ($buildings['lab'][$tier] ?? 0) >= 1;
     }
 
-    public function captureLocked(PlayerUniverse $membership):void
+    /** @return list<Planet>|null Colonies lues sous verrou, ou null si le catalogue reste sur l’ancienne grille. */
+    public function captureLocked(PlayerUniverse $membership, bool $refreshColonies = false): ?array
     {
         // La bascule d'une participation existante relève de la commande explicite,
         // jamais d'une lecture, d'un worker ou de l'achèvement d'une ancienne commande.
         if (!$this->isCurrent($membership)) {
-            return;
+            return null;
         }
         $definitions=$this->catalog->forUniverse($membership->universe)['catalog'];
         $tech=$this->repo->levelsByTier(PlayerTechnology::class,['playerUniverse'=>$membership]);
-        $planets = $this->repo->planets($membership->universe, $membership);
-        $levels = [];
-        foreach ($this->repo->all(PlanetBuilding::class, ['planet' => $planets]) as $building) {
-            $levels[$building->planet->id][$building->slug][$building->tier] = $building->level;
-        }
-        foreach ($planets as $planet) {
-            $buildings = $levels[$planet->id] ?? [];
-            foreach ($definitions as $group => $entries) {
-                foreach ($entries as $slug => $definition) {
-                    if (!$this->catalog->isAvailable($definition)) {
-                        continue;
-                    }
+        $planets = $this->repo->planets($membership->universe, $membership, refresh: $refreshColonies);
+        $levels = $this->repo->buildingLevelsByPlanet($planets);
+
+        // Une seule grille par capture. Les niveaux et les acquis restent propres à chaque colonie ou participation.
+        $ranks = [];
+        foreach ($definitions as $group => $entries) {
+            foreach ($entries as $slug => $definition) {
+                if ($this->catalog->isAvailable($definition)) {
                     foreach (GameCatalog::availableTiers($definition) as $tier) {
-                        $key = self::key($planet, $group, $slug, $tier);
-                        if (isset($membership->catalogUnlocks[$key])) {
-                            continue;
-                        }
-                        // Seules les conditions de la nouvelle grille ouvrent un accès.
-                        // Le niveau de l'élément, ses unités et ses anciennes commandes n'en sont pas la preuve.
-                        $conditions = $this->requirements->forTier($definition, $tier);
-                        if ($this->requirements->check($conditions, $buildings, $tech, [], $definitions) === []) {
-                            $membership->catalogUnlocks[$key] = true;
-                        }
+                        $ranks[] = [$group, $slug, $tier];
                     }
                 }
             }
         }
+        $conditions = [];
+        foreach ($planets as $planet) {
+            $buildings = $levels[$planet->id] ?? [];
+            foreach ($ranks as $index => [$group, $slug, $tier]) {
+                $key = self::key($planet, $group, $slug, $tier);
+                if (isset($membership->catalogUnlocks[$key])) {
+                    continue;
+                }
+                // Ni les stocks ni les anciennes commandes ne prouvent un déblocage sur cette grille.
+                $conditions[$index] ??= $this->requirements->conditions(
+                    $this->requirements->forTier($definitions[$group][$slug], $tier), $definitions,
+                );
+                if ($this->requirements->satisfied($conditions[$index], $buildings, $tech)) {
+                    $membership->catalogUnlocks[$key] = true;
+                }
+            }
+        }
+
+        return $planets;
     }
 
     /** Sous verrou de participation ; les anciennes clés restent conservées pour diagnostic. */

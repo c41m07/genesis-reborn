@@ -1,4 +1,225 @@
-# Latence de Flottes et de la production
+# Latence des parcours et budgets SQL
+
+## Concurrence et livraison des files — 20 décembre 2026
+
+### Effet des deux changements
+
+La référence est `4c226663`. Sur les pages qui synchronisent les files, deux empires peuvent maintenant lire le même univers en parallèle. Le verrou de participation reste exclusif. Si une échéance ou une recherche à démarrer exige le traitement complet, la consultation reprend les verrous exclusifs et revérifie les droits. Le [détail des garanties](ARCHITECTURE.md) décrit également la capture des déblocages, maintenue même sur une file vide.
+
+`PageSqlBudgetTest` couvre les 125 URL et variantes de la campagne Doctrine ci-dessous avec les mêmes profils, le même débogage et le même protocole. Sur quatorze parcours sans commande échue, la lecture groupée économise 4 commandes à une colonie, 15 à douze et 23 à vingt. Les totaux à chaud passent de 3 749 à 3 693, de 3 951 à 3 741 et de 4 507 à 4 185 pour les seules URL joueur. Les autres comptes de commandes restent stables. Le budget de croissance entre une et douze colonies autorise quatre commandes supplémentaires, sans supplément par planète.
+
+| Parcours à 20 colonies | Commandes avant → après | SQL (ms) | Serveur (ms) |
+| --- | ---: | ---: | ---: |
+| Vue générale | 129 → 106 | 44 → 54 | 91 → 130 |
+| Ressources | 54 → 31 | 17 → 14 | 39 → 40 |
+| Bâtiments | 106 → 83 | 44 → 42 | 269 → 292 |
+| Arbre technologique | 99 → 76 | 40 → 39 | 150 → 201 |
+| Flottes | 100 → 77 | 43 → 46 | 94 → 98 |
+| Boîtes | 107 → 84 | 36 → 67 | 75 → 170 |
+| Classement, témoin inchangé | 82 → 82 | 46 → 97 | 229 → 500 |
+
+Les temps des séries successives varient fortement, y compris sur le témoin. En HTTP sans débogage, les cinq vagues mixtes à 100 sessions donnent successivement 191, 0 et 0 attentes de lignes InnoDB pour la référence, le verrou partagé seul et les deux changements. Le p95 passe de 4,07 à 5,39 puis 6,49 s. Ces séries établissent la réduction de contention. Elles ne démontrent aucun gain de latence.
+
+### Comparaison alternée à 100 sessions
+
+Le [relevé de concurrence](audits/concurrence-2026-12-20.csv) contient 9 500 GET chronométrés, tous HTTP 200. Pour le total, compter les lignes de parcours `mixte` et les séries `isole`. Les autres lignes détaillent les mêmes vagues par URL. Une cellule vide indique une donnée non mesurée.
+
+Pour réduire le biais de charge de l’hôte, deux serveurs Apache locaux ont utilisé la même base de 100 empires et les sources respectives de la référence et du candidat. Après connexion et chauffe de chaque serveur, huit paires de vagues de 100 sessions alternent l’ordre des versions. Les deux vagues d’une paire répartissent les mêmes joueurs sur les mêmes dix destinations. Ce contrôle complémentaire a été réalisé séparément des commandes Makefile. Les valeurs sont les médianes des huit indicateurs par version, sauf les attentes qui sont cumulées.
+
+| Indicateur | Avant | Après |
+| --- | ---: | ---: |
+| Attentes de lignes InnoDB | 299 | 0 |
+| Temps d’attente cumulé | 288,12 s | 0 s |
+| Médiane HTTP | 3,27 s | 3,18 s |
+| p95 HTTP | 5,23 s | 4,72 s |
+| Réponses par seconde | 18,25 | 19,93 |
+
+Le p95 baisse dans six paires sur huit. Les médianes de Flottes (4,25 → 2,34 s), de la vue générale (4,32 → 3,22 s), de Bâtiments (4,62 → 3,96 s) et de Technologies (4,12 → 3,12 s) baissent. Quatre autres parcours ralentissent en charge mixte, soit la Bourse (2,30 → 3,02 s), la carte V2 (2,73 → 3,54 s), le classement (3,40 → 3,76 s) et Mes colonies (2,54 → 2,88 s). Chaque destination ne représente que dix GET par vague. Ces écarts appellent une mesure sur un hôte stable.
+
+### Diagnostic de quatre pages à 100 sessions
+
+`make test-http-load LOAD_ARGS=--isolate` ajoute cinq vagues par page après les paliers mixtes. Chaque ligne représente 500 GET à chaud avec vingt colonies par joueur. Aucune attente de verrou de ligne InnoDB n’a été observée sur ces quatre séries, avant comme après.
+
+| Page | Médiane après (s) | p95 après (s) | CPU Apache et PHP (ms/GET) | CPU MariaDB (ms/GET) |
+| --- | ---: | ---: | ---: | ---: |
+| Messages | 3,23 | 4,50 | 276 | 49 |
+| Mes colonies | 3,17 | 4,08 | 296 | 49 |
+| Guildes | 2,90 | 3,84 | 263 | 44 |
+| Bourse | 2,71 | 3,73 | 251 | 46 |
+
+Le temps processeur est estimé par différence des compteurs `cpu.stat` de chaque conteneur, divisée par le nombre de GET. Il inclut l’activité de fond et les relevés. Le coût processeur du serveur web est environ six fois celui de la base. Pour distinguer attente avant traitement, préparation Symfony, hydratation Doctrine et rendu Twig, il reste à profiler ces étapes séparément. Ces résultats ne permettent pas d’attribuer les secondes d’attente à une requête SQL particulière.
+
+### Constructions, recherches et missions pendant les consultations
+
+Exécuter séparément `make test-http-load LOAD_ARGS="--active 100"` puis `make test-http-load LOAD_ARGS="--active 200"`. Le banc prépare par les services métier une mine de métal 10 → 11, une recherche et un stationnement de deux transports par joueur. Sur la base jetable uniquement, il recale les échéances et les messages associés entre 5 et 14 secondes après la chauffe. Un relais outbox, RabbitMQ et un consommateur Messenger fonctionnent pendant les cinq vagues mixtes. Les ordres sont préparés avant les vagues. Les requêtes HTTP chronométrées sont des consultations, sans rafale de soumissions POST.
+
+| Joueurs | Planètes | HTTP 200 | Médiane | p95 | Maximum | Réponses/s | Attentes InnoDB | Attente cumulée |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 2 000 | 500/500 | 3,53 s | 5,79 s | 8,14 s | 17,5 | 290 | 259,44 s |
+| 200 | 4 000 | 1 000/1 000 | 8,99 s | 13,52 s | 17,29 s | 13,9 | 598 | 1 887,57 s |
+
+Tous les clients avaient démarré avant la première réponse de chaque vague. Le premier classement, hors vagues, prend 6,79 puis 19,15 s. Au contrôle suivant les vagues, il reste respectivement 22 et 62 ordres, 68 et 140 vols. Après traitement, chaque univers compte une mine améliorée, une recherche acquise et un rapport de stationnement par joueur. Aucun ordre, vol en transit ou message outbox de file ou de flotte ne subsiste. Les compteurs de traitement et de publication ne signalent aucune erreur. Les 355 puis 664 exécutions Messenger incluent les autres travaux déclenchés.
+
+Avec les écritures, l’attente cumulée augmente plus vite que le volume de requêtes. Les compteurs couvrent toutes les tables et des attentes simultanées. Isoler les verrous par traitement et mesurer le retard entre échéance et livraison avant d’envisager un changement des transactions d’écriture. Les mesures locales ne prédisent pas la capacité du VPS. Mémoire par requête, volume réseau et rendu navigateur sous charge non mesurés. Un retour au code précédent ne nécessite aucune reprise de données.
+
+## Doctrine, prérequis et charge simultanée — 20 décembre 2026
+
+### Coût d’une visite
+
+Le [relevé des 125 URL et variantes](audits/doctrine-2026-12-20.csv) distingue le code de référence `4d722cca`, la lecture des niveaux sans chargement de tous les objets bâtiment et la version incluant aussi la préparation des prérequis. Les trois séries utilisent le même test `PageSqlBudgetTest` en mode `PAGE_SQL=measure`, PHP 8.4.26, MariaDB 11.8 et le noyau Symfony de test avec débogage. Le fichier conserve le premier passage puis la médiane des cinq suivants, le temps SQL, le temps serveur et les octets du corps de réponse. Les onze pages publiques, visitées avant inscription, ne figurent qu’une fois par version. Le temps de rendu navigateur et la mémoire par URL ne sont pas mesurés.
+
+Chaque cellule de temps cumule les médianes à chaud pour une visite de chaque URL du profil. Les nombres médians de commandes MariaDB restent identiques pour chaque URL. Les gains portent essentiellement sur les traitements PHP.
+
+| Profil | URL | Commandes | SQL avant → après (ms) | Serveur avant → niveaux seuls → avec prérequis (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Public | 11 | 0 | 0 → 0 | 41 → 62 → 37 |
+| Joueur, 1 colonie | 60 | 3 749 | 1 200 → 1 223 | 3 058 → 3 125 → 3 047 |
+| Joueur, 12 colonies | 60 | 3 951 | 1 326 → 1 269 | 3 561 → 3 602 → 3 338 |
+| Joueur, 100 empires de 20 colonies | 69 | 4 507 | 1 503 → 1 459 | 4 541 → 4 136 → 3 936 |
+| Administration, 1 empire de 12 colonies | 36 | 315 | 91 → 104 | 386 → 433 → 442 |
+| Administration, 100 empires de 20 colonies | 45 | 414 | 146 → 132 | 626 → 605 → 552 |
+
+Le premier classement du grand univers passe de 7 418 à 5 275 puis 3 433 ms pour 3 500 commandes à chaque étape. Le temps SQL vaut respectivement 966, 917 et 936 ms. À chaud, la vue générale passe de 107 à 76 ms, les bâtiments de 188 à 152 ms, les technologies de 148 à 124 ms et les flottes de 82 à 64 ms. Plusieurs résultats augmentent, dont Premiers pas de 50 à 64 ms, la fiche administrative du joueur de 42 à 59 ms et la carte V2 de 88 à 92 ms. Les séries courtes et la variabilité SQL ne permettent pas d’attribuer tous les écarts au code.
+
+### Reproduire les vagues HTTP
+
+Après la configuration locale, préparer au besoin l’image avec `make build`, les dépendances avec `make install` et les assets avec `make assets`. Lancer `make test-http-load` seul sur une machine disponible. Le [script Python](../scripts/test_http_load.py) démarre Apache et MariaDB sur un projet Compose aléatoire. Le seul port publié écoute sur la boucle locale. La [préparation PHP](../app/tests/Support/http_load.php) refuse une base non vide et vérifie les 100 comptes de 20 colonies. Les 2 000 colonies ont chacune trois bâtiments basiques de niveau 10. Les identifiants de connexion sont éphémères. La pile est retirée en fin d’essai, y compris si un contrôle échoue.
+
+Les 100 utilisateurs se connectent par le formulaire puis ouvrent leur profil pour vérifier leur identité. Le premier classement est mesuré séparément, après connexion. Pour chaque palier de 10, 50 ou 100 sessions distinctes, une vague chauffe les pages, puis cinq vagues démarrent sur une barrière commune. Chaque session envoie un GET par vague sans temps de réflexion. Les destinations tournent entre vue générale, bâtiments, technologies, flottes, carte V2, Bourse, guildes, messages, colonies et classement. Le client lit le corps entier sans suivre les redirections. Un échec HTTP, une réponse vide en charge ou une erreur de transport fait échouer le banc.
+
+Le débit divise le nombre de réponses par la somme des durées des vagues. Le p95 est le temps sous lequel arrivent 95 % des réponses. `depart_ms` mesure le plus grand écart entre départs et `en_vol_min` le nombre minimal de requêtes déjà parties à la première réponse. Les compteurs globaux InnoDB sont relevés après la chauffe et à la fin de chaque palier sur la base dédiée. Les attentes se chevauchent, leur somme peut dépasser le temps écoulé.
+
+### Résultats de charge
+
+Le [détail des vagues et des dix parcours](audits/charge-http-2026-12-20.csv) regroupe trois séries alternées avant et après sur Docker local, avec 12 processeurs logiques, l’image PHP Apache de développement, `APP_ENV=prod` et le débogage coupé. La référence reprend les sources PHP de `4d722cca` avec le même banc. Chaque valeur du tableau est la médiane des trois mesures du palier, y compris pour les p95 et les maxima. Les 4 800 GET chronométrés ont renvoyé un corps non vide avec HTTP 200. La médiane du premier classement passe de 6 617 à 3 131 ms.
+
+| Sessions | GET par série | Médiane (ms) | p95 (ms) | Maximum (ms) | Réponses/s |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 50 | 220 → 209 | 379 → 307 | 404 → 343 | 26,0 → 32,0 |
+| 50 | 250 | 821 → 850 | 1 443 → 1 214 | 1 732 → 1 368 | 33,6 → 41,1 |
+| 100 | 500 | 1 553 → 1 735 | 2 940 → 2 477 | 3 227 → 2 732 | 32,3 → 39,3 |
+
+Sur les trois séries finales, les 100 requêtes de chaque vague sont parties avant la première réponse, avec au plus 86 ms entre les départs. Le débit plafonne dès 50 sessions sur ces paliers. À 100, les temps médians de la vue générale (2 354 → 1 960 ms), des bâtiments (2 372 → 2 211), des technologies (2 465 → 2 079) et des flottes (2 224 → 2 023) diminuent. Ceux de la carte, de la Bourse, des guildes, des messages, des colonies et du classement augmentent. La liste des colonies passe de 876 à 1 513 ms et son p95 de 2 006 à 2 161 ms. Ces mesures décrivent la charge mixte pendant des rafales synchronisées. Elles ne suffisent pas à attribuer un ralentissement à une requête donnée.
+
+**Attentes en base.** La première référence précède le relevé du chevauchement. Pendant la deuxième paire d’essais, un sondage séparé des tables `INNODB_LOCK_WAITS` et `INNODB_LOCKS` relève jusqu’à 24 transactions distinctes en attente d’un verrou exclusif sur la clé primaire de `universe` après optimisation. La troisième paire inclut les compteurs du script. Sur les 500 GET à 100 sessions, les attentes de lignes passent de 193 à 188 et leur durée cumulée de 217,33 à 130,66 s. Ces compteurs couvrent toutes les tables. `QueueService::synchronize` appelle `ActionGuard::lockMembershipForProcessing` avant la capture et la vérification des colonies. Cette première campagne conservait les verrous d’origine. La campagne de concurrence en tête de document détaille les changements suivants.
+
+Cette première campagne exclut les connexions du chronométrage, le JavaScript, les ressources statiques, les workers, le temps de réflexion et les actions concurrentes d’écriture des joueurs. Le débit mesuré en local ne prédit pas la capacité du VPS. Les budgets SQL et les tests de comportement sont les garde-fous en CI. Les durées locales servent au diagnostic. Aucun changement de schéma ni de format persistant n’est nécessaire pour revenir au code précédent.
+
+## Budgets SQL des pages — 20 décembre 2026
+
+L’inventaire des contrôleurs enregistre 194 routes applicatives acceptant GET. Les 192 du noyau de test sont complétées par le dossier pirate et son rapport de reconnaissance, disponibles en développement et en production. La comparaison porte sur un cas par route et quatre onglets supplémentaires. Elle comprend des pages, des fragments, des fichiers et des réponses JSON.
+
+- Le [relevé principal](audits/sql-pages-2026-12-20.csv) contient 106 URL ou variantes, soit 102 routes distinctes. Il couvre 11 URL publiques, 60 côté joueur et 35 côté administration. Il sépare le premier passage de la médiane des cinq suivants.
+- Le [relevé complémentaire](audits/sql-fiches-2026-12-20.csv) couvre les 92 autres routes sur le grand univers. Les noms et les chemins remplacent les liens privés. Le statut est identique avant et après sur chaque passage. Sur les deux séries réunies, 189 routes répondent en 200, quatre redirigent comme prévu et la page d’accès refusé renvoie 403.
+- Le [test HTTP permanent](../app/tests/Controller/PageSqlBudgetTest.php) vérifie 125 URL ou variantes, dont les 106 initiales et 19 cas ajoutés après l’inventaire. Les autres cas du relevé complémentaire ont été exercés séparément. La couverture des routes ne garantit pas celle de toutes leurs combinaisons de paramètres, de droits ou d’états. Les soumissions POST restent hors de ce relevé.
+
+### Résultat selon la taille de l’univers
+
+Somme des médianes à chaud pour une visite de chaque parcours du profil. Les 11 URL publiques restent à zéro commande SQL. Sur chaque profil joueur, 54 des 60 parcours exécutent moins de commandes, les six autres restent stables. En administration, le gain se concentre sur les deux pages de statistiques.
+
+| Profil | Commandes SQL | Temps SQL cumulé | Temps serveur cumulé |
+| --- | ---: | ---: | ---: |
+| 1 joueur, 1 colonie | 4 098 → 3 749 | 1 214 → 1 304 ms | 2 906 → 3 350 ms |
+| 1 joueur, 12 colonies | 4 456 → 3 953 | 1 363 → 1 243 ms | 3 534 → 3 267 ms |
+| 100 joueurs de 20 colonies | 5 619 → 4 016 | 1 557 → 1 223 ms | 4 393 → 3 654 ms |
+| Administration, 12 colonies | 525 → 293 | 137 → 73 ms | 430 → 310 ms |
+| Administration, 2 000 colonies | 803 → 333 | 204 → 90 ms | 524 → 338 ms |
+
+Une seconde série sur le petit univers, en mesurant la version optimisée en premier, retrouve exactement les mêmes nombres de commandes. À une colonie, le cumul serveur passe cette fois de 2 728 à 2 642 ms et le SQL de 1 136 à 1 076 ms. Le sens de la variation change entre les séries, donc aucun gain de durée fiable sur ce profil. À douze colonies, le cumul serveur passe de 3 492 à 3 102 ms dans cette seconde série.
+
+Le recalcul des scores reste à environ 7,5 s malgré 2 505 commandes économisées. Le temps hors exécution SQL domine encore cette ouverture. La synchronisation conserve les 2 000 lectures verrouillées des planètes.
+
+### Résultats sur 100 joueurs de 20 colonies
+
+Les durées sont en millisecondes. La ligne de recalcul porte sur un premier passage par version. Les autres lignes utilisent les médianes à chaud.
+
+| Parcours | Commandes SQL | Temps SQL | Temps serveur |
+| --- | ---: | ---: | ---: |
+| Registre | 100 → 74 | 30.0 → 21.2 | 76.7 → 58.8 |
+| Vue générale | 178 → 129 | 41.7 → 33.9 | 105.6 → 89.7 |
+| Bâtiments | 161 → 106 | 41.2 → 31.5 | 195.8 → 187.6 |
+| Flottes | 149 → 100 | 40.5 → 27.4 | 110.3 → 74.1 |
+| Galaxie V2 | 93 → 87 | 31.4 → 26.8 | 93.7 → 79.9 |
+| Bourse | 99 → 74 | 28.8 → 20.1 | 60.7 → 43.1 |
+| Guilde | 98 → 73 | 26.7 → 22.5 | 57.4 → 48.0 |
+| Premiers pas | 95 → 70 | 25.2 → 23.0 | 50.8 → 48.3 |
+| Classement | 87 → 82 | 40.9 → 35.9 | 313.9 → 258.6 |
+| Classement avec recalcul | 6005 → 3500 | 1402.2 → 975.8 | 7529.3 → 7500.8 |
+| Mesures administratives | 278 → 43 | 76.7 → 17.6 | 127.0 → 38.6 |
+
+### Fiches et parcours complémentaires
+
+Sur les 92 routes supplémentaires, la somme des médianes à chaud passe de 4 427 à 3 253 commandes. Trente-neuf routes en exécutent moins et 53 restent stables. Les temps cumulés passent de 1 201 à 970 ms pour le SQL et de 2 764 à 2 439 ms pour le serveur. Une baisse du nombre de commandes ne garantit pas une baisse du temps de réponse de chaque fiche. Le projet de guilde passe par exemple de 100 à 75 commandes et de 55 à 63 ms.
+
+| Parcours | Commandes SQL | Temps serveur à chaud |
+| --- | ---: | ---: |
+| Fiche administrative du joueur, Hall actif | 204 → 23 | 98,7 → 36,5 ms |
+| Abandon de colonie, affichage de la confirmation | 177 → 129 | 94,7 → 80,9 ms |
+| Devis de flotte | 172 → 124 | 101,1 → 86,7 ms |
+| Aperçu d’annulation en file | 164 → 116 | 93,8 → 77,8 ms |
+| Rapport de combat | 127 → 103 | 76,6 → 71,9 ms |
+| Campagne pirate | 112 → 87 | 60,4 → 58,9 ms |
+
+La fiche administrative exécutait `ResourceService::snapshot` pour chaque planète. Le traçage identifie vingt séries de lectures des niveaux, ressources, unités et files. Les lectures de guilde, de carburant réservé, de bonus, d’événements et de vacances se répétaient également. `AdminPlayerController::show` sélectionne désormais les planètes de chaque participation dans son univers, dans l’ordre des identifiants. `individualSnapshots` réutilise les lectures par propriétaire et conserve la capacité initiale du Hall pour chaque projection indépendante. Sans Hall, la fiche passe de 184 à 22 commandes sur vingt colonies. Le plafond de 28 laisse cinq commandes au-delà des 23 mesurées avec Hall.
+
+Les cas complémentaires proviennent d’une campagne ponctuelle sur une copie isolée de l’application. Les données synthétiques incluent un Hall actif, des ordres en attente, des rapports privés, des images, un bonus temporaire, des événements et des brouillons en session. La création de guilde utilise un autre commandant sans guilde. Le devis est rejoué séparément avec la nouvelle clé délivrée à chaque consultation. La campagne et les deux rapports pirates utilisent un noyau Symfony `dev` avec client de test, session isolée et la même base PHPUnit. Le refus du rapport de campagne sous `test` est exclu de la comparaison. L’horloge de ces trois parcours est celle du noyau de développement. Les données de préparation spécifiques à cette campagne ponctuelle ne sont pas incluses dans le test permanent.
+
+### Diagnostic initial du premier classement avant optimisation Doctrine
+
+Trois passages instrumentés séparément dans `DailyLeaderboard::refresh` attribuent 6,07 à 6,23 s au rattrapage des files des 100 empires et 0,24 à 0,28 s aux totaux des scores. Ces durées internes ne couvrent pas la page entière. Le calcul des changements Doctrine lors des validations successives occupe 2,70 à 2,81 s du rattrapage. Le nombre d’objets suivis passe de 293 après le premier empire à 8 609 après le dernier. Une mesure détaillée attribue aussi 2,19 s à la capture des déblocages du catalogue.
+
+Une expérience hors du code livré a limité la lecture des bâtiments aux identifiants, types, rangs et niveaux pendant cette boucle. Sur trois exécutions par version en alternant l’ordre, la médiane du recalcul interne passe de 6,74 à 5,16 s et les objets suivis en fin de boucle de 8 609 à 2 609. Les contenus des classements joueur et guilde et les déblocages sont identiques sur cette fixture. Cette expérience a motivé les contrôles de modifications en mémoire, de livraisons échues et de concurrence du lot Doctrine décrit en début de document. Le relais d’événements appelle déjà `DailyLeaderboard::tick`. Un GET peut encore rattraper une période manquante.
+
+### Mesures intermédiaires
+
+Chaque ligne compare une étape avec la précédente sur le même scénario. Le premier regroupement des découvertes a notamment révélé une régression sur la carte. La lecture directe des identifiants par univers l’a corrigée à l’étape suivante.
+
+| Étape et parcours | Commandes SQL | Temps SQL | Temps serveur |
+| --- | ---: | ---: | ---: |
+| Bandeau sur Premiers pas | 95 → 70 | 25.2 → 21.0 | 50.8 → 45.0 |
+| Découvertes chargées avant les systèmes sur Galaxie V2 | 93 → 117 | 31.4 → 36.0 | 93.7 → 97.7 |
+| Identifiants des systèmes découverts sur Galaxie V2 | 117 → 87 | 36.0 → 29.0 | 97.7 → 84.0 |
+| Relevé économique et technologies sur Bâtiments | 136 → 129 | 35.5 → 35.8 | 167.4 → 178.1 |
+| Projections groupées des mesures administratives | 278 → 43 | 93.3 → 19.0 | 164.7 → 39.2 |
+| Verrou et hydratation des colonies au recalcul | 6000 → 3900 | 1388.1 → 1016.2 | 7169.0 → 6939.5 |
+| Identités et totaux du relevé au recalcul | 3900 → 3700 | 1016.2 → 981.3 | 6939.5 → 7190.5 |
+| File de recherche et vacances au recalcul | 3700 → 3500 | 981.3 → 975.8 | 7190.5 → 7500.8 |
+| Même correction et sélecteur commun de Flottes | 103 → 100 | 37.9 → 27.4 | 110.3 → 74.1 |
+
+### Reproduire sur une pile de développement dédiée
+
+Le test recrée le schéma de la base PHPUnit jetable. Il active le financement du Hall dans son noyau Symfony avec `GuildHallFixture` pour ouvrir la page quel que soit le réglage de la machine. Ne pas le lancer pendant une autre suite sur la même base. Le premier appel ci-dessous vérifie les plafonds. Le second active les mesures et le dernier recherche les doublons.
+
+```bash
+make test-php PHP_TEST_PATH=tests/Controller/PageSqlBudgetTest.php
+make test-php PHP_TEST_PATH=tests/Controller/PageSqlBudgetTest.php EXEC="docker compose --env-file .env.local exec -T -e PAGE_SQL=measure --user $(id -u):$(id -g) app"
+make test-php PHP_TEST_PATH=tests/Controller/PageSqlBudgetTest.php EXEC="docker compose --env-file .env.local exec -T -e PAGE_SQL=trace --user $(id -u):$(id -g) app"
+```
+
+- `PAGE` indique le nombre de colonies du joueur, le chemin synthétique, le statut HTTP, les commandes MariaDB, les opérations Doctrine, les millisecondes SQL puis serveur, les octets de réponse et l’indice du passage. Le premier passage porte le numéro 0. Le compteur de session `Questions` exclut les sondes de mesure et inclut les transactions. Le temps SQL additionne les durées du pilote, hors hydratation PHP.
+- `DUP` compte les répétitions au-delà de la première exécution d’un SELECT identique sur la même connexion, paramètres et types compris. `SERIES` indique les appelants ayant au moins trois lectures distinctes sur une table. Les piles sont limitées à cinq appels applicatifs, sans arguments, texte SQL ni valeurs. Ce traçage se fait séparément du chronométrage.
+- Les plafonds à chaud sont regroupés par type de page. La marge de quelques commandes couvre les lectures conditionnelles. Sur les pages sans ordre à traiter, le passage de 1 à 12 colonies autorise désormais quatre commandes supplémentaires au total. Le plafond de 3 650 pour le premier calcul du classement réserve 150 commandes au-delà des 3 500 mesurées. Aucun seuil de temps en CI.
+
+### Conditions et portée
+
+Référence `6b6d58d5`, PHP 8.4.26, MariaDB isolée, Symfony test avec débogage et collecte Doctrine. Même ordre des GET, même jeu synthétique recréé par version, horloge au 20 décembre 2026 à 10 h UTC puis une seconde par clic. Le navigateur Symfony garde sa session et le noyau, avec remise à zéro de l’identité Doctrine à chaque GET. Le chronomètre encadre l’appel HTTP simulé, y compris le travail du client de test. Le premier passage inclut les initialisations nécessaires à la page, sans purge générale des caches MariaDB et PHP.
+
+Le petit univers passe d’une à douze colonies pour un commandant. Le grand contient exactement 100 joueurs de 20 colonies chacun, vérifiés en SQL, avec stocks, trois bâtiments par colonie, quatre galaxies supplémentaires et des systèmes étrangers découverts. Les GET du grand univers utilisent un joueur puis le profil administrateur. Les 25 premières colonies de l’Observatoire appartiennent à cinq empires. Les coûts de cette page dépendent encore du nombre de propriétaires distincts.
+
+Les durées locales varient avec la charge. Sont non mesurés le débit de 100 utilisateurs simultanés, la mémoire par page, le transfert réseau compressé, le rendu navigateur et les performances de production. Les octets du CSV sont ceux du corps brut. Les sommes de commandes représentent une visite de chaque URL à poids égal, sans pondération par la fréquentation réelle.
+
+### Appelants et limites de réutilisation
+
+| Lecture | Appelants observés | Traitement |
+| --- | --- | --- |
+| Colonies, découvertes et technologies | `GameShell::get`, `ColonyController::mapData`, `FleetVisibility::incoming` et `forMap`, `ColonyView::data`, `FleetPageView::prepare` | Un même rendu partage `EmpireView`. Les identifiants découverts sont filtrés dans l’univers. Sans flotte candidate, le panneau évite découvertes et radar. |
+| Guilde et vacances | `RelationResolver::guildMembership`, `SocialMessageService::unreadGuildCount`, `PlayerProtection::at` et `GameShell::resourceStrip` | Le compteur et le menu utilisent la même adhésion active. Le bandeau récupère la période complète si la protection indique des vacances. |
+| Niveaux, inventaires, événements et bonus | `ColonyView::data`, `ResourceService::snapshot` et `catalogueContext` | Un relevé économique après synchronisation alimente le catalogue et ses devis d’affichage. |
+| Stocks et niveaux de l’Observatoire | `UniverseMetricsService::resourceMetrics` et `ResourceService::snapshot` | Lecture par page puis calculs par propriétaire, avec le même solde de Hall au début de chaque projection individuelle. |
+| Colonies, vacances et recherches | `CatalogAccess::captureLocked`, `QueueService::settleMembershipLocked`, `startNextResearch` et `GameManager::lock` | Réemploi de la liste sous verrou. Chaque planète est verrouillée et hydratée en une lecture courante. La première recherche vient de la file déjà triée. Toute modification impose une nouvelle lecture. |
+| Identités et protections | `DailyLeaderboard::refresh` et `LeaderboardService::scoreRows` | Les pseudos sont chargés en lot pour les ex æquo. Les protections sont calculées à la consultation et restent exclues du relevé figé. |
+
+Les lectures de visite, les contrôles d’action et les relectures après verrou ou synchronisation restent indépendants. Une égalité du SQL et des paramètres ne garantit pas la validité du résultat à un autre instant. Le retour arrière consiste à retirer les changements applicatifs, sans conversion de données.
 
 ## Vérification de l’attaque au clic — 7 décembre 2026
 

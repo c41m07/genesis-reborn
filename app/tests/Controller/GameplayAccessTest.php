@@ -178,6 +178,60 @@ final class GameplayAccessTest extends WebTestCase
         $this->client->request('GET','/');self::assertResponseRedirects('/planetes/'.$secondId);
         $this->client->request('GET','/?colony='.$foreignId);self::assertResponseStatusCodeSame(404);
     }
+
+    public function testRewardPreviewIsPrivateAndReadsColoniesInBatches(): void
+    {
+        $this->client->disableReboot();
+        [$player, $home] = $this->player('GuideStock');
+        [, $foreign] = $this->player('GuideOther');
+        $membership = $player->currentPlayerUniverse;
+        $db = $this->em->getConnection();
+        $this->client->loginUser($player);
+        $url = '/premiers-pas?reward_planet='.$foreign->id;
+        $free = $db->fetchFirstColumn('SELECT p.id FROM planet p JOIN solar_system s ON s.id=p.solar_system_id
+            JOIN galaxy g ON g.id=s.galaxy_id WHERE g.universe_id=? AND p.owner_id IS NULL ORDER BY p.id LIMIT 11', [$membership->universe->id]);
+        self::assertCount(11, $free);
+        $queries = [];
+        foreach ([0, 1, 12] as $count) {
+            if ($count === 1) {
+                $db->insert('first_step_reward', [
+                    'player_id' => $player->id, 'source_membership_id' => $membership->id,
+                    'step_key' => 'metal_mine', 'metal' => 96, 'nano' => 52,
+                ]);
+                $db->executeStatement("UPDATE planet_resource SET current_stock=9950.5, last_updated_at=UTC_TIMESTAMP()+INTERVAL 1 HOUR
+                    WHERE planet_id=?", [$home->id]);
+            } elseif ($count === 12) {
+                foreach ($free as $id) {
+                    $db->update('planet', ['owner_id' => $membership->id, 'acquired_at' => gmdate('Y-m-d H:i:s', $home->acquiredAt->getTimestamp() + 1)], ['id' => $id]);
+                    foreach (['metal', 'nano'] as $slug) {
+                        $db->insert('planet_resource', ['planet_id' => $id, 'resource_type' => $slug, 'current_stock' => 0,
+                            'production_rate' => 0, 'last_updated_at' => gmdate('Y-m-d H:i:s')]);
+                    }
+                }
+            }
+
+            // Même page à chaud, avec de nouvelles entités Doctrine à chaque lecture.
+            for ($i = 0; $i < 2; ++$i) {
+                $this->em->clear();
+                $before = (int) $db->fetchNumeric("SHOW SESSION STATUS LIKE 'Questions'")[1];
+                $page = $this->client->request('GET', $url);
+                $queries[$count] = (int) $db->fetchNumeric("SHOW SESSION STATUS LIKE 'Questions'")[1] - $before - 1;
+                self::assertResponseIsSuccessful();
+            }
+        }
+        self::assertLessThanOrEqual($queries[1] + 2, $queries[12]);
+        // Les lectures de projection sont groupées. Marge pour les variations du bandeau commun.
+        self::assertLessThanOrEqual($queries[0] + 10, $queries[1]);
+        self::assertSelectorTextContains('#refund-room-metal_mine', 'libérez 47 métal et 3 nanos.');
+        self::assertSelectorExists('#first-step-refund-metal_mine input[name="planet"][value="'.$home->id.'"]');
+        self::assertCount(11, $page->filter('#first-step-refund-metal_mine [data-reward-fit]'));
+        self::assertCount(0, $page->filter('[data-reward-fit="'.$foreign->id.'"]'));
+        $this->client->click($page->filter('[data-reward-fit="'.$free[0].'"]')->link());
+        self::assertSelectorTextContains('#refund-room-metal_mine', 'Place suffisante');
+        self::assertSelectorExists('#first-step-refund-metal_mine input[name="planet"][value="'.$free[0].'"]');
+        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM first_step_reward WHERE claimed_at IS NOT NULL'));
+    }
+
     public function testCatalogueShowsLegacyOrdersAboveTheNewCapWithoutEnablingAdd(): void
     {
         [$player, $planet] = $this->player('LegacyQueueUi');
@@ -202,6 +256,14 @@ final class GameplayAccessTest extends WebTestCase
         $crawler = $this->client->request('GET', '/planetes/'.$planet->id.'?section=buildings');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextSame('[data-queue-type="building"] .queue-capacity', '11/10 commandes');
+        $deadlines = $crawler->filter('[data-queue-type="building"] .catalog-follow-panel > p time');
+        self::assertCount(2, $deadlines);
+        $start = $now->setTimezone(new \DateTimeZone('UTC'));
+        foreach ([1, 11] as $index => $days) {
+            $finish = $start->modify("+$days days");
+            self::assertSame($finish->format('c'), $deadlines->eq($index)->attr('datetime'));
+            self::assertSame($finish->setTimezone(new \DateTimeZone('Europe/Paris'))->format('d/m à H:i T'), $deadlines->eq($index)->text());
+        }
         self::assertCount(11, $crawler->filter('[data-queue-type="building"] .queue-detail-item'));
         self::assertCount(11, $crawler->filter('[data-queue-type="building"] .queue-detail-item a'));
         self::assertSelectorTextContains('[data-queue-type="building"] .catalog-follow-panel', 'Les commandes déjà lancées sont conservées');

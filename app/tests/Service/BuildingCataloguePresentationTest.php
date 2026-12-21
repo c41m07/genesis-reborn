@@ -26,6 +26,23 @@ final class BuildingCataloguePresentationTest extends KernelTestCase
         return $planet;
     }
 
+    public function testOnlyProductionRanksUseTheNewFiftyLevelCap(): void
+    {
+        $catalog = self::getContainer()->get(GameCatalog::class);
+        $producers = [];
+        foreach ($catalog->all('buildings') as $slug => $base) {
+            if (!isset($base['production_resource'])) {
+                continue;
+            }
+            $producers[] = $slug;
+            foreach (['basic', 'intermediate'] as $tier) {
+                self::assertSame(50, $catalog->withTier($base, $tier)['max_level'], $slug.'/'.$tier);
+            }
+            self::assertArrayNotHasKey('max_level', $catalog->withTier($base, 'superior'));
+        }
+        self::assertEqualsCanonicalizing(['power_plant', 'mine_metal', 'mine_nano', 'mine_antimatter', 'mine_hydrogen'], $producers);
+    }
+
     public function testThe39BuildingRanksExposeTheirEffectsAndThreeStates(): void
     {
         self::bootKernel();

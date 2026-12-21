@@ -60,8 +60,8 @@ final class CatalogueReference
         $navigationPrice = $this->catalog->researchMaterialPrerequisite($this->catalog->get('technologies', 'intergalactic_navigation'));
         if ($navigationPrice !== null) {
             $propulsion = $this->catalog->withTier($this->catalog->get('technologies', $navigationPrice['slug']), $navigationPrice['tier'] ?? 'basic');
-            $bars[] = 'Navigation intergalactique : recette propre, de même valeur en matériaux que « ' . $propulsion['label'] . ' » au niveau '
-                . $navigationPrice['level'] . '. L’électricité suit la durée de la Navigation.';
+            $bars[] = 'Navigation intergalactique au niveau 1 : recette propre, de même valeur en matériaux que « ' . $propulsion['label'] . ' » au niveau '
+                . $navigationPrice['level'] . '. L’électricité suit la durée de la Navigation. Du niveau 2 au niveau 5, chaque niveau réduit de 25 % le temps entre portes pour les nouveaux départs.';
         }
         $section['calculations'][] = [
             'title' => 'Barème de référence des recherches',
@@ -120,6 +120,7 @@ final class CatalogueReference
             'explanation' => 'Les coefficients sont lus dans le catalogue. Le chapitre donne des exemples ; les fiches utilisent aussi les conditions de la colonie.',
             'formula' => 'Contributions par niveau composé : ' . implode(' ; ', $terms),
             'variables' => [
+                'Les quatre extracteurs et la centrale sont limités au niveau 50 en Basique et en Intermédiaire. Les niveaux déjà acquis et les ordres payés restent valables.',
                 'Facteurs de production Basique / Intermédiaire / Supérieur : ' . implode(' / ', $productionFactors) . '.',
                 'Facteurs de stockage : ' . implode(' / ', $storageFactors) . ' ; capacité initiale '
                     . $this->number($rules['base_storage_capacity']) . ', apport de référence ' . $this->number($rules['storage_capacity_per_level']) . '.',

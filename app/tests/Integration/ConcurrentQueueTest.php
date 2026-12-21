@@ -7,6 +7,9 @@ use App\Message\QueueItemFinished;
 use App\MessageHandler\QueueItemFinishedHandler;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Colony\ResourceService;
+use App\Service\Colony\ColonyView;
+use App\Service\Queue\QueueService;
+use Doctrine\DBAL\DriverManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -65,6 +68,154 @@ final class ConcurrentQueueTest extends KernelTestCase
         $this->entityManager->flush();
         self::getContainer()->get(ResourceService::class)->initialize($this->planet);
         $this->entityManager->flush();
+    }
+
+    public function testViewCanShareUniverseWithAnotherReaderAndStillCaptureUnlocks(): void
+    {
+        $db = $this->entityManager->getConnection();
+        $reader = DriverManager::getConnection($db->getParams());
+        $reader->beginTransaction();
+        try {
+            $reader->fetchOne('SELECT id FROM universe WHERE id = ? LOCK IN SHARE MODE', [$this->membership->universe->id]);
+            $db->executeStatement('SET SESSION innodb_lock_wait_timeout = 2');
+            self::getContainer()->get(ColonyView::class)->data($this->membership, $this->planet, section: 'tree');
+            $this->entityManager->refresh($this->membership);
+            self::assertGreaterThan(1, count($this->membership->catalogUnlocks));
+        } finally {
+            $reader->rollBack();
+            $reader->close();
+        }
+    }
+
+    public function testViewKeepsFutureOrdersAndRefreshesTheSelectedPlanet(): void
+    {
+        $items = $this->seedLegacyBuildings(2);
+        $db = $this->entityManager->getConnection();
+        $db->update('planet', ['name' => 'Nouveau nom'], ['id' => $this->planet->id]);
+        $reader = DriverManager::getConnection($db->getParams());
+        $reader->beginTransaction();
+        try {
+            $reader->fetchOne('SELECT id FROM universe WHERE id = ? LOCK IN SHARE MODE', [$this->membership->universe->id]);
+            $db->executeStatement('SET SESSION innodb_lock_wait_timeout = 2');
+            self::getContainer()->get(QueueService::class)->synchronizeForView($this->membership, $this->planet);
+            self::assertSame('Nouveau nom', $this->planet->name);
+            self::assertSame(2, $this->entityManager->getRepository(QueueItem::class)->count());
+            self::assertNull($items[1]->startedAt);
+        } finally {
+            $reader->rollBack();
+            $reader->close();
+        }
+    }
+
+    public function testViewStartsWaitingResearchWithoutAnActiveHead(): void
+    {
+        $item = $this->dueItem();
+        $item->queueType = 'research';
+        $item->itemSlug = 'engineering_foundations';
+        $item->startedAt = null;
+        $item->durationSeconds = 600;
+        $this->entityManager->flush();
+        self::getContainer()->get(QueueService::class)->synchronizeForView($this->membership);
+        $this->entityManager->refresh($item);
+        self::assertEquals(new \DateTimeImmutable(self::NOW), $item->startedAt);
+    }
+
+    public function testViewDoesNotDeliverDuringVacation(): void
+    {
+        $item = $this->dueItem();
+        $vacation = new \App\Entity\VacationPeriod();
+        $vacation->membership = $this->membership;
+        $vacation->startedAt = new \DateTimeImmutable(self::NOW.' -5 minutes');
+        $vacation->scheduledEndAt = new \DateTimeImmutable(self::NOW.' +1 day');
+        $this->entityManager->persist($vacation);
+        $this->entityManager->flush();
+        self::getContainer()->get(QueueService::class)->synchronizeForView($this->membership, $this->planet);
+        self::assertSame($item, $this->entityManager->getRepository(QueueItem::class)->findOneBy([]));
+        self::assertSame(0, $this->entityManager->getRepository(PlanetBuilding::class)->count());
+    }
+
+    public function testViewRechecksControlAfterConcurrentConversion(): void
+    {
+        $this->entityManager->getConnection()->update('player_universe', [
+            'former_player_id' => $this->membership->player->id,
+            'player_id' => null,
+            'forgotten_at' => '2026-11-15 11:59:59',
+        ], ['id' => $this->membership->id]);
+        $this->expectException(\App\Service\Universe\UniverseNotAccessible::class);
+        self::getContainer()->get(QueueService::class)->synchronizeForView($this->membership);
+    }
+
+    public function testViewRejectsColonyLostSinceTheControllerCheck(): void
+    {
+        $this->entityManager->getConnection()->update('planet', ['owner_id' => null], ['id' => $this->planet->id]);
+        $this->expectException(\App\Service\Universe\UniverseNotAccessible::class);
+        self::getContainer()->get(QueueService::class)->synchronizeForView($this->membership, $this->planet);
+    }
+
+    public function testViewRejectsLostColonyInsideAnExistingTransaction(): void
+    {
+        $db = $this->entityManager->getConnection();
+        $db->beginTransaction();
+        try {
+            $db->update('planet', ['owner_id' => null], ['id' => $this->planet->id]);
+            $this->expectException(\App\Service\Universe\UniverseNotAccessible::class);
+            self::getContainer()->get(QueueService::class)->synchronizeForView($this->membership, $this->planet);
+        } finally {
+            $db->rollBack();
+        }
+    }
+
+    public function testViewRejectsUniverseClosedWhileWaitingForItsLock(): void
+    {
+        $db = $this->entityManager->getConnection();
+        $db->beginTransaction();
+        $directory = sys_get_temp_dir().'/genesis-view-'.bin2hex(random_bytes(8));
+        mkdir($directory, 0700);
+        $input = [
+            'membershipId' => $this->membership->id, 'planetId' => $this->planet->id, 'now' => self::NOW,
+            'action' => 'view', 'ready' => $directory.'/ready', 'barrier' => $directory.'/ready',
+        ];
+        $child = new Process([PHP_BINARY, dirname(__DIR__).'/Support/concurrent_queue.php', json_encode($input, JSON_THROW_ON_ERROR)]);
+        try {
+            $db->executeStatement("UPDATE universe SET status = 'closed' WHERE id = ?", [$this->membership->universe->id]);
+            $child->start();
+            $deadline = microtime(true) + 15;
+            do {
+                usleep(10000);
+                $id = is_file($input['ready']) ? (int) file_get_contents($input['ready']) : 0;
+                foreach ($db->fetchAllAssociative('SHOW FULL PROCESSLIST') as $row) {
+                    if ((int) $row['Id'] === $id && str_contains(strtoupper($row['Info'] ?? ''), 'LOCK IN SHARE MODE')) {
+                        $db->commit();
+                        self::assertSame(11, $child->wait(), $child->getErrorOutput());
+                        $this->entityManager->refresh($this->membership);
+                        self::assertSame(PlayerUniverse::INITIAL_CATALOG_UNLOCKS, $this->membership->catalogUnlocks);
+                        return;
+                    }
+                }
+            } while ($child->isRunning() && microtime(true) < $deadline);
+            self::fail('La consultation doit attendre la fermeture de l’univers. '.$child->getErrorOutput());
+        } finally {
+            if ($db->isTransactionActive()) {
+                $db->rollBack();
+            }
+            $child->stop();
+            if (is_file($input['ready'])) {
+                unlink($input['ready']);
+            }
+            rmdir($directory);
+        }
+    }
+
+    public function testViewAndWorkerDeliverTheSameOrderOnlyOnce(): void
+    {
+        $item = $this->dueItem();
+        self::assertSame([0, 0], $this->race([
+            ['action' => 'view'],
+            ['action' => 'complete', 'queueId' => $item->id, 'token' => $item->dispatchToken],
+        ]));
+        $this->entityManager->clear();
+        self::assertSame(0, $this->entityManager->getRepository(QueueItem::class)->count());
+        self::assertSame(1, $this->entityManager->getRepository(PlanetBuilding::class)->findOneBy([])->level);
     }
 
     public function testSimultaneousSpendingCannotPayForTwoOrders(): void
@@ -160,6 +311,19 @@ final class ConcurrentQueueTest extends KernelTestCase
         $item = $this->dueItem();
         $action = ['action' => 'complete', 'queueId' => $item->id, 'token' => $item->dispatchToken];
         self::assertSame([0, 0], $this->race([$action, $action]));
+        $this->entityManager->clear();
+        self::assertSame(0, $this->entityManager->getRepository(QueueItem::class)->count());
+        self::assertSame(1, $this->entityManager->getRepository(PlanetBuilding::class)->count());
+        self::assertSame(1, $this->entityManager->getRepository(PlanetBuilding::class)->findOneBy([])->level);
+    }
+
+    public function testSynchronizationRacingWorkerCompletesOnce(): void
+    {
+        $item = $this->dueItem();
+        self::assertSame([0, 0], $this->race([
+            ['action' => 'synchronize'],
+            ['action' => 'complete', 'queueId' => $item->id, 'token' => $item->dispatchToken],
+        ]));
         $this->entityManager->clear();
         self::assertSame(0, $this->entityManager->getRepository(QueueItem::class)->count());
         self::assertSame(1, $this->entityManager->getRepository(PlanetBuilding::class)->count());

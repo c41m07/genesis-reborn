@@ -35,6 +35,12 @@ final class GameManager
         $this->em->refresh($entity, LockMode::PESSIMISTIC_WRITE);
     }
 
+    /** Lecture courante compatible avec les autres consultations, bloquante pour une fermeture. */
+    public function lockSharedCurrent(object $entity): void
+    {
+        $this->em->refresh($entity, LockMode::PESSIMISTIC_READ);
+    }
+
     public function save(object $entity): void
     {
         $this->em->persist($entity);

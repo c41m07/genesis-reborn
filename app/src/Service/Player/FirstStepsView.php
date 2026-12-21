@@ -288,6 +288,37 @@ final class FirstStepsView
         return $preview === null ? null : $preview + ['slides' => self::GESTURES[$preview['next']]];
     }
 
+    /**
+     * @param list<Planet> $planets
+     * @param list<array{step_key:string, metal:int, nano:int}> $rewards
+     */
+    public function refundPreview(PlayerUniverse $membership, array $planets, Planet $destination, array $rewards): array
+    {
+        // Une seule projection pour tous les lots. Le dépôt revalide les stocks sous verrou.
+        $snapshot = $this->resources->empireSnapshotData($membership, $planets);
+        foreach ($rewards as $index => $reward) {
+            $alternatives = [];
+            foreach ($planets as $planet) {
+                $missing = [];
+                foreach (['metal', 'nano'] as $slug) {
+                    $resource = $snapshot['resources'][$planet->id][$slug];
+                    $room = max(0, $resource['capacity'] - $resource['stock']);
+                    if ($room < $reward[$slug]) {
+                        $missing[$slug] = (int) ceil($reward[$slug] - $room);
+                    }
+                }
+                if ($planet->id === $destination->id) {
+                    $rewards[$index]['missing'] = $missing;
+                } elseif (!$missing) {
+                    $alternatives[] = $planet;
+                }
+            }
+            $rewards[$index]['alternatives'] = $alternatives;
+        }
+
+        return ['rewards' => $rewards, 'building_levels' => $snapshot['building_levels']];
+    }
+
     /** @param array<string, array<string, int>> $activeBuildings */
     public function progress(PlayerUniverse $membership, array $activeBuildings): array
     {

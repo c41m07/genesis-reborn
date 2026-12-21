@@ -24,6 +24,8 @@ Le tableau décrit les parcours du dépôt. Leur disponibilité peut dépendre d
 
 Dans les compositions de flotte, **0** à côté de **Max** vide uniquement la quantité du rang choisi. En [campagne pirate](docs/CAMPAGNE_PIRATE_PILOTE_LOCAL.md#choix-de-lescorte), l’escorte partage la limite de l’univers avec les pirates. Les cargos, colonisateurs, satellites et récolteurs d’hydrogène sont exclus de l’escorte. Pour [Voraclys](docs/VORACLYS.md), la préparation affiche la durée de l’aller et l’hydrogène nécessaire à toute la mission avant le devis, avec JavaScript.
 
+Dans Bâtiments et Recherche, ouvrez **Affichage** pour masquer les rangs arrivés à leur plafond. Les extracteurs et la centrale acceptent jusqu’à 50 niveaux en Basique et en Intermédiaire. La [Navigation intergalactique](docs/NAVIGATION_INTERGALACTIQUE.md#progression-et-barème-validé) ouvre les traversées au niveau 1 et les accélère jusqu’au niveau 5, y compris pour les convois de Bourse.
+
 ## Installer le jeu sur mobile
 
 Ouvrez le jeu en HTTPS. Dans Chrome sur Android, choisissez l’installation dans le menu ⋮. Dans Safari sur iPhone, touchez **Partager**, **Sur l’écran d’accueil**, puis **Ajouter**, avec **Ouvrir comme app web** activé si cette option est proposée. L’icône Genesis Reborn lance le jeu dans sa propre fenêtre. Jouer nécessite une connexion Internet.
@@ -211,6 +213,9 @@ git diff --check
 - `make lint` contrôle PHP, Twig, YAML, le conteneur Symfony et le schéma Doctrine de la base configurée.
 - `make lint-static` reprend les contrôles de `make lint` sans la validation du schéma SQL ; il peut s’exécuter sans base via un conteneur ponctuel, comme dans la CI légère.
 - `make test` utilise `database-test` et `genesis_v2_test` en mémoire, un transport Messenger en mémoire et un transport mail nul ; il lance aussi les tests Python des sauvegardes. Lancer une seule suite PHP à la fois sur cette base. PHPUnit est limité à 512 Mo pour ce seul processus, sans changer PHP pour le jeu.
+- `make test-php PHP_TEST_PATH=tests/Controller/PageSqlBudgetTest.php` vérifie les [budgets SQL des pages](docs/LATENCE_PARCOURS_JOUEURS.md), avec un scénario de 100 joueurs disposant chacun de 20 colonies.
+- `make test-http-load` mesure la [charge HTTP simultanée](docs/LATENCE_PARCOURS_JOUEURS.md) sur dix parcours. Il exige l’image locale, les dépendances PHP de développement et les assets compilés. Exécuter seul sur une machine disponible. Le banc crée puis retire une pile Docker et sa base synthétique.
+- `make test-http-load LOAD_ARGS=--isolate` ajoute des vagues distinctes sur Messages, Mes colonies, Guildes et Bourse. `make test-http-load LOAD_ARGS="--active 100"` ou `make test-http-load LOAD_ARGS="--active 200"` mesure les consultations pendant les livraisons de constructions, recherches et flottes. Chaque compte possède vingt colonies. Le mode actif utilise son propre RabbitMQ, son relais et son worker.
 - `make test-php PHP_TEST_PATH=tests/Twig` lance une famille PHPUnit. `make test-python` lance les tests des scripts de sauvegarde.
 - `make test-browser BROWSER_ARGS=--project=audits` sélectionne les audits d’interface.
 - `make test-browser` prépare un projet Docker et une base jetables propres à l’exécution. `BROWSER_PERSISTENCE=1` ajoute la persistance temporaire nécessaire aux essais de redémarrage complet ; les volumes sont retirés en fin de test. Les mails et alertes externes y sont neutralisés. Chromium et le client HTTP Node de Playwright résolvent le nom propre au projet sur `127.0.0.1` pendant la recette. Le script npm `test:browser` seul ne prépare pas cet environnement.

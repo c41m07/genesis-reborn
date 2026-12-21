@@ -1,5 +1,25 @@
 # Architecture et parcours applicatifs
 
+## Lectures partagées sur une page
+
+`EmpireView` vit le temps de préparer un rendu. Il vérifie l’identité de la participation Doctrine et charge à la demande les colonies, les technologies et les identifiants des systèmes découverts. La carte et les trajectoires conservent leurs règles propres de visibilité. Construire la vue après synchronisation et la jeter après une écriture, un nouveau verrou ou une annulation de transaction. La vue générale relit son bandeau après le journal et le classement. Les devis et les commandes gardent leurs contrôles serveur.
+
+`ResourceService` partage les données économiques entre les cartes et le bandeau. Pour les statistiques, l’Observatoire charge au plus 25 colonies à la fois, puis sépare les propriétaires. La fiche administrative regroupe les stocks par participation avec `individualSnapshots`. Ces deux vues conservent la place initiale disponible au Hall pour chaque colonie. Le registre d’empire continue de répartir cette place entre ses colonies. Un univers fermé conserve ses stocks enregistrés et ses capacités, sans estimation de débit.
+
+Pour les colonies déjà autorisées, `GameRepository::buildingLevelsByPlanet` lit les niveaux par identifiant, famille et rang sans inscrire tous les bâtiments dans le suivi des modifications de Doctrine. Si un bâtiment a déjà été chargé et modifié en mémoire, son niveau courant prime sur la valeur SQL. Une référence non initialisée reste intacte. La lecture est refaite à chaque appel. Le classement additionne les valeurs des bâtiments avant de convertir le total de l’empire en points. Les scores individuels des colonies gardent leur propre arrondi.
+
+`CatalogAccess::captureLocked` développe une fois par capture les prérequis nécessaires pour chaque rang disponible, y compris les références aux vaisseaux du catalogue de cet univers. Il revérifie les niveaux sur chaque colonie. Seules les clés acquises sont persistées, avec la portée et la version existantes. `RequirementChecker` emploie les mêmes conditions pour arrêter un contrôle au premier manque ou afficher toutes les raisons d’un refus. Aucun résultat de validation ne passe d’une commande à la suivante.
+
+Le classement enregistre les totaux et les rangs. Les protections restent calculées à la consultation. Les commandes et le rattrapage complet prennent les verrous exclusifs de participation et d’univers avant les colonies, par date d’acquisition puis identifiant. `lockCurrent` recharge chaque colonie sous verrou exclusif et son propriétaire est vérifié avant traitement. La première sélection d’une recherche reprend la file globale triée par identifiant. Toute livraison, annulation ou perte de planète impose de relire la file avant de choisir la suivante.
+
+Pour les affichages de colonie, du guide technologique, de la flotte et de l’inventaire, `QueueService::synchronizeForView` verrouille la participation en écriture et l’univers en lecture partagée. Les deux lectures actualisent les objets avant le contrôle des droits et des dates. Plusieurs empires peuvent ainsi consulter leurs files simultanément. Une fermeture d’univers reste exclusive.
+
+Une requête sur les ordres de la participation détecte la première fin et le cas d’une recherche en attente sans recherche active. En l’absence de travail, la capture des déblocages conserve son effet sous verrou de participation. Une requête groupée actualise les colonies de cet empire et la planète demandée doit en faire partie. Aucun ordre n’est modifié dans ce chemin.
+
+Lorsqu’une livraison ou un démarrage est possible, la transaction de lecture se termine avant la demande de verrou exclusif. Les deux verrous sont repris dans le même ordre. Les droits, les colonies, les vacances et les ordres sont revérifiés dans le traitement complet, y compris si un worker vient d’agir. Cette séparation évite que plusieurs lecteurs cherchent à convertir simultanément leur verrou partagé en verrou exclusif. Les actions, les workers, le calcul du classement et les transactions englobantes conservent le chemin exclusif.
+
+Les [mesures HTTP et budgets SQL](LATENCE_PARCOURS_JOUEURS.md) détaillent le protocole et ses limites.
+
 ## Horodatage et libellés
 
 MariaDB démarre en UTC. Chaque connexion Doctrine fixe aussi sa session à décalage zéro. Les types DBAL

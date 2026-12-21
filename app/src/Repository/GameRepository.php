@@ -1204,7 +1204,7 @@ final class GameRepository
             ->setMaxResults(1)->getQuery()->getOneOrNullResult();
     }
 
-    public function planets(Universe $u, ?PlayerUniverse $owner = null, bool $freeOnly = false, ?array $owners = null): array
+    public function planets(Universe $u, ?PlayerUniverse $owner = null, bool $freeOnly = false, ?array $owners = null, bool $refresh = false): array
     {
         $q = $this->em->createQueryBuilder()->select('p', 's', 'g')->from(Planet::class, 'p')->join('p.solarSystem', 's')->join('s.galaxy', 'g')->where('g.universe = :u')->setParameter('u', $u)->orderBy('p.id', 'ASC');
         if ($owner) {
@@ -1216,7 +1216,11 @@ final class GameRepository
         if ($freeOnly) {
             $q->andWhere('p.owner IS NULL');
         }
-        return $q->getQuery()->getResult();
+        $query = $q->getQuery();
+        if ($refresh) {
+            $query->setHint(Query::HINT_REFRESH, true);
+        }
+        return $query->getResult();
     }
 
     /** @return list<Planet> */
@@ -1238,6 +1242,28 @@ final class GameRepository
     public function systems(Universe $u): array
     {
         return $this->em->createQueryBuilder()->select('s', 'g')->from(SolarSystem::class, 's')->join('s.galaxy', 'g')->where('g.universe = :u')->setParameter('u', $u)->orderBy('s.id', 'ASC')->getQuery()->getResult();
+    }
+
+    /** @return list<Planet> Page de l’Observatoire, dans le même périmètre que son compteur. */
+    public function observedColonies(Universe $universe, int $offset, int $limit): array
+    {
+        return $this->em->createQueryBuilder()
+            ->select('p', 'owner', 's', 'g')->from(Planet::class, 'p')
+            ->join('p.owner', 'owner')->join('p.solarSystem', 's')->join('s.galaxy', 'g')
+            ->where('owner.universe = :universe')->setParameter('universe', $universe)
+            ->orderBy('p.id', 'ASC')->setFirstResult($offset)->setMaxResults($limit)
+            ->getQuery()->getResult();
+    }
+
+    /** @return list<int> */
+    public function discoveredSystemIds(PlayerUniverse $viewer): array
+    {
+        return array_map('intval', $this->em->createQueryBuilder()
+            ->select('s.id')->from(PlayerDiscovery::class, 'd')
+            ->join('d.solarSystem', 's')->join('s.galaxy', 'g')
+            ->where('d.playerUniverse = :viewer AND g.universe = :universe')
+            ->setParameter('viewer', $viewer)->setParameter('universe', $viewer->universe)
+            ->getQuery()->getSingleColumnResult());
     }
 
     /** Identités des seuls commandants dont au moins une colonie est découverte dans cet univers. */
@@ -1436,6 +1462,21 @@ final class GameRepository
         return $events;
     }
 
+    /** Sous verrou de participation. Éviter de charger des ordres qui pourraient devenir périmés avant la reprise. */
+    public function queueNeedsSettlement(PlayerUniverse $membership, \DateTimeImmutable $now): bool
+    {
+        $row = $this->em->getConnection()->fetchAssociative(<<<'SQL'
+            SELECT MIN(TIMESTAMPADD(SECOND, duration_seconds, started_at)) AS next_finish,
+                   COUNT(CASE WHEN queue_type = 'research' THEN 1 END) AS research_count,
+                   COUNT(CASE WHEN queue_type = 'research' THEN started_at END) AS running_research
+            FROM queue_item WHERE player_universe_id = ?
+            SQL, [$membership->id]);
+
+        // Plusieurs recherches historiques peuvent encore être actives. Une attente seule exige un démarrage.
+        return ((int) $row['research_count'] > 0 && (int) $row['running_research'] === 0)
+            || ($row['next_finish'] !== null && new \DateTimeImmutable($row['next_finish'], new \DateTimeZone('UTC')) <= $now);
+    }
+
     public function queue(Planet $p, ?string $type = null): array
     {
         return $this->all(QueueItem::class, $type ? ['planet' => $p, 'queueType' => $type] : ['planet' => $p]);
@@ -1523,8 +1564,39 @@ final class GameRepository
         return (int) $level;
     }
 
+    /**
+     * @param list<Planet> $planets Colonies déjà sélectionnées dans le périmètre autorisé.
+     * @return array<int, array<string, array<string, int>>>
+     */
+    public function buildingLevelsByPlanet(array $planets): array
+    {
+        if ($planets === []) {
+            return [];
+        }
+
+        // Ne pas inscrire chaque bâtiment au suivi des modifications des transactions suivantes.
+        $rows = $this->em->getConnection()->executeQuery(
+            'SELECT id, planet_id, slug, tier, level FROM planet_building WHERE planet_id IN (?) ORDER BY id',
+            [array_column($planets, 'id')],
+            [ArrayParameterType::INTEGER],
+        );
+        $work = $this->em->getUnitOfWork();
+        $levels = [];
+        foreach ($rows->iterateAssociative() as $row) {
+            // Une livraison peut déjà avoir modifié le niveau en mémoire avant le prochain flush.
+            $managed = $work->tryGetById($row['id'], PlanetBuilding::class);
+            $level = $managed && !$this->em->isUninitializedObject($managed) ? $managed->level : (int) $row['level'];
+            $levels[(int) $row['planet_id']][$row['slug']][$row['tier']] = $level;
+        }
+        return $levels;
+    }
+
     public function levelsByTier(string $class, array $criteria): array
     {
+        if ($class === PlanetBuilding::class && count($criteria) === 1 && ($criteria['planet'] ?? null) instanceof Planet) {
+            $planet = $criteria['planet'];
+            return $this->buildingLevelsByPlanet([$planet])[$planet->id] ?? [];
+        }
         $levels = [];
         foreach ($this->all($class, $criteria) as $row) {
             $levels[$row->slug][$row->tier] = $row->level;

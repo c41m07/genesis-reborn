@@ -5,7 +5,7 @@ const credits = new Intl.NumberFormat('fr-FR', {minimumFractionDigits: 2, maximu
 
 export default class extends Controller {
     static targets = ['origin', 'form', 'step', 'indicator', 'control', 'notice', 'barter', 'deposit',
-        'recap', 'count', 'ranks', 'mission', 'lot', 'capacity', 'fuel', 'arrival', 'estimate'];
+        'recap', 'count', 'ranks', 'mission', 'lot', 'capacity', 'fuel', 'arrival', 'returnTime', 'estimate'];
 
     connect() {
         if (!this.hasFormTarget) return;
@@ -83,6 +83,7 @@ export default class extends Controller {
         this.capacityTarget.textContent = '—';
         this.fuelTarget.textContent = '—';
         this.arrivalTarget.textContent = '—';
+        this.returnTimeTarget.textContent = '—';
         this.estimateTarget.textContent = '';
         if (!count || (fields.quantity.value && !fields.quantity.validity.valid)) return;
         const body = new FormData(this.formTarget);
@@ -106,9 +107,13 @@ export default class extends Controller {
             }
             this.capacityTarget.textContent = number.format(result.outCapacity) + ' / ' + number.format(result.returnCapacity);
             this.fuelTarget.textContent = number.format(result.oneWayFuel * 2) + ' H';
-            this.arrivalTarget.textContent = new Intl.DateTimeFormat('fr-FR', {
-                hour: '2-digit', minute: '2-digit', timeZoneName: 'short', timeZone: this.recapTarget.dataset.timezone,
-            }).format(new Date(result.arrival));
+            const schedule = new Intl.DateTimeFormat('fr-FR', {
+                day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+                timeZoneName: 'short', timeZone: this.recapTarget.dataset.timezone,
+            });
+            const arrival = Date.parse(result.arrival);
+            this.arrivalTarget.textContent = schedule.format(arrival);
+            this.returnTimeTarget.textContent = schedule.format(arrival + result.legSeconds * 1000);
             if (result.operation === 'buy' || result.operation === 'sell') {
                 this.estimateTarget.textContent = (result.operation === 'buy' ? 'À payer : ' : 'À recevoir : ')
                     + credits.format(result.creditCents / 100) + ' crédits.';

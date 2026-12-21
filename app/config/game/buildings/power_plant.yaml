@@ -10,6 +10,10 @@
   },
   "costs_scaling": 1.8,
   "provisional": true,
+  "tier_max_levels": {
+    "basic": 50,
+    "intermediate": 50
+  },
   "production_resource": "electricity",
   "production_per_level": 0.3,
   "effect_note": "Production d’électricité : +0,3/s par niveau basique avant facteur de position et multiplicateur d’univers.",

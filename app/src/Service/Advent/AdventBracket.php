@@ -32,6 +32,7 @@ final readonly class AdventBracket
             return null;
         }
         $combat = false;
+        $conditions = [];
         foreach ($ownedColonies as $id => $levels) {
             foreach (self::COMBAT_HULLS as $slug) {
                 $definition = $catalog['ships'][$slug] ?? null;
@@ -40,10 +41,13 @@ final readonly class AdventBracket
                 }
                 foreach (['superior', 'intermediate'] as $tier) {
                     $key = 'v'.CatalogAccess::VERSION.':planet:'.$id.':ships:'.$slug.':'.$tier;
-                    if (!isset($unlockKeys[$key]) && $this->requirements->check(
-                        $this->requirements->forTier($definition, $tier), $levels, $technologies, [], $catalog,
-                    ) !== []) {
-                        continue;
+                    if (!isset($unlockKeys[$key])) {
+                        $conditions[$slug][$tier] ??= $this->requirements->conditions(
+                            $this->requirements->forTier($definition, $tier), $catalog,
+                        );
+                        if (!$this->requirements->satisfied($conditions[$slug][$tier], $levels, $technologies)) {
+                            continue;
+                        }
                     }
                     if ($tier === 'superior' && in_array($slug, self::VETERAN_HULLS, true)) {
                         return 'veteran';

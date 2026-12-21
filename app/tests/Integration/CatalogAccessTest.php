@@ -16,6 +16,43 @@ final class CatalogAccessTest extends KernelTestCase
     private Planet $planet;
     private Planet $other;
 
+    public function testCaptureUsesManagedChangesWithoutLoadingAllBuildings(): void
+    {
+        $metal = $this->level('buildings', 'mine_metal', 1);
+        $this->level('buildings', 'mine_nano', 1);
+        $this->level('buildings', 'mine_metal', 1, planet: $this->other);
+        $this->em->clear();
+        $membership = $this->em->find(PlayerUniverse::class, $this->membership->id);
+        $mine = $this->em->find(PlanetBuilding::class, $metal->id);
+        $access = self::getContainer()->get(CatalogAccess::class);
+        $this->em->wrapInTransaction(function () use ($access, $membership, $mine): void {
+            $this->em->lock($membership, \Doctrine\DBAL\LockMode::PESSIMISTIC_WRITE);
+            $mine->level = 0;
+            $access->captureLocked($membership);
+            self::assertFalse($access->acquired($membership, $mine->planet, 'buildings', 'fortress', 'basic'));
+            $mine->level = 1;
+            $access->captureLocked($membership);
+            self::assertTrue($access->acquired($membership, $mine->planet, 'buildings', 'fortress', 'basic'));
+            self::assertFalse($access->acquired($membership, $this->other, 'buildings', 'fortress', 'basic'));
+            self::assertCount(1, $this->em->getUnitOfWork()->getIdentityMap()[PlanetBuilding::class]);
+        });
+    }
+
+    public function testBuildingScoresRoundAfterCombiningColoniesAndDoNotInitializeProxies(): void
+    {
+        foreach ([$this->planet, $this->other] as $planet) {
+            $mine = $this->level('buildings', 'mine_metal', 2, planet: $planet);
+            $this->level('buildings', 'mine_nano', 2, planet: $planet);
+        }
+        $this->em->clear();
+        $reference = $this->em->getReference(PlanetBuilding::class, $mine->id);
+        $owner = $this->em->find(PlayerUniverse::class, $this->membership->id);
+        $scores = self::getContainer()->get(\App\Service\Player\LeaderboardService::class);
+        // Chaque producteur vaut 1 600 + 1 762 unités, soit 33,62 points par colonie pour les deux.
+        self::assertSame(67, $scores->scoreFor($owner)['building_points']);
+        self::assertTrue($this->em->isUninitializedObject($reference));
+    }
+
     protected function setUp():void
     {
         self::bootKernel();$this->em=self::getContainer()->get(EntityManagerInterface::class);
@@ -442,6 +479,62 @@ final class CatalogAccessTest extends KernelTestCase
         yield 'Basique au plafond' => ['basic', 5];
         yield 'Basique au-dessus du plafond' => ['basic', 6];
         yield 'Intermédiaire au plafond' => ['intermediate', 5];
+    }
+
+    public function testProductionCapIncludesPendingOrders(): void
+    {
+        $mine = $this->level('buildings', 'mine_metal', 48);
+        $queue = self::getContainer()->get(QueueService::class);
+        foreach ([49, 50] as $target) {
+            $queue->add($this->membership, $this->planet, 'buildings', 'mine_metal', 1, bin2hex(random_bytes(16)), 'basic');
+            $item = $this->em->getRepository(QueueItem::class)->findOneBy(['planet' => $this->planet, 'itemLevel' => $target]);
+            self::assertNotNull($item);
+        }
+        try {
+            $queue->add($this->membership, $this->planet, 'buildings', 'mine_metal', 1, bin2hex(random_bytes(16)), 'basic');
+            self::fail('Le niveau 51 ne doit pas entrer dans la file.');
+        } catch (\DomainException $error) {
+            self::assertSame('Niveau maximum atteint.', $error->getMessage());
+        }
+        self::assertSame(48, $mine->level);
+        self::assertSame(2, $this->em->getRepository(QueueItem::class)->count());
+    }
+
+    public function testPaidProductionAboveFiftyIsDeliveredAndKept(): void
+    {
+        $mine = $this->level('buildings', 'mine_metal', 50, 'intermediate');
+        $item = new QueueItem();
+        $item->playerUniverse = $this->membership;
+        $item->planet = $this->planet;
+        $item->queueType = 'building';
+        $item->itemSlug = 'mine_metal';
+        $item->tier = 'intermediate';
+        $item->itemLevel = 51;
+        $item->paidCosts = ['metal' => 123];
+        $item->durationSeconds = 71;
+        $item->queuedAt = $item->startedAt = new \DateTimeImmutable('-1 day');
+        $item->dispatchToken = 'paid-before-cap';
+        $this->em->persist($item);
+        $this->em->flush();
+        $queue = self::getContainer()->get(QueueService::class);
+        $queue->synchronize($this->membership);
+        self::assertSame(51, $mine->level);
+        self::assertSame(['metal' => 123], $item->paidCosts);
+        self::assertSame(0, $this->em->getRepository(QueueItem::class)->count());
+        $this->expectExceptionMessage('Niveau maximum atteint.');
+        $queue->add($this->membership, $this->planet, 'buildings', 'mine_metal', 1, bin2hex(random_bytes(16)), 'intermediate');
+    }
+
+    public function testSuperiorProductionAllowsLevelFiftyOne(): void
+    {
+        $this->level('buildings', 'mine_metal', 50);
+        $this->level('buildings', 'mine_metal', 50, 'intermediate');
+        $this->level('buildings', 'mine_metal', 50, 'superior');
+        $this->level('technologies', 'engineering_foundations', 5, 'superior');
+        $queue = self::getContainer()->get(QueueService::class);
+        $queue->add($this->membership, $this->planet, 'buildings', 'mine_metal', 1, bin2hex(random_bytes(16)), 'superior');
+        $item = $this->em->getRepository(QueueItem::class)->findOneBy(['planet' => $this->planet]);
+        self::assertSame(51, $item->itemLevel);
     }
 
     public function testSuperiorStorageStillAcceptsAnUpgradePastFive(): void

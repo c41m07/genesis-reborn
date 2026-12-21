@@ -95,7 +95,7 @@ final class NpcOrderPlanner
         if (!$this->catalog->isAvailable($definition)) return false;
         if ($group === 'technologies' && !$this->access->hasLocalResearchLaboratory($buildings, $tier)) return false;
         if ($planet->owner !== null && $this->access->acquired($planet->owner, $planet, $group, $definition['slug'], $tier)) return true;
-        return $this->requirements->check($this->requirements->forTier($definition, $tier), $buildings, $research, [], $catalog) === [];
+        return $this->requirements->meets($this->requirements->forTier($definition, $tier), $buildings, $research, $catalog);
     }
 
     /** Niveaux nécessaires aux deux modèles de garnison, y compris les dépendances indirectes. */

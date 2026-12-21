@@ -39,8 +39,13 @@ final class MovementCalculator
         return ['normal' => $normal, 'hyper' => $hyper, 'same' => $same];
     }
 
-    public function quoteDistances(int|float $normal,int|float $hyper,bool $same,array $ships,float $ratio,float $timeMultiplier,string $fuelPolicy,float $orbitHours=0, float $travelFuelMultiplier=1.0): array
+    /** La distance pondérée ne sert qu’au temps, jamais au carburant ni à la distance affichée. */
+    public function quoteDistances(int|float $normal,int|float $hyper,bool $same,array $ships,float $ratio,float $timeMultiplier,string $fuelPolicy,float $orbitHours=0, float $travelFuelMultiplier=1.0, ?float $timedHyper = null): array
     {
+        $timedHyper ??= $hyper;
+        if (!is_finite($timedHyper) || $timedHyper < 0 || $timedHyper > $hyper) {
+            throw new \DomainException('Distance de parcours invalide.');
+        }
         if(!is_finite($normal) || !is_finite($hyper) || $normal<0 || $hyper<0) throw new \DomainException('Distance invalide.');
         if(!is_finite($ratio) || $ratio<.1 || $ratio>1 || !is_finite($timeMultiplier) || $timeMultiplier<=0 || !is_finite($orbitHours) || $orbitHours<0) throw new \DomainException('Vitesse ou durée invalide.');
         if(!$ships) throw new \DomainException('Sélectionnez au moins un vaisseau.');
@@ -63,7 +68,7 @@ final class MovementCalculator
         $fuel=$oneWay*2+$orbit;
         // Les minimums restent valables après les recherches, le réglage de départ et la vitesse de l’univers.
         $minimumSeconds=$same&&$probeOnly?30:60;
-        $seconds=max($minimumSeconds,(int)ceil(($normal/($systemSpeed*$ratio)+$hyper/($galaxySpeed*$ratio))*3600*$timeMultiplier));
+        $seconds=max($minimumSeconds,(int)ceil(($normal/($systemSpeed*$ratio)+$timedHyper/($galaxySpeed*$ratio))*3600*$timeMultiplier));
         // Dedicated tanks carry fuel only. Cargo bays can carry additional fuel or freight.
         return ['normal_distance'=>$normal,'hyper_distance'=>$hyper,'distance'=>$normal+$hyper,'seconds'=>$seconds,'one_way_fuel'=>$oneWay,'orbit_fuel'=>$orbit,'total_fuel'=>$fuel,'fuel_capacity'=>$fuelCapacity,'cargo_capacity'=>$cargoCapacity,'capacity'=>$fuelCapacity+$cargoCapacity,'freight_capacity'=>max(0,$cargoCapacity-max(0,$fuel-$fuelCapacity))];
     }

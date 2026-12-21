@@ -59,6 +59,27 @@ final class ResearchBalanceTest extends TestCase
         }
     }
 
+    public function testNavigationUsesMajorResearchGrowthEvenWithALegacyLevelOverride(): void
+    {
+        $catalog = $this->catalog();
+        $calculator = new OperationCalculator($catalog);
+        $world = new Universe();
+        $world->slug = 'omega-1';
+        foreach ([1, 10] as $oldCap) {
+            $world->gameSettings['catalog_overrides']['technologies'][Universe::NAVIGATION]['max_level'] = $oldCap;
+            $nav = $catalog->getTierForUniverse($world, 'technologies', Universe::NAVIGATION, 'basic');
+            self::assertSame(5, $nav['max_level']);
+        }
+        foreach ([2 => 58321, 78733, 106289, 143490] as $level => $seconds) {
+            $plan = $calculator->calculateQueuePlan($nav, 'technologies', $level, 1, [], $catalog->forUniverse($world), []);
+            self::assertSame($seconds, $plan['duration']);
+            self::assertSame(100 * (int) ceil($seconds / 60), $plan['costs']['electricity']);
+            $cost = $plan['costs'];
+            $value = 2 * $cost['metal'] + 4 * $cost['nano'] + 8 * $cost['antimatter'] + $cost['hydrogen'];
+            self::assertSame((int) ceil(366509 * 1.35 ** ($level - 1)), $value);
+        }
+    }
+
     public function testLinearGainsGrowWithRankWithoutIncreasingOrdinaryCaps(): void
     {
         $catalog = $this->catalog();

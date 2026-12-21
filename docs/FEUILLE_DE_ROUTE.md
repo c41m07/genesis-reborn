@@ -1,5 +1,13 @@
 # Roadmap Genesis Reborn
 
+## Coût SQL des pages — 20 décembre 2026
+
+Le [bilan des mesures](LATENCE_PARCOURS_JOUEURS.md) couvre 125 URL et variantes, des vagues HTTP de consultation et deux univers synthétiques de 100 et 200 joueurs avec vingt colonies chacun. Les pages sans échéance partagent le verrou de l’univers et actualisent les colonies en une lecture groupée. Les tests de concurrence couvrent les fermetures, pertes de contrôle, vacances et livraisons concurrentes.
+
+- **Retard de livraison en charge, complexité 5/5.** À 200 joueurs, le p95 HTTP atteint 13,52 s et 140 vols restent en transit au premier relevé après les vagues. Mesurer par type de message les délais entre échéance, publication, consommation et transaction validée. Identifier les lignes bloquantes avant de toucher aux transactions. Rejouer les deux volumes et comparer les retards, le p95 et les effets finaux par joueur, y compris en cas de rejeu.
+- **Temps de traitement des consultations, complexité 4/5.** Sur Messages, Mes colonies, Guildes et Bourse prises séparément, aucune attente de ligne et environ six fois plus de temps processeur côté Apache et PHP que côté MariaDB. Séparer attente avant exécution, services communs, Doctrine et Twig. Comparer les coûts par page puis en charge mixte sur un hôte stable, à contenu et droits identiques.
+- **Observatoire, complexité 3/5.** Rejouer la page avec 25 propriétaires différents et des Halls actifs. Mesurer les lectures par propriétaire et contrôler la parité des estimations individuelles, des données manquantes et des univers clos.
+
 ## Préparation des flottes — 16 décembre 2026
 
 Points à vérifier à chaque changement du sélecteur ou du devis :

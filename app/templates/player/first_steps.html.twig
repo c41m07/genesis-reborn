@@ -91,7 +91,7 @@
     {% if colony and trainingRewards is not empty %}
     <section class="first-steps-refunds" aria-labelledby="training-reward-title">
         <h3 id="training-reward-title">Remboursements disponibles</h3>
-        <p id="training-refund-destination">Destination : <strong>{{ rewardPlanet.name }}</strong>. Si les stocks sont pleins, les remboursements restent en attente.</p>
+        <p id="training-refund-destination">Destination : <strong>{{ rewardPlanet.name }}</strong>. La place est estimée pour chaque lot séparément et vérifiée à la récupération. Si les stocks sont pleins, les remboursements restent en attente.</p>
         {% if rewardPlanets|length > 1 %}
         <form method="get" action="{{ path('app_first_steps', {_fragment:'training-reward-title'}) }}" class="first-steps-refund-destination d-grid gap-2">
             <label for="first-steps-reward-planet">Colonie bénéficiaire</label>
@@ -106,8 +106,31 @@
                 <input type="hidden" name="_token" value="{{ csrf_token('first-steps-reward-'~trainingMembership.id~'-'~rewardPlanet.id~'-'~reward.step_key) }}">
                 <input type="hidden" name="planet" value="{{ rewardPlanet.id }}">
                 <input type="hidden" name="step" value="{{ reward.step_key }}">
-                <div><strong>{{ training.hints[reward.step_key].title }}</strong><p>{{ reward.metal|quantity(0) }} métal et {{ reward.nano|quantity(0) }} nanos.</p></div>
-                <button class="secondary" aria-describedby="training-refund-destination" type="submit">Récupérer : {{ training.hints[reward.step_key].title }}</button>
+                <div>
+                    <strong>{{ training.hints[reward.step_key].title }}</strong>
+                    <p>{{ reward.metal|quantity(0) }} métal et {{ reward.nano|quantity(0) }} nanos.</p>
+                    <p id="refund-room-{{ reward.step_key }}">
+                        {% if reward.missing %}
+                            Pour recevoir ce lot sur {{ rewardPlanet.name }}, libérez
+                            {% for slug, amount in reward.missing %}<strong>{{ amount }} {{ slug == 'metal' ? 'métal' : 'nanos' }}</strong>{{ loop.last ? '.' : ' et ' }}{% endfor %}
+                        {% else %}
+                            Place suffisante sur {{ rewardPlanet.name }} pour ce lot.
+                        {% endif %}
+                    </p>
+                    {% if reward.alternatives %}
+                        <details{{ reward.missing ? ' open' }}>
+                            <summary>Autres colonies avec assez de place ({{ reward.alternatives|length }})</summary>
+                            <ul class="mb-0">
+                                {% for target in reward.alternatives %}
+                                    <li><a data-reward-fit="{{ target.id }}" href="{{ path('app_first_steps', {reward_planet:target.id, _fragment:'first-step-refund-'~reward.step_key}) }}">{{ target.name }} · {{ target.coordinates() }}</a></li>
+                                {% endfor %}
+                            </ul>
+                        </details>
+                    {% elseif reward.missing and rewardPlanets|length > 1 %}
+                        <p>Aucune autre colonie ne peut recevoir ce lot pour le moment.</p>
+                    {% endif %}
+                </div>
+                <button class="secondary" aria-describedby="training-refund-destination refund-room-{{ reward.step_key }}" type="submit">Récupérer : {{ training.hints[reward.step_key].title }}</button>
             </form>
         {% endfor %}
     </section>

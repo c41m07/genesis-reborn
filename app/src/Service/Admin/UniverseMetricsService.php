@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Admin;
 
-use App\Entity\{Planet, PlanetBuilding, PlanetResource, Universe};
+use App\Entity\Universe;
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Colony\ResourceService;
@@ -178,43 +178,19 @@ final class UniverseMetricsService
         $total = (int) $this->connection->fetchOne('SELECT COUNT(*) FROM planet p JOIN player_universe pu ON pu.id=p.owner_id WHERE pu.universe_id=?', [$universe->id]);
         $pages = max(1, (int) ceil($total / self::PAGE_SIZE));
         $page = max(1, min($pages, $page));
-        $ids = $this->connection->fetchFirstColumn(
-            'SELECT p.id FROM planet p JOIN player_universe pu ON pu.id=p.owner_id WHERE pu.universe_id=? ORDER BY p.id LIMIT '.self::PAGE_SIZE.' OFFSET '.(($page - 1) * self::PAGE_SIZE),
-            [$universe->id],
-        );
+        $planets = $this->repo->observedColonies($universe, ($page - 1) * self::PAGE_SIZE, self::PAGE_SIZE);
+        $snapshots = $this->resources->observedSnapshots($universe, $planets, $now);
         $rows = [];
         foreach ($this->catalog->rules()['resources'] as $slug => $label) {
             $rows[$slug] = ['label' => $label, 'empty' => 0, 'negativeRate' => 0, 'rateObserved' => 0, 'reducedProductivity' => 0, 'productivityObserved' => 0, 'stockPercentages' => [], 'netRate' => 0.0];
         }
-        $observed = 0;
-        $unavailable = 0;
-        foreach ($ids as $id) {
-            $planet = $this->repo->find(Planet::class, (int) $id);
-            if (!$planet instanceof Planet || $planet->owner?->universe->id !== $universe->id) {
-                ++$unavailable;
+        $observed = count($snapshots);
+        $unavailable = count($planets) - $observed;
+        foreach ($planets as $planet) {
+            if (!isset($snapshots[$planet->id])) {
                 continue;
             }
-            $stored = [];
-            foreach ($this->repo->all(PlanetResource::class, ['planet' => $planet]) as $resource) {
-                if ($resource->lastUpdatedAt <= $now) {
-                    $stored[$resource->resourceType] = $resource;
-                }
-            }
-            if (array_diff_key($rows, $stored) !== []) {
-                ++$unavailable;
-                continue;
-            }
-            // Projection du moteur existant : ne pas matérialiser les stocks dans une page d'observation.
-            if ($universe->status === 'closed') {
-                $levels = $this->repo->levelsByTier(PlanetBuilding::class, ['planet' => $planet]);
-                $snapshot = [];
-                foreach ($rows as $slug => $row) {
-                    $snapshot[$slug] = ['stock' => $stored[$slug]->currentStock, 'capacity' => $this->resources->capacity($planet, $slug, $levels), 'rate' => null, 'productivity' => null];
-                }
-            } else {
-                $snapshot = $this->resources->snapshot($planet);
-            }
-            ++$observed;
+            $snapshot = $snapshots[$planet->id];
             foreach ($rows as $slug => &$row) {
                 $value = $snapshot[$slug];
                 $row['empty'] += $value['stock'] <= 0 ? 1 : 0;

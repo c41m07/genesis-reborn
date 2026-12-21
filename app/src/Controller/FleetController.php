@@ -8,6 +8,7 @@ use App\Service\Universe\UniverseContext;
 use App\Service\Fleet\{DestinationCatalogue, FleetReviewChanged, FleetService};
 use App\Service\Player\{FirstStepRewardPolicy, PreferencesService};
 use App\Service\Catalog\GameCatalog;
+use App\Service\Colony\EmpireView;
 use App\Service\Guild\{GuildJumpLink, GuildJumpView};
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\{Request, Response};
@@ -30,6 +31,7 @@ final class FleetController extends AbstractController
         \App\Service\Colony\LiveRegionResponse $liveResponses,
         GuildJumpLink $jumps,
         GuildJumpView $jumpView,
+        GameRepository $repo,
     ): Response
     {
         $member = $context->membership();
@@ -41,7 +43,8 @@ final class FleetController extends AbstractController
         if ($page === 'missions' && $request->query->has('colony')) {
             return $this->redirectToRoute('app_fleet_orbits', $request->query->all());
         }
-        $queues->synchronize($member);
+        $queues->synchronizeForView($member);
+        $empire = new EmpireView($repo, $member);
         $parameters = [
             'mission' => $request->query->getString('mission', 'explore'), 'system' => $request->query->getInt('system'),
             'planet' => $request->query->getInt('planet'), 'composition' => $request->query->getInt('composition'),
@@ -51,7 +54,7 @@ final class FleetController extends AbstractController
             'tutorial_spy' => $request->query->getBoolean('tutorial'),
         ];
         try {
-            $data = $view->prepare($member, (int) $request->getSession()->get('selected_planet_'.$member->id, 0), $page, $parameters);
+            $data = $view->prepare($member, (int) $request->getSession()->get('selected_planet_'.$member->id, 0), $page, $parameters, $empire);
         } catch (\DomainException $error) {
             $returnTo = $request->query->getString('return_to');
             if ($page === 'prepare' && $parameters['mission'] === 'attack' && in_array($returnTo, ['app_map', 'app_map_v2'], true)) {
@@ -75,8 +78,8 @@ final class FleetController extends AbstractController
             $data['jump_instability'] = $data['fleet_planet'] instanceof Planet
                 ? $jumpView->personalInstability($member, $data['fleet_planet']) : null;
         }
+        $data['chrome'] = $shell->get($this->getUser(), $data['fleet_planet'], rememberSelection: false, view: $empire);
         if ($request->headers->get('X-Genesis-Live') === '1' && $request->getPreferredFormat() === 'json') {
-            $data['chrome'] = $shell->get($this->getUser(), $data['fleet_planet'], rememberSelection: false);
             $data['section'] = 'overview';
             $data['preferences'] = array_replace(PreferencesService::DEFAULTS, $this->getUser()->preferences);
             $templates = [

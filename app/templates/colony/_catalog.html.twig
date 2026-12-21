@@ -14,6 +14,9 @@
             <input type="hidden" name="showLockedItems" value="{{ show_locked_items ? '0' : '1' }}" data-building-catalog-target="visibilityInput">
             <button type="submit" role="switch" aria-checked="{{ show_locked_items ? 'true' : 'false' }}" data-building-catalog-target="visibilitySwitch" data-action="building-catalog#toggleLocked"><span>Afficher les éléments verrouillés</span><span class="building-switch-track" aria-hidden="true"></span><span data-building-catalog-target="visibilityLabel" aria-hidden="true">{{ show_locked_items ? 'ON' : 'OFF' }}</span></button>
         </form>
+        {% if group in ['buildings', 'technologies'] %}
+            <div class="building-visibility"><button type="button" role="switch" aria-checked="false" data-building-catalog-target="maxedSwitch" data-action="building-catalog#toggleMaxed" hidden><span>Masquer les éléments maxés</span><span class="building-switch-track" aria-hidden="true"></span></button></div>
+        {% endif %}
             </div>
         </details>
     </div>
@@ -33,7 +36,7 @@
             </div>
         </div>
     {% endif %}
-    <p data-catalog-empty hidden role="status">Aucun élément accessible dans ce filtre. Activez l’affichage des éléments verrouillés pour explorer cette catégorie.</p>
+    <p data-catalog-empty hidden role="status">Aucun élément ne correspond aux filtres actifs. Modifiez la catégorie ou les options d’affichage.</p>
     <div class="catalog-grid building-grid" data-controller="resource-eta"
          data-action="resource-eta:change->resource-eta#changed visibilitychange@document->resource-eta#resume pageshow@window->resource-eta#resume">
         {% include 'ui/building_cards.html.twig' %}

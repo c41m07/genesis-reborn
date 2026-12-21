@@ -2,7 +2,7 @@
 
 namespace App\Service\Colony;
 
-use App\Entity\{Planet, PlayerUniverse, PlanetBuilding, PlayerTechnology, Fleet, FleetShip, PlanetDefense};
+use App\Entity\{Planet, PlayerUniverse, PlanetBuilding, Fleet, FleetShip, PlanetDefense};
 use App\Repository\GameRepository;
 use App\Service\Catalog\GameCatalog;
 use App\Service\Northpol\NorthpolArrival;
@@ -39,9 +39,10 @@ final class ColonyView
     ): array
     {
         // La synchronisation peut terminer des commandes : lire les niveaux seulement après.
-        $this->queueService->synchronize($membership);
+        $this->queueService->synchronizeForView($membership, $planet);
         $buildings = $this->repo->levelsByTier(PlanetBuilding::class, ['planet' => $planet]);
-        $technologies = $this->repo->levelsByTier(PlayerTechnology::class, ['playerUniverse' => $membership]);
+        $empire = new EmpireView($this->repo, $membership);
+        $technologies = $empire->technologies();
         $universeConfig = $this->catalog->forUniverse($membership->universe);
         $definitions = $universeConfig['catalog'];
         $missingResearchLaboratories = [];
@@ -159,11 +160,9 @@ final class ColonyView
             $queues['research'][] = ['item' => $item, 'label' => $definition['label'], 'finish' => $finish, 'duration' => $duration, 'progress' => LiveQueueTiming::progress($item)];
         }
         $observedAt = $this->clock->now();
-        $resourceSnapshot = $this->resources->snapshot($planet, true, $observedAt);
-        // Le même relevé alimente la barre de ressources, les fiches et les devis de la colonie.
-        $productionContext = in_array($section, ['buildings','ships'], true)
-            ? $this->resources->catalogueContext($planet, $section === 'buildings' ? $resourceSnapshot : null, $observedAt)
-            : null;
+        $snapshot = $this->resources->snapshotForView($planet, $buildings, $observedAt, true, $section);
+        $resourceSnapshot = $snapshot['resources'];
+        $productionContext = $snapshot['context'];
         $economicStates = $section === 'ships' ? $this->economicUnits->state($planet, $buildings, $productionContext?->economicInventory) : [];
         foreach (in_array($section, [
             'buildings',
@@ -349,7 +348,8 @@ final class ColonyView
             'combat_events' => $combatEvents,
             'active_fleets' => $activeFleets,
             'market_flights' => $this->marketTraffic->forViewer($membership),
-            'planets' => $this->repo->colonyChoices($membership),
+            'planets' => $membership->orderedColonies($empire->planets()),
+            'empire_view' => $empire,
         ];
     }
 }

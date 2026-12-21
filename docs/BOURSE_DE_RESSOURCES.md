@@ -40,6 +40,8 @@ Le devis intègre la courbe sur tout le lot. Les réservations du même côté r
 
 Dans **Composition**, choisissez la colonie de départ et indiquez le nombre de cargos de chaque rang. Le bouton **Max** tient compte du stock local et de la place restante dans la limite de flotte. Dans **Mission**, choisissez le troc, la vente, l’achat, le dépôt ou le rapatriement, puis renseignez les ressources et la quantité. **Destination** indique les coordonnées de la station choisie et la colonie de retour. Le récapitulatif actualise la composition, le lot, les capacités des deux trajets et le carburant. La confirmation présente le devis complet avant le départ. Sans JavaScript, les trois étapes du formulaire sont affichées ensemble.
 
+Le récapitulatif et le devis indiquent les jours et heures d’arrivée à la station et de retour à la colonie dans le fuseau du joueur. Le suivi décompte le temps jusqu’à la prochaine échéance. Après un rappel, il reprend la nouvelle date du retour.
+
 Le devis ne réserve rien et expire en deux minutes. À la confirmation, le
 serveur compare les conditions recalculées, débite le fret et le carburant,
 retire les cargos du hangar, réserve le montant à la station et programme
@@ -47,7 +49,7 @@ une arrivée. Conditions modifiées : rien ne part sur l’ancien devis.
 L’hydrogène de vol reste distinct de l’hydrogène qui peut servir de fret.
 Deux compositions identiques, avec les mêmes bonus, paient le même carburant
 quelle que soit la colonie : le pilote utilise le coût standard d’un trajet
-de référence de 100 unités locales dans chaque sens. Le trajet local dure 30 minutes. Pour une station d’une autre galaxie, chaque trajet dure 30 minutes plus le temps de traversée du corridor ouvert, selon la vitesse des cargos et le réglage de voyage de l’univers. Les deux durées sont fixées au départ. Le convoi n’est pas
+de référence de 100 unités locales dans chaque sens. Le trajet local dure 30 minutes. Pour une station d’une autre galaxie, le premier niveau de Navigation intergalactique doit être acquis. Chaque trajet dure 30 minutes plus la traversée du corridor ouvert, selon la vitesse des cargos, le réglage de voyage et le [niveau de Navigation](NAVIGATION_INTERGALACTIQUE.md#progression-et-barème-validé). Le retour estimé tient compte de deux traversées. Les deux durées sont fixées au départ. Le convoi n’est pas
 une cible de combat ; les missions ordinaires ne changent pas. Les cargos
 en transit restent comptés dans le classement et la protection.
 

@@ -4,6 +4,7 @@ namespace App\Service\Colony;
 
 use App\Entity\{Planet, PlayerUniverse};
 use App\Service\Catalog\GameCatalog;
+use App\Service\Fleet\IntergalacticNavigation;
 use App\Service\Combat\TechnologyEffectCalculator;
 use App\Service\Requirement\RequirementChecker;
 
@@ -337,8 +338,18 @@ final class CatalogueInsights
         }
         $type = $effect['type'] ?? null;
         if ($type === 'intergalactic_navigation') {
+            $level = $afterRanks[$tier] ?? 0;
+            if ($level > 1) {
+                $percent = str_replace('.', ',', (string) (100 * IntergalacticNavigation::crossingFactor($level)));
+                return [[
+                    'label' => 'Traversée intergalactique',
+                    'short_label' => 'Durée entre portes',
+                    'text' => $percent.' % du temps de référence',
+                    'short_text' => $percent.' %',
+                ]];
+            }
             return [[
-                'label' => 'Accès aux corridors ouverts',
+                'label' => 'Traversée intergalactique',
                 'short_label' => 'Corridors ouverts',
                 'text' => ($afterRanks[$tier] ?? 0) >= 1 ? 'Accès permanent dans cet univers' : 'Non acquis',
                 'short_text' => ($afterRanks[$tier] ?? 0) >= 1 ? 'Accès permanent' : 'Non acquis',
@@ -674,7 +685,7 @@ final class CatalogueInsights
             $shipTier = is_array($entry) ? $entry['tier'] ?? 'basic' : 'basic';
             $parents[] = 'ships:' . $shipSlug . '-' . $shipTier;
             $ship = $this->catalog->withTier($catalog['ships'][$shipSlug] ?? $this->catalog->get('ships', $shipSlug), $shipTier);
-            $met = !$this->requirements->check($this->requirements->forTier($ship, $shipTier), $levels, $technologies, [], $catalog ?: null);
+            $met = $this->requirements->meets($this->requirements->forTier($ship, $shipTier), $levels, $technologies, $catalog ?: null);
             $prerequisites[] = [
                 'group' => 'ships',
                 'slug' => $shipSlug,
@@ -689,7 +700,7 @@ final class CatalogueInsights
         $value = $owned[$slug] ?? 0;
         $acquired = $membership && $planet && $this->access->acquired($membership, $planet, $kind, $slug, $tier);
         $available = (!$membership || $this->access->isCurrent($membership))
-            && ($acquired || !$this->requirements->check($requirements, $levels, $technologies, [], $catalog ?: null));
+            && ($acquired || $this->requirements->meets($requirements, $levels, $technologies, $catalog ?: null));
         $level = is_array($value) ? (int) ($value[$tier] ?? 0) : ($tier === 'basic' ? (int) $value : 0);
         $maximum = (int) ($definition['effect']['tier_max_levels'][$tier] ?? $definition['max_level'] ?? PHP_INT_MAX);
         $localRequirement = null;

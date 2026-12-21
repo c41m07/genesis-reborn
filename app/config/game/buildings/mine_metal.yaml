@@ -9,6 +9,10 @@
     "antimatter": 0
   },
   "costs_scaling": 1.8,
+  "tier_max_levels": {
+    "basic": 50,
+    "intermediate": 50
+  },
   "production_resource": "metal",
   "provisional": true,
   "tier_unlock_requirements": {

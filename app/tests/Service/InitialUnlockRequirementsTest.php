@@ -28,7 +28,9 @@ final class InitialUnlockRequirementsTest extends TestCase
         do{
             $previous=count($pending);
             foreach($pending as $key=>[$group,$slug,$tier,$base,$requirements]){
-                if($checker->check($requirements,$buildings,$tech)!==[])continue;
+                $unlocked = $checker->check($requirements, $buildings, $tech) === [];
+                self::assertSame($unlocked, $checker->satisfied($checker->conditions($requirements), $buildings, $tech), $key);
+                if (!$unlocked) continue;
                 if($group==='buildings')$buildings[$slug][$tier]=$base['max_level']??200;
                 if($group==='technologies')$tech[$slug][$tier]=$base['effect']['tier_max_levels'][$tier]??$base['max_level']??25;
                 unset($pending[$key]);
@@ -60,5 +62,40 @@ final class InitialUnlockRequirementsTest extends TestCase
             self::assertNotEmpty($checker->check($requirements,[],[]));
             self::assertSame([],$checker->check($requirements,['shipyard'=>[$tier=>1]],[]));
         }
+    }
+
+    public function testShipConditionsRespectOverridesAndCanBeReusedAcrossColonies(): void
+    {
+        $catalog = new GameCatalog(dirname(__DIR__, 2).'/config/game');
+        $checker = new RequirementChecker($catalog);
+        $definitions = ['ships' => [
+            'escort' => ['unlock_requirements' => ['ships' => [['slug' => 'fighter', 'tier' => 'intermediate']]]],
+            'fighter' => [
+                'unlock_requirements' => ['buildings' => [['slug' => 'lab', 'level' => 1]]],
+                'tier_unlock_requirements' => ['intermediate' => [
+                    'buildings' => [['slug' => 'lab', 'level' => 3]],
+                    'technologies' => [['slug' => 'naval_engineering', 'tier' => 'intermediate', 'level' => 2]],
+                ]],
+            ],
+        ]];
+        $requirements = ['ships' => ['escort', 'escort']];
+        $conditions = $checker->conditions($requirements, $definitions);
+        $tech = ['naval_engineering' => ['intermediate' => 2]];
+        self::assertFalse($checker->satisfied($conditions, ['lab' => 3], ['naval_engineering' => 99]));
+        self::assertFalse($checker->satisfied($conditions, ['lab' => 2], $tech));
+        self::assertTrue($checker->satisfied($conditions, ['lab' => 3], $tech));
+        self::assertSame([
+            $catalog->withTier($catalog->get('buildings', 'lab'), 'basic')['label'].' · niveau 3',
+            $catalog->withTier($catalog->get('technologies', 'naval_engineering'), 'intermediate')['label'].' · niveau 2',
+        ], $checker->check($requirements, [], [], definitions: $definitions));
+    }
+
+    public function testMissingBuildingDoesNotMaskShipCycle(): void
+    {
+        $checker = new RequirementChecker(new GameCatalog(dirname(__DIR__, 2).'/config/game'));
+        $requirements = ['buildings' => [['slug' => 'lab', 'level' => 1]], 'ships' => ['fighter']];
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('fighter:basic → fighter:basic');
+        $checker->conditions($requirements, ['ships' => ['fighter' => ['unlock_requirements' => $requirements]]]);
     }
 }

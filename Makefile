@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 DC = docker compose --env-file .env.local
 EXEC = $(DC) exec -T --user $(shell id -u):$(shell id -g) app
-.PHONY: help configure doctor validate build start stop down status logs shell console install install-php migrate import seed-demo test test-php test-python lint lint-schema lint-static assets watch verify-install test-browser backup restore ops-check backup-status test-backup empires-warn empires-preview empires-convert occupations-resume
+.PHONY: help configure doctor validate build start stop down status logs shell console install install-php migrate import seed-demo test test-php test-python lint lint-schema lint-static assets watch verify-install test-browser test-http-load backup restore ops-check backup-status test-backup empires-warn empires-preview empires-convert occupations-resume
 help: ## Afficher les commandes
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "%-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 configure: ## Générer les secrets locaux sans écraser l'existant
@@ -58,6 +58,8 @@ lint: lint-static lint-schema ## Vérifier PHP, Twig, YAML, conteneur et schéma
 lint-schema: ## Vérifier le schéma Doctrine
 	$(EXEC) php bin/console doctrine:schema:validate
 
+test-http-load: ## Mesurer la charge isolée (LOAD_ARGS facultatif)
+	python3 scripts/test_http_load.py $(LOAD_ARGS)
 test-browser: ## Vérifier les parcours navigateur dans une base MariaDB éphémère isolée
 	bash scripts/test-browser-isolated.sh $(BROWSER_ARGS)
 verify-install: ## Vérifier une installation vierge isolée et la persistance après redémarrage

@@ -10,18 +10,12 @@
 
 ## Commencer et terminer un lot
 
-- Répondre en français. Avant toute intervention, vérifier la branche, `git status` et les modifications locales. Préserver le travail présent, les logos et les SVG d’identité. Annoncer uniquement les actions réalisables avec les accès et les outils vérifiés dans la session.
-- Partir du [périmètre livré](README.md), de [l’index documentaire](docs/README.md) et de [la feuille de route](docs/FEUILLE_DE_ROUTE.md). L’index de `docs/archives/` précise quelles références historiques restent utiles.
-- Avant de coder, définir un résultat observable par le joueur, l’administrateur ou l’exploitant. Rechercher le parcours existant et les composants déjà préparés, même sans appelant, option d’activation ou TODO.
-- Prolonger le parcours existant lorsqu’il convient. Si deux voies coexistent, identifier celle qui fait référence, les effets susceptibles de se produire deux fois, les données, liens et messages à préserver et la condition de retrait de l’ancienne voie. Faire valider toute perte de comportement.
-- Exercer le parcours depuis son entrée réelle. Consigner le critère, le résultat observé et la vérification dans la PR ou le compte rendu du lot. Relire le diff pour repérer code provisoire, commentaires périmés et modifications étrangères.
-- Terminer les branchements relevant du lot. Si une décision ou une dépendance externe manque, garder le lot ouvert et inscrire le blocage, le travail restant et le critère de clôture dans le suivi de reprise. Pour une fonctionnalité désactivée, citer la décision correspondante. Si le déclenchement dépend d’un VPS inaccessible, indiquer « planification non vérifiable depuis le dépôt » et préciser le contrôle d’exploitation restant.
-
-## Utiliser les compétences Codex
-
-Choisir parmi les compétences disponibles dans la session celles qui répondent à la tâche. Quand une compétence est pertinente, lire son `SKILL.md` et appliquer ses instructions au parcours concerné, même si le propriétaire ne la cite pas. Si aucune ne convient, poursuivre avec les outils du dépôt.
-
-Par exemple, utiliser [`genesis-ui-ux`](.agents/skills/genesis-ui-ux/SKILL.md) pour harmoniser un écran du jeu, `playwright-cli` pour vérifier un parcours dans le navigateur et `humanizer` pour retravailler le ton d’un texte destiné aux joueurs. Les compétences du pack Agent Skills peuvent aussi guider un diagnostic ou une revue de code. Les vérifications du lot et les règles de protection des données du dépôt restent applicables.
+- Répondre en français. Vérifier la branche, `git status` et le diff local. Préserver les travaux en cours, les logos et les SVG d’identité.
+- Partir du [jeu existant](README.md), de [l’index documentaire](docs/README.md) et de [la feuille de route](docs/FEUILLE_DE_ROUTE.md). Définir le résultat attendu et la preuve observable depuis l’entrée réelle du parcours. Distinguer une préférence de présentation d’une règle de jeu.
+- Repérer les composants disponibles, y compris ceux sans appelant. Si deux parcours coexistent, identifier celui qui fait référence, éviter les doubles effets, préserver données, liens et messages et préciser la condition de retrait de l’ancienne voie. Faire valider toute perte de comportement.
+- Lire et appliquer les compétences pertinentes disponibles, notamment [genesis-ui-ux](.agents/skills/genesis-ui-ux/SKILL.md) pour l’interface. Utiliser les outils du dépôt si aucune ne convient.
+- Si une méthode échoue, en essayer une autre dans le périmètre autorisé et terminer les parties indépendantes. Signaler les nouveaux faits utiles pendant un lot long. Relire le diff pour écarter les changements étrangers, le code provisoire et les commentaires périmés.
+- Dans la PR ou le bilan, distinguer résultat observé, contrôle non exécuté et blocage. Garder les points ouverts dans le suivi de reprise avec le travail restant et le critère de clôture. Citer la décision pour toute fonction désactivée. Si le VPS est inaccessible, indiquer « planification non vérifiable depuis le dépôt » et préciser le contrôle d’exploitation restant.
 
 ## Choisir les vérifications du lot
 
