@@ -27,7 +27,7 @@
         <details class="panel">
             <summary>Intervention administrative</summary>
             <h2>Intervenir sur la flotte n° {{ fleet.id }}</h2>
-            <p>Un motif et une confirmation sont obligatoires. Après l’échéance, seul le retour forcé est permis : il annule le résultat à destination et programme un trajet de retour, sans livraison immédiate. Les flottes engagées dans un combat restent protégées. La composition et la cargaison ne sont pas éditables.</p>
+            <p>Un motif et une confirmation sont obligatoires. Pour un transport en retard, republier l’arrivée conserve le trajet et sa cargaison. Le retour forcé annule le résultat à destination et programme un trajet de retour, sans livraison immédiate. Les flottes engagées dans un combat restent protégées. La composition et la cargaison ne sont pas éditables.</p>
             <form method="post" action="{{ path('app_admin_mission_intervention', {id: fleet.id}) }}" class="admin-intervention-form admin-surveillance-form">
                 <input type="hidden" name="_token" value="{{ csrf_token('admin_fleet_' ~ fleet.id) }}">
                 <input type="hidden" name="request_key" value="{{ request_key }}">
@@ -35,6 +35,9 @@
                 <div class="admin-surveillance-field d-grid">
                     <label for="fleet-intervention">Action</label>
                     <select id="fleet-intervention" name="operation">
+                        {% if fleet.mission == 'transport' and fleet.status in ['traveling','returning'] and fleet.arrivalAt and fleet.arrivalAt < captured_at and fleet.dispatchToken|trim %}
+                            <option value="recover">Republier l’arrivée après le seuil de retard</option>
+                        {% endif %}
                         {% if fleet.status != 'orbit_pending' %}<option value="reschedule">Changer le délai restant</option>{% endif %}
                         {% if fleet.status != 'returning' %}<option value="recall">Rappeler vers la colonie de départ</option>{% endif %}
                         {% if fleet.status in ['traveling', 'returning', 'orbiting'] and fleet.arrivalAt and fleet.arrivalAt <= captured_at %}<option value="force_return">Forcer le retour d’une flotte bloquée après échéance</option>{% endif %}

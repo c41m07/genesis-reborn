@@ -10,7 +10,7 @@ fi
 backup_args=()
 if [[ -n "${BACKUP_DIR:-}" ]]; then
     : "${GENESIS_PROJECT:?Renseigner GENESIS_PROJECT pour le contrôle des sauvegardes}"
-    if python3 scripts/backup-tools.py check >/dev/null; then
+    if python3 "$(dirname -- "$0")/backup-tools.py" check >/dev/null; then
         backup_state=ok
     else
         code=$?; backup_state=unknown
