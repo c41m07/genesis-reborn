@@ -197,6 +197,36 @@ final class OccupationStartTest extends WebTestCase
         self::assertSame('occupying',$fleet->status);
     }
 
+    public function testPersonalMissionStepsStayBatchedAndPrivate(): void
+    {
+        $fleet = $this->fleet($this->target);
+        $this->win($fleet);
+        $claim = $this->em->getRepository(PlanetOccupation::class)->findOneBy(['fleet' => $fleet]);
+        $claim->waitReason = 'hostile_returns';
+        $service = self::getContainer()->get(OccupationService::class);
+        $member = $claim->occupant;
+        $foreign = $this->player('outsider')->currentPlayerUniverse;
+        $missions = [$fleet];
+        for ($i = 1; $i < 12; ++$i) {
+            $support = $this->fleet($this->target);
+            $support->mission = 'defend';
+            $support->status = 'occupying';
+            $missions[] = $support;
+        }
+        $this->em->flush();
+        $db = $this->em->getConnection();
+        $questions = static fn (): int => (int) $db->fetchNumeric("SHOW SESSION STATUS LIKE 'Questions'")[1];
+        foreach ([1, 12] as $size) {
+            $before = $questions();
+            $steps = $service->missionSteps($member, array_slice($missions, 0, $size));
+            // Une lecture des occupations et une commande de marge, indépendamment du nombre de renforts.
+            self::assertLessThanOrEqual(2, $questions() - $before - 1);
+            self::assertCount($size, $steps);
+            self::assertStringContainsString('Attente d’un retour hostile', $steps[$fleet->id]);
+        }
+        self::assertSame([], $service->missionSteps($foreign, $missions));
+    }
+
     public function testReportAndFleetPageShowOccupationWithoutClaimingPlanetIsCaptured(): void
     {
         $fleet=$this->fleet($this->target);$log=$this->win($fleet);$this->client->loginUser($this->player);
