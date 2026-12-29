@@ -60,6 +60,10 @@ Les [archives](archives/README.md) conservent les anciennes mesures et les pilot
 | Préparer la refonte de la console et ses récompenses | [Cadrage de l’administration, brouillon](REFONTE_ADMINISTRATION.md) |
 | Rejouer les opérations de la console | [Recette intégrée](ADMIN_RECETTE_INTEGREE.md) et [recherche au clavier](ADMIN_ACCESSIBILITE_RECHERCHE.md) |
 
+## Résilience du jeu
+
+[Diagnostic, reprise et mesures du 29 décembre](RESILIENCE.md) · [Exploitation](EXPLOITATION.md) · [Workers](WORKER_NOTIFIER.md)
+
 ## Développement et exploitation
 
 | Besoin | Référence |

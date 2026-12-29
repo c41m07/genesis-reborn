@@ -47,8 +47,9 @@ test-php: ## Exécuter PHPUnit (PHP_TEST_PATH facultatif)
 	$(DC) --profile test up -d --wait database-test
 	$(DC) exec -T --user root app chown -R $(shell id -u):$(shell id -g) var/cache
 	$(EXEC) php -d memory_limit=512M bin/phpunit $(PHP_TEST_PATH)
-test-python: ## Vérifier les scripts Python de sauvegarde
+test-python: ## Vérifier les sauvegardes et la supervision hôte
 	python3 -m unittest discover -s app/tests/scripts -p "test_backup*.py"
+	python3 -m unittest discover -s app/tests/scripts -p "test_host_monitor.py"
 lint-static: ## Vérifier PHP, Twig, YAML et conteneur sans contrôler le schéma SQL
 	$(EXEC) sh -c 'find src tests migrations -name "*.php" -print0 | xargs -0 php -l >/dev/null'
 	$(EXEC) php bin/console lint:yaml config

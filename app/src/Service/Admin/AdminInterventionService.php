@@ -15,7 +15,7 @@ final class AdminInterventionService
 {
     public function __construct(private EntityManagerInterface $em, private GameManager $manager, private GameRepository $repo, private GameCatalog $catalog,
         private ActionGuard $guard, private ResourceService $resources, private FleetService $fleets, private ClockInterface $clock,
-        private \App\Service\Combat\LocalGarrison $garrison, private \App\Service\Queue\QueueService $queues, private AdminCapabilityPolicy $capabilities) {}
+        private \App\Service\Combat\LocalGarrison $garrison, private \App\Service\Queue\QueueService $queues, private AdminCapabilityPolicy $capabilities, private \App\Service\Fleet\TransportRecovery $recovery) {}
 
     public function resources(Player $actor, int $playerId, Planet $planet, string $operation, array $amounts, string $reason, string $requestKey): bool
     {
@@ -88,18 +88,29 @@ final class AdminInterventionService
     public function fleet(Player $actor, Fleet $fleet, string $operation, int $seconds, string $reason, string $expectedVersion, string $requestKey): bool
     {
         $reason = $this->reason($reason);
-        if (!in_array($operation, ['reschedule', 'recall', 'force_return'], true)) throw new \DomainException('Intervention inconnue.');
+        if (!in_array($operation, ['reschedule', 'recall', 'force_return', 'recover'], true)) throw new \DomainException('Intervention inconnue.');
         if ($operation === 'reschedule' && ($seconds < 1 || $seconds > 31536000)) throw new \DomainException('Le délai doit être compris entre une seconde et un an.');
         return $this->manager->transaction(function () use ($actor, $fleet, $operation, $seconds, $reason, $expectedVersion, $requestKey): bool {
             $this->authorize($actor, AdminCapability::FLEET_INTERVENE);
             $this->guard->lock($fleet->playerUniverse, $fleet->homePlanet);
-            $this->manager->lock($fleet);
+            $this->manager->lockCurrent($fleet);
             if (!$this->guard->receipt($fleet->playerUniverse, $requestKey)) return false;
             if (!hash_equals(hash('sha256', $fleet->dispatchToken), $expectedVersion)) throw new \DomainException('La mission a changé depuis l’ouverture du formulaire. Actualisez sa fiche.');
             $pending = $this->em->createQueryBuilder()->select('COUNT(p.id)')->from(CombatParticipant::class, 'p')->join('p.combatEvent', 'e')
                 ->where('p.fleet = :fleet')->andWhere('e.status = :status')->setParameter('fleet', $fleet)->setParameter('status', 'pending')->getQuery()->getSingleScalarResult();
             if ($pending > 0) throw new \DomainException('Intervention refusée : cette flotte participe à un combat en cours.');
             $expired = $fleet->arrivalAt && $fleet->arrivalAt <= $this->clock->now();
+            if ($operation === 'recover') {
+                $candidate = $this->recovery->candidates(id: $fleet->id)[0] ?? null;
+                if (!$candidate || $this->recovery->recover($candidate, manual: true) !== 'queued') {
+                    throw new \DomainException('Reprise impossible. Vérifiez le seuil de retard, le jeton et le relais.');
+                }
+                $this->audit($actor, 'admin_fleet_recover', 'fleet', $fleet->id, $reason, [
+                    'universe_id' => $fleet->playerUniverse->universe->id, 'status' => $fleet->status,
+                    'attempts' => $fleet->recoveryAttempts,
+                ]);
+                return true;
+            }
             if ($operation === 'force_return' && !$expired) throw new \DomainException('Le retour forcé est réservé aux missions dont l’échéance est atteinte.');
             if ($operation !== 'force_return' && $expired) throw new \DomainException('L’échéance est déjà atteinte. Vérifiez les traitements ou utilisez le retour forcé après contrôle.');
             $before = $this->fleetState($fleet);

@@ -107,7 +107,7 @@ final class AdminOperationsServiceTest extends TestCase
         $db = $this->createMock(Connection::class);
         $db->expects(self::never())->method('executeStatement');
         $db->method('fetchOne')->willReturn(1);
-        $db->method('fetchAssociative')->willReturn(['total'=>0, 'unscheduled'=>0, 'overdue'=>0]);
+        $db->method('fetchAssociative')->willReturn(['total'=>0, 'unscheduled'=>0, 'overdue'=>0, 'exhausted'=>0]);
         $db->method('fetchAllAssociative')->willReturnCallback(static function (string $sql, array $params = []): array {
             if (!str_contains($sql, 'GROUP BY')) return [];
             self::assertSame('2030-01-01 00:00:00', $params['now']);
@@ -118,6 +118,8 @@ final class AdminOperationsServiceTest extends TestCase
             ];
         });
         $snapshot = (new AdminOperationsService($db, new MockClock('2030-01-01T01:00:00+01:00'), '/nonexistent-signals'))->snapshot();
+        self::assertSame(0, $snapshot['fleet_health']['exhausted']);
+        self::assertSame(1, $snapshot['occupation_health']['total']);
         self::assertSame(3, $snapshot['outbox']['occupation']);
         self::assertSame(1, $snapshot['outbox']['reconstruction']);
         self::assertSame(1, $snapshot['outbox']['other']);

@@ -90,13 +90,58 @@ final class PlanetOccupationTest extends KernelTestCase
     public function testMigrationRoundTripMatchesMappingWithoutChangingExistingPlanet(): void
     {
         $connection=$this->em->getConnection();$before=$connection->fetchAllAssociative('SELECT * FROM planet ORDER BY id');
+        $this->runFinalMigration('down');
         $this->runNativeMigration('down');
         $this->runDeploymentMigration('down');
-        $connection->executeStatement('DROP TABLE occupation_event');$connection->executeStatement('DROP TABLE planet_occupation');
-        $this->runMigration('up');$this->runDeploymentMigration('up');$this->runNativeMigration('up');self::assertTrue((new SchemaValidator($this->em))->schemaInSyncWithMetadata());
-        self::assertEquals($before,$connection->fetchAllAssociative('SELECT * FROM planet ORDER BY id'));
-        $this->runNativeMigration('down');$this->runDeploymentMigration('down');$this->runMigration('down');$this->runMigration('up');$this->runDeploymentMigration('up');$this->runNativeMigration('up');
+        $connection->executeStatement('DROP TABLE occupation_event');
+        $connection->executeStatement('DROP TABLE planet_occupation');
+        $this->runMigration('up');
+        $this->runDeploymentMigration('up');
+        $this->runNativeMigration('up');
+        $this->runFinalMigration('up');
         self::assertTrue((new SchemaValidator($this->em))->schemaInSyncWithMetadata());
+        self::assertEquals($before,$connection->fetchAllAssociative('SELECT * FROM planet ORDER BY id'));
+        $this->runFinalMigration('down');
+        $this->runNativeMigration('down');
+        $this->runDeploymentMigration('down');
+        $this->runMigration('down');
+        $this->runMigration('up');
+        $this->runDeploymentMigration('up');
+        $this->runNativeMigration('up');
+        $this->runFinalMigration('up');
+        self::assertTrue((new SchemaValidator($this->em))->schemaInSyncWithMetadata());
+    }
+
+    public function testMigrationRequiresIndividualRecoveryStartingAtTheDeadline(): void
+    {
+        $this->begin($this->occupation, $this->combat, $this->fleet);
+        $db = $this->em->getConnection();
+        $deadline = $this->occupation->captureAt->getTimestamp();
+        try {
+            foreach ([-1 => 1, 0 => 0, 1 => 0] as $offset => $enabled) {
+                $this->runFinalMigration('down');
+                // UTC_TIMESTAMP() dans la migration utilise l'horloge de cette seule connexion.
+                $db->executeStatement('SET timestamp = '.($deadline + $offset));
+                $this->runFinalMigration('up');
+                $row = $db->fetchAssociative('SELECT final_enabled, capture_at, next_check_at, dispatch_token FROM planet_occupation');
+                self::assertSame($enabled, $row['final_enabled']);
+                self::assertSame($enabled ? $row['capture_at'] : null, $row['next_check_at']);
+                self::assertSame($this->occupation->dispatchToken, $row['dispatch_token']);
+            }
+        } finally {
+            $db->executeStatement('SET timestamp = DEFAULT');
+        }
+    }
+
+    private function runFinalMigration(string $direction): void
+    {
+        require_once dirname(__DIR__, 2).'/migrations/Version20261229020000.php';
+        $db = $this->em->getConnection();
+        $migration = new \DoctrineMigrations\Version20261229020000($db, new \Psr\Log\NullLogger());
+        $migration->$direction(new \Doctrine\DBAL\Schema\Schema());
+        foreach ($migration->getSql() as $query) {
+            $db->executeStatement($query->getStatement(), $query->getParameters(), $query->getTypes());
+        }
     }
 
     public function testMigrationRollbackProtectsOccupationHistory(): void

@@ -32,6 +32,21 @@ final class OperationsAlertsTest extends TestCase
         self::assertSame('unknown',$evaluator->evaluate($snapshot,$states,0)['missions']['status']);
         self::assertSame('alert',$evaluator->evaluate($snapshot,$states,0)['collection']['status']);
     }
+    public function testRecoveryAndOccupationThresholds(): void
+    {
+        $snapshot = $this->snapshot();
+        $snapshot['occupation_health']['total'] = 1;
+        $snapshot['fleet_health']['exhausted'] = 1;
+        foreach ([1 => 'alert', 2 => 'ok'] as $limit => $expected) {
+            $evaluator = new AlertEvaluator(exhaustedCount: $limit, stalledCount: $limit);
+            $result = $evaluator->evaluate($snapshot, [], 0);
+            self::assertSame($expected, $result['occupations']['status']);
+            self::assertSame($expected, $result['transports']['status']);
+        }
+        $snapshot['occupation_health']['total'] = null;
+        self::assertSame('unknown', $evaluator->evaluate($snapshot, [], 0)['occupations']['status']);
+    }
+
     public function testThresholdsAndSupervisionAreDistinct(): void
     {
         $evaluator=new AlertEvaluator();$snapshot=$this->snapshot();$states=['worker'=>'running','relay'=>'running','notifier'=>'running','simulation-worker'=>'running'];

@@ -9,7 +9,7 @@ use Symfony\Component\Uid\Uuid;
 final class OccupationPolicy
 {
     public const DURATION_SECONDS=24*3600;
-    public const FAILURE_REASONS=['abandoned','colony_ship_destroyed','planet_limit','occupant_unavailable','target_claimed'];
+    public const FAILURE_REASONS=['abandoned','colony_ship_destroyed','planet_limit','occupant_unavailable','target_claimed','final_defeat','final_draw','hostiles_remain'];
 
     public function __construct(private ClockInterface $clock) {}
 
@@ -38,6 +38,13 @@ final class OccupationPolicy
         $occupation->occupant=$fleet->playerUniverse;$occupation->fleet=$fleet;$occupation->originCombat=$combat;
         $occupation->destructive = $fleet->destroysNpcWorld();
         $occupation->startedAt=$now;$occupation->captureAt=$now->modify('+'.self::DURATION_SECONDS.' seconds');
+        // Seule une nouvelle victoire fondatrice change la génération, jamais un réveil technique.
+        $occupation->finalEnabled = true;
+        $occupation->finalCombatId = null;
+        $occupation->checks = 0;
+        $occupation->checkedAt = null;
+        $occupation->nextCheckAt = $occupation->captureAt;
+        $occupation->waitReason = 'waiting';
         $occupation->status='active';$occupation->endedAt=null;$occupation->endReason=null;
         $occupation->dispatchToken=Uuid::v4()->toRfc4122();
         $event=$this->event($occupation,$action,$before);$event->combat=$combat;return $event;
@@ -65,6 +72,8 @@ final class OccupationPolicy
         if($decision==='ready' && $this->clock->now()<$occupation->captureAt) throw new \DomainException('Les 24 heures d’occupation ne sont pas écoulées.');
         $before=$this->snapshot($occupation);
         $occupation->status=$decision==='ready'?($occupation->destructive ? 'destroyed' : 'captured'):'failed';$occupation->endReason=$decision==='ready'?null:$decision;
+        $occupation->nextCheckAt = null;
+        $occupation->waitReason = null;
         $occupation->endedAt=$this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
         $occupation->dispatchToken=Uuid::v4()->toRfc4122();
         return $this->event($occupation,$occupation->status,$before);

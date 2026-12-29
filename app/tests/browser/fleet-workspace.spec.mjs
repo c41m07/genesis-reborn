@@ -1,9 +1,10 @@
+import { execFileSync } from 'node:child_process';
 import { openFirstStepsGuide } from './support/first-steps-guide.mjs';
 import { test, expect } from './support/isolated-test.mjs';
 import { prepareOwnedColony, revealVirginPlanet, runIsolatedSql, queryIsolatedSql } from './support/game-fixtures.mjs';
 import AxeBuilder from '@axe-core/playwright';
 
-async function prepare(page) {
+async function prepare(page, withCargo = false) {
   const suffix = crypto.randomUUID().slice(0, 8);
   const email = 'fleet-design-' + suffix + '@example.test';
   const password = crypto.randomUUID() + 'aA1!';
@@ -36,6 +37,7 @@ async function prepare(page) {
   await form.locator('[name="mission"]').selectOption('transport');
   await form.locator('[name="ratio"]').selectOption('0.1');
   await form.locator('[name="owned_destination"]').selectOption(String(target.id));
+  if (withCargo) await form.locator('[name="cargo[metal]"]').fill('120');
   await form.getByRole('button', { name: /Vérifier la mission/ }).click();
   const send = form.getByRole('button', { name: /Envoyer la flotte/ });
   await expect(send).toBeEnabled();
@@ -53,7 +55,7 @@ async function prepare(page) {
     runIsolatedSql(project, `INSERT INTO fleet_ship (fleet_id,slug,tier,quantity) VALUES (${id},'transport','basic',3)`);
     flights.push(id);
   }
-  return { project, email, origin, target, flights };
+  return { project, email, password, origin, target, flights };
 }
 
 async function checkLayout(page, width) {
@@ -208,4 +210,83 @@ test('L2A A : missions en lignes, trois étapes, devis et rappel sur ordinateur 
   await expect(page.locator('h1')).toHaveText('Préparer une mission');
   await page.goBack();
   await expect(page).toHaveURL(/flottes$/);
+});
+
+test('Reprise du transport par le relais et le worker après interruption', async ({ page }) => {
+  test.setTimeout(180000);
+  const { project, email, password, flights, target, origin } = await prepare(page, true);
+  expect(project).toMatch(/^genesis-browser-test-[0-9]+-[0-9]+$/);
+  const compose = (...args) => execFileSync('docker', ['compose', '-p', project, '--env-file', '.env.local',
+    '-f', 'compose.yaml', '-f', 'compose.browser-test.yaml', ...args], { encoding: 'utf8', stdio: 'pipe' });
+  const id = flights[0];
+  const report = Number(queryIsolatedSql(project, 'SELECT id FROM transport_report WHERE fleet_id=' + id));
+  await page.goto('/admin/flottes/' + id);
+  await expect(page).toHaveURL(/acces-refuse/);
+  compose('exec', '-T', 'app', 'php', 'bin/console', 'app:admin:grant', email);
+  await page.context().clearCookies();
+  await page.goto('/connexion');
+  await page.getByLabel('Adresse email').fill(email);
+  await page.getByLabel('Mot de passe', { exact: true }).fill(password);
+  await page.getByRole('button', { name: /Connexion/ }).click();
+  await expect(page).toHaveURL(/univers$/);
+  await page.locator('.universe-card').filter({ has: page.getByRole('heading', { name: /Omega/ }) }).getByRole('button').click();
+  await expect(page).toHaveURL(/planetes/);
+  compose('stop', '--timeout', '3', 'relay', 'worker');
+  try {
+    runIsolatedSql(project, `INSERT INTO planet_resource (planet_id,resource_type,current_stock,production_rate,last_updated_at)
+      SELECT ${target.id},resource_type,0,0,UTC_TIMESTAMP() FROM planet_resource WHERE planet_id=${origin}
+      ON DUPLICATE KEY UPDATE current_stock=0,production_rate=0,last_updated_at=UTC_TIMESTAMP()`);
+    runIsolatedSql(project, "UPDATE fleet SET departure_at=TIMESTAMPADD(SECOND,-travel_seconds-360,UTC_TIMESTAMP()), arrival_at=UTC_TIMESTAMP()-INTERVAL 6 MINUTE WHERE id=" + id);
+    runIsolatedSql(project, "DELETE FROM outbox_message WHERE kind='fleet' AND target_id=" + id);
+    for (const width of [1920, 390]) {
+      await page.setViewportSize({ width, height: width === 1920 ? 1080 : 900 });
+      await page.goto('/admin/exploitation');
+      const link = page.getByRole('link', { name: 'Flotte n° ' + id, exact: true }).first();
+      await link.focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(new RegExp('/admin/flottes/' + id + '$'));
+      await page.locator('.admin-mission-intervention summary').focus();
+      await page.keyboard.press('Enter');
+      await page.locator('#fleet-intervention').selectOption('recover');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    await page.locator('#fleet-reason').fill('Reprise après interruption du relais de test');
+    await page.locator('input[name=confirmed]').check();
+    await page.getByRole('button', { name: 'Appliquer l’intervention' }).press('Enter');
+    await expect.poll(() => queryIsolatedSql(project, "SELECT COUNT(*) FROM outbox_message o JOIN fleet f ON f.id=o.target_id AND f.dispatch_token=o.token WHERE o.kind='fleet' AND f.id=" + id)).toBe('1');
+    expect(queryIsolatedSql(project, "SELECT COUNT(*) FROM admin_audit_log WHERE action='admin_fleet_recover'")).toBe('1');
+  } finally {
+    compose('start', 'worker', 'relay');
+  }
+  await expect.poll(() => queryIsolatedSql(project, 'SELECT status FROM transport_report WHERE id=' + report), { timeout: 30000 }).toBe('delivered');
+  await page.goto('/rapports/transport/' + report);
+  await expect(page.getByRole('heading', { name: 'Livraison effectuée' })).toBeVisible();
+  expect(Number(queryIsolatedSql(project, "SELECT JSON_VALUE(snapshot,'$.delivered.metal') FROM transport_report WHERE id=" + report))).toBe(120);
+});
+
+test('Étapes de l’occupation dans les missions personnelles', async ({ page }) => {
+  test.setTimeout(150000);
+  const { project, flights, target } = await prepare(page);
+  const id = flights[0];
+  runIsolatedSql(project, `
+    UPDATE planet SET owner_id=NULL,npc_planet=1 WHERE id=${target.id};
+    UPDATE fleet SET mission='conquer',status='occupying' WHERE id=${id};
+    INSERT INTO combat_event (planet_id,status,started_at,resolve_at,seed,dispatch_token,current_round,combat_snapshot)
+      VALUES (${target.id},'resolved',UTC_TIMESTAMP()-INTERVAL 1 DAY,UTC_TIMESTAMP(),5,UUID(),10,'{}');
+    INSERT INTO planet_occupation (planet_id,occupant_id,fleet_id,origin_combat_id,status,started_at,capture_at,dispatch_token,final_enabled,wait_reason)
+      SELECT destination_id,player_universe_id,id,LAST_INSERT_ID(),'active',UTC_TIMESTAMP(),arrival_at,UUID(),1,'waiting' FROM fleet WHERE id=${id}`);
+  for (const [reason, label, width] of [
+    ['waiting', 'Occupation en cours', 1920], ['hostile_returns', 'Attente d’un retour hostile', 390],
+    ['final', 'Combat final', 1920], ['late_return', 'Retard de traitement', 390],
+  ]) {
+    runIsolatedSql(project, `UPDATE planet_occupation SET wait_reason='${reason}' WHERE fleet_id=${id}`);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/flottes');
+    const card = page.locator(`[data-active-fleet="${id}"]`);
+    await expect(card).toContainText(label);
+    await card.getByRole('button', { name: /Composition et fret/ }).press('Space');
+    await expect(card.locator('.empire-details')).toBeVisible();
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
 });

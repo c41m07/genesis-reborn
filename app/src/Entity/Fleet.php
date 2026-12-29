@@ -3,8 +3,16 @@ namespace App\Entity;
 use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 
+#[ORM\Index(name: 'fleet_recovery_idx', columns: ['mission', 'status', 'arrival_at'])]
 class Fleet
 {
+    #[ORM\Column(options: ['default' => 0])]
+    public int $recoveryAttempts = 0;
+    #[ORM\Column(nullable: true)]
+    public ?\DateTimeImmutable $recoveryCheckedAt = null;
+    #[ORM\Column(nullable: true)]
+    public ?\DateTimeImmutable $recoveryAfter = null;
+
     public const int MAX_ORBIT_HOURS = 168;
     public const string PLANETARY_FUEL_REFUND = 'planetary_fuel_refund_v1';
 

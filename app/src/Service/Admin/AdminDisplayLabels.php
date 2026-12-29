@@ -29,6 +29,7 @@ final class AdminDisplayLabels
         'admin_resources_adjust' => 'Stocks ajustés',
         'admin_ships_grant' => 'Vaisseaux attribués',
         'admin_fleet_recall' => 'Flotte rappelée',
+        'admin_fleet_recover' => 'Arrivée de transport republiée',
         'admin_fleet_force_return' => 'Retour de flotte imposé',
         'admin_fleet_reschedule' => 'Trajet de flotte reprogrammé',
         'game_event_activated' => 'Événement activé',

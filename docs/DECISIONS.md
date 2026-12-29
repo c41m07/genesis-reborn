@@ -2652,3 +2652,19 @@ du fret déjà à quai, aucun changement pour le transport ou les convois de gui
 ## Édition des défis publiés et des occurrences hebdomadaires
 
 L’édition demandée par le propriétaire conserve les objectifs, seuils, contributions, univers et récompenses annoncés. Elle distingue le modèle hebdomadaire réutilisé des occurrences déjà programmées. Avant clôture, un défi collectif non compétitif peut être prolongé sans modifier son début ni son éligibilité ; une rotation ne peut pas être prolongée pour ne pas déplacer son classement ou sa cadence. Le joueur voit le même texte et la même échéance sur le défi et son annonce.
+
+## 29 décembre 2026 — Résilience des transports et fin d’occupation JcE
+
+Décision validée par le propriétaire. À partir de 24 h, attendre le combat ouvert
+et les retours hostiles. Si des forces sont encore présentes sur le monde d’un
+empire oublié, engager une fois les occupants et renforts sur place. Conserver
+l’ordre, le temps acquis, la reconstruction hors combat et les coûts existants.
+Appliquer immédiatement l’ordre si la planète est libre et les conditions réunies.
+Défaite ou nul final mettent fin à la tentative. Aucun changement au JcJ.
+Une occupation échue à la transition exige une adoption explicite par génération.
+
+Pour les transports ordinaires, autoriser au plus trois republications automatiques
+par trajet en retard avec son jeton actif, sans rappel automatique. Les effets et
+les contrôles d’accès restent ceux de l’arrivée normale. Aucun rattrapage de
+cargaison historique. Les contrôles périodiques et la réserve de swap nécessitent
+une activation d’exploitation distincte. Voir le [guide de reprise](RESILIENCE.md).

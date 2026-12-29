@@ -1,20 +1,27 @@
 <?php
 namespace App\Service\Combat;
 
-use App\Entity\{CombatLog,OccupationEvent};
+use App\Entity\{CombatLog,OccupationEvent,PlayerUniverse};
 use App\Repository\GameRepository;
 
 /** Complète l'affichage depuis le journal, sans modifier l'instantané du combat. */
 final class OccupationReportState
 {
-    public function __construct(private GameRepository $repo) {}
+    public function __construct(private GameRepository $repo, private OccupationService $occupations) {}
 
-    public function forReport(CombatLog $report): ?array
+    public function forReport(CombatLog $report, ?PlayerUniverse $viewer = null): ?array
     {
         $capture=$report->snapshot['capture']??null;
         if(!is_array($capture)) return null;
         if(($capture['status']??null)!=='occupying' || !isset($capture['occupation_id'],$capture['captor_player_universe_id'],$capture['capture_at'])) return $capture;
         foreach($this->repo->all(OccupationEvent::class,['occupation'=>$capture['occupation_id']],['id'=>'DESC']) as $event) {
+            $claim = $event->occupation;
+            if ($viewer !== null && $claim->isActive() && $claim->occupant === $viewer
+                && $claim->planet === $report->combatEvent->planet && $claim->occupant->id === $capture['captor_player_universe_id']
+                && $claim->captureAt->format(DATE_ATOM) === $capture['capture_at']) {
+                $capture['next_step'] = $this->occupations->nextStep($claim);
+                return $capture;
+            }
             $before=$event->snapshot['before']??null;
             if(!is_array($before) || $event->occupation->planet->id!==$report->combatEvent->planet->id
                 || (int)($before['occupant_id']??0)!==(int)$capture['captor_player_universe_id']

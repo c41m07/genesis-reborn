@@ -39,6 +39,48 @@ final class OccupationService
         return $byPlanet;
     }
 
+    /** Lister uniquement les étapes des missions personnelles déjà paginées, sans révéler les forces. */
+    public function missionSteps(PlayerUniverse $member, array $fleets): array
+    {
+        $targets = [];
+        foreach ($fleets as $fleet) {
+            if ($fleet->status === 'occupying' && $fleet->playerUniverse === $member && $fleet->destination !== null) {
+                $targets[$fleet->id] = $fleet->destination;
+            }
+        }
+        $occupations = $peers = [];
+        foreach ($this->repo->missionOccupations($member, $targets) as $claim) {
+            $occupations[$claim->planet->id] = $claim;
+            if ($claim->occupant !== $member) {
+                $peers[$claim->occupant->id] = $claim->occupant;
+            }
+        }
+        $relations = $peers ? $this->relations->mapFleetRelations($member, array_values($peers)) : [];
+        $steps = [];
+        foreach ($targets as $id => $planet) {
+            $claim = $occupations[$planet->id] ?? null;
+            if ($claim === null || $claim->occupant->universe !== $member->universe
+                || ($claim->occupant !== $member && !($relations[$claim->occupant->id]['allied'] ?? false))) {
+                continue;
+            }
+            $steps[$id] = $this->nextStep($claim);
+        }
+        return $steps;
+    }
+
+    public function nextStep(PlanetOccupation $claim): ?string
+    {
+        $late = !$claim->finalEnabled || $claim->waitReason === 'late_return'
+            || ($claim->nextCheckAt ?? $claim->captureAt) < $this->clock->now()->modify('-1 minute');
+        return match (true) {
+            $late => 'Retard de traitement. Le contrôle de l’occupation reste à effectuer.',
+            $claim->waitReason === 'hostile_returns' => 'Attente d’un retour hostile. La situation sera réévaluée avant la conquête.',
+            $claim->waitReason === 'final' => 'Combat final. L’ordre de conquête dépend de son issue.',
+            $claim->waitReason === 'combat' => 'Occupation en cours. Nouveau contrôle à la fin du combat.',
+            default => null,
+        };
+    }
+
     public function reservedSlots(PlayerUniverse $membership): int
     {
         return $this->repo->occupationReservations($membership);
@@ -100,7 +142,10 @@ final class OccupationService
         if($this->repo->one(OccupationEvent::class,['combat'=>$combat])!==null) return;
         $event=$this->policy->begin($occupation,$combat,$occupation->fleet,true,true);
         if($event!==null) {
-            $this->manager->save($event);$this->manager->lock($occupation);$this->scheduler->scheduleLocked($occupation);
+            $this->manager->save($event);
+            $occupation->nextCheckAt = $occupation->captureAt;
+            $occupation->waitReason = 'waiting';
+            $this->scheduler->scheduleLocked($occupation);
         }
     }
     public function failAfterBattleLocked(PlanetOccupation $occupation,string $reason): void
@@ -137,7 +182,7 @@ final class OccupationService
         $this->manager->save($occupation);
         if($event!==null) $this->manager->save($event);
         $fleet->status='occupying';$fleet->departureAt=$occupation->startedAt;$fleet->arrivalAt=$occupation->captureAt;
-        $fleet->dispatchToken=$occupation->dispatchToken;$fleet->orbitDurationSeconds=OccupationPolicy::DURATION_SECONDS;
+        $fleet->dispatchToken=\Symfony\Component\Uid\Uuid::v4()->toRfc4122();$fleet->orbitDurationSeconds=OccupationPolicy::DURATION_SECONDS;
         $this->manager->flush();
         $this->manager->lock($occupation);$this->scheduler->scheduleLocked($occupation);
         return $occupation;

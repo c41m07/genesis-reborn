@@ -2,6 +2,23 @@
 
 Genesis Reborn utilise une chaîne asynchrone pour exécuter les échéances du jeu sans navigateur ouvert, puis informer les joueurs connectés. Le circuit des échéances repose sur trois processus PHP distincts : `relay`, `worker` et `notifier`, avec MariaDB comme stockage métier, RabbitMQ comme transport de tâches et Mercure comme serveur de diffusion SSE.
 
+## Reprises du 29 décembre 2026
+
+Le [guide de reprise](RESILIENCE.md) complète les séquences ci-dessous.
+Pour un transport ordinaire, seule la programmation d’un nouveau trajet renouvelle
+le jeton et remet le compteur à zéro. Une arrivée précoce remet le même réveil à
+échéance. Le rattrapage passe par l’outbox puis le même handler. Le compteur couvre
+les republications de reprise enregistrées, indépendamment des tentatives Messenger.
+Un retour constitue un nouveau trajet. Les convois spécialisés conservent leur routage.
+
+Une occupation a son propre jeton, une génération identifiée par la bataille
+fondatrice et au plus un combat final. Le réveil relit la situation sous verrou.
+Un retour hostile déclenche un contrôle daté au plus tard dans une minute. Un
+combat ouvert reprend via ses rounds. La résolution finale enregistre les pertes,
+le rapport et le résultat de l’ordre dans la même transaction. Une reprise ciblée
+peut republier le round échu avec son jeton courant. Aucun nouveau format de
+message ni nouveau consommateur n’est requis.
+
 Ce guide s’adresse à un développeur confirmé. La description initiale a été
 établie sur `dev` au commit `186008a`, le 11 novembre 2026. Les sept contrats
 de messages et le routage ont été revérifiés pendant le Rework V1 du

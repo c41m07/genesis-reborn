@@ -4,7 +4,7 @@ x-app: &app
   restart: unless-stopped
   working_dir: /app
   env_file: ${APP_ENV_FILE:-.env.prod}
-  environment:
+  environment: &runtime
     APP_ENV: prod
     APP_DEBUG: "0"
     # Compose contrôle ces clés avant le téléchargement de l’image et l’arrêt des services.
@@ -53,6 +53,9 @@ services:
       retries: 10
   app:
     <<: *app
+    environment:
+      <<: *runtime
+      APACHE_MAX_REQUEST_WORKERS: ${APACHE_MAX_REQUEST_WORKERS:-24}
     volumes: ["sessions:/app/var/sessions", "process_runtime:/app/var/run:ro", "operations_state:/app/var/operations", "guild_media:/app/var/guild-media", "shared_reports:/app/var/rapports-partages"]
     networks: [backend, traefik]
     depends_on:

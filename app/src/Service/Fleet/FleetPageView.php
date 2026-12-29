@@ -141,6 +141,7 @@ final class FleetPageView
                 ? $this->repo->fleetMissionPage($member, null, $parameters['page'], focusId: $parameters['focus'], allColonies: true)
                 : $this->repo->fleetMissionPage($member, $selectedPlanet, 1, limit: 3);
             $data['active_fleets'] = $missions['fleets'];
+            $data['occupation_steps'] = $this->occupations->missionSteps($member, $missions['fleets']);
             $data['active_fleet_count'] = $missions['count'];
             $data['missions_page'] = $missions['page'];
             $data['missions_pages'] = $missions['pages'];
