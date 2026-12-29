@@ -132,8 +132,12 @@ dispose de son propre verrou. Le second s’exécute en simulation.
 
 Ajouter `--recover` après le chemin d’état de la première ligne pour activer le
 lot automatique. Le retirer pour l’arrêter. Une indisponibilité de la commande
-déclenche une alerte et espace les essais de deux à quinze minutes. Un message
-déjà présent n’est pas republié. En cas de panne prolongée vérifier les signaux
+déclenche une alerte et espace les essais de deux à quinze minutes. La session
+MariaDB du lot automatique rend la main dès qu’un verrou InnoDB est occupé.
+Le passage suivant continue après cette flotte et la réexamine au tour suivant.
+Un message déjà présent n’est pas republié. Si le relais laisse une publication
+en retard, le moniteur alerte et attend de deux à quinze minutes entre les tours
+complets, sans ralentir la pagination en cours. En cas de panne prolongée vérifier les signaux
 du relais et le plus ancien message. Les notifications hôte sont dans
 `notifications`. Le courrier applicatif requiert séparément `OPS_ALERT_ENABLED`,
 `OPS_ALERT_TO` et `--send` selon le [guide](EXPLOITATION.md). Pour désactiver
@@ -523,8 +527,13 @@ percentile propre à la validation d’un vol.
 - Les contrôles ciblés englobent 131 tests PHP et 1 068 assertions puis une
   vérification de budget à 12 flottes avec 12 assertions. Les cinq scénarios
   Chromium de Flottes et Exploitation passent avec persistance. Les tests de
-  scripts incluent 22 tests de sauvegarde, 7 du moniteur hôte et 5 de livraison
+  scripts incluent 22 tests de sauvegarde, 8 du moniteur hôte et 5 de livraison
   simulée. Ces résultats ne valent ni certification RGAA ni validation du VPS.
+- Avec un verrou de flotte détenu par une autre connexion, le premier essai
+  a attendu les 10 secondes configurées pour le test. Après correction, le lot
+  automatique passe le verrou et la page suivante publie pour la seconde flotte.
+  Les deux compteurs valent respectivement 0 et 1. Le délai SQL initial est
+  rétabli dans les deux sessions. Les 39 tests de flotte passent, avec 364 assertions.
 
 ## Texte de PR vers dev
 

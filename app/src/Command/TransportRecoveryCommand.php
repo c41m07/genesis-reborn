@@ -3,6 +3,7 @@
 namespace App\Command;
 
 use App\Service\Fleet\TransportRecovery;
+use Doctrine\DBAL\Connection;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\{InputInterface, InputOption};
@@ -11,7 +12,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'app:transports:recover', description: 'Diagnostiquer ou republier une arrivée de transport en retard.')]
 final class TransportRecoveryCommand extends Command
 {
-    public function __construct(private readonly TransportRecovery $service)
+    public function __construct(private readonly TransportRecovery $service, private readonly Connection $db)
     {
         parent::__construct();
     }
@@ -39,6 +40,23 @@ final class TransportRecoveryCommand extends Command
             return self::INVALID;
         }
         $rows = $this->service->candidates($after, $id === null ? null : (int) $id);
+        if (!$auto || !$rows) {
+            return $this->process($rows, $manual, $auto, $revision, $output);
+        }
+
+        // Le lot cède immédiatement la place aux actions de jeu. Le délai normal de MariaDB
+        // peut dépasser celui du moniteur et empêcher de transmettre le curseur suivant.
+        $previous = (int) $this->db->fetchOne('SELECT @@SESSION.innodb_lock_wait_timeout');
+        $this->db->executeStatement('SET SESSION innodb_lock_wait_timeout = 0');
+        try {
+            return $this->process($rows, false, true, null, $output);
+        } finally {
+            $this->db->executeStatement('SET SESSION innodb_lock_wait_timeout = '.$previous);
+        }
+    }
+
+    private function process(array $rows, bool $manual, bool $auto, ?string $revision, OutputInterface $output): int
+    {
         $failed = $manual && !$rows;
         foreach ($rows as $row) {
             $proof = hash('sha256', 'fleet:'.$row['id'].':'.$row['dispatch_token']);

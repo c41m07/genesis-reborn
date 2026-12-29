@@ -32,7 +32,7 @@ final class FleetRecallTest extends WebTestCase
         $db = $this->em->getConnection();
         $db->executeStatement("DELETE FROM outbox_message WHERE kind='fleet' AND target_id=?", [$fleet->id]);
         $service = self::getContainer()->get(\App\Service\Fleet\TransportRecovery::class);
-        $command = new \Symfony\Component\Console\Tester\CommandTester(new \App\Command\TransportRecoveryCommand($service));
+        $command = new \Symfony\Component\Console\Tester\CommandTester(new \App\Command\TransportRecoveryCommand($service, $db));
         $target = ['--id' => (string) $fleet->id];
         self::assertSame(0, $command->execute($target));
         self::assertStringNotContainsString($fleet->dispatchToken, $command->getDisplay());
@@ -44,6 +44,48 @@ final class FleetRecallTest extends WebTestCase
         self::assertSame(1, $service->candidates()[0]['pending']);
         self::assertSame(0, $command->execute(['--auto' => true]));
         self::assertSame(1, $fleet->recoveryAttempts);
+    }
+
+    public function testLockedTransportDoesNotBlockTheNextAutomaticPage(): void
+    {
+        $fleet = $this->send();
+        self::getContainer()->get(FleetService::class)->send(
+            $fleet->playerUniverse, $this->home, 'transport', $this->target->id,
+            ['transport' => 1], 1, ['metal' => 10], str_repeat('b', 32)
+        );
+        $this->clock->sleep($fleet->travelSeconds * 2 + 301);
+        $db = $this->em->getConnection();
+        $db->executeStatement("DELETE FROM outbox_message WHERE kind='fleet'");
+        $batch = function (int $cursor, int $exit): string {
+            // Un nouveau processus de contrôle obtient un EntityManager neuf après le rollback.
+            $kernel = new \App\Kernel('test', true);
+            $kernel->boot();
+            try {
+                $container = $kernel->getContainer()->get('test.service_container');
+                $container->set('clock', $this->clock);
+                $connection = $container->get(EntityManagerInterface::class)->getConnection();
+                $connection->executeStatement('SET SESSION innodb_lock_wait_timeout = 10');
+                $command = new \Symfony\Component\Console\Tester\CommandTester(new \App\Command\TransportRecoveryCommand(
+                    $container->get(\App\Service\Fleet\TransportRecovery::class), $connection
+                ));
+                $started = microtime(true);
+                self::assertSame($exit, $command->execute(['--auto' => true, '--after-id' => (string) $cursor]));
+                self::assertLessThan(5, microtime(true) - $started);
+                self::assertSame(10, (int) $connection->fetchOne('SELECT @@innodb_lock_wait_timeout'));
+                return $command->getDisplay();
+            } finally {
+                $kernel->shutdown();
+            }
+        };
+        $db->beginTransaction();
+        try {
+            $db->fetchOne('SELECT id FROM fleet WHERE id=? FOR UPDATE', [$fleet->id]);
+            self::assertStringContainsString('cursor='.$fleet->id, $batch(0, 1));
+            self::assertStringContainsString('état=queued', $batch($fleet->id, 0));
+            self::assertSame([0, 1], $db->fetchFirstColumn("SELECT recovery_attempts FROM fleet WHERE mission='transport' ORDER BY id"));
+        } finally {
+            $db->rollBack();
+        }
     }
 
     public function testRecoveryThresholdAndMissingToken(): void

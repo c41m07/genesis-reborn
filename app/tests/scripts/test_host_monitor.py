@@ -57,7 +57,21 @@ class HostMonitorTest(unittest.TestCase):
             self.assertEqual('alert', monitor.recover('app', state, 120))
             self.assertEqual('alert', monitor.recover('app', state, 180))
             self.assertIn('--after-id=26', docker.call_args.args)
-            self.assertEqual('ok', monitor.recover('app', state, 240))
+            self.assertEqual('alert', monitor.recover('app', state, 299))
+            self.assertEqual('ok', monitor.recover('app', state, 300))
+
+    def test_relay_outage_backs_off_only_between_complete_cycles(self):
+        state = {}
+        with patch.object(monitor, 'docker', side_effect=[
+            'état=pending\ncursor=25', 'cursor=0', 'état=pending\ncursor=0', 'cursor=0'
+        ]) as docker:
+            for now, retry in [(0, 60), (60, 180), (180, 420)]:
+                self.assertEqual('alert', monitor.recover('app', state, now))
+                self.assertEqual(retry, state['retry'])
+            self.assertEqual('alert', monitor.recover('app', state, 419))
+            self.assertEqual(3, docker.call_count)
+            self.assertEqual('ok', monitor.recover('app', state, 420))
+            self.assertEqual(480, state['retry'])
 
     def test_interrupted_candidate_does_not_block_the_next_page(self):
         state = {}

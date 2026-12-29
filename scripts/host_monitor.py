@@ -145,20 +145,27 @@ def recover(app, state, now):
     result = docker('exec', '--user', 'www-data', app, 'timeout', '-k', '2', '45', 'php', 'bin/console', 'app:transports:recover',
                     '--auto', '--after-id='+str(state.get('cursor', 0)), timeout=50) if app else None
     cursor = re.search(r'^cursor=(\d+)$', result or '', re.M)
+    relay_delay = 60
     if cursor:
         state['cursor'] = int(cursor[1])
         state['delay'] = min(900, 2 * state.get('delay', 60)) if 'état=unavailable' in result else 60
+        if 'état=pending' in result:
+            state['relay_pending'] = True
         # Ne clore une alerte qu'après une passe complète sans anomalie.
         if re.search(r'état=(pending|exhausted|missing_token|invalid_destination|unavailable)', result):
             state['cycle_issue'] = True
             state['recovery'] = 'alert'
         if not state['cursor']:
+            # Laisser passer les autres pages avant de temporiser pour un relais en retard.
+            if state.pop('relay_pending', False):
+                relay_delay = min(900, 2 * state.get('relay_delay', 60))
+            state['relay_delay'] = relay_delay
             state['recovery'] = 'alert' if state.pop('cycle_issue', False) else 'ok'
         state.setdefault('recovery', 'pending')
     else:
         state['delay'] = min(900, 2 * state.get('delay', 60))
         state['recovery'] = 'alert'
-    state['retry'] = now + state['delay']
+    state['retry'] = now + max(state['delay'], relay_delay)
     return state['recovery']
 
 
