@@ -523,6 +523,12 @@ final class FleetService
             if ($normalizeArrival && $arrival !== null) {
                 $arrival = $arrival->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
             }
+            if ($f->mission === 'transport' && in_array($f->status, ['traveling', 'returning'], true)
+                && $arrival !== null && $arrival > $this->clock->now() && trim($token) !== ''
+                && hash_equals($f->dispatchToken, $token)) {
+                $this->dispatch->republishTransportLocked($f);
+                return;
+            }
             if(!in_array($f->status,['traveling','returning','defending','orbiting'],true) || !hash_equals($f->dispatchToken,$token) || !$arrival || $arrival>$this->clock->now()) return;
             if ($m->nativeNpcOrigin !== null && $f->mission === 'attack') {
                 $this->manager->lockCurrent($f->homePlanet);

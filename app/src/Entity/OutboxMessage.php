@@ -3,6 +3,7 @@ namespace App\Entity;
 use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 
+#[ORM\Index(name: 'publication_target_idx', columns: ['kind', 'target_id', 'token'])]
 class OutboxMessage
 {
     // Les trajets du Hall restent en base jusqu’à l’échéance, même s’ils sont très longs.
