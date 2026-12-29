@@ -73,6 +73,8 @@ final class CombatEventService
         private TimedBoostEffects $timedBoosts,
         private FleetNavigation $navigation,
         private \App\Repository\AttackCommitmentRepository $commitments,
+        #[\Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure(OccupationCaptureService::class)]
+        private \Closure $captureService,
     ) {}
 
     public function canAttack(PlayerUniverse $attacker, Planet $target, ?\DateTimeImmutable $departedAt = null): bool
@@ -356,6 +358,57 @@ final class CombatEventService
         return $this->canAttack($fleet->playerUniverse, $target, $fleet->departureAt);
     }
 
+    /** L'occupation, les participations et la planète sont déjà verrouillées par le contrôle à échéance. */
+    public function openFinalLocked(PlanetOccupation $occupation): void
+    {
+        $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
+        $planet = $occupation->planet;
+        if (!$this->manager->isInTransaction() || !$occupation->isActive() || !$occupation->finalEnabled
+            || $occupation->finalCombatId !== null || !$planet->owner?->isForgotten() || $now < $occupation->captureAt) {
+            throw new \LogicException('Combat final hors échéance ou déjà enregistré.');
+        }
+        $event = $this->newEvent($planet, $now, $occupation);
+        $event->combatSnapshot['occupation']['final_origin'] = $occupation->originCombat->id;
+        $occupation->finalCombatId = $event->id;
+        $occupation->waitReason = 'final';
+        $occupation->nextCheckAt = $event->resolveAt;
+        $this->reconstruction->pauseLocked($planet, $now);
+        $this->scheduleFirstRound($event);
+        $this->registerOccupationForces($event);
+        $this->notifications->enqueue($occupation->occupant, 'Combat final de l’occupation sur '.$planet->name.'.', journalKind: 'combat');
+    }
+
+    private function newEvent(Planet $planet, \DateTimeImmutable $arrivalAt, ?PlanetOccupation $occupation): CombatEvent
+    {
+        $window = (int) ($this->catalog->rules()['combat_window_seconds'] ?? 600);
+        if ($window < 1) {
+            throw new \LogicException('Fenêtre de combat invalide.');
+        }
+        $event = new CombatEvent();
+        $event->planet = $planet;
+        $event->startedAt = $arrivalAt;
+        $event->resolveAt = $arrivalAt->modify('+'.$window.' seconds');
+        $event->seed = random_int(0, 0xffffffff);
+        $event->dispatchToken = Uuid::v4()->toRfc4122();
+        if ($occupation !== null) {
+            $event->combatSnapshot['occupation'] = ['id' => $occupation->id, 'occupant_id' => $occupation->occupant->id, 'fleet_ids' => []];
+        }
+        $this->manager->save($event);
+        $this->manager->flush();
+
+        return $event;
+    }
+
+    private function scheduleFirstRound(CombatEvent $event): void
+    {
+        $outbox = new OutboxMessage();
+        $outbox->kind = 'combat';
+        $outbox->targetId = $event->id;
+        $outbox->token = $event->dispatchToken;
+        $outbox->dueAt = $event->startedAt->modify('+60 seconds');
+        $this->manager->save($outbox);
+    }
+
     /** Enregistre une arrivée d'attaque dans une fenêtre ouverte ou en crée une. */
     public function joinAttack(Fleet $fleet): bool
     {
@@ -396,22 +449,7 @@ final class CombatEventService
             if ($events !== []) {
                 return false;
             }
-            $rules = $this->catalog->rules();
-            $window = (int) ($rules['combat_window_seconds'] ?? 600);
-            if ($window < 1) {
-                throw new \LogicException('Fenêtre de combat invalide.');
-            }
-            $event = new CombatEvent();
-            $event->planet = $planet;
-            $event->status = 'pending';
-            $event->startedAt = $arrivalAt;
-            $event->resolveAt = $event->startedAt->modify('+' . $window . ' seconds');
-            $event->seed = random_int(0, 0xffffffff);
-            $event->dispatchToken = Uuid::v4()->toRfc4122();
-            $occupation=$this->occupations->activeFor($planet);
-            if($occupation!==null) $event->combatSnapshot['occupation']=['id'=>$occupation->id,'occupant_id'=>$occupation->occupant->id,'fleet_ids'=>[]];
-            $this->manager->save($event);
-            $this->manager->flush();
+            $event = $this->newEvent($planet, $arrivalAt, $this->occupations->activeFor($planet));
         } else {
             $existing = $this->repo->one(CombatParticipant::class, ['combatEvent' => $event, 'fleet' => $fleet]);
             if ($existing) {
@@ -438,12 +476,7 @@ final class CombatEventService
                 $this->queues->synchronize($planet->owner,$event->startedAt);
                 $this->reconstruction->pauseLocked($planet,$event->startedAt);
             }
-            $outbox = new OutboxMessage();
-            $outbox->kind = 'combat';
-            $outbox->targetId = $event->id;
-            $outbox->token = $event->dispatchToken;
-            $outbox->dueAt = $event->startedAt->modify('+60 seconds');
-            $this->manager->save($outbox);
+            $this->scheduleFirstRound($event);
             if(isset($event->combatSnapshot['occupation'])) {
                 $this->registerOccupationForces($event);
                 $this->notifications->enqueue($holder,'Combat ouvert autour de votre occupation sur '.$planet->name.'.',journalKind:'combat');
@@ -770,7 +803,7 @@ final class CombatEventService
             $participantCamps=[];
             foreach($snapshot as $entry) if(isset($entry['fleet_id'])) $participantCamps[$entry['fleet_id']]=$entry['camp'];
             foreach ($result['survivors'] as $survivor) {
-                if($occupationContext!==null && $occupationRewardCamp===null && $result['outcome']==='defender_wins'
+                if($occupationContext!==null && !isset($occupationContext['final_origin']) && $occupationRewardCamp===null && $result['outcome']==='defender_wins'
                     && $survivor['camp']==='occupant-'.$occupationContext['occupant_id']) $occupationRewardCamp=$survivor['camp'];
                 if ($survivor['role'] === 'attacker') {
                     $winningAttackerCamps[$survivor['camp']] = true;
@@ -814,7 +847,7 @@ final class CombatEventService
                 if ($participant->playerUniverse->nativeNpcOrigin !== null) continue;
                 $this->notifications->enqueue(
                     $participant->playerUniverse,
-                    'Combat terminé sur ' . $event->planet->name . ' : ' . $this->outcomeLabel($result['outcome']) . '.',
+                    (isset($occupationContext['final_origin']) ? 'Combat final sur ' : 'Combat terminé sur ') . $event->planet->name . ' : ' . $this->outcomeLabel($result['outcome']) . '.',
                     journalKind: 'combat',
                     reportCategory: $participant->role === 'attacker' && !isset($defendingMembers[$participant->playerUniverse->id]) ? 'attack' : null,
                 );
@@ -838,7 +871,7 @@ final class CombatEventService
                 'capture' => $capture,
             ];
             if($occupationContext!==null) $log->snapshot['occupation_result']=[
-                'winner_camp'=>$result['winner_camp']??null,
+                'final'=>isset($occupationContext['final_origin']), 'winner_camp'=>$result['winner_camp']??null,
                 'holding_camp'=>($result['winner_camp']??null)===null?$occupationRewardCamp:null,'outcome'=>$result['outcome'],
             ];
             $log->resolvedAt = $this->clock->now();
@@ -847,6 +880,13 @@ final class CombatEventService
             $event->status = 'resolved';
             $this->manager->flush();
             $this->resources->refreshProduction($event->planet);
+            // Les pertes et les retours sont visibles avant la dernière vérification, dans la même transaction.
+            if (isset($occupationContext['final_origin']) && ($capture['status'] ?? '') === 'occupying') {
+                $claim = $this->repo->find(PlanetOccupation::class, $occupationContext['id']);
+                if ($claim->finalCombatId === $event->id && $claim->originCombat->id === $occupationContext['final_origin']) {
+                    ($this->captureService)()->captureIfEnabled($claim->id, $claim->dispatchToken);
+                }
+            }
             $this->reconstruction->afterCombatLocked($event->planet);
             return [];
         });
@@ -1266,13 +1306,24 @@ final class CombatEventService
     private function resolveOccupationBattle(array $participants,array $result,CombatEvent $event): array
     {
         $context=$event->combatSnapshot['occupation'];$occupation=$this->repo->find(\App\Entity\PlanetOccupation::class,$context['id']);
+        $this->manager->lockCurrent($occupation);
+        $final = isset($context['final_origin']);
+        if ($final && (!$occupation->isActive() || $occupation->finalCombatId !== $event->id
+            || $occupation->originCombat->id !== $context['final_origin'] || $occupation->occupant->id !== $context['occupant_id'])) {
+            return ['status' => 'failed', 'reason' => 'occupation_lost', 'occupation_id' => $context['id']];
+        }
         $holder=$occupation->occupant;$winner=$result['winner_camp']??null;$heldColonies=0;$heldShips=0;
         foreach($this->repo->all(Fleet::class,['destination'=>$event->planet,'playerUniverse'=>$holder,'status'=>'occupying']) as $fleet) {
             foreach($this->repo->all(FleetShip::class,['fleet'=>$fleet]) as $ship) { $heldShips+=$ship->quantity;if($ship->slug==='colony_ship') $heldColonies+=$ship->quantity; }
         }
         $retained=($winner===null || $winner==='occupant-'.$holder->id) && $heldShips>0 && ($occupation->destructive || $heldColonies>0) && $this->occupations->canOccupy($holder);
+        if ($final) {
+            $retained = $retained && $winner === 'occupant-'.$holder->id;
+        }
         if($retained) {
-            $this->occupations->retainAfterBattleLocked($occupation,$event);
+            if (!$final) {
+                $this->occupations->retainAfterBattleLocked($occupation,$event);
+            }
         } else {
             $new=null;
             if($this->occupations->isEnabled($holder->universe) && $winner!==null && $result['outcome']==='attacker_wins') foreach($participants as $participant) {
@@ -1282,7 +1333,15 @@ final class CombatEventService
                 $new=$this->occupations->beginAfterVictoryLocked($event,$participant->fleet);
                 if($new!==null) break;
             }
-            if($new===null) $this->occupations->failAfterBattleLocked($occupation,!$occupation->destructive && $heldColonies<1?'colony_ship_destroyed':'abandoned');
+            if ($new === null) {
+                $reason = match (true) {
+                    !$occupation->destructive && $heldColonies < 1 => 'colony_ship_destroyed',
+                    !$final => 'abandoned',
+                    $winner === null => 'final_draw',
+                    default => 'final_defeat',
+                };
+                $this->occupations->failAfterBattleLocked($occupation, $reason);
+            }
         }
         foreach($participants as $participant) {
             if(!in_array($participant->fleet->id,$context['fleet_ids'],true)) continue;

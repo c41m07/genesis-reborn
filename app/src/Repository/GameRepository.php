@@ -246,6 +246,24 @@ final class GameRepository
         ];
     }
 
+    /** @return list<\App\Entity\PlanetOccupation> */
+    public function missionOccupations(PlayerUniverse $member, array $targets): array
+    {
+        if (!$targets) {
+            return [];
+        }
+
+        return $this->em->createQueryBuilder()
+            ->select('o', 'holder')
+            ->from(\App\Entity\PlanetOccupation::class, 'o')
+            ->join('o.occupant', 'holder')
+            ->where('o.status = :active AND o.planet IN (:targets) AND holder.universe = :universe')
+            ->setParameter('active', 'active')
+            ->setParameter('targets', array_values($targets))
+            ->setParameter('universe', $member->universe)
+            ->getQuery()->getResult();
+    }
+
     public function occupationReservations(PlayerUniverse $membership): int
     {
         return $this->em->getRepository(\App\Entity\PlanetOccupation::class)->count(['occupant' => $membership, 'status' => 'active', 'destructive' => false]);
@@ -1720,9 +1738,9 @@ final class GameRepository
     {
         $rows = $this->em->getConnection()->iterateAssociative(
             "SELECT pending.* FROM (
-                SELECT 'occupation' AS kind, o.id AS target_id, o.dispatch_token AS token, o.capture_at AS due_at
+                SELECT 'occupation' AS kind, o.id AS target_id, o.dispatch_token AS token, COALESCE(o.next_check_at, o.capture_at) AS due_at
                 FROM planet_occupation o JOIN player_universe m ON m.id = o.occupant_id
-                WHERE m.universe_id = ? AND o.status = 'active'
+                WHERE m.universe_id = ? AND o.status = 'active' AND o.final_enabled = 1
                 UNION ALL
                 SELECT 'reconstruction', r.id, r.dispatch_token, r.next_at
                 FROM empire_reconstruction r JOIN player_universe m ON m.id = r.membership_id

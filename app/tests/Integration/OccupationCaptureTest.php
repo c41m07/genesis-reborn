@@ -84,25 +84,94 @@ final class OccupationCaptureTest extends KernelTestCase
         self::assertSame(0,$this->em->getRepository(PlanetBuilding::class)->count(['planet'=>$this->occupation->planet,'slug'=>'mine_metal','level'=>2]));
     }
 
+    public function testFinalDrawReleasesSurvivorsWithoutReward(): void
+    {
+        $this->em->getRepository(FleetShip::class)->findOneBy(['fleet' => $this->occupation->fleet, 'slug' => 'fighter'])->quantity = 0;
+        $fleet = new Fleet();
+        $fleet->playerUniverse = $this->former;
+        $fleet->homePlanet = $this->occupation->planet;
+        $ship = new FleetShip();
+        $ship->fleet = $fleet;
+        $ship->slug = 'colony_ship';
+        $ship->quantity = 1;
+        $this->em->persist($fleet);
+        $this->em->persist($ship);
+        $this->em->flush();
+        $this->clock->sleep(86400);
+        self::assertSame('final', $this->capture()->capture($this->occupation->id, $this->occupation->dispatchToken)['status']);
+        $this->resolveFinal();
+        self::assertSame('final_draw', $this->occupation->endReason);
+        self::assertSame('returning', $this->occupation->fleet->status);
+        self::assertSame(1, $this->colony->quantity);
+        self::assertSame(0, $this->em->getRepository(\App\Entity\PlayerBoost::class)->count([]));
+    }
+
+    public function testCancelledHostileReturnAllowsImmediateCapture(): void
+    {
+        $fleet = new Fleet();
+        $fleet->playerUniverse = $this->former;
+        $fleet->homePlanet = $this->occupation->planet;
+        $fleet->status = 'returning';
+        $fleet->arrivalAt = $this->occupation->captureAt->modify('+40 seconds');
+        $ship = new FleetShip();
+        $ship->fleet = $fleet;
+        $ship->slug = 'fighter';
+        $ship->quantity = 1;
+        $this->em->persist($fleet);
+        $this->em->persist($ship);
+        $this->em->flush();
+        $this->clock->sleep(86400);
+        self::assertSame('hostile_returns', $this->capture()->capture($this->occupation->id, $this->occupation->dispatchToken)['status']);
+        self::assertEquals($fleet->arrivalAt, $this->occupation->nextCheckAt);
+        $fleet->status = 'completed';
+        $this->em->flush();
+        $this->clock->sleep(40);
+        self::assertSame('captured', $this->capture()->capture($this->occupation->id, $this->occupation->dispatchToken)['status']);
+        self::assertNull($this->occupation->finalCombatId);
+    }
+
+    private function resolveFinal(): void
+    {
+        $event = $this->em->find(CombatEvent::class, $this->occupation->finalCombatId);
+        $event->seed = 123;
+        $event->planet->owner->universe->gameSettings['features'][Universe::FORGOTTEN_EMPIRES] = true;
+        $this->em->flush();
+        $this->clock->sleep(600);
+        self::getContainer()->get(\App\Service\Combat\CombatEventService::class)->resolve($event->id, $event->dispatchToken);
+    }
+
+    private function strengthenHolder(): void
+    {
+        $ship = new FleetShip();
+        $ship->fleet = $this->occupation->fleet;
+        $ship->slug = 'battleship';
+        $ship->quantity = 100;
+        $this->em->persist($ship);
+        $this->em->flush();
+    }
+
     public function testPaidDefenseFinishingAtDeadlineBlocksCaptureUntilDefeated(): void
     {
         $slug=array_key_first(self::getContainer()->get(\App\Service\Catalog\GameCatalog::class)->all('defenses'));
+        $this->strengthenHolder();
         $this->queue('shipyard',$slug,86400);$this->clock->sleep(86400);$token=$this->occupation->dispatchToken;
-        self::assertSame('hostile_forces',$this->capture()->capture($this->occupation->id,$token)['status']);
+        self::assertSame('final',$this->capture()->capture($this->occupation->id,$token)['status']);
         self::assertSame($this->former,$this->occupation->planet->owner);self::assertSame(1,$this->colony->quantity);
         $defense=$this->em->getRepository(\App\Entity\PlanetDefense::class)->findOneBy(['planet'=>$this->occupation->planet,'slug'=>$slug]);
-        self::assertSame(1,$defense->quantity);$defense->quantity=0;$this->em->flush();
-        self::assertSame('captured',$this->capture()->capture($this->occupation->id,$token)['status']);
+        self::assertSame(1,$defense->quantity);$this->resolveFinal();
+        self::assertSame('captured', $this->occupation->status);
     }
 
     public function testEnemyReturnMustArriveAndBeDefeatedBeforeCapture(): void
     {
+        $this->strengthenHolder();
         $fleet=new Fleet();$fleet->playerUniverse=$this->former;$fleet->homePlanet=$this->occupation->planet;$fleet->destination=$this->occupation->fleet->homePlanet;$fleet->status='returning';
         $ship=new FleetShip();$ship->fleet=$fleet;$ship->slug='fighter';$ship->quantity=1;$this->em->persist($fleet);$this->em->persist($ship);$this->em->flush();
         $this->clock->sleep(86400);$token=$this->occupation->dispatchToken;
         self::assertSame('hostile_returns',$this->capture()->capture($this->occupation->id,$token)['status']);
-        $fleet->status='idle';$this->em->flush();self::assertSame('hostile_forces',$this->capture()->capture($this->occupation->id,$token)['status']);
-        $ship->quantity=0;$this->em->flush();self::assertSame('captured',$this->capture()->capture($this->occupation->id,$token)['status']);
+        $fleet->status='idle';$this->em->flush();self::assertSame('final',$this->capture()->capture($this->occupation->id,$token)['status']);
+        $this->resolveFinal();
+        self::assertSame('captured', $this->occupation->status);
     }
 
     public function testPendingCombatAndEarlyOrStaleMessagesCannotCapture(): void
@@ -170,7 +239,8 @@ final class OccupationCaptureTest extends KernelTestCase
         return new OccupationCaptureService(self::getContainer()->get(GameManager::class),self::getContainer()->get(GameRepository::class),$readiness,
             self::getContainer()->get(\App\Service\Combat\NpcWorldDestruction::class), self::getContainer()->get(OccupationPolicy::class),self::getContainer()->get(QueueService::class),self::getContainer()->get(ResourceService::class),
             self::getContainer()->get(FleetService::class),self::getContainer()->get(\App\Service\Boost\BoostGrantService::class),self::getContainer()->get(\App\Service\Notification\NotificationService::class),
-            self::getContainer()->get(\App\Service\Universe\PlanetNameGenerator::class),$this->clock,$enabled);
+            self::getContainer()->get(\App\Service\Universe\PlanetNameGenerator::class),$this->clock,$enabled, self::getContainer()->get(\App\Service\Combat\CombatEventService::class),
+            self::getContainer()->get(\App\Service\Combat\OccupationScheduler::class));
     }
     private function member(string $name,Universe $universe): PlayerUniverse
     {

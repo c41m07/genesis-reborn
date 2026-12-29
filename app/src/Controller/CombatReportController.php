@@ -115,7 +115,7 @@ final class CombatReportController extends AbstractController
             'opponent_identities' => $identities->visible($log, $membership, $presentation['viewer_defends']),
             'pillaged_rows' => $losses === null ? null : $presenter->resourceRows($losses, $resources),
             'membership' => $membership,
-            'capture_state' => $occupations->forReport($log),
+            'capture_state' => $occupations->forReport($log, $membership),
         ] + $presentation);
     }
 }

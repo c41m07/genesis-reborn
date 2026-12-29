@@ -24,6 +24,89 @@ final class OccupationStartTest extends WebTestCase
     private Planet $origin;
     private Planet $target;
     private array $environment;
+    use \App\Tests\Support\ConcurrentDeadline;
+    public function testLegacyOccupationRequiresItsOwnRevision(): void
+    {
+        $this->win($this->fleet($this->target));
+        $occupation = $this->em->getRepository(PlanetOccupation::class)->findOneBy(['planet' => $this->target]);
+        $occupation->finalEnabled = false;
+        $this->em->flush();
+        $this->clock->sleep(86401);
+        $this->em->getConnection()->executeStatement("DELETE FROM outbox_message WHERE kind='occupation'");
+        $scheduler = static::getContainer()->get(\App\Service\Combat\OccupationScheduler::class);
+        self::assertSame('legacy', $scheduler->resume(true)['occupations'][0]['status']);
+        self::assertSame('legacy', $this->captureService()->capture($occupation->id, $occupation->dispatchToken)['status']);
+        self::assertSame('stale', $scheduler->targeted($occupation->id, 'obsolete'));
+        self::assertSame(0, $this->em->getRepository(\App\Entity\OutboxMessage::class)->count(['kind' => 'occupation']));
+        $revision = $scheduler->resume()['occupations'][0]['revision'];
+        self::assertNotSame($occupation->dispatchToken, $revision);
+        self::assertSame('scheduled', $scheduler->targeted($occupation->id, $revision));
+        self::assertSame('captured', $this->captureService()->capture($occupation->id, $occupation->dispatchToken)['status']);
+    }
+
+
+    public function testRebuiltGarrisonAndConcurrentFinalBattle(): void
+    {
+        $former = $this->player('ancien')->currentPlayerUniverse;
+        $former->universe->gameSettings['features'][Universe::FORGOTTEN_EMPIRES] = true;
+        $target = $this->em->getRepository(Planet::class)->findOneBy(['owner' => $former]);
+        $former->detachPlayer($this->clock->now());
+        $fleet = $this->fleet($target);
+        $fleet->navigation = ['conquest_order' => 'destroy', 'conquest_owner' => $former->id];
+        foreach ($this->em->getRepository(FleetShip::class)->findBy(['fleet' => $fleet]) as $ship) {
+            $ship->quantity = $ship->slug === 'battleship' ? 530 : 0;
+        }
+        $this->em->flush();
+        $this->win($fleet);
+        $occupation = $this->em->getRepository(PlanetOccupation::class)->findOneBy(['fleet' => $fleet]);
+        $id = $occupation->id;
+        $token = $occupation->dispatchToken;
+        $defense = new \App\Entity\PlanetDefense();
+        $defense->planet = $target;
+        $defense->slug = array_key_first(self::getContainer()->get(\App\Service\Catalog\GameCatalog::class)->all('defenses'));
+        $defense->quantity = 5;
+        $this->em->persist($defense);
+        $dock = new Fleet();
+        $dock->homePlanet = $target;
+        $dock->playerUniverse = $former;
+        $this->em->persist($dock);
+        $ship = new FleetShip();
+        $ship->fleet = $dock;
+        $ship->slug = 'fighter';
+        $ship->quantity = 5;
+        $this->em->persist($ship);
+        $this->em->flush();
+        $this->clock->sleep(86399);
+        $this->captureService()->capture($id, $token);
+        $events = $this->em->getRepository(CombatEvent::class);
+        self::assertSame(0, $events->count(['status' => 'pending']));
+        $this->em->getConnection()->executeStatement("DELETE FROM outbox_message WHERE kind='occupation'");
+        $this->clock->sleep(2);
+        $this->race('occupation', $id, $token);
+        self::assertSame(1, $events->count(['status' => 'pending']));
+        $event = $events->findOneBy(['status' => 'pending']);
+        $claim = $this->em->find(PlanetOccupation::class, $id);
+        $report = $this->em->getRepository(CombatLog::class)->findOneBy(['combatEvent' => $claim->originCombat]);
+        $reports = self::getContainer()->get(\App\Service\Combat\OccupationReportState::class);
+        self::assertStringContainsString('Combat final', $reports->forReport($report, $claim->occupant)['next_step']);
+        self::assertArrayNotHasKey('next_step', $reports->forReport($report));
+        $scheduler = self::getContainer()->get(\App\Service\Combat\OccupationScheduler::class);
+        $this->em->getConnection()->executeStatement("DELETE FROM outbox_message WHERE kind='combat'");
+        self::assertSame('combat_pending', $scheduler->targeted($id, $claim->revision()));
+        $this->clock->sleep(600);
+        self::assertSame('scheduled', $scheduler->targeted($id, $claim->revision()));
+        self::assertSame('already_queued', $scheduler->targeted($id, $claim->revision()));
+        $combat = static::getContainer()->get(CombatEventService::class);
+        $combat->resolve($event->id, $event->dispatchToken);
+        $combat->resolve($event->id, $event->dispatchToken);
+        $occupation = $this->em->find(PlanetOccupation::class, $id);
+        self::assertSame('destroyed', $occupation->status);
+        self::assertSame('returning', $occupation->fleet->status);
+        self::assertSame('already_finished', $this->captureService()->capture($id, $token)['status']);
+        self::assertSame(2, $events->count([]));
+        self::assertSame(1, $this->em->getRepository(CombatLog::class)->count(['combatEvent' => $event]));
+    }
+
 
     protected function setUp(): void
     {
@@ -102,7 +185,7 @@ final class OccupationStartTest extends WebTestCase
         self::assertSame('occupying',$log->snapshot['capture']['status']);self::assertNotNull($occupation);
         self::assertNull($this->target->owner);self::assertSame(1,$colony->quantity);
         self::assertSame('occupying',$fleet->status);self::assertNotSame($oldToken,$fleet->dispatchToken);
-        self::assertSame($occupation->dispatchToken,$fleet->dispatchToken);
+        self::assertNotSame($occupation->dispatchToken,$fleet->dispatchToken);
         self::assertSame(86400,$occupation->captureAt->getTimestamp()-$this->clock->now()->getTimestamp());
         self::assertEquals(480,$fleet->orbitFuel);self::assertEquals(500,$fleet->reservedFuel);self::assertEquals(500,$fleet->cargo['hydrogen']);
         self::assertSame(0,$log->snapshot['losses'][$fleet->id.':colony_ship']??0);
@@ -666,7 +749,8 @@ final class OccupationStartTest extends WebTestCase
         return new \App\Service\Combat\OccupationCaptureService($container->get(GameManager::class),$container->get(GameRepository::class),$readiness,
             $container->get(\App\Service\Combat\NpcWorldDestruction::class), $container->get(\App\Service\Combat\OccupationPolicy::class),$container->get(\App\Service\Queue\QueueService::class),$container->get(\App\Service\Colony\ResourceService::class),
             $container->get(FleetService::class),$container->get(\App\Service\Boost\BoostGrantService::class),$container->get(\App\Service\Notification\NotificationService::class),
-            $container->get(\App\Service\Universe\PlanetNameGenerator::class),$this->clock,true);
+            $container->get(\App\Service\Universe\PlanetNameGenerator::class),$this->clock,true, self::getContainer()->get(\App\Service\Combat\CombatEventService::class),
+            self::getContainer()->get(\App\Service\Combat\OccupationScheduler::class));
     }
 
     private function rivalFleet(array $ships): Fleet

@@ -20,7 +20,7 @@ final class OccupationCaptureService
     public function __construct(private GameManager $manager,private GameRepository $repo,private OccupationReadiness $readiness,
         private NpcWorldDestruction $worldDestruction, private OccupationPolicy $policy,private QueueService $queues,private ResourceService $resources,private FleetService $fleets,
         private BoostGrantService $boosts,private NotificationService $notifications,private PlanetNameGenerator $planetNames,private ClockInterface $clock,
-        #[Autowire('%env(bool:FORGOTTEN_EMPIRES_ENABLED)%')] private bool $enabled) {}
+        #[Autowire('%env(bool:FORGOTTEN_EMPIRES_ENABLED)%')] private bool $enabled, private CombatEventService $combats, private OccupationScheduler $scheduler) {}
 
     public function capture(int $id, string $token): array
     {
@@ -34,29 +34,91 @@ final class OccupationCaptureService
     /** Un message déjà transmis peut arriver après la désactivation de son univers. */
     public function captureIfEnabled(int $id, string $token): array
     {
-        return $this->manager->transaction(function()use($id,$token): array {
-            $occupation=$this->repo->find(PlanetOccupation::class,$id);
-            if($occupation===null) return ['status'=>'not_found'];
-            $expectedOccupant=$occupation->occupant->id;$expectedOwner=$occupation->planet->owner?->id;
-            $members=[$occupation->occupant->id=>$occupation->occupant];
-            if($occupation->planet->owner!==null) $members[$occupation->planet->owner->id]=$occupation->planet->owner;
-            ksort($members,SORT_NUMERIC);foreach($members as $member) $this->manager->lock($member);
-            $this->manager->lockCurrent($occupation->occupant->universe);$this->manager->lock($occupation->planet);$this->manager->lock($occupation);
-            if (!$occupation->occupant->universe->featureEnabled(Universe::FORGOTTEN_EMPIRES, $this->enabled)) return ['status' => 'disabled'];
-            if(!$occupation->isActive()) return ['status'=>'already_finished'];
-            if(!hash_equals($occupation->dispatchToken,$token)) return ['status'=>'stale'];
-            if($occupation->occupant->id!==$expectedOccupant || $occupation->planet->owner?->id!==$expectedOwner) return ['status'=>'stale'];
-            if(!$occupation->occupant->universe->isAccessible($this->clock->now())) return ['status'=>'universe_closed'];
-            $planet=$occupation->planet;$member=$occupation->occupant;$former=$planet->owner;
-            if($this->repo->one(CombatEvent::class,['planet'=>$planet,'status'=>'pending'])!==null) return ['status'=>'combat_pending'];
+        // Précharger les identités avant le début de la transaction pour éviter un instantané
+        // antérieur à l'attente des verrous, en particulier lors de deux réveils concurrents.
+        $occupation = $this->repo->find(PlanetOccupation::class, $id);
+        if ($occupation === null) {
+            return ['status' => 'not_found'];
+        }
+        $planet = $occupation->planet;
+        $expectedOwner = $planet->owner;
+        $member = $occupation->occupant;
+        return $this->manager->transaction(function () use ($token, $occupation, $member, $planet, $expectedOwner): array {
+            $members = [$member->id => $member];
+            if ($expectedOwner !== null) {
+                $members[$expectedOwner->id] = $expectedOwner;
+            }
+            ksort($members, SORT_NUMERIC);
+            foreach ($members as $participant) {
+                $this->manager->lockCurrent($participant);
+            }
+            $this->manager->lockCurrent($member->universe);
+            $this->manager->lockCurrent($planet);
+            $this->manager->lockCurrent($occupation);
+            if (!$member->universe->featureEnabled(Universe::FORGOTTEN_EMPIRES, $this->enabled)) return ['status' => 'disabled'];
+            if (!$occupation->isActive()) return ['status' => 'already_finished'];
+            if (!hash_equals($occupation->dispatchToken, $token) || $token === '' || $occupation->occupant !== $member
+                || $occupation->planet !== $planet || $planet->owner !== $expectedOwner) return ['status' => 'stale'];
+            $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
+            if (!$member->universe->isAccessible($now)) return ['status' => 'universe_closed'];
+            if (!$occupation->finalEnabled) return ['status' => 'legacy'];
+            $this->manager->lockCurrent($occupation->fleet);
+            if ($occupation->fleet->mission !== 'conquer') {
+                throw new \DomainException('La mission fondatrice de l’occupation est incohérente.');
+            }
+            $occupation->checkedAt = $now;
+            ++$occupation->checks;
+            $former = $planet->owner;
+            $combat = $this->repo->one(CombatEvent::class, ['planet' => $planet, 'status' => 'pending']);
+            if ($combat !== null) {
+                $occupation->waitReason = $occupation->finalCombatId === $combat->id ? 'final' : 'combat';
+                $occupation->nextCheckAt = $combat->resolveAt;
+                return ['status' => 'combat_pending'];
+            }
             // Les commandes échues restent acquises à l'ancien empire avant l'évaluation des forces.
-            if($former?->isForgotten()) $this->queues->synchronize($former);
-            $facts=$this->readiness->inspect($occupation);$decision=$facts['decision'];
-            if (!$occupation->fleet->matchesConquestTarget($planet)) $decision = 'target_claimed';
+            if ($former?->isForgotten()) $this->queues->synchronize($former);
+            $facts = $this->readiness->inspect($occupation);
+            $decision = $facts['decision'];
+            if (!$occupation->fleet->matchesConquestTarget($planet) || $occupation->fleet->playerUniverse !== $member
+                || $occupation->fleet->destroysNpcWorld() !== $occupation->destructive) {
+                $decision = 'target_claimed';
+            }
+            if (!in_array($decision, OccupationPolicy::FAILURE_REASONS, true)) {
+                if ($now < $occupation->captureAt) {
+                    $occupation->waitReason = 'waiting';
+                    $occupation->nextCheckAt = $occupation->captureAt;
+                    $this->scheduler->scheduleLocked($occupation);
+                    return ['status' => 'waiting'];
+                }
+                if ($facts['pending_return_ids'] !== []) {
+                    $last = $facts['last_return'];
+                    $occupation->waitReason = $last > $now ? 'hostile_returns' : 'late_return';
+                    // Un trajet peut changer sans message d'arrivée. Vérifier au plus tard dans une minute.
+                    $next = $now->modify('+60 seconds');
+                    $occupation->nextCheckAt = $last > $now ? min($last, $next) : $next;
+                    $this->scheduler->scheduleLocked($occupation);
+                    return ['status' => 'hostile_returns'];
+                }
+                if ($facts['hostile_forces'] && $former?->isForgotten()) {
+                    if ($occupation->finalCombatId === null) {
+                        $this->combats->openFinalLocked($occupation);
+                        return ['status' => 'final'];
+                    }
+                    $decision = 'hostiles_remain';
+                }
+            }
             if($decision!=='ready') {
                 if(!in_array($decision,OccupationPolicy::FAILURE_REASONS,true)) return ['status'=>$decision];
                 $event=$this->policy->finish($occupation,$decision);
                 $event->snapshot['returned_fleet_ids']=$this->fleets->returnOccupationFleetsLocked($planet,$member,$token);
+                $reason = match ($decision) {
+                    'planet_limit' => 'aucune place de colonie disponible',
+                    'colony_ship_destroyed' => 'vaisseau de colonisation perdu',
+                    'target_claimed' => 'cible devenue indisponible',
+                    'hostiles_remain' => 'forces hostiles encore présentes après le combat final',
+                    default => 'contrôle de la planète perdu',
+                };
+                $this->notifications->enqueue($member, 'Occupation terminée, '.$reason.'.', journalKind: 'conquest');
                 $this->manager->save($event);return ['status'=>'failed','reason'=>$decision];
             }
             if ($occupation->destructive) {
