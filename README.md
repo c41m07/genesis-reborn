@@ -2,6 +2,8 @@
 
 Genesis Reborn est un jeu de stratégie spatiale multijoueur par navigateur. Chaque joueur développe ses colonies, organise sa production et ses recherches, explore la galaxie et conduit des opérations de flotte dans des univers indépendants. L’Alpha sert aussi à observer la progression et les retours des joueurs avant de futures décisions d’équilibrage.
 
+Le [guide de résilience](docs/RESILIENCE.md) décrit le plafond de concurrence Apache en production, la supervision hôte facultative, la reprise des transports et le combat final des occupations JcE.
+
 L’orientation confirmée est une stratégie au rythme modéré ; les durées de progression restent des objectifs à mesurer pendant l’Alpha.
 
 - **Premier démarrage** : [prérequis](#prérequis-locaux), [installation sur une base neuve](#installation-dun-nouveau-développeur) ou [installation mobile](#installer-le-jeu-sur-mobile).
