@@ -498,8 +498,87 @@ dispersion ne permet pas de chiffrer isolément le coût de la sonde. La collect
 hôte prévue est beaucoup moins fréquente que l’échantillonnage du banc.
 Le plafond de 24 ne présente pas de pénalité nominale systématique sur ce poste.
 Un joueur peut néanmoins voir une ouverture de page plus lente en pointe.
-Les tests de départ prouvent le parcours fonctionnel mais ne donnent pas de
-percentile propre à la validation d’un vol.
+Le départ de flotte fait l’objet d’une mesure distincte ci-dessous.
+
+### Contrôle final sans autre suite de tests en parallèle
+
+Après redémarrage de WSL, les essais ont été rejoués successivement sur les
+copies de la base Git `3c6ecf1c` et du lot `d4204cd7`, avec des secrets de test
+neufs et les mêmes scénarios. Le tableau suivant utilise l’image de développement
+avec Messenger. Les 3 000 GET ont répondu 200. Les quatre passages se terminent
+sans ordre, vol, ni publication en attente, avec tous les rapports et zéro échec.
+
+| Version | Profils | p50 / p95 / p99 en ms | Débit | Attentes / ms | p95 Flottes | Rapports |
+| --- | --- | --- | --- | --- | --- | --- |
+| Base | 100 | 1540 / 2711 / 3046 | 39.3 | 272 / 91431 | 2958 | 100 |
+| Lot | 100 | 1299 / 2186 / 2407 | 44.4 | 232 / 49761 | 2069 | 100 |
+| Base | 200 | 3040 / 5163 / 6409 | 39.5 | 539 / 537788 | 5951 | 200 |
+| Lot | 200 | 2813 / 4732 / 5470 | 42.5 | 566 / 486965 | 4911 | 200 |
+
+Sur les images de production locales, les 2 200 GET ont répondu 200. Le banc
+envoie de 10 à 100 requêtes simultanées, sans limitation globale de RAM.
+Le simulateur conserve sa limite de 768 Mio. Aucun des six services mesurés
+n’a redémarré ni signalé d’arrêt par manque de mémoire.
+
+| Plafond | Phase | p50 / p95 / p99 en ms | Débit | Attentes / ms |
+| --- | --- | --- | --- | --- |
+| Base 150 | Nominal | 160 / 269 / 332 | 37.9 | 4 / 15 |
+| Base 150 | Pic | 1128 / 1783 / 1838 | 56.4 | 8 / 137 |
+| Base 150 | SQL | 744 / 2292 / 2348 | 40.2 | 3 / 44 |
+| Base 150 | Simulation | 729 / 952 / 1010 | 51.9 | 2 / 16 |
+| Base 150 | Reprise | 163 / 277 / 317 | 38.2 | 0 / 0 |
+| Lot 24 | Nominal | 172 / 254 / 340 | 37.4 | 0 / 0 |
+| Lot 24 | Pic | 1085 / 2072 / 2409 | 52.0 | 7 / 85 |
+| Lot 24 | SQL | 699 / 2214 / 2329 | 41.4 | 8 / 148 |
+| Lot 24 | Simulation | 585 / 904 / 990 | 54.9 | 2 / 11 |
+| Lot 24 | Reprise | 163 / 247 / 297 | 39.8 | 0 / 0 |
+
+| Plafond | Occupés max | Web | Worker | Relais | Simulateur | MariaDB | RabbitMQ |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Base 150 | 72 | 586 | 118 | 111 | 104 | 538 | 174 |
+| Lot 24 | 23 | 287 | 104 | 108 | 104 | 439 | 173 |
+
+Les pics mémoire sont en Mio. À 100 accès simultanés sur l’image de production,
+le p95 augmente ici de 289 ms et le p99 de 571 ms. Un joueur peut donc attendre
+plus longtemps pendant une pointe. Après la simulation, la médiane revient à
+163 ms dans les deux cas. Avec dix accès simultanés, un dernier essai alterné
+de 1 600 GET, tous en HTTP 200, donne les résultats suivants.
+
+| Sonde | Base 150 en ms | Lot 24 en ms | Débits par seconde |
+| --- | --- | --- | --- |
+| Non | 185 / 293 / 326 | 170 / 284 / 313 | 36.5 → 37.6 |
+| Oui | 199 / 324 / 415 | 195 / 304 / 359 | 32.2 → 33.2 |
+| Oui | 203 / 301 / 355 | 185 / 287 / 312 | 33.3 → 34.8 |
+| Non | 191 / 308 / 350 | 194 / 291 / 338 | 33.9 → 34.9 |
+
+Sur ces quatre blocs, le p95 nominal baisse de 9 à 20 ms. Le choix de 24 préserve
+la fluidité nominale observée et réduit de moitié le pic mémoire du web sur ce
+passage. Les essais précédents montrent que la variation en pointe dépend de la
+charge du poste. La capacité du VPS reste à mesurer.
+
+### Départ d’une flotte depuis Chromium
+
+Une instrumentation temporaire de la préparation de `fleet-workspace.spec.mjs`
+a mesuré le même départ sur les deux copies isolées. Compte synthétique neuf,
+un transporteur, 120 métal, vitesse à 10 %, destination possédée. Chaque essai
+vérifie la redirection HTTP 302, le retour sur `/flottes` et la création du
+trajet en base. Les 22 départs ont abouti. Après exclusion du premier passage
+de chaque version, le tableau donne minimum / médiane / maximum en ms sur dix
+départs successifs, sans autre suite ni charge simultanée.
+
+| Mesure locale | Base | Lot |
+| --- | --- | --- |
+| Début de la requête POST jusqu’au premier octet de la réponse | 103 / 135 / 193 | 95 / 123,5 / 220 |
+| Clic « Envoyer la flotte » jusqu’au retour sur la liste | 367 / 449 / 527 | 386 / 467 / 552 |
+
+Le premier délai correspond à `request.timing().responseStart` du POST
+`/flottes/envoyer`. Le second est chronométré autour de l’action Playwright
+jusqu’à la vérification de l’URL et de `DOMContentLoaded`. Il inclut la
+navigation et le temps d’automatisation. La médiane du parcours augmente de
+18 ms et celle du POST baisse de 11,5 ms. Les plages se recoupent largement.
+Cet échantillon ne démontre pas de ralentissement systématique. Il utilise
+l’image de développement du banc navigateur. La latence du départ en pointe
+sur l’image de production reste non mesurée.
 
 ## Vérifications des scénarios
 
@@ -534,6 +613,25 @@ percentile propre à la validation d’un vol.
   automatique passe le verrou et la page suivante publie pour la seconde flotte.
   Les deux compteurs valent respectivement 0 et 1. Le délai SQL initial est
   rétabli dans les deux sessions. Les 39 tests de flotte passent, avec 364 assertions.
+
+### Suites locales
+
+Les contrôles `make validate`, `make lint`, `make assets`, `make test` et
+`git diff --check` ont réussi. PHPUnit recense 2 516 tests et 4 475 331 assertions,
+sans échec et avec trois scénarios ignorés par défaut. La mesure optionnelle
+de préparation de colonie passe séparément avec `REWORK_MEASURE=1`. Les deux
+recettes facultatives de courriel d’activation restent hors de ce lot.
+Les 30 tests Python de `make test` passent.
+
+La première exécution de Playwright s’est interrompue après 236 réussites.
+Le journal temporaire perdu au redémarrage de WSL ne permet pas de préciser
+la cause. La reprise intégrale sur `d4204cd7` couvre les 420 scénarios de
+151 fichiers. Les 13 groupes ont terminé avec succès. La comparaison de leurs
+résultats avec l’inventaire Playwright confirme que chaque scénario a réussi
+exactement une fois dans cette reprise. Chaque groupe utilise
+`BROWSER_PERSISTENCE=1 make test-browser` avec sa liste de fichiers dans
+`BROWSER_ARGS`. Le groupe des cinq scénarios du Hall de guilde utilise seul
+`GUILD_HALL_BROWSER_FIXTURE=1`. Aucune CI distante n’a été déclenchée.
 
 ## Texte de PR vers dev
 
