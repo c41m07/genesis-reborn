@@ -117,7 +117,9 @@ redémarrage sur échec. Il émet immédiatement un événement JSON local en ca
 d’arrêt mémoire Docker. Le passage périodique vérifie aussi l’historique Docker,
 l’état après redémarrage et les hausses de `oom_kill`. L’historique Docker est
 borné. Archiver les événements noyau sur l’hôte en complément. Une absence de
-mesures donne `unknown`. Un retour confirmé donne `recovered`.
+mesures donne `unknown`. Un retour confirmé donne `recovered`. La page de
+maintenance arrêtée après la livraison n’a plus de cgroup à relever. Seul cet
+arrêt attendu est ignoré, après contrôle de l’absence de signal OOM.
 
 Après accord, installer ces lignes une seule fois dans la crontab du compte
 autorisé, avec le PATH Docker et la référence APP_IMAGE du paquet actif dans
@@ -606,7 +608,7 @@ sur l’image de production reste non mesurée.
 - Les contrôles ciblés englobent 131 tests PHP et 1 068 assertions puis une
   vérification de budget à 12 flottes avec 12 assertions. Les cinq scénarios
   Chromium de Flottes et Exploitation passent avec persistance. Les tests de
-  scripts incluent 22 tests de sauvegarde, 8 du moniteur hôte et 5 de livraison
+  scripts incluent 22 tests de sauvegarde, 9 du moniteur hôte et 5 de livraison
   simulée. Ces résultats ne valent ni certification RGAA ni validation du VPS.
 - Avec un verrou de flotte détenu par une autre connexion, le premier essai
   a attendu les 10 secondes configurées pour le test. Après correction, le lot
@@ -621,7 +623,9 @@ Les contrôles `make validate`, `make lint`, `make assets`, `make test` et
 sans échec et avec trois scénarios ignorés par défaut. La mesure optionnelle
 de préparation de colonie passe séparément avec `REWORK_MEASURE=1`. Les deux
 recettes facultatives de courriel d’activation restent hors de ce lot.
-Les 30 tests Python de `make test` passent.
+Les 30 tests Python de `make test` passent sur `d4204cd7`. Une nouvelle exécution
+de `make test-python` couvre également le conteneur de maintenance arrêté, soit
+31 tests au total.
 
 La première exécution de Playwright s’est interrompue après 236 réussites.
 Le journal temporaire perdu au redémarrage de WSL ne permet pas de préciser

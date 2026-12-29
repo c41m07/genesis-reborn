@@ -111,6 +111,10 @@ def collect(project, state, now):
         if service == 'app':
             app = cid
         meta = docker('inspect', '-f', '{{.RestartCount}} {{.State.OOMKilled}} {{.State.Status}}', cid)
+        # Le déploiement arrête la page de maintenance dès le retour du jeu.
+        # Son cgroup disparaît alors normalement. Conserver toute trace d'arrêt mémoire.
+        if service == 'maintenance' and meta and meta.endswith(' false exited'):
+            continue
         values = docker('exec', cid, 'cat', '/sys/fs/cgroup/memory.current', '/sys/fs/cgroup/memory.peak',
                         '/sys/fs/cgroup/memory.events')
         entry = services[service] = {'cgroup': None, 'state': meta}

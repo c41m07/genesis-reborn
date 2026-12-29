@@ -9,6 +9,24 @@ from scripts import host_monitor as monitor
 
 
 class HostMonitorTest(unittest.TestCase):
+    def test_idle_maintenance_does_not_hide_a_stopped_service_or_oom(self):
+        def sample(service, status):
+            def docker(*args, **kwargs):
+                if args[0] == 'ps':
+                    return 'web app\nother ' + service
+                if args[0] == 'inspect':
+                    return '0 false running' if args[-1] == 'web' else status
+                if args[0] == 'exec' and args[1] == 'web':
+                    return 'BusyWorkers: 2' if args[2] == 'php' else '100\n200\noom_kill 0'
+                return '' if args[0] == 'events' else None
+            with patch.object(monitor, 'docker', side_effect=docker), patch.object(monitor, 'read', return_value='some avg10=0'):
+                report, _ = monitor.collect('isolated', {}, 200)
+                return report['statuses']
+        self.assertEqual('ok', sample('maintenance', '0 false exited')['collection'])
+        self.assertEqual('unknown', sample('worker', '0 false exited')['collection'])
+        self.assertEqual('unknown', sample('maintenance', None)['collection'])
+        self.assertEqual('alert', sample('maintenance', '0 true exited')['oom'])
+
     def test_boundaries_and_loss(self):
         state = {}
         def alerts(now, memory, errors, count=20, oom=False):
