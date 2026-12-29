@@ -32,8 +32,11 @@ COPY app/templates ./templates
 COPY docs/REGLES.md docs/DECISIONS.md docs/wiki.json docs/EDITEURS_ADMIN.md /docs/
 COPY app/public ./public
 COPY --from=assets /app/public/build ./public/build
-COPY docker/dev/apache.conf /etc/apache2/sites-available/000-default.conf
-RUN composer dump-autoload --no-dev --classmap-authoritative --no-scripts \
+ENV APACHE_MAX_REQUEST_WORKERS=24
+COPY docker/prod/prefork.conf /etc/apache2/mods-available/mpm_prefork.conf
+COPY docker/prod/status.conf /etc/apache2/conf-enabled/gr-status.conf
+COPY docker/prod/apache.conf /etc/apache2/sites-available/000-default.conf
+RUN a2disconf other-vhosts-access-log && apache2ctl -t && composer dump-autoload --no-dev --classmap-authoritative --no-scripts \
  && touch .env \
  && php bin/console assets:install public --no-interaction \
  && rm -rf var/cache/* \

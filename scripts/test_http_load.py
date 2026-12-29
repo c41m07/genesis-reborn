@@ -187,6 +187,7 @@ def summarize(rows):
     times = sorted((end - start) * 1000 for _, start, end, _ in rows)
     return dict(requetes=len(rows), statuts=dict(collections.Counter(r[3] for r in rows)),
                 mediane_ms=round(statistics.median(times)), p95_ms=round(times[math.ceil(.95 * len(times)) - 1]),
+                p99_ms=round(times[math.ceil(.99 * len(times)) - 1]),
                 max_ms=round(times[-1]))
 
 
@@ -235,7 +236,7 @@ def exercise(port, data, compose, args):
         raise SystemExit(1)
 
 
-def measure(pool, users, compose, path=None, active=False):
+def measure(pool, users, compose, path=None, active=False, before_waves=None):
     size = len(users)
     failed = False
     # Un passage de chauffe par palier, puis cinq départs synchronisés, sans temps de réflexion.
@@ -255,6 +256,8 @@ def measure(pool, users, compose, path=None, active=False):
         compose('up', '-d', '--no-deps', '--no-build', 'relay')
     cpu = cpu_usage(compose)
     waits, wait_ms = lock_counters(compose)
+    if before_waves:
+        before_waves()
     for offset in range(1, 6):
         batch = wave(pool, users, offset, path)
         starts = [row[1] for row in batch]
