@@ -78,9 +78,9 @@ final class WorkerFailureDiagnosticTest extends TestCase
     public function testCheckSendsHistoricalFallbackThenDetailedReminderAndRecovery(): void
     {
         $db = $this->createStub(Connection::class);
-        $db->method('fetchOne')->willReturn(1);
+        $db->method('fetchOne')->willReturnCallback(static fn (string $sql): int => $sql === 'SELECT 1' ? 1 : 0);
         $db->method('fetchAllAssociative')->willReturn([]);
-        $db->method('fetchAssociative')->willReturn(['total' => 0, 'unscheduled' => 0, 'overdue' => 0]);
+        $db->method('fetchAssociative')->willReturn(['total' => 0, 'unscheduled' => 0, 'overdue' => 0, 'exhausted' => 0]);
 
         $failed = $this->createMockForIntersectionOfInterfaces([ReceiverInterface::class, MessageCountAwareInterface::class]);
         $failed->expects(self::exactly(4))->method('getMessageCount')->willReturn(6, 6, 6, 0);

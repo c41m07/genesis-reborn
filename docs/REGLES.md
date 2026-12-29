@@ -12,7 +12,7 @@ Chaque galaxie a sa propre station. Le comptoir propose par défaut celle de la 
 
 Dans **Admin → Univers**, **Créer un univers** et **Gérer → Règles de jeu → Fonctionnalités** proposent les mêmes huit cases. Les guildes, la conquête PNJ, la campagne pirate, le Hall de guilde et la navigation intergalactique sont précochés à la création. Le Hall requiert aussi les guildes. Voyager entre galaxies demande la recherche terminée et un corridor ouvert. Une fois la navigation autorisée dans les règles de cet univers, un administrateur peut y ajouter une galaxie en production après aperçu et confirmation.
 
-Trois cases sont décochées à la création : publication de Northpol, empires oubliés (vacances, conversion à J30 et occupations), courriels d’inactivité à J14 et J27. Autoriser Northpol donne accès à la publication manuelle d’une édition. Les éditions déjà publiées et les vols déjà engagés suivent leurs échéances. Les traitements planifiés de conversion et d’envoi vérifient l’univers au moment de l’action. Réactiver les empires oubliés reprend les occupations et les reconstructions en attente à leur échéance initiale. Les réglages de messagerie, de vérification des comptes et d’alertes techniques restent communs à l’instance.
+Trois cases sont décochées à la création : publication de Northpol, empires oubliés (vacances, conversion à J30 et occupations), courriels d’inactivité à J14 et J27. Autoriser Northpol donne accès à la publication manuelle d’une édition. Les éditions déjà publiées et les vols déjà engagés suivent leurs échéances. Les traitements planifiés de conversion et d’envoi vérifient l’univers au moment de l’action. Réactiver les empires oubliés reprend les occupations et les reconstructions à leur échéance initiale. Les occupations déjà échues lors de l’introduction du combat final exigent une reprise individuelle. Les réglages de messagerie, de vérification des comptes et d’alertes techniques restent communs à l’instance.
 
 ## Bonus temporaires de production
 
@@ -729,9 +729,18 @@ La référence de conversion sert au remplacement des pertes. Les colonies oubli
   la plus courte, puis à l'identifiant du modèle, du rang et du groupe. Un modèle
   non finançable n'empêche pas d'en reconstruire un autre. Cette priorité favorise
   la quantité. Après quatre remplacements consécutifs, un projet de bâtiment ou de recherche atteignable reçoit la priorité pour que les pertes anciennes ne bloquent pas la montée en rang.
-- La reconstruction continue pendant l'occupation, hors combat. Les forces hostiles
-  reconstruites doivent être vaincues avant capture, sans remise à zéro du temps
-  acquis par l'occupant victorieux. Aucun départ offensif n'est créé.
+- La reconstruction continue pendant l’occupation, hors combat. Une unité terminée
+  ne déclenche aucune bataille. Après 24 h, le jeu attend la fin du combat en cours
+  et le dernier retour hostile attendu. Seules les forces présentes combattent.
+- Face aux forces d’un empire oublié encore sur place, les occupants et leurs renforts
+  livrent un unique combat final automatique, sans second voyage. Une défaite ou
+  un match nul final met fin à la tentative et les survivants éligibles rentrent.
+  Le match nul ordinaire en JcJ conserve ses règles.
+- Si la planète est libre, directement ou après la victoire, l’ordre initial s’applique
+  sans nouvelle attente de 24 h. Coloniser exige encore une place et consomme un
+  vaisseau de colonisation survivant du titulaire. Détruire n’exige ni place ni
+  colonisateur. La perte d’un prérequis met fin à la tentative et le rapport en
+  indique le motif.
 - La capture définitive arrête la reconstruction de l'ancien empire et annule
   ses commandes restantes sans remboursement. Les références historiques restent
   conservées et ne s'appliquent jamais au nouveau propriétaire.

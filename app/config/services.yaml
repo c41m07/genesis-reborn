@@ -30,6 +30,8 @@ parameters:
     env(OPS_ALERT_ENABLED): '0'
     env(OPS_ALERT_TO): ''
     env(OPS_ALERT_SIGNAL_SECONDS): '120'
+    env(OPS_ALERT_STALLED_COUNT): '1'
+    env(OPS_ALERT_EXHAUSTED_COUNT): '1'
     env(OPS_ALERT_RELAY_SECONDS): '300'
     env(OPS_ALERT_REMINDER_SECONDS): '3600'
 

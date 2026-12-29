@@ -22,6 +22,28 @@
     </article>
   </div>
   <p>Non collectés sur cette page : messages en échec du worker, nombre de tentatives, dernière erreur, livraison effective des courriels. Une outbox vide ne confirme ni la fin des tâches ni une sauvegarde restaurable. <a href="{{ path('app_admin_backups') }}">Consulter les sauvegardes demandées</a>.</p>
+  {% set claims = operations.occupation_health %}
+  <h3>Occupations JcE</h3>
+  {% if claims.total is null %}
+    <p role="status">Suivi des occupations indisponible.</p>
+  {% else %}
+    <p>{{ claims.total }} sans progression · 20 premières occupations, incidents en premier</p>
+    {% set reasons = {legacy:'Occupation historique à reprendre individuellement', missing:'Jeton manquant', final:'Combat final', combat:'Combat en cours', waiting:'Contrôle des 24 h', hostile_returns:'Attente d’un retour hostile', late_return:'Retour hostile en retard'} %}
+    {% for group, title in {stalled:'Sans progression', waiting:'Attente prévue'} %}
+      {% if claims[group] %}
+        <h4>{{ title }}</h4>
+        <ul>
+        {% for claim in claims[group] %}
+          <li>Occupation n° {{ claim.id }} · univers {{ claim.universe_id }} · <a href="{{ path('app_admin_mission', {id:claim.fleet_id}) }}">Flotte n° {{ claim.fleet_id }}</a>
+            <strong>{{ reasons[claim.reason]|default('Contrôle à vérifier') }}</strong>
+            <p>Échéance {{ claim.capture_at|date('d/m/Y H:i:s', player_timezone()) }} · {{ claim.checks }} contrôle(s) · dernier passage {{ claim.checked_at ? claim.checked_at|date('d/m/Y H:i:s', player_timezone()) : 'non enregistré' }}</p>
+            <p>{% if claim.stalled %}Vérifier le relais et le worker avant toute reprise ciblée.{% else %}Prochaine étape prévue le {{ claim.next_at|date('d/m/Y H:i:s', player_timezone()) }}.{% endif %}</p>
+          </li>
+        {% endfor %}
+        </ul>
+      {% endif %}
+    {% endfor %}
+  {% endif %}
   {% set health = operations.fleet_health %}
   <h3>Voyages des flottes</h3>
   {% if not health.available %}
@@ -36,12 +58,17 @@
           <td role="cell" data-label="Mission">{{ constant('App\\Service\\Admin\\AdminMissionMonitoring::MISSIONS')[fleet.mission]|default('Mission archivée') }}</td>
           <td role="cell" data-label="État">{{ fleet.status == 'returning' ? 'Retour' : 'Aller' }}</td>
           <td role="cell" data-label="Échéance ({{ player_timezone() }})">{{ fleet.due_at|date('d/m/Y H:i:s', player_timezone()) }}</td>
-          <td role="cell" data-label="Anomalie">{% if fleet.unscheduled %}Jeton de départ manquant{% endif %}{% if fleet.unscheduled and fleet.overdue %} · {% endif %}{% if fleet.overdue %}Retard supérieur à {{ fleet.late_minutes }} min{% endif %}</td>
+          <td role="cell" data-label="Anomalie">{% if fleet.unscheduled %}Jeton de départ manquant{% endif %}{% if fleet.unscheduled and fleet.overdue %} · {% endif %}{% if fleet.overdue %}Retard supérieur à {{ fleet.late_minutes }} min{% endif %}
+            {% if fleet.mission == 'transport' %}
+              <p>{{ fleet.retries }} reprise(s) · dernier contrôle {{ fleet.checked ? fleet.checked|date('d/m H:i:s', player_timezone()) : 'non enregistré' }}</p>
+              {% if fleet.queued %}Publication en attente du relais{% elseif fleet.unscheduled %}Diagnostic requis{% elseif fleet.retries >= constant('App\\Service\\Fleet\\TransportRecovery::MAX_ATTEMPTS') %}Plafond atteint. Reprise manuelle sur la fiche.{% elseif fleet.next %}Nouvel essai possible dès le {{ fleet.next|date('d/m H:i:s', player_timezone()) }}{% else %}Vérifier l’arrivée sur la fiche.{% endif %}
+            {% endif %}
+          </td>
         </tr>{% endfor %}</tbody>
       </table>
     </div>
   {% else %}<p>Aucun voyage sans jeton de départ ni en retard au-delà du seuil de son univers.</p>{% endif %}
-  <p>Contrôle en lecture seule des trajets aller et retour. Le seuil de retard reprend le réglage de surveillance de chaque univers (5 minutes par défaut). Aucune mission n’est relancée automatiquement.</p>
+  <p>Contrôle en lecture seule des trajets aller et retour. Le seuil de retard reprend le réglage de surveillance de chaque univers (5 minutes par défaut). Cette page ne déclenche aucune reprise. Le contrôle automatique des transports se configure sur l’hôte.</p>
   {% if operations.outbox_available %}
   <details><summary>Consulter les relais en attente</summary>
     <p>Une ligne attend sa publication vers le transport ou le canal de notification. Elle ne prouve pas un échec du traitement. Les 20 échéances les plus anciennes sont affichées au maximum ; actualisez la page pour un nouveau relevé.</p>

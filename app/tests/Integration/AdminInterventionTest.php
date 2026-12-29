@@ -227,6 +227,36 @@ final class AdminInterventionTest extends WebTestCase
         $this->expectException(\DomainException::class);
         self::getContainer()->get(AdminInterventionService::class)->fleet($this->sender,$fleet,'reschedule',30,'Mission engagée',hash('sha256',$fleet->dispatchToken),str_repeat('b',32));
     }
+    public function testTransportRecoveryUsesExistingAdminReceiptAndAudit(): void
+    {
+        $fleet = $this->send();
+        $this->em->getConnection()->executeStatement("DELETE FROM outbox_message WHERE kind='fleet' AND target_id=?", [$fleet->id]);
+        $this->clock->sleep($fleet->travelSeconds + 600);
+        $service = self::getContainer()->get(AdminInterventionService::class);
+        $token = $fleet->dispatchToken;
+        $arguments = [$this->sender, $fleet, 'recover', 0, 'Vérifier la livraison', hash('sha256', $token), str_repeat('7', 32)];
+        self::assertTrue($service->fleet(...$arguments));
+        self::assertFalse($service->fleet(...$arguments));
+        self::assertSame($token, $fleet->dispatchToken);
+        self::assertSame(1, $fleet->recoveryAttempts);
+        self::assertSame(1, $this->em->getRepository(\App\Entity\AdminAuditLog::class)->count(['action' => 'admin_fleet_recover']));
+    }
+
+    public function testRecallBetweenDetectionAndRecoveryInvalidatesCandidate(): void
+    {
+        $fleet = $this->send();
+        $this->clock->sleep($fleet->travelSeconds + 600);
+        $recovery = self::getContainer()->get(\App\Service\Fleet\TransportRecovery::class);
+        $candidate = $recovery->candidates(id: $fleet->id)[0];
+        $service = self::getContainer()->get(AdminInterventionService::class);
+        self::assertTrue($service->fleet($this->sender, $fleet, 'force_return', 0, 'Retour après interruption',
+            hash('sha256', $fleet->dispatchToken), str_repeat('6', 32)));
+        self::assertSame('stale', $recovery->recover($candidate));
+        self::assertSame('returning', $fleet->status);
+        self::assertSame(0, $fleet->recoveryAttempts);
+        self::assertEquals(123, $fleet->cargo['metal']);
+    }
+
     public function testForcedReturnOfExpiredOrphanKeepsFreightAndInvalidatesArrival(): void
     {
         $fleet = $this->send();

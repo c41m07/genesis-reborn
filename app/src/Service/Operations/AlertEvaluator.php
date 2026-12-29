@@ -9,7 +9,9 @@ final class AlertEvaluator
     public function __construct(
         #[Autowire('%env(int:OPS_ALERT_SIGNAL_SECONDS)%')] private int $signalSeconds=120,
         #[Autowire('%env(int:OPS_ALERT_RELAY_SECONDS)%')] private int $relaySeconds=300,
-    ) { if ($signalSeconds<1 || $relaySeconds<1) throw new \InvalidArgumentException('Seuil d’alerte invalide.'); }
+        #[Autowire('%env(int:OPS_ALERT_EXHAUSTED_COUNT)%')] private int $exhaustedCount = 1,
+        #[Autowire('%env(int:OPS_ALERT_STALLED_COUNT)%')] private int $stalledCount = 1,
+    ) { if (min($signalSeconds, $relaySeconds, $exhaustedCount, $stalledCount) < 1) throw new \InvalidArgumentException('Seuil d’alerte invalide.'); }
     public function evaluate(array $snapshot, array $states, ?int $failedCount, ?string $backupStatus=null, array $recentFailures=[]): array
     {
         $conditions=[];$unknown=false;
@@ -41,6 +43,16 @@ final class AlertEvaluator
             $conditions['missions']=['status'=>'unknown','message'=>'Collecte des voyages de flotte indisponible.'];$unknown=true;
         } else {
             $conditions['missions']=['status'=>$fleetHealth['total']>0?'alert':'ok','message'=>$fleetHealth['unscheduled'].' voyage(s) sans jeton de départ et '.$fleetHealth['overdue'].' en retard au-delà du seuil de leur univers.','grace'=>0];
+        }
+        if (isset($snapshot['occupation_health'])) {
+            $count = $snapshot['occupation_health']['total'];
+            $unknown = $unknown || $count === null;
+            $conditions['occupations'] = ['status' => $count === null ? 'unknown' : ($count >= $this->stalledCount ? 'alert' : 'ok'),
+                'message' => $count === null ? 'Suivi des occupations indisponible.' : $count.' occupation(s) sans progression.', 'grace' => 0];
+        }
+        if (isset($fleetHealth['exhausted'])) {
+            $conditions['transports'] = ['status' => $fleetHealth['exhausted'] >= $this->exhaustedCount ? 'alert' : 'ok',
+                'message' => $fleetHealth['exhausted'].' transport(s) ayant épuisé les reprises automatiques.', 'grace' => 0];
         }
         $conditions['failed']=['status'=>$failedCount===null?'unknown':($failedCount>0?'alert':'ok'),'message'=>$failedCount===null?'Transport d’échecs indisponible.':$failedCount.' message(s) dans le transport d’échecs.','grace'=>0];
         if ($failedCount > 0) {

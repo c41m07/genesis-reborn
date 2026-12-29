@@ -12,6 +12,34 @@ final class FleetDispatch
 {
     public function __construct(private GameManager $manager, private OrbitRequestState $orbits, private GameRepository $repo) {}
 
+    public function transportPending(Fleet $fleet): bool
+    {
+        return $this->repo->one(OutboxMessage::class, [
+            'kind' => 'fleet', 'targetId' => $fleet->id, 'token' => $fleet->dispatchToken,
+        ]) !== null;
+    }
+
+    /** Republie le trajet verrouillé sans réarmer les reçus ni changer son identité. */
+    public function republishTransportLocked(Fleet $fleet): bool
+    {
+        if (!$this->manager->isInTransaction() || $fleet->mission !== 'transport'
+            || !in_array($fleet->status, ['traveling', 'returning'], true)
+            || $fleet->arrivalAt === null || trim($fleet->dispatchToken) === '') {
+            throw new \LogicException('Trajet de transport invalide.');
+        }
+        if ($this->transportPending($fleet)) {
+            return false;
+        }
+        $message = new OutboxMessage();
+        $message->kind = 'fleet';
+        $message->targetId = $fleet->id;
+        $message->token = $fleet->dispatchToken;
+        $message->dueAt = $fleet->arrivalAt;
+        $this->manager->save($message);
+
+        return true;
+    }
+
     /** L'appelant conserve la transaction et les verrous de la flotte. */
     public function schedule(Fleet $fleet, ?GuildHallConvoy $newConvoy = null, ?\DateTimeImmutable $publishAt = null): void
     {
@@ -30,6 +58,9 @@ final class FleetDispatch
             $receipt->scheduleOutbound($fleet->dispatchToken, $token);
         }
         $this->orbits->reschedule($fleet);
+        $fleet->recoveryAttempts = 0;
+        $fleet->recoveryCheckedAt = null;
+        $fleet->recoveryAfter = null;
         $fleet->dispatchToken = $token;
         $message = new OutboxMessage();
         $message->kind = match ($fleet->mission) {

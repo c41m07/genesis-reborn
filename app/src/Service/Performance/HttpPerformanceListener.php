@@ -48,6 +48,11 @@ final class HttpPerformanceListener
         $request = $event->getRequest();
         $started = $request->attributes->get(self::STARTED_ATTRIBUTE);
         $route = $request->attributes->get('_route');
+        // Modèle de route Symfony uniquement. Apache conserve le statut final, même hors échantillon SQL.
+        if ($event->isMainRequest() && is_string($route) && function_exists('apache_setenv')
+            && preg_match('/^[a-zA-Z0-9_.-]{1,120}$/D', $route)) {
+            apache_setenv('GR_ROUTE', $route);
+        }
         if (!$event->isMainRequest() || !is_int($started) || !is_string($route)) {
             return;
         }

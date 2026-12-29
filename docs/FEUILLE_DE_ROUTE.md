@@ -1,5 +1,15 @@
 # Roadmap Genesis Reborn
 
+## Résilience — 29 décembre 2026
+
+[Lot local et mesures](RESILIENCE.md) en attente de relecture. Le suivi des étapes
+reste sur la mission et le rapport. La fiche de flotte conserve le formulaire
+d’intervention et Exploitation distingue retard et attente prévue. Ces informations
+portent sur la même mission et restent accessibles sans changer de rubrique.
+Avant clôture, vérifier sur une instance autorisée la marge mémoire globale, les
+percentiles par route et la planification, puis examiner individuellement les
+occupations historiques. Aucune activation automatique de la supervision hôte.
+
 ## Coût SQL des pages — 20 décembre 2026
 
 Le [bilan des mesures](LATENCE_PARCOURS_JOUEURS.md) couvre 125 URL et variantes, des vagues HTTP de consultation et deux univers synthétiques de 100 et 200 joueurs avec vingt colonies chacun. Les pages sans échéance partagent le verrou de l’univers et actualisent les colonies en une lecture groupée. Les tests de concurrence couvrent les fermetures, pertes de contrôle, vacances et livraisons concurrentes.

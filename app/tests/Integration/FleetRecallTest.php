@@ -23,6 +23,176 @@ final class FleetRecallTest extends WebTestCase
     private Planet $target;
     private Planet $npc;
     private Planet $virgin;
+    use \App\Tests\Support\ConcurrentDeadline;
+
+    public function testRecoveryPreviewAndTargetedCommand(): void
+    {
+        $fleet = $this->send();
+        $this->clock->sleep($fleet->travelSeconds + 301);
+        $db = $this->em->getConnection();
+        $db->executeStatement("DELETE FROM outbox_message WHERE kind='fleet' AND target_id=?", [$fleet->id]);
+        $service = self::getContainer()->get(\App\Service\Fleet\TransportRecovery::class);
+        $command = new \Symfony\Component\Console\Tester\CommandTester(new \App\Command\TransportRecoveryCommand($service, $db));
+        $target = ['--id' => (string) $fleet->id];
+        self::assertSame(0, $command->execute($target));
+        self::assertStringNotContainsString($fleet->dispatchToken, $command->getDisplay());
+        self::assertSame(1, preg_match('/revision=([0-9a-f]{64})/', $command->getDisplay(), $proof));
+        self::assertSame(2, $command->execute(['--apply' => true]));
+        self::assertSame(1, $command->execute($target + ['--apply' => true, '--revision' => 'obsolete']));
+        self::assertSame(0, $service->candidates()[0]['pending']);
+        self::assertSame(0, $command->execute($target + ['--apply' => true, '--revision' => $proof[1]]));
+        self::assertSame(1, $service->candidates()[0]['pending']);
+        self::assertSame(0, $command->execute(['--auto' => true]));
+        self::assertSame(1, $fleet->recoveryAttempts);
+    }
+
+    public function testLockedTransportDoesNotBlockTheNextAutomaticPage(): void
+    {
+        $fleet = $this->send();
+        self::getContainer()->get(FleetService::class)->send(
+            $fleet->playerUniverse, $this->home, 'transport', $this->target->id,
+            ['transport' => 1], 1, ['metal' => 10], str_repeat('b', 32)
+        );
+        $this->clock->sleep($fleet->travelSeconds * 2 + 301);
+        $db = $this->em->getConnection();
+        $db->executeStatement("DELETE FROM outbox_message WHERE kind='fleet'");
+        $batch = function (int $cursor, int $exit): string {
+            // Un nouveau processus de contrôle obtient un EntityManager neuf après le rollback.
+            $kernel = new \App\Kernel('test', true);
+            $kernel->boot();
+            try {
+                $container = $kernel->getContainer()->get('test.service_container');
+                $container->set('clock', $this->clock);
+                $connection = $container->get(EntityManagerInterface::class)->getConnection();
+                $connection->executeStatement('SET SESSION innodb_lock_wait_timeout = 10');
+                $command = new \Symfony\Component\Console\Tester\CommandTester(new \App\Command\TransportRecoveryCommand(
+                    $container->get(\App\Service\Fleet\TransportRecovery::class), $connection
+                ));
+                $started = microtime(true);
+                self::assertSame($exit, $command->execute(['--auto' => true, '--after-id' => (string) $cursor]));
+                self::assertLessThan(5, microtime(true) - $started);
+                self::assertSame(10, (int) $connection->fetchOne('SELECT @@innodb_lock_wait_timeout'));
+                return $command->getDisplay();
+            } finally {
+                $kernel->shutdown();
+            }
+        };
+        $db->beginTransaction();
+        try {
+            $db->fetchOne('SELECT id FROM fleet WHERE id=? FOR UPDATE', [$fleet->id]);
+            self::assertStringContainsString('cursor='.$fleet->id, $batch(0, 1));
+            self::assertStringContainsString('état=queued', $batch($fleet->id, 0));
+            self::assertSame([0, 1], $db->fetchFirstColumn("SELECT recovery_attempts FROM fleet WHERE mission='transport' ORDER BY id"));
+        } finally {
+            $db->rollBack();
+        }
+    }
+
+    public function testRecoveryThresholdAndMissingToken(): void
+    {
+        $fleet = $this->send();
+        $fleet->playerUniverse->universe->gameSettings['admin_surveillance']['late_minutes'] = 7;
+        $fleet->dispatchToken = '';
+        $this->em->flush();
+        $service = self::getContainer()->get(\App\Service\Fleet\TransportRecovery::class);
+        $this->clock->sleep($fleet->travelSeconds + 420);
+        self::assertSame([], $service->candidates());
+        $this->clock->sleep(1);
+        $row = $service->candidates()[0];
+        self::assertSame('stale', $service->recover(['universe_id' => -1] + $row));
+        self::assertSame('stale', $service->recover(['player_universe_id' => -1] + $row));
+        self::assertSame('missing_token', $service->recover($row));
+        self::assertSame(0, $fleet->recoveryAttempts);
+    }
+
+    public function testInterruptedDatabaseDoesNotSpendAnAttempt(): void
+    {
+        $fleet = $this->send();
+        $this->clock->sleep($fleet->travelSeconds + 301);
+        $db = $this->em->getConnection();
+        $db->executeStatement("DELETE FROM outbox_message WHERE kind='fleet' AND target_id=?", [$fleet->id]);
+        $service = self::getContainer()->get(\App\Service\Fleet\TransportRecovery::class);
+        $candidate = $service->candidates()[0];
+        $other = \Doctrine\DBAL\DriverManager::getConnection($db->getParams());
+        // Couper seulement la connexion de ce scénario, avant validation de la transaction externe.
+        $db->beginTransaction();
+        self::assertSame('queued', $service->recover($candidate));
+        $other->executeStatement('KILL CONNECTION '.(int) $db->fetchOne('SELECT CONNECTION_ID()'));
+        try {
+            $db->commit();
+            self::fail('La transaction interrompue ne doit pas être validée.');
+        } catch (\Doctrine\DBAL\Exception) {
+            $db->close();
+        } finally {
+            $other->close();
+        }
+        $this->em->clear();
+        self::assertSame(0, $service->candidates()[0]['recovery_attempts']);
+        self::assertSame('queued', $service->recover($candidate));
+        self::assertSame(1, $service->candidates()[0]['recovery_attempts']);
+    }
+
+    public function testMissingTransportAndConcurrentDelivery(): void
+    {
+        $fleet = $this->send();
+        foreach ([$this->home, $this->target] as $planet) {
+            foreach ($this->em->getRepository(PlanetResource::class)->findBy(['planet' => $planet]) as $stock) {
+                $stock->currentStock = $stock->resourceType === 'metal' ? 0 : 1_000_000;
+                $stock->productionRate = 0;
+            }
+        }
+        $this->em->flush();
+        $id = $fleet->id;
+        $token = $fleet->dispatchToken;
+        $db = $this->em->getConnection();
+        $remove = fn() => $db->executeStatement("DELETE FROM outbox_message WHERE kind='fleet' AND target_id=?", [$id]);
+        $remove();
+        $service = self::getContainer()->get(FleetService::class);
+        $service->arrive($id, 'obsolete');
+        self::assertSame(0, $remove());
+        $service->arrive($id, $token);
+        $service->arrive($id, $token);
+        self::assertSame(1, $remove(), 'Une seule nouvelle vérification à échéance');
+        $this->clock->sleep($fleet->travelSeconds + 301);
+        $recovery = self::getContainer()->get(\App\Service\Fleet\TransportRecovery::class);
+        $candidate = $recovery->candidates()[0];
+        self::assertSame('queued', $recovery->recover($candidate));
+        self::assertSame('pending', $recovery->recover($candidate));
+        self::assertSame(1, $remove());
+        $stock = self::getContainer()->get(ResourceService::class)->materialize($this->target, $this->clock->now());
+        $before = $stock['metal']->currentStock;
+        $this->em->flush();
+        $this->race('fleet', $id, $token);
+        $flight = $this->em->find(Fleet::class, $id);
+        self::assertSame('returning', $flight->status);
+        self::assertNotSame($token, $flight->dispatchToken);
+        self::assertSame('stale', $recovery->recover($candidate));
+        $service->arrive($id, $token);
+        $reports = $this->em->getRepository(TransportReport::class)->findBy(['fleet' => $flight]);
+        self::assertCount(1, $reports);
+        self::assertEquals(100, $reports[0]->snapshot['delivered']['metal']);
+        self::assertEquals(50, $reports[0]->snapshot['returned']['hydrogen']);
+        self::assertEqualsWithDelta($before + 100, $db->fetchOne("SELECT current_stock FROM planet_resource WHERE planet_id=? AND resource_type='metal'", [$this->target->id]), 0.0001);
+        self::assertSame(1, $remove());
+        $this->clock->sleep($flight->travelSeconds + 301);
+        $return = $recovery->candidates()[0];
+        foreach ([60, 120, 240] as $delay) {
+            self::assertSame('queued', $recovery->recover($return));
+            self::assertSame(1, $remove());
+            if ($delay < 240) {
+                self::assertSame('backoff', $recovery->recover($return));
+            }
+            $this->clock->sleep($delay);
+        }
+        self::assertSame('exhausted', $recovery->recover($return));
+        self::assertSame('queued', $recovery->recover($return, manual: true));
+        $this->race('fleet', $id, $flight->dispatchToken);
+        self::assertSame('completed', $this->state($id)['status']);
+        self::assertSame(20, $this->totalShips());
+        $report = $this->em->find(TransportReport::class, $reports[0]->id);
+        self::assertEquals(50, $report->snapshot['return_overflow']['hydrogen']);
+    }
+
 
     protected function setUp(): void
     {
