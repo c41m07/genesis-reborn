@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { test, expect } from './support/isolated-test.mjs';
 import { queryIsolatedSql, runIsolatedSql } from './support/game-fixtures.mjs';
 
@@ -50,10 +51,22 @@ test('Trafic de campagne : sonde privée dans Flottes, Vue générale et Galaxie
   runIsolatedSql(project, "UPDATE planet_resource SET current_stock=5000 WHERE planet_id=" + origin + " AND resource_type='hydrogen'");
 
   await page.goto('/evenements/campagne-pirate');
-  await page.getByRole('button', { name: 'Envoyer la sonde', exact: true }).click();
-  await expect(page).toHaveURL(/campagne-pirate\/1$/);
-  // Le relay du lot CI ne doit pas terminer le scénario ; le reçu et son ETA restent intacts.
-  runIsolatedSql(project, "UPDATE outbox_message o JOIN pirate_reconnaissance r ON r.id=o.target_id SET o.due_at=DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 HOUR) WHERE o.kind='pirate_reconnaissance' AND r.membership_id=" + member);
+  // Le relais peut publier dès le départ. Préparer son délai sans disputer le verrou
+  // du message, puis reprendre les publications avant les vérifications d'affichage.
+  expect(project).toMatch(/^genesis-browser-test-[0-9]+-[0-9]+$/);
+  const relay = (...args) => execFileSync('docker', ['compose', '-p', project, '--env-file', '.env.local',
+    '-f', 'compose.yaml', '-f', 'compose.browser-test.yaml', ...args, 'relay'], { stdio: 'pipe' });
+  relay('stop', '--timeout', '3');
+  try {
+    await page.getByRole('button', { name: 'Envoyer la sonde', exact: true }).click();
+    await expect(page).toHaveURL(/campagne-pirate\/1$/);
+    const publication = "outbox_message o JOIN pirate_reconnaissance r ON r.id=o.target_id";
+    const scope = "o.kind='pirate_reconnaissance' AND r.membership_id=" + member;
+    runIsolatedSql(project, `UPDATE ${publication} SET o.due_at=DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 HOUR) WHERE ${scope}`);
+    expect(queryIsolatedSql(project, `SELECT COUNT(*) FROM ${publication} WHERE ${scope} AND o.due_at>UTC_TIMESTAMP()`)).toBe('1');
+  } finally {
+    relay('start');
+  }
 
   for (const url of ['/flottes', '/planetes/' + origin]) {
     await page.goto(url);
