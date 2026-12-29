@@ -123,6 +123,9 @@ final class AdminOperationsService
                 OR COALESCE(c.resolve_at,o.next_check_at,o.capture_at) < :cutoff)";
             $params = ['cutoff' => $now->modify('-1 minute')->format('Y-m-d H:i:s')];
             $total = $this->connection->fetchOne("SELECT COUNT(*) $from AND $stalled", $params);
+            if (!is_numeric($total)) {
+                return ['total' => null];
+            }
             $rows = $this->connection->fetchAllAssociative("SELECT o.id, o.fleet_id, m.universe_id, o.capture_at,
                 o.checked_at, o.checks, o.final_enabled, COALESCE(c.resolve_at,o.next_check_at,o.capture_at) AS next_at,
                 CASE WHEN o.final_enabled=0 THEN 'legacy' WHEN TRIM(o.dispatch_token)='' THEN 'missing'
@@ -155,7 +158,7 @@ final class AdminOperationsService
             $from = " FROM fleet f INNER JOIN player_universe m ON m.id=f.player_universe_id INNER JOIN universe u ON u.id=m.universe_id WHERE f.status IN ('traveling','returning') AND f.arrival_at IS NOT NULL";
             $parameters = ['now'=>$now->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'), 'late_minutes'=>AdminSurveillanceService::DEFAULTS['late_minutes']];
             $totals = $this->connection->fetchAssociative("SELECT COALESCE(SUM($exhausted AND $late),0) AS exhausted, COALESCE(SUM($missing OR $late),0) AS total, COALESCE(SUM($missing),0) AS unscheduled, COALESCE(SUM($late),0) AS overdue".$from, $parameters);
-            if ($totals === false || !isset($totals['total'], $totals['unscheduled'], $totals['overdue'])) return $unknown;
+            if ($totals === false || !isset($totals['total'], $totals['unscheduled'], $totals['overdue'], $totals['exhausted'])) return $unknown;
             $pending = [];
             if ((int) $totals['total'] > 0) {
                 $rows = $this->connection->fetchAllAssociative("SELECT f.id, f.mission, f.status, f.arrival_at, f.recovery_attempts, f.recovery_after, f.recovery_checked_at,
