@@ -817,8 +817,14 @@ final class CombatEventTest extends KernelTestCase
         $clock = $this->clock();
         $origin = $this->join($this->player('RaidPilot'));
         $target = $this->join($this->player('RaidTarget'));
-        $second = $this->em->getRepository(Planet::class)->findOneBy(['solarSystem' => $target->solarSystem, 'owner' => null, 'npcPlanet' => false]);
+        // Les deux pilotes peuvent occuper les deux seules positions non PNJ du système.
+        // Préparer une autre colonie du défenseur sur une position sans propriétaire.
+        $second = $this->em->getRepository(Planet::class)->findOneBy(
+            ['solarSystem' => $target->solarSystem, 'owner' => null],
+            ['npcPlanet' => 'ASC', 'position' => 'ASC']
+        );
         self::assertNotNull($second);
+        $second->npcPlanet = false;
         $second->owner = $target->owner;
         $this->prepareRaid($origin, $target);
         $this->prepareRaid($target, $origin);
